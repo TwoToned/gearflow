@@ -98,7 +98,7 @@ function LockGlyph({ lock }: { lock: NonNullable<DetailHeaderProps["lock"]> }) {
 function PackerFactsLine({ facts }: { facts: PackerFacts }) {
   const parts = [
     facts.loadsOut ? `Loads out ${facts.loadsOut}` : null,
-    facts.truck ? `Truck ${facts.truck}` : null,
+    facts.truck ?? null, // already a phrase (`Truck 11 Nov 06:30 · Van 2`, `Client collects 11 Nov`), see truckLine
     facts.packing?.length ? `Packing ${facts.packing.join(", ")}` : null,
   ].filter((p): p is string => !!p);
   return <MetaLine parts={parts} />;
@@ -237,8 +237,45 @@ function ActionRow({
   );
 }
 
+/**
+ * The warehouse job's phone head (prototype `.phonehead`, J27): one 56px row, `‹`, the title over a mono number ·
+ * status word · truck line, and ONE ⋯. Documents ▾ and View project fold into that ⋯ (the page menu), so nothing
+ * the desktop header offers is lost.
+ */
+function WarehousePhoneHead({
+  title, status, number, back, packerFacts, documents, menu,
+}: Pick<DetailHeaderProps, "title" | "status" | "number" | "back" | "packerFacts" | "documents" | "menu">) {
+  const truck = packerFacts?.truck ?? (packerFacts?.loadsOut ? `Loads out ${packerFacts.loadsOut}` : undefined);
+  const merged: ActionMenuSpec = {
+    items: [
+      ...(menu?.items ?? []),
+      ...(documents?.items ?? []).filter((d) => !menu?.items.some((m) => m.key === d.key)),
+    ],
+  };
+  return (
+    <header data-slot="phone-head" className="-mx-4 flex h-14 items-center gap-2 border-b border-line pr-2 pl-1">
+      {back ? (
+        <Link href={back.href} aria-label={`Back to ${back.label}`} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red">
+          <ChevronLeft className="size-5" aria-hidden="true" />
+        </Link>
+      ) : null}
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate font-display text-[16px] font-extrabold leading-tight text-ink">{title}</h1>
+        <div className="flex items-center gap-1.5 truncate text-badge text-muted">
+          {number ? <span className="t-mono">{number.replace(/^#/, "")}</span> : null}
+          <span aria-hidden="true">{number ? "·" : null}</span>
+          <StatusWord status={status} className="text-badge" />
+          {truck ? <><span aria-hidden="true">·</span><span className="truncate">{truck}</span></> : null}
+        </div>
+      </div>
+      {merged.items.length ? <ActionMenu spec={merged} label="Page actions" /> : null}
+    </header>
+  );
+}
+
 export function DetailHeader({ progress, strip, className, variant = "job", phonePrimaryBelowProgress, ...rest }: DetailHeaderProps) {
   const isMobile = useIsMobile();
+  if (variant === "warehouse" && isMobile) return <WarehousePhoneHead {...rest} />;
   const primaryBelow = !!(phonePrimaryBelowProgress && isMobile && rest.primary);
   return (
     <header className={cn("flex flex-col gap-3", className)}>

@@ -146,7 +146,7 @@ export default function AccountPage() {
   const { data: session } = useSession();
   const userId = session?.user?.id;
   const { name: platformName } = usePlatformBranding();
-  const { formatMonthYear } = useFormatters();
+  const { formatMonthYear, formatDate, formatDateWithTime } = useFormatters();
   const [name, setName] = useState("");
   const [nameLoaded, setNameLoaded] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -644,7 +644,7 @@ export default function AccountPage() {
                       </p>
                       {pk.createdAt && (
                         <p className="t-micro text-muted">
-                          Added {new Date(pk.createdAt).toLocaleDateString()}
+                          Added {formatDate(pk.createdAt)}
                         </p>
                       )}
                     </div>
@@ -739,7 +739,7 @@ export default function AccountPage() {
                         </div>
                         <p className="t-micro text-muted">
                           {s.ipAddress || "Unknown IP"} ·{" "}
-                          {new Date(s.createdAt).toLocaleString()}
+                          {formatDateWithTime(s.createdAt)}
                         </p>
                       </div>
                     </div>

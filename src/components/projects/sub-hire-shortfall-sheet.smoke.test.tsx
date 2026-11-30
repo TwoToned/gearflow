@@ -118,6 +118,25 @@ describe("SubHireShortfallSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: /Beta AV/ }));
     expect(screen.getByText(/Adds to draft order SH-0007/)).toBeTruthy();
   });
+
+  it("makes the order an explicit choice: New order beats the existing draft, and is what the write receives", async () => {
+    render(
+      <SubHireShortfallSheet
+        target={{ item: ITEM, short: 2 }}
+        projectId="p1"
+        draftOrders={[{ id: "o-draft", orderNumber: "SH-0007", supplierId: "s2" }]}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Beta AV/ }));
+    expect((screen.getByRole("radio", { name: /Add to draft order SH-0007/ }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "New order" }));
+    expect(screen.getByText(/Creates a new draft order/)).toBeTruthy();
+    writes.coverShortfall.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Add sub-hire" }));
+    await waitFor(() => expect(writes.coverShortfall).toHaveBeenCalledTimes(1));
+    expect(writes.coverShortfall.mock.calls[0][0].draftOrderId).toBeUndefined();
+  });
 });
 
 describe("Sub-hire shortfall menu entry", () => {

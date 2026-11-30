@@ -135,7 +135,10 @@ function ShortfallBody({ target, ...p }: Omit<SubHireShortfallSheetProps, "targe
 
   const quantity = toNum(qty) ?? 0;
   const preview = previewShortfall({ quantity, unitCost: toNum(unitCost), unitCharge: toNum(unitCharge), duration: toNum(duration) ?? 1 });
-  const draft = p.draftOrders.find((o) => o.supplierId === supplierId);
+  const supplierDraft = p.draftOrders.find((o) => o.supplierId === supplierId);
+  // The order is an explicit choice when the supplier already has a draft on this job (default: add to it).
+  const [newOrder, setNewOrder] = useState(false);
+  const draft = newOrder ? undefined : supplierDraft;
   const canTrim = item.quantity > quantity;
 
   const mutation = useServerMutation({
@@ -227,6 +230,18 @@ function ShortfallBody({ target, ...p }: Omit<SubHireShortfallSheetProps, "targe
             <Switch checked={asSubhired} onCheckedChange={setAsSubhired} aria-label="Show as sub-hired" />
           </label>
         </div>
+        {supplierDraft && (
+          <div role="radiogroup" aria-label="Order" className="space-y-1">
+            <label className="flex items-center gap-2 text-table-cell text-ink-2">
+              <input type="radio" name="shortfall-order" checked={!newOrder} onChange={() => setNewOrder(false)} />
+              Add to draft order {supplierDraft.orderNumber}
+            </label>
+            <label className="flex items-center gap-2 text-table-cell text-ink-2">
+              <input type="radio" name="shortfall-order" checked={newOrder} onChange={() => setNewOrder(true)} />
+              New order
+            </label>
+          </div>
+        )}
         <p className="text-caption text-muted">
           {supplierId ? (draft ? `Adds to draft order ${draft.orderNumber}.` : "Creates a new draft order.") : "Pick a supplier."}
         </p>

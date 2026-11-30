@@ -62,7 +62,7 @@ export interface JobOption {
 }
 
 /** `Dates ▾`: the words the prototype offers; the ranges resolve against a stable clock, never in the query args. */
-export const DATE_RANGE_OPTIONS = [
+const DATE_RANGE_OPTIONS = [
   { value: "thisweek", label: "This week" },
   { value: "lastweek", label: "Last week" },
   { value: "30d", label: "Last 30 days" },

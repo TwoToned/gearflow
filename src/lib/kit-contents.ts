@@ -20,7 +20,7 @@ export interface ContentItem extends ContentCandidate {
 }
 
 /** How many results the picker lists. */
-export const CONTENT_RESULTS = 8;
+const CONTENT_RESULTS = 8;
 
 /** The top matches for a query among candidates not already added: tag or model name contains every typed word. Blank = none (search-first). */
 export function searchContents(candidates: readonly ContentCandidate[], taken: readonly ContentItem[], query: string, limit = CONTENT_RESULTS): ContentCandidate[] {

@@ -159,7 +159,7 @@ const HUB_BUILT_INS = {
 } as const;
 
 /** The head's ⋯ (spec §9j): only what an existing action backs. */
-export function hubPageMenu(o: { tab: HubTab; exportable: boolean; onExport: () => void; onXeroSync?: () => void; onXeroSettings?: () => void }): ActionMenuSpec {
+function hubPageMenu(o: { tab: HubTab; exportable: boolean; onExport: () => void; onXeroSync?: () => void; onXeroSettings?: () => void }): ActionMenuSpec {
   const noun = o.tab === "quotes" ? "Quotes" : "Invoices";
   return {
     items: [

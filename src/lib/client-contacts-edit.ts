@@ -3,7 +3,7 @@
  * `clientContactWrites.applyChangesNative` takes (add / update with set + clear / remove / primary). Pure, so the row
  * editor and its tests share it; the server re-checks every rule (the one-of name, email or phone floor, the 50 cap).
  */
-export const CONTACT_FIELDS = ["name", "role", "email", "phone"] as const;
+const CONTACT_FIELDS = ["name", "role", "email", "phone"] as const;
 type ContactField = (typeof CONTACT_FIELDS)[number];
 
 export interface ContactRow {

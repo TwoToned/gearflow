@@ -16,7 +16,7 @@ import type { InvoicePillState } from "../../../convex/lib/invoiceOverdue";
 import { invoicePillValue } from "@/lib/invoice-pill";
 
 export type HubTab = "quotes" | "invoices";
-export const HUB_TABS: readonly HubTab[] = ["quotes", "invoices"];
+const HUB_TABS: readonly HubTab[] = ["quotes", "invoices"];
 export const parseHubTab = (raw: string | null | undefined): HubTab => (raw === "invoices" ? "invoices" : "quotes");
 
 /** `26 Nov` in the ORG's timezone (invoices and quotes are stamped in it, so a UTC label can print the wrong day). */
@@ -259,7 +259,7 @@ const financeHref = (projectId: string) => `/projects/${projectId}?tab=finance`;
 const jobFact = (p: HubProjectSource | null): Fact | undefined => (p ? text(`${p.projectNumber} · ${p.clientName ?? "No client"}`) : undefined);
 
 /** Derived quote status words (DRAFT, SENT, ACCEPTED, EXPIRED ...), colour from the one `quote` intent table. */
-export function quoteStatusValue(status: string): StatusValue {
+function quoteStatusValue(status: string): StatusValue {
   const label = status.charAt(0) + status.slice(1).toLowerCase();
   return { label, intent: quoteStatusIntent(status) };
 }
@@ -331,7 +331,7 @@ export function quoteRow(q: QuoteSource, menu?: ActionMenuSpec, timeZone?: strin
 
 const XERO_WORDS: Record<string, string> = { SYNCED: "Synced", NOT_SYNCED: "Not in Xero", PENDING: "Pending", ERROR: "Failed" };
 
-export function invoiceKindLine(i: Pick<InvoiceSource, "kind" | "depositPercent">): string {
+function invoiceKindLine(i: Pick<InvoiceSource, "kind" | "depositPercent">): string {
   if (i.kind === "DEPOSIT") return i.depositPercent != null ? `Deposit ${i.depositPercent}%` : "Deposit";
   return ({ FULL: "Full", BALANCE: "Balance", CREDIT: "Credit note" } as Record<string, string>)[i.kind] ?? i.kind;
 }

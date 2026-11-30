@@ -30,6 +30,8 @@ export interface WarehouseHeaderInput {
   onOpenEquipment?: () => void;
   /** ⋯ `Only what needs me` (the toolbar chip's filter, one state); omitted = absent. */
   needs?: { on: boolean; toggle: () => void };
+  /** ⋯ `Check only`: the dock's no-write scan mode (one state with the dock's chip); omitted = absent (no dock on this stage). */
+  checkOnly?: { on: boolean; toggle: () => void };
   /** Opens the pull-sheet dialog (spec §9c.5); omitted = absent. */
   openPullSheet?: () => void;
   hasContainers: boolean;
@@ -62,6 +64,8 @@ export function warehouseHeaderProps(i: WarehouseHeaderInput): DetailHeaderProps
       { key: "view-job", label: "Job overview ↗", group: "organise", icon: ExternalLink, onSelect: i.onViewProject },
       ...(i.onOpenEquipment ? [{ key: "equipment", label: "Equipment tab ↗", group: "organise" as const, icon: ExternalLink, onSelect: i.onOpenEquipment }] : []),
       ...(i.needs ? [{ key: "needs-me", label: i.needs.on ? "Show everything" : "Only what needs me", group: "organise" as const, onSelect: i.needs.toggle }] : []),
+      // The dock draws no mode words (J15); `Check only` (resolve a tag, write nothing) is switched here and worn as a chip.
+      ...(i.checkOnly ? [{ key: "check-only", label: i.checkOnly.on ? "Scan to prep again" : "Check only (scans change nothing)", group: "organise" as const, onSelect: i.checkOnly.toggle }] : []),
       { key: "print", label: "Print pull slip", group: "documents", icon: Printer, onSelect: () => i.openDocument("pull-slip") },
       { key: "scan-sound", label: i.feedback.enabled ? "Scan sound: on" : "Scan sound: off", group: "reporting", icon: Volume2, onSelect: i.feedback.toggle },
       ...(i.overrides ?? []).map((o): ActionItem => ({

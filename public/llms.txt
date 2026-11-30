@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (761 agent-reachable)
+## Operations (767 agent-reachable)
 
 ### (uncategorised)
 - `categorySlotsWrites.moveSubHireGroupToCategory` (mutation, scope: project:manage_line_items,subHire:update)
@@ -172,8 +172,10 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `crewAssignmentsWrites.createNative` (mutation, scope: crew:create)
 - `crewAssignmentsWrites.deleteNative` (mutation, scope: crew:delete)
 - `crewAssignmentsWrites.generateShiftsNative` (mutation, scope: crew:update)
+- `crewAssignmentsWrites.markUnconfirmedManyNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.unconfirmManyNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.undoCreateManyNative` (mutation, scope: crew:create)
+- `crewAssignmentsWrites.undoMarkUnconfirmedManyNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.updateNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.updateStatusNative` (mutation, scope: crew:update)
 - `crewAvailabilities.getById` (query, scope: crew:read)
@@ -183,6 +185,8 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `crewAvailability.plannerData` (query, scope: crew:read)
 - `crewAvailabilityWrites.addNative` (mutation, scope: crew:update)
 - `crewAvailabilityWrites.removeNative` (mutation, scope: crew:update)
+- `crewAvailabilityWrites.undoUpdateNative` (mutation, scope: crew:update)
+- `crewAvailabilityWrites.updateNative` (mutation, scope: crew:update)
 - `crewDashboard.activeAssignmentsSummary` (query, scope: crew:read)
 - `crewDashboard.pendingOffers` (query, scope: crew:read)
 - `crewDashboard.pendingTimeEntries` (query, scope: crew:read)
@@ -693,9 +697,11 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `supplierOrdersWrites.attachInvoiceNative` (mutation, scope: supplier:update)
 - `supplierOrdersWrites.createNative` (mutation, scope: supplier:create)
 - `supplierOrdersWrites.deleteNative` (mutation, scope: supplier:delete)
+- `supplierOrdersWrites.duplicateNative` (mutation, scope: supplier:create)
 - `supplierOrdersWrites.extendHireNative` (mutation, scope: supplier:update)
 - `supplierOrdersWrites.markReturnedNative` (mutation, scope: supplier:update)
 - `supplierOrdersWrites.removeInvoiceNative` (mutation, scope: supplier:update)
+- `supplierOrdersWrites.undoDuplicateNative` (mutation, scope: supplier:create)
 - `supplierOrdersWrites.undoHireChangeNative` (mutation, scope: supplier:update)
 - `supplierOrdersWrites.updateNative` (mutation, scope: supplier:update)
 - `supplierRecord.contacts` (query, scope: supplier:read)

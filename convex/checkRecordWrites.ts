@@ -503,6 +503,9 @@ export const completeCheckAndStore = mutation({
 // `details` (server-written, same transaction) is the "before" snapshot the exact Undo
 // below reads (overseer Q2): the condition before/after and exactly the check records
 // and maintenance records THIS call created.
+/** The most form-level photos one check carries (the form's picker caps at the same number). */
+const MAX_FORM_PHOTOS = 10;
+
 export const saveAdHocCheck = mutation({
   args: {
     orgId: v.string(),
@@ -515,6 +518,8 @@ export const saveAdHocCheck = mutation({
     condition: v.optional(checkCondition),
     /** Check-level notes (Q8) — kept on this check's audit row, shown in the asset's activity. */
     notes: v.optional(v.string()),
+    /** The check form's own Photos (not tied to one item): kept on this check's audit row beside the notes. */
+    photos: v.optional(v.array(v.string())),
     auditId: v.string(),
     now: v.number(),
     actor: actorValidator,
@@ -525,12 +530,13 @@ export const saveAdHocCheck = mutation({
     await requireOrgPermission(ctx, a.orgId, "warehouse", "scan");
     const actor = await resolveActor(ctx, a.actor);
     assertStrLen(a.notes, "notes", { max: 2000 });
+    if ((a.photos?.length ?? 0) > MAX_FORM_PHOTOS) throw new ConvexError(`A check can carry at most ${MAX_FORM_PHOTOS} photos`);
 
     const asset = await requireAssetDoc(ctx, a.assetId, a.orgId);
     if (a.bulkAssetId) await assertBulkAssetInOrg(ctx, a.bulkAssetId, a.orgId);
     // Every photo must be this actor's fresh check-photo upload in this org, so a check can
     // never point at someone else's file (review B1). The Undo never deletes a file.
-    await assertOwnedCheckPhotos(ctx, { orgId: a.orgId, actorUserId: actor.userId, serverNow: Date.now(), checks: a.checks });
+    await assertOwnedCheckPhotos(ctx, { orgId: a.orgId, actorUserId: actor.userId, serverNow: Date.now(), checks: [...a.checks, { photos: a.photos }] });
 
     // Which plan ids already name a row BEFORE the cores run — anything that exists
     // afterwards and didn't before is a record this save created (PM can dedup-skip).
@@ -563,6 +569,7 @@ export const saveAdHocCheck = mutation({
       // The SERVER clock (Date.now() is fine in a mutation): the Undo window is measured on it.
       serverSavedAt: Date.now(),
       ...(a.notes ? { notes: a.notes } : {}),
+      ...(a.photos && a.photos.length ? { photos: a.photos } : {}),
     };
     await writeActivityLog(ctx, {
       id: a.auditId, organizationId: a.orgId, action: "CREATE", entityType: "checkRecord",

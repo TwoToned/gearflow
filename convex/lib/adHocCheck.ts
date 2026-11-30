@@ -31,6 +31,8 @@ export interface AdHocCheckDetails {
   /** The SERVER clock at save time: the Undo window is measured on it (`./undoWindow`). */
   serverSavedAt: number;
   notes?: string;
+  /** The check's own form-level photos (`/api/files/…` urls), proven fresh uploads at save. The Undo never deletes a file. */
+  photos?: string[];
 }
 
 type ConditionOutcome = Pick<AdHocCheckDetails, "conditionBefore" | "conditionAfter" | "conditionChanged" | "updatedAtBefore">;

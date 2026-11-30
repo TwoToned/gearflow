@@ -784,6 +784,25 @@ describe("undoAdHocCheckNative (exact undo)", () => {
     expect(await records(t)).toHaveLength(0);
   });
 
+  test("form-level photos: kept on the check's audit row, proven like item photos, and the Undo leaves the file", async () => {
+    const t = makeT(); await seed(t); await seedCheckItem(t); await seedAsset(t, "as1", "AVAILABLE", { condition: "GOOD" });
+    const p = await upload(t);
+    await save(t, { photos: [p.url] }, [mkCheck({ recordId: "r1" })]);
+    const row = await t.run(async (ctx) => ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", "a1")).first());
+    expect((row?.details as { photos?: string[] }).photos).toEqual([p.url]);
+    expect(await undo(t)).toEqual({ ok: true });
+    await intact(t, p);
+  });
+
+  test("form-level photos: someone else's file, a non-upload URL and more than 10 are refused, saving nothing", async () => {
+    const t = makeT(); await seed(t); await seedCheckItem(t); await seedAsset(t, "as1");
+    const theirs = await upload(t, { by: "user_9" });
+    await expect(save(t, { photos: [theirs.url] }, [mkCheck({ recordId: "r1" })])).rejects.toThrow(/isn't one of your uploads/);
+    await expect(save(t, { photos: ["https://evil.example/x.jpg"] }, [mkCheck({ recordId: "r1" })])).rejects.toThrow(/must be an uploaded file/);
+    await expect(save(t, { photos: Array.from({ length: 11 }, (_, i) => `/api/files/x${i}`) }, [mkCheck({ recordId: "r1" })])).rejects.toThrow(/at most 10 photos/);
+    expect(await records(t)).toHaveLength(0);
+  });
+
   test("P3: a busy org (hundreds of newer uploads by others) doesn't refuse the save (the lookup is exact on by_uploadedById)", async () => {
     const t = makeT(); await seed(t); await seedCheckItem(t); await seedAsset(t, "as1");
     const p = await upload(t);

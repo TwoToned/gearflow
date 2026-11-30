@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Lock } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +45,10 @@ interface FinancialSummaryProps {
   groupBreakdown?: GroupBreakdownItem[];
   /** The billing-period line (`Billed as 2 wk 1 d · change`), rendered in the card's sub-heading. */
   subHeading?: ReactNode;
+  /** The job's pricing is locked (a sent quote or a confirmed status): a pill in the card's header. */
+  pricingLocked?: boolean;
+  /** DRAFT sub-hire orders on the job: they book revenue but no cost until confirmed. Job cost only. */
+  draftSubHireCount?: number;
 }
 
 function Row({
@@ -97,14 +101,13 @@ function CostsColumn({
   const m = maintenance ?? { total: 0, count: 0, href: "", labourRevenue: 0 };
   // The costs the margin subtracts (`marginExGst`): services, labour, sub-hire, sale COGS.
   const costs = service + labour + subHire + sale;
-  // Only non-zero lines show. "Labour revenue" is a memo beside the labour COST
-  // row (WS10 #949): revenue for service-linked LABOUR services, while the cost
-  // also covers standalone crew that never has a charge side.
+  // Only non-zero lines show. Services and labour are ONE cost line (crew and service
+  // spend). "Labour revenue" is a memo beside it (WS10 #949): revenue for service-linked
+  // LABOUR services, while the cost also covers standalone crew that never has a charge side.
   const lines: { label: string; amount: number; muted?: boolean }[] = [
-    { label: "Services", amount: service },
-    { label: "Labour", amount: labour },
+    { label: "Services & labour", amount: service + labour },
     { label: "Labour revenue", amount: m.labourRevenue, muted: true },
-    { label: "Sub-Hires", amount: subHire },
+    { label: "Sub-hire (confirmed orders)", amount: subHire },
     { label: "Sale cost of goods", amount: sale },
   ];
   return (
@@ -158,37 +161,133 @@ function RevenueColumn(p: {
   );
 }
 
-/** `Show group pricing`: each priced group's bundle price (the audit trail). */
-function GroupPricing({ items }: { items: GroupBreakdownItem[] }) {
-  const [open, setOpen] = useState(false);
-  if (items.length === 0) return null;
+/** `Show group pricing`'s list: each group's bundle price (the audit trail), unpriced ones named. */
+function GroupPricingList({ items }: { items: GroupBreakdownItem[] }) {
   return (
-    <div className="space-y-1">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="flex w-full items-center gap-1 text-xs text-fg-4 transition-colors hover:text-fg-3"
-      >
-        {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-        Show group pricing
-      </button>
-      {open && (
-        <div className="space-y-0.5">
-          {items.map((g, i) => (
-            <div key={i} className="flex items-baseline justify-between text-[11px]">
-              <span className="min-w-0 truncate text-fg-4">{g.title}</span>
-              {g.price == null ? (
-                <span className="flex-none font-medium text-warn">Unpriced</span>
-              ) : (
-                <span className="flex-none tabular-nums text-fg-3">
-                  {g.quantity > 1 ? `${g.quantity} × ` : ""}
-                  {formatCurrency(g.price)}
-                  {g.quantity > 1 && ` = ${formatCurrency(g.price * g.quantity)}`}
-                </span>
-              )}
-            </div>
-          ))}
+    <div className="space-y-0.5">
+      {items.map((g, i) => (
+        <div key={i} className="flex items-baseline justify-between text-[11px]">
+          <span className="min-w-0 truncate text-fg-4">{g.title}</span>
+          {g.price == null ? (
+            <span className="flex-none font-medium text-warn">Unpriced</span>
+          ) : (
+            <span className="flex-none tabular-nums text-fg-3">
+              {g.quantity > 1 ? `${g.quantity} × ` : ""}
+              {formatCurrency(g.price)}
+              {g.quantity > 1 && ` = ${formatCurrency(g.price * g.quantity)}`}
+            </span>
+          )}
         </div>
+      ))}
+    </div>
+  );
+}
+
+/** The header's right side: the lock pill (when pricing is locked) and the `Show group pricing` toggle. */
+function HeaderActions({ locked, hasGroups, open, onToggle }: { locked: boolean; hasGroups: boolean; open: boolean; onToggle: () => void }) {
+  return (
+    <div className="flex items-center gap-3">
+      {locked && (
+        <span className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-caption text-ink-2">
+          <Lock className="h-3 w-3" aria-hidden /> Pricing locked
+        </span>
+      )}
+      {hasGroups && (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex items-center gap-1 text-caption text-fg-4 transition-colors hover:text-fg-3"
+        >
+          {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+          Show group pricing
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The two quiet notes under the heading: groups priced, and draft sub-hire orders carrying no cost yet. */
+function GroupsNote({ priced, total }: { priced: number; total: number }) {
+  const unpriced = total - priced;
+  return (
+    <p className={cn("text-caption tabular-nums", unpriced > 0 ? "text-warn" : "text-fg-4")}>
+      {priced} of {total} groups priced
+      {unpriced > 0 ? ` · ${unpriced} unpriced ${unpriced === 1 ? "group counts" : "groups count"} as $0` : ""}
+    </p>
+  );
+}
+
+function Notes({ priced = 0, total = 0, draftSubHires }: { priced?: number; total?: number; draftSubHires: number }) {
+  if (total === 0 && draftSubHires === 0) return null;
+  return (
+    <div className="space-y-0.5">
+      {total > 0 && <GroupsNote priced={priced} total={total} />}
+      {draftSubHires > 0 && <p className="text-caption text-fg-4">Draft sub-hire orders book revenue but no cost until confirmed.</p>}
+    </div>
+  );
+}
+
+/** `GST 10%` (or `no GST` at 0%): the rate the totals above were taxed at. */
+function gstText(taxRate: number | null): string | null {
+  if (taxRate == null) return null;
+  return Number(taxRate) === 0 ? "no GST" : `GST ${Number(taxRate)}%`;
+}
+
+const num = (v: number | null | undefined): number => (v != null ? Number(v) : 0);
+
+/** The card's title row (lock pill, group-pricing toggle) and the billing / GST sub-heading under it. */
+function CardHeading({
+  subHeading, gst, locked, hasGroups, open, onToggle,
+}: { subHeading?: ReactNode; gst: string | null; locked: boolean; hasGroups: boolean; open: boolean; onToggle: () => void }) {
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="t-overline text-fg-3">Financials</div>
+        <HeaderActions locked={locked} hasGroups={hasGroups} open={open} onToggle={onToggle} />
+      </div>
+      {subHeading || gst ? (
+        <div className="mt-1 flex flex-wrap items-center gap-x-2">
+          {subHeading}
+          {gst && <span className="text-caption text-muted">{subHeading ? "· " : ""}{gst}</span>}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+type ColumnProps = Pick<
+  FinancialSummaryProps,
+  | "equipmentRevenue" | "saleRevenue" | "saleCostTotal" | "serviceChargeTotal" | "serviceCostTotal" | "labourCostTotal"
+  | "subHireCostTotal" | "maintenance" | "subtotal" | "discountPercent" | "discountAmount" | "taxRate" | "taxAmount" | "total" | "margin"
+> & { costsShown: boolean };
+
+/** Revenue on the left; Costs and the one margin on the right only when job cost is visible. */
+function SummaryColumns({ p }: { p: ColumnProps }) {
+  const revenueExGst = num(p.total) - num(p.taxAmount);
+  return (
+    <div className={cn("grid gap-6", p.costsShown && "sm:grid-cols-2")}>
+      <RevenueColumn
+        equipment={num(p.equipmentRevenue)}
+        sale={num(p.saleRevenue)}
+        service={num(p.serviceChargeTotal)}
+        subtotal={p.subtotal}
+        discountPercent={p.discountPercent}
+        discountAmount={p.discountAmount}
+        taxRate={p.taxRate}
+        taxAmount={p.taxAmount}
+        total={num(p.total)}
+      />
+      {p.costsShown && (
+        <CostsColumn
+          service={num(p.serviceCostTotal)}
+          labour={num(p.labourCostTotal)}
+          subHire={num(p.subHireCostTotal)}
+          sale={num(p.saleCostTotal)}
+          maintenance={p.maintenance ?? null}
+          margin={num(p.margin)}
+          revenueExGst={revenueExGst}
+        />
       )}
     </div>
   );
@@ -202,76 +301,28 @@ function GroupPricing({ items }: { items: GroupBreakdownItem[] }) {
  * caller without job cost, and absent and null are the SAME here (a
  * reconstructed project maps absent to null).
  */
-export function FinancialSummary({
-  equipmentRevenue,
-  saleRevenue,
-  saleCostTotal,
-  serviceChargeTotal,
-  serviceCostTotal,
-  labourCostTotal,
-  subHireCostTotal,
-  maintenance = null,
-  subtotal,
-  discountPercent,
-  discountAmount,
-  taxRate,
-  taxAmount,
-  total,
-  margin,
-  pricedGroupCount,
-  totalGroupCount,
-  groupBreakdown = [],
-  subHeading,
-}: FinancialSummaryProps) {
-  const totalVal = total != null ? Number(total) : 0;
-  const marginVal = margin != null ? Number(margin) : 0;
-  // The margin's base is revenue EX GST (the same base as the tile): total less tax.
-  const revenueExGst = totalVal - (taxAmount != null ? Number(taxAmount) : 0);
-  const costsShown = margin != null && serviceCostTotal != null && labourCostTotal != null;
-  const allGroupsPriced = totalGroupCount != null && pricedGroupCount != null && pricedGroupCount >= totalGroupCount;
+export function FinancialSummary({ pricedGroupCount, totalGroupCount, groupBreakdown = [], subHeading, pricingLocked = false, draftSubHireCount = 0, ...rest }: FinancialSummaryProps) {
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const costsShown = rest.margin != null && rest.serviceCostTotal != null && rest.labourCostTotal != null;
 
   return (
     <div className="space-y-4">
-      <div>
-        <div className="t-overline text-fg-3">Financials</div>
-        {subHeading ? <div className="mt-1">{subHeading}</div> : null}
-      </div>
+      <CardHeading
+        subHeading={subHeading}
+        gst={gstText(rest.taxRate)}
+        locked={pricingLocked}
+        hasGroups={groupBreakdown.length > 0}
+        open={groupsOpen}
+        onToggle={() => setGroupsOpen((v) => !v)}
+      />
 
-      {totalGroupCount != null && totalGroupCount > 0 && (
-        <p className={cn("text-caption tabular-nums", allGroupsPriced ? "text-fg-4" : "text-warn")}>
-          {pricedGroupCount} of {totalGroupCount} groups priced
-          {allGroupsPriced ? "" : ` · ${totalGroupCount - (pricedGroupCount ?? 0)} unpriced ${totalGroupCount - (pricedGroupCount ?? 0) === 1 ? "group counts" : "groups count"} as $0`}
-        </p>
-      )}
+      <Notes priced={pricedGroupCount} total={totalGroupCount} draftSubHires={costsShown ? draftSubHireCount : 0} />
+
+      {groupsOpen && groupBreakdown.length > 0 && <GroupPricingList items={groupBreakdown} />}
 
       <div className="h-px bg-border" />
 
-      <div className={cn("grid gap-6", costsShown && "sm:grid-cols-2")}>
-        <RevenueColumn
-          equipment={equipmentRevenue != null ? Number(equipmentRevenue) : 0}
-          sale={saleRevenue != null ? Number(saleRevenue) : 0}
-          service={serviceChargeTotal != null ? Number(serviceChargeTotal) : 0}
-          subtotal={subtotal}
-          discountPercent={discountPercent}
-          discountAmount={discountAmount}
-          taxRate={taxRate}
-          taxAmount={taxAmount}
-          total={totalVal}
-        />
-        {costsShown && (
-          <CostsColumn
-            service={Number(serviceCostTotal)}
-            labour={Number(labourCostTotal)}
-            subHire={subHireCostTotal != null ? Number(subHireCostTotal) : 0}
-            sale={saleCostTotal != null ? Number(saleCostTotal) : 0}
-            maintenance={maintenance}
-            margin={marginVal}
-            revenueExGst={revenueExGst}
-          />
-        )}
-      </div>
-
-      <GroupPricing items={groupBreakdown} />
+      <SummaryColumns p={{ ...rest, costsShown }} />
     </div>
   );
 }

@@ -52,7 +52,7 @@ function Harness({ s, canEdit = true, onSetStatus = vi.fn(), onAddCrew = vi.fn()
       onRequestAvailability: canEdit ? () => {} : undefined,
     }),
   });
-  return <LineRowList rows={[row]} columns={logisticsColumns(false)} itemHeader="Service" />;
+  return <LineRowList rows={[row]} columns={logisticsColumns()} itemHeader="Service" />;
 }
 
 describe("crew rows under a service", () => {

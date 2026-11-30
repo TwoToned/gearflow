@@ -45,6 +45,8 @@ interface QuoteRevisionViewerDialogProps {
    *  a later one is current). */
   nextVersion: number;
   onReprice?: () => void;
+  /** Open on this side of the diff (`Compare with the job now` passes "current"). */
+  initialMode?: "current";
 }
 
 type CompareMode = "previous" | "current";
@@ -119,8 +121,9 @@ export function QuoteRevisionViewerDialog({
   canReprice,
   nextVersion,
   onReprice,
+  initialMode,
 }: QuoteRevisionViewerDialogProps) {
-  const [mode, setMode] = useState<CompareMode>(previousQuote?.snapshotId ? "previous" : "current");
+  const [mode, setMode] = useState<CompareMode>(initialMode ?? (previousQuote?.snapshotId ? "previous" : "current"));
   const diff = useQuoteRevisionDiff({ open, mode, projectId, orgId, quote, previousQuote });
 
   if (!quote.snapshotId) {

@@ -119,7 +119,7 @@ export function InvoiceRow({
   const datesLine = invoiceDatesLine(inv, now, lastPaidAt, (ms) => formatDate(new Date(ms)), formatCurrency);
 
   return (
-    <li className="rounded-[var(--r)] border border-line px-3 py-2 text-table-cell">
+    <li className="border-t border-line py-2.5 text-table-cell first:border-t-0">
       <div className="flex items-center justify-between gap-2">
         <InvoiceRowFacts inv={inv} now={now} datesLine={datesLine} xeroLinked={xeroLinked} />
 

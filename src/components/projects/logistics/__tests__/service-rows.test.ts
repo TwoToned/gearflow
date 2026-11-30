@@ -71,8 +71,8 @@ describe("serviceRow", () => {
     expect(off.facts.cost).toBeUndefined();
     const on = serviceRow(svc({ lineTotal: 900, costTotal: 400 }), { showCost: true });
     expect(on.facts.margin).toEqual({ kind: "money", amount: 500 });
-    expect(logisticsColumns(true).map((c) => c.id)).toEqual(["when", "crew", "charge", "cost", "margin", "status"]);
-    expect(logisticsColumns(false)).toHaveLength(4);
+    // Cost and margin sit under the Charge cell, not in columns of their own.
+    expect(logisticsColumns().map((c) => c.id)).toEqual(["when", "crew", "charge", "status"]);
   });
   test("the type tag is dropped when the title already says it", () => {
     expect(serviceRow(svc({ title: "Delivery" }), { showCost: false }).tags).toBeUndefined();

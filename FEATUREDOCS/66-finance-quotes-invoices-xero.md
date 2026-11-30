@@ -1798,6 +1798,16 @@ can't both spend the same rotating refresh token.
   P&L's net margin when loaded, else the project's), `Billed as 2 wk 1 d · change` as the
   sub-heading, `Show group pricing`. Maintenance and labour revenue moved into the Costs column
   (with the `Maintenance records →` link); the Invoiced / Deposit lines moved to the tiles.
+  Second fidelity pass: the header carries a `Pricing locked` pill (`useProjectPricingLock`) and the
+  `Show group pricing` toggle (unpriced groups list as `Unpriced`); the sub-heading adds `GST 10%`;
+  Services and Labour are ONE cost line (`Services & labour`) and Sub-hire reads `(confirmed orders)`;
+  with job cost and a DRAFT sub-hire order (`subHires.listByProject`, `subHire:read`) a note says
+  draft orders book revenue but no cost until confirmed. Not built: a `Sub-hire charged on` revenue
+  row (no sub-hire revenue figure is carried on the project; needs backend).
+- **Quote and invoice rows** are hairline rows, not bordered cards. The quote row menu gains
+  `Compare with the job now` (opens the revision viewer on its `vs the job now` side). `Delete draft`
+  for a never-sent quote stays a Versions-tab verb (#1231); `Raise an invoice from vN` and
+  `Copy payment details` need backend.
   `ProjectCostsPanel` and `ProjectFinancePanel` are gone. The P&L is read only when a margin is
   present, so a zero-filled `operationalCosts` is never rendered as real.
 - **One margin, ex GST.** `projects.margin` is `taxableAmount - costs` (`marginExGst` in

@@ -171,7 +171,7 @@ export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus
         {rows.length === 0 ? (
           <p className="t-micro text-fg-4">No invoices yet.</p>
         ) : (
-          <ul className="space-y-1.5">
+          <ul>
             {rows.map((inv) => (
               <InvoiceRow
                 key={inv.id}

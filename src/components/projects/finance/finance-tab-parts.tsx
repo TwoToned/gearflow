@@ -3,6 +3,8 @@
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { useProjectOperationalCosts } from "@/hooks/use-project-operational-costs";
+import { useProjectPricingLock } from "@/hooks/use-project-lock";
+import { useCanDo } from "@/lib/use-permissions";
 import { api } from "../../../../convex/_generated/api";
 import { FinancialSummary } from "@/components/projects/financial-summary";
 import { BillingSummaryRow } from "@/components/projects/billing-summary-row";
@@ -119,9 +121,19 @@ export function FinancialsCard({
 }) {
   const { data: pnl } = useProjectOperationalCosts(margin != null ? projectId : "");
   const pnlLoaded = margin != null && pnl != null && pnl.total > 0;
+  const lock = useProjectPricingLock(projectId, orgId);
+  // Draft sub-hire orders book revenue but no cost until confirmed: a job-cost note, so only
+  // read for a caller who sees the costs (and may read sub-hires).
+  const canSubHire = useCanDo("subHire", "read");
+  const orders = useAuthedQuery(api.subHires.listByProject, margin != null && canSubHire && orgId ? { projectId, orgId } : "skip") as
+    | { status?: string }[]
+    | undefined;
+  const draftSubHireCount = (orders ?? []).filter((o) => o.status === "DRAFT").length;
   return (
     <FinancialSummary
       {...summary}
+      pricingLocked={lock.pricingLocked}
+      draftSubHireCount={draftSubHireCount}
       // ONE margin: the project's (the tile's), ex GST. The P&L only supplies the
       // maintenance and labour-revenue memo lines; its own net margin is never shown.
       margin={margin}

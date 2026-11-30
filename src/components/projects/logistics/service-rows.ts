@@ -16,18 +16,15 @@ import type { ActionMenuSpec, Fact, FactColumn, LineRowData, StatusValue, TotalL
 import { getStatusIntent } from "@/lib/status-colors";
 import { assignmentStatusLabels } from "@/lib/status-labels";
 
-/** When · Crew · Charge · Status (+ Cost · Margin when asked for). Item is the title column. */
-export function logisticsColumns(showCost: boolean): FactColumn[] {
+/**
+ * When · Crew · Charge · Status. Item is the title column. The cost and margin
+ * live UNDER the charge (`cost $380 · 37%`), not in columns of their own.
+ */
+export function logisticsColumns(): FactColumn[] {
   return [
     { id: "when", header: "When" },
     { id: "crew", header: "Crew" },
     { id: "charge", header: "Charge", align: "end" },
-    ...(showCost
-      ? [
-          { id: "cost", header: "Cost", align: "end" as const },
-          { id: "margin", header: "Margin", align: "end" as const },
-        ]
-      : []),
     { id: "status", header: "Status" },
   ];
 }
@@ -41,13 +38,14 @@ export const serviceStatusValue = (s: LogisticsService): StatusValue => ({
 export const personName = (a: LogisticsAssignment): string => `${a.crewMember.firstName} ${a.crewMember.lastName}`;
 
 /** Where, folded under the title as one muted line: address · truck · vehicle · trips. */
-export function whereLine(s: LogisticsService): string {
+export function whereLine(s: LogisticsService, opts: { truck?: boolean } = {}): string {
+  const truck = opts.truck === false ? "" : truckText(s);
   // A client pick up / drop off happens at our counter: no truck, no trips.
   if (isClientServiceType(s.type)) {
-    return [s.address, truckText(s), s.clientContactName, s.clientVehicle].filter(Boolean).join(" · ");
+    return [s.address, truck, s.clientContactName, s.clientContactPhone, s.clientVehicle].filter(Boolean).join(" · ");
   }
   const trips = s.numberOfTrips && s.numberOfTrips > 1 ? `${s.numberOfTrips} trips` : "";
-  return [s.address, truckText(s), s.vehicleDescription, trips].filter(Boolean).join(" · ");
+  return [s.address, truck, s.vehicleDescription, trips].filter(Boolean).join(" · ");
 }
 
 /**
@@ -78,7 +76,7 @@ function chargeFact(s: LogisticsService): Fact {
 }
 
 /** The type as a muted tag, unless the title already says it (`Delivery · Delivery` is noise). */
-export function typeTag(s: LogisticsService): string[] | undefined {
+function typeTag(s: LogisticsService): string[] | undefined {
   const word = TYPE_WORDS[s.type];
   return s.title.trim().toLowerCase() === word.toLowerCase() ? undefined : [word];
 }
@@ -131,39 +129,46 @@ export function logisticsTotalLines(
   return lines;
 }
 
-export function serviceRow(
-  s: LogisticsService,
-  opts: {
-    menu?: ActionMenuSpec;
-    showCost: boolean;
-    onOpen?: () => void;
-    /** Desktop cell overrides (the crew cell, the status menu); `facts` still feed the phone and the tests. */
-    cells?: Record<string, ReactNode>;
-    /** Replaces the plain crew children (the interactive ones, with their menus and footer). */
-    crewChildren?: LineRowData[];
-  },
-): LineRowData {
-  const short = crewShort(s);
+type RowOpts = {
+  menu?: ActionMenuSpec;
+  showCost: boolean;
+  onOpen?: () => void;
+  /** Desktop cell overrides (the crew cell, the status menu); `facts` still feed the phone and the tests. */
+  cells?: Record<string, ReactNode>;
+  /** Replaces the plain crew children (the interactive ones, with their menus and footer). */
+  crewChildren?: LineRowData[];
+};
+
+/** When · Crew · Charge, plus Cost and Margin only when asked for AND the server sent the cost. */
+function serviceFacts(s: LogisticsService, showCost: boolean): Record<string, Fact> {
   const facts: Record<string, Fact> = {
     when: { kind: "time", at: whenText(s) || "—" },
     crew: { kind: "text", label: crewText(s) },
     charge: chargeFact(s),
   };
-  // The cost (crew pay rolled in) and the margin exist only when the server sent the cost.
-  if (opts.showCost && s.costTotal !== undefined) {
+  if (showCost && s.costTotal !== undefined) {
     facts.cost = { kind: "money", amount: s.costTotal != null && Number(s.costTotal) > 0 ? Number(s.costTotal) : null };
     facts.margin = { kind: "money", amount: margin(s) };
   }
+  return facts;
+}
+
+/** Where, then the service's own note, as the one muted line under the title. */
+function serviceSubtitle(s: LogisticsService, truckInWhen: boolean): string | undefined {
+  return [whereLine(s, { truck: !truckInWhen }), s.notes?.trim()].filter(Boolean).join(" · ") || undefined;
+}
+
+export function serviceRow(s: LogisticsService, opts: RowOpts): LineRowData {
+  const short = crewShort(s);
   return {
     id: s.id,
     kind: "service",
     title: s.title,
-    // Where, then the service's own note, as the one muted line under the title.
-    subtitle: [whereLine(s), s.notes?.trim()].filter(Boolean).join(" · ") || undefined,
+    subtitle: serviceSubtitle(s, !!opts.cells?.when),
     tags: typeTag(s),
     // `n needed` lives in the crew cell on desktop; the flag by the title is the fallback when there is none.
     flags: short && !opts.cells?.crew ? [{ label: `${short} needed`, tone: "error" }] : undefined,
-    facts,
+    facts: serviceFacts(s, opts.showCost),
     status: serviceStatusValue(s),
     menu: opts.menu,
     cells: opts.cells,

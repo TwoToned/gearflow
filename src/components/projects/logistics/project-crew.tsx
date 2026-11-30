@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { LineRowList } from "@/components/ui/line-row";
 import { formatCurrency } from "@/lib/formatters";
 import { rateText, type LogisticsService } from "@/lib/logistics-model";
-import type { ActionMenuSpec, FactColumn, LineRowData } from "@/lib/primitives/types";
+import type { ActionMenuSpec, Fact, FactColumn, LineRowData } from "@/lib/primitives/types";
 import { CREW_STATUSES } from "@/lib/row-actions/crew";
 import { getStatusIntent } from "@/lib/status-colors";
 import { assignmentStatusLabels } from "@/lib/status-labels";
@@ -36,7 +36,7 @@ function whenOf(a: CrewAssignmentRow): string {
   return [days, times].filter(Boolean).join(" · ") || "—";
 }
 
-export function projectCrewColumns(showRate: boolean): FactColumn[] {
+function projectCrewColumns(showRate: boolean): FactColumn[] {
   return [
     { id: "role", header: "Role" },
     { id: "service", header: "Service" },
@@ -58,7 +58,34 @@ export function projectCrewSummary(crew: readonly CrewAssignmentRow[]): string {
     .join(" · ");
 }
 
-export function projectCrewRow(
+/** `★ PM` and `no email`, the two things worth a tag on a crew row. */
+function crewRowTags(a: CrewAssignmentRow): string[] | undefined {
+  const tags = [a.isProjectManager ? "★ PM" : null, a.crewMember.email ? null : "no email"].filter((t): t is string => !!t);
+  return tags.length ? tags : undefined;
+}
+
+/** The advisory availability word: the clash label, `Available` once dated, else a dash. */
+function availabilityText(a: CrewAssignmentRow, conflict?: Conflict): string {
+  if (conflict) return conflict.label;
+  return a.startDate ? "Available" : "—";
+}
+
+function availabilityClass(conflict?: Conflict): string {
+  if (!conflict) return "text-table-cell text-muted";
+  return conflict.severity === "hard" ? "text-table-cell font-medium text-t-out" : "text-table-cell font-medium text-warn";
+}
+
+function crewRowFacts(a: CrewAssignmentRow, o: { conflict?: Conflict; rate: string | null; showRate: boolean }): Record<string, Fact> {
+  return {
+    role: { kind: "text", label: a.crewRole?.name ?? "" },
+    service: { kind: "text", label: a.service?.title ?? "No service" },
+    when: { kind: "time", at: whenOf(a) },
+    availability: { kind: "text", label: availabilityText(a, o.conflict) },
+    ...(o.showRate ? { rate: { kind: "text" as const, label: o.rate ?? "" } } : {}),
+  };
+}
+
+function projectCrewRow(
   a: CrewAssignmentRow,
   o: {
     conflict?: Conflict;
@@ -70,26 +97,15 @@ export function projectCrewRow(
   },
 ): LineRowData {
   const status = { label: assignmentStatusLabels[a.status] ?? a.status, intent: getStatusIntent("assignment", a.status) };
-  const tags = [a.isProjectManager ? "★ PM" : null, a.crewMember.email ? null : "no email"].filter((t): t is string => !!t);
   return {
     id: a.id,
     kind: "crew",
     title: assignmentName(a),
-    tags: tags.length ? tags : undefined,
+    tags: crewRowTags(a),
     selectable: false,
-    facts: {
-      role: { kind: "text", label: a.crewRole?.name ?? "" },
-      service: { kind: "text", label: a.service?.title ?? "No service" },
-      when: { kind: "time", at: whenOf(a) },
-      availability: { kind: "text", label: o.conflict ? o.conflict.label : a.startDate ? "Available" : "—" },
-      ...(o.showRate ? { rate: { kind: "text" as const, label: o.rate ?? "" } } : {}),
-    },
+    facts: crewRowFacts(a, o),
     cells: {
-      availability: (
-        <span className={o.conflict ? (o.conflict.severity === "hard" ? "text-table-cell font-medium text-t-out" : "text-table-cell font-medium text-warn") : "text-table-cell text-muted"}>
-          {o.conflict ? o.conflict.label : a.startDate ? "Available" : "—"}
-        </span>
-      ),
+      availability: <span className={availabilityClass(o.conflict)}>{availabilityText(a, o.conflict)}</span>,
       status: (
         <StatusAndActions
           status={status}

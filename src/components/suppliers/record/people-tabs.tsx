@@ -15,7 +15,7 @@ import { ContactSheet, DocumentSheet } from "./record-sheets";
 import type { ContactValues, DocumentValues } from "./use-supplier-record-writes";
 
 /** The supplier record's `Contacts` and `Documents` tabs (UX Phase 13, B3). */
-export interface ContactRow { id: string; name: string | null; role: string | null; email: string | null; phone: string | null; notes: string | null }
+export interface ContactRow { id: string; name: string | null; role: string | null; email: string | null; phone: string | null; notes: string | null; isPrimary?: boolean }
 export interface DocumentRow {
   id: string;
   name: string;
@@ -42,19 +42,20 @@ export function ContactsTab({
   canUpdate,
   onAdd,
   onEdit,
+  onMakePrimary,
   onRemove,
 }: {
   contacts: ContactRow[];
   canUpdate: boolean;
   onAdd: (v: ContactValues) => Promise<boolean>;
   onEdit: (id: string, v: ContactValues) => Promise<boolean>;
+  onMakePrimary: (id: string, label: string) => Promise<boolean>;
   onRemove: (id: string, label: string) => Promise<boolean>;
 }) {
   const [adding, setAdding] = React.useState(useAddRequested(canUpdate));
   const [editing, setEditing] = React.useState<ContactRow | null>(null);
-  // A supplier's contacts have no primary write, so `Make primary` is absent here (it stays absent, not disabled).
   const menu = (c: ContactRow): ActionMenuSpec =>
-    buildContactRowActions({ label: contactLabel(c), email: c.email, onEdit: canUpdate ? () => setEditing(c) : undefined, onRemove: canUpdate ? () => void onRemove(c.id, contactLabel(c)) : undefined });
+    buildContactRowActions({ label: contactLabel(c), email: c.email, onEdit: canUpdate ? () => setEditing(c) : undefined, onMakePrimary: canUpdate && !c.isPrimary ? () => void onMakePrimary(c.id, contactLabel(c)) : undefined, onRemove: canUpdate ? () => void onRemove(c.id, contactLabel(c)) : undefined });
   return (
     <div>
       <RecordRows
@@ -65,7 +66,7 @@ export function ContactsTab({
         rows={contacts.map((c) => ({
           id: c.id,
           title: contactLabel(c),
-          meta: [c.role, c.email, c.phone],
+          meta: [c.isPrimary ? "Primary" : null, c.role, c.email, c.phone],
           menu: menu(c),
         }))}
       />

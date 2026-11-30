@@ -28,7 +28,7 @@ const doc = (over: Partial<DocumentRow> = {}): DocumentRow => ({ id: "d1", name:
 describe("ContactsTab", () => {
   it("Add contact opens the sheet; a contact needs a name, email or phone; the valid save calls onAdd with trimmed values", async () => {
     const onAdd = vi.fn().mockResolvedValue(true);
-    render(<ContactsTab contacts={[]} canUpdate onAdd={onAdd} onEdit={vi.fn()} onRemove={vi.fn()} />);
+    render(<ContactsTab contacts={[]} canUpdate onAdd={onAdd} onEdit={vi.fn()} onMakePrimary={vi.fn()} onRemove={vi.fn()} />);
     expect(screen.getByText(/No other contacts yet/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "+ Add contact" }));
     expect(screen.getByRole("dialog", { name: "Add contact" })).toBeTruthy();
@@ -45,7 +45,7 @@ describe("ContactsTab", () => {
     const user = userEvent.setup();
     const onEdit = vi.fn().mockResolvedValue(true);
     const onRemove = vi.fn().mockResolvedValue(true);
-    render(<ContactsTab contacts={[contact]} canUpdate onAdd={vi.fn()} onEdit={onEdit} onRemove={onRemove} />);
+    render(<ContactsTab contacts={[contact]} canUpdate onAdd={vi.fn()} onEdit={onEdit} onMakePrimary={vi.fn()} onRemove={onRemove} />);
     await user.click(screen.getByRole("button", { name: "Priya Shah actions" }));
     await user.click(await screen.findByRole("menuitem", { name: /Edit/ }));
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Priya Shah");
@@ -54,7 +54,7 @@ describe("ContactsTab", () => {
     await waitFor(() => expect(onEdit).toHaveBeenCalledWith("c1", expect.objectContaining({ name: "Priya Shah", role: "Director" })));
 
     cleanup();
-    render(<ContactsTab contacts={[contact]} canUpdate onAdd={vi.fn()} onEdit={onEdit} onRemove={onRemove} />);
+    render(<ContactsTab contacts={[contact]} canUpdate onAdd={vi.fn()} onEdit={onEdit} onMakePrimary={vi.fn()} onRemove={onRemove} />);
     await user.click(screen.getByRole("button", { name: "Priya Shah actions" }));
     await user.click(await screen.findByRole("menuitem", { name: /Remove/ }));
     expect(onRemove).not.toHaveBeenCalled(); // a confirm comes first
@@ -62,7 +62,7 @@ describe("ContactsTab", () => {
     await waitFor(() => expect(onRemove).toHaveBeenCalledWith("c1", "Priya Shah"));
 
     cleanup();
-    render(<ContactsTab contacts={[contact]} canUpdate={false} onAdd={vi.fn()} onEdit={vi.fn()} onRemove={vi.fn()} />);
+    render(<ContactsTab contacts={[contact]} canUpdate={false} onAdd={vi.fn()} onEdit={vi.fn()} onMakePrimary={vi.fn()} onRemove={vi.fn()} />);
     expect(screen.queryByRole("button", { name: "Add contact" })).toBeNull();
     // A viewer keeps the one read verb (Email); every write verb is absent, not disabled.
     await user.click(screen.getByRole("button", { name: "Priya Shah actions" }));

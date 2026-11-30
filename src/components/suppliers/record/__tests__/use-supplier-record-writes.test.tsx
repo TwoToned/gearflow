@@ -13,7 +13,7 @@ vi.mock("convex/react", () => ({
   },
 }));
 vi.mock("../../../../../convex/_generated/api", () => {
-  const names = ["addContactNative", "updateContactNative", "removeContactNative", "undoContactRowNative", "addDocumentNative", "updateDocumentNative", "removeDocumentNative", "undoDocumentAddNative", "undoRowEditNative", "addOrderFileNative", "removeOrderFileNative", "undoOrderFileAddNative"];
+  const names = ["addContactNative", "updateContactNative", "removeContactNative", "undoContactRowNative", "makeContactPrimaryNative", "undoMakeContactPrimaryNative", "addDocumentNative", "updateDocumentNative", "removeDocumentNative", "undoDocumentAddNative", "undoRowEditNative", "addOrderFileNative", "removeOrderFileNative", "undoOrderFileAddNative"];
   return { api: { supplierRecordWrites: Object.fromEntries(names.map((n) => [n, { __name: n }])) } };
 });
 vi.mock("@/lib/auth-client", () => ({ useSession: () => ({ data: { user: { id: "u1", name: "Alice" } } }) }));
@@ -70,6 +70,21 @@ describe("useSupplierRecordWrites", () => {
     await w.updateContact("s1", "c1", { name: "Priya S" });
     await mocks.announce.mock.calls[0][0].performUndo();
     expect(m("undoRowEditNative").mock.calls[0][0]).toMatchObject({ kind: "contact", rowId: "c1", orgId: "org" });
+  });
+
+  it("make primary: toasts with an ids-only Undo; no toast when it already was", async () => {
+    const w = setup();
+    m("makeContactPrimaryNative").mockResolvedValueOnce({ changed: false });
+    await w.makePrimary("s1", "c2", "Priya");
+    expect(mocks.announce).not.toHaveBeenCalled();
+    m("makeContactPrimaryNative").mockResolvedValueOnce({ changed: true });
+    m("undoMakeContactPrimaryNative").mockResolvedValue({ restored: ["isPrimary"] });
+    await w.makePrimary("s1", "c2", "Priya");
+    const sent = m("makeContactPrimaryNative").mock.calls[1][0];
+    await mocks.announce.mock.calls[0][0].performUndo();
+    const undo = m("undoMakeContactPrimaryNative").mock.calls[0][0];
+    expect(undo.forwardAuditId).toBe(sent.auditId);
+    expect(Object.keys(undo).sort()).toEqual(["actor", "contactId", "forwardAuditId", "now", "orgId", "supplierId"]);
   });
 
   it("add document: uploads first, then attaches; the Undo detaches the row only (the file stays)", async () => {

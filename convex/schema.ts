@@ -707,6 +707,8 @@ export default defineSchema({
     // (`convex/lib/orderHireState.ts`); the stored `status` vocabulary is untouched.
     returnDueDate: v.optional(v.number()),
     returnedDate: v.optional(v.number()),
+    // BK-P: the purchase-order number we quote to the supplier, separate from our own `orderNumber` (free text, <= 100).
+    poNumber: v.optional(v.string()),
   })
     .index("by_cuid", ["id"])
     .index("by_organizationId", ["organizationId"])
@@ -1356,6 +1358,8 @@ export default defineSchema({
     email: v.optional(v.string()),
     phone: v.optional(v.string()),
     notes: v.optional(v.string()),
+    // BK-P: the supplier's primary contact (at most one; absent = false). Written only by `makeContactPrimaryNative`.
+    isPrimary: v.optional(v.boolean()),
     createdAt: v.optional(v.number()),
     updatedAt: v.optional(v.number()),
   })

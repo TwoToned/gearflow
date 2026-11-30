@@ -207,6 +207,60 @@ async function undoContactRemove(ctx: MutationCtx, orgId: string, supplierId: st
   return { restored: true };
 }
 
+/**
+ * `Make primary` (BK-P): exactly one contact is primary (`isPrimary`, absent = false). The forward write is a field edit
+ * of the NEW primary (`isPrimary` null -> true) and names the previous primary in its own audit row; the Undo
+ * (`undoMakeContactPrimaryNative`, ids only) restores both, and refuses unless the new primary is still primary
+ * (a later Make primary elsewhere clears it, so the compare-and-set catches that) and nobody else is primary.
+ */
+export const makeContactPrimaryNative = mutation({
+  returns: v.object({ changed: v.boolean() }),
+  args: { orgId: v.string(), supplierId: v.string(), contactId: v.string(), now: v.number(), actor: actorValidator, auditId: v.string() },
+  handler: async (ctx, a) => {
+    await guards(ctx, a.orgId);
+    const actor = await resolveActor(ctx, a.actor);
+    const contact = await loadContact(ctx, a.orgId, a.supplierId, a.contactId);
+    if (contact.isPrimary) return { changed: false };
+    const all = await collectCapped(ctx.db.query("supplierContacts").withIndex("by_supplierId", (q) => q.eq("supplierId", a.supplierId)), MAX_CONTACTS_PER_SUPPLIER + 1);
+    const previous = all.rows.filter((c) => c.organizationId === a.orgId && c.isPrimary && c.id !== contact.id);
+    for (const p of previous) await ctx.db.patch(p._id, { isPrimary: false, updatedAt: a.now });
+    await ctx.db.patch(contact._id, { isPrimary: true, updatedAt: a.now });
+    await recordFieldEdit(ctx, {
+      orgId: a.orgId, entityType: "supplierContact", entityId: a.contactId, entityName: contactLabel(contact), auditId: a.auditId, actor, now: a.now,
+      diff: { before: { isPrimary: null }, after: { isPrimary: true } }, extraDetails: { previousPrimaryIds: previous.map((p) => p.id) },
+      summary: `Made ${contactLabel(contact)} the primary contact`,
+    });
+    return { changed: true };
+  },
+});
+
+export const undoMakeContactPrimaryNative = mutation({
+  returns: v.object({ restored: v.array(v.string()) }),
+  args: { orgId: v.string(), supplierId: v.string(), contactId: v.string(), forwardAuditId: v.string(), now: v.number(), actor: actorValidator },
+  handler: async (ctx, a) => {
+    await guards(ctx, a.orgId);
+    const actor = await resolveActor(ctx, a.actor);
+    const row = await loadContact(ctx, a.orgId, a.supplierId, a.contactId);
+    const forward = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.forwardAuditId)).first();
+    const prevIds = ((forward?.details as { previousPrimaryIds?: unknown } | undefined)?.previousPrimaryIds ?? []) as unknown[];
+    return await undoFieldEdit(ctx, {
+      orgId: a.orgId, entityType: "supplierContact", entityId: a.contactId, entityName: contactLabel(row), auditId: a.forwardAuditId, actor, now: a.now,
+      load: async () => {
+        const c = await ctx.db.query("supplierContacts").withIndex("by_cuid", (q) => q.eq("id", a.contactId)).first();
+        return c && c.organizationId === a.orgId && c.supplierId === a.supplierId ? c : null;
+      },
+      apply: async (doc, plan) => {
+        await ctx.db.patch(doc._id, planPatch(plan, a.now));
+        for (const id of prevIds) {
+          if (typeof id !== "string") continue;
+          const p = await ctx.db.query("supplierContacts").withIndex("by_cuid", (q) => q.eq("id", id)).first();
+          if (p && p.organizationId === a.orgId && p.supplierId === a.supplierId) await ctx.db.patch(p._id, { isPrimary: true, updatedAt: a.now });
+        }
+      },
+    });
+  },
+});
+
 // ─── Documents ──────────────────────────────────────────────────────────────────────
 
 const DOC_FIELDS = ["name", "kind", "expiryDate", "notes"] as const;
@@ -400,6 +454,8 @@ export const agentOps: AgentOpsAnnotations = {
   updateContactNative: { danger: "low" },
   removeContactNative: { danger: "medium" },
   undoContactRowNative: { danger: "high" },
+  makeContactPrimaryNative: { danger: "low" },
+  undoMakeContactPrimaryNative: { danger: "medium" },
   addDocumentNative: { danger: "low" },
   updateDocumentNative: { danger: "low" },
   removeDocumentNative: { danger: "high" },

@@ -242,16 +242,22 @@ function ActionRow({
  * status word · truck line, and ONE ⋯. Documents ▾ and View project fold into that ⋯ (the page menu), so nothing
  * the desktop header offers is lost.
  */
+function phoneFactsLine(f: PackerFacts | undefined): string | undefined {
+  if (f?.truck) return f.truck;
+  return f?.loadsOut ? `Loads out ${f.loadsOut}` : undefined;
+}
+
+/** The page menu with Documents folded in (a phone head has one ⋯); the page's own keys win. */
+function mergeMenus(menu: ActionMenuSpec | undefined, documents: ActionMenuSpec | undefined): ActionMenuSpec {
+  const own = menu?.items ?? [];
+  return { items: [...own, ...(documents?.items ?? []).filter((d) => !own.some((m) => m.key === d.key))] };
+}
+
 function WarehousePhoneHead({
   title, status, number, back, packerFacts, documents, menu,
 }: Pick<DetailHeaderProps, "title" | "status" | "number" | "back" | "packerFacts" | "documents" | "menu">) {
-  const truck = packerFacts?.truck ?? (packerFacts?.loadsOut ? `Loads out ${packerFacts.loadsOut}` : undefined);
-  const merged: ActionMenuSpec = {
-    items: [
-      ...(menu?.items ?? []),
-      ...(documents?.items ?? []).filter((d) => !menu?.items.some((m) => m.key === d.key)),
-    ],
-  };
+  const truck = phoneFactsLine(packerFacts);
+  const merged = mergeMenus(menu, documents);
   return (
     <header data-slot="phone-head" className="-mx-4 flex h-14 items-center gap-2 border-b border-line pr-2 pl-1">
       {back ? (

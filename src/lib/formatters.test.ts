@@ -8,6 +8,9 @@ import {
   formatDateLong,
   formatDateWithTime,
   formatMonthYear,
+  formatTime,
+  formatNumber,
+  formatWeekdayDayMonth,
   weekdayLabels,
   formatLabel,
   roundCurrency,
@@ -317,5 +320,39 @@ describe("weekdayLabels — calendar header follows the org's week start (I6)", 
     const de = weekdayLabels(1, { locale: "de-DE", currency: "EUR" });
     expect(de[0]).toMatch(/^Mo/);
     expect(de[6]).toMatch(/^So/);
+  });
+});
+
+describe("timezone-pinned day roles + number/time roles (locale ratchet)", () => {
+  const ms = Date.UTC(2024, 6, 14, 20, 0); // 14 Jul 20:00 UTC = 15 Jul in Sydney
+  const US = { locale: "en-US", currency: "USD" };
+
+  it("default config reproduces the old hard-coded en-AU output byte-for-byte", () => {
+    expect(formatDateDayMonth(ms, DEFAULT_FORMAT_CONFIG, "UTC")).toBe(
+      new Date(ms).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" }),
+    );
+    expect(formatWeekdayDayMonth(ms, DEFAULT_FORMAT_CONFIG, "UTC")).toBe(
+      new Date(ms).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }),
+    );
+    expect(formatDateDayMonth(ms)).toBe(new Date(ms).toLocaleDateString("en-AU", { day: "numeric", month: "short" }));
+    expect(formatNumber(1234567)).toBe((1234567).toLocaleString("en-AU"));
+    expect(formatNumber(1234.5, DEFAULT_FORMAT_CONFIG, { minimumFractionDigits: 2, maximumFractionDigits: 2 })).toBe("1,234.50");
+  });
+
+  it("pins the calendar day to the given zone", () => {
+    expect(formatDateDayMonth(ms, DEFAULT_FORMAT_CONFIG, "UTC")).toMatch(/^14 Jul/);
+    expect(formatDateDayMonth(ms, DEFAULT_FORMAT_CONFIG, "Australia/Sydney")).toMatch(/^15 Jul/);
+    expect(formatDateDayMonth(ms, DEFAULT_FORMAT_CONFIG, null)).toBeTruthy();
+  });
+
+  it("follows the org locale", () => {
+    expect(formatDateDayMonth(ms, US, "UTC")).toMatch(/^Jul\w* 14$/);
+    expect(formatNumber(1234567, { locale: "de-DE", currency: "EUR" })).toBe("1.234.567");
+  });
+
+  it("formatTime prints hour:minute; null prints an em dash", () => {
+    expect(formatTime(Date.UTC(2024, 6, 14, 14, 5), { locale: "en-GB", currency: "GBP" })).toMatch(/\d{1,2}:\d{2}/);
+    expect(formatTime(null)).toBe("\u2014");
+    expect(formatNumber(null)).toBe("\u2014");
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 // use-client: interactive — React state/effects (client-only) (R-8.1.1)
 
+import { useFormatters } from "@/components/providers/format-provider";
 import { useEffect, useState } from "react";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { useServerMutation } from "@/hooks/use-server-mutation";
@@ -249,6 +250,7 @@ type ScopeOptionsData = {
 };
 
 function AuditorLinksSection({ canEdit }: { canEdit: boolean }) {
+  const { formatDate } = useFormatters();
   const [showCreate, setShowCreate] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -348,9 +350,9 @@ function AuditorLinksSection({ canEdit }: { canEdit: boolean }) {
                 )}
               </div>
               <p className="text-xs text-fg-3 mt-0.5">
-                Created by {t.createdBy.name || t.createdBy.email} · {new Date(t.createdAt).toLocaleDateString()}
-                {t.expiresAt && ` · Expires ${new Date(t.expiresAt).toLocaleDateString()}`}
-                {t.lastAccessedAt && ` · Last accessed ${new Date(t.lastAccessedAt).toLocaleDateString()}`}
+                Created by {t.createdBy.name || t.createdBy.email} · {formatDate(t.createdAt)}
+                {t.expiresAt && ` · Expires ${formatDate(t.expiresAt)}`}
+                {t.lastAccessedAt && ` · Last accessed ${formatDate(t.lastAccessedAt)}`}
               </p>
             </div>
             <div className="flex items-center gap-1 ml-3">

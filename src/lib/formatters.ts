@@ -138,10 +138,16 @@ export function documentDueDateText(
 
 /** No year \u2014 a compact range/relative label (e.g. AU "15 Jul", US "Jul 15"). */
 export function formatDateDayMonth(
-  date: string | Date | null | undefined,
+  date: string | Date | number | null | undefined,
   config: FormatConfig = DEFAULT_FORMAT_CONFIG,
+  /** IANA zone (or "UTC") the calendar day is resolved in; omitted = the host's zone. */
+  timeZone?: string | null,
 ): string {
-  return formatDateWithOptions(date, config, { day: "numeric", month: "short" });
+  return formatDateWithOptions(date == null ? date : new Date(date), config, {
+    day: "numeric",
+    month: "short",
+    timeZone: timeZone ?? undefined,
+  });
 }
 
 /** Short weekday only \u2014 a near-term time label (e.g. "Tue" in `Truck Tue 06:30`). */
@@ -156,8 +162,37 @@ export function formatWeekday(
 export function formatWeekdayDayMonth(
   date: string | Date | number | null | undefined,
   config: FormatConfig = DEFAULT_FORMAT_CONFIG,
+  /** IANA zone (or "UTC") the calendar day is resolved in; omitted = the host's zone. */
+  timeZone?: string | null,
 ): string {
-  return formatDateWithOptions(date == null ? date : new Date(date), config, { weekday: "short", day: "numeric", month: "short" });
+  return formatDateWithOptions(date == null ? date : new Date(date), config, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: timeZone ?? undefined,
+  });
+}
+
+/** Clock time only (e.g. AU "2:30 pm", or "14:30" for a 24-hour locale): the
+ *  hour/minute part of a timestamp, in the org's locale. */
+export function formatTime(
+  date: string | Date | number | null | undefined,
+  config: FormatConfig = DEFAULT_FORMAT_CONFIG,
+  opts: { hour?: "numeric" | "2-digit" } = {},
+): string {
+  if (date == null) return "\u2014";
+  return new Date(date).toLocaleTimeString(config.locale, { hour: opts.hour ?? "numeric", minute: "2-digit" });
+}
+
+/** A plain number with the org locale's digit grouping (AU "12,345"). Counts and
+ *  non-currency amounts; money goes through `formatCurrency`. */
+export function formatNumber(
+  value: number | null | undefined,
+  config: FormatConfig = DEFAULT_FORMAT_CONFIG,
+  opts: Intl.NumberFormatOptions = {},
+): string {
+  if (value == null) return "\u2014";
+  return Number(value).toLocaleString(config.locale, opts);
 }
 
 /** Weekday + full month + year \u2014 a page-header-style date (e.g. US "Monday,

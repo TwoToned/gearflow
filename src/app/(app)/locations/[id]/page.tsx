@@ -1,6 +1,7 @@
 "use client";
 // use-client: live Convex data via client subscription (useQuery) (R-8.1.1)
 
+import { useFormatters } from "@/components/providers/format-provider";
 import { use, useMemo, useState } from "react";
 import Link from "next/link";
 import { PageMeta } from "@/components/layout/page-meta";
@@ -79,6 +80,7 @@ export default function LocationDetailPage({ params }: { params: Promise<{ id: s
 }
 
 function LocationDetailContent({ params }: { params: Promise<{ id: string }> }) {
+  const { formatDate: fmtDate } = useFormatters();
   const { id } = use(params);
   const router = useRouter();
   const { data: activeOrg } = useActiveOrganization();
@@ -280,7 +282,7 @@ function LocationDetailContent({ params }: { params: Promise<{ id: string }> }) 
       id: "created",
       header: "Created",
       mobile: "meta",
-      cell: (p) => new Date(p.createdAt).toLocaleDateString(),
+      cell: (p) => fmtDate(p.createdAt),
     },
   ];
 
@@ -523,7 +525,7 @@ function LocationDetailContent({ params }: { params: Promise<{ id: string }> }) 
                                 <StatusIndicator category="project" value={project.status} label={projectStatusLabels[project.status] || formatLabel(project.status)} variant="pill" />
                               </TableCell>
                               <TableCell className="text-muted">
-                                {new Date(project.createdAt).toLocaleDateString()}
+                                {fmtDate(project.createdAt)}
                               </TableCell>
                             </TableRow>
                           ))}

@@ -1,6 +1,8 @@
 "use client";
 // use-client: URL-driven list, live queries, row menus (R-8.1.1)
 
+import type { FormatConfig } from "@/lib/formatters";
+import { useFormatters } from "@/components/providers/format-provider";
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -40,7 +42,8 @@ import { cn } from "@/lib/utils";
 
 /** The four money words, each a link to the list it counts; absent for a caller below the job-cost line. */
 function MoneyStrip({ money, approx }: { money: HubMoney | undefined; approx?: Partial<Record<keyof HubMoney, boolean>> }) {
-  const words = moneyWords(money, approx);
+  const { config } = useFormatters();
+  const words = moneyWords(money, approx, config);
   if (words.length === 0) return null;
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:flex md:flex-wrap md:gap-x-10" aria-label="Money">
@@ -79,11 +82,11 @@ function useHubData(orgId: string | undefined, tab: HubTab) {
   return { state, counts, page: (tab === "quotes" ? quotes : invoices) as HubPage };
 }
 
-function rowsOf(tab: HubTab, page: HubPage, menus: Pick<ReturnType<typeof useHubActions>, "quoteMenu" | "invoiceMenu">, tz: string | null | undefined) {
+function rowsOf(tab: HubTab, page: HubPage, menus: Pick<ReturnType<typeof useHubActions>, "quoteMenu" | "invoiceMenu">, tz: string | null | undefined, config: FormatConfig) {
   const items = (page?.items ?? []) as unknown[];
-  if (tab === "quotes") return (items as QuoteSource[]).map((q) => quoteRow(q, menus.quoteMenu(q), tz));
+  if (tab === "quotes") return (items as QuoteSource[]).map((q) => quoteRow(q, menus.quoteMenu(q), tz, config));
   if (page?.kind === "toRaise") return (items as ToRaiseSource[]).map((r) => toRaiseRow(r));
-  return (items as InvoiceSource[]).map((i) => invoiceRow(i, menus.invoiceMenu(i), tz));
+  return (items as InvoiceSource[]).map((i) => invoiceRow(i, menus.invoiceMenu(i), tz, config));
 }
 
 function hubNotice(page: HubPage, tab: HubTab, xeroKnown: boolean, xeroConnected: boolean): string | undefined {
@@ -128,6 +131,7 @@ function FinanceHubInner({ orgId }: { orgId: string | undefined }) {
   const tab: HubTab = parseHubTab(useSearchParams().get("tab"));
   const { state, counts, page } = useHubData(orgId, tab);
   const xero = useXeroIntegration();
+  const { config } = useFormatters();
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const canNewInvoice = useCanDo("invoice", "create");
   const canNewQuote = useCanDo("invoice", "publish");
@@ -151,7 +155,7 @@ function FinanceHubInner({ orgId }: { orgId: string | undefined }) {
         spec={specFor(tab)}
         title="Finance"
         itemSortKey="number"
-        rows={rowsOf(tab, page, actions, page?.timezone)}
+        rows={rowsOf(tab, page, actions, page?.timezone, config)}
         total={page?.total ?? 0}
         loading={page === undefined}
         primary={kinds.length > 0 ? { label: "New\u2026", onSelect: () => setPickerOpen(true) } : undefined}

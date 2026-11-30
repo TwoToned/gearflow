@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatters } from "@/components/providers/format-provider";
 import { useEffect, useRef, useState } from "react";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { useServerMutation } from "@/hooks/use-server-mutation";
@@ -60,6 +61,7 @@ export function CloseOutTab({
   const { data: activeOrg } = useActiveOrganization();
   const orgId = activeOrg?.id;
   const canClose = useCanDo("warehouse", "close");
+  const { formatDate } = useFormatters();
   const { closeOut } = useWarehouseCloseWrites();
   const convex = useConvex();
   const { isAuthenticated } = useConvexAuth();
@@ -140,7 +142,7 @@ export function CloseOutTab({
           <div>
             <p className="text-ui-text font-medium text-ok">Job closed out</p>
             <p className="text-caption text-muted">
-              Closed{closedBy ? ` by ${closedBy}` : ""}{closedAt ? ` on ${new Date(closedAt).toLocaleDateString()}` : ""}
+              Closed{closedBy ? ` by ${closedBy}` : ""}{closedAt ? ` on ${formatDate(closedAt)}` : ""}
             </p>
           </div>
         </div>

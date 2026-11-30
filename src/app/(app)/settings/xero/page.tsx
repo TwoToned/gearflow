@@ -1,6 +1,7 @@
 "use client";
 // use-client: interactive settings form + server-action buttons (R-8.1.1)
 
+import { useFormatters } from "@/components/providers/format-provider";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -34,6 +35,7 @@ const SERVICE_TYPES = [
 ] as const;
 
 export default function XeroSettingsPage() {
+  const { formatDateWithTime } = useFormatters();
   const integration = useXeroIntegration();
   const searchParams = useSearchParams();
   const { data: xeroConfig, isLoading: xeroConfigLoading } = useServerQuery({
@@ -152,7 +154,7 @@ export default function XeroSettingsPage() {
               <div className="flex items-center justify-between gap-4">
                 <div className="t-micro text-fg-3">
                   {accountOptions.length} accounts, {taxRateOptions.length} tax rates
-                  {integration?.cacheRefreshedAt ? ` — refreshed ${new Date(integration.cacheRefreshedAt).toLocaleString()}` : " — never refreshed"}
+                  {integration?.cacheRefreshedAt ? ` — refreshed ${formatDateWithTime(new Date(integration.cacheRefreshedAt))}` : " — never refreshed"}
                   {integration?.cacheError && <span className="block text-destructive">Last refresh failed: {integration.cacheError}</span>}
                 </div>
                 <RequirePermission resource="invoice" action="xero_manage">
@@ -171,7 +173,7 @@ export default function XeroSettingsPage() {
             <SettingsCard>
               <div className="flex items-center justify-between gap-4">
                 <div className="t-micro text-fg-3">
-                  {integration?.paymentsSyncedAt ? `Last checked ${new Date(integration.paymentsSyncedAt).toLocaleString()}` : "Not checked yet"}
+                  {integration?.paymentsSyncedAt ? `Last checked ${formatDateWithTime(new Date(integration.paymentsSyncedAt))}` : "Not checked yet"}
                 </div>
                 <RequirePermission resource="invoice" action="xero_push">
                   <Button type="button" variant="line" size="sm" loading={paymentsMutation.isPending} onClick={() => paymentsMutation.mutate(undefined)}>

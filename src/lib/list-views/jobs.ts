@@ -4,6 +4,7 @@
  * (`jobs-list.tsx`) supplies the queries and handlers; this module says what
  * the list IS, so a test can pin the mapping without rendering anything.
  */
+import { DEFAULT_FORMAT_CONFIG, formatDateDayMonth, type FormatConfig } from "@/lib/formatters";
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
 import { toCsv } from "@/lib/csv";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
@@ -216,9 +217,8 @@ export interface JobExtras {
   pmName?: string;
 }
 
-const dayMonth = (ms: number) => new Date(ms).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
-
-function dateFact(p: JobSource): Fact | undefined {
+function dateFact(p: JobSource, config: FormatConfig): Fact | undefined {
+  const dayMonth = (ms: number) => formatDateDayMonth(ms, config);
   const { rentalStartDate: s, rentalEndDate: e } = p;
   if (s && e) return { kind: "dateRange", start: dayMonth(s), end: dayMonth(e) };
   if (s) return { kind: "text", label: `From ${dayMonth(s)}` };
@@ -235,10 +235,10 @@ export function jobFlags(extras: JobExtras): RowFlag[] {
   return flags;
 }
 
-export function jobRowOf(p: JobSource, extras: JobExtras, menu?: ActionMenuSpec): LineRowData {
+export function jobRowOf(p: JobSource, extras: JobExtras, menu?: ActionMenuSpec, config: FormatConfig = DEFAULT_FORMAT_CONFIG): LineRowData {
   const status = p.status ?? "ENQUIRY";
   const facts: Record<string, Fact> = { number: { kind: "text", label: p.projectNumber }, total: { kind: "money", amount: p.total ?? null } };
-  const dates = dateFact(p);
+  const dates = dateFact(p, config);
   if (dates) facts.dates = dates;
   if (p.type) facts.type = { kind: "text", label: TYPE_LABELS[p.type] ?? p.type };
   if (extras.pmName) facts.pm = { kind: "text", label: extras.pmName };

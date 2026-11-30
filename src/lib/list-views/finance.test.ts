@@ -160,3 +160,12 @@ describe("URL state and query args", () => {
     expect(hubSubline(undefined)).toBeUndefined();
   });
 });
+
+describe("row builders follow the org format config (locale ratchet)", () => {
+  const src = { pill: "PART_PAID", overdueDays: null, outstanding: 2950 } as const;
+  it("whole-dollar amounts use the org symbol and grouping; default stays AU", () => {
+    expect(invoiceStatusLine(src)).toBe("$2,950 to go");
+    expect(invoiceStatusLine(src, { locale: "en-GB", currency: "GBP" })).toBe("\u00a32,950 to go");
+    expect(invoiceStatusLine(src, { locale: "de-DE", currency: "EUR" })).toBe("\u20ac2.950 to go");
+  });
+});

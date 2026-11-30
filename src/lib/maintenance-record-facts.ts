@@ -1,5 +1,6 @@
 import { isOpenMaintenance, isOverdueMaintenance, overdueCutoff } from "../../convex/lib/maintenanceOpen";
 import { maintenanceStatusLabels } from "@/lib/status-labels";
+import { DEFAULT_FORMAT_CONFIG, formatWeekdayDayMonth, type FormatConfig } from "@/lib/formatters";
 import type { ColorIntent } from "@/lib/status-colors";
 
 /**
@@ -20,6 +21,8 @@ export interface MaintenanceFacts {
   assigned: boolean;
   /** The parts summary, or `null` while the read has not arrived. */
   parts: { count: number; onOrder: number; late: number; nextEta: number | null } | null;
+  /** The org's format config (`useFormatters().config`); absent = the AU default. */
+  format?: FormatConfig;
 }
 
 /** Whole days the scheduled DAY is before today (1 = yesterday), or 0 when it is not past. */
@@ -70,9 +73,8 @@ export interface MaintenanceChecks {
   items: MaintenanceCheck[];
 }
 
-function dayLabel(ms: number): string {
-  return new Date(ms).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-}
+/** A stored calendar day (UTC midnight) as the org's weekday-day-month label. */
+const dayLabel = (ms: number, config: FormatConfig = DEFAULT_FORMAT_CONFIG): string => formatWeekdayDayMonth(ms, config, "UTC");
 
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
@@ -84,7 +86,7 @@ function assetsCheck(f: MaintenanceFacts): MaintenanceCheck | null {
 function dateCheck(f: MaintenanceFacts): MaintenanceCheck | null {
   if (f.scheduledDate == null) return { key: "date", text: "No date is set", tone: "warning", fix: "edit" };
   if (!isOverdueMaintenance({ status: f.status, scheduledDate: f.scheduledDate }, f.now)) return null;
-  return { key: "date", text: `${plural(daysOverdue(f.scheduledDate, f.now), "day")} overdue (was ${dayLabel(f.scheduledDate)})`, tone: "error", fix: "complete" };
+  return { key: "date", text: `${plural(daysOverdue(f.scheduledDate, f.now), "day")} overdue (was ${dayLabel(f.scheduledDate, f.format)})`, tone: "error", fix: "complete" };
 }
 
 function partsCheck(f: MaintenanceFacts): MaintenanceCheck | null {
@@ -92,7 +94,7 @@ function partsCheck(f: MaintenanceFacts): MaintenanceCheck | null {
   if (p == null) return { key: "parts", text: "Parts not checked", tone: "neutral", fix: "parts" };
   if (p.late > 0) return { key: "parts", text: `${plural(p.late, "part")} past ETA`, tone: "warning", fix: "parts" };
   if (p.onOrder === 0) return null;
-  const eta = p.nextEta != null ? ` · next ${dayLabel(p.nextEta)}` : "";
+  const eta = p.nextEta != null ? ` · next ${dayLabel(p.nextEta, f.format)}` : "";
   return { key: "parts", text: `${plural(p.onOrder, "part")} on order${eta}`, tone: "warning", fix: "parts" };
 }
 

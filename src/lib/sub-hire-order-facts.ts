@@ -2,7 +2,7 @@
  * What a sub-hire ORDER row and its sheet say about the order (spec §7.5, prototype `orderRow` /
  * `orderSheet`). Pure and derived from the order's own stored header: nothing here is stored.
  */
-import { formatDate } from "@/lib/formatters";
+import { formatDateDayMonth } from "@/lib/formatters";
 import { SUB_HIRE_TRANSITIONS, type SubHireOrderStatus } from "@/lib/sub-hire-transitions";
 
 /** Margin percent on a charge, whole numbers; `null` unless both figures exist and the charge is positive. */
@@ -20,7 +20,8 @@ export function paymentTag(paymentStatus: string | null | undefined): string | n
 
 const dayText = (d: string | Date | null | undefined): string | null => {
   if (!d || Number.isNaN(new Date(d).getTime())) return null;
-  return formatDate(d);
+  // `12 Jun`: the order row's hire window is a compact range, never a full date.
+  return formatDateDayMonth(d);
 };
 
 /** `start → end`, or whichever end exists. */

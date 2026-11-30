@@ -14,8 +14,15 @@ const writes = {
   setStatus: vi.fn(async () => {}),
   setPaymentStatus: vi.fn(async () => {}),
   update: vi.fn(async () => {}),
+  createPurchaseOrder: vi.fn(async () => ({ id: "po1", orderNumber: "PO-0012", undo: async () => {} })),
 };
 vi.mock("@/hooks/use-sub-hire-writes", () => ({ useSubHireWrites: () => writes }));
+const canDo = vi.hoisted(() => ({ supplierCreate: true }));
+vi.mock("@/lib/use-permissions", () => ({ useCanDo: (resource: string) => (resource === "supplier" ? canDo.supplierCreate : true) }));
+vi.mock("@/lib/auth-client", () => ({ useActiveOrganization: () => ({ data: { id: "org1" } }), useSession: () => ({ data: null }) }));
+vi.mock("@/hooks/use-authed-query", () => ({ useAuthedQuery: () => [] }));
+vi.mock("@/components/suppliers/record/use-supplier-record-writes", () => ({ useSupplierRecordWrites: () => ({ addOrderFile: vi.fn(), removeOrderFile: vi.fn() }) }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { SubHireOrderSheet, type OrderSheetSource } from "./sub-hire-order-sheet";
 
@@ -70,6 +77,27 @@ describe("SubHireOrderSheet", () => {
     setup();
     fireEvent.click(screen.getByRole("radio", { name: "Paid" }));
     await waitFor(() => expect(writes.setPaymentStatus).toHaveBeenCalledWith("o1", "PAID"));
+  });
+
+  it("Create PO is the one write, and it is offered only without a PO and with the right to create one", async () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Create PO" }));
+    await waitFor(() => expect(writes.createPurchaseOrder).toHaveBeenCalledWith("o1"));
+  });
+
+  it("shows the PO number and the files panel once there is a PO; no Create PO then", () => {
+    setup({ order: { ...ORDER, hasPurchaseOrder: true, poNumber: "PO-0012", poOrderId: "po1" } });
+    expect(screen.getAllByText(/PO-0012/).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Create PO" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Attach file" })).toBeTruthy();
+  });
+
+  it("without a PO the files row says to create it first; without supplier-create there is no Create PO", () => {
+    canDo.supplierCreate = false;
+    setup();
+    expect(screen.queryByRole("button", { name: "Create PO" })).toBeNull();
+    expect(screen.getByText(/Create the purchase order first/)).toBeTruthy();
+    canDo.supplierCreate = true;
   });
 
   it("without update rights there is no Edit, Add, Cancel or next step", () => {

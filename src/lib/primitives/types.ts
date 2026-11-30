@@ -161,6 +161,13 @@ export interface LineRowData {
   cells?: Record<string, ReactNode>;
   /** Desktop: small controls after the title, flags and tags (the serial indicator, the discussion badge). Phone carries them in the row sheet. */
   titleExtras?: ReactNode;
+  /** Desktop: replaces the plain title text (an inline-editable name). `title` stays the accessible name. */
+  titleNode?: ReactNode;
+  /**
+   * An action row, not a record: one quiet text button across the row (`+ Add to Foh rig`, `Edit accessories ·
+   * 2 optional not added`). No select box, no cells, no menu; the row's other fields are ignored.
+   */
+  link?: { label: string; onSelect: () => void };
   /** Before the title on a CHILD row (an accessory's included circle). */
   lead?: ReactNode;
   /** A child row that is off the job (a removed accessory): the title is struck through. */

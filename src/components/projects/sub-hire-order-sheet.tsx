@@ -14,14 +14,15 @@ import { formatLabel, subHireStatusLabels } from "@/lib/status-labels";
 import { nextOrderStep, orderMargin, orderSubLine, orderTrail, paymentTag } from "@/lib/sub-hire-order-facts";
 import { SUB_HIRE_TRANSITIONS, type SubHireOrderStatus } from "@/lib/sub-hire-transitions";
 import { cn } from "@/lib/utils";
+import { OrderFiles, PurchaseOrderRow } from "./sub-hire-order-paperwork";
 
 /**
  * The order sheet (spec §7.5, prototype `orderSheet`): status trail, Cost / Charge / Margin tiles, the
  * items with `Edit` and `Add an item`, and the paperwork. Every control is an EXISTING write
  * (`setStatus`, `setPaymentStatus`, `update` for the supplier ref); the item editor is the existing
  * `SubHireOrderDialog`, opened through `onEditItems`. Cost, margin and per-item cost words are only
- * built when the caller says cost is visible. Purchase-order creation and file attachment need new
- * backend reads, so they are not offered here.
+ * built when the caller says cost is visible. `Create PO` is `createPurchaseOrderNative`; the files are
+ * the linked purchase order's own (`sub-hire-order-paperwork.tsx`).
  */
 
 interface OrderSheetItem {
@@ -46,6 +47,9 @@ export interface OrderSheetSource {
   supplierReference?: string | null;
   paymentStatus?: string | null;
   hasPurchaseOrder?: boolean;
+  /** The linked PO's number and id (its files attach through it). */
+  poNumber?: string | null;
+  poOrderId?: string | null;
   showOnDocs?: boolean;
   notes?: string | null;
   defaultTargetCategoryId?: string | null;
@@ -203,6 +207,7 @@ function Paperwork({ order, canUpdate, busy, run }: { order: OrderSheetSource; c
   return (
     <section aria-label="Paperwork" className="space-y-3">
       <h3 className="text-overline text-muted">Paperwork</h3>
+      <PurchaseOrderRow orderId={order.id} poNumber={order.poNumber} canUpdate={canUpdate} supplierName={order.supplier?.name} />
       <div className="flex items-center gap-3 text-table-cell">
         <span className="w-28 text-muted">Supplier ref</span>
         <Input value={ref} disabled={!canUpdate} placeholder="Their quote or invoice number" onChange={(e) => setRef(e.target.value)} onBlur={saveRef} />
@@ -211,6 +216,7 @@ function Paperwork({ order, canUpdate, busy, run }: { order: OrderSheetSource; c
         <span className="w-28 text-muted">Payment</span>
         <PaymentControl order={order} canUpdate={canUpdate} busy={busy} run={run} />
       </div>
+      <OrderFiles poOrderId={order.poOrderId} canUpdate={canUpdate} />
     </section>
   );
 }
@@ -236,7 +242,7 @@ function OrderHeader({ order }: { order: OrderSheetSource }) {
       <div className="flex flex-wrap items-center gap-2">
         <span className="t-mono font-semibold">{order.orderNumber}</span>
         <StatusWord status={{ label: subHireStatusLabels[order.status] ?? formatLabel(order.status), intent: getStatusIntent("subHire", order.status) }} />
-        {order.hasPurchaseOrder && <span className="text-caption text-muted">PO</span>}
+        {order.hasPurchaseOrder && <span className="text-caption text-muted">{order.poNumber ? `PO ${order.poNumber}` : "PO"}</span>}
         {tag && <span className="text-caption text-muted">{tag}</span>}
       </div>
       <SheetTitle>{order.supplier?.name ?? "Sub-hire order"}</SheetTitle>

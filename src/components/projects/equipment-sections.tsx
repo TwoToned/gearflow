@@ -26,10 +26,11 @@ import { isHiddenFromList } from "./equipment-rows";
 import type { SortableMeta } from "./equipment-list-dnd";
 import type { EquipmentRowEditorTarget } from "./equipment-row-editor";
 import { lineGrossAmount } from "@/lib/discount-mode";
-import { AccessoryIncludedToggle, CellFigure, CommentButton, StageCell, type CommentTarget } from "./equipment-row-extras";
+import { AccessoryIncludedToggle, CellFigure, CommentButton, GroupDisclosureEye, StageCell, type CommentTarget } from "./equipment-row-extras";
 import { canSubHireShortfall } from "./equipment-bulk";
 import { groupAmount, marginPercent, summarizeCategory } from "./equipment-summary";
-import { InlineEditableDiscount, InlineEditablePercent, InlineEditablePrice, InlineEditableQuantity } from "./line-item-inline-cells";
+import { InlineEditableDiscount, InlineEditablePercent, InlineEditablePrice, InlineEditableQuantity, InlineEditableText } from "./line-item-inline-cells";
+import { canDiscloseGroupChild } from "@/lib/group-child-disclosure";
 
 /**
  * Turns the reconstructed Equipment data into `LineRowList` sections (spec
@@ -82,6 +83,9 @@ export interface EquipmentHandlers {
   /** `Duplicate` and a kit line's `Sync members from the kit` (BK-E writes); absent without `manage_line_items`. */
   duplicateLine?: (item: LineItemData) => void;
   syncKit?: (item: LineItemData) => void;
+  /** `Comment` (opens the line's thread) and `Rename` (a custom line or a group member); absent = no menu entry. */
+  commentOn?: (item: LineItemData) => void;
+  renameLine?: (item: LineItemData) => void;
   /** Accessory rows (spec §7.2), all through the parent's ONE accessory plan write; absent = the member cannot edit the plan. */
   takeOffAccessory?: (parent: LineItemData, child: LineItemData) => void;
   putBackAccessory?: (parent: LineItemData, key: string) => void;
@@ -333,7 +337,33 @@ function childRows(item: LineItemData, c: Ctx): LineRowData[] | undefined {
     ...kids.map((k) => (k.childKind === "ACCESSORY" ? accessoryRow(item, k, c) : kitChildRow(k, c))),
     ...(item.removedAccessories ?? []).map((r) => removedAccessoryRow(item, r, c)),
   ];
+  const footer = accessoriesFooter(item, kids, c);
+  if (footer) rows.push(footer);
   return rows.length > 0 ? rows : undefined;
+}
+
+/** The words of the accessories footer: `Edit accessories`, plus `· n optional not added` when the catalog has more. */
+export function accessoriesFooterLabel(optionalNotAdded: number | undefined): string {
+  return optionalNotAdded && optionalNotAdded > 0 ? `Edit accessories · ${optionalNotAdded} optional not added` : "Edit accessories";
+}
+
+/**
+ * The row under a line's accessories (spec §7.2): one link into the ONE accessory editor, naming how many optional
+ * catalogue accessories are not on the line yet. Present when the line has accessories or optional ones to add, and
+ * only for a caller who can edit the plan.
+ */
+function accessoriesFooter(item: LineItemData, kids: LineItemData[], c: Ctx): LineRowData | null {
+  if (!c.handlers.takeOffAccessory || !canEditAccessoryPlan(item)) return null;
+  const hasAccessories = kids.some((k) => k.childKind === "ACCESSORY") || (item.removedAccessories?.length ?? 0) > 0;
+  if (!hasAccessories && !(item.optionalNotAdded && item.optionalNotAdded > 0)) return null;
+  return {
+    id: `acc-link-${item.id}`,
+    kind: "accessory",
+    selectable: false,
+    title: "Edit accessories",
+    facts: {},
+    link: { label: accessoriesFooterLabel(item.optionalNotAdded), onSelect: () => c.handlers.editAccessories(item) },
+  };
 }
 
 interface LineWhere {
@@ -350,6 +380,28 @@ function copyVerbs(h: EquipmentHandlers, item: LineItemData): Pick<GearLineActio
     onDuplicate: h.duplicateLine ? () => h.duplicateLine?.(item) : undefined,
     onSyncKit: h.syncKit ? () => h.syncKit?.(item) : undefined,
   };
+}
+
+/** A custom line or a Project Group member can be renamed (a catalogue line keeps its model's name). */
+export function canRenameLine(item: LineItemData, inGroup: boolean): boolean {
+  if (item.isContainerLineItem || item.subHireGroupId != null || item.isKitChild) return false;
+  return !!item.isCustomItem || inGroup;
+}
+
+/** A custom line's name edits in place (Enter or blur saves; blank is refused, never saved). */
+function customNameNode(item: LineItemData, title: string, c: Ctx): React.ReactNode {
+  return (
+    <InlineEditableText
+      value={title}
+      placeholder="Name this item"
+      maxLength={200}
+      ariaLabel={`Name of ${title}`}
+      onSave={async (next) => {
+        if (next) await c.handlers.inlineUpdate(item, { field: "description", value: next });
+      }}
+      className="text-ui-text font-medium text-ink"
+    />
+  );
 }
 
 function gearMenu(item: LineItemData, c: Ctx, where: LineWhere, model: ReturnType<typeof equipmentRowModel>, over: OverbookedInfo | null | undefined, hasOpenMarker: boolean): ActionMenuSpec {
@@ -376,6 +428,8 @@ function gearMenu(item: LineItemData, c: Ctx, where: LineWhere, model: ReturnTyp
       onTogglePriceReveal: () => h.toggleLinePriceReveal(item),
       onToggleGroupDisclosure: () => h.toggleLineDisclosure(item),
       onToggleRoiExclusion: () => h.toggleLineRoi(item),
+      onComment: h.commentOn ? () => h.commentOn?.(item) : undefined,
+      onRename: h.renameLine && canRenameLine(item, where.inGroup) ? () => h.renameLine?.(item) : undefined,
       onRemove: () => h.removeLine(item.id),
       extraItems: customUnitItems(item, c, over),
     },
@@ -410,7 +464,15 @@ function lineRow(item: LineItemData, c: Ctx, where: LineWhere): LineRowData {
     flags: model.flags,
     facts: model.facts,
     phone: model.phone,
-    titleExtras: titleExtras(item, c),
+    titleNode: item.isCustomItem && !item.isContainerLineItem && item.subHireGroupId == null ? customNameNode(item, model.title, c) : undefined,
+    titleExtras: (
+      <>
+        {titleExtras(item, c)}
+        {where.inGroup && canDiscloseGroupChild(item) && c.handlers.toggleLineDisclosure && (
+          <GroupDisclosureEye shown={!!item.showInGroupOnDocs} title={model.title} onToggle={() => c.handlers.toggleLineDisclosure(item)} />
+        )}
+      </>
+    ),
     cells: lineCells(item, c, model),
     children: childRows(item, c),
     onOpen: phoneEditable ? () => h.openRowEditor?.({ item, menu, over }) : () => h.editLine(item, place),
@@ -602,6 +664,17 @@ function projectGroupSection(group: GroupData, cat: CategoryData | null, contain
   const rows = collapsed
     ? []
     : lineRows(items, c, { catId: cat?.id, groupId: group.id, inRollup, inGroup: true }, `items:${group.id}`, memberIds);
+  // `+ Add to <group>` closes the members (only while nothing filters the list, and for a caller who can add).
+  if (!collapsed && c.canDrag && !(c.filter && isFilterActive(c.filter))) {
+    rows.push({
+      id: `add-to-${group.id}`,
+      kind: "gear",
+      selectable: false,
+      title: `Add to ${group.title}`,
+      facts: {},
+      link: { label: `+ Add to ${group.title}`, onSelect: () => h.addToTarget({ categoryId: cat?.id, groupId: group.id, label }, "own-stock") },
+    });
+  }
   return {
     section,
     rows,

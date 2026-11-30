@@ -55,8 +55,22 @@ function Tags({ tags }: { tags?: string[] }) {
   return <span className="t-mono text-muted">· {tags.join(" · ")}</span>;
 }
 
+/** An action row's one quiet text button (`+ Add to Foh rig`). */
+function LinkButton({ link, className }: { link: NonNullable<LineRowData["link"]>; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={link.onSelect}
+      className={cn("min-h-8 rounded-sm px-1 text-caption font-medium text-ink-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
+    >
+      {link.label}
+    </button>
+  );
+}
+
 function Title({ row, linkRef }: { row: LineRowData; linkRef: React.Ref<HTMLAnchorElement> }) {
   const cls = "min-w-0 truncate text-ui-text font-medium text-ink";
+  if (row.titleNode) return <span className="min-w-0 flex-1">{row.titleNode}</span>;
   return row.href ? (
     <Link ref={linkRef} href={row.href} className={cn(cls, "outline-none focus-visible:underline")}>
       {row.title}
@@ -156,6 +170,14 @@ function ChildActions({ child }: { child: LineRowData }) {
 const isSelectableChild = (c: LineRowData) => c.kind === "accessory" && c.selectable !== false;
 
 function ChildDesktop({ child, columns, span, selection }: { child: LineRowData; columns: FactColumn[]; span: number; selection?: RowSelection }) {
+  if (child.link) {
+    return (
+      <tr data-child-row data-link-row className="h-9 bg-paper-2/40">
+        <td />
+        <td colSpan={span - 1} className="pl-8"><LinkButton link={child.link} /></td>
+      </tr>
+    );
+  }
   return (
     <tr data-child-row className="h-11 bg-paper-2/40">
       <td className="pl-2">{selection && isSelectableChild(child) && <SelectBox row={child} selection={selection} size="sm" />}</td>
@@ -238,6 +260,13 @@ function DesktopRow({ row, columns, selection, wrapRow, dragHandle, leading }: R
 }
 
 function PhoneChild({ child, selection }: { child: LineRowData; selection?: RowSelection }) {
+  if (child.link) {
+    return (
+      <div data-child-row data-link-row className="flex min-h-11 items-center bg-paper-2/40 pl-4 pr-3">
+        <LinkButton link={child.link} className="min-h-11" />
+      </div>
+    );
+  }
   return (
     <div data-child-row className="flex min-h-11 items-center gap-2 bg-paper-2/40 py-1 pl-4 pr-3 text-table-cell text-ink-2">
       {selection && isSelectableChild(child) && <SelectBox row={child} selection={selection} size="lg" />}
@@ -326,8 +355,27 @@ function PhoneRow({ row, columns, selection, wrapRow, leading }: RowProps) {
   return applyWrap(wrapRow, row, card);
 }
 
+/** A top-level action row (`+ Add to <group>`): no record, so no select box, cells or menu. */
+function LinkRow({ row, columns, phone }: { row: LineRowData & { link: NonNullable<LineRowData["link"]> }; columns: FactColumn[]; phone: boolean }) {
+  if (phone) {
+    return (
+      <div data-row-id={row.id} data-link-row className="flex min-h-11 items-center border-t border-line pl-10 pr-3">
+        <LinkButton link={row.link} className="min-h-11" />
+      </div>
+    );
+  }
+  return (
+    <tr data-row-id={row.id} data-link-row className="h-9 border-t border-line">
+      <td />
+      <td colSpan={columns.length + 2} className="pl-8"><LinkButton link={row.link} /></td>
+    </tr>
+  );
+}
+
 function LineRow(props: RowProps) {
-  return useIsMobile() ? <PhoneRow {...props} /> : <DesktopRow {...props} />;
+  const phone = useIsMobile();
+  if (props.row.link) return <LinkRow row={props.row as LineRowData & { link: NonNullable<LineRowData["link"]> }} columns={props.columns} phone={phone} />;
+  return phone ? <PhoneRow {...props} /> : <DesktopRow {...props} />;
 }
 
 /** One section of a sectioned list: its head data and the rows that follow it. */

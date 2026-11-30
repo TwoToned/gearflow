@@ -9,6 +9,7 @@ import {
   EyeOff,
   Handshake,
   ListChecks,
+  MessageCircle,
   PackageOpen,
   Pencil,
   Puzzle,
@@ -81,6 +82,10 @@ export interface GearLineActionCtx {
   onDuplicate?: () => void;
   /** `Sync members from the kit` for THIS kit line (`resyncProjectKitsNative` with a `lineItemId`). */
   onSyncKit?: () => void;
+  /** `Rename`: a custom line or a group member (the caller decides which rows it fits). */
+  onRename?: () => void;
+  /** `Comment`: opens the line's discussion thread (the badge is the other way in). */
+  onComment?: () => void;
   onRemove?: () => void;
   /** Caller-built items for stateful entries (e.g. the custom-unit conversion). */
   extraItems?: ActionItem[];
@@ -91,6 +96,7 @@ type Entry = ActionItem | false | undefined | null;
 function editItems(ctx: GearLineActionCtx): Entry[] {
   return [
     ctx.onEdit && { key: "edit", label: "Edit", group: "edit", kbd: "E", icon: Pencil, onSelect: ctx.onEdit },
+    ctx.onRename && { key: "rename", label: "Rename", group: "edit", icon: Pencil, onSelect: ctx.onRename },
     ctx.onEditAccessories && {
       key: "edit-accessories", label: "Edit accessories", group: "edit", icon: Puzzle, onSelect: ctx.onEditAccessories,
     },
@@ -196,6 +202,7 @@ function markerItems(row: GearLineActionRow, ctx: GearLineActionCtx): Entry[] {
     mark && { key: "needs-review", label: "Needs review", group: "reporting", icon: BookmarkPlus, onSelect: () => mark("needs_review") },
     mark && { key: "follow-up", label: "Follow up", group: "reporting", icon: Handshake, onSelect: () => mark("follow_up") },
     mark && row.hasOpenMarker && { key: "resolve-marker", label: "Resolve marker", group: "reporting", icon: RefreshCw, onSelect: () => mark("resolved") },
+    ctx.onComment && { key: "comment", label: "Comment", group: "reporting", icon: MessageCircle, onSelect: ctx.onComment },
   ];
 }
 

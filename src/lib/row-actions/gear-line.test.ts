@@ -39,6 +39,14 @@ describe("buildGearLineActions", () => {
     expect(keys({ ...kit, isKitChild: true }, dup)).not.toContain("sync-kit");
   });
 
+  it("offers Rename and Comment only when the caller wires them; Rename sits with the edits, Comment with the reporting verbs", () => {
+    expect(keys(row, all)).not.toContain("rename");
+    expect(keys(row, all)).not.toContain("comment");
+    const items = buildGearLineActions(row, { ...all, onRename: vi.fn(), onComment: vi.fn() }).items;
+    expect(items.find((i) => i.key === "rename")?.group).toBe("edit");
+    expect(items.find((i) => i.key === "comment")?.group).toBe("reporting");
+  });
+
   it("offers Report issue only while the line is CHECKED_OUT", () => {
     expect(keys(row, all)).not.toContain("report-issue");
     expect(keys({ ...row, status: "CHECKED_OUT" }, all)).toContain("report-issue");

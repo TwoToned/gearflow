@@ -18,7 +18,7 @@ describe("sub-hire order facts", () => {
   it("the sub-line prints only the parts that exist", () => {
     expect(orderSubLine({ itemCount: 1 })).toBe("1 item");
     expect(orderSubLine({ hireStart: "2026-06-12T00:00:00Z", hireEnd: "2026-06-14T00:00:00Z", itemCount: 3, supplierReference: "X", fileCount: 2 }))
-      .toBe("12 June 2026 → 14 June 2026 · 3 items · ref X · 2 files");
+      .toBe("12 June → 14 June · 3 items · ref X · 2 files");
   });
 
   it("lines on the quote is singular/plural", () => {

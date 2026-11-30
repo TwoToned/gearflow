@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import type { RowSelection } from "@/lib/primitives/types";
-import { buildEquipmentSections, equipmentColumns, withSectionSelection, type EquipmentHandlers, type EquipmentSectionsInput } from "./equipment-sections";
+import { accessoriesFooterLabel, buildEquipmentSections, canRenameLine, equipmentColumns, withSectionSelection, type EquipmentHandlers, type EquipmentSectionsInput } from "./equipment-sections";
 import type { CategoryData, GroupData, LineItemData, SubHireGroupData } from "./equipment-row-types";
 import { visibleRowIds } from "@/components/ui/line-row";
 
@@ -49,7 +49,8 @@ describe("buildEquipmentSections", () => {
     const { sections, rowMeta, sectionMeta } = buildEquipmentSections(input());
     expect(sections.map((s) => [s.section.id, !!s.headless, s.rows.map((r) => r.id)])).toEqual([
       ["cat-c1", false, ["a"]],
-      ["grp-g1", false, ["m1"]],
+      // A group closes with its `+ Add to <group>` link row (an action, not a record).
+      ["grp-g1", false, ["m1", "add-to-g1"]],
       ["mix-c1-2", true, ["b", "c"]],
       ["uncat-zone", false, []],
     ]);
@@ -184,8 +185,10 @@ describe("accessory, group and sub-hire rows", () => {
 
   it("each accessory is a child row: tier tag, x n per unit, state word, no charge, menu through the one plan write", () => {
     const row = withParent({ takeOffAccessory: () => {}, editAccessories: () => {} });
-    const [def, opt, removed] = row.children ?? [];
-    expect(row.children).toHaveLength(3);
+    const [def, opt, removed, footer] = row.children ?? [];
+    // Three accessory rows, then the `Edit accessories` link row (no optional left to add: just the words).
+    expect(row.children).toHaveLength(4);
+    expect(footer.link?.label).toBe("Edit accessories");
     expect([def.kind, def.tags, def.subtitle, def.flags?.[0].label]).toEqual(["accessory", ["DEFAULT"], "×2 per unit", "Included"]);
     expect([opt.tags, opt.flags?.[0].label]).toEqual([["OPTIONAL"], "Added"]);
     expect(def.menu?.items.map((i) => i.label)).toEqual(["Remove with a reason…", "Edit accessories…"]);
@@ -221,6 +224,19 @@ describe("accessory, group and sub-hire rows", () => {
     const sec = sections.find((s) => s.section.id === "shg-sh1")!.section;
     expect(sec.subtitle).toBe("SH-0012 · via Scene Change · 1 item · 23% margin · shown as sub-hired · not on quote");
     expect(sec.flags?.map((f) => f.label)).toEqual(["Sub-hire", "Confirmed"]);
+  });
+
+  it("the footer link names the optional accessories not yet added", () => {
+    expect(accessoriesFooterLabel(undefined)).toBe("Edit accessories");
+    expect(accessoriesFooterLabel(0)).toBe("Edit accessories");
+    expect(accessoriesFooterLabel(2)).toBe("Edit accessories · 2 optional not added");
+  });
+
+  it("a custom line or group member can be renamed; a catalogue line cannot", () => {
+    expect(canRenameLine({ ...line("x"), isCustomItem: true } as LineItemData, false)).toBe(true);
+    expect(canRenameLine(line("x") as LineItemData, true)).toBe(true);
+    expect(canRenameLine(line("x") as LineItemData, false)).toBe(false);
+    expect(canRenameLine({ ...line("x"), isKitChild: true } as LineItemData, true)).toBe(false);
   });
 
   it("stock free prints on the Availability fact", () => {

@@ -97,6 +97,8 @@ export function useSubHireWrites() {
   const unlinkOrderM = useMutation(api.subHiresWrites.unlinkSubHireFromSupplierOrderNative);
   const coverShortfallM = useMutation(api.subHiresWrites.coverShortfallNative);
   const undoShortfallM = useMutation(api.subHiresWrites.undoShortfallNative);
+  const createPoM = useMutation(api.subHirePurchaseOrderWrites.createPurchaseOrderNative);
+  const undoCreatePoM = useMutation(api.subHirePurchaseOrderWrites.undoCreatePurchaseOrderNative);
 
   const actor = () => ({
     userId: session?.user.id ?? "",
@@ -268,6 +270,21 @@ export function useSubHireWrites() {
         });
       };
       return { orderId: r.orderId, itemId: r.itemId, createdOrder: r.createdOrder, undo };
+    },
+
+    /**
+     * `Create PO`: ONE write makes a draft purchase order for the order's supplier and links it (numbered from the
+     * order's own number; it never emails). `undo` takes ids only: the server reads the forward audit row and
+     * refuses once the PO was edited or anything else points at it.
+     */
+    createPurchaseOrder: async (subHireId: string): Promise<{ id: string; orderNumber: string; undo: () => Promise<void> }> => {
+      const org = requireOrg();
+      const auditId = createId();
+      const r = await createPoM({ id: subHireId, orgId: org, purchaseOrderId: createId(), now: Date.now(), actor: actor(), auditId });
+      const undo = async () => {
+        await undoCreatePoM({ id: subHireId, orgId: org, forwardAuditId: auditId, now: Date.now(), actor: actor() });
+      };
+      return { id: r.id, orderNumber: r.orderNumber, undo };
     },
 
     removeItem: async (itemId: string): Promise<void> => {

@@ -40,6 +40,8 @@ export interface OrderSource {
   paymentStatus?: string | null;
   /** A purchase order is linked. */
   hasPurchaseOrder?: boolean;
+  /** The linked PO's number (`PO PO-0012`), when the read carried it. */
+  poNumber?: string | null;
   /** Items that print on the quote. */
   onQuoteItems?: number;
   /** Stored attachments (absent until the read carries them; the sub-line then omits files). */
@@ -57,6 +59,10 @@ export interface OrdersCtx {
   /** Absent when the member cannot create sub-hire orders. */
   onNew?: () => void;
   onDuplicate?: (subHireId: string) => void;
+  /** Absent when the member cannot create purchase orders; the row then has no `Create PO`. */
+  onCreatePo?: (subHireId: string) => void;
+  /** Absent when the member cannot change orders; opens the order sheet at its Files. */
+  onAttachFile?: (subHireId: string) => void;
 }
 
 const money = (n: number | null | undefined): Fact => ({ kind: "money", amount: n == null ? null : Number(n) });
@@ -75,7 +81,7 @@ function orderStatus(o: OrderSource, now: Date): StatusValue {
 function orderTags(o: OrderSource): string[] {
   const tags: string[] = [];
   if (o.supplier?.name) tags.push(o.supplier.name);
-  if (o.hasPurchaseOrder) tags.push("PO");
+  if (o.hasPurchaseOrder) tags.push(o.poNumber ? `PO ${o.poNumber}` : "PO");
   const paid = paymentTag(o.paymentStatus);
   if (paid) tags.push(paid);
   return tags;
@@ -118,6 +124,9 @@ function orderRow(o: OrderSource, c: OrdersCtx): LineRowData {
         onOpen: open,
         onSetStatus: (next) => c.onSetStatus(o.id, next),
         onDuplicate: c.onDuplicate ? () => c.onDuplicate?.(o.id) : undefined,
+        // A PO is made once; its files then live on it, so Attach appears only after.
+        onCreatePo: c.onCreatePo && !o.hasPurchaseOrder ? () => c.onCreatePo?.(o.id) : undefined,
+        onAttachFile: c.onAttachFile && o.hasPurchaseOrder ? () => c.onAttachFile?.(o.id) : undefined,
       },
     ),
   };

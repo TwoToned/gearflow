@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, MessageCircle } from "lucide-react";
+import { Check, Eye, EyeOff, MessageCircle } from "lucide-react";
 
 import { CommentThreadPanel } from "@/components/collaboration/comment-thread-panel";
 import { StatusWord } from "@/components/ui/status-word";
@@ -149,6 +149,27 @@ export function AccessoryIncludedToggle({
       className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-elev focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {circle}
+    </button>
+  );
+}
+
+/**
+ * A group member's per-member eye: `shown` / `hidden` on the client's documents (the existing
+ * `showInGroupOnDocs` toggle; a disclosed member prints its name and quantity, never a price).
+ */
+export function GroupDisclosureEye({ shown, title, onToggle }: { shown: boolean; title: string; onToggle: () => void }) {
+  const Icon = shown ? Eye : EyeOff;
+  return (
+    <button
+      type="button"
+      aria-pressed={shown}
+      aria-label={shown ? `Hide ${title} on documents` : `Show ${title} on documents`}
+      title={shown ? "Shown under the group on documents" : "Hidden on documents"}
+      onClick={onToggle}
+      className={cn("inline-flex shrink-0 items-center gap-1 rounded-sm text-caption hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", shown ? "text-ink-2" : "text-muted")}
+    >
+      <Icon className="size-3.5" aria-hidden="true" />
+      {shown ? "shown" : "hidden"}
     </button>
   );
 }

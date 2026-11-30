@@ -1,4 +1,4 @@
-import { Copy, Pencil, Plus } from "lucide-react";
+import { Copy, FilePlus2, Paperclip, Pencil, Plus } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primitives/types";
 import { SUB_HIRE_TRANSITIONS, type SubHireOrderStatus } from "@/lib/sub-hire-transitions";
@@ -16,6 +16,10 @@ export interface SubHireOrderActionCtx {
   onSetStatus: (next: SubHireOrderStatus) => void;
   /** Absent when the member cannot create sub-hire orders: the existing `duplicateSubHireNative`. */
   onDuplicate?: () => void;
+  /** `Create PO`: absent when the order already has one or the member cannot create purchase orders. */
+  onCreatePo?: () => void;
+  /** `Attach a file…`: only while the order has a PO (its files live on the PO); opens the order sheet's Files. */
+  onAttachFile?: () => void;
 }
 
 /**
@@ -35,6 +39,12 @@ export const buildSubHireOrderActions: RowActionBuilder<SubHireOrderActionRow, S
   const also = t.also;
   if (also) {
     items.push({ key: "also-status", label: also.label, group: "organise", onSelect: () => ctx.onSetStatus(also.status) });
+  }
+  if (ctx.onCreatePo) {
+    items.push({ key: "create-po", label: "Create PO", group: "organise", icon: FilePlus2, onSelect: ctx.onCreatePo });
+  }
+  if (ctx.onAttachFile) {
+    items.push({ key: "attach-file", label: "Attach a file…", group: "organise", icon: Paperclip, onSelect: ctx.onAttachFile });
   }
   if (ctx.onDuplicate) {
     items.push({ key: "duplicate-order", label: "Duplicate", group: "organise", icon: Copy, onSelect: ctx.onDuplicate });

@@ -101,6 +101,8 @@ import type { SubHireOrderStatus } from "@/lib/sub-hire-transitions";
 import { useProject } from "@/hooks/use-projects";
 import { buildEquipmentSections, equipmentColumns, withSectionSelection, type EquipmentHandlers } from "./equipment-sections";
 import type { CommentCount } from "./equipment-row-extras";
+import { useEquipmentLineExtras } from "./use-equipment-line-extras";
+import { createPurchaseOrderWithUndo } from "./create-purchase-order";
 import { useProjectPricingLock } from "@/hooks/use-project-lock";
 import { resolveLockCopy, scrollToLockStrip } from "@/lib/lock-copy";
 
@@ -200,6 +202,9 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   const canCreateSubHire = useCanDo("subHire", "create");
   const canLinkTasks = useCanDo("project", "update");
   const canUpdateSubHire = useCanDo("subHire", "update");
+  // `Create PO` makes a purchase order: it needs the order change AND the right to create supplier orders.
+  const canCreateSupplierOrder = useCanDo("supplier", "create");
+  const canCreatePo = canUpdateSubHire && canCreateSupplierOrder;
   const canUpdateAsset = useCanDo("asset", "update");
   const [attachItem, setAttachItem] = useState<LineItemData | null>(null);
 
@@ -1344,7 +1349,10 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
       flag === "showOnQuote" ? "Quote visibility updated" : "Client documents updated",
     );
   const lineCopyWrites = useEquipmentLineCopyWrites({ lineItemWrites, invalidate, projectId });
+  const lineExtras = useEquipmentLineExtras({ orgId, projectId, inlineUpdate: handleInlineLineItemUpdate });
   const handlers: EquipmentHandlers = {
+    commentOn: lineExtras.commentOn,
+    renameLine: canDragEquipment ? lineExtras.renameLine : undefined,
     duplicateLine: canDragEquipment ? (item) => void lineCopyWrites.duplicateLine(item.id) : undefined,
     syncKit: canDragEquipment ? (item) => void lineCopyWrites.syncKit(item.id) : undefined,
     toggleLineOptional: canDragEquipment
@@ -1488,6 +1496,8 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     onSetStatus: (id, next) => setSubHireStatusMut.mutate({ id, next }),
     onNew: canCreateSubHire ? () => openOrder(null) : undefined,
     onDuplicate: canCreateSubHire ? duplicateOrder : undefined,
+    onCreatePo: canCreatePo ? (id) => void createPurchaseOrderWithUndo(subHireWrites, id, invalidate) : undefined,
+    onAttachFile: canUpdateSubHire && canCreatePo ? openOrderSheet : undefined,
   });
   const orderIds = ordersSection ? ordersSection.rows.map((r) => r.id) : [];
   const selection = useRowSelection([...visibleIds, ...orderIds]);
@@ -1839,6 +1849,8 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
         }}
       />
 
+      {/* Comment thread + Rename dialog (row ⋯ verbs that only open a surface) */}
+      {lineExtras.overlays}
       {/* Edit accessories dialog (kebab → "Edit accessories") */}
       <EditAccessoryPlanDialog item={editAccessoryItem} onClose={() => setEditAccessoryItem(null)} />
       <AccessoryRemovalDialog

@@ -40,12 +40,14 @@ function rowOf(m: KitMember, menu: ActionMenuSpec, open: (m: KitMember) => void)
  * row ⋯ and a bulk bar. Present / Missing is the server's derived state, never a stored flag, so there is
  * no `Mark missing` verb (it would be a second source of truth).
  */
-export function KitContentsTab({ members, menu, bulk, onAdd, onAddBulk, onSelection }: {
+export function KitContentsTab({ members, menu, bulk, onAdd, onAddBulk, onCheck, onSelection }: {
   members: KitMember[];
   menu: (m: KitMember) => ActionMenuSpec;
   bulk: (rows: KitMember[]) => BulkAction[];
   onAdd?: () => void;
   onAddBulk?: () => void;
+  /** `Check by scanning ›`: the Scan page's check form on this kit. */
+  onCheck?: () => void;
   onSelection: (n: number) => void;
 }) {
   const router = useRouter();
@@ -62,6 +64,7 @@ export function KitContentsTab({ members, menu, bulk, onAdd, onAddBulk, onSelect
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <ListSegments segments={segments} value={seg} onChange={(k) => setSeg(k as KitSegmentKey)} />
         <span className="flex-1" />
+        {onCheck ? <button type="button" className={cn(link)} onClick={onCheck}>Check by scanning ›</button> : null}
         {onAdd ? <button type="button" className={cn(link)} onClick={onAdd}>Add items…</button> : null}
         {onAddBulk ? <button type="button" className={cn(link)} onClick={onAddBulk}>Add bulk item…</button> : null}
       </div>

@@ -1,4 +1,4 @@
-import { CheckCircle2, Copy, ExternalLink, Printer, RotateCcw, Trash2, Undo2, Archive } from "lucide-react";
+import { CheckCircle2, Copy, ExternalLink, Printer, RotateCcw, ScanLine, Trash2, Undo2, Archive, Wrench } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 
@@ -17,6 +17,8 @@ export interface KitPageCtx {
   isOut: boolean;
   /** The stored "reported missing" marker is set: only Mark complete clears it. */
   reportedMissing: boolean;
+  /** Opens the Scan page's check form on this kit (the one scan pipeline); never a second camera. */
+  onCheckByScanning?: () => void;
   onPrintLabel?: () => void;
   onMarkComplete?: () => void;
   onDuplicate?: () => void;
@@ -27,12 +29,13 @@ export interface KitPageCtx {
   onDelete?: () => void;
 }
 
-type PageVerb = keyof Pick<KitPageCtx, "onMarkComplete" | "onPrintLabel" | "onDuplicate" | "onForceReturn" | "onReinstate" | "onRetire" | "onDelete">;
+type PageVerb = keyof Pick<KitPageCtx, "onMarkComplete" | "onCheckByScanning" | "onPrintLabel" | "onDuplicate" | "onForceReturn" | "onReinstate" | "onRetire" | "onDelete">;
 type MenuItem = Omit<ActionItem, "onSelect">;
 
 /** The page ⋯ in order; a verb shows when the caller has its handler AND `applies` says this kit can take it. */
 const PAGE_ITEMS: [PageVerb, MenuItem, ((c: KitPageCtx) => boolean)?][] = [
   ["onMarkComplete", { key: "complete", label: "Mark complete", group: "edit", icon: CheckCircle2 }, (c) => c.reportedMissing],
+  ["onCheckByScanning", { key: "scan-check", label: "Check by scanning…", group: "edit", icon: ScanLine }],
   ["onPrintLabel", { key: "print", label: "Print label…", group: "documents", icon: Printer }],
   ["onDuplicate", { key: "duplicate", label: "New kit like this…", group: "organise", icon: Copy }],
   ["onForceReturn", { key: "force", label: "Force return…", group: "organise", icon: RotateCcw }, (c) => c.isOut],
@@ -41,7 +44,7 @@ const PAGE_ITEMS: [PageVerb, MenuItem, ((c: KitPageCtx) => boolean)?][] = [
   ["onDelete", { key: "delete", label: "Delete kit…", group: "danger", icon: Trash2, danger: true }],
 ];
 
-/** `Mark complete · Print label… · New kit like this… · Force return… · ─ · Retire kit… / Reinstate · Delete kit…`. */
+/** `Mark complete · Check by scanning… · Print label… · New kit like this… · Force return… · ─ · Retire kit… / Reinstate · Delete kit…`. */
 export function buildKitPageActions(ctx: KitPageCtx): ActionMenuSpec {
   return {
     items: PAGE_ITEMS.flatMap(([verb, item, applies]) => {
@@ -54,10 +57,11 @@ export function buildKitPageActions(ctx: KitPageCtx): ActionMenuSpec {
 }
 
 /** A Contents row: `Open · ─ · Remove from kit…` (the asset itself is never deleted). */
-export function buildKitMemberActions(ctx: { kind: "asset" | "bulk"; tag: string; onOpen?: () => void; onRemove?: () => void }): ActionMenuSpec {
+export function buildKitMemberActions(ctx: { kind: "asset" | "bulk"; tag: string; onOpen?: () => void; onBookRepair?: () => void; onRemove?: () => void }): ActionMenuSpec {
   return {
     items: compact([
       ctx.onOpen && { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
+      ctx.onBookRepair && ctx.kind === "asset" && { key: "repair", label: "Book a repair…", group: "organise", icon: Wrench, onSelect: ctx.onBookRepair },
       ctx.onRemove && {
         key: "remove",
         label: "Remove from kit…",

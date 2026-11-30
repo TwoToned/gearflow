@@ -17,6 +17,7 @@ vi.mock("@/lib/auth-client", () => ({ useActiveOrganization: () => ({ data: { id
 vi.mock("@/lib/use-permissions", () => ({ useCanDo: () => true }));
 vi.mock("@/hooks/use-native-kit", () => ({ useNativeKit: () => ({ data: h.kit, isLoading: false, notFound: false }) }));
 vi.mock("@/hooks/use-keyboard-shortcut", () => ({ useKeyboardShortcut: () => undefined }));
+vi.mock("@/components/warehouse/report-issue-dialog", () => ({ ReportIssueDialog: () => null }));
 vi.mock("@/hooks/use-kit-writes", () => ({ useKitWrites: () => ({}) }));
 vi.mock("@/hooks/use-warehouse-writes", () => ({ useWarehouseWrites: () => ({}) }));
 vi.mock("@/hooks/use-media-writes", () => ({ useMediaWrites: () => ({}) }));

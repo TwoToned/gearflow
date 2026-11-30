@@ -11,6 +11,8 @@ import { ProjectBoard } from "@/components/projects/project-board";
 import { ProjectLockGlyph } from "@/components/projects/project-lock-glyph";
 import { useJobListWrites } from "@/components/projects/use-job-list-writes";
 import { ListPage } from "@/components/ui/list-page";
+import { ToneText } from "@/components/ui/list-cells";
+import { factText } from "@/lib/primitives/facts";
 import type { ListFilterDef, ListPrimary } from "@/components/ui/list-page-parts";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
 import { StatusWord } from "@/components/ui/status-word";
@@ -18,6 +20,7 @@ import { TagPromptDialog } from "@/components/ui/tag-prompt-dialog";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useClients } from "@/hooks/use-clients";
 import { useListUrlState } from "@/hooks/use-list-url-state";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useMemberRoster } from "@/hooks/use-member-roster";
 import { usePaginatedTableResult } from "@/hooks/use-paginated-table-result";
 import { useServerQuery } from "@/hooks/use-server-query";
@@ -31,6 +34,7 @@ import {
   jobFilters,
   jobRowOf,
   jobSegments,
+  JOB_SEGMENT_EMPTY,
   jobsQueryArgs,
   jobsBuiltInViews,
   type JobSource,
@@ -72,16 +76,36 @@ interface Perms {
   update: boolean;
   create: boolean;
   remove: boolean;
+  warehouse: boolean;
 }
 
-function rowCtxFor(p: JobSource, perms: Perms, w: ReturnType<typeof useJobListWrites>, setDialog: (d: Dialog) => void): JobActionCtx {
+/** Statuses before a job is booked have nothing to pick: no Warehouse page entry for them. */
+const PRE_BOOKING = new Set(["ENQUIRY", "QUOTING", "QUOTED", "CANCELLED"]);
+
+function rowCtxFor(
+  p: JobSource,
+  perms: Perms,
+  w: ReturnType<typeof useJobListWrites>,
+  setDialog: (d: Dialog) => void,
+  push: (href: string) => void,
+): JobActionCtx {
   return {
+    onOpen: () => push(`/projects/${p.id}`),
+    onOpenWarehouse: perms.warehouse && !PRE_BOOKING.has(p.status ?? "ENQUIRY") ? () => push(`/warehouse/${p.id}`) : undefined,
     onSetStatus: perms.update ? (s) => w.setStatusOne(p.id, s) : undefined,
     onDuplicate: perms.create ? () => setDialog({ mode: "duplicate", project: p }) : undefined,
     onSaveAsTemplate: perms.create ? () => setDialog({ mode: "template", project: p }) : undefined,
     onCancel: perms.update ? () => void w.cancelOne(p.id) : undefined,
     onDelete: perms.remove ? () => void w.deleteOne(p.id) : undefined,
   };
+}
+
+/** The job number, mono and fixed width, leading the Job cell (desktop; the phone prints it in the sub line). */
+function jobNumberLead(numbers: ReadonlyMap<string, string>) {
+  const Lead = (row: LineRowData) => (
+    <span className="hidden w-[76px] shrink-0 truncate text-ui-text tabular-nums text-muted t-mono md:inline-block">{numbers.get(row.id)}</span>
+  );
+  return Lead;
 }
 
 function statusCell(row: LineRowData, p: JobSource) {
@@ -106,7 +130,13 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
   const router = useRouter();
   const now = useStableNow();
   const { state, setState } = useListUrlState(JOBS_SPEC);
-  const perms: Perms = { update: useCanDo("project", "update"), create: useCanDo("project", "create"), remove: useCanDo("project", "delete") };
+  const perms: Perms = {
+    update: useCanDo("project", "update"),
+    create: useCanDo("project", "create"),
+    remove: useCanDo("project", "delete"),
+    warehouse: useCanDo("warehouse", "read"),
+  };
+  const isMobile = useIsMobile();
 
   const { items, total, isLoading, counts } = useJobsPage(orgId, now, jobsQueryArgs(state, now));
   const { issues, blocking } = useJobExtras(orgId, items);
@@ -127,11 +157,13 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
   const { data: session } = useSession();
   const userId = session?.user.id;
   const builtInViews = React.useMemo(() => jobsBuiltInViews(userId), [userId]);
+  const numbers = new Map(items.map((p) => [p.id, p.projectNumber]));
   const rows = items.map((p) => {
-    const menu = buildJobActions({ title: p.name, status: p.status }, rowCtxFor(p, perms, w, setDialog));
+    const menu = buildJobActions({ title: p.name, status: p.status }, rowCtxFor(p, perms, w, setDialog, router.push));
     const pmName = p.projectManagerId ? pms.nameOf.get(p.projectManagerId) : undefined;
-    const row = jobRowOf(p, { issues: issues?.[p.id] ?? null, blocking: blocking?.[p.id] ?? 0, pmName }, menu);
-    return { ...row, cells: { status: statusCell(row, p) } };
+    const row = jobRowOf(p, { issues: issues?.[p.id] ?? null, blocking: blocking?.[p.id] ?? 0, pmName, phone: isMobile }, menu);
+    const dates = row.facts.dates;
+    return { ...row, cells: { status: statusCell(row, p), ...(dates ? { dates: <ToneText mono>{factText(dates)}</ToneText> } : {}) } };
   });
 
   // The board honours search only: in board view every segment, filter word and saved view is hidden.
@@ -139,7 +171,7 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
   const pageMenu = jobsPageMenu(state, setState, router.push, board);
 
   const goNew = () => router.push("/projects/new");
-  const primary: ListPrimary | undefined = perms.create ? { label: "New job", onSelect: goNew } : undefined;
+  const primary: ListPrimary | undefined = perms.create ? { label: "+ New job", onSelect: goNew } : undefined;
   const filters: ListFilterDef[] = jobFilters(
     (clients ?? []).map((c) => ({ id: c.id, name: c.name })),
     { value: clientSearch, onChange: setClientSearch },
@@ -153,8 +185,12 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
         title="Jobs"
         noun="jobs"
         bulkNoun="job"
-        searchPlaceholder="Search name, job #, client or location"
+        subline="Every job from enquiry to invoice"
+        count={(counts as Record<string, number> | undefined)?.all}
+        searchPlaceholder="Search job, number or client"
         segments={board ? [] : jobSegments(counts as Record<string, number> | undefined)}
+        segmentEmpty={JOB_SEGMENT_EMPTY}
+        leading={jobNumberLead(numbers)}
         filters={board ? [] : filters}
         columnsKey="jobs"
         views={[
@@ -246,9 +282,9 @@ function jobsPageMenu(
   };
   return {
     items: [
+      { key: "templates", label: "Templates", group: "edit", icon: FileStack, onSelect: () => push("/projects/templates") },
+      { key: "overbookings", label: "Overbookings", group: "edit", icon: TriangleAlert, onSelect: () => push("/overbookings") },
       ...(board ? [] : [toggleCancelled]),
-      { key: "templates", label: "Templates", group: "organise", icon: FileStack, onSelect: () => push("/projects/templates") },
-      { key: "overbookings", label: "Overbookings", group: "reporting", icon: TriangleAlert, onSelect: () => push("/overbookings") },
     ],
   };
 }

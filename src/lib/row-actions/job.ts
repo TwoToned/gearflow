@@ -1,4 +1,4 @@
-import { Copy, FileStack, Tag, Download, Trash2, XCircle } from "lucide-react";
+import { Copy, ExternalLink, FileStack, Tag, Download, Trash2, Warehouse, XCircle } from "lucide-react";
 
 import { JOB_STATUS_ORDER, jobStatusLabel } from "@/lib/list-views/jobs";
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
@@ -15,6 +15,10 @@ export interface JobActionRow {
  * write behind it (`projectWrites.*`).
  */
 export interface JobActionCtx {
+  /** Open the job's Overview (the row's own click does the same). */
+  onOpen?: () => void;
+  /** The job's warehouse page: absent when the caller cannot use the warehouse or the job is not yet booked. */
+  onOpenWarehouse?: () => void;
   onSetStatus?: (status: string) => void;
   onDuplicate?: () => void;
   onSaveAsTemplate?: () => void;
@@ -37,7 +41,7 @@ function statusItem(row: JobActionRow, ctx: JobActionCtx): Entry {
   const set = ctx.onSetStatus;
   return {
     key: "set-status",
-    label: "Set status",
+    label: "Set status…",
     group: "edit",
     onSelect: () => {},
     children: targets.map((s) => ({ key: `status-${s}`, label: jobStatusLabel(s), group: "edit" as const, onSelect: () => set(s) })),
@@ -49,7 +53,7 @@ function dangerItems(row: JobActionRow, ctx: JobActionCtx): Entry[] {
   return [
     ctx.onCancel && !cancelled && {
       key: "cancel",
-      label: "Cancel job",
+      label: "Cancel job…",
       group: "danger",
       icon: XCircle,
       danger: true,
@@ -80,9 +84,11 @@ function dangerItems(row: JobActionRow, ctx: JobActionCtx): Entry[] {
 export function buildJobActions(row: JobActionRow, ctx: JobActionCtx): ActionMenuSpec {
   return {
     items: compact([
+      ctx.onOpen && { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
+      ctx.onOpenWarehouse && { key: "warehouse", label: "Warehouse page", group: "edit", icon: Warehouse, onSelect: ctx.onOpenWarehouse },
       statusItem(row, ctx),
-      ctx.onDuplicate && { key: "duplicate", label: "Duplicate", group: "organise", icon: Copy, onSelect: ctx.onDuplicate },
-      ctx.onSaveAsTemplate && { key: "template", label: "Save as template", group: "organise", icon: FileStack, onSelect: ctx.onSaveAsTemplate },
+      ctx.onDuplicate && { key: "duplicate", label: "Duplicate…", group: "organise", icon: Copy, onSelect: ctx.onDuplicate },
+      ctx.onSaveAsTemplate && { key: "template", label: "Save as template…", group: "organise", icon: FileStack, onSelect: ctx.onSaveAsTemplate },
       ...dangerItems(row, ctx),
     ]),
   };

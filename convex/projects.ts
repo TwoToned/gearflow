@@ -11,6 +11,7 @@ import { getProjectWindow } from "./lib/projectWindow";
 import { DEAD_PROJECT_STATUSES, HARD_PROJECT_STATUSES } from "./lib/availabilityCore";
 import { createLiveVersionForProject } from "./lib/projectVersionState";
 import { loadOrgProjects } from "./lib/orgProjects";
+import { overdueReturnsFromRows, returnDueAt } from "./lib/overdueReturns";
 import {
   JOB_SEGMENT_KEYS,
   inStatusSegment,
@@ -142,10 +143,19 @@ export const listPage = query({
     const sorted = [...filtered].sort((x, y) => compareValues(keyFn(x), keyFn(y), dir));
     const { items: pageRows, total, totalPages } = paginateItems(sorted, page, pageSize);
 
-    const items = pageRows.map((p) => ({
-      ...redact(p),
-      client: p.clientId ? { name: clientNameFor(p.clientId) ?? null } : null,
-    }));
+    // Whole days past the end date for an overdue return (the SAME definition as the filter and the
+    // Home tile, `lib/overdueReturns.ts`), probed for THIS page's rows only; absent = not overdue.
+    const overdue = a.now != null ? await overdueReturnsFromRows(ctx, pageRows, a.now) : undefined;
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const items = pageRows.map((p) => {
+      const due = returnDueAt(p);
+      const overdueDays = overdue?.projectIds.has(p.id) && due != null && a.now != null ? Math.max(1, Math.floor((a.now - due) / DAY_MS)) : undefined;
+      return {
+        ...redact(p),
+        client: p.clientId ? { name: clientNameFor(p.clientId) ?? null } : null,
+        ...(overdueDays !== undefined ? { overdueDays } : {}),
+      };
+    });
 
     return { items, total, page, pageSize, totalPages };
   },

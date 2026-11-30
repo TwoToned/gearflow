@@ -102,7 +102,7 @@ describe("JobsList (smoke)", () => {
     expect(screen.getByText("Acme Corp")).toBeTruthy();
     expect(screen.getByText("Overbooked")).toBeTruthy();
     expect(screen.getByRole("tab", { name: /Booked/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "New job" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "+ New job" })).toBeTruthy();
   });
 
   it("derives the query from the URL: segment, filters, sort, page size 25 and a stable now", () => {
@@ -153,10 +153,11 @@ describe("JobsList (smoke)", () => {
     const user = userEvent.setup();
     render(<JobsList />);
     await user.click(screen.getByRole("button", { name: "Splendour Main Stage actions" }));
-    expect(await screen.findByText("Set status")).toBeTruthy();
-    expect(screen.getByText("Duplicate")).toBeTruthy();
-    expect(screen.getByText("Save as template")).toBeTruthy();
-    expect(screen.getByText("Cancel job")).toBeTruthy();
+    expect(await screen.findByText("Open")).toBeTruthy();
+    expect(screen.getByText("Set status…")).toBeTruthy();
+    expect(screen.getByText("Duplicate…")).toBeTruthy();
+    expect(screen.getByText("Save as template…")).toBeTruthy();
+    expect(screen.getByText("Cancel job…")).toBeTruthy();
   });
 
   it("the page menu holds Templates, Overbookings and Show cancelled", async () => {

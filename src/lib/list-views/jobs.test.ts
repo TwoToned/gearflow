@@ -62,9 +62,9 @@ describe("jobsQueryArgs", () => {
     });
   });
 
-  it("defaults: all segment, start-date ascending, cancelled hidden", () => {
+  it("defaults: all segment, start-date newest first, cancelled hidden", () => {
     const args = jobsQueryArgs(defaultListState(JOBS_SPEC), NOW);
-    expect(args).toMatchObject({ segment: "all", sortBy: "rentalStartDate", sortOrder: "asc", page: 1 });
+    expect(args).toMatchObject({ segment: "all", sortBy: "rentalStartDate", sortOrder: "desc", page: 1 });
     expect(args.includeCancelled).toBeUndefined();
     expect(args.statusIn).toBeUndefined();
   });
@@ -123,7 +123,7 @@ describe("jobRowOf", () => {
   it("issue and blocking badges become red dot-word flags", () => {
     expect(jobFlags({ issues: { hasOverbooked: true, hasReducedStock: true }, blocking: 2 })).toEqual([
       { label: "Overbooked", tone: "error" },
-      { label: "Blocked 2", tone: "error" },
+      { label: "2 blocking", tone: "error" },
     ]);
     expect(jobFlags({ issues: { hasOverbooked: false, hasReducedStock: true } })).toEqual([{ label: "Reduced stock", tone: "warning" }]);
     expect(jobFlags({})).toEqual([]);

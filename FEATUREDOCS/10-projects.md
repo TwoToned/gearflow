@@ -11,6 +11,14 @@ size is fixed at 25. Nothing about filters/sort/view is read from localStorage a
 column visibility, `colVis`, stays local). Config + row mapping live in
 `src/lib/list-views/jobs.ts`, row menu in `src/lib/row-actions/job.ts`.
 
+- **Fidelity pass:** default sort is the start date, **newest first** (`rentalStartDate:desc`); the job
+  number is the first thing in the Job cell (mono, `jobNumberLead`; the phone prints `#num · client`
+  in the sub line), dates print mono as `26 – 28 Dec`; flags read `1 blocking` and `18d overdue`
+  (`projects.listPage` returns `overdueDays` per page row from the same `overdueReturnsFromRows` rule as
+  the filter and the Home tile; absent = not overdue). Row ⋯: **Open** · **Warehouse page** (booked
+  jobs only, `warehouse:read`) · Set status… · Duplicate… · Save as template… · Cancel job…. Page ⋯:
+  Templates · Overbookings · Show cancelled. `Assign PM…` (bulk) and `Export this view` are not built (no
+  PM bulk write with an exact Undo; no all-matching-rows read).
 - **Segments** (counts from `projects.segmentCounts`): All (excludes CANCELLED), **Active**
   (D86: Booked + Out, derived from those two lists in `convex/lib/projectSegments.ts`; the same
   set Home's Active jobs tile counts), Quoting, Booked, Out, Done, **Needs you**

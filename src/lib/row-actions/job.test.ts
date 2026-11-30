@@ -9,6 +9,7 @@ describe("buildJobActions", () => {
   it("a live job: status, organise verbs, then a confirmed Cancel last; no Delete", () => {
     const spec = buildJobActions({ title: "Gig", status: "QUOTED" }, all);
     expect(keys(spec)).toEqual(["set-status", "duplicate", "template", "cancel"]);
+    expect(spec.items.at(-1)!.label).toBe("Cancel job…");
     const cancel = spec.items.at(-1)!;
     expect(cancel.danger).toBe(true);
     expect(cancel.confirm?.confirmLabel).toBe("Cancel job");
@@ -25,6 +26,12 @@ describe("buildJobActions", () => {
     const spec = buildJobActions({ title: "Gig", status: "CANCELLED" }, all);
     expect(keys(spec)).toEqual(["duplicate", "template", "delete"]);
     expect(spec.items.at(-1)!.confirm).toBeDefined();
+  });
+
+  it("Open and Warehouse page lead the menu when the caller has them", () => {
+    const spec = buildJobActions({ title: "Gig", status: "CONFIRMED" }, { ...all, onOpen: vi.fn(), onOpenWarehouse: vi.fn() });
+    expect(keys(spec).slice(0, 3)).toEqual(["open", "warehouse", "set-status"]);
+    expect(keys(buildJobActions({ title: "Gig", status: "CONFIRMED" }, { onOpen: vi.fn() }))).toEqual(["open"]);
   });
 
   it("an omitted handler makes the verb ABSENT, not disabled", () => {

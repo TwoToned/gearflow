@@ -1,6 +1,11 @@
 "use client";
 
+import { useContext } from "react";
+
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { CaseChips, PackIntoContext } from "@/components/warehouse/job/case-chips";
+import { intentStyles } from "@/lib/status-colors";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/action-menu";
 import type { Fact, LineRowData } from "@/lib/primitives/types";
@@ -27,6 +32,7 @@ export function JobRowSheet({
   selected: boolean;
   onToggleSelect: () => void;
 }) {
+  const packInto = useContext(PackIntoContext);
   if (!row) return null;
   const place = factText(row.facts.place);
   const qty = factText(row.facts.qty);
@@ -56,6 +62,34 @@ export function JobRowSheet({
               </li>
             ))}
           </ul>
+        )}
+        {packInto && (
+          <div className="rounded-[var(--r)] bg-paper-2 p-2.5 ring-1 ring-line">
+            <CaseChips label="Pack into" filled cases={packInto.cases} choice={packInto.choice} onChoose={packInto.onChoose} onNew={packInto.onNew} />
+          </div>
+        )}
+        {(row.chips?.length ?? 0) > 0 && (
+          <div aria-label="Units">
+            <div className="t-label mb-1">Units</div>
+            <ul className="flex flex-wrap gap-1.5">
+              {row.chips!.map((c) => (
+                <li key={c.id} className="inline-flex items-center">
+                  <button
+                    type="button"
+                    title={c.title}
+                    disabled={!c.onSelect}
+                    onClick={() => void c.onSelect?.()}
+                    className={cn("t-mono inline-flex min-h-11 items-center gap-1 rounded-[var(--r)] px-2.5 text-caption font-medium", intentStyles[c.intent].pill)}
+                  >
+                    {c.label}
+                    {c.note && <span className="opacity-75">· {c.note}</span>}
+                    {c.glyph && <span aria-hidden="true">{c.glyph}</span>}
+                  </button>
+                  {c.menu && <ActionMenu spec={c.menu} label={`${c.label} actions`} />}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <div className="flex items-center gap-2">
           <Button className="min-h-11 flex-1" variant={selected ? "line" : "primary"} onClick={() => { onToggleSelect(); onOpenChange(false); }}>

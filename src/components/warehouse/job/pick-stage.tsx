@@ -42,7 +42,7 @@ function prepNote(i: PrepSelectionInfo): string | undefined {
 export function PickStage({ sections, selection, prepInfo, prepHandlers, saleItems, customUnits, batch, toolbar }: PickStageProps) {
   return (
     <div className="flex flex-col gap-3" data-testid="pick-stage">
-      <ScanModeBar mode={batch.mode} onModeChange={batch.onModeChange} batchNames={batch.names} onFinish={batch.onFinish} onClear={batch.onClear} />
+      <ScanModeBar batchNames={batch.names} onFinish={batch.onFinish} onClear={batch.onClear} />
       <SaleItemsToPrep {...saleItems} />
       <CustomUnitPanel {...customUnits} />
       {toolbar}

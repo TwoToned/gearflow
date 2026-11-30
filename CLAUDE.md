@@ -1256,6 +1256,12 @@ once per click and adds no guard of its own; never derive a second reverse mutat
 - **`page.tsx` must stay ≤ 800 lines** (`page-size.test.ts`, a real assertion, no ratchet): put logic in
   `components/warehouse/job/use-*` hooks and dialogs.
 - Phone: `StageActionBar` + `JobRowSheet`; the pinned dock is `PinnedAboveBottomNav` (shared with `BulkBar`).
+- **Row facts are DERIVED by `warehouseDetail.rowFacts`, never stored or recomputed client-side** (shelf, `PO-n due`,
+  skipped accessories, the latest failed check per unit, truck + packer): one `ReadBudget`, a cut means the fact is
+  ABSENT (a unit never checked is `…`, never a pass). A skipped accessory is `accessoryPlan.excluded` +
+  `excludedReasons` written by `setAccessoryExcludedNative` (the Equipment tab's own plan field, no new storage), its
+  Undo reads its own audit row (`accessorySkip` marker) and re-runs the packed gate. A Move-to-case / drag Undo
+  (`undoMoveUnitsNative`) reads `metadata.moves` of the forward row: never accept a "restore to" from the client.
 - **`StageActionBar` is the persistent verbs row (above the table, always present):** `Deploy all · n` /
   `Receive all · n` / `De-prep all · n` run the existing handlers over every line, `Prep ▾` is disabled with
   nothing ticked. The Out verb is `Receive`. The active case is chosen by `CaseChips` (never a dropdown in

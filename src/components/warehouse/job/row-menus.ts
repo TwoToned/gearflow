@@ -1,7 +1,9 @@
 import { parentAlreadyPrepped, type LineItem } from "@/components/warehouse/warehouse-types";
 import { keysForRowIds, prepSelectionInfo } from "@/lib/warehouse-job-keys";
-import { buildWarehouseAccessoryActions } from "@/lib/row-actions/warehouse-accessory";
-import { buildWarehouseLineActions } from "@/lib/row-actions/warehouse-line";
+import { buildSkippedAccessoryActions, buildWarehouseAccessoryActions } from "@/lib/row-actions/warehouse-accessory";
+import { buildWarehouseUnitActions } from "@/lib/row-actions/warehouse-unit";
+import type { RowVerbs } from "./use-row-verbs";
+import { buildWarehouseLineActions, type WarehouseLineActionCtx } from "@/lib/row-actions/warehouse-line";
 import type { JobRowsCtx, JobStage } from "@/lib/warehouse-job-rows";
 import type { StageActions } from "./use-stage-actions";
 import type { PrepActions } from "./use-prep-actions";
@@ -17,6 +19,15 @@ export interface RowMenuDeps {
   onReportIssue: (li: LineItem) => void;
   activeCaseLabel?: string;
   verify?: NonNullable<JobRowsCtx["verify"]>;
+  /** Skip / Pack anyway / Where it has been / Run the check only (each absent when the caller may not). */
+  verbs?: RowVerbs;
+}
+
+/** The ONE serialised asset a line stands for (its units' assets, or its own); `null` when it spans several. */
+function soleAsset(li: LineItem): { id: string; tag: string } | null {
+  const own = (li.units ?? []).flatMap((u) => (u.asset ? [{ id: u.asset.id, tag: u.asset.assetTag }] : []));
+  if (own.length) return own.length === 1 ? own[0] : null;
+  return li.assetId && li.asset ? { id: li.assetId, tag: li.asset.assetTag } : null;
 }
 
 function prepLabel(lineItems: LineItem[], id: string): { label: string; parentUnits: number; accessoryLines: number } {
@@ -65,11 +76,34 @@ export function rowMenus(d: RowMenuDeps): NonNullable<JobRowsCtx["menus"]> {
           onMoveToCase: moveToCase(d, li.id),
           onMoveBack: moveBack(d, li.id),
           onReportIssue: () => d.onReportIssue(li),
+          ...sole(d, li),
         },
       );
     },
     accessory: (parent, acc) => accessoryMenu(d, parent, acc),
+    unit: (li, u) => (u.asset ? unitMenu(d, li, u.asset, u.id) : undefined),
+    skipped: (parent, s) => buildSkippedAccessoryActions({ title: s.name }, { onPackAnyway: d.verbs?.packAnyway ? () => d.verbs!.packAnyway!(parent, s) : undefined }),
   };
+}
+
+/** `Run the check only` / `Where it has been` on a line that is ONE serialised asset (a multi-unit line has them per chip). */
+function sole(d: RowMenuDeps, li: LineItem): Pick<WarehouseLineActionCtx, "onCheckOnly" | "onHistory"> {
+  const a = soleAsset(li);
+  if (!a || !d.verbs) return {};
+  return {
+    onCheckOnly: d.verbs.checkOnly ? () => d.verbs!.checkOnly!(a.tag) : undefined,
+    onHistory: d.verbs.history ? () => d.verbs!.history!(a.id, a.tag) : undefined,
+  };
+}
+
+/** One unit chip's ⋯ (spec §9.4). Move to case is a Prepped verb (it is a packed unit that has a case to leave). */
+function unitMenu(d: RowMenuDeps, li: LineItem, asset: { id: string; assetTag: string }, unitId: string) {
+  return buildWarehouseUnitActions({ tag: asset.assetTag }, {
+    onMoveToCase: d.stage === "prepped" ? () => d.move.openMoveForUnit(unitId) : undefined,
+    onCheckOnly: d.verbs?.checkOnly ? () => d.verbs!.checkOnly!(asset.assetTag) : undefined,
+    onHistory: d.verbs?.history ? () => d.verbs!.history!(asset.id, asset.assetTag) : undefined,
+    onReportFault: () => d.onReportIssue(li),
+  });
 }
 
 function accessoryMenu(d: RowMenuDeps, parent: LineItem, acc: LineItem) {
@@ -87,6 +121,8 @@ function accessoryMenu(d: RowMenuDeps, parent: LineItem, acc: LineItem) {
       onUnpack: moveBack(d, acc.id, state),
       onToggleVerify: d.verify ? () => d.verify!.toggle(acc.id) : undefined,
       onReportFault: () => d.onReportIssue(acc),
+      // Only a model-list (bulk) accessory that is still to pick can be left behind; the verb is absent without the permission.
+      onSkip: d.verbs?.skip && state === "pick" && acc.bulkAssetId ? () => d.verbs!.skip!(parent, acc) : undefined,
     },
   );
 }

@@ -12,6 +12,7 @@ import { isRelocatedLineId } from "@/components/warehouse/relocate-accessories";
 import { deriveItemStage, type WarehouseStageKey } from "@/components/warehouse/warehouse-stages";
 import type { ActionMenuSpec, LineRowData, LineRowSectionData, StateGlyph } from "@/lib/primitives/types";
 import { accessoryFacts, casesText, lineTag, statusFlagsFor, subLineFor, tagsText, unitChipsFor } from "@/lib/warehouse-job-row-facts";
+import type { RowFacts, SkippedAccessory } from "@/lib/warehouse-row-facts-view";
 import { getStatusIntent } from "@/lib/status-colors";
 import { isInternalStockLine } from "@/lib/warehouse-subhire-filter";
 import { GEAR_STAGE_LABELS } from "@/lib/vocabulary";
@@ -39,6 +40,8 @@ export interface JobRowsCtx {
   onlyIds?: ReadonlySet<string>;
   /** Units packed per case (the container read's `unitCount`), for a Prepped case head's `n packed`. */
   containerPacked?: ReadonlyMap<string, number>;
+  /** A case's kind word (`Road case`, the model of the asset that is the case), for its head. */
+  containerKind?: ReadonlyMap<string, string>;
   /** Prepped / Out: each accessory row offers `Verify` (present) and the verified ids feed the deploy / return gates. */
   verify?: { verified: ReadonlySet<string>; toggle: (accessoryId: string) => void };
   /** Click on a unit chip: scans that tag through the stage's ONE scan pipeline. */
@@ -47,7 +50,17 @@ export interface JobRowsCtx {
   menus?: {
     line?: (li: LineItem) => ActionMenuSpec | undefined;
     accessory?: (parent: LineItem, accessory: LineItem) => ActionMenuSpec | undefined;
+    /** A serialised unit's ⋯ (Move to case… · Run the check only · Where it has been · Report a fault). */
+    unit?: (li: LineItem, unit: NonNullable<LineItem["units"]>[number]) => ActionMenuSpec | undefined;
+    /** A skipped accessory's ⋯ (`Pack anyway`); absent = no menu. */
+    skipped?: (parent: LineItem, skipped: SkippedAccessory) => ActionMenuSpec | undefined;
   };
+  /** Derived server facts (`warehouseDetail.rowFacts`): shelf, PO due, failed checks, skipped accessories. */
+  facts?: RowFacts;
+  /** A relocated accessory's parent line (for its `accessory of … · parent in …` sub-line). */
+  parentOf?: (lineId: string) => LineItem | undefined;
+  /** `Mon` for a PO due date (the page's formatter). */
+  formatDay?: (ms: number) => string;
 }
 
 export interface JobSection { section: LineRowSectionData; rows: LineRowData[]; key: string }
@@ -133,6 +146,18 @@ function accessoryRows(
   });
 }
 
+/** Accessories the plan leaves behind for this job: derived rows (no child line exists), each `Skipped · reason`. */
+function skippedRows(li: LineItem, ctx: JobRowsCtx): LineRowData[] {
+  if (ctx.stage !== "pick" && ctx.stage !== "prepped") return [];
+  return (ctx.facts?.skippedOf(li) ?? []).map((s) => ({
+    id: `skipped:${li.id}:${s.accessoryId}`, kind: "accessory", selectable: false, title: s.name,
+    tagsCell: { tags: s.tag ?? "—" },
+    facts: { qty: { kind: "qty", value: 0 } },
+    status: { label: s.reason ? `Skipped · ${s.reason}` : "Skipped", intent: "neutral" as const },
+    menu: ctx.menus?.skipped?.(li, s),
+  } satisfies LineRowData));
+}
+
 /** Kit members under a kit parent (Prepped / Out only): each can be ticked `Verify` before the kit goes. */
 function kitMemberRows(li: LineItem, verify: NonNullable<JobRowsCtx["verify"]>): LineRowData[] {
   if (!li.kitId) return [];
@@ -150,7 +175,7 @@ export function buildJobRow(li: LineItem, ctx: JobRowsCtx, packWithParent: (acce
   const caseId = resolveItemContainerId(li);
   const place = caseId ? ctx.containerLabelById.get(caseId) ?? li.prepContainer : li.prepContainer;
   const members = ctx.verify ? kitMemberRows(li, ctx.verify) : [];
-  const children = members.concat(accessoryRows(li, packWithParent, (a) => { const id = resolveItemContainerId(a); return id ? ctx.containerLabelById.get(id) ?? null : null; }, ctx.verify, ctx));
+  const children = members.concat(accessoryRows(li, packWithParent, (a) => { const id = resolveItemContainerId(a); return id ? ctx.containerLabelById.get(id) ?? null : null; }, ctx.verify, ctx), skippedRows(li, ctx));
   return {
     id: li.id, kind: kindOf(li), title: modelDisplayName(li), tags: tagsOf(li),
     glyphs: glyphsFor(li, ctx),
@@ -161,15 +186,25 @@ export function buildJobRow(li: LineItem, ctx: JobRowsCtx, packWithParent: (acce
   };
 }
 
+/** A relocated accessory (packed apart from its parent): `accessory of Aura · parent in LX-04 · deploys and returns with it`. */
+function relocatedSubLine(li: LineItem, ctx: JobRowsCtx): string | undefined {
+  if (!isRelocatedLineId(li.id) || !li.parentLineItemId) return undefined;
+  const parent = ctx.parentOf?.(li.parentLineItemId);
+  if (!parent) return undefined;
+  const parentCase = resolveItemContainerId(parent);
+  const where = parentCase ? ctx.containerLabelById.get(parentCase) : undefined;
+  return [`accessory of ${modelDisplayName(parent)}`, where ? `parent in ${where}` : "parent loose", "deploys and returns with it"].join(" · ");
+}
+
 /** The sub-line, red chips, tag cell, unit chips and ⋯ of a line (all derived on read, see `warehouse-job-row-facts`). */
 function derivedCells(li: LineItem, ctx: JobRowsCtx): Partial<LineRowData> {
   const short = ctx.shortById?.get(li.id) ?? 0;
   const pick = ctx.stage === "pick";
   return {
-    subtitle: subLineFor(li, { pick, short, labelById: ctx.containerLabelById }),
-    statusFlags: statusFlagsFor(li, { short, pick }),
+    subtitle: relocatedSubLine(li, ctx) ?? subLineFor(li, { pick, short, labelById: ctx.containerLabelById, facts: ctx.facts, formatDay: ctx.formatDay }),
+    statusFlags: statusFlagsFor(li, { short, pick, facts: ctx.facts }),
     tagsCell: { tags: tagsText(li), cases: casesText(li, ctx.containerLabelById) },
-    chips: unitChipsFor(li, ctx.containerLabelById, ctx.onScanUnit),
+    chips: unitChipsFor(li, ctx.containerLabelById, ctx.onScanUnit, { facts: ctx.facts, menu: ctx.menus?.unit ? (u) => ctx.menus!.unit!(li, u) : undefined }),
     menu: ctx.menus?.line?.(li),
   };
 }
@@ -203,8 +238,12 @@ function sectionCounts(key: string, lines: number, ctx: JobRowsCtx): Pick<LineRo
   if (ctx.stage !== "prepped") return { count: lines };
   if (!key) return { note: `${lines} line${lines === 1 ? "" : "s"}`, hint: "drop here to take out of a case" };
   const packed = ctx.containerPacked?.get(key);
-  return packed == null ? { count: lines } : { note: `${packed} packed` };
+  const kind = ctx.containerKind?.get(key);
+  return packed == null ? { count: lines } : { note: `${kind ? `${kind} · ` : ""}${packed} packed` };
 }
+
+const byShelf = (lines: LineItem[], facts: RowFacts) =>
+  [...lines].sort((a, b) => (facts.shelfOf(a) ?? "￿").localeCompare(facts.shelfOf(b) ?? "￿", undefined, { numeric: true }));
 
 /** Sections for the active stage: category groups on To pick, case groups (Loose last) afterwards. */
 export function buildJobSections(items: LineItem[], ctx: JobRowsCtx): JobSection[] {
@@ -218,6 +257,8 @@ export function buildJobSections(items: LineItem[], ctx: JobRowsCtx): JobSection
     const key = ctx.stage === "pick" ? ctx.categoryOf(li) : (resolveItemContainerId(li) ?? "");
     groups.set(key, [...(groups.get(key) ?? []), li]);
   }
+  // To pick walks the shelves: inside a category, lines sort by the shelf they sit on (none last).
+  if (ctx.stage === "pick" && ctx.facts) for (const [k, m] of groups) groups.set(k, byShelf(m, ctx.facts));
   const keys = [...groups.keys()].sort((a, b) => (ctx.stage === "pick" ? a.localeCompare(b) : (a ? 0 : 1) - (b ? 0 : 1)));
   return keys.map((key) => {
     const title = ctx.stage === "pick" ? key : key ? ctx.containerLabelById.get(key) ?? "Case" : "Loose";

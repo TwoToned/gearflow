@@ -4,6 +4,17 @@ import type { DetailHeaderProps } from "@/components/ui/detail-header";
 import type { ActionItem, ActionMenuSpec } from "@/lib/primitives/types";
 import { getStatusIntent } from "@/lib/status-colors";
 
+/** The header's truck line from the job's earliest outbound service: `Truck 11 Nov 06:30 · Van 2`, `Client collects 11 Nov`. */
+export function truckLine(
+  out: { kind: "truck" | "client"; date: number | null; time: string | null; vehicle: string | null } | null | undefined,
+  formatDay: (ms: number) => string,
+): string | undefined {
+  if (!out) return undefined;
+  const when = [out.date != null ? formatDay(out.date) : null, out.time].filter(Boolean).join(" ");
+  const head = [out.kind === "client" ? "Client collects" : "Truck", when].filter(Boolean).join(" ");
+  return [head, out.vehicle].filter(Boolean).join(" · ");
+}
+
 /** What the warehouse header needs; the page computes the strings. */
 export interface WarehouseHeaderInput {
   name: string;

@@ -141,7 +141,11 @@ export interface RowChip {
   intent: ColorIntent;
   /** Trailing state glyph (`✓`, `✕`, `…`). */
   glyph?: string;
+  /** Hover/title text (`1 check failed: Lens clean`). */
+  title?: string;
   onSelect?: () => void | Promise<void>;
+  /** The unit's own ⋯ (spec §9.4: Move to case… · Run the check only · Where it has been · Report a fault). */
+  menu?: ActionMenuSpec;
 }
 
 export interface LineRowData {

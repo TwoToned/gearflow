@@ -221,6 +221,8 @@ export function useLineItemWrites() {
 
   const addM = useMutation(api.lineItemWrites.addLineItemSmartNative);
   const updateAccessoryPlanM = useMutation(api.lineItemWrites.updateAccessoryPlanNative);
+  const setAccessoryExcludedM = useMutation(api.lineItemWrites.setAccessoryExcludedNative);
+  const undoSetAccessoryExcludedM = useMutation(api.lineItemWrites.undoSetAccessoryExcludedNative);
   const resyncProjectAccessoriesM = useMutation(api.lineItemWrites.resyncProjectAccessoriesNative);
   const resyncProjectKitsM = useMutation(api.lineItemWrites.resyncProjectKitsNative);
   const addCustomM = useMutation(api.lineItemWrites.addCustomNative);
@@ -377,6 +379,29 @@ export function useLineItemWrites() {
           auditId: createId(),
           now: Date.now(),
         });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    /** The warehouse's `Skip for this job…` (`exclude: true`, a reason is required) and `Pack anyway`. Returns the
+     *  audit id its ids-only Undo (`undoSetAccessoryExcluded`) takes; `changed: false` has nothing to undo. */
+    setAccessoryExcluded: async (a: { lineId: string; accessoryId: string; exclude: boolean; reason?: string }): Promise<{ changed: boolean; auditId: string }> => {
+      const auditId = createId();
+      try {
+        const res = await setAccessoryExcludedM({
+          id: a.lineId, organizationId: requireOrg(), accessoryId: a.accessoryId, exclude: a.exclude, reason: a.reason,
+          actor: actor(), auditId, now: Date.now(),
+        });
+        return { changed: res.changed, auditId };
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    undoSetAccessoryExcluded: async (lineId: string, auditId: string): Promise<{ restored: string[] }> => {
+      try {
+        return await undoSetAccessoryExcludedM({ id: lineId, organizationId: requireOrg(), auditId, actor: actor(), now: Date.now() });
       } catch (e) {
         throw mapNativeWriteError(e);
       }

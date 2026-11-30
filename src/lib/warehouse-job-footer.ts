@@ -7,12 +7,13 @@ import { accessoryChildrenOf, type LineItem } from "@/components/warehouse/wareh
 
 export interface JobFooterCounts { pick: number; prepped: number; out: number; returned: number; deprepped: number }
 
-export function jobFooterText(counts: JobFooterCounts, equipment: readonly LineItem[]): string | null {
+export function jobFooterText(counts: JobFooterCounts, equipment: readonly LineItem[], skipped = 0): string | null {
   const total = counts.pick + counts.prepped + counts.out + counts.returned + counts.deprepped;
   if (total === 0) return null;
   const acc = equipment.flatMap((li) => accessoryChildrenOf(li)).filter((a) => a.status !== "CANCELLED");
   const packed = acc.filter((a) => a.prepStatus === "PACKED" || a.status === "CHECKED_OUT" || a.status === "RETURNED").length;
   const parts = [`${total - counts.pick} of ${total} prepped`];
-  if (acc.length > 0) parts.push(`accessories: ${packed} packed · ${acc.length - packed} to pick`);
+  if (acc.length > 0) parts.push(`accessories: ${packed} packed · ${acc.length - packed} to pick${skipped > 0 ? ` · ${skipped} skipped` : ""}`);
+  else if (skipped > 0) parts.push(`${skipped} skipped`);
   return parts.join(" · ");
 }

@@ -77,17 +77,20 @@ function ChipList({ chips }: { chips: RowChip[] }) {
       {chips.map((c) => {
         const styles = intentStyles[c.intent];
         return (
-          <button
-            key={c.id}
-            type="button"
-            disabled={!c.onSelect}
-            onClick={() => void c.onSelect?.()}
-            className={cn("t-mono inline-flex min-h-7 items-center gap-1 rounded-[var(--r)] px-2 text-caption font-medium", styles.pill, c.onSelect && "hover:brightness-110")}
-          >
-            {c.label}
-            {c.note && <span className="opacity-75">· {c.note}</span>}
-            {c.glyph && <span aria-hidden="true">{c.glyph}</span>}
-          </button>
+          <span key={c.id} className="inline-flex items-center">
+            <button
+              type="button"
+              disabled={!c.onSelect}
+              title={c.title}
+              onClick={() => void c.onSelect?.()}
+              className={cn("t-mono inline-flex min-h-7 items-center gap-1 rounded-[var(--r)] px-2 text-caption font-medium", styles.pill, c.onSelect && "hover:brightness-110")}
+            >
+              {c.label}
+              {c.note && <span className="opacity-75">· {c.note}</span>}
+              {c.glyph && <span aria-hidden="true">{c.glyph}</span>}
+            </button>
+            {c.menu && <ActionMenu spec={c.menu} label={`${c.label} actions`} />}
+          </span>
         );
       })}
     </div>

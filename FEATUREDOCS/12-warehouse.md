@@ -70,8 +70,8 @@ same name. `?stage=` selects a stage; the old `?tab=` links (emails, bookmarks) 
   progress bar (the share of lines that have left To pick, `stageProgress`). A footer line (`JobFooter`,
   `jobFooterText`): `19 of 30 prepped · accessories: n packed · n to pick` + `Print pull slip · Case labels`.
   Header: back chevron, `#number`, `View project ↗` button, `Job overview ↗` / `Equipment tab ↗` /
-  `Only what needs me` in ⋯, `Packing list` in Documents ▾. Needs backend: the truck / van / dock line,
-  the case kind (`Road case`), shelf ordering and a skipped-accessory count.
+  `Only what needs me` in ⋯, `Packing list` in Documents ▾. The truck line, packer name, case kind, shelf
+  ordering, skipped count and failed checks come from `warehouseDetail.rowFacts` (see "Derived row facts").
 - **Prepped case heads and drag (J18/J19).** A case head reads `LX-04 · 12 packed` (`containerPacked` from
   the container read's `unitCount`) with `Packing` / `Sealed` and `Active` dot-words; Loose reads `n lines`
   and "drop here to take out of a case". The case ⋯ is `buildWarehouseCaseActions`
@@ -98,10 +98,30 @@ same name. `?stage=` selects a stage; the old `?tab=` links (emails, bookmarks) 
   `buildWarehouseLineActions` / `buildWarehouseAccessoryActions` (`src/lib/row-actions/warehouse-*.ts`) over the
   SAME handlers the action bar calls, narrowed to the row (`job/row-menus.ts`): `Prep n + accessories` / `Prep
   parent only` (To pick), `Move to case…`, `Unpack · back to pick` (Prepped; later stages keep `Move to <stage>`),
-  accessory `Pack with the parent` / `Pack into <active case>` / `Mark verified` / `Report a fault`. Not built (no
-  write exists): `Skip for this job…` and `Pack anyway` (a per-job accessory skip), `Run the check only`,
-  `Where it has been`; the sub-line's shelf, `PO-n due` and `n skipped`, and a `n failed check` chip have no
-  source on this page.
+  accessory `Pack with the parent` / `Pack into <active case>` / `Mark verified` / `Report a fault`, and the
+  backend-lane verbs below.
+- **Derived row facts and the backend-lane verbs (BK-W).** ONE bounded live read beside the bundle,
+  `warehouseDetail.rowFacts` (`ReadBudget`, `truncated`), feeds the row builders through `RowFacts`
+  (`src/lib/warehouse-row-facts-view.ts`): `shelf <location>` (the units' assets' `locationId`, `A3-14 +1` for
+  several; To pick sorts lines by it), `PO-118 due 14 Nov` (the open sub-hire order covering the short line's model:
+  its linked PO's number / expected date, else the sub-hire's own; needs `subHire:read`), `n skipped`, a
+  `n failed check` red chip and the ✕ / ✓ / … glyph on a unit chip (the unit's LATEST check run, grouped by the
+  records' shared `performedAt`; a unit never checked is `…`, never a pass; it also feeds `n need you`), and the
+  header's truck line + packer name. All derived, nothing stored.
+  - **`Skip for this job…` / `Pack anyway`** write the parent line's EXISTING `accessoryPlan.excluded` +
+    `excludedReasons` through `lineItemWrites.setAccessoryExcludedNative` (needs `project:manage_line_items`, so the item
+    is absent for a packer without it; a reason is required; a packed accessory must be unpacked first; an accessory fixed
+    to the unit, not from the model's list, is refused). Skipped rows are derived from the plan (`Skipped · reason`, no
+    child line exists). Its Undo is `undoSetAccessoryExcludedNative`, ids only, on `fieldEditUndo` (author, window, once,
+    compare-and-set on the whole plan, refuses a snapshot that is not an accessory-skip row or that would newly exclude a
+    packed accessory).
+  - **`Where it has been`** is `activityLog.assetHistory` (the asset's audit rows + the jobs it was on, bounded, money
+    redacted like every activity read) in a read-only sheet from the row (a one-asset line) and each unit chip ⋯.
+    **`Run the check only`** opens the Scan page's Check mode on the tag (`/scan?mode=check&tag=`, its own exact Undo).
+  - **Move to case / a drag now has an exact Undo:** `moveUnitsNative` records each unit's previous case in its audit
+    row; `projectContainerPlanWrites.undoMoveUnitsNative` takes ids only and restores only units still where the move
+    left them (author, 10-minute server window, once, partial = counted `skipped`).
+  - `projectContainers.listForProject` returns `typeLabel` (the model of the asset that is the case: `Road case`).
 - **No localStorage pick list.** The online pick list and its tick persistence are deleted; "picked" is the
   `To pick → Prepped` move (the pull sheet document remains under Documents).
 

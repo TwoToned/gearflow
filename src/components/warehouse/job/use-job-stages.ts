@@ -29,6 +29,7 @@ import type { JobGates } from "./use-job-gates";
 import type { StageMutations } from "./job-types";
 import type { PrepActions } from "./use-prep-actions";
 import { rowMenus } from "./row-menus";
+import type { RowExtras } from "./use-row-verbs";
 
 type Stage = "prepped" | "out" | "returned" | "deprepped";
 type Feedback = ReturnType<typeof useScanFeedback>;
@@ -62,11 +63,14 @@ export function useJobStages(deps: {
   prep: PrepActions;
   /** Find text and the `n need you` set (`warehouse-job-needs`), shared by every stage's sections. */
   filter: { query: string; onlyIds?: ReadonlySet<string> };
+  /** Derived server facts + the verbs built over them (`use-row-verbs`). */
+  extras: RowExtras;
 }) {
   const { projectId, stage, dockMode, lineItems, items, cases, gates, move, mutations, stageActions, deploy, scanFeedback, filter } = deps;
   const { containerLabelById } = cases;
   const caseWrites = usePackingCaseWrites(projectId);
   const containerPacked = new Map(cases.realContainers.map((c) => [c.id, c.unitCount]));
+  const containerKind = new Map(cases.realContainers.flatMap((c) => (c.typeLabel ? [[c.id, c.typeLabel] as const] : [])));
   const verifyCtx = {
     verified: gates.verifiedKitItems,
     toggle: (id: string) => gates.setVerifiedKitItems((p) => { const n = new Set(p); if (!n.delete(id)) n.add(id); return n; }),
@@ -76,11 +80,12 @@ export function useJobStages(deps: {
     const verify = s === "prepped" || s === "out" ? verifyCtx : undefined;
     return {
       stage: s, containerLabelById, categoryOf: () => "", ...(verify ? { verify } : {}),
-      query: filter.query, onlyIds: filter.onlyIds, containerPacked,
+      facts: deps.extras.facts, formatDay: deps.extras.formatDay, parentOf: (id) => lineItems.find((l) => l.id === id),
+      query: filter.query, onlyIds: filter.onlyIds, containerPacked, containerKind,
       // A unit chip scans that tag through the stage's own scan (lazily: both are declared below).
       ...(s === "returned" ? { onScanUnit: (tag: string) => void returnedScan.scan(tag) } : s === "deprepped" ? {} : { onScanUnit: (tag: string) => void movingScan(tag) }),
       menus: rowMenus({
-        lineItems, stage: s, stageActions, prep: deps.prep, move, onReportIssue: deps.onReportIssue, verify,
+        lineItems, stage: s, stageActions, prep: deps.prep, move, onReportIssue: deps.onReportIssue, verify, verbs: deps.extras.verbs,
         activeCaseLabel: cases.activeContainerId ? containerLabelById.get(cases.activeContainerId) : undefined,
       }),
     };

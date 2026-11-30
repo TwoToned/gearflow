@@ -2,6 +2,7 @@
 
 import { useWarehouseScan } from "@/hooks/use-warehouse-scan";
 import { rowMenus } from "./row-menus";
+import type { RowExtras } from "./use-row-verbs";
 import type { useMoveToCase } from "./use-move-to-case";
 import { useRowSelection } from "@/lib/primitives/use-row-selection";
 import { buildJobSections, type JobSection } from "@/lib/warehouse-job-rows";
@@ -30,10 +31,13 @@ export function usePickStage(deps: {
   move: ReturnType<typeof useMoveToCase>; onReportIssue: (li: LineItem) => void;
   /** Find text and the `n need you` set; one pair shared with every stage. */
   filter: { query: string; onlyIds?: ReadonlySet<string> };
+  /** Derived server facts + the verbs / overlays built over them (`use-row-verbs`). */
+  extras: RowExtras;
 }) {
-  const { projectId, dockMode, lineItems, equipmentItems, overbookedMap, cases, gates, checkFlow, prep, scanPrep, stageActions, scanFeedback, invalidate, move, onReportIssue, filter } = deps;
+  const { projectId, dockMode, lineItems, equipmentItems, overbookedMap, cases, gates, checkFlow, prep, scanPrep, stageActions, scanFeedback, invalidate, move, onReportIssue, filter, extras } = deps;
   const sections: JobSection[] = buildJobSections(equipmentItems, {
     stage: "pick",
+    facts: extras.facts, formatDay: extras.formatDay,
     query: filter.query,
     onlyIds: filter.onlyIds,
     containerLabelById: cases.containerLabelById,
@@ -42,7 +46,7 @@ export function usePickStage(deps: {
     // A unit chip scans that tag through the one pipeline below (read lazily: `scan` is declared after).
     onScanUnit: (tag) => void scan.scan(tag),
     menus: rowMenus({
-      lineItems, stage: "pick", stageActions, prep, move, onReportIssue,
+      lineItems, stage: "pick", stageActions, prep, move, onReportIssue, verbs: extras.verbs,
       activeCaseLabel: cases.activeContainerId ? cases.containerLabelById.get(cases.activeContainerId) : undefined,
     }),
   });

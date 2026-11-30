@@ -1,6 +1,8 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/input";
+import type { ScanCheckMode } from "@/components/warehouse/scan-prep-dialogs";
 import { CaseChips, type CaseChip } from "@/components/warehouse/job/case-chips";
 import type { ContainerChoice } from "@/lib/warehouse-container-choice";
 import type { JobStageKey } from "@/components/warehouse/job/stage-card";
@@ -18,8 +20,50 @@ const STAGE_NOTE: Partial<Record<JobStageKey, string>> = {
  * right the `n need you` chip (filters to shorts / missing / damaged) and a `Find` input. The verbs row sits
  * under it (`StageActionBar`). Presentational: the page owns the state.
  */
+/** `Checks  As I scan · Bulk after` and, while scans are held, `Run checks · n` (prototype `renderToolbar`, To pick only). */
+function ChecksControl({ checks }: { checks: NonNullable<JobToolbarProps["checks"]> }) {
+  const word = (m: ScanCheckMode, label: string) => (
+    <button
+      key={m}
+      type="button"
+      aria-pressed={checks.mode === m}
+      onClick={() => checks.onModeChange(m)}
+      className={cn(
+        "inline-flex min-h-11 items-center border-b-2 px-1 text-caption font-medium [@media(pointer:fine)]:min-h-8",
+        checks.mode === m ? "border-red text-ink" : "border-transparent text-muted hover:text-ink",
+      )}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div role="group" aria-label="Checks" className="flex flex-wrap items-center gap-3">
+      <span className="text-caption text-muted">Checks</span>
+      {word("inline", "As I scan")}
+      {word("batch", "Bulk after")}
+      {checks.mode === "ask" && <span className="text-caption text-muted">asked on the first scan that needs one</span>}
+      {checks.pending > 0 && (
+        <Button size="sm" variant="line" onClick={checks.onRun}>Run checks · {checks.pending}</Button>
+      )}
+    </div>
+  );
+}
+
+interface JobToolbarProps {
+  stage: JobStageKey;
+  cases: CaseChip[];
+  choice: ContainerChoice;
+  onChoose: (next: ContainerChoice) => void;
+  onNewCase: () => void;
+  /** Lines that need a person, and whether the list is filtered to them. */
+  needs: { count: number; on: boolean; toggle: () => void };
+  find: { value: string; onChange: (v: string) => void };
+  /** To pick: the prep-check mode and the scans held for `Bulk after`. */
+  checks?: { mode: ScanCheckMode; onModeChange: (m: ScanCheckMode) => void; pending: number; onRun: () => void };
+}
+
 export function JobToolbar({
-  stage, cases, choice, onChoose, onNewCase, needs, find,
+  stage, cases, choice, onChoose, onNewCase, needs, find, checks,
 }: {
   stage: JobStageKey;
   cases: CaseChip[];
@@ -29,10 +73,12 @@ export function JobToolbar({
   /** Lines that need a person, and whether the list is filtered to them. */
   needs: { count: number; on: boolean; toggle: () => void };
   find: { value: string; onChange: (v: string) => void };
+  checks?: JobToolbarProps["checks"];
 }) {
   const note = STAGE_NOTE[stage];
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="job-toolbar">
+      {stage === "pick" && checks ? <ChecksControl checks={checks} /> : null}
       {stage === "pick" || stage === "prepped" ? (
         <CaseChips cases={cases} choice={choice} onChoose={onChoose} onNew={onNewCase} />
       ) : note ? (

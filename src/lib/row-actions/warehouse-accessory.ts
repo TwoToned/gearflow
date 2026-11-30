@@ -1,11 +1,11 @@
-import { AlertTriangle, ArrowLeftRight, CircleCheck, PackageCheck, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, CircleCheck, PackageCheck, SkipForward, Undo2 } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primitives/types";
 
 /**
  * An accessory row's ⋯ on the warehouse job table (spec §9.5, prototype `accmenu`). The items follow the
  * accessory's own state; a handler that is omitted means no write backs it for this caller, so the item is
- * ABSENT. Not built (no per-job skip write exists yet): `Skip for this job…`, `Pack anyway`.
+ * ABSENT. `Skip for this job…` and a skipped row's `Pack anyway` sit on `setAccessoryExcludedNative`.
  */
 export interface WarehouseAccessoryRow {
   title: string;
@@ -26,7 +26,14 @@ export interface WarehouseAccessoryActionCtx {
   /** Mark verified / Unverify (Prepped and Out gate a move forward). */
   onToggleVerify?: () => void;
   onReportFault?: () => void;
+  /** To pick: `Skip for this job…` (asks a reason, then `accessoryPlan.excluded`); absent without `manage_line_items`. */
+  onSkip?: () => void;
 }
+
+/** A skipped accessory's ⋯: the one verb that reverses it. `onPackAnyway` is absent without the permission. */
+export const buildSkippedAccessoryActions: RowActionBuilder<{ title: string }, { onPackAnyway?: () => void }> = (_row, ctx): ActionMenuSpec => ({
+  items: ctx.onPackAnyway ? [{ key: "pack-anyway", label: "Pack anyway", group: "organise", icon: PackageCheck, onSelect: ctx.onPackAnyway }] : [],
+});
 
 type Entry = ActionItem | null;
 const item = (key: string, label: string, icon: ActionItem["icon"], onSelect: (() => void) | undefined, group: ActionItem["group"] = "organise"): Entry =>
@@ -36,6 +43,7 @@ function pickItems(ctx: WarehouseAccessoryActionCtx): Entry[] {
   return [
     item("pack-with-parent", "Pack with the parent", PackageCheck, ctx.onPackWithParent),
     item("pack-into-active", ctx.activeCaseLabel ? `Pack into ${ctx.activeCaseLabel}` : "Pack into the active case", PackageCheck, ctx.onPackIntoActive),
+    item("skip", "Skip for this job…", SkipForward, ctx.onSkip),
   ];
 }
 

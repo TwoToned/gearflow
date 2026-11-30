@@ -1,4 +1,4 @@
-import { ArrowLeftRight, PackageCheck, PackageOpen, Undo2, Wrench } from "lucide-react";
+import { ArrowLeftRight, ClipboardCheck, History, PackageCheck, PackageOpen, Undo2, Wrench } from "lucide-react";
 
 import { buildGearLineActions, type GearLineActionRow } from "@/lib/row-actions/gear-line";
 import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primitives/types";
@@ -22,6 +22,10 @@ export interface WarehouseLineActionCtx {
   onMoveBack?: () => void;
   onConvertToCustom?: () => void;
   onConvertBackToInventory?: () => void;
+  /** `Run the check only`: the Scan page's Check mode on this unit's tag, no prep write. One serialised unit only. */
+  onCheckOnly?: () => void;
+  /** `Where it has been`: the asset's history sheet. One serialised unit only (a multi-unit line has it per unit chip). */
+  onHistory?: () => void;
 }
 
 const BACK_LABEL: Record<JobStage, string | null> = {
@@ -43,6 +47,8 @@ function warehouseItems(ctx: WarehouseLineActionCtx): ActionItem[] {
     ...prepItems(ctx),
     ctx.onMoveToCase && ctx.stage !== "deprepped" ? { key: "move-to-case", label: "Move to case…", group: "organise", icon: ArrowLeftRight, onSelect: ctx.onMoveToCase } : null,
     ctx.onMoveBack && back ? { key: "move-back", label: back, group: "organise", icon: Undo2, onSelect: ctx.onMoveBack } : null,
+    ctx.onCheckOnly ? { key: "check-only", label: "Run the check only", group: "reporting", icon: ClipboardCheck, onSelect: ctx.onCheckOnly } : null,
+    ctx.onHistory ? { key: "history", label: "Where it has been", group: "reporting", icon: History, onSelect: ctx.onHistory } : null,
     ctx.onConvertToCustom ? { key: "prep-as-custom", label: "Prep as custom item", group: "organise", icon: PackageOpen, onSelect: ctx.onConvertToCustom } : null,
     ctx.onConvertBackToInventory ? { key: "custom-back", label: "Convert back to inventory", group: "organise", icon: Wrench, onSelect: ctx.onConvertBackToInventory } : null,
   ];

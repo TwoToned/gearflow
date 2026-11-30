@@ -6,9 +6,10 @@
 import {
   accessoryChildrenOf, isBulkItem, resolveItemContainerId, type LineItem,
 } from "@/components/warehouse/warehouse-types";
-import type { RowChip, RowFlag } from "@/lib/primitives/types";
+import type { ActionMenuSpec, RowChip, RowFlag } from "@/lib/primitives/types";
 import { getStatusIntent } from "@/lib/status-colors";
 import type { WarehouseStageKey } from "@/components/warehouse/warehouse-stages";
+import type { RowFacts } from "@/lib/warehouse-row-facts-view";
 
 type Unit = NonNullable<LineItem["units"]>[number];
 
@@ -45,12 +46,13 @@ const count = (n: number, word: string): RowFlag[] => (n > 0 ? [{ label: `${n} $
  * The red chips that replace the stage word: Short n (To pick only), damaged and missing. `failed check`
  * has no input on this page (check results are not loaded), so it is not built.
  */
-export function statusFlagsFor(li: LineItem, opts: { short?: number; pick?: boolean }): RowFlag[] {
+export function statusFlagsFor(li: LineItem, opts: { short?: number; pick?: boolean; facts?: RowFacts }): RowFlag[] {
   const own = li.units ?? [];
   const damaged = own.filter((u) => u.returnCondition === "DAMAGED").length;
   const missing = accessoryChildrenOf(li).reduce((n, a) => n + (a.units ?? []).filter((u) => u.returnCondition === "MISSING").length, 0);
   const short = opts.pick && (opts.short ?? 0) > 0 ? [{ label: `Short ${opts.short}`, tone: "error" as const }] : [];
-  return [...short, ...count(missing, "missing"), ...count(damaged, "damaged")];
+  // A failed check is the unit's LATEST run (`warehouseDetail.rowFacts`); a unit never checked adds nothing.
+  return [...short, ...count(opts.facts?.failedUnits(li) ?? 0, "failed check"), ...count(missing, "missing"), ...count(damaged, "damaged")];
 }
 
 /** A multi-quantity serialised line has no line-level asset, so `isBulkItem` is true for it: units carry the truth. */
@@ -90,29 +92,54 @@ const hasCheck = (li: LineItem) => (li.model?._count?.modelCheckItems ?? 0) > 0 
  * The row sub-line, each part only when its data exists. Not built (no source on the page): shelf,
  * `PO-n due …`, `n skipped`.
  */
-export function subLineFor(li: LineItem, opts: { pick: boolean; short?: number; labelById: ReadonlyMap<string, string> }): string | undefined {
+export function subLineFor(
+  li: LineItem,
+  opts: { pick: boolean; short?: number; labelById: ReadonlyMap<string, string>; facts?: RowFacts; formatDay?: (ms: number) => string },
+): string | undefined {
+  const shelf = opts.facts?.shelfOf(li);
+  const po = opts.facts?.poOf(li);
+  const skipped = opts.facts?.skippedOf(li).length ?? 0;
   const pickParts = opts.pick ? [hasCheck(li) ? "check on prep" : null, opts.short ? `${opts.short} short` : null] : [];
   const parts = [
     li.kitId ? "kit" : `${li.quantity} ${isSerialised(li) ? "serialised" : "bulk"}`,
+    shelf ? `shelf ${shelf}` : null,
     ...pickParts,
+    // The PO behind a shortfall is shown only while the line is actually short.
+    opts.pick && opts.short && po ? `${po.number}${po.dueAt != null && opts.formatDay ? ` due ${opts.formatDay(po.dueAt)}` : ""}` : null,
     accessoriesText(li, opts.labelById),
+    skipped > 0 ? `${skipped} skipped` : null,
   ].filter((p): p is string => !!p);
   return parts.join(" · ");
 }
 
 /** One chip per serialised unit: tag, its case once packed, tinted by the unit's own stage. */
-export function unitChipsFor(li: LineItem, labelById: ReadonlyMap<string, string>, onScan?: (tag: string) => void): RowChip[] | undefined {
+export function unitChipsFor(
+  li: LineItem,
+  labelById: ReadonlyMap<string, string>,
+  onScan?: (tag: string) => void,
+  extra?: { facts?: RowFacts; menu?: (u: Unit) => ActionMenuSpec | undefined },
+): RowChip[] | undefined {
   if (li.kitId || !isSerialised(li)) return undefined;
   const chips = (li.units ?? []).flatMap((u): RowChip[] => {
     const tag = u.asset?.assetTag;
     if (!tag) return [];
     const stage = unitStage(u);
+    const check = extra?.facts?.unitCheck(li, u.assetId);
     return [{
       id: u.id, label: tag,
       note: u.containerId && stage !== "to_prep" ? labelById.get(u.containerId) ?? "Case" : undefined,
       intent: getStatusIntent("gearStage", stage),
+      glyph: checkGlyph(check, hasCheck(li)),
+      title: check?.failed ? `${check.failed} check${check.failed === 1 ? "" : "s"} failed: ${check.labels.join(", ")}` : undefined,
       onSelect: onScan ? () => onScan(tag) : undefined,
+      menu: extra?.menu?.(u),
     }];
   });
   return chips.length ? chips : undefined;
+}
+
+/** `✕` the latest run failed, `✓` it passed, `…` a check is due and none has run; none when the model has no check. */
+function checkGlyph(check: { failed: number } | undefined, due: boolean): string | undefined {
+  if (check) return check.failed > 0 ? "✕" : "✓";
+  return due ? "…" : undefined;
 }

@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { Loader2, Send, X, Trash2, Wrench, Check, Ban } from "lucide-react";
+import { Loader2, Send, X, Trash2, Wrench, Check } from "lucide-react";
+import { formatDateWithTime } from "@/lib/formatters";
+import { confirmFacts, operationTitle } from "@/lib/mira/confirm-card";
 import { useMira } from "@/components/providers/mira-context-provider";
 import { useServerMutation } from "@/hooks/use-server-mutation";
 import { useServerQuery } from "@/hooks/use-server-query";
@@ -42,6 +44,8 @@ export function MiraPanel() {
   const [messages, setMessages] = useState<MiraMessage[]>([]);
   const [loadedConversationId, setLoadedConversationId] = useState<string | null | undefined>(undefined);
   const scrollRef = useRef<HTMLDivElement>(null);
+  /** Cards the user confirmed this session: the pending flag clears server-side, so the card is replaced by its done line. */
+  const [confirmed, setConfirmed] = useState<Record<string, { title: string; at: number }>>({});
 
   const { data: conversation, isLoading: isLoadingConversation } = useServerQuery({
     queryKey: ["mira-conversation"],
@@ -73,6 +77,8 @@ export function MiraPanel() {
   const confirm = useServerMutation({
     mutationFn: (messageId: string) => confirmMiraPendingAction(messageId),
     onSuccess: (res, messageId) => {
+      const op = messages.find((m) => m.id === messageId)?.pendingConfirmation?.operation;
+      setConfirmed((prev) => ({ ...prev, [messageId]: { title: op ? operationTitle(op) : "Action", at: Date.now() } }));
       setMessages((prev) => [...prev.map((m) => (m.id === messageId ? { ...m, pendingConfirmation: null } : m)), ...res.newMessages]);
     },
   });
@@ -129,6 +135,7 @@ export function MiraPanel() {
           messages={messages}
           askPending={ask.isPending}
           askError={ask.error}
+          confirmed={confirmed}
           onConfirm={(id) => confirm.mutate(id)}
           onDismiss={(id) => dismiss.mutate(id)}
           actionPending={confirm.isPending || dismiss.isPending}
@@ -215,10 +222,12 @@ function MiraMessageList({
   messages,
   askPending,
   askError,
+  confirmed,
   onConfirm,
   onDismiss,
   actionPending,
 }: {
+  confirmed: Record<string, { title: string; at: number }>;
   isLoadingConversation: boolean;
   messages: MiraMessage[];
   askPending: boolean;
@@ -232,7 +241,7 @@ function MiraMessageList({
     <>
       {isEmpty && <p className="text-xs text-muted">Ask about the project you&apos;re viewing, or say &ldquo;list assets&rdquo;.</p>}
       {messages.map((m) => (
-        <MiraMessageRow key={m.id} message={m} onConfirm={() => onConfirm(m.id)} onDismiss={() => onDismiss(m.id)} actionPending={actionPending} />
+        <MiraMessageRow key={m.id} message={m} confirmed={confirmed[m.id]} onConfirm={() => onConfirm(m.id)} onDismiss={() => onDismiss(m.id)} actionPending={actionPending} />
       ))}
       {askPending && (
         <div className="flex items-center gap-1.5 text-xs text-muted">
@@ -244,13 +253,68 @@ function MiraMessageList({
   );
 }
 
+/**
+ * The Confirm card (§6d.4): the operation as words, its arguments, the one line
+ * that says who approves. Confirm replays exactly this stored call as the user;
+ * the model has no way to press it (it has no `confirm` argument).
+ */
+function ConfirmCard({
+  pending,
+  onConfirm,
+  onDismiss,
+  actionPending,
+}: {
+  pending: NonNullable<MiraMessage["pendingConfirmation"]>;
+  onConfirm: () => void;
+  onDismiss: () => void;
+  actionPending: boolean;
+}) {
+  const facts = confirmFacts((pending.args ?? {}) as Record<string, unknown>);
+  return (
+    <div className="border-l-2 border-warn pl-2.5 text-[11px]" data-testid="mira-confirm-card">
+      <h4 className="text-[12px] font-semibold text-ink">{operationTitle(pending.operation)}</h4>
+      <p className="mb-1.5 text-ink">{pending.summary}</p>
+      {facts.length > 0 && (
+        <dl className="mb-2 grid grid-cols-[84px_1fr] gap-x-2 gap-y-0.5">
+          {facts.map((f) => (
+            <div key={f.label} className="contents">
+              <dt className="text-muted">{f.label}</dt>
+              <dd className="min-w-0 break-words text-ink">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <div className="flex items-center gap-3">
+        <Button type="button" size="sm" disabled={actionPending} onClick={onConfirm}>
+          <Check className="h-3.5 w-3.5" /> Confirm
+        </Button>
+        <button type="button" disabled={actionPending} onClick={onDismiss} className="text-muted hover:text-ink disabled:opacity-50">
+          Dismiss
+        </button>
+      </div>
+      <p className="mt-1.5 text-muted">Mira cannot approve this itself. Confirming replays exactly this call as you.</p>
+    </div>
+  );
+}
+
+/** The card's done state: what ran, and that the user (not Mira) confirmed it. */
+function ConfirmedLine({ title, at }: { title: string; at: number }) {
+  return (
+    <p className="border-l-2 border-line-2 pl-2.5 text-[11px] text-muted">
+      {title} · Confirmed by you · {formatDateWithTime(new Date(at))}
+    </p>
+  );
+}
+
 function MiraMessageRow({
   message,
+  confirmed,
   onConfirm,
   onDismiss,
   actionPending,
 }: {
   message: MiraMessage;
+  confirmed?: { title: string; at: number };
   onConfirm: () => void;
   onDismiss: () => void;
   actionPending: boolean;
@@ -280,18 +344,9 @@ function MiraMessageRow({
         </div>
       )}
       {message.pendingConfirmation && (
-        <div className="rounded-[var(--r)] border border-border bg-paper-2 p-2.5 text-[11px]">
-          <p className="mb-2 text-ink">{message.pendingConfirmation.summary}</p>
-          <div className="flex gap-2">
-            <Button type="button" size="sm" disabled={actionPending} onClick={onConfirm}>
-              <Check className="h-3.5 w-3.5" /> Confirm
-            </Button>
-            <Button type="button" size="sm" variant="line" disabled={actionPending} onClick={onDismiss}>
-              <Ban className="h-3.5 w-3.5" /> Dismiss
-            </Button>
-          </div>
-        </div>
+        <ConfirmCard pending={message.pendingConfirmation} onConfirm={onConfirm} onDismiss={onDismiss} actionPending={actionPending} />
       )}
+      {confirmed && <ConfirmedLine title={confirmed.title} at={confirmed.at} />}
     </div>
   );
 }

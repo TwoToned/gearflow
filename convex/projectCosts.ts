@@ -3,6 +3,7 @@ import { query } from "./_generated/server";
 import { requireOrgPermission } from "./lib/auth";
 import { canSeeJobCost } from "./lib/crewPayVisibility";
 import { liveRows } from "./lib/versionScope";
+import { subHireChargedRevenue } from "./lib/recalc";
 
 /**
  * Operational P&L for a project (Phase 3 browser-direct — replaces the
@@ -15,6 +16,10 @@ import { liveRows } from "./lib/versionScope";
 
 const costsShape = {
   equipmentRevenue: v.number(),
+  // Additive: the slice of `equipmentRevenue` that is sub-hired gear charged on to the client (the
+  // Finance tab's "Sub-hire charged on" row). Derived on read, never stored. All-zero below the
+  // job-cost line like every other field of this read.
+  subHireRevenue: v.number(),
   // WS11 (#950) — sale revenue/COGS bucket, additive alongside the existing ones.
   saleRevenue: v.number(),
   saleCostTotal: v.number(),
@@ -37,6 +42,7 @@ const costsShape = {
 
 const EMPTY = {
   equipmentRevenue: 0,
+  subHireRevenue: 0,
   saleRevenue: 0,
   saleCostTotal: 0,
   serviceRevenue: 0,
@@ -86,6 +92,11 @@ export const operationalCosts = query({
       if (s.type === "LABOUR") labourServiceRevenue += s.lineTotal;
     }
 
+    // Sub-hire charged on: the sub-hire-sourced slice of the LIVE equipment lines (the ONE predicate,
+    // `subHireChargedRevenue`, which the revenue buckets' own filters sit beside in recalc.ts).
+    const lines = await liveRows(ctx, project, "projectLineItems");
+    const subHireRevenue = subHireChargedRevenue(lines.filter((li) => li.organizationId === orgId));
+
     // Maintenance cost: mirrors aggregateMaintenanceForProject (non-cancelled).
     const maintenance = await ctx.db
       .query("maintenanceRecords")
@@ -119,6 +130,7 @@ export const operationalCosts = query({
 
     return {
       equipmentRevenue,
+      subHireRevenue,
       saleRevenue,
       saleCostTotal,
       serviceRevenue,

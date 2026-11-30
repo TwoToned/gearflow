@@ -114,6 +114,53 @@ describe("projectContainers.listForProject", () => {
     expect(res.find((c) => c.id === "c3")?.tag).toBe("TUB-BATCH-1");
   });
 
+  // `by_cuid` is a global, NON-unique index: a racing mirror/backfill can leave
+  // two rows with the same `id` (CLAUDE.md "Always use createIfMissing"). One
+  // such duplicate must not take the whole warehouse job page down with an
+  // uncaught `.unique()` throw — the tag lookup degrades to the org's own row.
+  test("a duplicated or foreign-org case asset row does not crash the read", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("assets", { id: "case-asset", organizationId: OTHER, modelId: "mdl1", assetTag: "FOREIGN-TAG", status: "AVAILABLE" });
+      await ctx.db.insert("assets", { id: "case-asset", organizationId: ORG, modelId: "mdl1", assetTag: "CASE-012", status: "AVAILABLE" });
+      await ctx.db.insert("assets", { id: "case-asset", organizationId: ORG, modelId: "mdl1", assetTag: "CASE-012", status: "AVAILABLE" });
+      await ctx.db.insert("projectLineItems", {
+        id: "bulk-tub-li", organizationId: ORG, projectId: "p1", versionId: V1, lineageId: "bulk-tub-li",
+        type: "EQUIPMENT", quantity: 1, sortOrder: 3, isContainerLineItem: true, containerId: "c3",
+        createdAt: NOW, updatedAt: NOW,
+      });
+      await ctx.db.insert("projectContainers", {
+        id: "c3", organizationId: ORG, projectId: "p1", versionId: V1, lineageId: "c3",
+        kind: "BULK_ASSET", bulkAssetId: "bulk-tub", label: "Tub Batch", lineItemId: "bulk-tub-li",
+        sortOrder: 2, createdAt: NOW, updatedAt: NOW,
+      });
+      await ctx.db.insert("bulkAssets", { id: "bulk-tub", organizationId: ORG, modelId: "mdl2", assetTag: "TUB-BATCH-1" });
+      await ctx.db.insert("bulkAssets", { id: "bulk-tub", organizationId: ORG, modelId: "mdl2", assetTag: "TUB-BATCH-1" });
+    });
+
+    const res = await t.withIdentity(asUser(ORG)).query(api.projectContainers.listForProject, {
+      orgId: ORG, projectId: "p1",
+    });
+
+    expect(res).toHaveLength(3);
+    // The org's own row wins; the foreign-org row's tag never leaks.
+    expect(res.find((c) => c.id === "c1")?.tag).toBe("CASE-012");
+    expect(res.find((c) => c.id === "c3")?.tag).toBe("TUB-BATCH-1");
+  });
+
+  test("a case asset that exists only in another org resolves to a null tag", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("assets", { id: "case-asset", organizationId: OTHER, modelId: "mdl1", assetTag: "FOREIGN-TAG", status: "AVAILABLE" });
+    });
+    const res = await t.withIdentity(asUser(ORG)).query(api.projectContainers.listForProject, {
+      orgId: ORG, projectId: "p1",
+    });
+    expect(res.find((c) => c.id === "c1")?.tag).toBeNull();
+  });
+
   test("cross-org project returns empty rather than another org's containers", async () => {
     const t = makeT();
     await seed(t);

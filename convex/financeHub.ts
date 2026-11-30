@@ -111,10 +111,27 @@ async function loadRefs(ctx: QueryCtx, orgId: string, projectIds: Set<string>, b
     if (c.contactName) clientContact.set(c.id, c.contactName);
   }
 
+  // Convex holds only the manager's user id: the name comes from `users`, and ONLY for a user who is a member of
+  // this org (the invoice-read caller may see a colleague's name, never another tenant's user).
+  const pmIds = [...new Set([...byId.values()].map((p) => p.projectManagerId).filter((u): u is string => !!u))];
+  const grantedPms = pmIds.slice(0, budget.take(pmIds.length));
+  const pmName = new Map<string, string>();
+  await Promise.all(grantedPms.map(async (userId) => {
+    const member = await ctx.db.query("members").withIndex("by_org_user", (q) => q.eq("organizationId", orgId).eq("userId", userId)).first();
+    if (!member) return;
+    const user = await ctx.db.query("users").withIndex("by_cuid", (q) => q.eq("id", userId)).first();
+    if (user?.name) pmName.set(userId, user.name);
+  }));
+
   const ref = (projectId: string): HubProjectRef | null => {
     const p = byId.get(projectId);
     if (!p) return null;
-    return { id: p.id, projectNumber: p.projectNumber, name: p.name, clientId: p.clientId ?? null, clientName: p.clientId ? (clientName.get(p.clientId) ?? null) : null, clientContact: p.clientId ? (clientContact.get(p.clientId) ?? null) : null };
+    return {
+      id: p.id, projectNumber: p.projectNumber, name: p.name, clientId: p.clientId ?? null,
+      clientName: p.clientId ? (clientName.get(p.clientId) ?? null) : null,
+      clientContact: p.clientId ? (clientContact.get(p.clientId) ?? null) : null,
+      projectManager: p.projectManagerId ? (pmName.get(p.projectManagerId) ?? null) : null,
+    };
   };
   return { ref };
 }

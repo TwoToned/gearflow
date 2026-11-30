@@ -33,6 +33,8 @@ export interface HubProjectRef {
   clientName: string | null;
   /** The client's named contact (the embedded `clients.contactName`, already read with the client): the opt-in Contact column. */
   clientContact?: string | null;
+  /** The job's project manager's NAME (the opt-in PM column): resolved only for a user who is a member of this org, else null. */
+  projectManager?: string | null;
 }
 
 export interface QuoteHubRow {

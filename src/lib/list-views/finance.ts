@@ -185,6 +185,7 @@ export function quoteColumns(moneyVisible: boolean): FactColumn[] {
     { id: "status", header: "Status", sortKey: "status" },
     { id: "sent", header: "Sent", sortKey: "sent" },
     { id: "contact", header: "Contact", optional: true },
+    { id: "pm", header: "PM", optional: true },
     ...(moneyVisible ? [{ id: "total", header: "Total", sortKey: "total", align: "end" as const }] : []),
   ];
 }
@@ -195,6 +196,7 @@ export function invoiceColumns(moneyVisible: boolean, xeroConnected: boolean): F
     { id: "status", header: "Status", sortKey: "status" },
     { id: "issued", header: "Issued", sortKey: "issued" },
     { id: "contact", header: "Contact", optional: true },
+    { id: "pm", header: "PM", optional: true },
     ...(xeroConnected ? [{ id: "xero", header: "Xero" }] : []),
     ...(moneyVisible ? [{ id: "total", header: "Total", sortKey: "total", align: "end" as const }] : []),
   ];
@@ -208,6 +210,8 @@ export interface HubProjectSource {
   name: string;
   clientName: string | null;
   clientContact?: string | null;
+  /** The job's project manager's name (org member only); the opt-in PM column. */
+  projectManager?: string | null;
 }
 
 export interface QuoteSource {
@@ -309,6 +313,7 @@ export function quoteRow(q: QuoteSource, menu?: ActionMenuSpec, timeZone?: strin
     facts: defined({
       job: jobFact(q.project),
       contact: text(q.project?.clientContact ?? undefined),
+      pm: text(q.project?.projectManager ?? undefined),
       status: text(quoteStatusLine(q)),
       sent: text(q.sentAt == null ? undefined : dateLabel(q.sentAt, timeZone)),
       // Absent when the server did not send it; a sent quote's frozen total prints, a draft has none.
@@ -345,6 +350,7 @@ export function invoiceRow(i: InvoiceSource, menu?: ActionMenuSpec, timeZone?: s
     facts: defined({
       job: jobFact(i.project),
       contact: text(i.project?.clientContact ?? undefined),
+      pm: text(i.project?.projectManager ?? undefined),
       status: text(invoiceStatusLine(i)),
       issued: text(i.issuedAt == null ? undefined : dateLabel(i.issuedAt, timeZone)),
       xero: i.xero ? text(XERO_WORDS[i.xero.status] ?? i.xero.status) : undefined,

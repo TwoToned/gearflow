@@ -55,8 +55,8 @@ describe("columns: a money column exists only when the server sent money", () =>
   it("quotes and invoices", () => {
     expect(quoteColumns(true).map((c) => c.id)).toContain("total");
     expect(quoteColumns(false).map((c) => c.id)).not.toContain("total");
-    expect(invoiceColumns(false, true).map((c) => c.id)).toEqual(["job", "status", "issued", "contact", "xero"]);
-    expect(invoiceColumns(true, false).map((c) => c.id)).toEqual(["job", "status", "issued", "contact", "total"]);
+    expect(invoiceColumns(false, true).map((c) => c.id)).toEqual(["job", "status", "issued", "contact", "pm", "xero"]);
+    expect(invoiceColumns(true, false).map((c) => c.id)).toEqual(["job", "status", "issued", "contact", "pm", "total"]);
     expect(invoiceColumns(true, false).every((c) => c.id !== "total" || c.sortKey === "total")).toBe(true);
   });
   it("Contact is an opt-in column carrying the client's named contact, absent when there is none", () => {

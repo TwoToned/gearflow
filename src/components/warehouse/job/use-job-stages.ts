@@ -9,7 +9,10 @@ import { buildJobSections, type JobRowsCtx, type JobSection } from "@/lib/wareho
 import { keysForRowIds } from "@/lib/warehouse-job-keys";
 import { bulkDeprepKeys, planDeprepScan, type DeprepScanResult } from "@/lib/warehouse-deprep-scan";
 import type { ScanLookup } from "@/lib/warehouse-scan-classify";
-import type { ActionMenuSpec, RowSelection } from "@/lib/primitives/types";
+import type { ActionMenuSpec, RowFlag, RowSelection } from "@/lib/primitives/types";
+import { buildWarehouseCaseActions } from "@/lib/row-actions/warehouse-case";
+import { usePackingCaseWrites } from "@/hooks/use-packing-case-writes";
+import type { JobTableDnd } from "./job-table-dnd";
 import { lookupAssetForScan } from "@/server/warehouse";
 import { lookupDeprepScan } from "@/server/warehouse-deprep-scan";
 import { jobRowIds } from "./job-table";
@@ -57,9 +60,13 @@ export function useJobStages(deps: {
   onReportIssue: (li: LineItem) => void; onReturn: (keys: string[]) => void;
   clearContainer: (label: string) => void;
   prep: PrepActions;
+  /** Find text and the `n need you` set (`warehouse-job-needs`), shared by every stage's sections. */
+  filter: { query: string; onlyIds?: ReadonlySet<string> };
 }) {
-  const { projectId, stage, dockMode, lineItems, items, cases, gates, move, mutations, stageActions, deploy, scanFeedback } = deps;
+  const { projectId, stage, dockMode, lineItems, items, cases, gates, move, mutations, stageActions, deploy, scanFeedback, filter } = deps;
   const { containerLabelById } = cases;
+  const caseWrites = usePackingCaseWrites(projectId);
+  const containerPacked = new Map(cases.realContainers.map((c) => [c.id, c.unitCount]));
   const verifyCtx = {
     verified: gates.verifiedKitItems,
     toggle: (id: string) => gates.setVerifiedKitItems((p) => { const n = new Set(p); if (!n.delete(id)) n.add(id); return n; }),
@@ -69,6 +76,7 @@ export function useJobStages(deps: {
     const verify = s === "prepped" || s === "out" ? verifyCtx : undefined;
     return {
       stage: s, containerLabelById, categoryOf: () => "", ...(verify ? { verify } : {}),
+      query: filter.query, onlyIds: filter.onlyIds, containerPacked,
       // A unit chip scans that tag through the stage's own scan (lazily: both are declared below).
       ...(s === "returned" ? { onScanUnit: (tag: string) => void returnedScan.scan(tag) } : s === "deprepped" ? {} : { onScanUnit: (tag: string) => void movingScan(tag) }),
       menus: rowMenus({
@@ -93,34 +101,65 @@ export function useJobStages(deps: {
   const done = (s: Stage, fn: () => void) => () => { fn(); selection[s].clear(); };
   const [binCount, setBinCount] = useState<{ lineItemId: string; name: string; remaining: number } | null>(null);
 
+  // The persistent verbs (J10): with nothing ticked the stage's forward verb acts on EVERY line (`Deploy all · 18`),
+  // through the same handlers and gates; ticked rows narrow it (`Deploy 3`). Sideways moves need a selection.
+  const topLevelIds = (s: Stage) => sections[s].flatMap((x) => x.rows).filter((r) => r.selectable !== false).map((r) => r.id);
+  const scopeOf = (s: Stage) => {
+    const ticked = selection[s].count > 0;
+    const ids = ticked ? [...selection[s].selected] : topLevelIds(s);
+    return { n: ticked ? selection[s].count : ids.length, ids, keys: () => keysForRowIds(lineItems, ids, s), none: ids.length === 0 };
+  };
+  const forward = (s: Stage, word: string) => { const sc = scopeOf(s); return { label: selection[s].count > 0 ? `${word} ${sc.n}` : `${word} all · ${sc.n}`, disabled: sc.none, sc }; };
+  const noneTicked = (s: Stage) => selection[s].count === 0;
+
   const returnedActions: StageAction[] = [
-    { key: "deprep", label: "De-prep", primary: true, loading: mutations.deprepMutation.isPending, run: done("returned", () => stageActions.handleDeprep(new Set(keysOf("returned")))) },
-    { key: "to-out", label: "Move to Out", loading: mutations.unreturnMutation.isPending || mutations.unreturnKitsMutation.isPending, run: done("returned", () => stageActions.handleUnreturn(new Set(keysOf("returned")))) },
-    { key: "move", label: "Move to case…", run: () => { move.setSelectedDeprep(new Set(keysOf("returned"))); move.setMoveDialogFor("deprep"); } },
+    (() => { const f = forward("returned", "De-prep"); return { key: "deprep", label: f.label, disabled: f.disabled, primary: true, loading: mutations.deprepMutation.isPending, run: done("returned", () => stageActions.handleDeprep(new Set(f.sc.keys()))) } satisfies StageAction; })(),
+    { key: "to-out", label: "Move to Out", when: "ticked", loading: mutations.unreturnMutation.isPending || mutations.unreturnKitsMutation.isPending, run: done("returned", () => stageActions.handleUnreturn(new Set(keysOf("returned")))) },
+    { key: "move", label: "Move to case…", when: "ticked", run: () => { move.setSelectedDeprep(new Set(keysOf("returned"))); move.setMoveDialogFor("deprep"); } },
   ];
   const depreppedActions: StageAction[] = [
-    { key: "to-returned", label: "Move to Returned", primary: true, loading: mutations.undeprepMutation.isPending, run: done("deprepped", () => stageActions.handleUndeprep(keysOf("deprepped"))) },
+    { key: "to-returned", label: "Move to Returned", when: "ticked", primary: true, loading: mutations.undeprepMutation.isPending, run: done("deprepped", () => stageActions.handleUndeprep(keysOf("deprepped"))) },
   ];
   const preppedActions: StageAction[] = [
-    { key: "deploy", label: "Deploy", primary: true, loading: mutations.checkOutMutation.isPending, run: done("prepped", () => void deploy.handleCheckOutSelected(keysOf("prepped"))) },
-    { key: "to-pick", label: "Move to To pick", loading: mutations.deprepMutation.isPending, run: done("prepped", () => stageActions.handleDeprep(new Set(keysOf("prepped")))) },
-    { key: "move", label: "Move to case…", run: () => { move.setSelectedOut(new Set(keysOf("prepped"))); move.setMoveDialogFor("deploy"); } },
+    (() => { const f = forward("prepped", "Deploy"); return { key: "deploy", label: f.label, disabled: f.disabled, primary: true, loading: mutations.checkOutMutation.isPending, run: done("prepped", () => void deploy.handleCheckOutSelected(f.sc.keys())) } satisfies StageAction; })(),
+    { key: "move", label: "Move to…", disabled: noneTicked("prepped"), run: () => { move.setSelectedOut(new Set(keysOf("prepped"))); move.setMoveDialogFor("deploy"); } },
+    { key: "to-pick", label: "Move to Pick", disabled: noneTicked("prepped"), loading: mutations.deprepMutation.isPending, run: done("prepped", () => stageActions.handleDeprep(new Set(keysOf("prepped")))) },
   ];
   const outActions: StageAction[] = [
-    { key: "return", label: "Return", primary: true, loading: mutations.checkInMutation.isPending, run: () => deps.onReturn(keysOf("out")) },
-    { key: "to-prepped", label: "Move to Prepped", loading: mutations.undeployMutation.isPending || mutations.undeployKitsMutation.isPending, run: done("out", () => stageActions.handleUndeploy(new Set(keysOf("out")))) },
-    { key: "move", label: "Move to case…", run: () => { move.setSelectedIn(new Set(keysOf("out"))); move.setMoveDialogFor("return"); } },
-    ...(selection.out.count === 1 ? [{ key: "report", label: "Report issue", run: () => { const li = lineItems.find((l) => selection.out.selected.has(l.id)); if (li) deps.onReportIssue(li); } } satisfies StageAction] : []),
+    (() => { const f = forward("out", "Receive"); return { key: "receive", label: f.label, disabled: f.disabled, primary: true, loading: mutations.checkInMutation.isPending, run: () => deps.onReturn(f.sc.keys()) } satisfies StageAction; })(),
+    { key: "to-prepped", label: "Move to Prepped", when: "ticked", loading: mutations.undeployMutation.isPending || mutations.undeployKitsMutation.isPending, run: done("out", () => stageActions.handleUndeploy(new Set(keysOf("out")))) },
+    { key: "move", label: "Move to case…", when: "ticked", run: () => { move.setSelectedIn(new Set(keysOf("out"))); move.setMoveDialogFor("return"); } },
+    ...(selection.out.count === 1 ? [{ key: "report", label: "Report issue", when: "ticked" as const, run: () => { const li = lineItems.find((l) => selection.out.selected.has(l.id)); if (li) deps.onReportIssue(li); } } satisfies StageAction] : []),
   ];
+  /** A Prepped case head's ⋯ (J18): the builder over the existing deploy / seal / label / unpack / remove writes. Loose has none. */
   const preppedCaseMenu = (s: JobSection): ActionMenuSpec | undefined => {
-    if (s.key === "loose") return undefined;
-    return {
-      items: [
-        { key: "deploy-case", label: "Deploy this case", group: "organise", onSelect: () => deploy.handleDeployContainer(items.deployContainerGroups.find((g) => g.container === s.section.title)?.entries ?? []) },
-        { key: "unpack-case", label: "Unpack case", group: "danger", danger: true, onSelect: () => deps.clearContainer(s.section.title), confirm: { title: `Unpack ${s.section.title}?`, body: "Everything in it goes back to loose; nothing is de-prepped.", confirmLabel: "Unpack" } },
-      ],
-    };
+    const c = cases.realContainers.find((x) => x.id === s.key);
+    if (s.key === "loose" || !c) return undefined;
+    const ref = { id: c.id, label: c.label };
+    return buildWarehouseCaseActions(
+      { label: c.label, sealed: c.sealedAt != null, active: cases.activeContainerId === c.id },
+      {
+        onDeploy: () => deploy.handleDeployContainer(items.deployContainerGroups.find((g) => g.container === s.section.title)?.entries ?? []),
+        onSeal: () => void caseWrites.seal(ref),
+        onUnseal: () => void caseWrites.unseal(ref),
+        onMakeActive: () => cases.handleSelectContainer(c.id),
+        onPrintLabel: () => caseWrites.printLabel(ref),
+        onUnpack: () => deps.clearContainer(s.section.title),
+        onRemove: () => void caseWrites.remove({ ...ref, kind: c.kind }),
+      },
+    );
   };
+  /** `Sealed` / `Packing` and `Active` words on a Prepped case head (J18). */
+  const preppedCaseFlags = (s: JobSection): RowFlag[] => {
+    const c = cases.realContainers.find((x) => x.id === s.key);
+    if (!c) return [];
+    return [
+      c.sealedAt != null ? { label: "Sealed", tone: "success" } : { label: "Packing", tone: "warning" },
+      ...(cases.activeContainerId === c.id ? [{ label: "Active", tone: "info" as const }] : []),
+    ];
+  };
+  /** Drop on a case head / Loose (J19): the dialog's own move write, resolved for Prepped. */
+  const preppedDnd: JobTableDnd = { onDrop: (ids, to) => void move.dropOnCase(new Set(keysForRowIds(lineItems, ids, "prepped")), to).then(() => selection.prepped.clear()) };
 
   // De-prep by scan: validated on the server, never against a client list.
   const stash = useState<Stash>(() => new Map())[0];
@@ -161,5 +200,5 @@ export function useJobStages(deps: {
     } catch (e) { showError(e); }
   };
 
-  return { sections, selection, preppedActions, outActions, returnedActions, depreppedActions, preppedCaseMenu, returnedScan, movingScan, binCount, setBinCount, confirmBinCount };
+  return { sections, selection, preppedActions, outActions, returnedActions, depreppedActions, preppedCaseMenu, preppedCaseFlags, preppedDnd, returnedScan, movingScan, binCount, setBinCount, confirmBinCount };
 }

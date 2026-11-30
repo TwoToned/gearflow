@@ -37,15 +37,17 @@ describe("phone pack mode (§9.4)", () => {
     await userEvent.click(within(acc).getByRole("button", { name: "Pack 2 with parent" }));
     expect(pack).toHaveBeenCalled();
   });
-  it("ticking from the sheet shows the sticky action bar (portaled to body) with the stage verb", async () => {
+  it("the sticky action bar is ALWAYS present (J30), portaled to body; ticking from the sheet adds the selection and Clear", async () => {
     render(<Harness />);
-    expect(screen.queryByRole("toolbar", { name: "Stage actions" })).toBeNull();
+    const idle = screen.getByRole("toolbar", { name: "Stage actions" });
+    expect(document.body.contains(idle)).toBe(true);
+    expect(idle.closest(".fixed")).toBeTruthy(); // pinned above the bottom nav, not in the list's flow
+    expect(within(idle).getByRole("button", { name: "Deploy" })).toBeTruthy();
+    expect(within(idle).queryByRole("button", { name: "Clear selection" })).toBeNull();
     await userEvent.click(screen.getByText("Beltpack"));
     await userEvent.click(await screen.findByRole("button", { name: "Tick for the action bar" }));
     const bar = await screen.findByRole("toolbar", { name: "Stage actions" });
-    expect(document.body.contains(bar)).toBe(true);
-    expect(bar.closest(".fixed")).toBeTruthy(); // pinned above the bottom nav, not in the list's flow
-    expect(within(bar).getByRole("button", { name: "Deploy (1)" })).toBeTruthy();
+    expect(within(bar).getByText("1 selected")).toBeTruthy();
     expect(within(bar).getByRole("button", { name: "Clear selection" })).toBeTruthy();
   });
   it("JobTable alone opens the sheet on a row tap", async () => {

@@ -28,10 +28,14 @@ export function usePickStage(deps: {
   cases: CaseSelection; gates: JobGates; checkFlow: CheckFlow; prep: PrepActions; scanPrep: ScanPrep; stageActions: StageActions;
   scanFeedback: Feedback; invalidate: () => void;
   move: ReturnType<typeof useMoveToCase>; onReportIssue: (li: LineItem) => void;
+  /** Find text and the `n need you` set; one pair shared with every stage. */
+  filter: { query: string; onlyIds?: ReadonlySet<string> };
 }) {
-  const { projectId, dockMode, lineItems, equipmentItems, overbookedMap, cases, gates, checkFlow, prep, scanPrep, stageActions, scanFeedback, invalidate, move, onReportIssue } = deps;
+  const { projectId, dockMode, lineItems, equipmentItems, overbookedMap, cases, gates, checkFlow, prep, scanPrep, stageActions, scanFeedback, invalidate, move, onReportIssue, filter } = deps;
   const sections: JobSection[] = buildJobSections(equipmentItems, {
     stage: "pick",
+    query: filter.query,
+    onlyIds: filter.onlyIds,
     containerLabelById: cases.containerLabelById,
     categoryOf: (li) => (li.model as { category?: { name?: string } | null } | null)?.category?.name ?? "Equipment",
     shortById: new Map(Object.entries(overbookedMap).map(([id, o]) => [id, o.overBy])),

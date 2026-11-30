@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { JobRowSheet } from "@/components/warehouse/job/job-row-sheet";
+import { JobDnd, type JobTableDnd } from "@/components/warehouse/job/job-table-dnd";
 import { LineRowList, visibleRowIds, type LineRowListSection } from "@/components/ui/line-row";
 import type { ActionMenuSpec, FactColumn, LineRowData, RowFlag, RowSelection } from "@/lib/primitives/types";
 import type { JobSection } from "@/lib/warehouse-job-rows";
@@ -24,6 +25,8 @@ function forPhone(r: LineRowData, onOpen: () => void): LineRowData {
   };
 }
 
+export type { JobTableDnd };
+
 /** The ids a page feeds `useRowSelection` (sections first, rows in DOM order). */
 export function jobRowIds(sections: JobSection[]): string[] {
   return visibleRowIds(toListSections(sections, () => ({})));
@@ -41,10 +44,12 @@ function toListSections(
  * Prepped, each head carrying its tick-all box, flags and ⋯ (spec §9.2).
  */
 export function JobTable({
-  sections, selection, sectionMenu, sectionFlags,
+  sections, selection, sectionMenu, sectionFlags, dnd,
 }: {
   sections: JobSection[];
   selection: RowSelection;
+  /** Prepped, desktop: drag a row (or accessory row) onto a case head; the Loose head takes it out of a case. */
+  dnd?: JobTableDnd;
   /** The case header ⋯ (seal, make active, print label, unpack, remove); category heads have none. */
   sectionMenu?: (s: JobSection) => ActionMenuSpec | undefined;
   /** `Sealed` / `Packing` / `Active` dot-words. */
@@ -77,7 +82,13 @@ export function JobTable({
   );
   return (
     <>
-      <LineRowList sections={phoneList} columns={JOB_COLUMNS} selection={selection} />
+      {dnd && !isMobile ? (
+        <JobDnd dnd={dnd} sections={sections} selection={selection}>
+          {(w) => <LineRowList sections={phoneList} columns={JOB_COLUMNS} selection={selection} wrapRow={w.wrapRow} wrapChild={w.wrapRow} wrapSection={w.wrapSection} dragHandle={w.dragHandle} />}
+        </JobDnd>
+      ) : (
+        <LineRowList sections={phoneList} columns={JOB_COLUMNS} selection={selection} />
+      )}
       {isMobile && (
         <JobRowSheet
           row={openRow}

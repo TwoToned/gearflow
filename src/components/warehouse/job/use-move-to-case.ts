@@ -29,17 +29,35 @@ export function useMoveToCase(placed: ReturnType<typeof relocateAccessories>) {
   /** Post-write reset of the legacy selection sets (the native subscription refreshes the data itself). */
   const invalidate = useCallback(() => { setSelectedOut(none()); setSelectedIn(none()); }, []);
 
+  // Accessory keys name their own units; everything else resolves against `placed.items`.
+  const resolve = useCallback((keys: Set<string>, isRelevant: Parameters<typeof resolveSelectionToUnitIds>[2]) => {
+    const { rest, unitIds } = takeAccessorySelection(keys, placed, isRelevant);
+    return [...new Set([...unitIds, ...resolveSelectionToUnitIds(new Set(rest), placed.items, isRelevant)])];
+  }, [placed]);
+
+  /**
+   * A drop on a Prepped case head (or the Loose head): the SAME `moveUnits` write the dialog runs, resolved
+   * for the deploy stage. Returns how many units moved (0 = nothing to move, nothing toasted).
+   */
+  const dropOnCase = async (keys: Set<string>, toContainerId: string | null): Promise<number> => {
+    const unitIds = resolve(keys, isMoveableAtDeployStage);
+    if (unitIds.length === 0) return 0;
+    try {
+      const { moved } = await containerWrites.moveUnits(unitIds, toContainerId);
+      toast.success(`Moved ${moved} item${moved === 1 ? "" : "s"}`);
+      return moved;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to move");
+      return 0;
+    }
+  };
+
   const moveDialogUnitIds = useMemo(() => {
-    // Accessory keys name their own units; everything else resolves against `placed.items`.
-    const resolve = (keys: Set<string>, isRelevant: Parameters<typeof resolveSelectionToUnitIds>[2]) => {
-      const { rest, unitIds } = takeAccessorySelection(keys, placed, isRelevant);
-      return [...new Set([...unitIds, ...resolveSelectionToUnitIds(new Set(rest), placed.items, isRelevant)])];
-    };
     if (moveDialogFor === "deploy") return resolve(selectedOut, isMoveableAtDeployStage);
     if (moveDialogFor === "deprep") return resolve(selectedDeprep, isMoveableAtDeprepStage);
     if (moveDialogFor === "return") return resolve(selectedIn, isMoveableAtReturnStage);
     return [];
-  }, [moveDialogFor, selectedOut, selectedDeprep, selectedIn, placed]);
+  }, [moveDialogFor, selectedOut, selectedDeprep, selectedIn, resolve]);
 
   const handleConfirmMove = async (toContainerId: string | null) => {
     const forTab = moveDialogFor;
@@ -59,7 +77,7 @@ export function useMoveToCase(placed: ReturnType<typeof relocateAccessories>) {
 
   return {
     setSelectedOut, setSelectedIn, setSelectedDeprep, moveDialogFor, setMoveDialogFor, moveIsPending,
-    moveDialogUnitIds, handleConfirmMove, invalidate,
+    moveDialogUnitIds, handleConfirmMove, invalidate, dropOnCase,
     clear: { out: () => setSelectedOut(none()), in: () => setSelectedIn(none()), deprep: () => setSelectedDeprep(none()) },
   };
 }

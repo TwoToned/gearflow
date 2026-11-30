@@ -1,0 +1,58 @@
+"use client";
+
+import { SearchInput } from "@/components/ui/input";
+import { CaseChips, type CaseChip } from "@/components/warehouse/job/case-chips";
+import type { ContainerChoice } from "@/lib/warehouse-container-choice";
+import type { JobStageKey } from "@/components/warehouse/job/stage-card";
+import { cn } from "@/lib/utils";
+
+/** The muted left-hand line for the stages that have no case chips (prototype `renderToolbar`). */
+const STAGE_NOTE: Partial<Record<JobStageKey, string>> = {
+  out: "Items on site · scan or select to receive",
+  returned: "Items back · de-prep puts them on the shelf",
+  deprepped: "Back on the shelf",
+};
+
+/**
+ * Toolbar row 1 of the one card (spec §9.2): `Packing into` case chips on To pick and Prepped, then on the
+ * right the `n need you` chip (filters to shorts / missing / damaged) and a `Find` input. The verbs row sits
+ * under it (`StageActionBar`). Presentational: the page owns the state.
+ */
+export function JobToolbar({
+  stage, cases, choice, onChoose, onNewCase, needs, find,
+}: {
+  stage: JobStageKey;
+  cases: CaseChip[];
+  choice: ContainerChoice;
+  onChoose: (next: ContainerChoice) => void;
+  onNewCase: () => void;
+  /** Lines that need a person, and whether the list is filtered to them. */
+  needs: { count: number; on: boolean; toggle: () => void };
+  find: { value: string; onChange: (v: string) => void };
+}) {
+  const note = STAGE_NOTE[stage];
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="job-toolbar">
+      {stage === "pick" || stage === "prepped" ? (
+        <CaseChips cases={cases} choice={choice} onChoose={onChoose} onNew={onNewCase} />
+      ) : note ? (
+        <span className="text-caption text-muted">{note}</span>
+      ) : null}
+      <div className="flex-1" />
+      <button
+        type="button"
+        aria-pressed={needs.on}
+        onClick={needs.toggle}
+        className={cn(
+          "inline-flex min-h-11 items-center rounded-full border px-3 text-caption font-medium [@media(pointer:fine)]:min-h-8",
+          needs.on ? "border-ink bg-ink text-paper" : needs.count > 0 ? "border-t-out/50 text-t-out" : "border-line text-muted",
+        )}
+      >
+        {needs.count > 0 ? `${needs.count} need${needs.count === 1 ? "s" : ""} you` : "Nothing needs you"}
+      </button>
+      <div className="hidden w-40 md:block">
+        <SearchInput aria-label="Find" placeholder="Find" value={find.value} onChange={(e) => find.onChange(e.target.value)} className="h-8" />
+      </div>
+    </div>
+  );
+}

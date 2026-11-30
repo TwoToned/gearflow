@@ -35,6 +35,10 @@ export interface JobRowsCtx {
   needsCheckIds?: ReadonlySet<string>;
   /** Free text filter (Find). */
   query?: string;
+  /** `n need you`: keep only these lines (shorts / missing / damaged, `warehouse-job-needs`). */
+  onlyIds?: ReadonlySet<string>;
+  /** Units packed per case (the container read's `unitCount`), for a Prepped case head's `n packed`. */
+  containerPacked?: ReadonlyMap<string, number>;
   /** Prepped / Out: each accessory row offers `Verify` (present) and the verified ids feed the deploy / return gates. */
   verify?: { verified: ReadonlySet<string>; toggle: (accessoryId: string) => void };
   /** Click on a unit chip: scans that tag through the stage's ONE scan pipeline. */
@@ -191,13 +195,24 @@ function rowsFor(li: LineItem, ctx: JobRowsCtx): LineRowData[] {
 
 const matches = (li: LineItem, q: string) => !q || modelDisplayName(li).toLowerCase().includes(q) || tagsOf(li).some((t) => t.toLowerCase().includes(q));
 
+/**
+ * A Prepped case head reads `LX-04 · 12 packed` (units packed into it, from the container read); the Loose head
+ * `n lines` + "drop here to take out of a case" (§9.2). Other stages keep the line count.
+ */
+function sectionCounts(key: string, lines: number, ctx: JobRowsCtx): Pick<LineRowSectionData, "count" | "note" | "hint"> {
+  if (ctx.stage !== "prepped") return { count: lines };
+  if (!key) return { note: `${lines} line${lines === 1 ? "" : "s"}`, hint: "drop here to take out of a case" };
+  const packed = ctx.containerPacked?.get(key);
+  return packed == null ? { count: lines } : { note: `${packed} packed` };
+}
+
 /** Sections for the active stage: category groups on To pick, case groups (Loose last) afterwards. */
 export function buildJobSections(items: LineItem[], ctx: JobRowsCtx): JobSection[] {
   const q = (ctx.query ?? "").trim().toLowerCase();
   // Real kit/accessory children hide under their parent; only a sub-hire GROUP child (no kitId) is its own
   // line (legacy equipmentItems rule). A kit child, sub-hired or not, never becomes a selectable top-level
   // row: kits go through their parent's kit-atomic path.
-  const lines = items.filter((li) => (!li.isKitChild || (!isInternalStockLine(li.subHireId) && !li.kitId)) && IN_STAGE[ctx.stage](li) && matches(li, q));
+  const lines = items.filter((li) => (!li.isKitChild || (!isInternalStockLine(li.subHireId) && !li.kitId)) && IN_STAGE[ctx.stage](li) && matches(li, q) && (!ctx.onlyIds || ctx.onlyIds.has(li.id)));
   const groups = new Map<string, LineItem[]>();
   for (const li of lines) {
     const key = ctx.stage === "pick" ? ctx.categoryOf(li) : (resolveItemContainerId(li) ?? "");
@@ -207,6 +222,6 @@ export function buildJobSections(items: LineItem[], ctx: JobRowsCtx): JobSection
   return keys.map((key) => {
     const title = ctx.stage === "pick" ? key : key ? ctx.containerLabelById.get(key) ?? "Case" : "Loose";
     const members = groups.get(key) ?? [];
-    return { key: key || "loose", section: { id: key || "loose", title, count: members.length }, rows: members.flatMap((li) => rowsFor(li, ctx)) };
+    return { key: key || "loose", section: { id: key || "loose", title, ...sectionCounts(key, members.length, ctx) }, rows: members.flatMap((li) => rowsFor(li, ctx)) };
   });
 }

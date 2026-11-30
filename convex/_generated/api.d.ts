@@ -108,6 +108,7 @@ import type * as kitBulkItems from "../kitBulkItems.js";
 import type * as kitCheckItems from "../kitCheckItems.js";
 import type * as kitDetail from "../kitDetail.js";
 import type * as kitMedia from "../kitMedia.js";
+import type * as kitMemberWrites from "../kitMemberWrites.js";
 import type * as kitSerializedItems from "../kitSerializedItems.js";
 import type * as kitWrites from "../kitWrites.js";
 import type * as kitPricingWrites from "../kitPricingWrites.js";
@@ -487,6 +488,7 @@ declare const fullApi: ApiFromModules<{
   kitCheckItems: typeof kitCheckItems;
   kitDetail: typeof kitDetail;
   kitMedia: typeof kitMedia;
+  kitMemberWrites: typeof kitMemberWrites;
   kitSerializedItems: typeof kitSerializedItems;
   kitWrites: typeof kitWrites;
   kitPricingWrites: typeof kitPricingWrites;

@@ -30,3 +30,6 @@ export function saleLineHasPrepProgress(
   if ((line.checkedOutQuantity ?? 0) > 0 || (line.returnedQuantity ?? 0) > 0) return true;
   return rowStarted(line) || units.some(rowStarted);
 }
+
+/** The same test for any line (a kit member's per-job edit reads it): picked, prepped, packed, out or back. */
+export const lineHasPrepProgress = saleLineHasPrepProgress;

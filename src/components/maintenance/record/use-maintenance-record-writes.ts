@@ -39,6 +39,7 @@ export function useMaintenanceRecordWrites(orgId: string | undefined, recordId: 
   const undoPartM = useMutation(api.maintenancePartsWrites.undoNative);
   const completeM = useMutation(api.maintenanceLifecycleWrites.completeNative);
   const reopenM = useMutation(api.maintenanceLifecycleWrites.reopenNative);
+  const stepM = useMutation(api.maintenanceLifecycleWrites.stepNative);
   const undoLifecycleM = useMutation(api.maintenanceLifecycleWrites.undoNative);
 
   const actor = () => ({ userId: session?.user.id ?? "", userName: session?.user.name ?? "" });
@@ -84,7 +85,13 @@ export function useMaintenanceRecordWrites(orgId: string | undefined, recordId: 
       await reopenM({ orgId: org(), id: recordId, actor: actor(), auditId, now: Date.now() });
       return { auditId };
     },
-    /** Exactly reverses a Complete or a Reopen, ids only. */
+    /** Start work / Send to QA / Cancel job: one verb, one audit row, the lifecycle Undo. */
+    step: async (step: "START" | "QA" | "CANCEL"): Promise<{ auditId: string }> => {
+      const auditId = createId();
+      await stepM({ orgId: org(), id: recordId, step, actor: actor(), auditId, now: Date.now() });
+      return { auditId };
+    },
+    /** Exactly reverses a Complete, Reopen, Start, Send to QA or Cancel, ids only. */
     undoLifecycle: async (auditId: string): Promise<void> => {
       await undoLifecycleM({ orgId: org(), id: recordId, auditId, actor: actor(), now: Date.now() });
     },

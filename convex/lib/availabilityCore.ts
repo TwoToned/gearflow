@@ -17,7 +17,7 @@
  * `findAssetConflict` mirrors the dated asset double-booking check in
  * `src/server/line-items.ts:107-158`, bounded to the asset's referenced projects.
  */
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { getProjectWindow } from "./projectWindow";
 import { stockBackedQty } from "./stockBackedQty";
@@ -129,7 +129,8 @@ export interface ModelAvailabilityBundle {
  * projects those lines point at (unique projectIds, each `by_cuid`, org-rechecked).
  */
 export async function loadModelAvailabilityBundle(
-  ctx: MutationCtx,
+  // Reads only: a query's ctx serves too (the Equipment add popover's `n of m free`).
+  ctx: Pick<QueryCtx, "db">,
   modelId: string,
   orgId: string,
 ): Promise<ModelAvailabilityBundle> {

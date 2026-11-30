@@ -98,3 +98,14 @@ export function removedAccessoriesOf(plan: Plan | null | undefined, nameOf: (key
     reason: plan?.excludedReasons?.find((r) => r.bulkAssetId === key)?.reason ?? "",
   }));
 }
+
+/**
+ * How many OPTIONAL catalog accessories of this line's model the line has not taken up (`Edit accessories · 2
+ * optional not added`). Derived from the model's optional keys and the line's own plan: a key already in
+ * `plan.added` is on the job, so it is not counted. A line with no plan simply has none added.
+ */
+export function optionalNotAddedCount(optionalKeys: readonly string[] | undefined, plan: Plan | null | undefined): number {
+  if (!optionalKeys?.length) return 0;
+  const added = new Set((plan?.added ?? []).map((a) => a.bulkAssetId));
+  return optionalKeys.filter((k) => !added.has(k)).length;
+}

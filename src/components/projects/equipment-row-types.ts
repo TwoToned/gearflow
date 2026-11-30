@@ -108,6 +108,8 @@ export interface LineItemData {
   } | null;
   /** On the PARENT line: the catalog defaults taken off it, named, with the reason each carries (derived from the plan on read). */
   removedAccessories?: Array<{ key: string; name: string; reason: string }>;
+  /** On the PARENT line: OPTIONAL catalog accessories of its model it has not taken up (derived on read; absent = none). */
+  optionalNotAdded?: number;
   /** Legacy sub-hire order number typed on the line. */
   subhireOrderNumber?: string | null;
   pricingMode?: string | null;

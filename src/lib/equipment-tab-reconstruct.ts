@@ -51,7 +51,7 @@ import {
   type MappedLineItem,
   type UnitWithAssetSelect,
 } from "@/lib/project-equipment-reconstruct";
-import { removedAccessoriesOf } from "@/lib/accessory-plan-row";
+import { optionalNotAddedCount, removedAccessoriesOf } from "@/lib/accessory-plan-row";
 import { indexChildren, indexUnits, reconstructScope } from "@/lib/project-line-item-tree-read";
 import {
   reconstructOverbookedStatus,
@@ -209,6 +209,8 @@ interface EquipmentContext {
   assetMap: Map<string, ConvexAsset>;
   bulkAssetMap: Map<string, ConvexBulkAsset>;
   kitMap: Map<string, ConvexKit>;
+  /** Each model's OPTIONAL catalog accessory keys (what `accessoryPlan.added` is keyed by). */
+  optionalByModel: Map<string, string[]>;
 }
 
 function buildContext(bundle: EquipmentTabBundleData): EquipmentContext {
@@ -243,11 +245,14 @@ function buildContext(bundle: EquipmentTabBundleData): EquipmentContext {
     assetMap,
     bulkAssetMap,
     kitMap: new Map(bundle.kits.map((k) => [k.id, k as unknown as ConvexKit])),
+    optionalByModel: new Map((bundle.optionalAccessories ?? []).map((o) => [o.modelId, o.keys])),
   };
 }
 
 /** `Removed · reason` rows need names: a bulk accessory is its model's name (else its tag); free text has no catalog row here. */
-function withRemovedAccessories(line: LineItemData, ctx: EquipmentContext): LineItemData {
+function withRemovedAccessories(parent: LineItemData, ctx: EquipmentContext): LineItemData {
+  const optionalNotAdded = parent.modelId && !parent.isKitChild ? optionalNotAddedCount(ctx.optionalByModel.get(parent.modelId), parent.accessoryPlan) : 0;
+  const line = optionalNotAdded > 0 ? { ...parent, optionalNotAdded } : parent;
   if (!line.accessoryPlan?.excluded?.length) return line;
   const nameOf = (key: string): string => {
     const bulk = ctx.bulkAssetMap.get(key);
@@ -572,6 +577,12 @@ export type ProjectSubHireSummary = SubHireRow & {
   _count: { items: number };
   /** A purchase order is linked (the PO tag; its number needs a read this bundle does not carry). */
   hasPurchaseOrder: boolean;
+  /** The linked purchase order's number, when the caller may read suppliers (absent otherwise). */
+  poNumber: string | null;
+  /** The linked PO's id (its own files attach through it). */
+  poOrderId: string | null;
+  /** Files on the order: its own media plus the PO's; null when the caller may not read them. */
+  fileCount: number | null;
   /** Items that print on the quote (`n lines on the quote`). */
   onQuoteItems: number;
   /** The order's items, in order, for the order sheet. */
@@ -588,6 +599,7 @@ export function reconstructProjectSubHires(bundle: EquipmentTabBundleData): Proj
     itemsByOrder.set(it.subHireId, list);
   }
   const linked = new Set(bundle.subHires.filter((s) => s.supplierOrderId).map((s) => s.id));
+  const paperwork = new Map((bundle.orderPaperwork ?? []).map((p) => [p.subHireId, p]));
   return bundle.subHires
     .map(mapSubHire)
     .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0))
@@ -599,6 +611,9 @@ export function reconstructProjectSubHires(bundle: EquipmentTabBundleData): Proj
       ...sh,
       _count: { items: items.length },
       hasPurchaseOrder: linked.has(sh.id),
+      poNumber: paperwork.get(sh.id)?.poNumber ?? null,
+      poOrderId: paperwork.get(sh.id)?.poOrderId ?? null,
+      fileCount: paperwork.get(sh.id)?.fileCount ?? null,
       onQuoteItems: items.filter((i) => i.showOnQuote).length,
       items,
       supplier: resolveAttachedSupplier(sh.supplierId, ctx.attachMaps),

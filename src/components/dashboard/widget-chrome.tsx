@@ -33,6 +33,18 @@ export function useWidgetEditMode(): boolean {
   return useContext(WidgetEditModeContext);
 }
 
+/**
+ * How many of the board's 12 columns this widget occupies (a phone: 4, one
+ * narrow column). A widget lays its OWN content out by this, not by the
+ * viewport: Recent activity is 1 / 2 / 3 columns at < 6 / 6-8 / 9+ wide and
+ * Needs attention is two columns from 6 wide (the prototype's `.acts` / `.na`).
+ */
+export const WidgetColumnsContext = createContext(12);
+
+export function useWidgetColumns(): number {
+  return useContext(WidgetColumnsContext);
+}
+
 /** The figure beside the widget title (`6`, `2 live`). Absent while loading. */
 export function WidgetCount({ children }: { children: React.ReactNode }) {
   const { count } = useContext(WidgetHeaderContext);

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { useNativeHome } from "@/hooks/use-native-dashboard";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { useCanDo } from "@/lib/use-permissions";
@@ -96,12 +96,9 @@ export default function DashboardPage() {
           description={[formatDateLong(now), (activeOrg as { name?: string } | undefined)?.name].filter(Boolean).join(" · ")}
           actions={
             editing ? (
-              <DashboardCustomizeBar
-                availableToAdd={layout.availableToAdd}
-                onAddWidget={layout.add}
-                onReset={layout.reset}
-                onDone={() => setEditMode(false)}
-              />
+              <Button variant="halo" onClick={() => setEditMode(false)}>
+                <Check className="h-4 w-4" /> Done
+              </Button>
             ) : (
               <>
                 {!isMobile && (
@@ -121,6 +118,10 @@ export default function DashboardPage() {
           }
         />
       </FadeIn>
+
+      {editing && (
+        <DashboardCustomizeBar availableToAdd={layout.availableToAdd} onAddWidget={layout.add} onReset={layout.reset} />
+      )}
 
       <FadeIn delay={0.04}>
         <DashboardGrid widgets={layout.widgets} editMode={editing} orgId={orgId} onLayoutChange={layout.change} onRemove={layout.hide} />

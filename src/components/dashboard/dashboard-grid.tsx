@@ -6,7 +6,7 @@ import type { Layout, LayoutItem } from "react-grid-layout";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useCurrentRole } from "@/lib/use-permissions";
 import { DashboardCard } from "@/components/dashboard/dashboard-card";
-import { DashboardBoardContext } from "@/components/dashboard/widget-chrome";
+import { DashboardBoardContext, WidgetColumnsContext } from "@/components/dashboard/widget-chrome";
 import { useSetupPanelState } from "@/components/dashboard/setup-panel";
 import { canOpenLink } from "@/lib/dashboard-links";
 import { useActivationMilestoneAnalytics } from "@/hooks/use-activation-milestones";
@@ -134,7 +134,11 @@ export function DashboardGrid({
               })
             : undefined
         }
-        widget={<Component orgId={orgId} />}
+        widget={
+          <WidgetColumnsContext.Provider value={isMobile ? 4 : w.w}>
+            <Component orgId={orgId} />
+          </WidgetColumnsContext.Provider>
+        }
         className={isMobile ? cn(def.stat ? "col-span-1" : "col-span-2") : undefined}
       />
     );

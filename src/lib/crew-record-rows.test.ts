@@ -28,11 +28,12 @@ describe("crew record rows", () => {
     expect(callState("COMPLETED").label).toBe("Worked");
   });
 
-  it("splits Upcoming and Past by the end of the call and its state", () => {
+  it("splits Upcoming and Past by the end date of the call", () => {
     const today = Date.UTC(2026, 10, 11);
     expect(callIsUpcoming({ status: "CONFIRMED", startDate: "2026-11-11T00:00:00Z", endDate: "2026-11-11T00:00:00Z" }, today)).toBe(true);
     expect(callIsUpcoming({ status: "CONFIRMED", startDate: "2026-11-01T00:00:00Z", endDate: "2026-11-02T00:00:00Z" }, today)).toBe(false);
-    expect(callIsUpcoming({ status: "CANCELLED", startDate: "2027-01-01T00:00:00Z", endDate: null }, today)).toBe(false);
+    // The prototype splits on the date alone: a declined call still ahead is Upcoming (shown dim), not Past.
+    expect(callIsUpcoming({ status: "DECLINED", startDate: "2027-01-01T00:00:00Z", endDate: null }, today)).toBe(true);
     expect(callIsUpcoming({ status: "PENDING", startDate: null, endDate: null }, today)).toBe(true);
   });
 

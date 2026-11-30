@@ -88,10 +88,11 @@ function setup(over: { member?: Record<string, unknown>; documents?: unknown; pe
 }
 
 describe("the crew record", () => {
-  it("renders the shell, the six tabs plus Calendar, and keeps Documents ABSENT when the server returned null", async () => {
+  it("renders the shell and its tabs (no Calendar tab), and keeps Documents ABSENT when the server returned null", async () => {
     setup();
     await renderPage();
-    for (const name of ["Overview", "Calls", "Timesheets", "Availability", "History", "Calendar"]) expect(screen.getAllByRole("tab", { name: new RegExp(`^${name}`) }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("tab", { name: /^Calendar/ })).toBeNull();
+    for (const name of ["Overview", "Calls", "Timesheets", "Availability", "History"]) expect(screen.getAllByRole("tab", { name: new RegExp(`^${name}`) }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("tab", { name: /^Documents/ })).toBeNull();
     expect(screen.getAllByText("Bob Ryan").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
@@ -137,11 +138,14 @@ describe("the crew record", () => {
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
-  it("?tab=calendar opens the feed card, and an unknown tab falls back to Overview", async () => {
+  it("Calendar feed is a dialog opened from the page menu (spec 9m.4), and an unknown tab falls back to Overview", async () => {
+    const user = userEvent.setup();
     setup();
-    st.search = "tab=calendar";
     await renderPage();
-    expect(screen.getByText("FEED-CARD")).toBeTruthy();
+    expect(screen.queryByText("FEED-CARD")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: /Calendar feed/ }));
+    expect(await screen.findByText("FEED-CARD")).toBeTruthy();
     cleanup();
     st.search = "tab=nonsense";
     await renderPage();

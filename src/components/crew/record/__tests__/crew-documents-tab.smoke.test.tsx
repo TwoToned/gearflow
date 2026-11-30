@@ -42,7 +42,7 @@ describe("CrewDocumentsTab", () => {
     const onAdd = vi.fn().mockResolvedValue(true);
     render(<CrewDocumentsTab documents={[]} now={NOW} canWrite onAdd={onAdd} onEdit={vi.fn()} onRemove={vi.fn()} />);
     expect(screen.getByText(/No documents yet/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Add document" }));
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
     expect(screen.getByRole("dialog", { name: "Add document" })).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Add document" }).at(-1)!);
     expect(await screen.findByText("Choose a file to upload")).toBeTruthy();
@@ -69,7 +69,7 @@ describe("CrewDocumentsTab", () => {
     const onRemove = vi.fn().mockResolvedValue(true);
     render(<CrewDocumentsTab documents={[doc()]} now={NOW} canWrite onAdd={vi.fn()} onEdit={onEdit} onRemove={onRemove} />);
     await user.click(screen.getByRole("button", { name: "White card actions" }));
-    await user.click(await screen.findByRole("menuitem", { name: /Edit/ }));
+    await user.click(await screen.findByRole("menuitem", { name: /Change expiry/ }));
     expect(screen.queryByLabelText("File")).toBeNull();
     fireEvent.change(screen.getByLabelText("Expires"), { target: { value: "2028-02-23" } });
     fireEvent.click(screen.getByRole("button", { name: "Save document" }));
@@ -88,10 +88,10 @@ describe("CrewDocumentsTab", () => {
   it("the member themself (read-only) can open the file but sees no Add, Edit or Remove", async () => {
     const user = userEvent.setup();
     render(<CrewDocumentsTab documents={[doc()]} now={NOW} canWrite={false} onAdd={vi.fn()} onEdit={vi.fn()} onRemove={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: "Add document" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "White card actions" }));
-    expect(await screen.findByRole("menuitem", { name: /Open file/ })).toBeTruthy();
-    expect(screen.queryByRole("menuitem", { name: /Edit/ })).toBeNull();
+    expect(await screen.findByRole("menuitem", { name: /^Open/ })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /expiry/ })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /Remove/ })).toBeNull();
   });
 });

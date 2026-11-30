@@ -62,9 +62,8 @@ export function callState(status: string): StatusValue {
   return { label: assignmentStatusLabels[status] ?? status, intent: getStatusIntent("assignment", status) };
 }
 
-/** Upcoming = not finished and not ended before today; Past = everything else (the planner's own "live" test). */
+/** Upcoming = the call has not ended before today, whatever its state (prototype: `date >= today`); Past = ended earlier. A call with no dates is upcoming. */
 export function callIsUpcoming(c: Pick<CallSource, "status" | "startDate" | "endDate">, todayMs: number): boolean {
-  if (["CANCELLED", "DECLINED", "COMPLETED"].includes(c.status)) return false;
   const endRaw = c.endDate ?? c.startDate;
   if (!endRaw) return true;
   return new Date(endRaw).getTime() >= todayMs;

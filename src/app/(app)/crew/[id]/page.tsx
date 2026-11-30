@@ -2,7 +2,7 @@
 // use-client: interactive form (react-hook-form + client validation) (R-8.1.1)
 
 import { use, useEffect, useState, useRef } from "react";
-import { Facts, HealthRows, Headline, RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
+import { RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
 import { CrewAvailabilityTab, CrewCallsTab, CrewTimesheetsTab } from "@/components/crew/record/crew-record-tabs";
 import type { BlockSource, CallSource, MemberEntrySource } from "@/lib/crew-record-rows";
 import { CrewDocumentsTab, crewDocumentHealthItem, type CrewDocumentRow } from "@/components/crew/record/crew-documents-tab";
@@ -72,7 +72,10 @@ import {
 import { DetailPageSkeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { PersonAvatar } from "@/components/ui/avatar";
-import { ActivityTimeline } from "@/components/activity/activity-timeline";
+import { Column, FactsBand, Line, LinkButton, LowerBand, NotesBlock, OverviewHero, OverviewRows, RailBlock, RecentBlock } from "@/components/people/record-overview";
+import { RecordHistory } from "@/components/people/record-history";
+import { StatusWord } from "@/components/ui/status-word";
+import { callIsUpcoming, callState, entryWords, hoursText, utcDay, utcRange } from "@/lib/crew-record-rows";
 import { focusRing } from "@/lib/utils";
 import { formatDate, formatCurrency } from "@/lib/formatters";
 
@@ -102,6 +105,7 @@ export default function CrewMemberDetailPage({
   const canReadCrew = useCanDo("crew", "read");
 
   const [addAvailOpen, setAddAvailOpen] = useState(false);
+  const [feedOpen, setFeedOpen] = useState(false);
   const [addTimeOpen, setAddTimeOpen] = useState(false);
   const [editingTimeEntry, setEditingTimeEntry] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -115,6 +119,8 @@ export default function CrewMemberDetailPage({
       // Tab switching
       if (event?.startsWith("switch-tab:")) {
         const tab = event.replace("switch-tab:", "");
+        // The calendar feed is a dialog now (spec 9m.4), not a tab.
+        if (tab === "calendar") { setFeedOpen(true); return; }
         // The old tab names still arrive from the slash commands; the record's own names are the URL's.
         router.replace(`/crew/${id}?tab=${TAB_ALIASES[tab] ?? tab}`, { scroll: false });
       }
@@ -273,7 +279,6 @@ export default function CrewMemberDetailPage({
   // ── At-a-glance metrics (calm-by-default — computed, not "—" noise) ────────
   const todayStart = new Date(now);
   todayStart.setHours(0, 0, 0, 0);
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
   // Upcoming shifts: assignments that haven't ended yet, in a live state.
   const upcomingAssignments = (assignments as any[]).filter((a) => {
@@ -285,28 +290,22 @@ export default function CrewMemberDetailPage({
     .filter((a) => a.startDate)
     .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())[0];
 
-  // Approved hours logged this calendar month.
-  const hoursThisMonth = (timeEntries ?? [])
-    .filter(
-      (e: { status: string; date: string | Date; totalHours: unknown }) =>
-        e.status === "APPROVED" &&
-        e.totalHours != null &&
-        new Date(e.date) >= monthStart
-    )
-    .reduce(
-      (sum: number, e: { totalHours: unknown }) => sum + Number(e.totalHours),
-      0
-    );
-  const hasApprovedHours = (timeEntries ?? []).some(
-    (e: { status: string }) => e.status === "APPROVED"
-  );
-
   const goTab = (t: string) => router.replace(`/crew/${id}?tab=${t}`, { scroll: false });
-  const unconfirmed = (assignments as any[]).filter((a) => ["PENDING", "OFFERED"].includes(a.status)).length;
+  const callList = assignments as CallSource[];
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const unconfirmedCalls = callList.filter((a) => ["PENDING", "OFFERED"].includes(a.status));
   const docHealth = documents ? crewDocumentHealthItem(documents, stableNow, () => goTab("documents")) : null;
+  const pendingEntries = ((timeEntries ?? []) as MemberEntrySource[]).filter((e) => entryWords(e.status).includes("pending"));
+  const pendingHours = pendingEntries.reduce((s, e) => s + (e.totalHours ?? 0), 0);
+  const weekCalls = callList.filter((a) => a.startDate && !["CANCELLED", "DECLINED"].includes(a.status) && new Date(a.startDate).getTime() >= todayUtc && new Date(a.startDate).getTime() < todayUtc + 7 * 86_400_000);
+  const weekHours = weekCalls.reduce((s, a) => s + (a.estimatedHours ?? 0), 0);
+  const upcomingCalls = callList.filter((a) => callIsUpcoming(a, todayUtc) && a.status !== "CANCELLED").sort((a, b) => new Date(a.startDate ?? 0).getTime() - new Date(b.startDate ?? 0).getTime());
+  const nextBlock = ((availabilityRecords ?? []) as BlockSource[]).filter((b) => b.type === "UNAVAILABLE" && new Date(b.endDate).getTime() >= todayUtc).sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())[0];
+  // The offer itself is re-sent from Calls (it emails the crew, so it keeps its confirm and has no Undo).
   const health: HealthItem[] = [
+    ...unconfirmedCalls.map((a) => ({ key: `call-${a.id}`, tone: "warning" as const, text: `${[a.project?.projectNumber, a.crewRole?.name].filter(Boolean).join(" ")} not confirmed`, action: { label: "Calls", onSelect: () => goTab("calls") } })),
     ...(docHealth ? [docHealth] : []),
-    ...(unconfirmed > 0 ? [{ key: "calls", tone: "warning" as const, text: `${unconfirmed} call${unconfirmed === 1 ? "" : "s"} awaiting an answer`, action: { label: "Calls", onSelect: () => goTab("calls") } }] : []),
+    ...(pendingEntries.length > 0 ? [{ key: "times", tone: "warning" as const, text: `${pendingEntries.length === 1 ? "1 timesheet" : `${pendingEntries.length} timesheets`} awaiting approval${pendingHours > 0 ? ` · ${hoursText(pendingHours)}` : ""}`, action: { label: "Review", onSelect: () => goTab("timesheets") } }] : []),
     ...(activeUnavailable ? [{ key: "away", tone: "neutral" as const, text: "Unavailable right now", action: { label: "Availability", onSelect: () => goTab("availability") } }] : []),
   ];
   const statusWord: StatusValue =
@@ -325,7 +324,7 @@ export default function CrewMemberDetailPage({
       ...(canUpdate && resendCall && displayEmail ? [{ key: "resend", label: `${resendCall.status === "OFFERED" ? "Resend offer" : "Offer"} · ${resendCall.project?.projectNumber ?? "call"}`, group: "edit" as const, icon: Send, onSelect: () => void resendMutation.mutate(resendCall.id), confirm: { title: resendCall.status === "OFFERED" ? "Resend the offer?" : "Send the offer?", body: "They get an email with Accept and Decline now. It can't be unsent, so there is no Undo.", confirmLabel: resendCall.status === "OFFERED" ? "Resend offer" : "Send offer" } }] : []),
       ...(canCreateCrew && !inactive ? [{ key: "log-time", label: "Log time…", group: "edit" as const, icon: Clock, onSelect: () => { setEditingTimeEntry(null); setAddTimeOpen(true); } }] : []),
       ...(canUpdate && !inactive ? [{ key: "add-block", label: "Add availability block…", group: "edit" as const, icon: CalendarOff, onSelect: () => setAddAvailOpen(true) }] : []),
-      { key: "calendar", label: "Calendar feed…", group: "organise" as const, icon: CalendarDays, onSelect: () => goTab("calendar") },
+      { key: "calendar", label: "Calendar feed…", group: "organise" as const, icon: CalendarDays, onSelect: () => setFeedOpen(true) },
       { key: "export", label: "Export timesheets (CSV)", group: "reporting" as const, icon: Download, onSelect: () => { window.location.href = `/api/crew/timesheet?crewMemberId=${id}`; } },
       { key: "planner", label: "Crew planner", group: "reporting" as const, icon: CalendarDays, onSelect: () => router.push("/crew/planner") },
       ...(canUpdate && inactive ? [{ key: "reactivate", label: "Reactivate", group: "organise" as const, icon: CheckCircle, onSelect: () => setActive(true) }] : []),
@@ -380,36 +379,57 @@ export default function CrewMemberDetailPage({
             </>
           )}
         </div>
-        <Headline sub={nextAssignment ? `${nextAssignment.project?.projectNumber ?? ""} ${nextAssignment.project?.name ?? ""}`.trim() || undefined : `${assignments.length} call${assignments.length === 1 ? "" : "s"} in total`}>
-          {nextAssignment?.startDate ? `Next call ${formatDate(nextAssignment.startDate)}` : "No calls booked"}
-        </Headline>
+        <div className="min-w-0 flex-1">
+          <OverviewHero
+            overline="This week"
+            headline={weekCalls.length > 0 ? `${weekCalls.length === 1 ? "1 call" : `${weekCalls.length} calls`}${weekHours > 0 ? ` · ${hoursText(weekHours)}` : ""}` : "No calls this week"}
+            lead={nextAssignment ? `Next: ${[nextAssignment.crewRole?.name, nextAssignment.project?.projectNumber, utcDay(nextAssignment.startDate), nextAssignment.startTime].filter(Boolean).join(" · ")}` : "Nothing booked"}
+            items={health}
+            allClear="Nothing needs a look."
+          />
+        </div>
       </div>
-      <HealthRows items={health} allClear="Nothing needs a look." />
-      <div className="grid gap-8 md:grid-cols-3">
-        <Facts title="Contact" facts={[
-          { label: "Email", value: displayEmail ? <a className="hover:underline" href={`mailto:${displayEmail}`}>{displayEmail}</a> : null },
-          { label: "Phone", value: member.phone ? <a className="hover:underline" href={`tel:${member.phone}`}>{member.phone}</a> : null },
-          { label: "Address", value: member.address },
-          { label: "Linked to", value: member.user && !isOwnProfile ? member.user.name || member.user.email : null },
-          { label: "Emergency", value: member.emergencyContactName ? `${member.emergencyContactName}${member.emergencyContactPhone ? ` · ${member.emergencyContactPhone}` : ""}` : null },
-        ]} />
-        <Facts title="Work" facts={[
-          { label: "Role", value: member.crewRole?.name },
-          { label: "Department", value: member.department },
-          { label: "Type", value: crewMemberTypeLabels[member.type] || formatLabel(member.type) },
-          { label: "Skills", value: skills.length ? skills.map((sk: { name: string }) => sk.name).join(", ") : null },
-          { label: "Tags", value: member.tags?.length ? member.tags.join(", ") : null },
-        ]} />
-        {/* Rates are ABSENT (never zeroed) for a caller without the pay line, so the block only exists when the server sent them. */}
+      <FactsBand>
+        {/* Rates are ABSENT (never zeroed) for a caller without the pay line, so the column only exists when the server sent them. */}
         {member.defaultDayRate != null || member.defaultHourlyRate != null || member.overtimeMultiplier != null ? (
-          <Facts title="Rates" facts={[
-            { label: "Day rate", value: member.defaultDayRate != null ? formatCurrency(Number(member.defaultDayRate)) : null },
-            { label: "Hourly rate", value: member.defaultHourlyRate != null ? formatCurrency(Number(member.defaultHourlyRate)) : null },
-            { label: "Overtime", value: member.overtimeMultiplier != null ? `${Number(member.overtimeMultiplier)}x` : null },
-          ]} />
+          <Column title="Rates" links={canUpdate ? <LinkButton href={`/crew/${id}?edit=1`}>Edit rates</LinkButton> : undefined}>
+            <Line label="Day rate">{member.defaultDayRate != null ? <span className="t-mono">{formatCurrency(Number(member.defaultDayRate))}</span> : null}</Line>
+            <Line label="Hourly">{member.defaultHourlyRate != null ? <span className="t-mono">{formatCurrency(Number(member.defaultHourlyRate))}</span> : null}</Line>
+            <Line label="Overtime">{member.overtimeMultiplier != null ? <span className="t-mono">×{Number(member.overtimeMultiplier)}</span> : null}</Line>
+          </Column>
         ) : null}
-      </div>
-      {member.notes ? <p className="max-w-prose whitespace-pre-wrap text-table-cell text-ink-2">{member.notes}</p> : null}
+        <Column title="Role">
+          <Line label="Role">{member.crewRole?.name}</Line>
+          <Line label="Department">{member.department}</Line>
+          <Line label="Type">{crewMemberTypeLabels[member.type] || formatLabel(member.type)}</Line>
+          <Line label="Skills">{[...skills.map((sk: { name: string }) => sk.name), ...(member.tags ?? [])].join(" · ") || null}</Line>
+          <Line label="Platform account">{member.user ? member.user.name || member.user.email : <span className="text-muted">Not linked</span>}</Line>
+          <Line label="Address">{member.address}</Line>
+        </Column>
+        <Column title="Availability" links={<LinkButton onClick={() => goTab("availability")}>Availability ›</LinkButton>}>
+          <Line>{member.status === "ON_LEAVE" ? <StatusWord status={{ label: "On leave", intent: "warning" }} /> : activeUnavailable ? <StatusWord status={{ label: "Unavailable now", intent: "warning" }} /> : <><StatusWord status={{ label: "Available", intent: "success" }} /> <span className="text-muted">· no blocks today</span></>}</Line>
+          <Line>{nextBlock ? <span className="text-muted">Unavailable {utcRange(nextBlock.startDate, nextBlock.endDate)}{nextBlock.reason ? ` · ${nextBlock.reason}` : ""}</span> : <span className="text-muted">No leave booked</span>}</Line>
+        </Column>
+      </FactsBand>
+      <OverviewRows
+        title="Upcoming calls"
+        count={upcomingCalls.length}
+        empty="No upcoming calls."
+        action={<LinkButton onClick={() => goTab("calls")}>All calls ›</LinkButton>}
+        rows={upcomingCalls.slice(0, 3).map((a) => ({
+          id: a.id, code: a.project?.projectNumber, title: [a.crewRole?.name, a.project?.name].filter(Boolean).join(" · ") || "Call",
+          meta: [utcRange(a.startDate, a.endDate), a.startTime, a.estimatedHours != null ? hoursText(a.estimatedHours) : null],
+          status: callState(a.status), href: a.project ? `/projects/${a.project.id}?tab=logistics` : `/crew/${id}?tab=calls`,
+        }))}
+      />
+      <LowerBand>
+        <NotesBlock notes={member.notes} canEdit={canUpdate} onEdit={() => router.push(`/crew/${id}?edit=1`)} />
+        <Column title="Emergency contact">
+          <Line>{member.emergencyContactName || <span className="text-muted">—</span>}</Line>
+          <Line><span className="text-muted">{member.emergencyContactPhone}</span></Line>
+        </Column>
+      </LowerBand>
+      <RecentBlock entityType="crew" entityId={id} onHistory={() => goTab("history")} />
     </div>
   );
 
@@ -446,11 +466,7 @@ export default function CrewMemberDetailPage({
           panel: <CrewDocumentsTab documents={documents} now={stableNow} canWrite={canUpdate} onAdd={(v, file) => docWrites.add(id, file, v)} onEdit={(did, v) => docWrites.update(id, did, v)} onRemove={(did, label) => docWrites.remove(id, did, label)} />,
         }]
       : []),
-    { value: "history", label: "History", panel: <ActivityTimeline entityType="crew" entityId={id} /> },
-    { value: "calendar", label: "Calendar", panel: <>
-                  {/* The feed URL's token comes only from memberDetail's redacted row (self or crew:update). */}
-                  <CrewIcalFeedCard memberId={id} feedToken={(member as { icalToken?: string | null }).icalToken ?? undefined} onTokenChanged={() => void refetchMember()} />
-                </> },
+    { value: "history", label: "History", panel: <RecordHistory entityType="crew" entityId={id} /> },
   ];
 
   return (
@@ -459,7 +475,7 @@ export default function CrewMemberDetailPage({
         crumb={{ label: "Crew", href: "/crew" }}
         title={fullName}
         status={statusWord}
-        meta={[member.crewRole?.name ?? "No role assigned", member.department, crewMemberTypeLabels[member.type] || formatLabel(member.type)].filter(Boolean)}
+        meta={[member.crewRole?.name ?? "No role assigned", member.department, crewMemberTypeLabels[member.type] || formatLabel(member.type), displayEmail, member.phone].filter(Boolean)}
         banner={inactive ? (
           <span>
             Inactive. Not offered new calls, and left out of the planner&apos;s open list; calls, timesheets and history stay.
@@ -470,8 +486,36 @@ export default function CrewMemberDetailPage({
         phonePrimary={canUpdate ? { label: "Edit", onSelect: () => router.push(`/crew/${id}?edit=1`) } : undefined}
         menu={menu}
         tabs={tabs}
-        rail={<Facts title="At a glance" facts={[{ label: "Role", value: member.crewRole?.name }, { label: "Next call", value: nextAssignment?.startDate ? formatDate(nextAssignment.startDate) : null }, { label: "Hours this month", value: hasApprovedHours ? `${hoursThisMonth.toFixed(1)}h` : null }]} />}
+        rail={
+          <>
+            <RailBlock title="This week">
+              <Line><b>{weekCalls.length === 1 ? "1 call" : `${weekCalls.length} calls`}</b>{weekHours > 0 ? <span className="text-muted"> · {hoursText(weekHours)}</span> : null}</Line>
+              {unconfirmedCalls.length > 0 ? <Line><StatusWord status={{ label: `${unconfirmedCalls.length} unconfirmed`, intent: "warning" }} /></Line> : null}
+              {displayEmail && !inactive ? <LinkButton href={`mailto:${displayEmail}`}>Message {member.firstName}</LinkButton> : null}
+            </RailBlock>
+            {member.defaultDayRate != null || member.defaultHourlyRate != null || member.overtimeMultiplier != null ? (
+              <RailBlock title="Rates">
+                <Line label="Day">{member.defaultDayRate != null ? <span className="t-mono">{formatCurrency(Number(member.defaultDayRate))}</span> : null}</Line>
+                <Line label="Hourly">{member.defaultHourlyRate != null ? <span className="t-mono">{formatCurrency(Number(member.defaultHourlyRate))}</span> : null}</Line>
+                <Line label="Overtime">{member.overtimeMultiplier != null ? <span className="t-mono">×{Number(member.overtimeMultiplier)}</span> : null}</Line>
+                {canUpdate ? <LinkButton href={`/crew/${id}?edit=1`}>Edit crew member</LinkButton> : null}
+              </RailBlock>
+            ) : null}
+            <RailBlock title="Role">
+              <Line label="Role">{member.crewRole?.name}</Line>
+              <Line label="Type">{crewMemberTypeLabels[member.type] || formatLabel(member.type)}</Line>
+              <Line><span className="text-caption text-muted">{skills.map((sk: { name: string }) => sk.name).join(" · ")}</span></Line>
+            </RailBlock>
+          </>
+        }
       />
+      <Dialog open={feedOpen} onOpenChange={setFeedOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader><DialogTitle>Calendar feed</DialogTitle></DialogHeader>
+          {/* The feed URL's token comes only from memberDetail's redacted row (self or crew:update). */}
+          <CrewIcalFeedCard memberId={id} feedToken={(member as { icalToken?: string | null }).icalToken ?? undefined} onTokenChanged={() => void refetchMember()} />
+        </DialogContent>
+      </Dialog>
       <AddAvailabilityDialog
         crewMemberId={id}
         open={addAvailOpen}

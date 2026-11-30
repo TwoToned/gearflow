@@ -1,4 +1,4 @@
-import { CheckCheck, ClipboardList, ExternalLink, Package, RotateCcw, ScanLine, Settings2, Trash2, Volume2, VolumeX, Wrench, X } from "lucide-react";
+import { CheckCheck, ClipboardList, ExternalLink, Package, Printer, RotateCcw, ScanLine, Settings2, Trash2, Volume2, VolumeX, Wrench, X } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec } from "@/lib/primitives/types";
 
@@ -70,6 +70,13 @@ export interface ScanCardMenuCtx {
   onClearScan: () => void;
   /** Absent without `maintenance:create`. */
   onCreateMaintenance?: () => void;
+  /** Opens the asset label dialog (print or download the QR). */
+  onPrintLabel?: () => void;
+}
+
+/** `Print label` (both modes): the label is a read of the tag, so it needs no permission of its own. */
+function printLabelItem(on: (() => void) | undefined): ActionItem | false {
+  return !!on && { key: "print-label", label: "Print label", group: "documents", icon: Printer, onSelect: on };
 }
 
 /** `Create maintenance job…` — present only when the caller may create one. */
@@ -82,6 +89,7 @@ export function buildScanCardMenu(c: ScanCardMenuCtx): ActionMenuSpec {
     c.assetId && { key: "open", label: "Open asset", group: "edit", icon: ExternalLink, onSelect: () => c.onOpen(`/assets/registry/${c.assetId}`) },
     c.canPassAll && { key: "pass-all", label: "Pass all", group: "edit", icon: CheckCheck, onSelect: c.onPassAll },
     maintenanceItem(c.onCreateMaintenance),
+    printLabelItem(c.onPrintLabel),
     c.canTestTag && c.ttId && {
       key: "tt",
       label: "Open in test & tag list",
@@ -104,6 +112,7 @@ export interface TtCardMenuCtx {
   onRetire: () => void;
   /** Absent without `maintenance:create`, or for an item with no inventory asset. */
   onCreateMaintenance?: () => void;
+  onPrintLabel?: () => void;
 }
 
 /** Test & tag mode's card ⋯. Retire has no exact Undo, so it confirms and names what follows. */
@@ -112,6 +121,7 @@ export function buildTtCardMenu(c: TtCardMenuCtx): ActionMenuSpec {
     c.assetId && { key: "open", label: "Open asset", group: "edit", icon: ExternalLink, onSelect: () => c.onOpen(`/assets/registry/${c.assetId}`) },
     c.onQuickPass && { key: "quick-pass", label: "Quick pass: repeat the last test", group: "edit", icon: RotateCcw, onSelect: c.onQuickPass },
     maintenanceItem(c.onCreateMaintenance),
+    printLabelItem(c.onPrintLabel),
     { key: "tt", label: "Open in test & tag list", group: "organise", icon: ClipboardList, onSelect: () => c.onOpen(`/test-and-tag/${c.ttId}`) },
     { key: "clear", label: "Clear this scan", group: "organise", icon: X, onSelect: c.onClearScan },
     {

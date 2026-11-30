@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Printer, Save, Wrench } from "lucide-react";
+
+import { PrintLabelDialog } from "@/components/assets/detail/asset-dialogs";
 import { toast } from "sonner";
 
 import { api } from "../../../convex/_generated/api";
@@ -192,6 +194,7 @@ function ScanPageBody({ session, held, mode }: { session: Session; held: ScanMod
   /** Card ⋯ `Create maintenance job…`, prefilled with what has failed so far. */
   const cardMaintenance = (p: MaintenancePrefill | null) => (mx.canCreate && p ? () => mx.open(p) : undefined);
 
+  const [printTag, setPrintTag] = useState<string | null>(null);
   const focusDock = () => inputRef.current?.focus();
   const open = (href: string) => router.push(href);
   const entries = lastScans.entries.filter((e) => e.mode === mode);
@@ -238,7 +241,7 @@ function ScanPageBody({ session, held, mode }: { session: Session; held: ScanMod
         <TtBody
           tag={tag} card={model.testCard} now={now} tt={model.tt} register={register}
           testerMenu={testerMenuFor(model.tt, roster)} onOpen={open} onClearScan={session.clear}
-          onCreateMaintenance={cardMaintenance(ttCardPrefill(model))}
+          onCreateMaintenance={cardMaintenance(ttCardPrefill(model))} onPrintLabel={tag ? () => setPrintTag(tag) : undefined}
           onScanAgain={scanAgain} onType={focusDock} canRegister={perms.canRegister}
         />
       ) : (
@@ -248,7 +251,7 @@ function ScanPageBody({ session, held, mode }: { session: Session; held: ScanMod
           now={now}
           check={model.check}
           checkable={model.checkable}
-          menuCtx={{ canTestTag: held.includes("tt"), onOpen: open, onClearScan: session.clear, onCreateMaintenance: cardMaintenance(checkCardPrefill(model)) }}
+          menuCtx={{ canTestTag: held.includes("tt"), onOpen: open, onClearScan: session.clear, onCreateMaintenance: cardMaintenance(checkCardPrefill(model)), onPrintLabel: model.checkable ? () => setPrintTag(model.checkable!.asset.assetTag) : undefined }}
           onScanAgain={scanAgain}
           onType={focusDock}
           canRegister={perms.canRegister}
@@ -265,6 +268,8 @@ function ScanPageBody({ session, held, mode }: { session: Session; held: ScanMod
         onOpen={open}
         onCreateMaintenance={mx.canCreate ? (e) => mx.open({ assetId: e.assetId!, assetTag: e.tag, reason: e.reason ?? "" }) : undefined}
       />
+
+      <PrintLabelDialog open={printTag != null} onOpenChange={(o) => !o && setPrintTag(null)} tag={printTag ?? ""} name={printTag ?? ""} />
 
       <CreateMaintenanceDialog
         prefill={mx.prefill}
@@ -350,7 +355,7 @@ function CheckBody({
   now: number;
   check: ReturnType<typeof useCheckMode>;
   checkable: CheckableCard | null;
-  menuCtx: { canTestTag: boolean; onOpen: (href: string) => void; onClearScan: () => void; onCreateMaintenance?: () => void };
+  menuCtx: { canTestTag: boolean; onOpen: (href: string) => void; onClearScan: () => void; onCreateMaintenance?: () => void; onPrintLabel?: () => void };
   onScanAgain: () => void;
   onType: () => void;
   canRegister: boolean;
@@ -364,7 +369,7 @@ function CheckBody({
   const menu = buildScanCardMenu({
     assetId: checkable.asset.id, ttId: checkable.tt?.id ?? null, canTestTag: menuCtx.canTestTag,
     canPassAll: check.canPassAll, onOpen: menuCtx.onOpen, onPassAll: check.passAll, onClearScan: menuCtx.onClearScan,
-    onCreateMaintenance: menuCtx.onCreateMaintenance,
+    onCreateMaintenance: menuCtx.onCreateMaintenance, onPrintLabel: menuCtx.onPrintLabel,
   });
   return (
     <div className="flex flex-col gap-5 border-t border-line pt-4">

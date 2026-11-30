@@ -19,8 +19,8 @@ export type AssetSheetState =
   | {
       mode: "create";
       kind: "serialized" | "bulk";
-      /** Prefill: a model's `New asset`, `New asset like this…`. Never a serial or a tag. */
-      defaults?: { modelId?: string; locationId?: string; condition?: AssetFormValues["condition"]; supplierId?: string };
+      /** Prefill: a model's `New asset`, `New asset like this…`, or the Scan page's unknown tag. Never a serial. */
+      defaults?: { assetTag?: string; modelId?: string; locationId?: string; condition?: AssetFormValues["condition"]; supplierId?: string };
     };
 
 export interface AssetSheetProps {
@@ -77,13 +77,13 @@ function CreateSheet({ state, onClose, onSaved, onImportCsv }: { state: Created;
   const modelId = kind === state.kind ? (d.modelId ?? "") : "";
   const common = { mode: "create" as const, onClose, onImportCsv, words: <KindWords kind={kind} onChange={setKind} /> };
   if (kind === "bulk") {
-    return <BulkStockSheet key="create-bulk" {...common} values={{ ...BULK_DEFAULTS, modelId, locationId: d.locationId ?? "" }} onSaved={asKind("bulk", onSaved)} />;
+    return <BulkStockSheet key="create-bulk" {...common} values={{ ...BULK_DEFAULTS, modelId, assetTag: d.assetTag ?? "", locationId: d.locationId ?? "" }} onSaved={asKind("bulk", onSaved)} />;
   }
   return (
     <SerialisedSheet
       key="create-serialised"
       {...common}
-      values={{ ...SERIALISED_DEFAULTS, modelId, locationId: d.locationId ?? "", condition: d.condition ?? "NEW", supplierId: d.supplierId ?? "" }}
+      values={{ ...SERIALISED_DEFAULTS, modelId, assetTag: d.assetTag ?? "", locationId: d.locationId ?? "", condition: d.condition ?? "NEW", supplierId: d.supplierId ?? "" }}
       onSaved={asKind("serialized", onSaved)}
     />
   );

@@ -220,7 +220,7 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
   const newParam = searchParams.get("new");
   const sheet: AssetSheetState | null =
     perms.create && (newParam === "serialized" || newParam === "bulk")
-      ? { mode: "create", kind: newParam, defaults: { modelId: searchParams.get("modelId") ?? undefined } }
+      ? { mode: "create", kind: newParam, defaults: { modelId: searchParams.get("modelId") ?? undefined, assetTag: searchParams.get("tag") ?? undefined } }
       : null;
   const primary: ListPrimary | undefined = perms.create ? { label: kind === "bulk" ? "New bulk asset" : "New asset", onSelect: goNew } : undefined;
   const filters: ListFilterDef[] = assetFilters(kind, { ...lookups, modelSearch: { value: modelSearch, onChange: setModelSearch } });

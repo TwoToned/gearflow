@@ -1,0 +1,229 @@
+/**
+ * The model page's derived facts and list rules (UX fidelity, §9e): tabs, stock line, health rows,
+ * and the Assets tab's segments / filters / sort. Pure: no React, no Convex. Nothing here is stored:
+ * stock and health are derived on read from the rows the page already loads.
+ */
+import type { TabStripItem } from "@/components/ui/tab-strip";
+
+export const MODEL_TAB_KEYS = ["overview", "assets", "checks", "documents", "photos", "roi"] as const;
+export type ModelTabKey = (typeof MODEL_TAB_KEYS)[number];
+
+const TAB_LABELS: Record<ModelTabKey, string> = {
+  overview: "Overview",
+  assets: "Assets",
+  checks: "Checks",
+  documents: "Documents",
+  photos: "Photos",
+  roi: "ROI",
+};
+
+/** The tab a `?tab=` value names; unknown (the old `details`) lands on Overview. */
+export function resolveModelTab(raw: string | null | undefined): ModelTabKey {
+  const key = (raw ?? "").toLowerCase();
+  return (MODEL_TAB_KEYS as readonly string[]).includes(key) ? (key as ModelTabKey) : "overview";
+}
+
+export interface ModelTabCounts {
+  assets?: number;
+  checks?: number;
+  documents?: number;
+  photos?: number;
+}
+
+/** Counts sit in the count slot, never in the label; a zero count is omitted. */
+export function modelTabItems(counts: ModelTabCounts): TabStripItem[] {
+  return MODEL_TAB_KEYS.map((value) => {
+    const n = value === "overview" || value === "roi" ? undefined : counts[value];
+    return { value, label: TAB_LABELS[value], count: n && n > 0 ? n : undefined };
+  });
+}
+
+// ─── Stock ───────────────────────────────────────────────────────────────
+
+interface StockUnit {
+  status?: string | null;
+}
+interface StockBulk {
+  totalQuantity?: number | null;
+  availableQuantity?: number | null;
+  status?: string | null;
+}
+
+export interface ModelStock {
+  owned: number;
+  out: number;
+  inService: number;
+  free: number;
+  reserved: number;
+}
+
+/** Retired and lost units are not owned stock. Bulk stock: out = total - available. */
+export function modelStock(assetType: string, assets: StockUnit[], bulk: StockBulk[]): ModelStock {
+  if (assetType !== "SERIALIZED") {
+    const live = bulk.filter((b) => b.status !== "RETIRED");
+    const owned = live.reduce((n, b) => n + (b.totalQuantity ?? 0), 0);
+    const free = live.reduce((n, b) => n + (b.availableQuantity ?? 0), 0);
+    return { owned, out: Math.max(0, owned - free), inService: 0, free, reserved: 0 };
+  }
+  const live = assets.filter((a) => a.status !== "RETIRED" && a.status !== "LOST");
+  const count = (s: string) => live.filter((a) => (a.status ?? "AVAILABLE") === s).length;
+  return { owned: live.length, out: count("CHECKED_OUT"), inService: count("IN_MAINTENANCE"), free: count("AVAILABLE"), reserved: count("RESERVED") };
+}
+
+/** `12 owned · 3 out · 1 in service` (a zero part is dropped). */
+export function stockLine(s: ModelStock, outLabel: string): string {
+  return [`${s.owned} owned`, s.out > 0 ? `${s.out} ${outLabel.toLowerCase()}` : null, s.inService > 0 ? `${s.inService} in service` : null]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** `4 free · 2 reserved`. */
+export function stockLead(s: ModelStock): string {
+  return [`${s.free} free`, s.reserved > 0 ? `${s.reserved} reserved` : null].filter(Boolean).join(" · ");
+}
+
+// ─── Header words ────────────────────────────────────────────────────────
+
+/** `$85/day`, `$340/wk`: sell rates, never cost. A blank rate is omitted. */
+export function rateWords(m: { dailyRate?: number | null; weeklyRate?: number | null }, money: (n: number) => string): string[] {
+  return [m.dailyRate != null ? `${money(m.dailyRate)}/day` : null, m.weeklyRate != null ? `${money(m.weeklyRate)}/wk` : null].filter(
+    (w): w is string => !!w,
+  );
+}
+
+// ─── Asset rows (the Assets tab) ─────────────────────────────────────────
+
+export interface ModelAssetRow {
+  id: string;
+  assetTag: string;
+  serialNumber?: string | null;
+  customName?: string | null;
+  status?: string | null;
+  condition?: string | null;
+  location?: { name?: string | null } | null;
+}
+
+export interface ModelAssetExtra {
+  nextDue?: number | null;
+  job?: { id: string; name: string; number: string } | null;
+}
+
+const DAY = 86_400_000;
+const SOON_DAYS = 30;
+
+export const overdue = (x: ModelAssetExtra | undefined, now: number) => x?.nextDue != null && x.nextDue < now;
+export const dueSoon = (x: ModelAssetExtra | undefined, now: number) => x?.nextDue != null && x.nextDue >= now && x.nextDue < now + SOON_DAYS * DAY;
+const needsRepair = (a: ModelAssetRow) => a.condition === "POOR" || a.condition === "DAMAGED";
+
+export const ASSET_SEGMENTS = [
+  { key: "all", label: "All" },
+  { key: "available", label: "Available" },
+  { key: "on-jobs", label: "On jobs" },
+  { key: "maintenance", label: "In maintenance" },
+  { key: "due", label: "Due for T&T" },
+  { key: "attention", label: "Needs attention" },
+  { key: "retired", label: "Retired" },
+] as const;
+export type AssetSegmentKey = (typeof ASSET_SEGMENTS)[number]["key"];
+
+export function inSegment(a: ModelAssetRow, seg: AssetSegmentKey, x: ModelAssetExtra | undefined, now: number): boolean {
+  const status = a.status ?? "AVAILABLE";
+  const live = status !== "RETIRED";
+  switch (seg) {
+    case "all": return live;
+    case "available": return status === "AVAILABLE";
+    case "on-jobs": return status === "CHECKED_OUT" || status === "RESERVED";
+    case "maintenance": return status === "IN_MAINTENANCE";
+    case "due": return live && (overdue(x, now) || dueSoon(x, now));
+    case "attention": return live && (status === "IN_MAINTENANCE" || status === "LOST" || needsRepair(a) || overdue(x, now));
+    case "retired": return status === "RETIRED";
+  }
+}
+
+export interface AssetFilters {
+  q: string;
+  /** Location names. */
+  location: string[];
+  /** Condition enums. */
+  condition: string[];
+}
+
+export function matchesFilters(a: ModelAssetRow, f: AssetFilters): boolean {
+  const needle = f.q.trim().toLowerCase();
+  if (needle && ![a.assetTag, a.serialNumber, a.customName].some((v) => v?.toLowerCase().includes(needle))) return false;
+  if (f.location.length && !f.location.includes(a.location?.name ?? "")) return false;
+  if (f.condition.length && !f.condition.includes(a.condition ?? "GOOD")) return false;
+  return true;
+}
+
+/** The only sortable columns: an explicit allow-list, never `row[sortBy]`. Cost is not a column here. */
+export const ASSET_SORT_KEYS = ["assetTag", "serialNumber", "status", "condition", "location", "nextDue", "onJob"] as const;
+export type AssetSortKey = (typeof ASSET_SORT_KEYS)[number];
+export const resolveAssetSort = (raw: string | null | undefined): AssetSortKey =>
+  (ASSET_SORT_KEYS as readonly string[]).includes(raw ?? "") ? (raw as AssetSortKey) : "assetTag";
+
+export function sortAssets(rows: ModelAssetRow[], key: AssetSortKey, dir: "asc" | "desc", extras: Record<string, ModelAssetExtra>): ModelAssetRow[] {
+  const val = (a: ModelAssetRow): string | number | null => {
+    switch (key) {
+      case "assetTag": return a.assetTag;
+      case "serialNumber": return a.serialNumber ?? null;
+      case "status": return a.status ?? "AVAILABLE";
+      case "condition": return a.condition ?? "GOOD";
+      case "location": return a.location?.name ?? null;
+      case "nextDue": return extras[a.id]?.nextDue ?? null;
+      case "onJob": return extras[a.id]?.job?.number ?? null;
+    }
+  };
+  const sign = dir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const x = val(a);
+    const y = val(b);
+    if (x == null && y == null) return 0;
+    if (x == null) return 1; // blanks last in either direction
+    if (y == null) return -1;
+    const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
+    return c * sign;
+  });
+}
+
+// ─── Health (Overview) ───────────────────────────────────────────────────
+
+export interface ModelHealthRow {
+  key: string;
+  text: string;
+  tone: "error" | "warning";
+  /** Where the muted `Action ›` goes. */
+  action: { label: string; tab?: ModelTabKey; href?: string };
+}
+
+export interface FailureRate {
+  label: string;
+  pct: number;
+}
+
+/** At most three rows: units in service, units overdue for test and tag, checks that fail often. */
+export function modelHealth(
+  assets: ModelAssetRow[],
+  extras: Record<string, ModelAssetExtra>,
+  failures: FailureRate[],
+  now: number,
+  limit = 3,
+): ModelHealthRow[] {
+  const rows: ModelHealthRow[] = [];
+  for (const a of assets.filter((u) => u.status === "IN_MAINTENANCE")) {
+    rows.push({ key: `svc-${a.id}`, text: `${a.assetTag} in service`, tone: "warning", action: { label: "Open", href: `/assets/registry/${a.id}` } });
+  }
+  const od = assets.filter((a) => a.status !== "RETIRED" && overdue(extras[a.id], now));
+  if (od.length) {
+    rows.push({
+      key: "tt",
+      text: `${od.length} ${od.length === 1 ? "unit" : "units"} overdue for test & tag · ${od.map((a) => a.assetTag).join(", ")}`,
+      tone: "error",
+      action: { label: "Review", tab: "assets" },
+    });
+  }
+  for (const f of failures.filter((x) => x.pct >= 25)) {
+    rows.push({ key: `fail-${f.label}`, text: `${f.label} fails ${f.pct}% of checks`, tone: "error", action: { label: "Checks", tab: "checks" } });
+  }
+  return rows.slice(0, limit);
+}

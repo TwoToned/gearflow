@@ -86,6 +86,21 @@ export function memberMenu(m: TeamMemberSource, viewer: TeamViewer, h: MemberAct
   return items;
 }
 
+/**
+ * The member's role as a word whose click opens THIS menu (spec §9k.3): the roles the viewer may hand out
+ * (`canAssignRole`) other than the current one, for a member the viewer may manage (`canManageMember`), never
+ * oneself. Null = the role is plain text. It writes at once through the same `onChangeRole` (one toast, Undo).
+ */
+export function memberRoleMenu(m: TeamMemberSource, viewer: TeamViewer, onChangeRole: MemberActionHandlers["onChangeRole"]): { items: ActionItem[] } | null {
+  if (m.userId === viewer.userId || !canManageMember(viewer.role, m.role).ok) return null;
+  const roles = assignableRoles(viewer.role).filter((r) => r.value !== m.role);
+  if (roles.length === 0) return null;
+  return { items: roles.map((r) => ({ key: `role-${r.value}`, label: r.label, group: "edit" as const, onSelect: () => onChangeRole(m.id, r.value) })) };
+}
+
+/** The role's label as shown (the word in the Role column). */
+export const memberRoleLabel = roleLabel;
+
 export function memberRow(m: TeamMemberSource, viewer: TeamViewer, h: MemberActionHandlers): LineRowData {
   const items = memberMenu(m, viewer, h);
   return {

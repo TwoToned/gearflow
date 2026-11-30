@@ -96,6 +96,16 @@ describe("Settings → Team", () => {
     await waitFor(() => expect(state.writes.changeRoles).toHaveBeenCalledWith(["m-1"], "viewer"));
   });
 
+  it("the role is a word: clicking it opens the role menu and writes at once; your own role is plain text", async () => {
+    const user = userEvent.setup();
+    render(<TeamPage />);
+    expect(screen.queryByRole("button", { name: /Change role for Olive/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Change role for Max/ }));
+    expect(screen.queryByRole("menuitem", { name: "Manager" })).toBeNull(); // the current role is not offered
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Viewer" }));
+    await waitFor(() => expect(state.writes.changeRoles).toHaveBeenCalledWith(["m-1"], "viewer"));
+  });
+
   it("has no ⋯ on the viewer's own row (absent, not disabled)", () => {
     render(<TeamPage />);
     expect(screen.queryByRole("button", { name: /olive actions/i })).toBeNull();

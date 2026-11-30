@@ -114,12 +114,12 @@ export const SETTINGS: readonly SettingsEntry[] = [
     parts: ["quality checks", "prep", "return checks", "model checks"],
   },
   {
-    key: "group-templates", title: "Group templates", href: "/settings/group-templates", group: "operations", gate: "lineItems",
+    key: "group-templates", title: "Group templates", href: "/settings/group-templates", group: "money", gate: "lineItems",
     description: "Saved bundles of gear you can drop onto a job as a priced group.",
     parts: ["bundles", "project groups", "templates"],
   },
   {
-    key: "services", title: "Services", href: "/settings/services", group: "operations", gate: "orgSettings",
+    key: "services", title: "Services", href: "/settings/services", group: "money", gate: "orgSettings",
     description: "Service templates: the labour, transport and other services you add to jobs, with default price and crew.",
     parts: ["service templates", "default price", "pricing type", "crew count", "vehicle", "show on documents", "auto-add"],
   },

@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 
 import { PageMeta } from "@/components/layout/page-meta";
+import { SettingsHeaderSlotProvider } from "@/components/settings/settings-header-slot";
 import { useSettingsCaps } from "@/hooks/use-settings-caps";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { settingsEntryForPath, settingsGateKnown, settingsGateOpen } from "@/lib/settings-registry";
@@ -29,9 +30,10 @@ function AccessDenied({ what }: { what: string }) {
  * per-route gate is the registry's own `settingsGateOpen`, so a deep link to a
  * page the role can't open reads the same as the index hiding it.
  */
-function SectionHeader({ entry, orgName }: { entry: ReturnType<typeof settingsEntryForPath>; orgName: string }) {
+function SectionHeader({ entry, orgName, setSlot }: { entry: ReturnType<typeof settingsEntryForPath>; orgName: string; setSlot: (el: HTMLElement | null) => void }) {
   return (
-    <div className="min-w-0">
+    <div className="flex items-start gap-3">
+    <div className="min-w-0 flex-1">
       <Link
         href="/settings"
         className={cn("-ml-1 mb-2 inline-flex min-h-11 items-center gap-1 rounded-[var(--r)] px-1 t-small text-muted hover:text-ink md:min-h-0", focusRing)}
@@ -45,6 +47,9 @@ function SectionHeader({ entry, orgName }: { entry: ReturnType<typeof settingsEn
         {orgName}
         {entry ? ` · ${entry.description}` : ""}
       </p>
+    </div>
+    {/* The section's ONE primary + page ⋯ (SettingsHeaderActions portals in here). */}
+    <div ref={setSlot} className="flex shrink-0 items-center gap-2 pt-7" />
     </div>
   );
 }
@@ -66,6 +71,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   const caps = useSettingsCaps();
   const { data: activeOrg } = useActiveOrganization();
   const orgName = activeOrg?.name ?? "Organisation";
+  const [slot, setSlot] = React.useState<HTMLElement | null>(null);
 
   const entry = settingsEntryForPath(pathname);
   const blocked = gateScreen(entry, caps);
@@ -79,9 +85,11 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
           <p className="t-small text-muted truncate">{orgName}</p>
         </div>
       ) : (
-        <SectionHeader entry={entry} orgName={orgName} />
+        <SectionHeader entry={entry} orgName={orgName} setSlot={setSlot} />
       )}
-      <div className="min-w-0 md:max-w-3xl">{children}</div>
+      <div className="min-w-0 md:max-w-3xl">
+        <SettingsHeaderSlotProvider value={slot}>{children}</SettingsHeaderSlotProvider>
+      </div>
     </div>
   );
 }

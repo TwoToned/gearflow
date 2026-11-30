@@ -9,6 +9,7 @@ import {
   inviteStatus,
   memberBulkActions,
   memberMenu,
+  memberRoleMenu,
   memberRow,
   teamToast,
   type TeamMemberSource,
@@ -59,6 +60,20 @@ describe("team menus: absent, never disabled, from the one role policy", () => {
     expect(bulk[1].danger && bulk[1].confirm).toBeTruthy();
     const mb = memberBulkActions({ userId: "me", role: "owner" }, { onChangeRoles: vi.fn(), onRemoveMany: vi.fn() });
     expect(mb.map((b) => b.label(2))).toEqual(["Change role… 2", "Remove 2"]);
+  });
+});
+
+describe("the role as a clickable word (spec 9k.3)", () => {
+  it("offers exactly the roles the policy lets this viewer hand out, minus the current one, and writes through onChangeRole", () => {
+    const spec = memberRoleMenu(member(), { userId: "me", role: "owner" }, H.onChangeRole)!;
+    expect(keys(spec.items)).toEqual(["role-admin", "role-member", "role-warehouse", "role-viewer"]);
+    spec.items[0].onSelect();
+    expect(H.onChangeRole).toHaveBeenCalledWith("m1", "admin");
+  });
+  it("is plain text (null) for yourself, the owner and anyone the viewer may not manage", () => {
+    expect(memberRoleMenu(member({ userId: "me" }), { userId: "me", role: "owner" }, H.onChangeRole)).toBeNull();
+    expect(memberRoleMenu(member({ role: "owner" }), { userId: "me", role: "admin" }, H.onChangeRole)).toBeNull();
+    expect(memberRoleMenu(member({ role: "admin" }), { userId: "me", role: "admin" }, H.onChangeRole)).toBeNull();
   });
 });
 

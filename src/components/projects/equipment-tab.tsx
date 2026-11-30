@@ -24,7 +24,7 @@ import { EquipmentFooter } from "./equipment-footer";
 import { EquipmentToolbar } from "./equipment-toolbar";
 import { indexSelectableLines, selectedBulk } from "./equipment-bulk";
 import { summarizeJob } from "./equipment-summary";
-import { canExcludeFromRoi } from "@/lib/roi";
+import { useEquipmentBulkWrites, useEquipmentLineCopyWrites } from "./use-equipment-bulk-writes";
 import { useEquipmentFilter } from "@/hooks/use-equipment-filter";
 import { bulkEquipmentDetail } from "@/lib/row-actions/bulk-equipment";
 import { EquipmentClientView } from "./equipment-client-view";
@@ -1339,7 +1339,10 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
       }),
       flag === "showOnQuote" ? "Quote visibility updated" : "Client documents updated",
     );
+  const lineCopyWrites = useEquipmentLineCopyWrites({ lineItemWrites, invalidate, projectId });
   const handlers: EquipmentHandlers = {
+    duplicateLine: canDragEquipment ? (item) => void lineCopyWrites.duplicateLine(item.id) : undefined,
+    syncKit: canDragEquipment ? (item) => void lineCopyWrites.syncKit(item.id) : undefined,
     toggleLineOptional: canDragEquipment
       ? (item) =>
           void runWrite(
@@ -1559,51 +1562,22 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     }
   }
 
-  // Bulk `Confirm n orders`: the order row's own `setStatus(CONFIRMED)` per DRAFT order. Orders past
-  // draft are skipped and named; the status write has no exact reverse, so there is no Undo.
+  // Bulk `Confirm n orders` (ONE write, no Undo: a confirm has no exact reverse) and bulk
+  // `Exclude from ROI` (ONE write, server-side exact Undo): see use-equipment-bulk-writes.ts.
   const draftSelectedOrders = selectedOrders
     .map((id) => (projectSubHires as OrderSource[]).find((o) => orderRowId(o.id) === id))
     .filter((o): o is OrderSource => !!o && o.status === "DRAFT");
-  const confirmOrders = async (orders: OrderSource[], selected: number) => {
-    let done = 0;
-    try {
-      for (const o of orders) {
-        await subHireWrites.setStatus(o.id, "CONFIRMED");
-        done += 1;
-      }
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not confirm every order");
-    }
-    invalidate();
-    if (done > 0) {
-      const skipped = selected - orders.length;
-      toast.success(`Confirmed ${done} order${done === 1 ? "" : "s"}${skipped > 0 ? `, ${skipped} skipped (not a draft)` : ""}`);
-      selection.clear();
-    }
-  };
-
-  // Bulk `Exclude from ROI`: the row verb's own `setRoiExclusion` per eligible line (the
-  // builder only offers it when one qualifies); a line already excluded is skipped, not toggled back.
-  const excludeManyFromRoi = async () => {
-    const targets = selectedLineItemIds
-      .map((id) => lineIndex.get(id)?.item)
-      .filter((item): item is LineItemData => !!item && canExcludeFromRoi(item) && !item.excludeFromRoi);
-    let done = 0;
-    try {
-      for (const item of targets) {
-        await lineItemWrites.setRoiExclusion(item.id, true, { entityName: item.description ?? "Line item" });
-        done += 1;
-      }
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not exclude every line");
-    }
-    invalidate();
-    const skipped = selectedLineItemIds.length - targets.length;
-    if (done > 0) {
-      toast.success(`Excluded ${done} line${done === 1 ? "" : "s"} from ROI${skipped > 0 ? `, ${skipped} skipped (not eligible or already excluded)` : ""}`);
-      selection.clear();
-    }
-  };
+  // Every selected order goes to the server so it can NAME the ones that are no longer drafts.
+  const selectedOrderSourceIds = selectedOrders
+    .map((id) => (projectSubHires as OrderSource[]).find((o) => orderRowId(o.id) === id)?.id)
+    .filter((id): id is string => !!id);
+  const bulkWrites = useEquipmentBulkWrites({ lineItemWrites, subHireWrites, invalidate, clearSelection: selection.clear });
+  // Only lines not already excluded are sent; the server decides eligibility and names what it skipped.
+  const excludeManyFromRoi = () =>
+    bulkWrites.setRoiExclusion(
+      selectedLineItemIds.filter((id) => !lineIndex.get(id)?.item.excludeFromRoi),
+      true,
+    );
 
   // Adding goes through the AddBar under the list (Enter adds with a blank price
   // so the server auto-prices; a second Enter opens this dialog). New group /
@@ -1681,7 +1655,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
         selection={{ count: selectedLineItemIds.length + selectedOrders.length, clear: selection.clear }}
         actions={buildBulkEquipmentActions(bulk.rows, {
           draftOrders: draftSelectedOrders.length,
-          onConfirmOrders: canUpdateSubHire ? () => void confirmOrders(draftSelectedOrders, selectedOrders.length) : undefined,
+          onConfirmOrders: canUpdateSubHire ? () => void bulkWrites.confirmOrders(selectedOrderSourceIds) : undefined,
           onSubHireShort: bulk.shortfalls.length > 0 ? () => setShortfallQueue(bulk.shortfalls.map(({ item, short }) => ({ item, short }))) : undefined,
           onEdit: () => setBulkEditOpen(true),
           onMoveToGroup: () => setBulkMoveGroupOpen(true),

@@ -46,15 +46,46 @@ const FULFILMENT_FIELDS = [
 
 /** Why this line cannot be duplicated, or `null` when it can. Exported for the unit test. */
 export function duplicateRefusal(line: Doc<"projectLineItems">): string | null {
-  if (line.isKitChild) return "A kit member or accessory is copied with its parent.";
-  if (line.kitId) return "Add the kit again instead of duplicating its line.";
-  if (line.isContainerLineItem) return "A case line can't be duplicated.";
-  if (line.subHireId || line.subHireItemId || line.subHireGroupId || line.supplierOrderId) return "A sub-hire line is copied with its order.";
-  if (line.type === "SALE") return "A sale line draws on stock; add the sale again instead.";
-  if (line.type !== undefined && line.type !== "EQUIPMENT") return "Only gear lines can be duplicated.";
-  if (!line.modelId || line.isCustomItem) return "Only gear from the catalog can be duplicated.";
-  if (line.assetId) return "This line is one serial asset; a copy would book it twice.";
-  return null;
+  const rules: [boolean, string][] = [
+    [!!line.isKitChild, "A kit member or accessory is copied with its parent."],
+    [!!line.kitId, "Add the kit again instead of duplicating its line."],
+    [!!line.isContainerLineItem, "A case line can't be duplicated."],
+    [!!(line.subHireId || line.subHireItemId || line.subHireGroupId || line.supplierOrderId), "A sub-hire line is copied with its order."],
+    [line.type === "SALE", "A sale line draws on stock; add the sale again instead."],
+    [line.type !== undefined && line.type !== "EQUIPMENT", "Only gear lines can be duplicated."],
+    [!line.modelId || !!line.isCustomItem, "Only gear from the catalog can be duplicated."],
+    [!!line.assetId, "This line is one serial asset; a copy would book it twice."],
+  ];
+  return rules.find(([hit]) => hit)?.[1] ?? null;
+}
+
+/** Everything about the copy that must still be as the duplicate left it. Returns the moved snapshot fields. */
+async function copyChangedSince(ctx: MutationCtx, copy: Doc<"projectLineItems">, snapshot: Record<string, unknown>, orgId: string): Promise<string[] | null> {
+  const moved: string[] = SNAPSHOT_FIELDS.filter((f) => !sameValue((copy as Record<string, unknown>)[f], snapshot[f]));
+  const fulfilled = FULFILMENT_FIELDS.some((f) => (((copy as Record<string, unknown>)[f] as number | undefined) ?? 0) > 0);
+  const progressed = copy.status !== "CONFIRMED" || copy.prepStatus != null || copy.excludeFromRoi != null || fulfilled;
+  const units = await ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", copy.id)).collect();
+  return moved.length > 0 || progressed || units.some((u) => u.organizationId === orgId) ? moved : null;
+}
+
+type DuplicateAudit = { snapshot: Record<string, unknown>; serverSavedAt: number; authorId: string };
+
+/** The Undo's forward row: this org's, for this line, carrying a duplicate snapshot, not undone yet. */
+async function loadDuplicateAudit(ctx: MutationCtx, a: { orgId: string; id: string; auditId: string }): Promise<DuplicateAudit> {
+  const row = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.auditId)).first();
+  // `by_cuid` is global: the row must be this org's, for this line.
+  if (!row || row.organizationId !== a.orgId || row.entityType !== "lineItem" || row.entityId !== a.id) {
+    throw new ConvexError({ code: "NOT_FOUND", message: "That change was not found, so it can't be undone." });
+  }
+  const dup = (row.details as { duplicate?: Partial<DuplicateAudit> } | null)?.duplicate;
+  if (!isDuplicateAudit(dup)) throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
+  const marker = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", undoMarkerId(a.auditId))).first();
+  if (marker && marker.organizationId === a.orgId) throw new ConvexError({ code: "ALREADY_UNDONE", message: "That change was already undone." });
+  return dup;
+}
+
+function isDuplicateAudit(d: Partial<DuplicateAudit> | undefined): d is DuplicateAudit {
+  return !!d?.snapshot && typeof d.serverSavedAt === "number" && typeof d.authorId === "string";
 }
 
 async function loadLine(ctx: MutationCtx, id: string, orgId: string): Promise<Doc<"projectLineItems"> | null> {
@@ -156,27 +187,14 @@ export const undoDuplicateLineNative = mutation({
     await requireOrgPermission(ctx, a.orgId, "project", "manage_line_items");
     const actor = await resolveActor(ctx, a.actor);
 
-    const row = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.auditId)).first();
-    // `by_cuid` is global: the row must be this org's, for this line.
-    if (!row || row.organizationId !== a.orgId || row.entityType !== "lineItem" || row.entityId !== a.id) {
-      throw new ConvexError({ code: "NOT_FOUND", message: "That change was not found, so it can't be undone." });
-    }
-    const dup = (row.details as { duplicate?: { snapshot?: Record<string, unknown>; serverSavedAt?: number; authorId?: string } } | null)?.duplicate;
-    if (!dup?.snapshot || typeof dup.serverSavedAt !== "number" || typeof dup.authorId !== "string") {
-      throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
-    }
-    const marker = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", undoMarkerId(a.auditId))).first();
-    if (marker && marker.organizationId === a.orgId) throw new ConvexError({ code: "ALREADY_UNDONE", message: "That change was already undone." });
+    const dup = await loadDuplicateAudit(ctx, a);
     if (dup.authorId !== actor.userId) throw new ConvexError({ code: "NOT_AUTHOR", message: "Only the person who made a change can undo it." });
     assertWithinUndoWindow(dup.serverSavedAt, Date.now(), "change");
 
     const copy = await loadLine(ctx, a.id, a.orgId);
     if (!copy) throw new ConvexError({ code: "NOT_FOUND", message: "That copy no longer exists." });
-    const moved = SNAPSHOT_FIELDS.filter((f) => !sameValue((copy as Record<string, unknown>)[f], dup.snapshot![f]));
-    const touched = moved.length > 0 || copy.status !== "CONFIRMED" || copy.prepStatus != null || copy.excludeFromRoi != null
-      || FULFILMENT_FIELDS.some((f) => ((copy as Record<string, unknown>)[f] as number | undefined ?? 0) > 0);
-    const units = await ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", a.id)).collect();
-    if (touched || units.some((u) => u.organizationId === a.orgId)) {
+    const moved = await copyChangedSince(ctx, copy, dup.snapshot, a.orgId);
+    if (moved) {
       throw new ConvexError({ code: "CHANGED_SINCE", message: "Can't undo: the copy was changed since. Remove it from the list instead.", fields: moved });
     }
 

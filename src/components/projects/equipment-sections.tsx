@@ -79,6 +79,9 @@ export interface EquipmentHandlers {
   toggleLineOptional?: (item: LineItemData) => void;
   /** A from-fleet sale's `Un-sell`: absent without `asset:update` + line edit. */
   unsellLine?: (item: LineItemData) => void;
+  /** `Duplicate` and a kit line's `Sync members from the kit` (BK-E writes); absent without `manage_line_items`. */
+  duplicateLine?: (item: LineItemData) => void;
+  syncKit?: (item: LineItemData) => void;
   /** Accessory rows (spec §7.2), all through the parent's ONE accessory plan write; absent = the member cannot edit the plan. */
   takeOffAccessory?: (parent: LineItemData, child: LineItemData) => void;
   putBackAccessory?: (parent: LineItemData, key: string) => void;
@@ -359,6 +362,8 @@ function gearMenu(item: LineItemData, c: Ctx, where: LineWhere, model: ReturnTyp
       shortBy: over?.overBy,
       onToggleOptional: h.toggleLineOptional ? () => h.toggleLineOptional?.(item) : undefined,
       onUnsell: h.unsellLine ? () => h.unsellLine?.(item) : undefined,
+      onDuplicate: h.duplicateLine ? () => h.duplicateLine?.(item) : undefined,
+      onSyncKit: h.syncKit ? () => h.syncKit?.(item) : undefined,
       onMarker: (s) => h.setMarker(item.id, s),
       onReportIssue: item.status === "CHECKED_OUT" ? () => h.reportIssue(item) : undefined,
       onTogglePriceReveal: () => h.toggleLinePriceReveal(item),

@@ -79,6 +79,7 @@ export function useSubHireWrites() {
   const updateM = useMutation(api.subHiresWrites.updateSubHireNative);
   const deleteM = useMutation(api.subHiresWrites.deleteSubHireNative);
   const statusM = useMutation(api.subHiresWrites.updateSubHireStatusNative);
+  const confirmManyM = useMutation(api.subHiresWrites.confirmSubHiresManyNative);
   const paymentM = useMutation(api.subHiresWrites.updateSubHirePaymentStatusNative);
   const addItemM = useMutation(api.subHiresWrites.addSubHireItemNative);
   const updateItemM = useMutation(api.subHiresWrites.updateSubHireItemNative);
@@ -152,6 +153,13 @@ export function useSubHireWrites() {
     setStatus: async (subHireId: string, status: "DRAFT" | "CONFIRMED" | "ON_HIRE" | "RETURNED" | "CANCELLED"): Promise<void> => {
       await statusM({ id: subHireId, orgId: requireOrg(), status, now: Date.now(), actor: actor(), auditId: createId() });
     },
+
+    /** `Confirm N orders`: the one status transition per draft, in ONE transaction. Skipped orders come back
+     *  named; a confirm has no exact reverse, so there is no Undo. */
+    confirmMany: async (
+      subHireIds: string[],
+    ): Promise<{ confirmed: string[]; skipped: { id: string; name: string; reason: string }[] }> =>
+      confirmManyM({ orgId: requireOrg(), items: subHireIds.map((id) => ({ id, auditId: createId() })), now: Date.now(), actor: actor() }),
 
     setPaymentStatus: async (subHireId: string, paymentStatus: "UNPAID" | "PARTIALLY_PAID" | "PAID"): Promise<void> => {
       await paymentM({ id: subHireId, orgId: requireOrg(), paymentStatus, now: Date.now(), actor: actor(), auditId: createId() });

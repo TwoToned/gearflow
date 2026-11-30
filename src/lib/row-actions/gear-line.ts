@@ -4,6 +4,7 @@ import {
   BookmarkPlus,
   CircleCheck,
   CircleDashed,
+  Copy,
   Eye,
   EyeOff,
   Handshake,
@@ -21,6 +22,7 @@ import {
 import { canRevealPriceInRollup } from "@/lib/category-pricing-display";
 import { canDiscloseGroupChild } from "@/lib/group-child-disclosure";
 import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primitives/types";
+import { canDuplicateLine } from "@/lib/line-duplicate";
 import { canExcludeFromRoi } from "@/lib/roi";
 
 /** The facts about a gear line the menu depends on (all already on the row). */
@@ -31,11 +33,15 @@ export interface GearLineActionRow {
   type?: string | null;
   saleMode?: string | null;
   isOptional?: boolean | null;
+  assetId?: string | null;
   kitId?: string | null;
   isKitChild?: boolean | null;
   isCustomItem?: boolean | null;
   isContainerLineItem?: boolean | null;
   subHireId?: string | null;
+  subHireItemId?: string | null;
+  subHireGroupId?: string | null;
+  supplierOrderId?: string | null;
   revealPriceInRollup?: boolean | null;
   showInGroupOnDocs?: boolean | null;
   excludeFromRoi?: boolean | null;
@@ -71,6 +77,10 @@ export interface GearLineActionCtx {
   onTogglePriceReveal?: () => void;
   onToggleGroupDisclosure?: () => void;
   onToggleRoiExclusion?: () => void;
+  /** `Duplicate` (`duplicateLineNative`, exact Undo): absent when the member cannot edit lines. */
+  onDuplicate?: () => void;
+  /** `Sync members from the kit` for THIS kit line (`resyncProjectKitsNative` with a `lineItemId`). */
+  onSyncKit?: () => void;
   onRemove?: () => void;
   /** Caller-built items for stateful entries (e.g. the custom-unit conversion). */
   extraItems?: ActionItem[];
@@ -124,6 +134,11 @@ function unsellItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
 
 function organiseItems(row: GearLineActionRow, ctx: GearLineActionCtx): Entry[] {
   return [
+    ctx.onDuplicate && canDuplicateLine(row) && { key: "duplicate", label: "Duplicate", group: "organise", icon: Copy, onSelect: ctx.onDuplicate },
+    // A kit's own line only: re-reads the kit's CURRENT members into this job.
+    ctx.onSyncKit && row.kitId && !row.isKitChild && {
+      key: "sync-kit", label: "Sync members from the kit", group: "organise", icon: RefreshCw, onSelect: ctx.onSyncKit,
+    },
     ctx.onSubHireShortfall && {
       key: "sub-hire-shortfall",
       label: ctx.shortBy ? `Sub-hire the shortfall · ${ctx.shortBy}` : "Sub-hire the shortfall",

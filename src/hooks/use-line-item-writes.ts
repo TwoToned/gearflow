@@ -231,6 +231,10 @@ export function useLineItemWrites() {
   const patchManyM = useMutation(api.lineItemWrites.patchManyNative);
   const reorderM = useMutation(api.lineItemWrites.reorderNative);
   const unsellM = useMutation(api.lineItemWrites.unsellLineItemNative);
+  const roiManyM = useMutation(api.lineItemRoiWrites.setRoiExclusionManyNative);
+  const undoRoiManyM = useMutation(api.lineItemRoiWrites.undoRoiExclusionManyNative);
+  const duplicateM = useMutation(api.lineItemDuplicateWrites.duplicateLineNative);
+  const undoDuplicateM = useMutation(api.lineItemDuplicateWrites.undoDuplicateLineNative);
 
   const actor = () => ({
     userId: session?.user.id ?? "",
@@ -409,10 +413,12 @@ export function useLineItemWrites() {
      *  why this is never automatic, and for how a newly-added member gets priced. */
     resyncProjectKits: async (
       projectId: string,
+      lineItemId?: string,
     ): Promise<{ linesChecked: number; linesUpdated: number; childrenAdded: number; childrenRemoved: number; unpricedChildrenAdded: number }> => {
       try {
         return await resyncProjectKitsM({
           projectId,
+          lineItemId,
           organizationId: requireOrg(),
           actor: actor(),
           auditId: createId(),
@@ -538,6 +544,51 @@ export function useLineItemWrites() {
           emitSideEffects: true,
           now: Date.now(),
         });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    /** Bulk `Exclude from ROI` / `Include in ROI`: ONE write, one audit row per changed line. The skipped come
+     *  back NAMED. Its Undo takes only the returned `changed` pairs (server-side exact, see lineItemRoiWrites). */
+    setRoiExclusionMany: async (
+      ids: string[],
+      excluded: boolean,
+    ): Promise<{ changed: { id: string; auditId: string }[]; skipped: { id: string; name: string; reason: string }[] }> => {
+      try {
+        return await roiManyM({
+          ids: ids.map((id) => ({ id, auditId: createId() })),
+          orgId: requireOrg(),
+          excluded,
+          actor: actor(),
+          now: Date.now(),
+        });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    undoRoiExclusionMany: async (
+      items: { id: string; auditId: string }[],
+    ): Promise<{ restored: string[]; kept: { id: string; reason: string }[] }> => {
+      try {
+        return await undoRoiManyM({ items, orgId: requireOrg(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    /** `Duplicate`: a copy of one gear line (model-backed, not a kit / sub-hire / sale / serial line). */
+    duplicate: async (id: string): Promise<{ id: string; auditId: string }> => {
+      try {
+        return await duplicateM({ orgId: requireOrg(), id, newId: createId(), auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    /** The exact Undo of `duplicate`: takes only the copy's id and the forward audit id. */
+    undoDuplicate: async (id: string, auditId: string): Promise<{ removed: string }> => {
+      try {
+        return await undoDuplicateM({ orgId: requireOrg(), id, auditId, actor: actor(), now: Date.now() });
       } catch (e) {
         throw mapNativeWriteError(e);
       }

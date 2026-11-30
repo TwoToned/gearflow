@@ -62,6 +62,28 @@ async function recalcEach(ctx: MutationCtx, orgId: string, projectIds: string[],
   for (const pid of projectIds) await recalcProjectTotals(ctx, pid, orgId, rate, now);
 }
 
+/** One line of the forward write: the patch + its audit row, or why it was skipped. */
+async function flipOne(
+  ctx: MutationCtx,
+  a: { orgId: string; excluded: boolean; now: number; actor: { userId: string; userName: string } },
+  it: { id: string; auditId: string },
+): Promise<{ projectId: string } | { name: string; reason: string }> {
+  const line = await loadLine(ctx, it.id, a.orgId);
+  if (!line) return { name: it.id, reason: "not found" };
+  const name = line.description ?? "Line item";
+  if (!lineCanExcludeFromRoi(line)) return { name, reason: "not gear that earns ROI" };
+  const next = a.excluded ? true : undefined;
+  const diff = diffFields(line, { ...line, excludeFromRoi: next }, ["excludeFromRoi"]);
+  if (!diff) return { name, reason: a.excluded ? "already excluded" : "already included" };
+  await ctx.db.patch(line._id, { excludeFromRoi: next, updatedAt: a.now });
+  await recordFieldEdit(ctx, {
+    orgId: a.orgId, entityType: "lineItem", entityId: line.id, entityName: name, auditId: it.auditId, actor: a.actor, now: a.now, diff,
+    summary: `${a.excluded ? "Excluded" : "Included"} ${name} ${a.excluded ? "from" : "in"} ROI`,
+    links: { projectId: line.projectId },
+  });
+  return { projectId: line.projectId };
+}
+
 export const setRoiExclusionManyNative = mutation({
   returns: outcome,
   args: {
@@ -81,21 +103,10 @@ export const setRoiExclusionManyNative = mutation({
     for (const it of a.ids) {
       if (seen.has(it.id)) continue;
       seen.add(it.id);
-      const line = await loadLine(ctx, it.id, a.orgId);
-      if (!line) { skipped.push({ id: it.id, name: it.id, reason: "not found" }); continue; }
-      const name = line.description ?? "Line item";
-      if (!lineCanExcludeFromRoi(line)) { skipped.push({ id: it.id, name, reason: "not gear that earns ROI" }); continue; }
-      const next = a.excluded ? true : undefined;
-      const diff = diffFields(line, { ...line, excludeFromRoi: next }, ["excludeFromRoi"]);
-      if (!diff) { skipped.push({ id: it.id, name, reason: a.excluded ? "already excluded" : "already included" }); continue; }
-      await ctx.db.patch(line._id, { excludeFromRoi: next, updatedAt: a.now });
-      await recordFieldEdit(ctx, {
-        orgId: a.orgId, entityType: "lineItem", entityId: line.id, entityName: name, auditId: it.auditId, actor, now: a.now, diff,
-        summary: `${a.excluded ? "Excluded" : "Included"} ${name} ${a.excluded ? "from" : "in"} ROI`,
-        links: { projectId: line.projectId },
-      });
+      const res = await flipOne(ctx, { ...a, actor }, it);
+      if ("reason" in res) { skipped.push({ id: it.id, name: res.name, reason: res.reason }); continue; }
       changed.push(it);
-      if (!projects.includes(line.projectId)) projects.push(line.projectId);
+      if (!projects.includes(res.projectId)) projects.push(res.projectId);
     }
     await recalcEach(ctx, a.orgId, projects, a.now);
     return { changed, skipped };

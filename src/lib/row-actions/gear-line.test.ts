@@ -25,6 +25,20 @@ describe("buildGearLineActions", () => {
     expect(keys(row, { ...all, onAttachToTask: vi.fn() })).toContain("attach-task");
   });
 
+  it("offers Duplicate only on a copyable gear line and Sync members only on a kit line", () => {
+    const dup = { ...all, onDuplicate: vi.fn(), onSyncKit: vi.fn() };
+    expect(keys(row, all)).not.toContain("duplicate");
+    expect(keys(row, dup)).toContain("duplicate");
+    expect(keys(row, dup)).not.toContain("sync-kit");
+    for (const r of [{ ...row, assetId: "a" }, { ...row, type: "SALE" }, { ...row, isCustomItem: true }, { ...row, subHireId: "s" }, { ...row, modelId: null }]) {
+      expect(keys(r, dup)).not.toContain("duplicate");
+    }
+    const kit = { ...row, kitId: "k1" };
+    expect(keys(kit, dup)).toContain("sync-kit");
+    expect(keys(kit, dup)).not.toContain("duplicate");
+    expect(keys({ ...kit, isKitChild: true }, dup)).not.toContain("sync-kit");
+  });
+
   it("offers Report issue only while the line is CHECKED_OUT", () => {
     expect(keys(row, all)).not.toContain("report-issue");
     expect(keys({ ...row, status: "CHECKED_OUT" }, all)).toContain("report-issue");

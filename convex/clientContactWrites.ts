@@ -317,7 +317,7 @@ const sameText = (a: ContactText, b: ContactText) => CONTACT_TEXT_FIELDS.every((
 interface ContactsEditSnapshot {
   kind: "clientContactsEdit";
   serverSavedAt: number;
-  added: Array<{ id: string; updatedAt: number }>;
+  added: Array<{ id: string; updatedAt: number; text: ContactText }>;
   updated: Array<{ id: string; before: ContactText; after: ContactText }>;
   removed: Array<Record<string, unknown>>;
   primary: { before: string | null; after: string | null };
@@ -423,7 +423,7 @@ export const applyChangesNative = mutation({
 
     const details: ContactsEditSnapshot = {
       kind: "clientContactsEdit", serverSavedAt: Date.now(),
-      added: a.add.map((c) => ({ id: c.id, updatedAt: a.now })), updated, removed, primary: { before: primaryBefore, after: primaryAfter },
+      added: a.add.map((c) => ({ id: c.id, updatedAt: a.now, text: textOf(c) })), updated, removed, primary: { before: primaryBefore, after: primaryAfter },
     };
     await writeActivityLog(ctx, {
       id: a.auditId, organizationId: a.orgId, action: "UPDATE", entityType: "client", entityId: a.clientId, entityName: client.name,
@@ -461,7 +461,10 @@ export const undoChangesNative = mutation({
     const current = await contactsOf(ctx, a.orgId, a.clientId);
     const byId = new Map(current.map((c) => [c.id, c]));
     const moved = () => new ConvexError("These contacts changed since: the save can't be undone");
-    for (const x of d.added) if (byId.get(x.id)?.updatedAt !== x.updatedAt) throw moved();
+    for (const x of d.added) {
+      const c = byId.get(x.id);
+      if (!c || c.updatedAt !== x.updatedAt || !sameText(textOf(c), x.text)) throw moved();
+    }
     for (const x of d.updated) {
       const c = byId.get(x.id);
       if (!c || !sameText(textOf(c), x.after)) throw moved();

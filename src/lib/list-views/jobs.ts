@@ -262,24 +262,32 @@ export function jobFlags(extras: JobExtras): RowFlag[] {
   return flags;
 }
 
-export function jobRowOf(p: JobSource, extras: JobExtras, menu?: ActionMenuSpec): LineRowData {
-  const status = p.status ?? "ENQUIRY";
-  const facts: Record<string, Fact> = { total: { kind: "money", amount: p.total ?? null } };
+/** The client; the phone leads with the number (`#2341 · Client`), desktop shows it in the Job cell instead. */
+function jobSubtitle(p: JobSource, extras: JobExtras): string | undefined {
   const client = p.client?.name ?? undefined;
-  const subtitle = extras.phone ? [`#${p.projectNumber}`, client].filter(Boolean).join(" · ") : client;
+  return extras.phone ? [`#${p.projectNumber}`, client].filter(Boolean).join(" · ") : client;
+}
+
+function jobFacts(p: JobSource, extras: JobExtras): Record<string, Fact> {
+  const facts: Record<string, Fact> = { total: { kind: "money", amount: p.total ?? null } };
   const dates = dateFact(p);
   if (dates) facts.dates = dates;
   if (p.type) facts.type = { kind: "text", label: TYPE_LABELS[p.type] ?? p.type };
   if (extras.pmName) facts.pm = { kind: "text", label: extras.pmName };
   if (p.tags?.length) facts.tags = { kind: "text", label: p.tags.join(", ") };
+  return facts;
+}
+
+export function jobRowOf(p: JobSource, extras: JobExtras, menu?: ActionMenuSpec): LineRowData {
+  const status = p.status ?? "ENQUIRY";
   return {
     id: p.id,
     kind: "job",
     title: p.name,
-    subtitle,
+    subtitle: jobSubtitle(p, extras),
     tags: p.tags?.length ? p.tags : undefined,
     flags: jobFlags({ ...extras, overdueDays: extras.overdueDays ?? p.overdueDays }),
-    facts,
+    facts: jobFacts(p, extras),
     status: { label: jobStatusLabel(status), intent: getStatusIntent("project", status) },
     menu,
     href: `/projects/${p.id}`,

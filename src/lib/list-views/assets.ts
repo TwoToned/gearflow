@@ -231,17 +231,23 @@ export function conditionTone(condition: string | null | undefined): ColorIntent
   return condition === "DAMAGED" ? "error" : condition === "POOR" ? "warning" : "neutral";
 }
 
+/** The columns that come from `assets.rowExtras` (and cost): present only when the server sent them. */
+function derivedFacts(a: AssetSource, extras: AssetExtras, now: number): Record<string, Fact> {
+  const facts: Record<string, Fact> = {};
+  if (extras.nextDue != null) facts.nextDue = { kind: "text", label: nextDueView(extras.nextDue, now).label };
+  if (extras.job) facts.onJob = { kind: "text", label: `#${extras.job.number} ${extras.job.name}` };
+  const value = a.replacementCost ?? a.purchasePrice;
+  if (value != null) facts.value = { kind: "money", amount: value };
+  return facts;
+}
+
 function serializedFacts(a: AssetSource, extras: AssetExtras, now: number): Record<string, Fact> {
   const facts: Record<string, Fact> = {};
   if (a.model?.name) facts.model = { kind: "text", label: a.model.name };
   if (a.serialNumber) facts.serial = { kind: "text", label: a.serialNumber };
   facts.condition = { kind: "text", label: conditionLabels[a.condition ?? "GOOD"] ?? "" };
   if (a.location?.name) facts.location = { kind: "place", label: a.location.name };
-  if (extras.nextDue != null) facts.nextDue = { kind: "text", label: nextDueView(extras.nextDue, now).label };
-  if (extras.job) facts.onJob = { kind: "text", label: `#${extras.job.number} ${extras.job.name}` };
-  const value = a.replacementCost ?? a.purchasePrice;
-  if (value != null) facts.value = { kind: "money", amount: value };
-  return facts;
+  return { ...facts, ...derivedFacts(a, extras, now) };
 }
 
 function bulkFacts(a: AssetSource): Record<string, Fact> {

@@ -40,37 +40,53 @@ const compact = (entries: Entry[]): ActionItem[] => entries.filter((e): e is Act
  * and Print label only (its other writes live on the model page). Retire is absent while a unit is
  * out (the server refuses it, ASSET_CHECKED_OUT); a retired unit offers Reinstate… instead.
  */
-export function buildAssetActions(row: AssetActionRow, ctx: AssetActionCtx): ActionMenuSpec {
-  const serialized = row.kind === "serialized";
-  const status = row.status ?? "";
-  const retirable = serialized && status !== "RETIRED" && status !== "CHECKED_OUT";
+type RowVerb = Exclude<keyof AssetActionCtx, "onOpen" | "job">;
+type RowItem = Omit<ActionItem, "onSelect">;
+
+/** Serialised-only verbs, in menu order. `applies` narrows by status: absent otherwise. */
+const ROW_ITEMS: [RowVerb, RowItem, ((status: string) => boolean)?][] = [
+  ["onMove", { key: "move", label: "Move to…", group: "organise", icon: MapPin }],
+  ["onScheduleService", { key: "schedule", label: "Schedule service…", group: "organise", icon: CalendarClock }],
+  ["onDuplicate", { key: "duplicate", label: "Duplicate…", group: "organise", icon: Copy }],
+  ["onForceReturn", { key: "force", label: "Force return…", group: "organise", icon: RotateCcw }, (s) => s === "CHECKED_OUT"],
+  ["onReinstate", { key: "reinstate", label: "Reinstate…", group: "organise", icon: RotateCcw }, (s) => s === "RETIRED"],
+];
+
+function retireItem(row: AssetActionRow, ctx: AssetActionCtx): ActionItem | undefined {
+  const out = row.status === "CHECKED_OUT" || row.status === "RETIRED";
+  if (!ctx.onRetire || row.kind !== "serialized" || out) return undefined;
   return {
-    items: compact([
-      { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
-      ctx.onEdit && { key: "edit", label: "Edit…", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
-      serialized && ctx.job && { key: "job", label: `Job #${ctx.job.number}`, group: "edit", icon: ExternalLink, onSelect: ctx.job.onOpen },
-      serialized && ctx.onMove && { key: "move", label: "Move to…", group: "organise", icon: MapPin, onSelect: ctx.onMove },
-      serialized && ctx.onScheduleService && { key: "schedule", label: "Schedule service…", group: "organise", icon: CalendarClock, onSelect: ctx.onScheduleService },
-      serialized && ctx.onDuplicate && { key: "duplicate", label: "Duplicate…", group: "organise", icon: Copy, onSelect: ctx.onDuplicate },
-      serialized && status === "CHECKED_OUT" && ctx.onForceReturn && { key: "force", label: "Force return…", group: "organise", icon: RotateCcw, onSelect: ctx.onForceReturn },
-      serialized && status === "RETIRED" && ctx.onReinstate && { key: "reinstate", label: "Reinstate…", group: "organise", icon: RotateCcw, onSelect: ctx.onReinstate },
-      ctx.onPrintLabel && { key: "print", label: "Print label", group: "documents", icon: Printer, onSelect: ctx.onPrintLabel },
-      retirable &&
-        ctx.onRetire && {
-          key: "retire",
-          label: "Retire…",
-          group: "danger",
-          icon: Archive,
-          danger: true,
-          onSelect: ctx.onRetire,
-          confirm: {
-            title: `Retire ${row.title}?`,
-            body: "The asset leaves the active registry and its test-and-tag schedule is retired. Its history is kept.",
-            confirmLabel: "Retire",
-          },
-        },
-    ]),
+    key: "retire",
+    label: "Retire…",
+    group: "danger",
+    icon: Archive,
+    danger: true,
+    onSelect: ctx.onRetire,
+    confirm: {
+      title: `Retire ${row.title}?`,
+      body: "The asset leaves the active registry and its test-and-tag schedule is retired. Its history is kept.",
+      confirmLabel: "Retire",
+    },
   };
+}
+
+function serialisedItems(row: AssetActionRow, ctx: AssetActionCtx): ActionItem[] {
+  if (row.kind !== "serialized") return [];
+  const job: Entry = ctx.job && { key: "job", label: `Job #${ctx.job.number}`, group: "edit", icon: ExternalLink, onSelect: ctx.job.onOpen };
+  const verbs = ROW_ITEMS.flatMap(([verb, item, applies]) => {
+    const onSelect = ctx[verb];
+    return onSelect && (applies?.(row.status ?? "") ?? true) ? [{ ...item, onSelect }] : [];
+  });
+  return compact([job, ...verbs]);
+}
+
+export function buildAssetActions(row: AssetActionRow, ctx: AssetActionCtx): ActionMenuSpec {
+  const head: Entry[] = [
+    { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
+    ctx.onEdit && { key: "edit", label: "Edit…", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
+  ];
+  const print: Entry = ctx.onPrintLabel && { key: "print", label: "Print label", group: "documents", icon: Printer, onSelect: ctx.onPrintLabel };
+  return { items: [...compact(head), ...serialisedItems(row, ctx), ...compact([print, retireItem(row, ctx)])] };
 }
 
 // ─── The asset page's ⋯ (UX Phase 12, §9d.2) ──────────────────────────────

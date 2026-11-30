@@ -38,30 +38,41 @@ const compact = (entries: Entry[]): ActionItem[] => entries.filter((e): e is Act
  * last) or Restore on an archived row. Add accessory and Print labels stay on the model page (they need the
  * model's own accessories / units). Archive is the model page's soft archive with its exact Undo.
  */
+function listArchiveItem(row: ModelRowFacts, ctx: ModelActionCtx): ActionItem | undefined {
+  return (
+    ctx.onArchive && {
+      key: "archive",
+      label: "Archive…",
+      group: "danger",
+      icon: Archive,
+      danger: true,
+      onSelect: ctx.onArchive,
+      confirm: {
+        title: `Archive ${row.name}?`,
+        body: "The model is hidden from new quotes and pickers, and no new job lines can use it. Its assets, existing lines, reservations and availability are not touched. You can restore it from its page.",
+        confirmLabel: "Archive model",
+      },
+    }
+  );
+}
+
+/** Pricing and checks only make sense on an active model. */
+function activeOnlyItems(ctx: ModelActionCtx): Entry[] {
+  return [
+    ctx.onEditRates && { key: "edit-rates", label: "Edit rates…", group: "organise", icon: DollarSign, onSelect: ctx.onEditRates },
+    ctx.onAssignChecks && { key: "assign-checks", label: "Assign checks…", group: "organise", icon: ClipboardCheck, onSelect: ctx.onAssignChecks },
+  ];
+}
+
 export function buildModelActions(ctx: ModelActionCtx, row: ModelRowFacts = { name: "this model" }): ActionMenuSpec {
   const archived = row.isActive === false;
   return {
     items: compact([
       { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
       ctx.onEdit && { key: "edit", label: "Edit", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
-      !archived && ctx.onEditRates && { key: "edit-rates", label: "Edit rates…", group: "organise", icon: DollarSign, onSelect: ctx.onEditRates },
-      !archived && ctx.onAssignChecks && { key: "assign-checks", label: "Assign checks…", group: "organise", icon: ClipboardCheck, onSelect: ctx.onAssignChecks },
+      ...(archived ? [] : activeOnlyItems(ctx)),
       ctx.onDuplicate && { key: "duplicate", label: "Duplicate model…", group: "organise", icon: Copy, onSelect: ctx.onDuplicate },
-      archived && ctx.onRestore && { key: "restore", label: "Restore", group: "organise", icon: RotateCcw, onSelect: ctx.onRestore },
-      !archived &&
-        ctx.onArchive && {
-          key: "archive",
-          label: "Archive…",
-          group: "danger",
-          icon: Archive,
-          danger: true,
-          onSelect: ctx.onArchive,
-          confirm: {
-            title: `Archive ${row.name}?`,
-            body: "The model is hidden from new quotes and pickers, and no new job lines can use it. Its assets, existing lines, reservations and availability are not touched. You can restore it from its page.",
-            confirmLabel: "Archive model",
-          },
-        },
+      archived ? ctx.onRestore && { key: "restore", label: "Restore", group: "organise", icon: RotateCcw, onSelect: ctx.onRestore } : listArchiveItem(row, ctx),
     ]),
   };
 }

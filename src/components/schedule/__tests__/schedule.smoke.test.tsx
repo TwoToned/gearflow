@@ -179,6 +179,24 @@ describe("Schedule (smoke)", () => {
     expect(within(sheet).getByRole("link", { name: "Logistics ›" }).getAttribute("href")).toBe("/projects/2337?tab=logistics");
   });
 
+  it("a job sheet's facts carry the weekday range and day count; a clash row opens the model-day sheet", async () => {
+    nav.search = "job=2337";
+    render(<SchedulePage />);
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText("Tue, 10 Nov – Thu, 12 Nov · 3 days")).toBeTruthy();
+    const row = within(within(sheet).getByRole("region", { name: "Clashes" })).getByRole("button");
+    await userEvent.setup().click(row);
+    expect(nav.push).toHaveBeenLastCalledWith("/availability?cell=m1%3A2026-11-11", { scroll: false });
+  });
+
+  it("a pencilled job's clash rows are their own section, Would clash if confirmed", async () => {
+    nav.search = "job=2350";
+    render(<SchedulePage />);
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).queryByRole("region", { name: "Clashes" })).toBeNull();
+    expect(within(sheet).getByRole("region", { name: "Would clash if confirmed" })).toBeTruthy();
+  });
+
   it("a pencilled job's sheet says it holds nothing and what it would be short; an unchecked one says so in words", async () => {
     nav.search = "job=2350";
     const first = render(<SchedulePage />);
@@ -345,7 +363,9 @@ describe("Schedule, Gear view (D81)", () => {
     nav.search = "view=gear&cell=m1:2026-11-11";
     render(<SchedulePage />);
     const sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByText("Serviceable").nextSibling?.textContent).toBe("11");
+    expect(within(sheet).getByText("Serviceable").nextSibling?.textContent).toBe("11 · 1 in service");
+    expect(within(sheet).getByText("Audio")).toBeTruthy(); // the category kicker
+    expect(within(sheet).getByText("short 2")).toBeTruthy(); // the head's word
     expect(within(sheet).getByText("Held").nextSibling?.textContent).toBe("14");
     expect(within(sheet).getByText("Free").nextSibling?.textContent).toBe("-2");
     const heldBy = within(sheet).getByRole("region", { name: "Held by" });

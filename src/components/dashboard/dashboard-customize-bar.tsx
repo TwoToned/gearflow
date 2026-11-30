@@ -1,33 +1,36 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Plus, RotateCcw } from "lucide-react";
+import { Plus, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DASHBOARD_WIDGET_REGISTRY, type DashboardWidgetKind } from "@/lib/dashboard-widgets";
 import { cn, focusRing } from "@/lib/utils";
 
 /**
- * Home's Customise-mode controls (UX Phase 11, §6c.3). Customise is entered from
- * the page ⋯ (`Customise…`, desktop only), so outside it this renders nothing.
- * While customising, the red primary becomes `Done` (`+ New job` steps aside, so
- * there is still one primary), with `Add widget` and `Reset layout` beside it.
+ * Home's Customise strip (UX Phase 11, §6c.3; the prototype's `#cust`): a
+ * hairline-ruled row under the header that names the mode, hints at the
+ * gestures and holds `Add widget` and `Reset layout`. Customise is entered from
+ * the page ⋯ (`Customise…`, desktop only); the red primary in the header becomes
+ * `Done` (`+ New job` steps aside, so there is still one primary).
  */
 export function DashboardCustomizeBar({
   availableToAdd,
   onAddWidget,
   onReset,
-  onDone,
 }: {
   availableToAdd: DashboardWidgetKind[];
   onAddWidget: (kind: DashboardWidgetKind) => void;
   onReset: () => void;
-  onDone: () => void;
 }) {
   const [addOpen, setAddOpen] = useState(false);
 
   return (
-    <>
+    <div className="flex flex-wrap items-center gap-x-[18px] gap-y-1 border-y border-line py-1.5" role="region" aria-label="Customising Home">
+      <span className="text-[13px] font-semibold text-ink">Customising Home</span>
+      <span className="min-w-[200px] flex-1 text-[12.5px] text-muted">
+        Drag a title, or use its &#8943; (Move, Width, Hide). Changes save as you go.
+      </span>
       <Popover open={addOpen} onOpenChange={setAddOpen}>
         <PopoverTrigger asChild>
           <Button variant="line">
@@ -65,9 +68,6 @@ export function DashboardCustomizeBar({
       <Button variant="line" onClick={onReset}>
         <RotateCcw className="h-4 w-4" /> Reset layout
       </Button>
-      <Button variant="halo" onClick={onDone}>
-        <Check className="h-4 w-4" /> Done
-      </Button>
-    </>
+    </div>
   );
 }

@@ -1,12 +1,18 @@
 "use client";
-// Extracted from dashboard/page.tsx's "Recent activity" tile — same
-// hook/timeline-builder/JSX (R-3.1).
+// Home's Recent activity (UX mockup fidelity H6): every item a full-width
+// hairline row-link with bold names, a dot-word status and a sub line; the
+// columns follow the WIDGET width (1 / 2 / 3), not the viewport.
 
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { useNativeActivity } from "@/hooks/use-native-dashboard";
 import { StaggerList, StaggerItem } from "@/components/ui/motion";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatusWord } from "@/components/ui/status-word";
+import { WidgetCount, useWidgetColumns } from "@/components/dashboard/widget-chrome";
+import { activityColumns, hasTopRule } from "@/lib/dashboard-widget-layout";
+import { getStatusIntent } from "@/lib/status-colors";
+import { cn, focusRing } from "@/lib/utils";
 
 interface TimelineItem {
   key: string;
@@ -28,7 +34,16 @@ function buildActivityTimeline(activity: Record<string, unknown> | undefined): T
   return items.slice(0, 9);
 }
 
-function ActivityItem({ item }: { item: TimelineItem }) {
+const MAINT_LABEL: Record<string, string> = { SCHEDULED: "Scheduled", IN_PROGRESS: "In progress", COMPLETED: "Completed", CANCELLED: "Cancelled" };
+
+interface RowParts {
+  href: string;
+  title: React.ReactNode;
+  sub: string;
+}
+
+function rowParts(item: TimelineItem): RowParts {
+  const ago = formatDistanceToNow(item.time, { addSuffix: true });
   if (item.type === "scan") {
     const log = item.data;
     const asset = log.asset as Record<string, unknown> | null;
@@ -37,85 +52,77 @@ function ActivityItem({ item }: { item: TimelineItem }) {
     const user = log.scannedBy as Record<string, unknown> | null;
     const model = asset ? (asset.model as Record<string, unknown>) : bulkAsset ? (bulkAsset.model as Record<string, unknown>) : null;
     const isCheckOut = log.action === "CHECK_OUT";
-    return (
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-[14px] leading-snug text-ink">
-            <span className="font-medium">{(model?.name as string) || "Asset"}</span>{" "}
-            <span className="text-muted">{isCheckOut ? "deployed to" : "returned from"}</span>{" "}
-            {project ? (
-              <Link href={`/projects/${project.id}`} className="font-medium hover:underline">
-                {project.name as string}
-              </Link>
-            ) : (
-              <span className="text-muted">unknown job</span>
-            )}
-          </p>
-          <p className="mt-0.5 text-[11px] text-muted">
-            {(user?.name as string) || "Unknown"} &middot; {formatDistanceToNow(item.time, { addSuffix: true })}
-          </p>
-        </div>
-      </div>
-    );
+    return {
+      href: project ? `/projects/${project.id}` : asset ? `/assets/registry/${asset.id}` : "/dashboard",
+      title: (
+        <>
+          <b>{(model?.name as string) || "Asset"}</b> {isCheckOut ? "deployed to" : "returned from"}{" "}
+          {project ? <b>{project.name as string}</b> : "unknown job"}
+        </>
+      ),
+      sub: `${(user?.name as string) || "Unknown"} · ${ago}`,
+    };
   }
   if (item.type === "test") {
     const rec = item.data;
     const ttAsset = rec.testTagAsset as Record<string, unknown> | null;
     const tester = rec.testedBy as Record<string, unknown> | null;
     const result = rec.result as string;
-    const resultColor = result === "PASS" ? "text-ok" : result === "FAIL" ? "text-t-out" : "text-warn";
-    return (
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-[14px] leading-snug text-ink">
-            <span className="font-medium">{(ttAsset?.description as string) || (ttAsset?.testTagId as string) || "Item"}</span>{" "}
-            <span className="text-muted">tested &mdash;</span> <span className={`font-medium ${resultColor}`}>{result}</span>
-          </p>
-          <p className="mt-0.5 text-[11px] text-muted">
-            {(tester?.name as string) || "Unknown"} &middot; {formatDistanceToNow(item.time, { addSuffix: true })}
-          </p>
-        </div>
-      </div>
-    );
+    return {
+      href: ttAsset?.id ? `/test-and-tag/${ttAsset.id}` : "/test-and-tag",
+      title: (
+        <>
+          <b>{(ttAsset?.description as string) || (ttAsset?.testTagId as string) || "Item"}</b> tested &mdash;{" "}
+          <StatusWord status={{ label: result, intent: getStatusIntent("maintenanceResult", result) }} className="font-semibold" />
+        </>
+      ),
+      sub: `${(tester?.name as string) || "Unknown"} · ${ago}`,
+    };
   }
   const mr = item.data;
   const mrAssets = (mr.assets as Record<string, unknown>[]) || [];
   const firstAsset = mrAssets[0]?.asset as Record<string, unknown> | undefined;
   const firstModel = firstAsset?.model as Record<string, unknown> | undefined;
   const reporter = mr.reportedBy as Record<string, unknown> | null;
-  const mrStatus = mr.status as string;
-  const mrStatusColor = mrStatus === "COMPLETED" ? "text-ok" : mrStatus === "IN_PROGRESS" ? "text-warn" : "text-blue";
-  const mrStatusLabel: Record<string, string> = { SCHEDULED: "scheduled", IN_PROGRESS: "in progress", COMPLETED: "completed", CANCELLED: "cancelled" };
+  const status = mr.status as string;
+  const what = firstModel ? `${firstAsset?.assetTag as string} ${firstModel.name as string}${mrAssets.length > 1 ? ` + ${mrAssets.length - 1} more` : ""}` : "";
+  return {
+    href: `/maintenance/${mr.id}`,
+    title: (
+      <>
+        <b>{mr.title as string}</b> &mdash;{" "}
+        <StatusWord status={{ label: MAINT_LABEL[status] || status, intent: getStatusIntent("maintenance", status) }} className="font-semibold" />
+      </>
+    ),
+    sub: [what, (reporter?.name as string) || "Unknown", ago].filter(Boolean).join(" · "),
+  };
+}
+
+function ActivityRow({ item, rule }: { item: TimelineItem; rule: boolean }) {
+  const { href, title, sub } = rowParts(item);
   return (
-    <div className="flex items-start gap-3">
-      <div className="min-w-0 flex-1">
-        <p className="text-[14px] leading-snug text-ink">
-          <Link href={`/maintenance/${mr.id}`} className="font-medium hover:underline">
-            {mr.title as string}
-          </Link>{" "}
-          <span className="text-muted">&mdash;</span> <span className={`font-medium ${mrStatusColor}`}>{mrStatusLabel[mrStatus] || mrStatus}</span>
-        </p>
-        <p className="mt-0.5 truncate text-[11px] text-muted">
-          {firstModel ? `${firstAsset?.assetTag as string} ${firstModel.name as string}` : ""}
-          {mrAssets.length > 1 ? ` + ${mrAssets.length - 1} more` : ""}
-        </p>
-        <p className="text-[11px] text-muted">
-          {(reporter?.name as string) || "Unknown"} &middot; {formatDistanceToNow(item.time, { addSuffix: true })}
-        </p>
-      </div>
-    </div>
+    <Link
+      href={href}
+      className={cn("group block min-h-[52px] py-2.5 text-ink", rule && "border-t border-line", focusRing)}
+    >
+      <span className="block text-[13.5px] leading-snug text-ink-2 group-hover:[&_b]:underline [&_b]:font-semibold [&_b]:text-ink">{title}</span>
+      <span className="mt-px block truncate text-[12.5px] text-muted">{sub}</span>
+    </Link>
   );
 }
+
+const COLS_CLASS = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3" } as const;
 
 export function RecentActivityWidget({ orgId }: { orgId: string | undefined }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const activity = useNativeActivity(orgId) as any;
   const activityItems = buildActivityTimeline(activity);
+  const columns = activityColumns(useWidgetColumns());
 
   return (
     <div className="h-full">
       {!activity ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="space-y-2">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
@@ -125,13 +132,16 @@ export function RecentActivityWidget({ orgId }: { orgId: string | undefined }) {
           <span className="font-semibold text-ink">Quiet so far.</span> Scan some gear and it&rsquo;ll show up here.
         </p>
       ) : (
-        <StaggerList className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {activityItems.map((item) => (
-            <StaggerItem key={item.key}>
-              <ActivityItem item={item} />
-            </StaggerItem>
-          ))}
-        </StaggerList>
+        <>
+          <WidgetCount>scans, tests, maintenance</WidgetCount>
+          <StaggerList className={cn("grid gap-x-8", COLS_CLASS[columns])}>
+            {activityItems.map((item, i) => (
+              <StaggerItem key={item.key}>
+                <ActivityRow item={item} rule={hasTopRule(i, columns)} />
+              </StaggerItem>
+            ))}
+          </StaggerList>
+        </>
       )}
     </div>
   );

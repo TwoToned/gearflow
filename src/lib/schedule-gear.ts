@@ -138,11 +138,40 @@ export const shortfallsOn = (row: GearRow, dayStart: number) => overOn(row.short
 /** The pencilled jobs that would not fit on a day if confirmed (exactly the ones the board lists as pencilled collisions). */
 export const risksOn = (row: GearRow, dayStart: number) => overOn(row.riskSegments, dayStart);
 
+/** The stretch of consecutive days (by key) the model is short around `index`, or null when that day is not short. */
+function shortRun(row: GearRow, dayStarts: number[], index: number): { from: string; to: string } | null {
+  const isShort = (i: number): boolean => !row.cells[i].unknown && row.cells[i].short > 0;
+  if (!isShort(index)) return null;
+  let a = index;
+  let b = index;
+  while (a > 0 && isShort(a - 1)) a -= 1;
+  while (b < dayStarts.length - 1 && isShort(b + 1)) b += 1;
+  return { from: keyOfMs(dayStarts[a]), to: keyOfMs(dayStarts[b]) };
+}
+
+export interface OpenedGearCell {
+  row: GearRow;
+  cell: GearCell;
+  dayStart: number;
+  /** The days in view the model stays short around this one (`short 2 · 12 – 14 Nov`), null when it is not short. */
+  run: { from: string; to: string } | null;
+}
+
 /** A cell by model and day key; null when the model or the day is not in the grid. */
-export function cellAt(data: GearData, modelId: string, day: string): { row: GearRow; cell: GearCell; dayStart: number } | null {
+export function cellAt(data: GearData, modelId: string, day: string): OpenedGearCell | null {
   const row = data.rows.find((r) => r.modelId === modelId);
   const i = data.dayStarts.findIndex((d) => keyOfMs(d) === day);
-  return row && i >= 0 ? { row, cell: row.cells[i], dayStart: data.dayStarts[i] } : null;
+  return row && i >= 0 ? { row, cell: row.cells[i], dayStart: data.dayStarts[i], run: shortRun(row, data.dayStarts, i) } : null;
+}
+
+/** Every model short on one day (the day sheet's `Short` section), biggest shortfall first. */
+export function shortModelsOnDay(data: GearData, day: string): { modelId: string; name: string; short: number }[] {
+  const i = data.dayStarts.findIndex((d) => keyOfMs(d) === day);
+  if (i < 0) return [];
+  return data.rows
+    .filter((r) => !r.cells[i].unknown && r.cells[i].short > 0)
+    .map((r) => ({ modelId: r.modelId, name: r.name, short: r.cells[i].short }))
+    .sort((a, b) => b.short - a.short || a.name.localeCompare(b.name));
 }
 
 /** The grid as CSV (through `toCsv`, the formula guard): one row per model, one column per day; a cell that was not checked is blank. */

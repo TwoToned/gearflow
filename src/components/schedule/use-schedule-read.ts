@@ -47,7 +47,9 @@ function useJobsRead(orgId: string | undefined, url: ScheduleUrl, range: { start
 }
 
 function useGearRead(orgId: string | undefined, url: ScheduleUrl, range: { startMs: number; endMs: number }) {
-  const data = useAuthedQuery(api.scheduleBoard.grid, orgId && url.mode === "gear" ? { orgId, ...range } : "skip") as GearData | undefined;
+  // The grid also feeds the model-day sheet a job's clash row opens (`?cell=`) and the day sheet's `Short` section (`?day=`).
+  const on = url.mode === "gear" || !!url.view.cell || !!url.view.day;
+  const data = useAuthedQuery(api.scheduleBoard.grid, orgId && on ? { orgId, ...range } : "skip") as GearData | undefined;
   const { filtered, shown } = React.useMemo(() => shownGearRows(data?.rows ?? [], url.filters), [data, url.filters]);
   return { data, filtered, shown, counts: data ? gearStrip(filtered) : undefined };
 }

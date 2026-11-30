@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { displayDate, keyOfMs } from "@/lib/crew-planner";
-import { formatWeekdayDayMonth } from "@/lib/formatters";
-import { claimsOnDay, risksOn, shortfallsOn, type GearCell, type GearClaim, type GearRow } from "@/lib/schedule-gear";
+import { formatDateDayMonth, formatWeekdayDayMonth } from "@/lib/formatters";
+import { claimsOnDay, risksOn, shortfallsOn, type GearCell, type GearClaim, type GearRow, type OpenedGearCell } from "@/lib/schedule-gear";
 import { intentStyles } from "@/lib/status-colors";
 import { cn } from "@/lib/utils";
 
@@ -22,14 +22,12 @@ import { cn } from "@/lib/utils";
  * use is absent, never disabled. Driven by the URL (`?cell=model:day`) and read
  * from the LIVE grid every render.
  */
-interface OpenedCell {
-  row: GearRow;
-  cell: GearCell;
-  dayStart: number;
-}
+type OpenedCell = OpenedGearCell;
 
 interface Props {
   opened: OpenedCell | null;
+  /** The model's category name, for the kicker above the title (null = none). */
+  categoryName?: string | null;
   onOpenJob: (id: string) => void;
   onClose: () => void;
   canSubHire: boolean;
@@ -40,7 +38,9 @@ function Claims({ title, claims, onOpenJob }: { title: string; claims: GearClaim
   if (claims.length === 0) return null;
   return (
     <section aria-label={title} className="flex flex-col gap-1">
-      <h3 className="text-caption font-medium uppercase tracking-wide text-muted">{title}</h3>
+      <h3 className="text-caption font-medium uppercase tracking-wide text-muted">
+        {title} <span className="font-mono normal-case">{claims.length}</span>
+      </h3>
       <ul className="flex flex-col divide-y divide-line">
         {claims.map((c) => (
           <li key={c.projectId}>
@@ -56,14 +56,19 @@ function Claims({ title, claims, onOpenJob }: { title: string; claims: GearClaim
   );
 }
 
-function Numbers({ row, cell }: { row: GearRow; cell: GearCell }) {
+function Numbers({ row, cell, dayStart }: { row: GearRow; cell: GearCell; dayStart: number }) {
   if (cell.unknown) {
     return <p className="text-ui-text text-muted">Not checked. This model&apos;s bookings, or its stock, are more than the Schedule reads at once, so no number is shown.</p>;
   }
   return (
     <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-2 text-ui-text">
+      <dt className="text-muted">Day</dt>
+      <dd className="text-ink">{formatWeekdayDayMonth(displayDate(keyOfMs(dayStart)))}</dd>
       <dt className="text-muted">Serviceable</dt>
-      <dd className="font-mono text-ink">{row.owned - row.inService}</dd>
+      <dd className="text-ink">
+        <span className="font-mono">{row.owned - row.inService}</span>
+        {row.inService > 0 && <span className="text-muted"> · {row.inService} in service</span>}
+      </dd>
       <dt className="text-muted">Held</dt>
       <dd className="font-mono text-ink">{cell.held}</dd>
       <dt className="text-muted">Free</dt>
@@ -103,7 +108,23 @@ function Verbs({ opened, canSubHire, canModel, onSubHire }: { opened: OpenedCell
   );
 }
 
-function SheetBody({ opened, onOpenJob, canSubHire, canModel }: Omit<Props, "opened" | "onClose"> & { opened: OpenedCell }) {
+/** `short 2 · 12 – 14 Nov` when the model is short (the run it stays short for), else `9 free`. */
+function HeadLine({ opened }: { opened: OpenedCell }) {
+  const { cell, run } = opened;
+  if (cell.unknown) return <span>not checked</span>;
+  if (cell.short > 0) {
+    const span = run && run.from !== run.to ? `${formatDateDayMonth(displayDate(run.from))} – ${formatDateDayMonth(displayDate(run.to))}` : null;
+    return (
+      <>
+        <span className={cn("font-medium", intentStyles.error.text)}>short {cell.short}</span>
+        {span && <span>{span}</span>}
+      </>
+    );
+  }
+  return <span className="font-mono">{cell.free} free</span>;
+}
+
+function SheetBody({ opened, categoryName, onOpenJob, canSubHire, canModel }: Omit<Props, "opened" | "onClose"> & { opened: OpenedCell }) {
   const [subHire, setSubHire] = React.useState(false);
   const { row, cell, dayStart } = opened;
   const on = claimsOnDay(row, dayStart);
@@ -114,10 +135,13 @@ function SheetBody({ opened, onOpenJob, canSubHire, canModel }: Omit<Props, "ope
   return (
     <div className="flex flex-col gap-5 p-1">
       <SheetHeader>
+        {categoryName && <p className="text-caption font-medium uppercase tracking-wide text-muted">{categoryName}</p>}
         <SheetTitle>{row.name}</SheetTitle>
-        <SheetDescription>{formatWeekdayDayMonth(displayDate(keyOfMs(dayStart)))}</SheetDescription>
+        <SheetDescription className="flex flex-wrap items-center gap-x-2">
+          <HeadLine opened={opened} />
+        </SheetDescription>
       </SheetHeader>
-      <Numbers row={row} cell={cell} />
+      <Numbers row={row} cell={cell} dayStart={dayStart} />
       <RiskLine cell={cell} who={risk} />
       <Claims title={cell.unknown ? "Held by (may be incomplete)" : "Held by"} claims={on.held} onOpenJob={onOpenJob} />
       <Claims title={cell.unknown ? "Pencilled, holds nothing (may be incomplete)" : "Pencilled, holds nothing"} claims={on.pencilled} onOpenJob={onOpenJob} />
@@ -134,12 +158,12 @@ function SheetBody({ opened, onOpenJob, canSubHire, canModel }: Omit<Props, "ope
   );
 }
 
-export function ModelDaySheet({ opened, onOpenJob, onClose, canSubHire, canModel }: Props) {
+export function ModelDaySheet({ opened, categoryName, onOpenJob, onClose, canSubHire, canModel }: Props) {
   const side = useIsMobile() ? "bottom" : "right";
   return (
     <Sheet open={!!opened} onOpenChange={(o) => !o && onClose()}>
       <SheetContent side={side} className="overflow-y-auto sm:max-w-md">
-        {opened && <SheetBody opened={opened} onOpenJob={onOpenJob} canSubHire={canSubHire} canModel={canModel} />}
+        {opened && <SheetBody opened={opened} categoryName={categoryName} onOpenJob={onOpenJob} canSubHire={canSubHire} canModel={canModel} />}
       </SheetContent>
     </Sheet>
   );

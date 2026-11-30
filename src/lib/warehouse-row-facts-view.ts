@@ -9,9 +9,9 @@ import type { LineItem } from "@/components/warehouse/warehouse-types";
 
 export type RowFactsData = NonNullable<FunctionReturnType<typeof api.warehouseDetail.rowFacts>>;
 
-export interface UnitCheck { failed: number; passed: number; labels: string[] }
+interface UnitCheck { failed: number; passed: number; labels: string[] }
 export interface SkippedAccessory { accessoryId: string; name: string; tag: string | null; reason: string | null }
-export interface PoFact { number: string; dueAt?: number }
+interface PoFact { number: string; dueAt?: number }
 
 export interface RowFacts {
   /** `A3-14`, or `A3-14 +2` when the line's units sit on several shelves. */

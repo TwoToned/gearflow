@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 /** Quick reasons for leaving an accessory behind (typed text is always allowed; the server needs 1-500 characters). */
-export const SKIP_REASONS = ["Client has their own", "Not needed on this job", "Out of stock", "Faulty"] as const;
+const SKIP_REASONS = ["Client has their own", "Not needed on this job", "Out of stock", "Faulty"] as const;
 
 export interface SkipAccessoryTarget { lineId: string; accessoryId: string; name: string; parentName: string }
 

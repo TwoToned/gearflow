@@ -197,20 +197,32 @@ async function purchaseOrdersFor(ctx: QueryCtx, orgId: string, projectId: string
 
 /** One entry per accessory the parent line's plan leaves behind, with the reason typed when it was skipped. */
 async function skippedFor(ctx: QueryCtx, orgId: string, lines: Array<{ id: string; accessoryPlan?: { excluded: string[]; excludedReasons?: Array<{ bulkAssetId: string; reason: string }> } | null }>, budget: ReadBudget) {
-  const out: Array<{ lineItemId: string; accessoryId: string; name: string; tag: string | null; reason: string | null }> = [];
+  const out: SkippedFact[] = [];
   for (const l of lines) {
     for (const key of l.accessoryPlan?.excluded ?? []) {
       if (key.startsWith("custom:") || budget.take(2) < 2) continue;
-      const bulk = await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", key)).unique();
-      if (!bulk || bulk.organizationId !== orgId) continue;
-      const model = bulk.modelId ? await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", bulk.modelId!)).unique() : null;
-      out.push({
-        lineItemId: l.id, accessoryId: key, name: model && model.organizationId === orgId ? model.name : bulk.assetTag, tag: bulk.assetTag,
-        reason: l.accessoryPlan?.excludedReasons?.find((r) => r.bulkAssetId === key)?.reason.trim() || null,
-      });
+      const fact = await skippedFact(ctx, orgId, l, key);
+      if (fact) out.push(fact);
     }
   }
   return out;
+}
+
+type SkippedFact = { lineItemId: string; accessoryId: string; name: string; tag: string | null; reason: string | null };
+
+/** One excluded accessory of a line, named from its bulk asset's model; `null` for a foreign / missing asset. */
+async function skippedFact(
+  ctx: QueryCtx, orgId: string,
+  l: { id: string; accessoryPlan?: { excludedReasons?: Array<{ bulkAssetId: string; reason: string }> } | null },
+  key: string,
+): Promise<SkippedFact | null> {
+  const bulk = await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", key)).unique();
+  if (!bulk || bulk.organizationId !== orgId) return null;
+  const model = bulk.modelId ? await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", bulk.modelId!)).unique() : null;
+  return {
+    lineItemId: l.id, accessoryId: key, name: model && model.organizationId === orgId ? model.name : bulk.assetTag, tag: bulk.assetTag,
+    reason: l.accessoryPlan?.excludedReasons?.find((r) => r.bulkAssetId === key)?.reason.trim() || null,
+  };
 }
 
 /** The header's truck line (the job's earliest outbound service) and the packer's name. */

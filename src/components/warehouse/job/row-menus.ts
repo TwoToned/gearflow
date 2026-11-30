@@ -122,7 +122,13 @@ function accessoryMenu(d: RowMenuDeps, parent: LineItem, acc: LineItem) {
       onToggleVerify: d.verify ? () => d.verify!.toggle(acc.id) : undefined,
       onReportFault: () => d.onReportIssue(acc),
       // Only a model-list (bulk) accessory that is still to pick can be left behind; the verb is absent without the permission.
-      onSkip: d.verbs?.skip && state === "pick" && acc.bulkAssetId ? () => d.verbs!.skip!(parent, acc) : undefined,
+      onSkip: skipHandler(d, parent, acc, state),
     },
   );
+}
+
+/** `Skip for this job…`: only a model-list (bulk) accessory still to pick; absent without the write's permission. */
+function skipHandler(d: RowMenuDeps, parent: LineItem, acc: LineItem, state: JobStage): (() => void) | undefined {
+  const skip = d.verbs?.skip;
+  return skip && state === "pick" && acc.bulkAssetId ? () => skip(parent, acc) : undefined;
 }

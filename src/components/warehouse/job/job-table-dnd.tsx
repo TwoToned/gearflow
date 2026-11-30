@@ -36,7 +36,7 @@ function DraggableRow({ row, holdAnywhere, children }: { row: LineRowData; holdA
 }
 
 /** The grip in a row's select cell. Blank space for a row that cannot be dragged. */
-export function JobRowGrip() {
+function JobRowGrip() {
   const ctx = React.useContext(RowDragContext);
   if (!ctx) return <span aria-hidden="true" className="inline-block size-6" />;
   /* eslint-disable react-hooks/refs -- dnd-kit's activator ref callback, passed through context */

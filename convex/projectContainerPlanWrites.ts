@@ -371,34 +371,52 @@ export const undoMoveUnitsNative = mutation({
     const actor = await resolveActor(ctx, suppliedActor);
 
     await assertNotAlreadyUndone(ctx, moveAuditId, orgId);
-    const row = await auditRowOrNull(ctx, moveAuditId, orgId);
-    const meta = row?.metadata as { kind?: string; authorId?: string; serverSavedAt?: number; moves?: UnitMove[] } | undefined;
-    if (!row || row.entityType !== "projectContainer" || meta?.kind !== UNIT_MOVE_KIND || !meta.moves || !row.projectId) {
-      throw new ConvexError({ code: "NOT_FOUND", message: "That move was not found, so it can't be undone." });
-    }
-    if (meta.authorId !== actor.userId) throw new ConvexError({ code: "NOT_AUTHOR", message: "Only the person who made a change can undo it." });
-    assertWithinUndoWindow(meta.serverSavedAt ?? 0, Date.now(), "change");
-    await assertBulkSizeOk(ctx, meta.moves.length);
+    const { row, moves } = await loadMoveRow(ctx, moveAuditId, orgId, actor.userId);
+    await assertBulkSizeOk(ctx, moves.length);
 
-    const cache: CaseLookup = new Map();
-    let restored = 0;
-    for (const m of meta.moves) {
-      const unit = await ctx.db.query("projectLineItemUnits").withIndex("by_cuid", (q) => q.eq("id", m.unitId)).first();
-      if (!unit || unit.organizationId !== orgId || (unit.containerId ?? null) !== m.to) continue;
-      const back = m.from ? await caseOrNull(ctx, m.from, orgId, cache) : null;
-      if (m.from && (!back || back.projectId !== row.projectId)) continue; // its old case is gone: never guess another
-      await ctx.db.patch(unit._id, { containerId: m.from ?? undefined, updatedAt: now });
-      restored++;
-    }
+    const restored = await restoreMovedUnits(ctx, { moves, orgId, projectId: row.projectId!, now });
     if (restored === 0) throw new ConvexError({ code: "CHANGED_SINCE", message: "Can't undo: those items were moved again since." });
     await writeActivityLog(ctx, {
       id: undoMarkerId(moveAuditId), organizationId: orgId, action: "UPDATE", entityType: "projectContainer", entityId: row.entityId,
       entityName: row.entityName, userId: actor.userId, userName: actor.userName, projectId: row.projectId,
       summary: `Undid a move of ${restored} unit${restored === 1 ? "" : "s"}`, metadata: { undoOf: moveAuditId }, createdAt: now,
     });
-    return { restored, skipped: meta.moves.length - restored };
+    return { restored, skipped: moves.length - restored };
   },
 });
+
+/** The forward `moveUnitsNative` audit row an Undo may read: this org's, a unit-move row, the caller's own, inside the window. */
+async function loadMoveRow(ctx: MutationCtx, moveAuditId: string, orgId: string, actorId: string) {
+  const row = await auditRowOrNull(ctx, moveAuditId, orgId);
+  const meta = row?.metadata as { kind?: string; authorId?: string; serverSavedAt?: number; moves?: UnitMove[] } | undefined;
+  if (!row || row.entityType !== "projectContainer" || meta?.kind !== UNIT_MOVE_KIND || !meta.moves || !row.projectId) {
+    throw new ConvexError({ code: "NOT_FOUND", message: "That move was not found, so it can't be undone." });
+  }
+  if (meta.authorId !== actorId) throw new ConvexError({ code: "NOT_AUTHOR", message: "Only the person who made a change can undo it." });
+  assertWithinUndoWindow(meta.serverSavedAt ?? 0, Date.now(), "change");
+  return { row, moves: meta.moves };
+}
+
+/** Put back ONLY the units still in the case the move left them in, whose previous case still exists on this job. */
+async function restoreMovedUnits(ctx: MutationCtx, a: { moves: UnitMove[]; orgId: string; projectId: string; now: number }): Promise<number> {
+  const cache: CaseLookup = new Map();
+  let restored = 0;
+  for (const m of a.moves) {
+    const unit = await ctx.db.query("projectLineItemUnits").withIndex("by_cuid", (q) => q.eq("id", m.unitId)).first();
+    if (!unit || unit.organizationId !== a.orgId || (unit.containerId ?? null) !== m.to) continue;
+    if (!(await previousCaseStillThere(ctx, m.from, a, cache))) continue; // its old case is gone: never guess another
+    await ctx.db.patch(unit._id, { containerId: m.from ?? undefined, updatedAt: a.now });
+    restored++;
+  }
+  return restored;
+}
+
+/** Loose (`null`) is always there; a case must still exist on this job. */
+async function previousCaseStillThere(ctx: MutationCtx, from: string | null, a: { orgId: string; projectId: string }, cache: CaseLookup): Promise<boolean> {
+  if (!from) return true;
+  const back = await caseOrNull(ctx, from, a.orgId, cache);
+  return !!back && back.projectId === a.projectId;
+}
 
 export const agentOps: AgentOpsAnnotations = {
   undoMoveUnitsNative: { summary: "Undo a move of units between cases by its audit id: put each unit back where the server recorded, only where it is still as the move left it. Once per move.", danger: "low", mcpTier: 3 },

@@ -564,9 +564,18 @@ function SectionHead({
       {section.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
       <span className="flex-1" />
       {section.hint && <span className="hidden text-caption text-muted md:inline">{section.hint}</span>}
-      {!withCells && section.amount !== undefined && <FactBody fact={{ kind: "money", amount: section.amount }} />}
-      {!withCells && section.menu && <ActionMenu spec={section.menu} label={`${section.title} actions`} />}
+      {!withCells && <SectionHeadTail section={section} />}
     </div>
+  );
+}
+
+/** The amount and ⋯ at the end of a head that does not give them their own cells. */
+function SectionHeadTail({ section }: { section: LineRowSectionData }) {
+  return (
+    <>
+      {section.amount !== undefined && <FactBody fact={{ kind: "money", amount: section.amount }} />}
+      {section.menu && <ActionMenu spec={section.menu} label={`${section.title} actions`} />}
+    </>
   );
 }
 

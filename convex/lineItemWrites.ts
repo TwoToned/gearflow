@@ -1862,14 +1862,19 @@ export function nextAccessoryPlan(
   inclusion: "DEFAULT" | "OPTIONAL",
 ): AccessoryPlan {
   const base: AccessoryPlan = { excluded: current?.excluded ?? [], added: current?.added ?? [], excludedReasons: current?.excludedReasons, custom: current?.custom };
-  if (exclude) {
-    const cleared = planWithout(base, key, true);
-    return { ...cleared, excluded: [...cleared.excluded, key], excludedReasons: [...(cleared.excludedReasons ?? []), { bulkAssetId: key, reason: reason ?? "" }] };
-  }
+  return exclude ? planLeavingBehind(base, key, reason ?? "") : planPackingAfterAll(base, key, inclusion);
+}
+
+function planLeavingBehind(base: AccessoryPlan, key: string, reason: string): AccessoryPlan {
+  const cleared = planWithout(base, key, true);
+  return { ...cleared, excluded: [...cleared.excluded, key], excludedReasons: [...(cleared.excludedReasons ?? []), { bulkAssetId: key, reason }] };
+}
+
+/** An OPTIONAL accessory only rides when the plan opts it IN; a DEFAULT rides once it is no longer excluded. */
+function planPackingAfterAll(base: AccessoryPlan, key: string, inclusion: "DEFAULT" | "OPTIONAL"): AccessoryPlan {
   const cleared = planWithout(base, key, false);
-  // An OPTIONAL accessory only rides when the plan opts it IN; a DEFAULT rides once it is no longer excluded.
-  const added = inclusion === "OPTIONAL" && !cleared.added.some((a) => a.bulkAssetId === key) ? [...cleared.added, { bulkAssetId: key }] : cleared.added;
-  return { ...cleared, added };
+  const optedIn = cleared.added.some((a) => a.bulkAssetId === key);
+  return { ...cleared, added: inclusion === "OPTIONAL" && !optedIn ? [...cleared.added, { bulkAssetId: key }] : cleared.added };
 }
 
 /** Org-checked parent line a Skip / Pack anyway may edit (the same legality rule as "Edit accessories"). */

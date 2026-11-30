@@ -10,6 +10,13 @@ import type { RowSelection } from "@/lib/primitives/types";
 /** The idle hint: one string, or one per form factor (`drag a line onto a case` is a desktop gesture). */
 export type StageHint = string | { desktop: string; phone: string };
 
+/** The idle hint for this form factor (a phone says `tick lines`, never `select lines`). */
+function idleText(hint: StageHint | undefined, isMobile: boolean): string | undefined {
+  if (!hint) return undefined;
+  if (typeof hint === "string") return isMobile ? hint.replace("select lines", "tick lines") : hint;
+  return isMobile ? hint.phone : hint.desktop;
+}
+
 /**
  * The stage verbs row (spec §9.2, §9.4, prototype toolbar 2): ALWAYS present above the table so a packer can
  * `Deploy all · 18` in one tap with nothing ticked; with rows ticked the same verbs act on the selection and
@@ -29,8 +36,7 @@ export function StageActionBar({
 }) {
   const isMobile = useIsMobile();
   const ticked = selection.count > 0;
-  const idle = typeof hint === "string" ? (isMobile ? hint.replace("select lines", "tick lines") : hint) : hint && (isMobile ? hint.phone : hint.desktop);
-  const status = ticked ? `${selection.count} selected${selectedNote ? ` · ${selectedNote}` : ""}` : idle;
+  const status = ticked ? `${selection.count} selected${selectedNote ? ` · ${selectedNote}` : ""}` : idleText(hint, isMobile);
   const bar = (
     <div
       role="toolbar"

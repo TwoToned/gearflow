@@ -97,19 +97,23 @@ export function subLineFor(
   opts: { pick: boolean; short?: number; labelById: ReadonlyMap<string, string>; facts?: RowFacts; formatDay?: (ms: number) => string },
 ): string | undefined {
   const shelf = opts.facts?.shelfOf(li);
-  const po = opts.facts?.poOf(li);
   const skipped = opts.facts?.skippedOf(li).length ?? 0;
-  const pickParts = opts.pick ? [hasCheck(li) ? "check on prep" : null, opts.short ? `${opts.short} short` : null] : [];
   const parts = [
     li.kitId ? "kit" : `${li.quantity} ${isSerialised(li) ? "serialised" : "bulk"}`,
     shelf ? `shelf ${shelf}` : null,
-    ...pickParts,
-    // The PO behind a shortfall is shown only while the line is actually short.
-    opts.pick && opts.short && po ? `${po.number}${po.dueAt != null && opts.formatDay ? ` due ${opts.formatDay(po.dueAt)}` : ""}` : null,
+    ...pickParts(li, opts),
     accessoriesText(li, opts.labelById),
     skipped > 0 ? `${skipped} skipped` : null,
   ].filter((p): p is string => !!p);
   return parts.join(" · ");
+}
+
+/** To pick only: `check on prep`, `2 short` and, while short, the PO behind the shortfall (`PO-118 due 14 Nov`). */
+function pickParts(li: LineItem, opts: { pick: boolean; short?: number; facts?: RowFacts; formatDay?: (ms: number) => string }): Array<string | null> {
+  if (!opts.pick) return [];
+  const po = opts.short ? opts.facts?.poOf(li) : undefined;
+  const due = po?.dueAt != null && opts.formatDay ? ` due ${opts.formatDay(po.dueAt)}` : "";
+  return [hasCheck(li) ? "check on prep" : null, opts.short ? `${opts.short} short` : null, po ? `${po.number}${due}` : null];
 }
 
 /** One chip per serialised unit: tag, its case once packed, tinted by the unit's own stage. */
@@ -120,23 +124,30 @@ export function unitChipsFor(
   extra?: { facts?: RowFacts; menu?: (u: Unit) => ActionMenuSpec | undefined },
 ): RowChip[] | undefined {
   if (li.kitId || !isSerialised(li)) return undefined;
-  const chips = (li.units ?? []).flatMap((u): RowChip[] => {
-    const tag = u.asset?.assetTag;
-    if (!tag) return [];
-    const stage = unitStage(u);
-    const check = extra?.facts?.unitCheck(li, u.assetId);
-    return [{
-      id: u.id, label: tag,
-      note: u.containerId && stage !== "to_prep" ? labelById.get(u.containerId) ?? "Case" : undefined,
-      intent: getStatusIntent("gearStage", stage),
-      glyph: checkGlyph(check, hasCheck(li)),
-      title: check?.failed ? `${check.failed} check${check.failed === 1 ? "" : "s"} failed: ${check.labels.join(", ")}` : undefined,
-      onSelect: onScan ? () => onScan(tag) : undefined,
-      menu: extra?.menu?.(u),
-    }];
-  });
+  const chips = (li.units ?? []).flatMap((u): RowChip[] => (u.asset ? [unitChip(li, u, labelById, onScan, extra)] : []));
   return chips.length ? chips : undefined;
 }
+
+function unitChip(
+  li: LineItem, u: Unit, labelById: ReadonlyMap<string, string>, onScan: ((tag: string) => void) | undefined,
+  extra?: { facts?: RowFacts; menu?: (u: Unit) => ActionMenuSpec | undefined },
+): RowChip {
+  const tag = u.asset!.assetTag;
+  const stage = unitStage(u);
+  const check = extra?.facts?.unitCheck(li, u.assetId);
+  return {
+    id: u.id, label: tag,
+    note: u.containerId && stage !== "to_prep" ? labelById.get(u.containerId) ?? "Case" : undefined,
+    intent: getStatusIntent("gearStage", stage),
+    glyph: checkGlyph(check, hasCheck(li)),
+    title: failedCheckTitle(check),
+    onSelect: onScan ? () => onScan(tag) : undefined,
+    menu: extra?.menu?.(u),
+  };
+}
+
+const failedCheckTitle = (check: { failed: number; labels: string[] } | undefined): string | undefined =>
+  check?.failed ? `${check.failed} check${check.failed === 1 ? "" : "s"} failed: ${check.labels.join(", ")}` : undefined;
 
 /** `✕` the latest run failed, `✓` it passed, `…` a check is due and none has run; none when the model has no check. */
 function checkGlyph(check: { failed: number } | undefined, due: boolean): string | undefined {

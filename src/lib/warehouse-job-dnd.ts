@@ -6,7 +6,7 @@
 import type { JobSection } from "@/lib/warehouse-job-rows";
 
 /** The Loose section's key (`buildJobSections`); it takes a row OUT of its case. */
-export const LOOSE_KEY = "loose";
+const LOOSE_KEY = "loose";
 
 export function dropRowIds(
   sections: readonly Pick<JobSection, "key" | "rows">[],

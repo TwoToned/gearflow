@@ -6,7 +6,10 @@ import { useState } from "react";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { api } from "../../../../convex/_generated/api";
-import { formatCurrency, formatDate } from "@/lib/formatters";
+import { toast } from "sonner";
+import { formatCurrency, formatDate, formatWeekdayDayMonth } from "@/lib/formatters";
+import { useQuoteWrites } from "@/hooks/use-quote-writes";
+import { useServerMutation } from "@/hooks/use-server-mutation";
 import { CanDo } from "@/components/auth/permission-gate";
 import { SendQuoteDialog } from "@/components/projects/finance/send-quote-dialog";
 import { AcceptQuoteDialog } from "@/components/projects/finance/accept-quote-dialog";
@@ -45,6 +48,11 @@ interface QuoteView {
   /** Set only when a STORED artifact exists — see the PDF link. */
   pdfQuoteId: string | null;
   revision: number;
+  /** When the client accepted, and the reference they gave (the PO), from the live row. */
+  acceptedAt: number | null;
+  acceptanceRef: string | null;
+  /** A DRAFT revision is already open, so `New version` would be a second one. */
+  hasOpenDraft: boolean;
 }
 
 /**
@@ -56,7 +64,7 @@ interface QuoteView {
  * point of sending (FEATUREDOCS/66). Only a never-sent draft shows the
  * project's live total, because that IS what sending would freeze.
  */
-type QuoteRow = { id: string; snapshot?: unknown; pdfFileId?: string };
+type QuoteRow = { id: string; snapshot?: unknown; pdfFileId?: string; acceptedAt?: number; acceptanceRef?: string };
 
 function resolveAmount(live: LiveQuote, liveRow: QuoteRow | undefined, projectTotal: number | null): number | null {
   if (!live) return projectTotal;
@@ -65,7 +73,7 @@ function resolveAmount(live: LiveQuote, liveRow: QuoteRow | undefined, projectTo
 }
 
 function deriveQuoteView(
-  revisionState: { revision: number; liveQuote: LiveQuote } | undefined,
+  revisionState: { revision: number; liveQuote: LiveQuote; draftQuoteId?: string | null } | undefined,
   quotes: QuoteRow[] | undefined,
   projectTotal: number | null,
 ): QuoteView | null {
@@ -80,6 +88,9 @@ function deriveQuoteView(
     // has no stored bytes and therefore offers no link.
     pdfQuoteId: liveRow?.pdfFileId ? liveRow.id : null,
     revision: revisionState.revision,
+    acceptedAt: liveRow?.acceptedAt ?? null,
+    acceptanceRef: liveRow?.acceptanceRef ?? null,
+    hasOpenDraft: revisionState.draftQuoteId != null,
   };
 }
 
@@ -93,11 +104,16 @@ const STATUS_WORD: Record<string, string> = {
   SUPERSEDED: "superseded",
 };
 
-/** `v3 sent 4 Nov · valid until 4 Dec`, `v3 accepted`, `v2 · not sent yet`. */
-function quoteStateWords(view: Pick<QuoteView, "live" | "status" | "revision">): string {
+/** `v3 sent 4 Nov · valid until 4 Dec`, `v3 accepted Thu 6 Nov · PO 77812`, `v2 · not sent yet`. */
+function quoteStateWords(view: Pick<QuoteView, "live" | "status" | "revision" | "acceptedAt" | "acceptanceRef">): string {
   const { live, status, revision } = view;
   if (!live) return `v${revision} · not sent yet`;
   const word = STATUS_WORD[status] ?? status.toLowerCase();
+  if (status === "ACCEPTED") {
+    const on = view.acceptedAt ? ` ${formatWeekdayDayMonth(new Date(view.acceptedAt))}` : "";
+    const ref = view.acceptanceRef ? ` · PO ${view.acceptanceRef}` : "";
+    return `v${live.version} ${word}${on}${ref}`;
+  }
   if (status !== "SENT") return `v${live.version} ${word}`;
   const sent = live.sentAt ? ` ${formatDate(new Date(live.sentAt))}` : "";
   const valid = live.validUntil ? ` · valid until ${formatDate(new Date(live.validUntil))}` : "";
@@ -190,6 +206,13 @@ export function QuoteMoneyLine({
   const quotes = useAuthedQuery(api.quotes.listForProject, args);
 
   const view = deriveQuoteView(revisionState, quotes, total);
+  const quoteWrites = useQuoteWrites();
+  // The Finance rail's own `New version` write, same toast; absent while a draft is already open.
+  const newVersion = useServerMutation({
+    mutationFn: () => quoteWrites.newVersion(projectId),
+    onSuccess: (r) => toast.success(`Started quote v${r.version}`),
+    onError: (e) => toast.error(e.message),
+  });
 
   return (
     <div className="min-w-0">
@@ -220,6 +243,11 @@ export function QuoteMoneyLine({
               <OverviewTextLink href={`/api/finance/quote/${view.pdfQuoteId}/pdf`} target="_blank" rel="noopener noreferrer">
                 PDF
               </OverviewTextLink>
+            ) : null}
+            {view.live && !view.hasOpenDraft ? (
+              <CanDo resource="invoice" action="create">
+                <OverviewTextButton onClick={() => newVersion.mutate(undefined)}>New version</OverviewTextButton>
+              </CanDo>
             ) : null}
             <OverviewTextButton onClick={() => setManageOpen(true)}>All revisions</OverviewTextButton>
             <OverviewTextButton onClick={onOpenFinance}>Finance ›</OverviewTextButton>

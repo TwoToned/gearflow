@@ -55,6 +55,11 @@ vi.mock("@/hooks/use-nav-items", () => ({
 vi.mock("@/hooks/use-stable-now", () => ({ useStableNow: () => NOW }));
 vi.mock("@/hooks/use-invoice-writes", () => ({ useInvoiceWrites: () => ({ create: vi.fn(async () => {}) }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const newVersion = vi.fn(async () => ({ id: "q4", version: 4 }));
+vi.mock("@/hooks/use-quote-writes", () => ({ useQuoteWrites: () => ({ newVersion }) }));
+vi.mock("@/hooks/use-server-mutation", () => ({
+  useServerMutation: (o: { mutationFn: (v: unknown) => Promise<unknown> }) => ({ mutate: (v: unknown) => void o.mutationFn(v), isPending: false }),
+}));
 
 // Heavy dialogs have their own tests; stubs prove they open.
 const { stub } = vi.hoisted(() => ({
@@ -222,6 +227,27 @@ describe("Overview › money lines", () => {
     expect(screen.getByTestId("quote-manager")).toBeTruthy();
     await user.click(within(money).getAllByRole("button", { name: "Finance ›" })[0]);
     expect(onOpenTab).toHaveBeenCalledWith("finance");
+  });
+
+  it("an accepted quote says when and with which PO; New version starts a revision, and is absent while a draft is open", async () => {
+    const user = userEvent.setup();
+    const accepted = { ...SENT_QUOTE, status: "ACCEPTED" };
+    setReads({
+      "quotes:revisionStateForProject": { revision: 3, liveQuote: accepted, draftQuoteId: null },
+      "quotes:listForProject": [{ id: "q3", snapshot: { total: 23880 }, pdfFileId: "f1", acceptedAt: Date.UTC(2026, 10, 6), acceptanceRef: "77812" }],
+    });
+    setup();
+    const money = screen.getByRole("region", { name: "Money" });
+    expect(money.textContent).toMatch(/v3 accepted Fri,? 6 Nov · PO 77812/);
+    await user.click(within(money).getByRole("button", { name: "New version" }));
+    expect(newVersion).toHaveBeenCalledWith("p1");
+    cleanup();
+    setReads({
+      "quotes:revisionStateForProject": { revision: 4, liveQuote: accepted, draftQuoteId: "q4" },
+      "quotes:listForProject": [{ id: "q3", snapshot: { total: 23880 }, pdfFileId: "f1" }],
+    });
+    setup();
+    expect(within(screen.getByRole("region", { name: "Money" })).queryByRole("button", { name: "New version" })).toBeNull();
   });
 
   it("prints to the cent, as the stored PDF does: a sent $1,240.50 never rounds", () => {

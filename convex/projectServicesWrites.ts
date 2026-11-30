@@ -12,6 +12,7 @@ import { assertFinite } from "./lib/moneyGuards";
 import { assertArrayMax, assertNumRange, assertStrLen } from "./lib/fieldGuards";
 import { MAX_SHIFT_DAYS, MAX_SHIFT_GROUPS, MAX_SHIFT_SERVICES, serviceTypeToPhase, shiftDay } from "./lib/serviceSchedule";
 import { writeActivityLog } from "./lib/audit";
+import { recordRowOp, claimRowOpUndo } from "./lib/rowOpUndo";
 import { recalcProjectTotals, orgDefaultTaxRate } from "./lib/recalc";
 import { recalcServiceCostFromCrew, recalcServiceChargeFromCrew } from "./lib/serviceCost";
 import { bumpCountersForTable } from "./lib/counters";
@@ -1798,7 +1799,153 @@ export const deleteServiceTemplateNative = mutation({
   },
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// duplicateServiceNative — Logistics' row ⋯ › Duplicate. Copies ONE service onto the same job and
+// the same version it sits on, as PLANNED, with NO crew calls: a copied call would book the same
+// person twice on the same day, and crew mail is never a side effect of a copy. The crew NEED
+// (`crewCountRequired`, `crewRoleId`) comes across so the copy reads "n needed" and is staffed
+// from the Pick crew sheet like any other.
+//
+// Money: a service with crew has a crew-derived cost and (when it has no typed price) a crew-derived
+// charge, and the copy has no crew, so those derived figures do NOT come across (a stale roll-up
+// would be a second copy of a total the crew rows determine). A typed price, discount, quantity and
+// a crew-less service's own cost copy as-is, except on a pricing-locked job, where an add lands at
+// $0 like every other add (`defaultsToZeroOnInsert`).
+//
+// Exact Undo: `undoDuplicateServiceNative` below (ids only).
+// ─────────────────────────────────────────────────────────────────────────────
+export const duplicateServiceNative = mutation({
+  returns: v.object({ id: v.string() }),
+  args: { id: v.string(), orgId: v.string(), newId: v.string(), now: v.number(), actor: actorValidator, auditId: v.string() },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "projectService");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "project", "update");
+    const actor = await resolveActor(ctx, a.actor);
+    assertStrLen(a.newId, "newId", { min: 1, max: 64 });
+
+    const source = await requireServiceInOrg(ctx, a.id, a.orgId);
+    const project = await requireProjectInOrg(ctx, source.projectId, a.orgId);
+    // `by_cuid` is global and non-unique: a colliding id is a hard error, never a silent reuse.
+    const taken = await ctx.db.query("projectServices").withIndex("by_cuid", (q) => q.eq("id", a.newId)).first();
+    if (taken) throw new ConvexError({ code: "ALREADY_EXISTS", message: "Service already exists" });
+
+    const defaultToZero = defaultsToZeroOnInsert(project, source.versionId);
+    const hadCrew = (await ctx.db.query("crewAssignments").withIndex("by_serviceId", (q) => q.eq("serviceId", source.id)).take(1)).length > 0;
+    const typedPrice = source.unitPrice != null;
+    const money = (value: number | undefined, keep: boolean): number | undefined => (defaultToZero || !keep ? undefined : value);
+
+    const unitPrice = money(source.unitPrice, true);
+    const discount = money(source.discount, true);
+    // A derived lineTotal (no typed price, charge rolled up from crew) is not copied; a typed one is.
+    const lineTotal = money(source.lineTotal, typedPrice || !hadCrew);
+    const costTotal = money(source.costTotal, !hadCrew);
+    const chargeRateOverride = money(source.chargeRateOverride, true);
+
+    const sortOrder = (await versionRows(ctx, "projectServices", source.versionId ?? requireLiveVersionId(project)))
+      .filter((s) => s.organizationId === a.orgId)
+      .reduce((m, s) => Math.max(m, s.sortOrder ?? 0), -1) + 1;
+
+    await ctx.db.insert("projectServices", {
+      id: a.newId,
+      organizationId: a.orgId,
+      projectId: source.projectId,
+      ...(source.versionId != null ? { versionId: source.versionId } : {}),
+      lineageId: a.newId,
+      type: source.type,
+      title: `${source.title} (copy)`,
+      ...(source.description != null ? { description: source.description } : {}),
+      ...(source.notes != null ? { notes: source.notes } : {}),
+      ...(source.date != null ? { date: source.date } : {}),
+      ...(source.endDate != null ? { endDate: source.endDate } : {}),
+      ...(source.startTime != null ? { startTime: source.startTime } : {}),
+      ...(source.endTime != null ? { endTime: source.endTime } : {}),
+      ...(source.scheduledTime != null ? { scheduledTime: source.scheduledTime } : {}),
+      ...(source.estimatedDuration != null ? { estimatedDuration: source.estimatedDuration } : {}),
+      ...(source.address != null ? { address: source.address } : {}),
+      ...(source.latitude != null ? { latitude: source.latitude } : {}),
+      ...(source.longitude != null ? { longitude: source.longitude } : {}),
+      showOnDocuments: source.showOnDocuments ?? false,
+      ...(unitPrice != null ? { unitPrice } : {}),
+      quantity: source.quantity ?? 1,
+      ...(source.pricingType != null ? { pricingType: source.pricingType } : {}),
+      ...(source.duration != null ? { duration: source.duration } : {}),
+      ...(discount != null ? { discount } : {}),
+      ...(lineTotal != null ? { lineTotal } : {}),
+      ...(costTotal != null ? { costTotal } : {}),
+      ...(chargeRateOverride != null ? { chargeRateOverride } : {}),
+      taxable: source.taxable ?? true,
+      ...(source.vehicleDescription != null ? { vehicleDescription: source.vehicleDescription } : {}),
+      ...(source.numberOfTrips != null ? { numberOfTrips: source.numberOfTrips } : {}),
+      // The same job and the same client: contact details come across too (unlike a clone to another job).
+      ...(source.clientContactName != null ? { clientContactName: source.clientContactName } : {}),
+      ...(source.clientContactPhone != null ? { clientContactPhone: source.clientContactPhone } : {}),
+      ...(source.clientVehicle != null ? { clientVehicle: source.clientVehicle } : {}),
+      ...(source.crewCountRequired != null ? { crewCountRequired: source.crewCountRequired } : {}),
+      ...(source.crewRoleId != null ? { crewRoleId: source.crewRoleId } : {}),
+      status: "PLANNED",
+      sortOrder,
+      createdAt: a.now,
+      updatedAt: a.now,
+    });
+
+    const taxRate = await orgDefaultTaxRate(ctx, a.orgId);
+    await recalcProjectTotals(ctx, source.projectId, a.orgId, taxRate, a.now);
+
+    await recordRowOp(ctx, {
+      orgId: a.orgId, entityType: "service", entityId: a.newId, entityName: `${source.title} (copy)`,
+      auditId: a.auditId, actor, now: a.now, action: "CREATE",
+      summary: `Duplicated ${SERVICE_TYPE_LABELS[source.type]} service "${source.title}"`,
+      op: { op: "add", table: "projectServices", rowId: a.newId, snapshot: null },
+      projectId: source.projectId,
+      metadata: afterLockAuditMetadata(defaultToZero),
+    });
+
+    return { id: a.newId };
+  },
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// undoDuplicateServiceNative — the exact Undo of duplicateServiceNative. Ids only: the forward audit
+// row proves author, server window and once (`claimRowOpUndo`). It deletes the copy ONLY while it is
+// still exactly as duplicated: never edited, no crew call on it, no converted line item. Anything else
+// refuses the whole Undo and names why (nothing half-removed).
+// ─────────────────────────────────────────────────────────────────────────────
+export const undoDuplicateServiceNative = mutation({
+  returns: v.object({ removed: v.boolean() }),
+  args: { id: v.string(), orgId: v.string(), forwardAuditId: v.string(), now: v.number(), actor: actorValidator },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "projectService");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "project", "update");
+    const actor = await resolveActor(ctx, a.actor);
+
+    const copy = await ctx.db.query("projectServices").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
+    if (!copy || copy.organizationId !== a.orgId) throw new ConvexError({ code: "NOT_FOUND", message: "That service no longer exists." });
+    const changed = (why: string) => new ConvexError({ code: "CHANGED_SINCE", message: `Can't undo: ${why}.` });
+    if (copy.updatedAt !== copy.createdAt) throw changed("it was edited");
+    if (copy.lineItemId) throw changed("it was linked to a line");
+    const call = await ctx.db.query("crewAssignments").withIndex("by_serviceId", (q) => q.eq("serviceId", copy.id)).first();
+    if (call) throw changed("crew was added to it");
+
+    const op = await claimRowOpUndo(ctx, {
+      orgId: a.orgId, entityType: "service", entityId: a.id, entityName: copy.title,
+      auditId: a.forwardAuditId, actor, now: a.now, table: "projectServices",
+    });
+    if (op.op !== "add" || op.rowId !== a.id) throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
+
+    await ctx.db.delete(copy._id);
+    const taxRate = await orgDefaultTaxRate(ctx, a.orgId);
+    await recalcProjectTotals(ctx, copy.projectId, a.orgId, taxRate, a.now);
+    return { removed: true };
+  },
+});
+
 export const agentOps: AgentOpsAnnotations = {
+  // A copy that adds a PLANNED service with no crew; exactly reversible while untouched.
+  duplicateServiceNative: { danger: "medium" },
+  // Deletes only the untouched copy the duplicate made (ids only; names why it refuses otherwise).
+  undoDuplicateServiceNative: { danger: "high" },
   bulkDeleteServicesNative: { danger: "high" }, // cascade-deletes N services (+ crew assignments/shifts/time entries)
   bulkUpdateServiceStatusNative: { danger: "medium" },
   cloneServicesNative: { danger: "medium" },

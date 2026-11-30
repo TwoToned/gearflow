@@ -630,16 +630,21 @@ describe("undoAdHocCheckNative (exact undo)", () => {
   });
 
   test("the 10-minute window is measured on the SERVER clock", async () => {
-    const t = makeT(); await seed(t); await seedCheckItem(t); await seedAsset(t, "as1");
     const clock = vi.spyOn(Date, "now").mockReturnValue(NOW);
+    const t = makeT(); await seed(t); await seedCheckItem(t); await seedAsset(t, "as1");
     try {
       await save(t, { condition: "FAIR" });
       clock.mockReturnValue(NOW + 11 * 60 * 1000);
       // The caller's own `now` says "10 ms later" — ignored.
       await expect(undo(t)).rejects.toThrow(/within 10 minutes/);
       expect((await asset(t, "as1"))?.condition).toBe("FAIR");
+      // A fresh store for the in-window case: convex-test's clock never runs
+      // backwards past a commit (the `asset` read above commits at +11 min).
+      clock.mockReturnValue(NOW);
+      const t2 = makeT(); await seed(t2); await seedCheckItem(t2); await seedAsset(t2, "as1");
+      await save(t2, { condition: "FAIR" });
       clock.mockReturnValue(NOW + 9 * 60 * 1000);
-      expect(await undo(t)).toEqual({ ok: true });
+      expect(await undo(t2)).toEqual({ ok: true });
     } finally {
       clock.mockRestore();
     }

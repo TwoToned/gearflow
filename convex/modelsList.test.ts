@@ -221,9 +221,9 @@ describe("exact Undo of a manual sale-stock adjustment", () => {
 
   test("refuses outside the 10-minute server-clock window", async () => {
     const t = makeT();
-    await seedSales(t);
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-24T10:00:00Z"));
+    await seedSales(t);
     await adjust(t);
     vi.setSystemTime(new Date("2026-11-24T10:11:00Z"));
     await expect(undo(t)).rejects.toThrow(/10 minutes/);

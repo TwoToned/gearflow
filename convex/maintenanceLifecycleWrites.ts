@@ -45,7 +45,7 @@ interface AssetChange {
   updatedAtAfter: number | null;
 }
 interface LifecycleDetails {
-  op: "complete" | "reopen";
+  op: "complete" | "reopen" | "start" | "qa" | "cancel";
   before: Fields;
   after: Fields;
   /** The record's `updatedAt` after the write: any later write to the record moves it. */
@@ -200,6 +200,43 @@ export const reopenNative = mutation({
   },
 });
 
+// ─── start / send to QA / cancel ─────────────────────────────────────────────
+/**
+ * The shop verbs the sheet's free Status select was replaced by (FEATUREDOCS/15: no status field): `START` (Scheduled
+ * to In progress: the assets go on hold), `QA` (In progress to QA: still holding), `CANCEL` (any open job to Cancelled:
+ * every asset it was holding returns to service unless another holding job still has it). Each is a VERB with one legal
+ * source status, one audit row and the SAME exact Undo as Complete and Reopen (`undoNative`).
+ */
+const STEP_RULES = {
+  START: { from: ["SCHEDULED"], to: "IN_PROGRESS", op: "start", verb: "Started", refusal: "Only a scheduled job can be started." },
+  QA: { from: ["IN_PROGRESS"], to: "QA", op: "qa", verb: "Sent to QA", refusal: "Only a job in progress can be sent to QA." },
+  CANCEL: { from: ["SCHEDULED", "AWAITING_PARTS", "IN_PROGRESS", "QA"], to: "CANCELLED", op: "cancel", verb: "Cancelled", refusal: "Only an open job can be cancelled." },
+} as const;
+
+export const stepNative = mutation({
+  returns: v.object({ id: v.string(), undoable: v.boolean() }),
+  args: { orgId: v.string(), id: v.string(), step: v.union(v.literal("START"), v.literal("QA"), v.literal("CANCEL")), actor: actorValidator, auditId: v.string(), now: v.number() },
+  handler: async (ctx, a) => {
+    const actor = await maintenanceWritePrelude(ctx, a.actor, () => requireOrgPermission(ctx, a.orgId, "maintenance", "update"));
+    const rec = await loadMaintenanceRecord(ctx, a.orgId, a.id);
+    const rule = STEP_RULES[a.step];
+    if (!(rule.from as readonly string[]).includes(statusOf(rec))) throw refuse("INVALID_TRANSITION", rule.refusal);
+    const assetIds = await linkedAssetIds(ctx, a.id);
+    const before = await readAssets(ctx, a.orgId, assetIds);
+    if (a.step === "START") await holdAssets(ctx, a.orgId, assetIds, a.now);
+    if (a.step === "CANCEL") {
+      await applyAssetDispositions(ctx, a.orgId, assetIds.map((assetId) => ({ assetId, disposition: "RETURN_TO_SERVICE" as const })), a.id, a.now, actor, a.auditId);
+    }
+    const assets = changedAssets(before, await readAssets(ctx, a.orgId, assetIds));
+    await ctx.db.patch(rec._id, { status: rule.to, updatedAt: a.now });
+    await recordLifecycle(ctx, {
+      rec, actor, auditId: a.auditId, now: a.now, summary: `${rule.verb} maintenance record: ${rec.title}`,
+      d: { op: rule.op, before: fieldsOf(rec), after: fieldsOf({ ...rec, status: rule.to }), stamp: a.now, assets, undoable: true },
+    });
+    return { id: a.id, undoable: true };
+  },
+});
+
 // ─── undo ────────────────────────────────────────────────────────────────────
 function readLifecycle(details: unknown): LifecycleDetails | null {
   const d = (details as { lifecycle?: Partial<LifecycleDetails> } | null | undefined)?.lifecycle;
@@ -245,6 +282,8 @@ async function restoreLifecycle(ctx: MutationCtx, rec: Doc<"maintenanceRecords">
   }
 }
 
+const UNDO_WORDS: Record<LifecycleDetails["op"], string> = { complete: "completing", reopen: "reopening", start: "starting", qa: "sending to QA", cancel: "cancelling" };
+
 export const undoNative = mutation({
   returns: v.object({ id: v.string() }),
   args: { orgId: v.string(), id: v.string(), auditId: v.string(), actor: actorValidator, now: v.number() },
@@ -255,7 +294,7 @@ export const undoNative = mutation({
     await restoreLifecycle(ctx, rec, d, a.now);
     await writeActivityLog(ctx, {
       id: undoMarkerId(a.auditId), organizationId: a.orgId, action: "UPDATE", entityType: "maintenance", entityId: a.id, entityName: rec.title,
-      userId: actor.userId, userName: actor.userName, summary: `Undid ${d.op === "complete" ? "completing" : "reopening"} ${rec.title}`, details: { undoOf: a.auditId }, createdAt: a.now,
+      userId: actor.userId, userName: actor.userName, summary: `Undid ${UNDO_WORDS[d.op]} ${rec.title}`, details: { undoOf: a.auditId }, createdAt: a.now,
     });
     return { id: a.id };
   },
@@ -264,5 +303,6 @@ export const undoNative = mutation({
 export const agentOps: AgentOpsAnnotations = {
   completeNative: { danger: "high", summary: "Complete a maintenance job: result, date, labour, next due, and a per-asset disposition (defaults from the result; Retire is terminal)." },
   reopenNative: { danger: "medium", summary: "Reopen a completed maintenance job (back to In progress; released assets go back on hold)." },
-  undoNative: { danger: "high", summary: "Exactly undo a recent Complete or Reopen by its audit id (refuses if the job or an asset it moved changed since)." },
+  stepNative: { danger: "medium", summary: "Start work (Scheduled to In progress), Send to QA, or Cancel an open maintenance job; cancelling returns held assets to service. Exact Undo: undoNative." },
+  undoNative: { danger: "high", summary: "Exactly undo a recent Complete, Reopen, Start, Send to QA or Cancel by its audit id (refuses if the job or an asset it moved changed since)." },
 };

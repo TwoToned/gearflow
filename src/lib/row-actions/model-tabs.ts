@@ -32,34 +32,36 @@ export interface ModelAssetMenuCtx {
 }
 
 /** `Open · Edit · Job · Move to… · Schedule service… · Print label · Force return… · Retire…`. */
+type AssetVerb = keyof ModelAssetMenuCtx;
+type MenuItem = Omit<ActionItem, "onSelect">;
+
+/** The menu in order. A verb shows when the caller has its handler AND `applies` says this row can take it. */
+const ASSET_ITEMS: [AssetVerb, MenuItem, ((r: ModelAssetMenuRow) => boolean)?][] = [
+  ["onOpen", { key: "open", label: "Open", group: "edit", icon: ExternalLink }],
+  ["onEdit", { key: "edit", label: "Edit", group: "edit", icon: Pencil, kbd: "E" }],
+  ["onOpenJob", { key: "job", label: "Job", group: "edit", icon: ExternalLink }, (r) => r.hasJob],
+  ["onMove", { key: "move", label: "Move to…", group: "organise", icon: MapPin }, (r) => r.kind === "serialized"],
+  ["onScheduleService", { key: "schedule", label: "Schedule service…", group: "organise", icon: CalendarClock }, (r) => r.kind === "serialized"],
+  ["onPrintLabel", { key: "print", label: "Print label", group: "documents", icon: Printer }],
+  ["onForceReturn", { key: "force", label: "Force return…", group: "organise", icon: RotateCcw }, (r) => r.kind === "serialized" && r.status === "CHECKED_OUT"],
+  ["onReinstate", { key: "reinstate", label: "Reinstate…", group: "organise", icon: RotateCcw }, (r) => r.status === "RETIRED"],
+  // A unit that is out comes back first (the server refuses ASSET_CHECKED_OUT), so Retire is absent while it is out.
+  ["onRetire", { key: "retire", label: "Retire…", group: "danger", icon: Archive, danger: true }, (r) => r.status !== "RETIRED" && r.status !== "CHECKED_OUT"],
+];
+
+const retireConfirm = (tag: string) => ({
+  title: `Retire ${tag}?`,
+  body: "The asset leaves the active registry and its test-and-tag schedule is retired. Jobs that held it will show short by one. History is kept, and you can reinstate it.",
+  confirmLabel: "Retire",
+});
+
 export function buildModelAssetActions(row: ModelAssetMenuRow, ctx: ModelAssetMenuCtx): ActionMenuSpec {
-  const status = row.status ?? "";
-  const serial = row.kind === "serialized";
   return {
-    items: compact([
-      { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
-      ctx.onEdit && { key: "edit", label: "Edit", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
-      row.hasJob && ctx.onOpenJob && { key: "job", label: "Job", group: "edit", icon: ExternalLink, onSelect: ctx.onOpenJob },
-      serial && ctx.onMove && { key: "move", label: "Move to…", group: "organise", icon: MapPin, onSelect: ctx.onMove },
-      serial && ctx.onScheduleService && { key: "schedule", label: "Schedule service…", group: "organise", icon: CalendarClock, onSelect: ctx.onScheduleService },
-      ctx.onPrintLabel && { key: "print", label: "Print label", group: "documents", icon: Printer, onSelect: ctx.onPrintLabel },
-      serial && status === "CHECKED_OUT" && ctx.onForceReturn && { key: "force", label: "Force return…", group: "organise", icon: RotateCcw, onSelect: ctx.onForceReturn },
-      status === "RETIRED" && ctx.onReinstate && { key: "reinstate", label: "Reinstate…", group: "organise", icon: RotateCcw, onSelect: ctx.onReinstate },
-      // A unit that is out comes back first (the server refuses ASSET_CHECKED_OUT), so Retire is absent while it is out.
-      status !== "RETIRED" && status !== "CHECKED_OUT" && ctx.onRetire && {
-        key: "retire",
-        label: "Retire…",
-        group: "danger",
-        icon: Archive,
-        danger: true,
-        onSelect: ctx.onRetire,
-        confirm: {
-          title: `Retire ${row.tag}?`,
-          body: "The asset leaves the active registry and its test-and-tag schedule is retired. Jobs that held it will show short by one. History is kept, and you can reinstate it.",
-          confirmLabel: "Retire",
-        },
-      },
-    ]),
+    items: ASSET_ITEMS.flatMap(([verb, item, applies]) => {
+      const onSelect = ctx[verb];
+      if (!onSelect || (applies && !applies(row))) return [];
+      return [{ ...item, onSelect, ...(verb === "onRetire" ? { confirm: retireConfirm(row.tag) } : {}) }];
+    }),
   };
 }
 
@@ -114,25 +116,26 @@ export interface ModelFileMenuCtx {
   onRemove?: () => void;
 }
 
+type FileVerb = "onOpen" | "onDownload" | "onSetPrimary" | "onMoveEarlier" | "onMoveLater" | "onRemove";
+const photoOnly = (test: (c: ModelFileMenuCtx) => boolean) => (c: ModelFileMenuCtx) => c.kind === "photo" && test(c);
+
+const FILE_ITEMS: [FileVerb, MenuItem, ((c: ModelFileMenuCtx) => boolean)?][] = [
+  ["onOpen", { key: "open", label: "Open", group: "edit", icon: ExternalLink }],
+  ["onDownload", { key: "download", label: "Download", group: "edit", icon: Download }],
+  ["onSetPrimary", { key: "primary", label: "Set as primary", group: "organise", icon: Star }, photoOnly((c) => !c.primary)],
+  ["onMoveEarlier", { key: "earlier", label: "Move earlier", group: "organise", icon: ArrowUp }, photoOnly((c) => !c.isFirst)],
+  ["onMoveLater", { key: "later", label: "Move later", group: "organise", icon: ArrowDown }, photoOnly((c) => !c.isLast)],
+  ["onRemove", { key: "remove", label: "Remove…", group: "danger", icon: Trash2, danger: true }],
+];
+
 export function buildModelFileActions(ctx: ModelFileMenuCtx): ActionMenuSpec {
-  const photo = ctx.kind === "photo";
   return {
-    items: compact([
-      { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
-      ctx.onDownload && { key: "download", label: "Download", group: "edit", icon: Download, onSelect: ctx.onDownload },
-      photo && !ctx.primary && ctx.onSetPrimary && { key: "primary", label: "Set as primary", group: "organise", icon: Star, onSelect: ctx.onSetPrimary },
-      photo && !ctx.isFirst && ctx.onMoveEarlier && { key: "earlier", label: "Move earlier", group: "organise", icon: ArrowUp, onSelect: ctx.onMoveEarlier },
-      photo && !ctx.isLast && ctx.onMoveLater && { key: "later", label: "Move later", group: "organise", icon: ArrowDown, onSelect: ctx.onMoveLater },
-      ctx.onRemove && {
-        key: "remove",
-        label: "Remove…",
-        group: "danger",
-        icon: Trash2,
-        danger: true,
-        onSelect: ctx.onRemove,
-        confirm: { title: `Remove “${ctx.name}”?`, body: "The file is deleted from this model and from storage. This cannot be undone.", confirmLabel: "Remove" },
-      },
-    ]),
+    items: FILE_ITEMS.flatMap(([verb, item, applies]) => {
+      const onSelect = ctx[verb];
+      if (!onSelect || (applies && !applies(ctx))) return [];
+      const confirm = verb === "onRemove" ? { title: `Remove “${ctx.name}”?`, body: "The file is deleted from this model and from storage. This cannot be undone.", confirmLabel: "Remove" } : undefined;
+      return [{ ...item, onSelect, ...(confirm ? { confirm } : {}) }];
+    }),
   };
 }
 

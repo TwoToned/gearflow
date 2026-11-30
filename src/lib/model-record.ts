@@ -126,18 +126,21 @@ export const ASSET_SEGMENTS = [
 ] as const;
 export type AssetSegmentKey = (typeof ASSET_SEGMENTS)[number]["key"];
 
+type SegmentTest = (a: ModelAssetRow, status: string, x: ModelAssetExtra | undefined, now: number) => boolean;
+
+/** One predicate per segment; a retired unit is only ever in `retired`. */
+const SEGMENT_TESTS: Record<AssetSegmentKey, SegmentTest> = {
+  all: (_a, s) => s !== "RETIRED",
+  available: (_a, s) => s === "AVAILABLE",
+  "on-jobs": (_a, s) => s === "CHECKED_OUT" || s === "RESERVED",
+  maintenance: (_a, s) => s === "IN_MAINTENANCE",
+  due: (_a, s, x, now) => s !== "RETIRED" && (overdue(x, now) || dueSoon(x, now)),
+  attention: (a, s, x, now) => s !== "RETIRED" && (["IN_MAINTENANCE", "LOST"].includes(s) || needsRepair(a) || overdue(x, now)),
+  retired: (_a, s) => s === "RETIRED",
+};
+
 export function inSegment(a: ModelAssetRow, seg: AssetSegmentKey, x: ModelAssetExtra | undefined, now: number): boolean {
-  const status = a.status ?? "AVAILABLE";
-  const live = status !== "RETIRED";
-  switch (seg) {
-    case "all": return live;
-    case "available": return status === "AVAILABLE";
-    case "on-jobs": return status === "CHECKED_OUT" || status === "RESERVED";
-    case "maintenance": return status === "IN_MAINTENANCE";
-    case "due": return live && (overdue(x, now) || dueSoon(x, now));
-    case "attention": return live && (status === "IN_MAINTENANCE" || status === "LOST" || needsRepair(a) || overdue(x, now));
-    case "retired": return status === "RETIRED";
-  }
+  return SEGMENT_TESTS[seg](a, a.status ?? "AVAILABLE", x, now);
 }
 
 export interface AssetFilters {
@@ -162,28 +165,28 @@ export type AssetSortKey = (typeof ASSET_SORT_KEYS)[number];
 export const resolveAssetSort = (raw: string | null | undefined): AssetSortKey =>
   (ASSET_SORT_KEYS as readonly string[]).includes(raw ?? "") ? (raw as AssetSortKey) : "assetTag";
 
+type SortValue = string | number | null;
+const SORT_VALUES: Record<AssetSortKey, (a: ModelAssetRow, extras: Record<string, ModelAssetExtra>) => SortValue> = {
+  assetTag: (a) => a.assetTag,
+  serialNumber: (a) => a.serialNumber ?? null,
+  status: (a) => a.status ?? "AVAILABLE",
+  condition: (a) => a.condition ?? "GOOD",
+  location: (a) => a.location?.name ?? null,
+  nextDue: (a, e) => e[a.id]?.nextDue ?? null,
+  onJob: (a, e) => e[a.id]?.job?.number ?? null,
+};
+
+/** Compares two values; a blank is last in either direction (so the sign applies to present values only). */
+function compareValues(x: SortValue, y: SortValue, sign: 1 | -1): number {
+  if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+  const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
+  return c * sign;
+}
+
 export function sortAssets(rows: ModelAssetRow[], key: AssetSortKey, dir: "asc" | "desc", extras: Record<string, ModelAssetExtra>): ModelAssetRow[] {
-  const val = (a: ModelAssetRow): string | number | null => {
-    switch (key) {
-      case "assetTag": return a.assetTag;
-      case "serialNumber": return a.serialNumber ?? null;
-      case "status": return a.status ?? "AVAILABLE";
-      case "condition": return a.condition ?? "GOOD";
-      case "location": return a.location?.name ?? null;
-      case "nextDue": return extras[a.id]?.nextDue ?? null;
-      case "onJob": return extras[a.id]?.job?.number ?? null;
-    }
-  };
+  const val = SORT_VALUES[key];
   const sign = dir === "asc" ? 1 : -1;
-  return [...rows].sort((a, b) => {
-    const x = val(a);
-    const y = val(b);
-    if (x == null && y == null) return 0;
-    if (x == null) return 1; // blanks last in either direction
-    if (y == null) return -1;
-    const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
-    return c * sign;
-  });
+  return [...rows].sort((a, b) => compareValues(val(a, extras), val(b, extras), sign));
 }
 
 // ─── Health (Overview) ───────────────────────────────────────────────────

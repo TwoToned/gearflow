@@ -46,7 +46,6 @@ export function ModelChecksTab({ modelId }: { modelId: string }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const assigned = useModelCheckItems(orgId, modelId);
   const writes = useCheckItemWrites();
-  const { failures, isLoading: failuresLoading } = useModelFailures(orgId, modelId);
 
   const items = (assigned ?? []).map((a) => a.checkItem as CheckLike | null).filter((c): c is CheckLike => !!c);
 
@@ -109,33 +108,44 @@ export function ModelChecksTab({ modelId }: { modelId: string }) {
         {selection.count > 0 ? <BulkBar selection={selection} actions={buildModelCheckBulkActions(canEdit ? () => void removeMany([...selection.selected]).then(selection.clear) : undefined)} noun="check" /> : null}
       </section>
 
-      <section aria-label="Failure rates">
-        <div className="mb-1 flex items-baseline gap-3 border-b border-line pb-1">
-          <h3 className="text-card-title font-bold text-ink">Failure rates</h3>
-          {failures.length ? <span className="text-muted">{plural(failures.length, "check")} with data</span> : null}
-        </div>
-        {failuresLoading ? <Skeleton className="mt-2 h-16 w-full" /> : failures.length === 0 ? (
-          <p className="py-4 text-table-cell text-muted">No check data yet. Failure rates appear after checks are run on units of this model.</p>
-        ) : (
-          <ul>
-            {failures.map((f) => (
-              <li key={f.id} className="py-2.5">
-                <div className="flex items-baseline gap-3">
-                  <span className="min-w-0 flex-1 truncate text-table-cell font-medium text-ink">{f.label}</span>
-                  {f.pct >= 25 ? <span className="text-caption text-t-out">● high</span> : null}
-                  <span className="t-mono text-caption text-muted">{f.pct}% · {f.failed} of {f.of}</span>
-                </div>
-                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-line-2" aria-hidden="true">
-                  <div className={cn("h-full rounded-full", f.pct >= 25 ? "bg-red" : "bg-ink-2")} style={{ width: `${Math.max(f.pct, 2)}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <FailureRates orgId={orgId} modelId={modelId} />
 
       <CheckItemPicker open={pickerOpen} onOpenChange={setPickerOpen} modelId={modelId} existingIds={items.map((c) => c.id)} />
     </div>
+  );
+}
+
+/** `Failure rates`: a thin bar per check with a `high` flag from 25%. */
+function FailureRates({ orgId, modelId }: { orgId: string | undefined; modelId: string }) {
+  const { failures, isLoading } = useModelFailures(orgId, modelId);
+  return (
+    <section aria-label="Failure rates">
+      <div className="mb-1 flex items-baseline gap-3 border-b border-line pb-1">
+        <h3 className="text-card-title font-bold text-ink">Failure rates</h3>
+        {failures.length ? <span className="text-muted">{plural(failures.length, "check")} with data</span> : null}
+      </div>
+      {isLoading ? <Skeleton className="mt-2 h-16 w-full" /> : <FailureList failures={failures} />}
+    </section>
+  );
+}
+
+function FailureList({ failures }: { failures: ReturnType<typeof useModelFailures>["failures"] }) {
+  if (failures.length === 0) return <p className="py-4 text-table-cell text-muted">No check data yet. Failure rates appear after checks are run on units of this model.</p>;
+  return (
+    <ul>
+      {failures.map((f) => (
+        <li key={f.id} className="py-2.5">
+          <div className="flex items-baseline gap-3">
+            <span className="min-w-0 flex-1 truncate text-table-cell font-medium text-ink">{f.label}</span>
+            {f.pct >= 25 ? <span className="text-caption text-t-out">● high</span> : null}
+            <span className="t-mono text-caption text-muted">{f.pct}% · {f.failed} of {f.of}</span>
+          </div>
+          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-line-2" aria-hidden="true">
+            <div className={cn("h-full rounded-full", f.pct >= 25 ? "bg-red" : "bg-ink-2")} style={{ width: `${Math.max(f.pct, 2)}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 

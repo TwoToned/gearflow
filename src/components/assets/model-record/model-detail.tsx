@@ -15,7 +15,7 @@ import { ModelRoiTab } from "@/components/assets/model-roi-tab";
 import type { MediaItem } from "@/components/media/media-uploader";
 import { PageMeta } from "@/components/layout/page-meta";
 import { Button } from "@/components/ui/button";
-import { DetailHeader } from "@/components/ui/detail-header";
+import { DetailHeader, type DetailHeaderProps } from "@/components/ui/detail-header";
 import { PinnedAboveBottomNav } from "@/components/ui/bulk-bar";
 import { DetailPageSkeleton } from "@/components/ui/skeleton";
 import { TabStrip } from "@/components/ui/tab-strip";
@@ -27,7 +27,7 @@ import { useModelVerbs } from "@/hooks/use-model-verbs";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { modelLabels } from "@/lib/model-labels";
-import { modelStock, modelTabItems, rateWords, resolveModelTab, type ModelTabKey } from "@/lib/model-record";
+import { modelStock, modelTabItems, rateWords, resolveModelTab, type ModelStock, type ModelTabKey } from "@/lib/model-record";
 import { buildModelPageActions } from "@/lib/row-actions/model";
 import { useCanDo } from "@/lib/use-permissions";
 import { ModelAssetsTab } from "./model-assets-tab";
@@ -75,82 +75,149 @@ export function ModelDetailPage({ id }: { id: string }) {
   return <ModelView model={model} orgId={orgId} refetch={() => void refetch()} />;
 }
 
-function ModelView({ model, orgId, refetch }: { model: ModelDetail; orgId: string | undefined; refetch: () => void }) {
+/** The tab is the URL's `?tab=`; Overview is the absence of it. */
+function useModelTab(): [ModelTabKey, (t: ModelTabKey) => void] {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const isMobile = useIsMobile();
-  const { formatCurrency } = useFormatters();
-  const may = { create: useCanDo("model", "create"), update: useCanDo("model", "update"), archive: useCanDo("model", "delete"), asset: useCanDo("asset", "create"), editAsset: useCanDo("asset", "update") };
-  const [labelsOpen, setLabelsOpen] = useState(false);
-  const [selected, setSelected] = useState(0);
-  const verbs = useModelVerbs({ onChanged: refetch, onOpenModel: (to) => router.push(`/assets/models/${to}`) });
-
-  const tab = resolveModelTab(params.get("tab"));
-  const setTab = useCallback((t: ModelTabKey) => {
+  const set = useCallback((t: ModelTabKey) => {
     const next = new URLSearchParams(params.toString());
     if (t === "overview") next.delete("tab"); else next.set("tab", t);
     const qs = next.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }, [params, pathname, router]);
+  return [resolveModelTab(params.get("tab")), set];
+}
 
-  const kind = model.assetType === "SERIALIZED" ? "serialized" : "bulk";
-  const targets = (kind === "serialized" ? model.assets : model.bulkAssets) as { id: string }[];
-  const extras = useModelExtras(orgId, kind === "serialized" ? targets.map((t) => t.id) : []);
-  const stock = useMemo(() => modelStock(model.assetType, model.assets, model.bulkAssets), [model]);
-  const labels = useMemo(() => modelLabels(model.name, model.assets, model.bulkAssets), [model]);
-  const checkItems = useModelCheckItems(orgId, model.id);
-  const media = (model.media ?? []) as MediaItem[];
-  const photos = media.filter((m) => m.type === "PHOTO");
-  const documents = media.filter((m) => m.type !== "PHOTO");
-
-  const openEdit = may.update ? () => {
+/** The header's verbs and what they are allowed to do: the primary, the ⋯, the keys `e` and `n`. */
+/** `?edit-model=<id>` opens the model sheet hosted in the assets layout; the current `?tab=` is kept. */
+function useOpenModelEdit(modelId: string): (() => void) | undefined {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const may = useCanDo("model", "update");
+  return may ? () => {
     const next = new URLSearchParams(params.toString());
-    next.set("edit-model", model.id);
+    next.set("edit-model", modelId);
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   } : undefined;
+}
+
+function usePageActions(model: ModelDetail, refetch: () => void, labelCount: number, openLabels: () => void) {
+  const router = useRouter();
+  const verbs = useModelVerbs({ onChanged: refetch, onOpenModel: (to) => router.push(`/assets/models/${to}`) });
+  const may = { create: useCanDo("model", "create"), update: useCanDo("model", "update"), archive: useCanDo("model", "delete"), asset: useCanDo("asset", "create") };
+  const kind = model.assetType === "SERIALIZED" ? "serialized" : "bulk";
+  const openEdit = useOpenModelEdit(model.id);
   const newAsset = may.asset && model.isActive ? () => router.push(`/assets/registry?new=${kind}&modelId=${model.id}`) : undefined;
   const restore = may.update ? () => void verbs.restore(model.id, model.name) : undefined;
   useKeyboardShortcut("e", () => openEdit?.(), !!openEdit);
   useKeyboardShortcut("n", () => newAsset?.(), !!newAsset);
 
-  const menu = buildModelPageActions(
-    { name: model.name, isActive: model.isActive, labelCount: labels.length },
-    {
-      onEdit: openEdit,
-      onDuplicate: may.create ? () => void verbs.duplicate(model.id) : undefined,
-      onPrintLabels: () => setLabelsOpen(true),
-      onArchive: may.archive ? () => void verbs.archive(model.id, model.name) : undefined,
-      onRestore: restore,
-    },
-  );
-  const primary = model.isActive ? (newAsset ? { label: "+ New asset", onSelect: newAsset } : undefined) : restore ? { label: "Restore model", onSelect: restore } : undefined;
-  const meta = [model.category?.name, ...rateWords(model, (n) => formatCurrency(n, { cents: false }))].filter(Boolean) as string[];
+  const menu = buildModelPageActions({ name: model.name, isActive: model.isActive, labelCount }, {
+    onEdit: openEdit,
+    onDuplicate: may.create ? () => void verbs.duplicate(model.id) : undefined,
+    onPrintLabels: openLabels,
+    onArchive: may.archive ? () => void verbs.archive(model.id, model.name) : undefined,
+    onRestore: restore,
+  });
+  const action = model.isActive ? newAsset : restore;
+  const primary: DetailHeaderProps["primary"] = action ? { label: model.isActive ? "+ New asset" : "Restore model", onSelect: action } : undefined;
+  return { openEdit, restore, menu, primary };
+}
 
-  // Bulk stock edit is a sheet over this page (`?edit-asset=<id>`, D62); the old edit route forwards here.
-  const editRow = may.editAsset ? model.bulkAssets.find((b) => b.id === params.get("edit-asset")) : undefined;
-  const assetSheet: AssetSheetState | null = editRow
+/** Bulk stock edit is a sheet over this page (`?edit-asset=<id>`, D62); the old edit route forwards here. */
+function BulkStockSheet({ model }: { model: ModelDetail }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const mayEdit = useCanDo("asset", "update");
+  const row = mayEdit ? model.bulkAssets.find((b) => b.id === params.get("edit-asset")) : undefined;
+  const state: AssetSheetState | null = row
     ? {
         mode: "edit",
         kind: "bulk",
         values: {
-          id: editRow.id, modelId: editRow.modelId, assetTag: editRow.assetTag, totalQuantity: editRow.totalQuantity,
-          purchasePricePerUnit: editRow.purchasePricePerUnit ?? undefined, locationId: editRow.locationId ?? "",
-          status: editRow.status as never, notes: editRow.notes ?? "", isActive: editRow.isActive, tags: editRow.tags ?? [],
+          id: row.id, modelId: row.modelId, assetTag: row.assetTag, totalQuantity: row.totalQuantity,
+          purchasePricePerUnit: row.purchasePricePerUnit ?? undefined, locationId: row.locationId ?? "",
+          status: row.status as never, notes: row.notes ?? "", isActive: row.isActive, tags: row.tags ?? [],
         },
       }
     : null;
+  return <AssetSheet state={state} onClose={() => router.replace(`/assets/models/${model.id}?tab=assets`)} />;
+}
 
-  const body = (() => {
-    switch (tab) {
-      case "assets": return <ModelAssetsTab model={model} orgId={orgId} extras={extras} labels={labels} onChanged={refetch} />;
-      case "checks": return <ModelChecksTab modelId={model.id} />;
-      case "documents": return <ModelDocumentsTab modelId={model.id} documents={documents} onChanged={refetch} />;
-      case "photos": return <ModelPhotosTab modelId={model.id} photos={photos} onChanged={refetch} />;
-      case "roi": return <ModelRoiTab modelId={model.id} />;
-      default: return null;
-    }
-  })();
+/** The phone's sticky primary above the bottom nav; absent while a bulk bar is up (they would stack). */
+function PhonePrimary({ primary }: { primary: DetailHeaderProps["primary"] }) {
+  if (!primary) return null;
+  return <PinnedAboveBottomNav><Button className="h-11 w-full" onClick={primary.onSelect}>{primary.label}</Button></PinnedAboveBottomNav>;
+}
+
+/** `Lighting · $85/day · $340/wk`: the identity line (sell rates, never cost). */
+function headerMeta(model: ModelDetail, money: (n: number) => string): string[] {
+  return [model.category?.name, ...rateWords(model, money)].filter((w): w is string => !!w);
+}
+
+function tabCounts(model: ModelDetail, checks: number | undefined) {
+  const files = (model.media ?? []) as MediaItem[];
+  const photos = files.filter((m) => m.type === "PHOTO").length;
+  const assets = model.assetType === "SERIALIZED" ? model.assets.length : model.bulkAssets.length;
+  return { assets, checks, documents: files.length - photos, photos };
+}
+
+function ArchivedStrip({ owned, onRestore }: { owned: number; onRestore?: () => void }) {
+  return (
+    <p className="text-table-cell text-ink-2">
+      Archived. Hidden from the catalog and new quotes; its {owned} assets and every booking stay as they were.{" "}
+      {onRestore ? <button type="button" className="font-medium text-link hover:underline" onClick={onRestore}>Restore model</button> : null}
+    </p>
+  );
+}
+
+interface BodyProps { model: ModelDetail; orgId: string | undefined; refetch: () => void; extras: ReturnType<typeof useModelExtras>; labels: ReturnType<typeof modelLabels>; media: MediaItem[] }
+
+/** The non-Overview tab bodies. */
+const BODIES: Record<Exclude<ModelTabKey, "overview">, (p: BodyProps) => React.ReactNode> = {
+  assets: (p) => <ModelAssetsTab model={p.model} orgId={p.orgId} extras={p.extras} labels={p.labels} onChanged={p.refetch} />,
+  checks: (p) => <ModelChecksTab modelId={p.model.id} />,
+  documents: (p) => <ModelDocumentsTab modelId={p.model.id} documents={p.media.filter((m) => m.type !== "PHOTO")} onChanged={p.refetch} />,
+  photos: (p) => <ModelPhotosTab modelId={p.model.id} photos={p.media.filter((m) => m.type === "PHOTO")} onChanged={p.refetch} />,
+  roi: (p) => <ModelRoiTab modelId={p.model.id} />,
+};
+
+/** Overview has no rail (nothing shows twice); every other tab has its body and the rail. */
+function TabArea({ tab, setTab, model, orgId, stock, onEdit, body }: {
+  tab: ModelTabKey;
+  setTab: (t: ModelTabKey) => void;
+  model: ModelDetail;
+  orgId: string | undefined;
+  stock: ModelStock;
+  onEdit: (() => void) | undefined;
+  body: BodyProps;
+}) {
+  if (tab === "overview") return <ModelOverview model={model} orgId={orgId} stock={stock} extras={body.extras} openTab={setTab} onEdit={onEdit} onChanged={body.refetch} />;
+  return (
+    <div className="flex gap-8">
+      <div className="min-w-0 flex-1" role="tabpanel" aria-labelledby={`model-${tab}`}>{BODIES[tab](body)}</div>
+      <ModelRail model={model} stock={stock} tab={tab} onEdit={onEdit} onChanged={body.refetch} />
+    </div>
+  );
+}
+
+function ModelView({ model, orgId, refetch }: { model: ModelDetail; orgId: string | undefined; refetch: () => void }) {
+  const isMobile = useIsMobile();
+  const { formatCurrency } = useFormatters();
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  const [selected, setSelected] = useState(0);
+  const [tab, setTab] = useModelTab();
+  const kind = model.assetType === "SERIALIZED" ? "serialized" : "bulk";
+  const stock: ModelStock = useMemo(() => modelStock(model.assetType, model.assets, model.bulkAssets), [model]);
+  const labels = useMemo(() => modelLabels(model.name, model.assets, model.bulkAssets), [model]);
+  const extras = useModelExtras(orgId, kind === "serialized" ? model.assets.map((a) => a.id) : []);
+  const checkCount = useModelCheckItems(orgId, model.id)?.length;
+  const media = (model.media ?? []) as MediaItem[];
+  const { openEdit, restore, menu, primary } = usePageActions(model, refetch, labels.length, () => setLabelsOpen(true));
+  const meta = headerMeta(model, (n) => formatCurrency(n, { cents: false }));
+  const counts = tabCounts(model, checkCount);
 
   return (
     <SelectionReportContext.Provider value={setSelected}>
@@ -162,32 +229,13 @@ function ModelView({ model, orgId, refetch }: { model: ModelDetail; orgId: strin
           meta={meta}
           primary={isMobile ? undefined : primary}
           menu={menu}
-          strip={model.isActive ? undefined : (
-            <p className="text-table-cell text-ink-2">
-              Archived. Hidden from the catalog and new quotes; its {stock.owned} assets and every booking stay as they were.{" "}
-              {restore ? <button type="button" className="font-medium text-link hover:underline" onClick={restore}>Restore model</button> : null}
-            </p>
-          )}
+          strip={model.isActive ? undefined : <ArchivedStrip owned={stock.owned} onRestore={restore} />}
         />
-        <TabStrip
-          items={modelTabItems({ assets: kind === "serialized" ? model.assets.length : model.bulkAssets.length, documents: documents.length, photos: photos.length, checks: checkItems?.length })}
-          value={tab}
-          onValueChange={(v) => setTab(v as ModelTabKey)}
-          idPrefix="model"
-        />
-        {tab === "overview" ? (
-          <ModelOverview model={model} orgId={orgId} stock={stock} extras={extras} openTab={setTab} onEdit={openEdit} onChanged={refetch} />
-        ) : (
-          <div className="flex gap-8">
-            <div className="min-w-0 flex-1" role="tabpanel" aria-labelledby={`model-${tab}`}>{body}</div>
-            <ModelRail model={model} stock={stock} tab={tab} onEdit={openEdit} onChanged={refetch} />
-          </div>
-        )}
-        {isMobile && primary && selected === 0 ? (
-          <PinnedAboveBottomNav><Button className="h-11 w-full" onClick={primary.onSelect}>{primary.label}</Button></PinnedAboveBottomNav>
-        ) : null}
+        <TabStrip items={modelTabItems(counts)} value={tab} onValueChange={(v) => setTab(v as ModelTabKey)} idPrefix="model" />
+        <TabArea tab={tab} setTab={setTab} model={model} orgId={orgId} stock={stock} onEdit={openEdit} body={{ model, orgId, refetch, extras, labels, media }} />
+        <PhonePrimary primary={isMobile && selected === 0 ? primary : undefined} />
       </div>
-      <AssetSheet state={assetSheet} onClose={() => router.replace(`/assets/models/${model.id}?tab=assets`)} />
+      <BulkStockSheet model={model} />
       <ModelPrintLabelsDialog open={labelsOpen} onOpenChange={setLabelsOpen} modelName={model.name} labels={labels} />
     </SelectionReportContext.Provider>
   );

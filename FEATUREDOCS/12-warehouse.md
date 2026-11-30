@@ -50,8 +50,40 @@ same name. `?stage=` selects a stage; the old `?tab=` links (emails, bookmarks) 
   for the dock). The old `ReturnConditionBar` is gone.
 - **Phone pack mode (§9.4).** A row tap opens `JobRowSheet` (status + case, tags, count, accessories first
   with their own action, a tick action, the row's menu under ⋯). The stage verbs sit in `StageActionBar`,
-  pinned above the bottom nav (`PinnedAboveBottomNav`, shared with `BulkBar`). Not yet built: `Pack into`
-  case chips and unit chips in the sheet.
+  pinned above the bottom nav (`PinnedAboveBottomNav`, shared with `BulkBar`) and ALWAYS present (see "Stage
+  verbs row"). Not yet built: `Pack into` case chips and unit chips in the sheet.
+- **Stage verbs row, toolbar and strip (UX fidelity, slice B).** Above the table, in order: toolbar row 1
+  (`JobToolbar`: `Packing into` `CaseChips` with packed counts + `New` on To pick / Prepped, the `n need you`
+  chip and `Find`), then the PERSISTENT verbs row (`StageActionBar`, shown with nothing ticked): To pick
+  `Prep ▾` (disabled until lines are ticked, hint `select lines, or scan`), Prepped `Deploy all · n` +
+  `Move to…` + `Move to Pick` (the last two disabled until ticked), Out `Receive all · n` (the Out verb is
+  `Receive`, not `Return`), Returned `De-prep all · n`. Ticking narrows the forward verb to the selection
+  (`Deploy 3`); sideways moves (`Move to Out`, `Move to case…`, `Report issue`) appear only while ticked
+  (`StageAction.when`). `… all` runs the SAME handlers and gates over every top-level line of the stage
+  (`scopeOf` in `use-job-stages.ts`); it never bypasses the deploy gate. The old dropdown inside the scan
+  input is gone: the chips choose the active case (click the active one again to clear it, a sealed case
+  can't be active). `n need you` = `needsYouIds` (`src/lib/warehouse-job-needs.ts`): lines with `Short n`
+  (To pick), missing accessories or damaged units, derived from the row's own red-chip facts (a failed prep
+  check has no data here); `Find` feeds `buildJobSections`' `ctx.query`; both filters are one pair shared by
+  every stage and by the header ⋯ `Only what needs me`. The strip (`JobStageStrip`) is icon + mono count +
+  word per stage, Close-out last with no count, stages before the active one counted green, and a thin
+  progress bar (the share of lines that have left To pick, `stageProgress`). A footer line (`JobFooter`,
+  `jobFooterText`): `19 of 30 prepped · accessories: n packed · n to pick` + `Print pull slip · Case labels`.
+  Header: back chevron, `#number`, `View project ↗` button, `Job overview ↗` / `Equipment tab ↗` /
+  `Only what needs me` in ⋯, `Packing list` in Documents ▾. Needs backend: the truck / van / dock line,
+  the case kind (`Road case`), shelf ordering and a skipped-accessory count.
+- **Prepped case heads and drag (J18/J19).** A case head reads `LX-04 · 12 packed` (`containerPacked` from
+  the container read's `unitCount`) with `Packing` / `Sealed` and `Active` dot-words; Loose reads `n lines`
+  and "drop here to take out of a case". The case ⋯ is `buildWarehouseCaseActions`
+  (`src/lib/row-actions/warehouse-case.ts`): Deploy this case · Seal / Unseal · Make active (never on a
+  sealed or the active case) · Print label · Unpack everything · Remove case (red, confirmed; the server
+  refuses a case with gear in it and says so). Seal / Unseal / Print label / Remove are
+  `usePackingCaseWrites` (the Packing tab's closures and Undos). On desktop a Prepped row (grip handle) or an
+  expanded accessory row (hold anywhere) drags onto a case head or Loose: `JobDnd` (`job-table-dnd.tsx`)
+  plugs dnd-kit into `LineRowList`'s `wrapRow` / `wrapChild` / `wrapSection` / `dragHandle`;
+  `dropRowIds` decides what moves (the ticked selection when the dragged row is in it) and
+  `useMoveToCase().dropOnCase` runs the SAME `moveUnits` write the `Move to case…` dialog runs (no Undo,
+  like the dialog). A phone has no drag: `Move to case…` stays in the row ⋯.
 - **The job table's columns and row facts (UX fidelity, slice A).** Desktop columns are select · Item ·
   `Asset tag · case` · Qty · Status · ⋯ (`JOB_COLUMNS`, `job-table.tsx`). Everything per row is DERIVED on
   read in `src/lib/warehouse-job-row-facts.ts`, never stored: the tag cell (`SK-0012 … SK-0017` for 3+, `a · b`

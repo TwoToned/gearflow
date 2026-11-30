@@ -1256,6 +1256,10 @@ once per click and adds no guard of its own; never derive a second reverse mutat
 - **`page.tsx` must stay ≤ 800 lines** (`page-size.test.ts`, a real assertion, no ratchet): put logic in
   `components/warehouse/job/use-*` hooks and dialogs.
 - Phone: `StageActionBar` + `JobRowSheet`; the pinned dock is `PinnedAboveBottomNav` (shared with `BulkBar`).
+- **`StageActionBar` is the persistent verbs row (above the table, always present):** `Deploy all · n` /
+  `Receive all · n` / `De-prep all · n` run the existing handlers over every line, `Prep ▾` is disabled with
+  nothing ticked. The Out verb is `Receive`. The active case is chosen by `CaseChips` (never a dropdown in
+  the scan input); a Prepped drop onto a case head is `useMoveToCase().dropOnCase`, the dialog's own write.
 
 ### Fonts are SELF-HOSTED — never `next/font/google`
 The five brand families load through `next/font/local` from `src/fonts/*.woff2`,

@@ -36,6 +36,26 @@ const ADD_KINDS = [
   { key: "sale", label: "Sale" },
 ];
 
+/** The Templates chip: lists the org's saved group templates the moment it is chosen (`browse`), no query needed. */
+const TEMPLATE_KIND = { key: "template", label: "Templates", browse: true };
+
+/** A saved group template as the popover offers it (`groupTemplates`, applied through the existing `applyNative`). */
+export interface AddTemplate {
+  id: string;
+  name: string;
+  /** `Beta 52A ×1, SM57 ×3`: its members, as words. */
+  members: string;
+  itemCount: number;
+}
+
+export function templateResults(templates: readonly AddTemplate[] | undefined, query: string): AddBarResult[] {
+  const q = query.trim().toLowerCase();
+  return (templates ?? [])
+    .filter((t) => !q || t.name.toLowerCase().includes(q))
+    .slice(0, 8)
+    .map((t) => ({ id: t.id, kind: "template", title: t.name, subtitle: `group of ${t.itemCount}${t.members ? ` · ${t.members}` : ""}`, detail: "Template" }));
+}
+
 const DIALOG_KINDS: Record<string, UnifiedAddKind> = { "sub-hire": "sub-hire", custom: "custom", sale: "sale" };
 const DIALOG_NOUN: Record<string, string> = { "sub-hire": "sub-hire item", custom: "custom item", sale: "sale item" };
 
@@ -132,6 +152,8 @@ function useEquipmentAdd({
   onDialogOpened,
   categoryId,
   onAdded,
+  templates,
+  onApplyTemplate,
 }: {
   projectId: string;
   orgId?: string;
@@ -145,6 +167,9 @@ function useEquipmentAdd({
   categoryId?: string;
   /** A fresh line was written (a merge is not reported): feeds the `Just added` strip. */
   onAdded?: (entry: JustAdded) => void;
+  /** Saved group templates + the tab's one apply closure (absent = no Templates chip). */
+  templates?: readonly AddTemplate[];
+  onApplyTemplate?: (templateId: string, title: string, categoryId?: string) => Promise<void>;
 }) {
   const convex = useConvex();
   const writes = useLineItemWrites();
@@ -155,6 +180,7 @@ function useEquipmentAdd({
       if (kind && DIALOG_KINDS[kind]) {
         return [{ id: `dialog:${kind}`, kind, title: `Add "${query}" as a ${DIALOG_NOUN[kind]}`, detail: "Opens the form" }];
       }
+      if (kind === "template") return templateResults(templates, query);
       if (!orgId) return [];
       const hits = kind === "kit" ? [] : ((await convex.query(api.search.models, { orgId, query })) as ModelHit[]);
       const free = await freeFor(convex, orgId, projectId, hits);
@@ -162,9 +188,10 @@ function useEquipmentAdd({
       const models = [...tagged, ...modelResults(hits, existingQtyByModel, labels.current, free).filter((r) => !tagged.some((t) => t.id === r.id))];
       const kits = kind === "gear" ? [] : kitResults((await convex.query(api.search.kits, { orgId, query })) as KitHit[], labels.current);
       // Free text with no chip chosen also offers the two kinds that are not in the catalogue.
-      return [...models, ...kits, ...(kind === null ? freeTextOffers(query) : [])];
+      const saved = kind === null ? templateResults(templates, query) : [];
+      return [...models, ...kits, ...saved, ...(kind === null ? freeTextOffers(query) : [])];
     },
-    [convex, orgId, projectId, existingQtyByModel],
+    [convex, orgId, projectId, existingQtyByModel, templates],
   );
 
   const openDialog = React.useCallback(
@@ -176,9 +203,25 @@ function useEquipmentAdd({
     [onOpenDialog, onDialogOpened],
   );
 
+  /** A template lands as ONE group with its members (the existing `applyNative`). That write has no exact reverse: delete the group. */
+  const applyTemplate = React.useCallback(
+    async (r: AddBarResult) => {
+      if (!onApplyTemplate) return;
+      try {
+        await onApplyTemplate(r.id, r.title, categoryId);
+        invalidate();
+        toast.success(`Added the "${r.title}" group · delete the group to remove it`);
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Could not add the template");
+      }
+    },
+    [onApplyTemplate, invalidate, categoryId],
+  );
+
   const add = React.useCallback(
     async (r: AddBarResult) => {
       if (DIALOG_KINDS[r.kind]) return openDialog(dialogKindFor(r));
+      if (r.kind === "template") return applyTemplate(r);
       if (!writes.enabled) return void toast.error("Not ready, try again in a moment.");
       try {
         // Blank price: the server auto-prices (and leaves a rate-less model unpriced).
@@ -210,7 +253,7 @@ function useEquipmentAdd({
         toast.error(e instanceof Error ? e.message : "Could not add. Press Enter again to open the form.");
       }
     },
-    [writes, projectId, versionId, invalidate, openDialog, categoryId, onAdded],
+    [writes, projectId, versionId, invalidate, openDialog, categoryId, onAdded, applyTemplate],
   );
 
   const removeAdded = React.useCallback(
@@ -301,6 +344,8 @@ export function EquipmentAdd({
   invalidate,
   onOpenDialog,
   targets,
+  templates,
+  onApplyTemplate,
 }: {
   projectId: string;
   orgId?: string;
@@ -309,6 +354,9 @@ export function EquipmentAdd({
   existingQtyByModel?: ReadonlyMap<string, number>;
   /** The job's categories, for `to <category>`. */
   targets?: AddTarget[];
+  /** Saved group templates and the tab's one apply closure: both present = a `Templates` chip. */
+  templates?: readonly AddTemplate[];
+  onApplyTemplate?: (templateId: string, title: string, categoryId?: string) => Promise<void>;
   /** Phone: show the sticky red `+ Add line` bar (the BulkBar replaces it while anything is ticked). */
   showPhoneBar: boolean;
   invalidate: () => void;
@@ -332,6 +380,8 @@ export function EquipmentAdd({
     onDialogOpened: close,
     categoryId,
     onAdded,
+    templates,
+    onApplyTemplate,
   });
   const disabled = !!disabledReason;
   useAddHotkey(() => setOpen(true), !disabled);
@@ -340,11 +390,12 @@ export function EquipmentAdd({
     <>
     <TargetPicker targets={targets ?? []} value={categoryId ?? ""} onChange={setTargetId} />
     <AddBarCommand
-      kinds={ADD_KINDS}
+      kinds={templates && onApplyTemplate && templates.length > 0 ? [...ADD_KINDS, TEMPLATE_KIND] : ADD_KINDS}
       allLabel="All"
       search={search}
       onAdd={add}
-      onOpenEditor={(r) => openDialog(dialogKindFor(r), r.kind === "gear" ? r.id : undefined)}
+      // A template has no editor: a second Enter on it does nothing rather than opening a form for a kind that is not one.
+      onOpenEditor={(r) => (r.kind === "template" ? undefined : openDialog(dialogKindFor(r), r.kind === "gear" ? r.id : undefined))}
       placeholder="Model, kit, asset tag, supplier item…"
       disabled={disabled}
       autoFocus

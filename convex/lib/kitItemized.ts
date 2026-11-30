@@ -2,6 +2,7 @@ import type { MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { kitChildrenOf } from "./kits";
 import { itemizedKitTotal } from "./kitMemberPricing";
+import { isLiveVersionRow } from "./projectLocks";
 
 /**
  * ITEMIZED kit money: ONE rule, ONE home (BK-E3).
@@ -34,6 +35,13 @@ export async function syncItemizedKitTotal(
   members?: readonly { lineTotal?: number | null }[],
 ): Promise<boolean> {
   if (!parent.kitId || parent.isKitChild || parent.pricingMode !== "ITEMIZED") return false;
+  // THE PRICING LOCK holds here, in the one place the carried total is written: on a locked LIVE version a
+  // member's quantity edit is structural (patchNative never gates it) but it must not move the kit's billed
+  // total, so the total stays frozen until the lock is cleared (the same rule `assertPricingUnlocked` states).
+  // A non-live version is exempt, exactly as everywhere else.
+  const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", parent.projectId)).first();
+  if (!project || project.organizationId !== parent.organizationId) return false;
+  if (project.pricingLocked === true && isLiveVersionRow(project, parent.versionId)) return false;
   const rows = members ?? (await kitChildrenOf(ctx, parent.organizationId, parent.id));
   const total = itemizedKitTotal(rows);
   // An ITEMIZED parent carries no price of its own: its members are the price.

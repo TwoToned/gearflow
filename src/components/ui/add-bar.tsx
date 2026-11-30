@@ -22,6 +22,8 @@ import { cn } from "@/lib/utils";
 interface AddBarKind {
   key: string;
   label: string;
+  /** A chip that LISTS its results as soon as it is chosen, with an empty query (e.g. Templates: a short saved set). */
+  browse?: boolean;
 }
 
 export interface AddBarResult {
@@ -70,12 +72,12 @@ export function moveIndex(index: number, by: 1 | -1, length: number): number {
   return (index + by + length) % length;
 }
 
-function useAddBarSearch(search: AddBarProps["search"], query: string, kind: string | null) {
+function useAddBarSearch(search: AddBarProps["search"], query: string, kind: string | null, browse: boolean) {
   const [results, setResults] = React.useState<AddBarResult[]>([]);
   const [loading, setLoading] = React.useState(false);
   React.useEffect(() => {
     const q = query.trim();
-    if (!q) {
+    if (!q && !browse) {
       setResults([]);
       setLoading(false);
       return;
@@ -92,7 +94,7 @@ function useAddBarSearch(search: AddBarProps["search"], query: string, kind: str
       live = false;
       clearTimeout(t);
     };
-  }, [search, query, kind]);
+  }, [search, query, kind, browse]);
   return { results, loading };
 }
 
@@ -118,7 +120,8 @@ export function AddBarCommand({
   const [kind, setKind] = React.useState<string | null>(null);
   const [index, setIndex] = React.useState(0);
   const [lastAdded, setLastAdded] = React.useState<string | null>(null);
-  const { results, loading } = useAddBarSearch(search, query, kind);
+  const browse = !!kinds.find((k) => k.key === kind)?.browse;
+  const { results, loading } = useAddBarSearch(search, query, kind, browse);
 
   const changeQuery = (q: string) => {
     setQuery(q);
@@ -151,7 +154,7 @@ export function AddBarCommand({
     }
   };
 
-  const showList = query.trim().length > 0;
+  const showList = query.trim().length > 0 || browse;
   return (
     <div className="relative">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-2" role="group" aria-label="Kind">

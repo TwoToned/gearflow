@@ -128,6 +128,25 @@ describe("ITEMIZED kit money", () => {
     expect((await project(t))?.equipmentRevenue).toBe(MEMBERS_TOTAL + 40);
   });
 
+  test("on a pricing-locked job a member quantity edit and a resync never move the kit's total or the job total", async () => {
+    const t = makeT();
+    await seed(t);
+    await addKit(t, "ITEMIZED");
+    await t.run(async (ctx) => {
+      const p = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", "p1")).first();
+      await ctx.db.patch(p!._id, { pricingLocked: true });
+      await ctx.db.insert("assets", { id: "a3", organizationId: ORG, modelId: "par", assetTag: "A-3", status: "AVAILABLE", condition: "GOOD", isActive: true, createdAt: NOW, updatedAt: NOW });
+      await ctx.db.insert("kitSerializedItems", { id: "ks3", organizationId: ORG, kitId: "k1", assetId: "a3", addedById: USER });
+    });
+    const cable = (await members(t)).find((m) => m.modelId === "cable");
+    await t.withIdentity(asUser).mutation(api.lineItemWrites.patchNative, {
+      id: cable!.id, orgId: ORG, set: { quantity: 9, updatedAt: NOW }, clear: [], entityName: "Cable", allowOverbook: false, actor: ACTOR, auditId: "log6", now: NOW,
+    });
+    await t.withIdentity(asUser).mutation(api.lineItemWrites.resyncProjectKitsNative, { projectId: "p1", organizationId: ORG, lineItemId: "kl1", actor: ACTOR, auditId: "log7", now: NOW });
+    expect((await line(t, "kl1"))?.lineTotal).toBe(MEMBERS_TOTAL);
+    expect((await project(t))?.equipmentRevenue).toBe(MEMBERS_TOTAL);
+  });
+
   test("a kit added while pricing is locked defaults to $0 like every other new line", async () => {
     const t = makeT();
     await seed(t, { locked: true });

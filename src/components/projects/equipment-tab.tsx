@@ -680,6 +680,17 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   const templateOptions = templates.map(
     (t) => ({ id: t.id, name: t.name, description: t.description, itemCount: t.items.length })
   );
+  // The add popover's Templates chip: the same saved templates, offered as results with their members as words.
+  const addTemplates = useMemo(
+    () =>
+      templates.map((t) => ({
+        id: t.id,
+        name: t.name,
+        itemCount: t.items.length,
+        members: t.items.map((it) => `${it.model?.name ?? it.kit?.name ?? "Item"} ×${it.quantity}`).join(", "),
+      })),
+    [templates],
+  );
 
   // (groupWrites / categorySlotWrites / categoryWrites / lineItemWrites /
   // subHireWrites / invalidate are declared earlier in this component, above
@@ -1647,6 +1658,22 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
             invalidate={invalidate}
             onOpenDialog={openAddDialog}
             targets={typedCategories.map((c) => ({ id: c.id, label: c.name }))}
+            templates={addTemplates}
+            onApplyTemplate={
+              canDragEquipment
+                ? async (templateId, title, categoryId) => {
+                    const tpl = templates.find((t) => t.id === templateId);
+                    await templateWrites.applyTemplate({
+                      templateId,
+                      projectId,
+                      categoryId: categoryId ?? "",
+                      title,
+                      items: (tpl?.items ?? []).map((it) => ({ modelId: it.modelId, kitId: it.kitId, quantity: it.quantity })),
+                      versionId,
+                    });
+                  }
+                : undefined
+            }
           />
         }
       />

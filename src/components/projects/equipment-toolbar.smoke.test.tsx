@@ -134,6 +134,33 @@ describe("EquipmentToolbar", () => {
     expect(await screen.findByRole("button", { name: "Remove Moving head" })).toBeTruthy();
   });
 
+  it("the Templates chip lists the saved templates with no query, and picking one applies it to the chosen category", async () => {
+    const onApplyTemplate = vi.fn().mockResolvedValue(undefined);
+    const invalidate = vi.fn();
+    render(
+      <EquipmentAdd
+        projectId="p1" orgId="o1" showPhoneBar invalidate={invalidate} onOpenDialog={onOpenDialog}
+        targets={[{ id: "c1", label: "Lighting" }]}
+        templates={[{ id: "t1", name: "Drum mic pack", itemCount: 2, members: "SM57 ×3, Beta 52A ×1" }]}
+        onApplyTemplate={onApplyTemplate}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Add/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Templates" }));
+    const opt = await screen.findByRole("option", { name: /Drum mic pack/ });
+    expect(opt.textContent).toContain("group of 2 · SM57 ×3, Beta 52A ×1");
+    await userEvent.click(opt);
+    await waitFor(() => expect(onApplyTemplate).toHaveBeenCalledWith("t1", "Drum mic pack", undefined));
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it("no Templates chip without saved templates", async () => {
+    toolbar();
+    await userEvent.click(screen.getByRole("button", { name: /^Add/ }));
+    await screen.findByRole("combobox");
+    expect(screen.queryByRole("button", { name: "Templates" })).toBeNull();
+  });
+
   it("pushJustAdded keeps the last four, newest first, without duplicates", () => {
     let list: JustAdded[] = [];
     for (const n of ["a", "b", "c", "d", "e", "c"]) list = pushJustAdded(list, { lineId: n, title: n });

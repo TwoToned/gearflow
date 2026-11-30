@@ -6,9 +6,9 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StatusWord } from "@/components/ui/status-word";
 import { displayDate, isWeekend } from "@/lib/crew-planner";
-import { formatWeekday } from "@/lib/formatters";
+import { formatDateDayMonth, formatWeekday } from "@/lib/formatters";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
-import { barFor, clashWord, dayFacts, jobHold, jobsWord, type Bar as BarShape, type ClashWord, type ScheduleJob, type ScheduleRange } from "@/lib/schedule";
+import { barFor, clashWord, dayFacts, jobFrom, jobHold, jobsWord, jobTo, type Bar as BarShape, type ClashWord, type ScheduleJob, type ScheduleRange } from "@/lib/schedule";
 import { intentStyles, getStatusIntent } from "@/lib/status-colors";
 import { projectStatusLabels } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
@@ -92,7 +92,7 @@ function barClass(bar: BarShape, pencilled: boolean): string {
   );
 }
 
-/** The bar's words: the number always; name and clash word at Week zoom, a dot before the number at Month. */
+/** The bar's words: the number at Month (a dot before it for a clash); the date range and clash word at Week. */
 function BarText({ job, word, month }: { job: ScheduleJob; word: ClashWord | null; month: boolean }) {
   if (month) {
     return (
@@ -102,11 +102,14 @@ function BarText({ job, word, month }: { job: ScheduleJob; word: ClashWord | nul
       </>
     );
   }
+  // The name is already in the label column, so a Week bar prints the job's date range (`12 – 14 Nov`) instead.
+  const from = jobFrom(job);
+  const to = jobTo(job);
+  const range = from === to ? formatDateDayMonth(displayDate(from)) : `${formatDateDayMonth(displayDate(from))} – ${formatDateDayMonth(displayDate(to))}`;
   return (
     <>
-      <span className="font-mono">{job.projectNumber}</span>
-      <span className="truncate">{job.name}</span>
-      {word && <span className={cn("shrink-0 font-medium", intentStyles[word.intent].text)}>{word.label}</span>}
+      <span className="truncate font-mono">{range}</span>
+      {word &&<span className={cn("shrink-0 font-medium", intentStyles[word.intent].text)}>{word.label}</span>}
     </>
   );
 }

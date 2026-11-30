@@ -18,7 +18,7 @@ import { useActiveOrganization, useSession } from "@/lib/auth-client";
 import { keyOfMs, localDayKey } from "@/lib/crew-planner";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
 import { jobsWord, phoneDayOf, scheduleCsv, type ScheduleJob } from "@/lib/schedule";
-import { cellAt, gearCsv } from "@/lib/schedule-gear";
+import { cellAt, gearCsv, shortModelsOnDay } from "@/lib/schedule-gear";
 import { parseCell } from "@/lib/schedule-url";
 import { projectStatusLabels } from "@/lib/status-labels";
 import { useCanDo } from "@/lib/use-permissions";
@@ -164,7 +164,15 @@ function GearSheet({ url, read }: { url: ScheduleUrl; read: Read }) {
   const canModel = useCanDo("model", "read");
   const cell = parseCell(url.view.cell);
   const opened = cell && read.gear.data ? cellAt(read.gear.data, cell.modelId, cell.day) : null;
-  return <ModelDaySheet opened={opened} onOpenJob={url.openJob} onClose={() => url.openCell(null)} canSubHire={canSubHire} canModel={canModel} />;
+  const category = opened?.row.categoryId ? read.categoryName(opened.row.categoryId) : null;
+  return <ModelDaySheet opened={opened} categoryName={category} onOpenJob={url.openJob} onClose={() => url.openCell(null)} canSubHire={canSubHire} canModel={canModel} />;
+}
+
+/** A clash row's day, kept inside the range the grid was read for (a clash can start before the week does). */
+function clashCellKey(url: ScheduleUrl, modelId: string, startMs: number): string {
+  const days = url.range.days;
+  const day = keyOfMs(startMs);
+  return `${modelId}:${day < days[0] ? days[0] : day > days[days.length - 1] ? days[days.length - 1] : day}`;
 }
 
 function Sheets({ url, read, phone, nameOf, bulk }: { url: ScheduleUrl; read: Read; phone: boolean; nameOf: Map<string, string>; bulk: Bulk }) {
@@ -172,8 +180,23 @@ function Sheets({ url, read, phone, nameOf, bulk }: { url: ScheduleUrl; read: Re
   const pm = open?.projectManagerId ?? null;
   return (
     <>
-      <JobSheet job={open} pmName={pm ? nameOf.get(pm) : undefined} onClose={() => url.openJob(null)} verbs={open ? bulk.sheetVerbsFor(open) : undefined} />
-      {!phone && url.mode === "jobs" && <DaySheet day={url.view.day} jobs={read.jobs.shown} onOpenJob={url.openJob} onClose={() => url.openDay(null)} />}
+      <JobSheet
+        job={open}
+        pmName={pm ? nameOf.get(pm) : undefined}
+        onClose={() => url.openJob(null)}
+        verbs={open ? bulk.sheetVerbsFor(open) : undefined}
+        onOpenClash={(modelId, startMs) => url.openCell(clashCellKey(url, modelId, startMs))}
+      />
+      {!phone && url.mode === "jobs" && (
+        <DaySheet
+          day={url.view.day}
+          jobs={read.jobs.shown}
+          shortModels={url.view.day && read.gear.data ? shortModelsOnDay(read.gear.data, url.view.day) : undefined}
+          onOpenJob={url.openJob}
+          onOpenModel={(modelId, day) => url.openCell(`${modelId}:${day}`)}
+          onClose={() => url.openDay(null)}
+        />
+      )}
       <GearSheet url={url} read={read} />
     </>
   );

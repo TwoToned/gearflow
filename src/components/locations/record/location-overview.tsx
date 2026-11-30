@@ -16,7 +16,7 @@ const mapsHref = (l: LocationDetail) =>
   l.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.address)}` : l.latitude != null && l.longitude != null ? `https://www.google.com/maps/search/?api=1&query=${l.latitude},${l.longitude}` : null;
 
 /** The health input from the detail read (the kit state printed is the server's derived key). */
-export function healthOf(l: LocationDetail): LocationHealthRow[] {
+function healthOf(l: LocationDetail): LocationHealthRow[] {
   return locationHealth({
     address: l.address ?? l.parent?.address ?? null,
     isBin: l.parent != null,
@@ -54,7 +54,7 @@ function Checks({ rows, openTab, onLabels }: { rows: LocationHealthRow[]; openTa
 }
 
 /** `Now`, `Last movement`, `Place`: the same three facts the rail prints on every other tab. */
-export function LocationFacts({ location, className }: { location: LocationDetail; className?: string }) {
+function LocationFacts({ location, className }: { location: LocationDetail; className?: string }) {
   const { formatDate } = useFormatters();
   const stored = location._count.assets + location._count.bulkAssets + location._count.kits;
   const out = [...location.assets, ...location.bulkAssets, ...location.kits].filter((r) => r.status === "CHECKED_OUT").length;

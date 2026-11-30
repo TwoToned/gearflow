@@ -8,7 +8,7 @@ import type { TabStripItem } from "@/components/ui/tab-strip";
 import type { ColorIntent } from "@/lib/status-colors";
 import { plural } from "@/lib/list-write-toast";
 
-export const LOCATION_TAB_KEYS = ["overview", "contents", "bins", "jobs", "history", "files"] as const;
+const LOCATION_TAB_KEYS = ["overview", "contents", "bins", "jobs", "history", "files"] as const;
 export type LocationTabKey = (typeof LOCATION_TAB_KEYS)[number];
 
 const LABELS: Record<LocationTabKey, string> = {
@@ -21,7 +21,7 @@ const LABELS: Record<LocationTabKey, string> = {
 };
 
 /** A bin (a location inside another) has no Bins or Jobs tab. */
-export function locationTabKeys(isBin: boolean): LocationTabKey[] {
+function locationTabKeys(isBin: boolean): LocationTabKey[] {
   return isBin ? ["overview", "contents", "history", "files"] : [...LOCATION_TAB_KEYS];
 }
 
@@ -124,7 +124,7 @@ export function locationHeadline(rows: LocationHealthRow[]): { head: string; lea
 
 // ─── Contents ────────────────────────────────────────────────────────────
 
-export type ContentsKind = "asset" | "bulk" | "kit";
+type ContentsKind = "asset" | "bulk" | "kit";
 
 export interface ContentsItem {
   id: string;
@@ -147,7 +147,7 @@ export function inContentsSegment(i: ContentsItem, seg: ContentsSegmentKey): boo
   return seg === "all" || i.kind === seg;
 }
 
-export function matchesContentsSearch(i: ContentsItem, q: string): boolean {
+function matchesContentsSearch(i: ContentsItem, q: string): boolean {
   const s = q.trim().toLowerCase();
   return s === "" || `${i.assetTag} ${i.name}`.toLowerCase().includes(s);
 }

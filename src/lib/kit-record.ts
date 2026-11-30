@@ -9,7 +9,7 @@ import type { ColorIntent } from "@/lib/status-colors";
 import { plural } from "@/lib/list-write-toast";
 import { kitStatusLabels } from "@/lib/status-labels";
 
-export const KIT_TAB_KEYS = ["overview", "contents", "checks", "history", "files"] as const;
+const KIT_TAB_KEYS = ["overview", "contents", "checks", "history", "files"] as const;
 export type KitTabKey = (typeof KIT_TAB_KEYS)[number];
 
 const LABELS: Record<KitTabKey, string> = { overview: "Overview", contents: "Contents", checks: "Checks", history: "History", files: "Files" };

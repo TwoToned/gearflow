@@ -14,7 +14,7 @@ import { conditionLabels, formatLabel } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
 
 /** The health rows from the kit read; the state is the server's derived state. */
-export function healthOf(kit: NativeKitDetail): KitHealthRow[] {
+function healthOf(kit: NativeKitDetail): KitHealthRow[] {
   return kitHealth({ state: kit.state, condition: kit.condition });
 }
 
@@ -45,7 +45,7 @@ function Checks({ rows, openTab, onMarkComplete }: { rows: KitHealthRow[]; openT
 }
 
 /** `Now`, `Condition`, `Value`: the same facts the rail prints on every other tab. Cost is absent for a `noFinancials` caller. */
-export function KitFacts({ kit, className }: { kit: NativeKitDetail; className?: string }) {
+function KitFacts({ kit, className }: { kit: NativeKitDetail; className?: string }) {
   const { formatCurrency, formatDate } = useFormatters();
   const b = kit.state?.booking;
   return (

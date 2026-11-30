@@ -36475,6 +36475,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "fields",
+        "optional": true,
+        "type": "object"
+      },
+      {
         "name": "id",
         "optional": false,
         "type": "string"
@@ -36496,10 +36501,10 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "c02308addaef7f58",
+    "argsSha": "895e97d91c0bfc7f",
     "returnsSha": "84923f8b0996be7f",
     "stability": "tracks-app",
-    "summary": "Duplicate a model: a new catalogue entry copying its fields only (no assets, stock or accessories).",
+    "summary": "Duplicate a model: a new catalogue entry copying its fields, accessory plan and check items (no assets, stock, photos or documents). Reversible with undoDuplicateNative while the copy is untouched.",
     "danger": "low",
     "mcpTier": null,
     "agentAccess": null,
@@ -54122,6 +54127,53 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "The jobs whose rental window overlaps a date range, each with a clash / would-clash flag derived from the overbooking engine.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "scheduleBoard.modelFree",
+    "module": "scheduleBoard",
+    "fn": "modelFree",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "project",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "days",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "modelId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "startMs",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "3cf009288ace998f",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "One model's free unit count per day over the next days, plus which jobs hold it today (the same claim math as the Gear grid).",
     "danger": "low",
     "mcpTier": 3,
     "agentAccess": null,
@@ -73040,10 +73092,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1408,
-  agentReachable: 761,
-  queries: 495,
+  total: 1409,
+  agentReachable: 762,
+  queries: 496,
   mutations: 913,
-  agentReachableQueries: 357,
+  agentReachableQueries: 358,
   agentReachableMutations: 404,
 } as const;

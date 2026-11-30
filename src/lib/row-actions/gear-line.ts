@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   Handshake,
+  Layers,
   ListChecks,
   MessageCircle,
   PackageOpen,
@@ -37,6 +38,8 @@ export interface GearLineActionRow {
   assetId?: string | null;
   kitId?: string | null;
   isKitChild?: boolean | null;
+  /** On a kit line: `ITEMIZED` (members priced) or anything else = one kit price. */
+  pricingMode?: string | null;
   isCustomItem?: boolean | null;
   isContainerLineItem?: boolean | null;
   subHireId?: string | null;
@@ -80,6 +83,8 @@ export interface GearLineActionCtx {
   onToggleRoiExclusion?: () => void;
   /** `Duplicate` (`duplicateLineNative`, exact Undo): absent when the member cannot edit lines. */
   onDuplicate?: () => void;
+  /** A kit line's pricing mode switch (`kitPricingWrites`, exact Undo); absent when the member cannot edit lines. */
+  onSetKitPricing?: (to: "ITEMIZED" | "KIT_PRICE") => void;
   /** `Sync members from the kit` for THIS kit line (`resyncProjectKitsNative` with a `lineItemId`). */
   onSyncKit?: () => void;
   /** `Rename`: a custom line or a group member (the caller decides which rows it fits). */
@@ -138,6 +143,20 @@ function unsellItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
   );
 }
 
+/** A kit line only: the one switch between members priced and one kit price (the label names the OTHER mode). */
+function kitPricingItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
+  if (!ctx.onSetKitPricing || !row.kitId || row.isKitChild) return false;
+  const itemized = row.pricingMode === "ITEMIZED";
+  const to = itemized ? "KIT_PRICE" : "ITEMIZED";
+  return {
+    key: "kit-pricing",
+    label: itemized ? "Price as one kit price" : "Price by members",
+    group: "organise",
+    icon: Layers,
+    onSelect: () => ctx.onSetKitPricing?.(to),
+  };
+}
+
 function organiseItems(row: GearLineActionRow, ctx: GearLineActionCtx): Entry[] {
   return [
     ctx.onDuplicate && canDuplicateLine(row) && { key: "duplicate", label: "Duplicate", group: "organise", icon: Copy, onSelect: ctx.onDuplicate },
@@ -145,6 +164,7 @@ function organiseItems(row: GearLineActionRow, ctx: GearLineActionCtx): Entry[] 
     ctx.onSyncKit && !!row.kitId && !row.isKitChild && {
       key: "sync-kit", label: "Sync members from the kit", group: "organise", icon: RefreshCw, onSelect: ctx.onSyncKit,
     },
+    kitPricingItem(row, ctx),
     ctx.onSubHireShortfall && {
       key: "sub-hire-shortfall",
       label: ctx.shortBy ? `Sub-hire the shortfall · ${ctx.shortBy}` : "Sub-hire the shortfall",

@@ -83,6 +83,8 @@ export interface EquipmentHandlers {
   /** `Duplicate` and a kit line's `Sync members from the kit` (BK-E writes); absent without `manage_line_items`. */
   duplicateLine?: (item: LineItemData) => void;
   syncKit?: (item: LineItemData) => void;
+  /** A kit line's `Price by members` / `Price as one kit price` (the dedicated write, exact Undo). */
+  setKitPricing?: (item: LineItemData, to: "ITEMIZED" | "KIT_PRICE") => void;
   /** `Comment` (opens the line's thread) and `Rename` (a custom line or a group member); absent = no menu entry. */
   commentOn?: (item: LineItemData) => void;
   renameLine?: (item: LineItemData) => void;
@@ -375,10 +377,11 @@ interface LineWhere {
 }
 
 /** `Duplicate` and `Sync members from the kit`: each absent unless the caller can edit lines. */
-function copyVerbs(h: EquipmentHandlers, item: LineItemData): Pick<GearLineActionCtx, "onDuplicate" | "onSyncKit"> {
+function copyVerbs(h: EquipmentHandlers, item: LineItemData): Pick<GearLineActionCtx, "onDuplicate" | "onSyncKit" | "onSetKitPricing"> {
   return {
     onDuplicate: h.duplicateLine ? () => h.duplicateLine?.(item) : undefined,
     onSyncKit: h.syncKit ? () => h.syncKit?.(item) : undefined,
+    onSetKitPricing: h.setKitPricing ? (to) => h.setKitPricing?.(item, to) : undefined,
   };
 }
 

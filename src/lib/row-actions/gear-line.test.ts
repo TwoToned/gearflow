@@ -39,6 +39,19 @@ describe("buildGearLineActions", () => {
     expect(keys({ ...kit, isKitChild: true }, dup)).not.toContain("sync-kit");
   });
 
+  it("offers the kit pricing switch only on a kit line, naming the other mode", () => {
+    const wired = { ...all, onSetKitPricing: vi.fn() };
+    expect(keys(row, wired)).not.toContain("kit-pricing");
+    const kit = { ...row, kitId: "k1" };
+    expect(keys(kit, all)).not.toContain("kit-pricing");
+    const label = (r: GearLineActionRow) => buildGearLineActions(r, wired).items.find((i) => i.key === "kit-pricing")?.label;
+    expect(label(kit)).toBe("Price by members");
+    expect(label({ ...kit, pricingMode: "ITEMIZED" })).toBe("Price as one kit price");
+    expect(keys({ ...kit, isKitChild: true }, wired)).not.toContain("kit-pricing");
+    buildGearLineActions(kit, wired).items.find((i) => i.key === "kit-pricing")!.onSelect();
+    expect(wired.onSetKitPricing).toHaveBeenCalledWith("ITEMIZED");
+  });
+
   it("offers Rename and Comment only when the caller wires them; Rename sits with the edits, Comment with the reporting verbs", () => {
     expect(keys(row, all)).not.toContain("rename");
     expect(keys(row, all)).not.toContain("comment");

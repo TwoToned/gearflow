@@ -1198,6 +1198,23 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
   serial-asset lines are refused (`duplicateRefusal`, mirrored by `canDuplicateLine`, parity-tested). **Sync members** for one kit
   line is `resyncProjectKitsNative` with an optional `lineItemId` (no Undo). `Mark on hire` is `SUB_HIRE_TRANSITIONS[CONFIRMED].also`
   (the server already allowed it). Client wiring: `use-equipment-bulk-writes.ts`.
+- **BK-E run 2.** *Create PO* (`subHirePurchaseOrderWrites.createPurchaseOrderNative`): ONE write makes a DRAFT PURCHASE order for the
+  sub-hire's supplier and links it; the number is DERIVED from the order's (`SH-0012` -> `PO-0012`, `-2`, `-3` when taken), it
+  carries no money or lines, and Flow never emails it. Its Undo (`undoCreatePurchaseOrderNative`, ids only, needs
+  `subHire:update` + `supplier:create` + `supplier:delete`) unlinks and deletes the PO only while it is unedited and nothing else
+  references it (`referenceBlocker`). The order files are the PO's own `supplierOrderFiles` (`OrderFilesPanel` in the order sheet's
+  Paperwork); there is no second file table. `equipmentTab.bundle` carries `orderPaperwork` (PO number, PO id, file count; empty
+  without `supplier` read) and `optionalAccessories` (each model's OPTIONAL catalogue keys; empty without `model` read), both derived
+  on read; the row prints `Edit accessories · n optional not added` from `optionalNotAddedCount`. The add popover's `n of m free`
+  is `equipmentAddAvailability.forModels` over the ONE availability core (`loadModelAvailabilityBundle` + `computeModelAvailability`,
+  demand through `stockBackedQty`), and a typed asset tag resolves through `resolveAssetTag`. **Kit pricing**
+  (`kitPricingWrites.setKitPricingModeNative`, the only path that changes `pricingMode`): KIT_PRICE -> ITEMIZED prices each member from
+  its model rate (guarded on a rate; none = blank, never $0), clears the kit price and carries the members' total on the kit line;
+  ITEMIZED -> KIT_PRICE sets the kit price to the members' `lineTotal` sum and clears member prices. Refused on a pricing-locked job;
+  the Undo (`undoKitPricingModeNative`) reads the forward audit row and refuses after any later edit to a touched field.
+  New row furniture: `LineRowData.link` (an action row: `+ Add to <group>`, the accessories footer) and `titleNode` (custom-line
+  inline name); `Rename` and `Comment` are menu verbs; a group member has a `shown / hidden` eye (the existing `showInGroupOnDocs`).
+  Not built: sale New stock / From fleet switch, kit-member ⋯ + qty, group `Charge as extra`.
 - **The row (UX fidelity, slice B1).** Columns are select · Item · Availability · Qty · Unit · [Cost · Margin under `Show cost
   & margin`] · Total · ⋯ (`equipmentColumns`): no Stage column (the stage is a dot-word in the Item cell) and no Disc. column
   (the discount sits under Unit: `+ Discount` on hover, `−10%` once set). Every state is a WORD (D91), never an icon-only

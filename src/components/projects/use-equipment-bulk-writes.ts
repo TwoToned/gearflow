@@ -115,5 +115,23 @@ export function useEquipmentLineCopyWrites({
     }
   };
 
-  return { duplicateLine, syncKit };
+  /** Itemise a kit by its members, or price it as one kit price; ONE write and ONE exact Undo (refused if anything changed since). */
+  const setKitPricing = async (id: string, to: "ITEMIZED" | "KIT_PRICE") => {
+    try {
+      const res = await lineItemWrites.setKitPricingMode(id, to);
+      invalidate();
+      announceListWrite({
+        title: to === "ITEMIZED" ? "Kit priced by its members" : "Kit priced as one kit price",
+        undoneTitle: "Kit pricing put back",
+        performUndo: async () => {
+          await lineItemWrites.undoKitPricingMode(id, res.auditId);
+          invalidate();
+        },
+      });
+    } catch (e) {
+      showError(e, { fallbackTitle: "Could not change the kit's pricing" });
+    }
+  };
+
+  return { duplicateLine, syncKit, setKitPricing };
 }

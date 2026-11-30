@@ -235,6 +235,8 @@ export function useLineItemWrites() {
   const undoRoiManyM = useMutation(api.lineItemRoiWrites.undoRoiExclusionManyNative);
   const duplicateM = useMutation(api.lineItemDuplicateWrites.duplicateLineNative);
   const undoDuplicateM = useMutation(api.lineItemDuplicateWrites.undoDuplicateLineNative);
+  const kitPricingM = useMutation(api.kitPricingWrites.setKitPricingModeNative);
+  const undoKitPricingM = useMutation(api.kitPricingWrites.undoKitPricingModeNative);
 
   const actor = () => ({
     userId: session?.user.id ?? "",
@@ -589,6 +591,23 @@ export function useLineItemWrites() {
     undoDuplicate: async (id: string, auditId: string): Promise<{ removed: string }> => {
       try {
         return await undoDuplicateM({ orgId: requireOrg(), id, auditId, actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    /** A kit line's pricing mode (ITEMIZED <-> KIT_PRICE), the ONLY path that changes it: one write with recalc. */
+    setKitPricingMode: async (id: string, to: "ITEMIZED" | "KIT_PRICE"): Promise<{ auditId: string; pricingMode: "ITEMIZED" | "KIT_PRICE" }> => {
+      try {
+        return await kitPricingM({ orgId: requireOrg(), id, to, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    /** The exact Undo of `setKitPricingMode`: ids only, read back from the forward audit row. */
+    undoKitPricingMode: async (id: string, forwardAuditId: string): Promise<{ projectId: string }> => {
+      try {
+        return await undoKitPricingM({ orgId: requireOrg(), id, forwardAuditId, auditId: createId(), actor: actor(), now: Date.now() });
       } catch (e) {
         throw mapNativeWriteError(e);
       }

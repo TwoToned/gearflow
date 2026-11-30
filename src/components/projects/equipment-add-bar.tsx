@@ -63,16 +63,49 @@ export function alreadyHereHint(existingQty: number | undefined): string | undef
   return existingQty && existingQty > 0 ? `already ×${existingQty} here → ×${existingQty + 1}` : undefined;
 }
 
-function modelResults(models: ModelHit[], existing: ReadonlyMap<string, number> | undefined, labels: Map<string, string>): AddBarResult[] {
+/** `3 of 10 free` for the job's dates (`equipmentAddAvailability.forModels`, the add write's own availability core). */
+export function freeWords(a: { free: number; total: number; dated: boolean } | undefined): string | undefined {
+  if (!a) return undefined;
+  return a.free === 0 ? `none free of ${a.total}${a.dated ? "" : " (no dates yet)"}` : `${a.free} of ${a.total} free${a.dated ? "" : " (no dates yet)"}`;
+}
+
+type Free = { free: number; total: number; dated: boolean };
+
+function modelResults(models: ModelHit[], existing: ReadonlyMap<string, number> | undefined, labels: Map<string, string>, free?: ReadonlyMap<string, Free>): AddBarResult[] {
   return models
     .filter((m) => m.isActive === true)
     .slice(0, 8)
     .map((m) => {
       labels.set(m.id, m.name);
       const rate = m.dailyRate != null ? `$${m.dailyRate}/day` : undefined;
-      const detail = [rate, alreadyHereHint(existing?.get(m.id))].filter(Boolean).join(" · ");
+      const detail = [freeWords(free?.get(m.id)), rate, alreadyHereHint(existing?.get(m.id))].filter(Boolean).join(" · ");
       return { id: m.id, kind: "gear", title: m.name, subtitle: m.manufacturer, detail: detail || undefined };
     });
+}
+
+/** Free counts for the first 8 hits; a failed read only drops the words (an advisory read never blocks adding). */
+async function freeFor(convex: ReturnType<typeof useConvex>, orgId: string, projectId: string, hits: ModelHit[]): Promise<Map<string, Free>> {
+  const ids = hits.filter((m) => m.isActive === true).slice(0, 8).map((m) => m.id);
+  if (ids.length === 0) return new Map();
+  try {
+    const rows = await convex.query(api.equipmentAddAvailability.forModels, { orgId, projectId, modelIds: ids });
+    return new Map(rows.map((r) => [r.modelId, { free: r.free, total: r.total, dated: r.dated }]));
+  } catch {
+    return new Map();
+  }
+}
+
+/** An asset tag typed in the search resolves to its model and serial (`LX-0412 -> Y8 · serial 7731`); adding it adds the model. */
+async function tagResults(convex: ReturnType<typeof useConvex>, orgId: string, query: string, labels: Map<string, string>): Promise<AddBarResult[]> {
+  if (!/^[A-Za-z0-9][A-Za-z0-9\-_.]{1,40}$/.test(query.trim())) return [];
+  try {
+    const hit = await convex.query(api.equipmentAddAvailability.resolveAssetTag, { orgId, tag: query });
+    if (!hit?.modelId) return [];
+    labels.set(hit.modelId, hit.modelName);
+    return [{ id: hit.modelId, kind: "gear", title: hit.modelName, subtitle: `${hit.assetTag}${hit.serialNumber ? ` · serial ${hit.serialNumber}` : ""}`, detail: "Tag match" }];
+  } catch {
+    return [];
+  }
 }
 
 function kitResults(kits: KitHit[], labels: Map<string, string>): AddBarResult[] {
@@ -123,12 +156,15 @@ function useEquipmentAdd({
         return [{ id: `dialog:${kind}`, kind, title: `Add "${query}" as a ${DIALOG_NOUN[kind]}`, detail: "Opens the form" }];
       }
       if (!orgId) return [];
-      const models = kind === "kit" ? [] : modelResults((await convex.query(api.search.models, { orgId, query })) as ModelHit[], existingQtyByModel, labels.current);
+      const hits = kind === "kit" ? [] : ((await convex.query(api.search.models, { orgId, query })) as ModelHit[]);
+      const free = await freeFor(convex, orgId, projectId, hits);
+      const tagged = kind === "kit" || kind === "custom" ? [] : await tagResults(convex, orgId, query, labels.current);
+      const models = [...tagged, ...modelResults(hits, existingQtyByModel, labels.current, free).filter((r) => !tagged.some((t) => t.id === r.id))];
       const kits = kind === "gear" ? [] : kitResults((await convex.query(api.search.kits, { orgId, query })) as KitHit[], labels.current);
       // Free text with no chip chosen also offers the two kinds that are not in the catalogue.
       return [...models, ...kits, ...(kind === null ? freeTextOffers(query) : [])];
     },
-    [convex, orgId, existingQtyByModel],
+    [convex, orgId, projectId, existingQtyByModel],
   );
 
   const openDialog = React.useCallback(

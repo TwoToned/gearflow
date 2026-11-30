@@ -44,7 +44,7 @@ function Footer({ total, shown, noun, onMore, extra }: { total: number; shown: n
   );
 }
 
-const CONTENT_COLUMNS: FactColumn[] = [{ id: "kind", header: "Kind" }];
+const CONTENT_COLUMNS: FactColumn[] = [{ id: "kind", header: "Kind" }, { id: "status", header: "Status" }];
 
 /**
  * Contents: what is stored directly in this place (the read caps each kind at 50). Segments, search,
@@ -96,6 +96,7 @@ const BIN_COLUMNS: FactColumn[] = [
   { id: "stored", header: "Stored", align: "end" },
   { id: "fill", header: "Full", align: "end" },
   { id: "moved", header: "Last move" },
+  { id: "status", header: "Label" },
 ];
 
 /** Bins: each child with its stored count, percent full, last movement (its one writer stamps it) and label state. */
@@ -111,7 +112,7 @@ export function BinsTab({ bins, menu, bulk }: { bins: Bin[]; menu: (b: Bin) => A
       fill: { kind: "text", label: b.fill != null ? `${b.fill}%` : "—" },
       moved: { kind: "text", label: b.lastMovement != null ? formatDate(new Date(b.lastMovement)) : "—" },
     },
-    status: b.labelState === "printed" ? undefined : { label: "no label", intent: "warn" },
+    status: b.labelState === "printed" ? undefined : { label: "no label", intent: "warning" },
     menu: menu(b),
     href: `/locations/${b.id}`,
     onOpen: () => router.push(`/locations/${b.id}`),
@@ -128,7 +129,7 @@ export function BinsTab({ bins, menu, bulk }: { bins: Bin[]; menu: (b: Bin) => A
   );
 }
 
-const JOB_COLUMNS: FactColumn[] = [{ id: "client", header: "Client" }, { id: "created", header: "Created" }];
+const JOB_COLUMNS: FactColumn[] = [{ id: "client", header: "Client" }, { id: "created", header: "Created" }, { id: "status", header: "Status" }];
 
 /** Jobs that use this place as their location (newest first, the read caps it at 20). */
 export function JobsTab({ projects }: { projects: LocationDetail["projects"] }) {

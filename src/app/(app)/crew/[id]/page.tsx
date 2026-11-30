@@ -35,6 +35,7 @@ import { toast } from "sonner";
 
 import { useCrewWrites } from "@/hooks/use-crew-writes";
 import { sendCrewOffer } from "@/server/crew-communication";
+import { canCrewCall } from "../../../../../convex/lib/crewCallTransitions";
 import { useConvex, useConvexAuth } from "convex/react";
 import { useCrewAvailabilityWrites } from "@/hooks/use-crew-availability-writes";
 import { api as crewAvailApi } from "../../../../../convex/_generated/api";
@@ -109,6 +110,7 @@ export default function CrewMemberDetailPage({
   const [addAvailOpen, setAddAvailOpen] = useState(false);
   const [editingBlock, setEditingBlock] = useState<BlockSource | null>(null);
   const [messageOpen, setMessageOpen] = useState(false);
+  const [resendTarget, setResendTarget] = useState<{ id: string; resend: boolean; label: string } | null>(null);
   const [feedOpen, setFeedOpen] = useState(false);
   const [addTimeOpen, setAddTimeOpen] = useState(false);
   const [editingTimeEntry, setEditingTimeEntry] = useState<string | null>(null);
@@ -307,7 +309,16 @@ export default function CrewMemberDetailPage({
   const nextBlock = ((availabilityRecords ?? []) as BlockSource[]).filter((b) => b.type === "UNAVAILABLE" && new Date(b.endDate).getTime() >= todayUtc).sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())[0];
   // The offer itself is re-sent from Calls (it emails the crew, so it keeps its confirm and has no Undo).
   const health: HealthItem[] = [
-    ...unconfirmedCalls.map((a) => ({ key: `call-${a.id}`, tone: "warning" as const, text: `${[a.project?.projectNumber, a.crewRole?.name].filter(Boolean).join(" ")} not confirmed`, action: { label: "Calls", onSelect: () => goTab("calls") } })),
+    // `Resend offer ›` comes from the planner's ONE verb table (canCrewCall); it emails, so it confirms first and has no Undo.
+    ...unconfirmedCalls.map((a) => {
+      const label = [a.project?.projectNumber, a.crewRole?.name].filter(Boolean).join(" ");
+      const ago = a.status === "OFFERED" && a.offeredAt ? ` · offered ${Math.max(0, Math.floor((now.getTime() - new Date(a.offeredAt).getTime()) / 86_400_000))} d ago` : "";
+      const canOffer = canUpdate && !!member.email && canCrewCall(a.status, "offer");
+      return {
+        key: `call-${a.id}`, tone: "warning" as const, text: `${label} not confirmed${ago}`,
+        action: canOffer ? { label: a.status === "OFFERED" ? "Resend offer" : "Offer", onSelect: () => setResendTarget({ id: a.id, resend: a.status === "OFFERED", label }) } : { label: "Calls", onSelect: () => goTab("calls") },
+      };
+    }),
     ...(docHealth ? [docHealth] : []),
     ...(pendingEntries.length > 0 ? [{ key: "times", tone: "warning" as const, text: `${pendingEntries.length === 1 ? "1 timesheet" : `${pendingEntries.length} timesheets`} awaiting approval${pendingHours > 0 ? ` · ${hoursText(pendingHours)}` : ""}`, action: { label: "Review", onSelect: () => goTab("timesheets") } }] : []),
     ...(activeUnavailable ? [{ key: "away", tone: "neutral" as const, text: "Unavailable right now", action: { label: "Availability", onSelect: () => goTab("availability") } }] : []),
@@ -527,6 +538,16 @@ export default function CrewMemberDetailPage({
         onOpenChange={(o) => { if (!o) { setAddAvailOpen(false); setEditingBlock(null); } }}
         onSaved={refetchAvailability}
       />
+      <Dialog open={resendTarget !== null} onOpenChange={(o) => !o && setResendTarget(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader><DialogTitle>{resendTarget?.resend ? "Resend the offer?" : "Send the offer?"}</DialogTitle></DialogHeader>
+          <p className="text-table-cell text-ink-2">{member.firstName} gets an email for {resendTarget?.label} with Accept and Decline now. It can&apos;t be unsent, so there is no Undo.</p>
+          <DialogFooter>
+            <Button variant="line" onClick={() => setResendTarget(null)}>Cancel</Button>
+            <Button loading={resendMutation.isPending} onClick={() => { if (resendTarget) resendMutation.mutate(resendTarget.id); setResendTarget(null); }}>{resendTarget?.resend ? "Resend offer" : "Send offer"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <MessageCrewDialog open={messageOpen} onOpenChange={setMessageOpen} recipients={[{ id, firstName: member.firstName, email: member.email ?? null }]} />
 
       {/* Add/Edit Time Entry Dialog */}

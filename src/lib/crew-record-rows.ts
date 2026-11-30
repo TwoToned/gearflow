@@ -46,6 +46,8 @@ export interface CallSource {
   startTime?: string | null;
   endTime?: string | null;
   estimatedHours?: number | null;
+  /** When the offer went out (ISO); absent until it has. */
+  offeredAt?: string | null;
   project: { id: string; name: string; projectNumber: string; status?: string } | null;
   crewRole: { name: string } | null;
 }

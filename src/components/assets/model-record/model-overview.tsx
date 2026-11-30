@@ -101,7 +101,7 @@ function FreeStrip({ free, owned }: { free: ModelFree | undefined; owned: number
   return (
     <div>
       <p className="mt-2 mb-0.5 text-overline font-semibold uppercase text-faint">Free units · next {days.length} days</p>
-      <div className="grid grid-cols-7 gap-0.5 sm:grid-cols-[repeat(14,minmax(0,1fr))]" role="list" aria-label="Free units per day">
+      <div className="grid grid-cols-[repeat(14,minmax(0,1fr))] gap-0.5" role="list" aria-label="Free units per day">
         {days.map(({ cell, day }) => (
           <div
             key={day}

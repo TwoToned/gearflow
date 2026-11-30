@@ -1049,8 +1049,16 @@ runs `duplicateCore` (`projectWrites.ts`), the same deep copy `duplicateNative` 
 a second copy of how a plan is copied. Its Undo reads its own audit row and refuses if any copied
 row changed.
 
-**The context sidebar (Schedule/Location/Team/Activity) renders on every tab
-EXCEPT Overview** (#1063). Overview composes the schedule, location and team
+**The job context (Readiness/Schedule/Location/Team/Activity) renders on every tab
+EXCEPT Overview** (#1063) as `JobContextRail` (`components/projects/job-context-rail.tsx`):
+at `lg`+ a sticky icon rail plus a 300px drawer that is CLOSED by default (the tab keeps
+the full width), the open panel remembered per tab in component state, never storage; below
+`lg` it is the old stacked sidebar. Its Readiness panel reads the SAME `useProjectReadiness`
++ `readinessVerdict` as Overview (red dot only for a blocking/warning check; `unknown` is
+neither a failure nor clear) and routes fixes through `useReadinessFix`; never a second
+derivation. The phone job header is compact (`DetailHeader`'s opt-in `phone` prop: back,
+title, one meta line, ⋯): Edit, Set status and Documents live in that ⋯
+(`jobPhoneMenuSpec`). Overview composes the schedule, location and team
 facts into its own When · Where · Who columns (`overview/context-cards.tsx`) —
 rendering both would show those facts twice on one tab. Those facts are shaped
 once in `src/lib/project-context.ts` and shared by both renderings; if you add a

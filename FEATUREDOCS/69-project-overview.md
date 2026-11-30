@@ -31,10 +31,33 @@ Job header (DetailHeader: status word · lock glyph · progress line)   ← page
      │         ├── Quote │ Invoicing  two lines + text links (stacked on phone)
      │         ├── When │ Where │ Who  (stacked on phone)
      │         └── Recent             four lines · All activity › · Discussion ›
-     └── Sidebar (Schedule · Location · Team · Activity)   ← every tab EXCEPT Overview
+     └── Rail + drawer (Readiness · Schedule · Location · Team · Activity)   ← every tab EXCEPT Overview
 ```
 
-**The sidebar rides along on every tab except Overview** (#1063). On Overview
+**The context rail + drawer (UX fidelity L1, prototype `renderRail()`).** On every tab
+except Overview, at `lg` and up, `JobContextRail` is a sticky 40px icon rail
+(Readiness · Schedule · Location · Team · Activity; 36px buttons with `aria-label`,
+`aria-pressed`) and a 300px drawer beside it. The drawer is CLOSED by default so
+the Equipment table keeps the full width (the old always-open 340px sidebar pushed
+Disc./Total/⋯ out of view at 1440); clicking an icon opens its panel, clicking the
+active icon closes it. The open panel is remembered per tab in component state, not
+storage. The drawer bodies are the existing `ScheduleSection` / `LocationSection` /
+`TeamSection` / `ActivitySection`. **Readiness** reads the Overview's own inputs
+(`useProjectReadiness`, `readinessVerdict`): its icon carries a red dot only when a
+check is `blocking` or `warning`; an `unknown` check shows no dot, is listed with the
+things to sort and never counts as clear; rows route through `useReadinessFix` to the
+tab that owns the fix. A template offers only Location and Team. Below `lg`
+(tablet and phone) the same sections stack below the tab as before. The
+"put gear on the job" coaching tip now sits above the tab panel (it lived in the sidebar).
+`src/lib/job-rail.ts` holds the panel list and the dot rule.
+
+**Phone header (L3).** `DetailHeader`'s opt-in `phone` prop renders back chevron · title ·
+one meta line (`#no · Status · dates · vN live`) · ⋯, with the progress line and the full-width
+primary under it; Documents, Edit and Set status fold into the ⋯ (`jobPhoneMenuSpec`,
+gating unchanged from `src/lib/job-header.ts`). The tab strip becomes pills below `md`
+(`TabStrip phonePills`). Desktop is unchanged.
+
+**The context lives in the rail, not a sidebar, on every tab except Overview** (#1063). On Overview
 that same content IS the page (When · Where · Who and Recent); rendering both
 would show the same facts twice. The facts are shaped once in
 `src/lib/project-context.ts` (`projectScheduleRows`, `directionsHref`) and shared
@@ -214,7 +237,9 @@ src/lib/job-readiness-verdict.ts    — verdict, lead, rows, clear line, state s
 src/lib/project-invoicing-state.ts  — invoicing position + next step
 src/hooks/use-project-readiness.ts  — fans three sources into one check list; the one-shot conflicts read
 src/lib/project-context.ts          — schedule rows + directions, shared by BOTH renderings
-src/components/projects/project-context-rail.tsx — the sidebar (every tab but Overview)
+src/components/projects/job-context-rail.tsx — icon rail + drawer (every tab but Overview; stacked below lg)
+src/components/projects/project-context-rail.tsx — the Schedule / Location / Team / Activity sections + the stacked form
+src/lib/job-rail.ts                 — rail panels + the Readiness dot rule
 src/components/projects/overview/{overview-tab,readiness-section,quote-card,invoicing-card,context-cards,overview-parts}.tsx
 ```
 

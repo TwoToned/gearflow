@@ -22,11 +22,10 @@ import { CellFigure } from "./equipment-row-extras";
  * is summed here.
  */
 
-export const ORDERS_SECTION_ID = "orders";
+const ORDERS_SECTION_ID = "orders";
 
 /** The row id of an order (what a selection holds). */
 export const orderRowId = (subHireId: string) => `order-${subHireId}`;
-export const isOrderRowId = (id: string) => id.startsWith("order-");
 
 /** The slice of a project sub-hire order the row reads (the bundle's shape is looser). */
 export interface OrderSource {

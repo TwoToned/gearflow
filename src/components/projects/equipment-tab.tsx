@@ -18,6 +18,7 @@ import {
 import { useEquipmentDnd } from "@/hooks/use-equipment-dnd";
 import { useCanDo } from "@/lib/use-permissions";
 import { usePathname, useRouter } from "next/navigation";
+import { SubHireOrderSheet, type OrderSheetSource } from "./sub-hire-order-sheet";
 import { EquipmentAdd } from "./equipment-add-bar";
 import { buildServicesSection, type ServiceSource } from "./equipment-services-section";
 import { EquipmentFooter } from "./equipment-footer";
@@ -1286,6 +1287,9 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     setManagingSubHireId(subHireId);
     setShowSubHireOrderDialog(true);
   };
+  // `Open the order` is the order sheet; its Edit / Add an item reach the existing order dialog.
+  const [orderSheetId, setOrderSheetId] = useState<string | null>(null);
+  const openOrderSheet = (subHireId: string) => setOrderSheetId(subHireId);
   const duplicateOrder = (id: string) =>
     void subHireWrites.duplicate(id).then(
       (r) => {
@@ -1389,7 +1393,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
         .catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Failed to update marker"));
     },
     reportIssue: setReportIssueItem,
-    editInOrder: openOrder,
+    editInOrder: openOrderSheet,
     setCategoryCollapsed: (id, collapsed) =>
       setCollapsedCategories((prev) => {
         const next = new Set(prev);
@@ -1480,7 +1484,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   const ordersSection = buildOrdersSection(projectSubHires as OrderSource[], {
     now: new Date(),
     showCost: showCostColumn,
-    onOpen: openOrder,
+    onOpen: openOrderSheet,
     onSetStatus: (id, next) => setSubHireStatusMut.mutate({ id, next }),
     onNew: canCreateSubHire ? () => openOrder(null) : undefined,
     onDuplicate: canCreateSubHire ? duplicateOrder : undefined,
@@ -1624,6 +1628,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
             showPhoneBar={selectedLineItemIds.length === 0}
             invalidate={invalidate}
             onOpenDialog={openAddDialog}
+            targets={typedCategories.map((c) => ({ id: c.id, label: c.name }))}
           />
         }
       />
@@ -1867,6 +1872,18 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
         hireEnd={rentalEndDate}
         draftOrders={(projectSubHires as OrderSource[]).filter((o) => o.status === "DRAFT")}
         onClose={() => (shortfall ? setShortfall(null) : setShortfallQueue((q) => q.slice(1)))}
+      />
+
+      <SubHireOrderSheet
+        order={(projectSubHires as unknown as OrderSheetSource[]).find((o) => o.id === orderSheetId) ?? null}
+        showCost={showCostColumn}
+        canUpdate={canUpdateSubHire}
+        onClose={() => setOrderSheetId(null)}
+        onEditItems={(id) => {
+          setOrderSheetId(null);
+          openOrder(id);
+        }}
+        onChanged={invalidate}
       />
 
       {/* Move-item-to-category dialog (kebab → "Move to category").

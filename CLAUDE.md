@@ -1176,7 +1176,7 @@ shown in desktop `cells` (discussion badge, serial indicator) must ALSO live in 
 glyphs, never a Stage column), Availability's `n of m free` comes from the same overbooking sweep as `Short n`
 (`stockMap`), and an accessory row's circle / ⋯ edit the parent's plan only through `updateAccessoryPlanNative`
 (`src/lib/accessory-plan-row.ts`): never a second accessory write. A row verb exists only if an existing write backs it
-(FEATUREDOCS/10 lists what is not built). **Shortfall → sub-hire is ONE mutation**, `subHiresWrites.coverShortfallNative` (nested `ctx.runMutation`
+(FEATUREDOCS/10 lists what is not built). **The Orders and Services sections are pinned after the lines** (`equipment-orders-section.tsx`, `equipment-services-section.ts`); order rows are selectable only for the bar's `Confirm n orders`, and `Open the order` is `SubHireOrderSheet`. **Shortfall → sub-hire is ONE mutation**, `subHiresWrites.coverShortfallNative` (nested `ctx.runMutation`
 sub-transactions: order + item + line trim, all-or-nothing); never reassemble it from client-side `create` / `addItem` /
 quantity writes. Its Undo, `undoShortfallNative`, takes only order + item ids and re-derives everything from the
 `subHireItems.coverage` record the cover wrote (refusing if the order is no longer DRAFT, other items joined, or the line

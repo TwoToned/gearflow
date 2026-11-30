@@ -10,7 +10,7 @@ import type { LineRowData } from "@/lib/primitives/types";
  * (services are edited on Logistics); no cost or pay figure is ever shown. Pure.
  */
 
-export const SERVICES_SECTION_ID = "services";
+const SERVICES_SECTION_ID = "services";
 
 /** A service is billable once it has an actual charge: the same test the quote and the finance lines use (R-3.1). */
 export interface ServiceSource {

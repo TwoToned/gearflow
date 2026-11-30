@@ -1169,11 +1169,22 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
   but no total; blank is `null`, never $0. (`equipment-footer-totals.ts` remains for the Client view.)
 - **Bulk bar.** `n lines selected · m in groups`; `Sub-hire N short` (primary; walks the existing shortfall sheet one short
   line at a time, only with `subHire:create`), Edit…, Move to… (Group… / Category…), Exclude from ROI (the row verb's own
-  `setRoiExclusion` per eligible line, skips named), Delete. `Confirm N orders` is not built: an order row is
-  `selectable: false`, so a selection can never hold one.
-- **Orders section.** The job's sub-hire orders are `selectable: false` rows pinned at the end of the table
-  (`equipment-orders-section.ts`); ⋯ = Edit order, the next lifecycle step and Cancel, from ONE transition table
-  (`src/lib/sub-hire-transitions.ts`, also used by the order dialog).
+  `setRoiExclusion` per eligible line, skips named), Delete. `Confirm N orders` (slice B2) is the one verb about
+  selected ORDER rows: the Orders section is selectable, the line verbs read only lines, and with only orders selected the bar
+  offers just that verb (`buildBulkEquipmentActions`). It loops the existing `setStatus(CONFIRMED)` per DRAFT order, names what it
+  skipped, and has no Undo (the status write has no exact reverse).
+- **Orders, Services and the order sheet (slice B2).** The job's sub-hire orders are selectable rows pinned after the lines
+  (`equipment-orders-section.tsx`): `SH-no`, supplier, status word, `PO` / `paid` tags, a `start → end · n items · ref` sub-line,
+  `n lines on the quote` under Availability, charge under Total, cost and margin only under `Show cost & margin`. The head's ⋯
+  has `New sub-hire order`. Words come from `src/lib/sub-hire-order-facts.ts`; ⋯ = Open the order, Add an item, the next
+  lifecycle step, Duplicate and Cancel, from ONE transition table (`src/lib/sub-hire-transitions.ts`). Open the order is
+  `SubHireOrderSheet` (`sub-hire-order-sheet.tsx`: status trail, Cost/Charge/Margin tiles, items, supplier ref, payment), built on
+  `setStatus` / `setPaymentStatus` / `update`; `Edit` / `Add an item` open the existing `SubHireOrderDialog`. `Services on
+  documents` is a pinned collapsible section (`equipment-services-section.ts`, subtotal derived from its rows, a link to
+  Logistics, no cost or pay figure) and replaces the old card. Category subtotals and pills count the FILTERED lines. The
+  shortfall sheet's `Show on quote` / `Show as sub-hired` switches ride in the one `coverShortfallNative` call (always explicit).
+  The add popover has a `to <category>` target and a `Just added` strip (last four, Remove). Still needs backend: PO number /
+  create PO, order file count and attach, availability on add results, Templates chip, asset-tag resolve.
 - **The row (UX fidelity, slice B1).** Columns are select · Item · Availability · Qty · Unit · [Cost · Margin under `Show cost
   & margin`] · Total · ⋯ (`equipmentColumns`): no Stage column (the stage is a dot-word in the Item cell) and no Disc. column
   (the discount sits under Unit: `+ Discount` on hover, `−10%` once set). Every state is a WORD (D91), never an icon-only

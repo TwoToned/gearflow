@@ -248,6 +248,9 @@ export function useSubHireWrites() {
         pricingType: item.pricingType,
         duration: item.duration,
         discount: item.discount,
+        // Sent explicitly, defaults included, so what the sheet shows is exactly what is stored.
+        showOnQuote: item.showOnQuote,
+        showOnDocs: item.showOnDocs,
         trimLine: input.trimLine,
         now: Date.now(),
         actor: actor(),

@@ -97,6 +97,8 @@ function useEquipmentAdd({
   invalidate,
   onOpenDialog,
   onDialogOpened,
+  categoryId,
+  onAdded,
 }: {
   projectId: string;
   orgId?: string;
@@ -106,6 +108,10 @@ function useEquipmentAdd({
   invalidate: () => void;
   onOpenDialog: (kind: UnifiedAddKind, modelId?: string) => void;
   onDialogOpened?: () => void;
+  /** `to <category>`: where a new line lands (absent = the server's default placement). */
+  categoryId?: string;
+  /** A fresh line was written (a merge is not reported): feeds the `Just added` strip. */
+  onAdded?: (entry: JustAdded) => void;
 }) {
   const convex = useConvex();
   const writes = useLineItemWrites();
@@ -142,14 +148,15 @@ function useEquipmentAdd({
         // Blank price: the server auto-prices (and leaves a rate-less model unpriced).
         const res =
           r.kind === "kit"
-            ? await writes.addKit(projectId, r.id, { pricingMode: "KIT_PRICE", kitLabel: labels.current.get(r.id) ?? r.title, versionId })
+            ? await writes.addKit(projectId, r.id, { pricingMode: "KIT_PRICE", kitLabel: labels.current.get(r.id) ?? r.title, versionId, categoryId })
             : await writes.add(
                 projectId,
-                lineItemSchema.parse({ type: "EQUIPMENT", modelId: r.id, description: r.title, quantity: 1 }),
+                lineItemSchema.parse({ type: "EQUIPMENT", modelId: r.id, description: r.title, quantity: 1, categoryId }),
                 { allowOverbook: false, forceSeparate: false, includeAccessories: true, versionId },
               );
         invalidate();
         const merged = "merged" in res && res.merged;
+        if (!merged) onAdded?.({ lineId: res.id, title: r.title });
         toast.success(merged ? `${r.title}: combined with an existing line` : `Added ${r.title}`, {
           // Undoing a merge would delete the line it merged into, so only a fresh line gets Undo.
           action: merged
@@ -167,10 +174,70 @@ function useEquipmentAdd({
         toast.error(e instanceof Error ? e.message : "Could not add. Press Enter again to open the form.");
       }
     },
-    [writes, projectId, versionId, invalidate, openDialog],
+    [writes, projectId, versionId, invalidate, openDialog, categoryId, onAdded],
   );
 
-  return { search, add, openDialog };
+  const removeAdded = React.useCallback(
+    (lineId: string) => writes.remove(lineId).then(invalidate).catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Could not remove")),
+    [writes, invalidate],
+  );
+
+  return { search, add, openDialog, removeAdded };
+}
+
+/** A line the popover just wrote (never a merge into an existing one). */
+export interface JustAdded {
+  lineId: string;
+  title: string;
+}
+
+/** The popover's last four additions, newest first; the pure part of the `Just added` strip. */
+export function pushJustAdded(list: JustAdded[], entry: JustAdded): JustAdded[] {
+  return [entry, ...list.filter((e) => e.lineId !== entry.lineId)].slice(0, 4);
+}
+
+interface AddTarget {
+  id: string;
+  label: string;
+}
+
+function JustAddedStrip({ items, onRemove }: { items: JustAdded[]; onRemove: (lineId: string) => void }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="mt-2 border-t border-line pt-2" aria-label="Just added">
+      <div className="mb-1 text-overline text-muted">Just added</div>
+      <ul className="space-y-1">
+        {items.map((e) => (
+          <li key={e.lineId} className="flex items-center gap-2 text-table-cell text-ink-2">
+            <span className="min-w-0 flex-1 truncate">{e.title}</span>
+            <button type="button" className="text-caption text-muted hover:text-ink" onClick={() => onRemove(e.lineId)} aria-label={`Remove ${e.title}`}>
+              Remove
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function TargetPicker({ targets, value, onChange }: { targets: AddTarget[]; value: string; onChange: (id: string) => void }) {
+  if (targets.length === 0) return null;
+  return (
+    <label className="mb-2 flex items-center gap-2 text-caption text-muted">
+      to
+      <select
+        aria-label="Add to category"
+        className="h-7 rounded-[var(--r)] border border-line bg-card px-2 text-table-cell text-ink"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        <option value="">Default placement</option>
+        {targets.map((t) => (
+          <option key={t.id} value={t.id}>{t.label}</option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
 /** `A` opens the add popover while no input, dialog or menu has focus. */
@@ -197,12 +264,15 @@ export function EquipmentAdd({
   showPhoneBar,
   invalidate,
   onOpenDialog,
+  targets,
 }: {
   projectId: string;
   orgId?: string;
   versionId?: string;
   disabledReason?: string;
   existingQtyByModel?: ReadonlyMap<string, number>;
+  /** The job's categories, for `to <category>`. */
+  targets?: AddTarget[];
   /** Phone: show the sticky red `+ Add line` bar (the BulkBar replaces it while anything is ticked). */
   showPhoneBar: boolean;
   invalidate: () => void;
@@ -211,7 +281,12 @@ export function EquipmentAdd({
   const isMobile = useIsMobile();
   const [open, setOpen] = React.useState(false);
   const close = React.useCallback(() => setOpen(false), []);
-  const { search, add, openDialog } = useEquipmentAdd({
+  const [targetId, setTargetId] = React.useState("");
+  const [justAdded, setJustAdded] = React.useState<JustAdded[]>([]);
+  const onAdded = React.useCallback((e: JustAdded) => setJustAdded((l) => pushJustAdded(l, e)), []);
+  // A category that was deleted since it was picked falls back to the default placement.
+  const categoryId = targets?.some((t) => t.id === targetId) ? targetId : undefined;
+  const { search, add, openDialog, removeAdded } = useEquipmentAdd({
     projectId,
     orgId,
     versionId,
@@ -219,11 +294,15 @@ export function EquipmentAdd({
     invalidate,
     onOpenDialog,
     onDialogOpened: close,
+    categoryId,
+    onAdded,
   });
   const disabled = !!disabledReason;
   useAddHotkey(() => setOpen(true), !disabled);
 
   const command = (
+    <>
+    <TargetPicker targets={targets ?? []} value={categoryId ?? ""} onChange={setTargetId} />
     <AddBarCommand
       kinds={ADD_KINDS}
       allLabel="All"
@@ -235,6 +314,14 @@ export function EquipmentAdd({
       autoFocus
       onDone={close}
     />
+    <JustAddedStrip
+      items={justAdded}
+      onRemove={(id) => {
+        void removeAdded(id);
+        setJustAdded((l) => l.filter((e) => e.lineId !== id));
+      }}
+    />
+    </>
   );
 
   if (isMobile) {

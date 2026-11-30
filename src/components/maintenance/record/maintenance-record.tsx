@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatters } from "@/components/providers/format-provider";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -152,12 +153,13 @@ export function MaintenanceRecord({ id, orgId }: { id: string; orgId: string | u
   const parts = useAuthedQuery(api.maintenanceParts.listForRecord, orgId ? { orgId, recordId: id, now } : "skip");
   const writes = useMaintenanceRecordWrites(orgId, id);
   const recordWrites = useMaintenanceWrites();
+  const { config } = useFormatters();
   const [completing, setCompleting] = React.useState(false);
 
   if (!record) return null; // the page owns loading and not-found
   const cmd = recordCommands({ id, title: record.title, writes, remove: recordWrites.remove, onDeleted: () => router.push("/maintenance") });
   const assetCount = record.assets.length;
-  const facts = { status: record.status, scheduledDate: ms(record.scheduledDate), now, assetCount, assigned: !!record.assignedTo, parts: parts ? parts.summary : null };
+  const facts = { status: record.status, scheduledDate: ms(record.scheduledDate), now, assetCount, assigned: !!record.assignedTo, parts: parts ? parts.summary : null, format: config };
   const word = maintenanceStateWord(facts);
   const checks = maintenanceChecks(facts);
   const goTab = (tab: string) => router.replace(`${pathname}?tab=${tab}`, { scroll: false });

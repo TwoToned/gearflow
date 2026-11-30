@@ -129,7 +129,7 @@ export type Fact =
 /** Inline dot-word after the title: `Short 2` (error), `Needs check` (warning). */
 export interface RowFlag {
   label: string;
-  tone: "error" | "warning";
+  tone: "error" | "warning" | "success" | "info";
 }
 
 /** One small tinted chip under an expanded row (a unit: `SK-0012 · LX-04`); click is the caller's verb. */
@@ -205,8 +205,12 @@ export interface LineRowSectionData {
   count?: number;
   /** Derived subtotal; `null` is BLANK (never $0), `undefined` omits it. Never stored. */
   amount?: number | null;
+  /** Muted words after the count (`12 packed`). */
+  note?: string;
   /** Dot-words after the count (`Sealed`, `Packing`, `Active`), same look as row flags. */
   flags?: RowFlag[];
+  /** Muted right-aligned words in place of a ⋯ (`drop here to take out of a case`). */
+  hint?: string;
   menu?: ActionMenuSpec;
   /** Tri-state "tick all in this section", driven by the caller. Absent = no box. */
   selectState?: "none" | "some" | "all";

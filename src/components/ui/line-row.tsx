@@ -35,6 +35,8 @@ interface RowProps {
   columns: FactColumn[];
   selection?: RowSelection;
   wrapRow?: WrapRow;
+  /** Desktop only: wraps an expanded CHILD row (accessory) the same way, for a surface that drags them. */
+  wrapChild?: WrapRow;
   /** Desktop only: rendered in the select cell, before the checkbox. */
   dragHandle?: (row: LineRowData) => React.ReactNode;
   leading?: (row: LineRowData) => React.ReactNode;
@@ -211,9 +213,9 @@ function ChildActions({ child }: { child: LineRowData }) {
 /** A child row is ticked on its own only when it is an accessory (the one child kind that is actioned). */
 const isSelectableChild = (c: LineRowData) => c.kind === "accessory" && c.selectable !== false;
 
-function ChildDesktop({ child, columns, span, selection }: { child: LineRowData; columns: FactColumn[]; span: number; selection?: RowSelection }) {
-  return (
-    <tr data-child-row className="h-11 bg-paper-2/40">
+function ChildDesktop({ child, columns, span, selection, wrapChild }: { child: LineRowData; columns: FactColumn[]; span: number; selection?: RowSelection; wrapChild?: WrapRow }) {
+  const tr = (
+    <tr data-child-row data-row-id={wrapChild ? child.id : undefined} className="h-11 bg-paper-2/40">
       <td className="pl-2">{selection && isSelectableChild(child) && <SelectBox row={child} selection={selection} size="sm" />}</td>
       <td className="pl-8 text-table-cell text-ink-2">
         <span className="font-medium">{child.title}</span>
@@ -230,6 +232,7 @@ function ChildDesktop({ child, columns, span, selection }: { child: LineRowData;
       </td>
     </tr>
   );
+  return applyWrap(wrapChild, child, tr);
 }
 
 function applyWrap(wrap: WrapRow | undefined, row: LineRowData, el: React.ReactElement): React.ReactElement {
@@ -244,7 +247,7 @@ function LeadingSlot({ row, leading }: { row: LineRowData; leading?: (row: LineR
   return leading ? <>{leading(row)}</> : null;
 }
 
-function DesktopRow({ row, columns, selection, wrapRow, dragHandle, leading }: RowProps) {
+function DesktopRow({ row, columns, selection, wrapRow, wrapChild, dragHandle, leading }: RowProps) {
   const [expanded, setExpanded] = React.useState(false);
   const { linkRef, open, openable } = useWholeRowOpen(row);
   const hasChildren = hasExpansion(row);
@@ -283,7 +286,7 @@ function DesktopRow({ row, columns, selection, wrapRow, dragHandle, leading }: R
     <>
       {applyWrap(wrapRow, row, tr)}
       {expanded && <ChipRow chips={row.chips} span={columns.length + 2} />}
-      {expanded && row.children?.map((c) => <ChildDesktop key={c.id} child={c} columns={columns} span={columns.length + 3} selection={selection} />)}
+      {expanded && row.children?.map((c) => <ChildDesktop key={c.id} child={c} columns={columns} span={columns.length + 3} selection={selection} wrapChild={wrapChild} />)}
     </>
   );
 }
@@ -389,6 +392,7 @@ interface ListShared {
   selection?: RowSelection;
   className?: string;
   wrapRow?: WrapRow;
+  wrapChild?: WrapRow;
   dragHandle?: (row: LineRowData) => React.ReactNode;
   wrapSection?: (el: React.ReactElement) => React.ReactElement;
   /** Desktop header over the title column (default "Item"; a jobs list says "Job"). */
@@ -448,10 +452,10 @@ export type LineRowListProps = ListShared &
   ({ rows: LineRowData[]; sections?: never } | { sections: LineRowListSection[]; rows?: never });
 
 function ListBody(props: LineRowListProps) {
-  const { columns, selection, wrapRow, dragHandle, wrapSection, leading } = props;
+  const { columns, selection, wrapRow, wrapChild, dragHandle, wrapSection, leading } = props;
   const [owned, setOwned] = React.useState<ReadonlySet<string>>(() => new Set());
   const rowEl = (r: LineRowData) => (
-    <LineRow key={r.id} row={r} columns={columns} selection={selection} wrapRow={wrapRow} dragHandle={dragHandle} leading={leading} />
+    <LineRow key={r.id} row={r} columns={columns} selection={selection} wrapRow={wrapRow} wrapChild={wrapChild} dragHandle={dragHandle} leading={leading} />
   );
   if (!props.sections) return <>{props.rows.map(rowEl)}</>;
   return (
@@ -553,8 +557,10 @@ function SectionHead({
       <ExpandToggle open={!collapsed} onToggle={onToggle} />
       <span className="min-w-0 truncate text-ui-text font-semibold text-ink">{section.title}</span>
       {section.count != null && <span className="t-mono text-muted">{section.count}</span>}
+      {section.note && <span className="truncate text-caption text-muted">{section.note}</span>}
       {section.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
       <span className="flex-1" />
+      {section.hint && <span className="hidden text-caption text-muted md:inline">{section.hint}</span>}
       {!withCells && section.amount !== undefined && <FactBody fact={{ kind: "money", amount: section.amount }} />}
       {!withCells && section.menu && <ActionMenu spec={section.menu} label={`${section.title} actions`} />}
     </div>

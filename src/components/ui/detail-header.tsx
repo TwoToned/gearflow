@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown, Lock } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, ChevronLeft, ExternalLink, Lock } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { StatusWord } from "@/components/ui/status-word";
@@ -38,6 +39,12 @@ export interface DetailHeaderProps {
   lock?: { label: string; summary: string; menu: ActionMenuSpec };
   /** Job variant: number · client · dates · days, joined with a middle dot. */
   meta?: React.ReactNode[];
+  /** Warehouse variant: a back chevron before the title (`‹ The floor`). */
+  back?: { href: string; label: string };
+  /** Warehouse variant: the job number, mono, before the title. */
+  number?: string;
+  /** Warehouse variant: a visible line button before `Documents ▾` (`View project ↗`). */
+  link?: { label: string; onSelect: () => void };
   /** Warehouse variant: the packer's facts replace the meta line. */
   variant?: "job" | "warehouse";
   packerFacts?: PackerFacts;
@@ -160,11 +167,19 @@ function TitleBlock({
   meta,
   variant,
   packerFacts,
-}: Pick<DetailHeaderProps, "title" | "status" | "lock" | "meta" | "variant" | "packerFacts">) {
+  back,
+  number,
+}: Pick<DetailHeaderProps, "title" | "status" | "lock" | "meta" | "variant" | "packerFacts" | "back" | "number">) {
   const facts = variant === "warehouse" && packerFacts ? <PackerFactsLine facts={packerFacts} /> : null;
   return (
     <div className="min-w-0 flex-1 basis-80">
       <div className="flex flex-wrap items-center gap-2.5">
+        {back ? (
+          <Link href={back.href} aria-label={`Back to ${back.label}`} title={back.label} className="inline-flex size-8 items-center justify-center rounded-full text-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red">
+            <ChevronLeft className="size-5" aria-hidden="true" />
+          </Link>
+        ) : null}
+        {number ? <span className="t-mono text-table-cell text-muted">{number}</span> : null}
         <h1 className="font-display text-page-title font-extrabold leading-tight tracking-tight text-ink">{title}</h1>
         <StatusWord status={status} />
         {lock ? <LockGlyph lock={lock} /> : null}
@@ -188,10 +203,17 @@ function ActionRow({
   onDocumentsOpenChange,
   onEdit,
   menu,
-}: Pick<DetailHeaderProps, "primary" | "documents" | "onDocumentsOpenChange" | "onEdit" | "menu">) {
+  link,
+}: Pick<DetailHeaderProps, "primary" | "documents" | "onDocumentsOpenChange" | "onEdit" | "menu" | "link">) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {primary ? <PrimaryButton primary={primary} /> : null}
+      {link ? (
+        <Button type="button" size="sm" variant="line" onClick={link.onSelect}>
+          {link.label}
+          <ExternalLink className="size-3" aria-hidden="true" />
+        </Button>
+      ) : null}
       {documents?.items.length ? (
         <ActionMenu
           spec={documents}

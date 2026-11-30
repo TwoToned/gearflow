@@ -16,10 +16,11 @@ import { RequirePermission } from "@/components/auth/require-permission";
 import { newJobForClientHref } from "@/lib/new-job-url";
 import { ClientMergeDialog } from "@/components/clients/client-merge-dialog";
 import { ClientContactsManager, ReadOnlyContactsList } from "@/components/clients/client-contacts-manager";
+import { ClientJobsTab, ClientMoneyTab, type AccountInvoice, type AccountQuote, type ClientJob } from "@/components/clients/client-record-tabs";
 import { XeroContactCard } from "@/components/clients/xero-contact-card";
 import { EntityCommentsButton } from "@/components/collaboration/entity-comments-button";
 import { MediaUploader, type MediaItem } from "@/components/media/media-uploader";
-import { Facts, HealthRows, Headline, Overline, RecordRows, RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
+import { Facts, HealthRows, Headline, Overline, RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
 import { AddressDisplay } from "@/components/ui/address-display";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FadeIn } from "@/components/ui/motion";
@@ -161,14 +162,11 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
     { value: "overview", label: "Overview", panel: overview },
     {
       value: "jobs", label: "Jobs", count: client.projects.length,
-      panel: <RecordRows noun="job" empty="No jobs yet. Jobs for this client appear here." rows={client.projects.map((p) => ({
-        id: p.id, title: p.name, href: `/projects/${p.id}`, meta: [p.projectNumber, `${p._count.lineItems} line${p._count.lineItems === 1 ? "" : "s"}`],
-        status: { label: projectStatusLabels[p.status ?? ""] ?? p.status ?? "", intent: getStatusIntent("project", p.status ?? "") },
-      }))} />,
+      panel: <ClientJobsTab jobs={client.projects as ClientJob[]} canCreateJob={canCreateJob && active} canSeeFinance={!!account} newJobHref={newJobForClientHref(id)} />,
     },
     ...(account ? [{
       value: "money", label: "Quotes & invoices", count: account.invoices.length + account.quotes.length,
-      panel: <MoneyTab account={account} now={now} />,
+      panel: <ClientMoneyTab invoices={account.invoices as AccountInvoice[]} quotes={account.quotes as AccountQuote[]} truncated={account.truncated} now={now} canSeeFinance />,
     }] : []),
     {
       value: "contacts", label: "Contacts", count: contacts.length,
@@ -201,6 +199,7 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
         meta={[client.type ? clientTypeLabels[client.type] : null, primary?.name ?? client.contactName, `${client.projects.length} job${client.projects.length === 1 ? "" : "s"}`].filter(Boolean)}
         banner={banner}
         onEdit={canUpdate ? () => router.push(`/clients/${id}?edit=1`) : undefined}
+        phonePrimary={canUpdate ? { label: "Edit", onSelect: () => router.push(`/clients/${id}?edit=1`) } : undefined}
         menu={menu}
         tabs={tabs}
         rail={<Facts title="At a glance" facts={[{ label: "Contact", value: primary?.name ?? client.contactName }, { label: "Terms", value: client.paymentTerms }, { label: "Open jobs", value: String(openJobs.length) }]} />}
@@ -213,41 +212,5 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-
-/** An invoice's one word (Void / Paid / Overdue / Issued) and whether it is late. */
-function invoiceWord(i: { status: string; paymentStatus?: string | null; dueDate?: number | null }, now: number) {
-  const late = i.status === "ISSUED" && i.paymentStatus !== "PAID" && i.dueDate != null && i.dueDate < now;
-  if (i.status === "VOID") return { label: "Void", late };
-  if (i.paymentStatus === "PAID") return { label: "Paid", late };
-  return { label: late ? "Overdue" : "Issued", late };
-}
-
-/** The account view: Finance owns the documents; each row links into it. */
-function MoneyTab({ account, now }: { account: Account; now: number }) {
-  return (
-    <div className="flex flex-col gap-8">
-      <section aria-label="Invoices">
-        <Overline>Invoices</Overline>
-        <RecordRows noun="invoice" empty="No invoices yet." rows={account.invoices.map((i) => {
-          const { label, late } = invoiceWord(i, now);
-          return {
-            id: i.id, title: `${i.invoiceNumber ?? "Invoice"} · ${formatCurrency(i.total)}`, href: i.projectId ? `/projects/${i.projectId}?tab=finance` : undefined,
-            meta: [i.projectNumber, i.dueDate ? `due ${day(i.dueDate)}` : null],
-            status: { label, intent: late ? "error" : label === "Paid" ? "success" : "neutral" } as StatusValue,
-          };
-        })} />
-      </section>
-      <section aria-label="Quotes">
-        <Overline>Quotes</Overline>
-        <RecordRows noun="quote" empty="No quotes yet." rows={account.quotes.map((q) => ({
-          id: q.id, title: `${q.projectNumber} · v${q.version}${q.label ? ` · ${q.label}` : ""}`, href: `/projects/${q.projectId}?tab=finance`,
-          meta: [q.validUntil ? `valid to ${day(q.validUntil)}` : null],
-          status: { label: q.status.charAt(0) + q.status.slice(1).toLowerCase(), intent: q.status === "ACCEPTED" ? "success" : q.status === "EXPIRED" ? "error" : "neutral" } as StatusValue,
-        }))} />
-      </section>
-      {account.truncated && <p className="text-caption text-muted">Showing the most recent records.</p>}
-    </div>
   );
 }

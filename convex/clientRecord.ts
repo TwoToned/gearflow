@@ -28,7 +28,7 @@ async function loadQuotes(ctx: QueryCtx, orgId: string, jobs: Doc<"projects">[],
   for (const p of jobs) {
     const rows = await collectCapped(ctx.db.query("quotes").withIndex("by_projectId", (q) => q.eq("projectId", p.id)), 50);
     for (const q of rows.rows.filter((r) => r.organizationId === orgId)) {
-      quotes.push({ id: q.id, projectId: p.id, projectNumber: p.projectNumber, version: q.version, label: q.label ?? null, status: effectiveQuoteStatus(q, now), validUntil: q.validUntil ?? null, sentAt: q.sentAt ?? null });
+      quotes.push({ id: q.id, projectId: p.id, projectNumber: p.projectNumber, version: q.version, label: q.label ?? null, status: effectiveQuoteStatus(q, now), validUntil: q.validUntil ?? null, sentAt: q.sentAt ?? null, hasPdf: !!q.pdfFileId });
     }
   }
   return quotes;
@@ -55,6 +55,8 @@ export const clientAccount = query({
         .map((i) => ({
           id: i.id, invoiceNumber: i.invoiceNumber ?? null, projectId: i.projectId, projectNumber: numberOf.get(i.projectId) ?? null, status: i.status,
           paymentStatus: i.paymentStatus ?? null, total: i.total, amountPaid: i.amountPaid ?? 0, dueDate: i.dueDate ?? null,
+          // The stored copy exists (never a regenerate): the row's `Open PDF` is offered only then.
+          hasPdf: !!i.pdfFileId,
         })),
       quotes: quotes.sort((a, b) => (b.sentAt ?? 0) - (a.sentAt ?? 0)),
       truncated: invoices.truncated || projects.truncated,

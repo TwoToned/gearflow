@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatters } from "@/components/providers/format-provider";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { useServerMutation } from "@/hooks/use-server-mutation";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ const BUILT_IN_ROLES = [
 ];
 
 export function SSOPendingApprovals() {
+  const { formatDate } = useFormatters();
   const { data: activeOrg } = useActiveOrganization();
   const orgId = activeOrg?.id;
   const [roleOverrides, setRoleOverrides] = useState<Record<string, string>>({});
@@ -87,7 +89,7 @@ export function SSOPendingApprovals() {
               )}
             </div>
             <p className="text-xs text-fg-3">
-              {new Date(approval.createdAt).toLocaleDateString()}
+              {formatDate(approval.createdAt)}
             </p>
           </div>
 

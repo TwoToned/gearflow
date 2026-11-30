@@ -3,7 +3,7 @@
 import * as React from "react";
 import { toast } from "sonner";
 
-import { formatDate } from "@/lib/formatters";
+import { useFormatters } from "@/components/providers/format-provider";
 import { parseRichText } from "@/lib/pdfme/plugins/helpers";
 import { showError } from "@/lib/show-error";
 import { cn, focusRing } from "@/lib/utils";
@@ -52,6 +52,7 @@ export function NoteCard({
   previewable?: boolean;
   onSave: (text: string) => Promise<unknown>;
 }) {
+  const { formatDate, formatNumber } = useFormatters();
   const [draft, setDraft] = React.useState(value);
   const [saving, setSaving] = React.useState(false);
   const [preview, setPreview] = React.useState(false);
@@ -112,7 +113,7 @@ export function NoteCard({
         <span>{editable ? statusLine : null}</span>
         {editable && (
           <span className="tabular-nums">
-            {draft.length.toLocaleString("en-AU")} / {NOTE_MAX.toLocaleString("en-AU")}
+            {formatNumber(draft.length)} / {formatNumber(NOTE_MAX)}
           </span>
         )}
       </div>

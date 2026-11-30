@@ -147,6 +147,7 @@ import type * as lib_inventory from "../lib/inventory.js";
 import type * as lib_invoiceDates from "../lib/invoiceDates.js";
 import type * as lib_financeHubFacts from "../lib/financeHubFacts.js";
 import type * as lib_invoiceOverdue from "../lib/invoiceOverdue.js";
+import type * as lib_invoiceRevisionBasis from "../lib/invoiceRevisionBasis.js";
 import type * as lib_jobStatusGroups from "../lib/jobStatusGroups.js";
 import type * as lib_kits from "../lib/kits.js";
 import type * as lib_lineItemUnits from "../lib/lineItemUnits.js";
@@ -517,6 +518,7 @@ declare const fullApi: ApiFromModules<{
   "lib/invoiceDates": typeof lib_invoiceDates;
   "lib/financeHubFacts": typeof lib_financeHubFacts;
   "lib/invoiceOverdue": typeof lib_invoiceOverdue;
+  "lib/invoiceRevisionBasis": typeof lib_invoiceRevisionBasis;
   "lib/jobStatusGroups": typeof lib_jobStatusGroups;
   "lib/kits": typeof lib_kits;
   "lib/lineItemUnits": typeof lib_lineItemUnits;

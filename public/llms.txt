@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (761 agent-reachable)
+## Operations (766 agent-reachable)
 
 ### (uncategorised)
 - `categorySlotsWrites.moveSubHireGroupToCategory` (mutation, scope: project:manage_line_items,subHire:update)
@@ -172,8 +172,10 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `crewAssignmentsWrites.createNative` (mutation, scope: crew:create)
 - `crewAssignmentsWrites.deleteNative` (mutation, scope: crew:delete)
 - `crewAssignmentsWrites.generateShiftsNative` (mutation, scope: crew:update)
+- `crewAssignmentsWrites.setPreferredNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.unconfirmManyNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.undoCreateManyNative` (mutation, scope: crew:create)
+- `crewAssignmentsWrites.undoSetPreferredNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.updateNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.updateStatusNative` (mutation, scope: crew:update)
 - `crewAvailabilities.getById` (query, scope: crew:read)
@@ -246,6 +248,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `invoicesWrites.deleteDraftNative` (mutation, scope: invoice:delete)
 - `invoicesWrites.deleteVoidNative` (mutation, scope: invoice:delete)
 - `invoicesWrites.issueNative` (mutation, scope: invoice:issue)
+- `invoicesWrites.undoDeleteDraftNative` (mutation, scope: invoice:create)
 - `invoicesWrites.voidNative` (mutation, scope: invoice:void)
 - `payments.listForInvoice` (query, scope: invoice:read)
 - `paymentsWrites.recordNative` (mutation, scope: invoice:record_payment)
@@ -573,8 +576,10 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `projectServicesWrites.convertLineItemToServiceNative` (mutation, scope: project:update)
 - `projectServicesWrites.createServiceNative` (mutation, scope: project:update)
 - `projectServicesWrites.deleteServiceNative` (mutation, scope: project:update)
+- `projectServicesWrites.duplicateServiceNative` (mutation, scope: project:update)
 - `projectServicesWrites.generateServicesNative` (mutation, scope: project:update)
 - `projectServicesWrites.shiftScheduleNative` (mutation, scope: project:update)
+- `projectServicesWrites.undoDuplicateServiceNative` (mutation, scope: project:update)
 - `projectServicesWrites.updateServiceNative` (mutation, scope: project:update)
 - `projectServicesWrites.updateServiceStatusNative` (mutation, scope: project:update)
 - `projectTaskLinks.listForProject` (query, scope: project:read)

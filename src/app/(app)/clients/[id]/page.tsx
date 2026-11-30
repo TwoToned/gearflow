@@ -5,29 +5,30 @@ import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "convex/react";
 import { createId } from "@paralleldrive/cuid2";
-import { Archive, FilePlus, GitMerge, Link2, RotateCcw } from "lucide-react";
+import { Archive, FilePlus, GitMerge, Link2, Pencil, RotateCcw, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { api } from "../../../../../convex/_generated/api";
 
-import { ActivityTimeline } from "@/components/activity/activity-timeline";
-import { CanDo } from "@/components/auth/permission-gate";
 import { RequirePermission } from "@/components/auth/require-permission";
 import { newJobForClientHref } from "@/lib/new-job-url";
 import { ClientMergeDialog } from "@/components/clients/client-merge-dialog";
-import { ClientContactsManager, ReadOnlyContactsList } from "@/components/clients/client-contacts-manager";
+import { ClientContactsTab } from "@/components/clients/client-contacts-tab";
+import { ClientFilesTab, type ClientFile } from "@/components/clients/client-files-tab";
 import { ClientJobsTab, ClientMoneyTab, type AccountInvoice, type AccountQuote, type ClientJob } from "@/components/clients/client-record-tabs";
 import { XeroContactCard } from "@/components/clients/xero-contact-card";
-import { EntityCommentsButton } from "@/components/collaboration/entity-comments-button";
-import { MediaUploader, type MediaItem } from "@/components/media/media-uploader";
-import { Facts, HealthRows, Headline, Overline, RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
+import { Column, FactsBand, LinkButton, LowerBand, Line, NotesBlock, OverviewHero, OverviewRows, RailBlock, RecentBlock } from "@/components/people/record-overview";
+import { RecordHistory } from "@/components/people/record-history";
+import { RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
+import { StatusWord } from "@/components/ui/status-word";
 import { AddressDisplay } from "@/components/ui/address-display";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FadeIn } from "@/components/ui/motion";
 import { NotesEditor } from "@/components/ui/notes-editor";
+import { useXeroLinked } from "@/hooks/use-xero-linked";
+import { jobDates } from "@/components/clients/client-record-tabs";
 import { DetailPageSkeleton } from "@/components/ui/skeleton";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
-import { useMediaWrites } from "@/hooks/use-media-writes";
 import { useClientWrites } from "@/hooks/use-native-client-writes";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { useActiveOrganization, useSession } from "@/lib/auth-client";
@@ -58,19 +59,22 @@ function useAccount(orgId: string | undefined, id: string, now: number) {
 }
 
 /** Health rows (derived on read): invoices past due and quotes about to lapse, each with its one action. */
-function healthOf(account: Account | null | undefined, open: (tab: string) => void, now: number): HealthItem[] {
-  if (!account) return [];
+function healthOf(account: Account | null | undefined, open: (tab: string) => void, now: number, extra: { xeroLinked: boolean; xeroMapped: boolean; hasPrimary: boolean; onMap?: () => void }): HealthItem[] {
   const items: HealthItem[] = [];
-  for (const i of account.invoices.filter((x) => x.status === "ISSUED" && x.paymentStatus !== "PAID")) {
+  for (const i of (account?.invoices ?? []).filter((x) => x.status === "ISSUED" && x.paymentStatus !== "PAID")) {
     const late = i.dueDate != null && i.dueDate < now;
     const due = i.dueDate == null ? "" : late ? ` · ${Math.max(1, Math.floor((now - i.dueDate) / DAY_MS))}d overdue` : ` · due ${day(i.dueDate)}`;
-    items.push({ key: i.id, tone: late ? "error" : "neutral", text: `${i.invoiceNumber ?? "Invoice"} ${formatCurrency(i.total - i.amountPaid)}${due}`, action: { label: "Invoices", onSelect: () => open("money") } });
+    items.push({ key: i.id, tone: late ? "error" : "neutral", text: `${i.invoiceNumber ?? "Invoice"} ${formatCurrency(i.total - i.amountPaid)}${due}${i.projectNumber ? ` · ${i.projectNumber}` : ""}`, action: { label: late ? "Chase" : "Invoices", onSelect: () => open("money") } });
   }
-  for (const q of account.quotes.filter((x) => x.status === "SENT" && x.validUntil != null && x.validUntil - now < 14 * DAY_MS)) {
-    items.push({ key: q.id, tone: "warning", text: `${q.projectNumber} v${q.version} expires ${day(q.validUntil as number)}`, action: { label: "Quotes", onSelect: () => open("money") } });
+  for (const q of (account?.quotes ?? []).filter((x) => x.status === "SENT" && x.validUntil != null && x.validUntil >= now && x.validUntil - now < 14 * DAY_MS)) {
+    items.push({ key: q.id, tone: "warning", text: `${q.projectNumber} v${q.version} not accepted · expires in ${Math.max(1, Math.ceil(((q.validUntil as number) - now) / DAY_MS))} days`, action: { label: "Quotes", onSelect: () => open("money") } });
   }
+  if (extra.xeroLinked && !extra.xeroMapped) items.push({ key: "xero", tone: "warning", text: "Not mapped to a Xero contact · invoices cannot sync", action: extra.onMap ? { label: "Map", onSelect: extra.onMap } : undefined });
+  if (!extra.hasPrimary) items.push({ key: "primary", tone: "neutral", text: "No primary contact · quotes have no one to go to", action: { label: "Contacts", onSelect: () => open("contacts") } });
   return items;
 }
+
+const lifetimeOf = (a: Account | null | undefined) => (a ? a.invoices.filter((i) => i.status !== "VOID").reduce((s, i) => s + i.total, 0) : 0);
 
 const sumUnpaid = (a: Account | null | undefined) => (a ? a.invoices.filter((i) => i.status === "ISSUED" && i.paymentStatus !== "PAID").reduce((s, i) => s + i.total - i.amountPaid, 0) : 0);
 
@@ -84,7 +88,8 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
   const account = useAccount(orgId, id, now);
   const merged = useAuthedQuery(api.clientMergeWrites.mergedInto, orgId ? { orgId, id } : "skip");
   const writes = useClientWrites();
-  const media = useMediaWrites("client");
+  const xeroLinked = useXeroLinked();
+  const [editNotes, setEditNotes] = useState(false);
   const updateOne = useMutation(api.clientWrites.updateNative);
   const { data: session } = useSession();
   const canUpdate = useCanDo("client", "update");
@@ -106,13 +111,15 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
 
   const menu: ActionMenuSpec = {
     items: [
-      ...(canCreateJob && active ? [{ key: "new-job", label: "New job for client…", group: "organise" as const, icon: FilePlus, onSelect: () => router.push(newJobForClientHref(id)) }] : []),
-      ...(canUpdate ? [{ key: "xero", label: "Sync / Change Xero mapping…", group: "organise" as const, icon: Link2, onSelect: () => setXeroOpen(true) }] : []),
+      ...(canUpdate ? [{ key: "edit", label: "Edit client…", group: "edit" as const, icon: Pencil, onSelect: () => router.push(`/clients/${id}?edit=1`) }] : []),
+      ...(canCreateJob && active ? [{ key: "new-job", label: "New job for this client", group: "edit" as const, icon: FilePlus, onSelect: () => router.push(newJobForClientHref(id)) }] : []),
+      ...(canUpdate && xeroLinked ? [{ key: "xero", label: client.xeroContactId ? "Change Xero mapping…" : "Map to Xero…", group: "organise" as const, icon: Link2, onSelect: () => setXeroOpen(true) }] : []),
       ...(canUpdate && canMerge && active ? [{ key: "merge", label: "Merge into another client…", group: "organise" as const, icon: GitMerge, onSelect: () => setMergeOpen(true) }] : []),
-      ...(canUpdate && !active && !merged ? [{ key: "reactivate", label: "Reactivate", group: "organise" as const, icon: RotateCcw, onSelect: reactivate }] : []),
+      { key: "list", label: "Clients", group: "reporting" as const, icon: Users, onSelect: () => router.push("/clients") },
+      ...(canUpdate && !active && !merged ? [{ key: "reactivate", label: "Restore client", group: "organise" as const, icon: RotateCcw, onSelect: reactivate }] : []),
       ...(canUpdate && active
         ? [{
-            key: "archive", label: "Archive…", group: "danger" as const, icon: Archive, danger: true,
+            key: "archive", label: "Archive client…", group: "danger" as const, icon: Archive, danger: true,
             onSelect: () => void writes.archive(id).then(() => toast.success("Client archived")),
             confirm: { title: `Archive ${client.name}?`, body: "The client leaves pickers and the active list. Its jobs, quotes, invoices and history stay exactly as they were, and you can reactivate it.", confirmLabel: "Archive" },
           }]
@@ -122,39 +129,66 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
 
   const open = (tab: string) => router.replace(`/clients/${id}?tab=${tab}`, { scroll: false });
   const unpaid = sumUnpaid(account);
-  const health = healthOf(account, open, now);
+  const xeroMapped = !!client.xeroContactId;
+  const health = healthOf(account, open, now, { xeroLinked, xeroMapped, hasPrimary: !!primary || (contacts.length === 0 && !!client.contactName), onMap: canUpdate ? () => setXeroOpen(true) : undefined });
+  const lifetime = lifetimeOf(account);
+  const jobsTotal = client.projects.length;
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const email = primary?.email ?? client.contactEmail;
+  const xeroWord = xeroMapped ? <StatusWord status={{ label: "Mapped", intent: "success" }} /> : <StatusWord status={{ label: "Not mapped", intent: "warning" }} />;
+  const profile = client.paymentProfile === "DEPOSIT_BALANCE" ? `Deposit and balance${client.profileDepositPercent != null ? ` · ${client.profileDepositPercent}%` : ""}` : client.paymentProfile === "FULL_UPFRONT" ? "Full upfront" : "Org default";
 
   const overview = (
     <div className="flex flex-col gap-8">
-      <Headline sub={account ? `${openJobs.length} open job${openJobs.length === 1 ? "" : "s"}` : undefined}>
-        {account && unpaid > 0 ? `${formatCurrency(unpaid)} outstanding` : `${openJobs.length} open job${openJobs.length === 1 ? "" : "s"}`}
-      </Headline>
-      <HealthRows items={health} allClear={account ? "Nothing needs a look." : "Nothing to show."} />
-      <div className="grid gap-8 md:grid-cols-3">
-        <Facts title="Contact" facts={[
-          { label: "Name", value: primary?.name ?? client.contactName },
-          { label: "Email", value: (primary?.email ?? client.contactEmail) ? <a className="hover:underline" href={`mailto:${primary?.email ?? client.contactEmail}`}>{primary?.email ?? client.contactEmail}</a> : null },
-          { label: "Phone", value: primary?.phone ?? client.contactPhone },
-          { label: "More", value: contacts.length > 1 ? `${contacts.length - 1} more contact${contacts.length === 2 ? "" : "s"}` : null },
-        ]} />
-        <Facts title="Billing" facts={[
-          { label: "Billing", value: client.billingAddress ? <AddressDisplay address={client.billingAddress} latitude={client.billingLatitude} longitude={client.billingLongitude} label={`${client.name} — Billing`} compact /> : null },
-          { label: "Shipping", value: client.shippingAddress ? <AddressDisplay address={client.shippingAddress} latitude={client.shippingLatitude} longitude={client.shippingLongitude} label={`${client.name} — Shipping`} compact /> : null },
-        ]} />
-        <Facts title="Account" facts={[
-          { label: "Type", value: client.type ? clientTypeLabels[client.type] ?? client.type : null },
-          { label: "ABN", value: client.taxId },
-          { label: "Terms", value: client.paymentTerms },
-          { label: "Discount", value: client.defaultDiscount != null ? `${Number(client.defaultDiscount)}%` : null },
-          { label: "Tax", value: client.taxExempt ? `Exempt${client.taxExemptReason ? ` · ${client.taxExemptReason}` : ""}` : null },
-          { label: "Xero", value: client.xeroContactName ?? (client.xeroContactId ? "Linked" : null) },
-        ]} />
-      </div>
-      <section aria-label="Notes">
-        <Overline>Notes</Overline>
-        <NotesEditor initialNotes={client.notes || ""} onSave={(notes) => writes.updateNotes(id, notes)} placeholder="Add notes about this client..." />
-      </section>
-      {orgId && <EntityCommentsButton orgId={orgId} entityType="client" entityId={id} />}
+      <OverviewHero
+        overline="Account"
+        headline={account && unpaid > 0 ? `${formatCurrency(unpaid)} outstanding` : account ? "Nothing outstanding" : plural(openJobs.length, "open job")}
+        lead={[plural(jobsTotal, "job"), `${openJobs.length} open`, account ? `${formatCurrency(lifetime)} invoiced` : null].filter(Boolean).join(" · ")}
+        items={health}
+        allClear={account ? "Nothing needs a look." : "Nothing to show."}
+      />
+      <FactsBand>
+        <Column title="Billing">
+          <Line label="ABN">{client.taxId}</Line>
+          <Line label="Payment terms">{client.paymentTerms || "Org default"}</Line>
+          <Line label="Payment profile">{profile}</Line>
+          <Line label="Default discount">{client.defaultDiscount ? `${Number(client.defaultDiscount)}%` : null}</Line>
+          <Line label="Tax exempt">{client.taxExempt ? `Yes${client.taxExemptReason ? ` · ${client.taxExemptReason}` : ""}` : "No"}</Line>
+        </Column>
+        <Column title="Addresses" links={canUpdate ? <LinkButton href={`/clients/${id}?edit=1`}>Edit addresses</LinkButton> : undefined}>
+          <Line label="Billing">{client.billingAddress ? <AddressDisplay address={client.billingAddress} latitude={client.billingLatitude} longitude={client.billingLongitude} label={`${client.name} — Billing`} compact /> : null}</Line>
+          <Line label="Shipping">{client.shippingAddress ? <AddressDisplay address={client.shippingAddress} latitude={client.shippingLatitude} longitude={client.shippingLongitude} label={`${client.name} — Shipping`} compact /> : null}</Line>
+        </Column>
+        {xeroLinked ? (
+          <Column title="Xero" links={canUpdate ? <LinkButton onClick={() => setXeroOpen(true)}>{xeroMapped ? "Change mapping" : "Map to Xero"}</LinkButton> : undefined}>
+            <Line label="Contact">{xeroWord}</Line>
+            <Line label="Xero name">{client.xeroContactName}</Line>
+          </Column>
+        ) : null}
+      </FactsBand>
+      <OverviewRows
+        title="Open jobs"
+        count={openJobs.length}
+        empty={<>No open jobs.{canCreateJob && active ? <> <LinkButton href={newJobForClientHref(id)}>New job</LinkButton></> : null}</>}
+        action={<LinkButton onClick={() => open("jobs")}>All {jobsTotal} jobs ›</LinkButton>}
+        rows={openJobs.slice(0, 5).map((j) => ({
+          id: j.id, code: j.projectNumber, title: j.name, meta: [jobDates(j as ClientJob)], href: `/projects/${j.id}`,
+          status: { label: projectStatusLabels[j.status ?? ""] ?? j.status ?? "", intent: getStatusIntent("project", j.status ?? "") },
+        }))}
+      />
+      <LowerBand>
+        <NotesBlock
+          notes={client.notes}
+          canEdit={canUpdate}
+          onEdit={() => setEditNotes(true)}
+          editor={editNotes ? <NotesEditor title="" initialNotes={client.notes || ""} onChanged={() => setEditNotes(false)} onSave={(notes) => writes.updateNotes(id, notes)} placeholder="Add notes about this client..." /> : undefined}
+        />
+        <Column title="Other contacts" links={<LinkButton onClick={() => open("contacts")}>Contacts ›</LinkButton>}>
+          {contacts.filter((c) => !c.isPrimary).slice(0, 3).map((c) => <Line key={c.id}>{c.name || c.email}{c.role ? <span className="text-muted"> · {c.role}</span> : null}</Line>)}
+          {contacts.filter((c) => !c.isPrimary).length === 0 ? <p className="text-muted">None yet</p> : null}
+        </Column>
+      </LowerBand>
+      <RecentBlock entityType="client" entityId={id} onHistory={() => open("history")} />
     </div>
   );
 
@@ -170,20 +204,13 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
     }] : []),
     {
       value: "contacts", label: "Contacts", count: contacts.length,
-      panel: <CanDo resource="client" action="update" fallback={<ReadOnlyContactsList contacts={contacts} legacy={client} />}><ClientContactsManager clientId={id} contacts={contacts} /></CanDo>,
+      panel: <ClientContactsTab clientId={id} contacts={contacts} legacy={client} canUpdate={canUpdate} />,
     },
     {
       value: "files", label: "Files", count: client.media?.length ?? 0,
-      panel: (
-        <MediaUploader
-          entityType="client" entityId={id} accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,image/*"
-          existingMedia={(client.media || []).map((m: MediaItem) => m)}
-          onUploadComplete={async (f) => { await media.add({ parentId: id, fileId: f.id, type: "DOCUMENT" }); }}
-          onRemove={async (mediaId) => { await media.remove(mediaId); }}
-        />
-      ),
+      panel: <ClientFilesTab clientId={id} files={(client.media ?? []) as ClientFile[]} canUpdate={canUpdate} />,
     },
-    { value: "history", label: "History", panel: <ActivityTimeline entityType="client" entityId={id} limit={25} /> },
+    { value: "history", label: "History", panel: <RecordHistory entityType="client" entityId={id} /> },
   ];
 
   const banner = !active ? (
@@ -196,13 +223,30 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
         crumb={{ label: "Clients", href: "/clients" }}
         title={client.name}
         status={status}
-        meta={[client.type ? clientTypeLabels[client.type] : null, primary?.name ?? client.contactName, `${client.projects.length} job${client.projects.length === 1 ? "" : "s"}`].filter(Boolean)}
+        meta={[client.type ? clientTypeLabels[client.type] : null, primary?.name ?? client.contactName, email, primary?.phone ?? client.contactPhone, client.tags?.length ? client.tags.join(" · ") : null].filter(Boolean)}
         banner={banner}
         onEdit={canUpdate ? () => router.push(`/clients/${id}?edit=1`) : undefined}
         phonePrimary={canUpdate ? { label: "Edit", onSelect: () => router.push(`/clients/${id}?edit=1`) } : undefined}
         menu={menu}
         tabs={tabs}
-        rail={<Facts title="At a glance" facts={[{ label: "Contact", value: primary?.name ?? client.contactName }, { label: "Terms", value: client.paymentTerms }, { label: "Open jobs", value: String(openJobs.length) }]} />}
+        rail={
+          <>
+            {account ? (
+              <RailBlock title="Account">
+                <Line><b className="t-mono">{formatCurrency(unpaid)}</b> <span className="text-muted">outstanding</span></Line>
+                <Line><span className="text-muted">{formatCurrency(lifetime)} invoiced · {plural(jobsTotal, "job")}</span></Line>
+              </RailBlock>
+            ) : null}
+            <RailBlock title="Billing">
+              <Line label="ABN">{client.taxId}</Line>
+              <Line label="Terms">{client.paymentTerms || "Org default"}</Line>
+              <Line label="Discount">{client.defaultDiscount ? `${Number(client.defaultDiscount)}%` : null}</Line>
+              {xeroLinked ? <Line label="Xero">{xeroWord}</Line> : null}
+              {canUpdate ? <LinkButton href={`/clients/${id}?edit=1`}>Edit client</LinkButton> : null}
+            </RailBlock>
+            {client.billingAddress ? <RailBlock title="Billing address"><Line><AddressDisplay address={client.billingAddress} latitude={client.billingLatitude} longitude={client.billingLongitude} label={`${client.name} — Billing`} compact /></Line></RailBlock> : null}
+          </>
+        }
       />
       <ClientMergeDialog open={mergeOpen} onOpenChange={setMergeOpen} orgId={orgId} loser={{ id, name: client.name }} />
       <Dialog open={xeroOpen} onOpenChange={setXeroOpen}>

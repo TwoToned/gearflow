@@ -7,6 +7,7 @@ import { canSeeJobCost } from "./lib/crewPayVisibility";
 import { collectCapped } from "./lib/pagination";
 import { effectiveQuoteStatus } from "./lib/quoteState";
 import { resolveNow } from "./lib/projectSegments";
+import { clientFacts } from "./lib/clientListFacts";
 
 /**
  * The client record's account view (UX Phase 13, spec §9m, `Quotes & invoices` tab): the
@@ -71,6 +72,8 @@ export const clientAccount = query({
       quotes: quotes.sort((a, b) => (b.sentAt ?? 0) - (a.sentAt ?? 0)),
       // The Jobs tab's per-job figure: the job's stored `total` (the same number the client's Quoted / Lifetime read),
       // behind the job-cost line like everything else here. Absent total = no entry (a dash), never 0.
+      // The headline figures, from the ONE derivation the Clients list uses (quoted = jobs still quoting, lifetime = every job but cancelled).
+      facts: (({ quoted, lifetime }) => ({ quoted: quoted ?? 0, lifetime: lifetime ?? 0 }))(clientFacts(jobs, invoices.rows.filter((i) => i.organizationId === orgId), Math.floor(now / 86_400_000), true)),
       jobTotals: jobs.filter((p) => typeof p.total === "number").map((p) => ({ projectId: p.id, total: p.total as number })),
       truncated: invoices.truncated || projects.truncated,
     };

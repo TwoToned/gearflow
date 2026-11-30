@@ -74,7 +74,6 @@ function healthOf(account: Account | null | undefined, open: (tab: string) => vo
   return items;
 }
 
-const lifetimeOf = (a: Account | null | undefined) => (a ? a.invoices.filter((i) => i.status !== "VOID").reduce((s, i) => s + i.total, 0) : 0);
 
 const sumUnpaid = (a: Account | null | undefined) => (a ? a.invoices.filter((i) => i.status === "ISSUED" && i.paymentStatus !== "PAID").reduce((s, i) => s + i.total - i.amountPaid, 0) : 0);
 
@@ -131,7 +130,8 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
   const unpaid = sumUnpaid(account);
   const xeroMapped = !!client.xeroContactId;
   const health = healthOf(account, open, now, { xeroLinked, xeroMapped, hasPrimary: !!primary || (contacts.length === 0 && !!client.contactName), onMap: canUpdate ? () => setXeroOpen(true) : undefined });
-  const lifetime = lifetimeOf(account);
+  const lifetime = account?.facts.lifetime ?? 0;
+  const quoted = account?.facts.quoted ?? 0;
   const jobsTotal = client.projects.length;
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const email = primary?.email ?? client.contactEmail;
@@ -143,7 +143,7 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
       <OverviewHero
         overline="Account"
         headline={account && unpaid > 0 ? `${formatCurrency(unpaid)} outstanding` : account ? "Nothing outstanding" : plural(openJobs.length, "open job")}
-        lead={[plural(jobsTotal, "job"), `${openJobs.length} open`, account ? `${formatCurrency(lifetime)} invoiced` : null].filter(Boolean).join(" · ")}
+        lead={[plural(jobsTotal, "job"), `${openJobs.length} open`, account ? `${formatCurrency(lifetime)} lifetime` : null, account && quoted > 0 ? `${formatCurrency(quoted)} quoted` : null].filter(Boolean).join(" · ")}
         items={health}
         allClear={account ? "Nothing needs a look." : "Nothing to show."}
       />
@@ -234,7 +234,8 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
             {account ? (
               <RailBlock title="Account">
                 <Line><b className="t-mono">{formatCurrency(unpaid)}</b> <span className="text-muted">outstanding</span></Line>
-                <Line><span className="text-muted">{formatCurrency(lifetime)} invoiced · {plural(jobsTotal, "job")}</span></Line>
+                <Line><span className="text-muted">{formatCurrency(lifetime)} lifetime · {plural(jobsTotal, "job")}</span></Line>
+                {quoted > 0 ? <Line><span className="text-muted">{formatCurrency(quoted)} quoted</span></Line> : null}
               </RailBlock>
             ) : null}
             <RailBlock title="Billing">

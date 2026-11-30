@@ -45,6 +45,15 @@ describe("clientAccount totals", () => {
     expect(res?.jobTotals).toEqual([{ projectId: "p1", total: 4321.5 }]);
   });
 
+  test("facts: quoted = jobs still quoting, lifetime = every job but cancelled (the list's own derivation)", async () => {
+    const t = await seed();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("projects", { id: "p3", organizationId: ORG, clientId: "c1", name: "p3", projectNumber: "p3", status: "CANCELLED", isTemplate: false, total: 1000, updatedAt: 1 } as never);
+    });
+    const res = await account(t, asUser);
+    expect(res?.facts).toEqual({ quoted: 4321.5, lifetime: 4321.5 });
+  });
+
   test("each quote carries its frozen snapshot total, null when it has none", async () => {
     const t = await seed();
     const res = await account(t, asUser);

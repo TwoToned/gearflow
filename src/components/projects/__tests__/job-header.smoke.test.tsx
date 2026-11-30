@@ -307,7 +307,7 @@ describe("JobHeader", () => {
     setup();
     expect(screen.getByRole("link", { name: "Back to jobs" }).getAttribute("href")).toBe("/projects");
     expect(screen.getByRole("heading", { name: "Hilton gala" })).toBeTruthy();
-    expect(document.querySelector('[data-slot="phone-summary"]')?.textContent).toBe("#2341 · Confirmed · 12 Nov – 14 Nov · v3 live");
+    expect(document.querySelector('[data-slot="phone-summary"]')?.textContent).toMatch(/^#2341 · Confirmed · Thu,? 12 – Sat,? 14 Nov · v3 live$/);
     // Nothing inline but the ⋯ and the primary.
     expect(screen.queryByRole("button", { name: /^Documents/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();

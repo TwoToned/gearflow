@@ -316,7 +316,7 @@ describe("Overview › When · Where · Who · Recent", () => {
     const user = userEvent.setup();
     const { onOpenTab, onOpenDiscussion } = setup();
     const facts = screen.getByRole("region", { name: "When, where and who" });
-    expect(facts.textContent).toContain("12 Nov – 14 Nov · 3 days");
+    expect(facts.textContent).toMatch(/Thu,? 12 – Sat,? 14 Nov · 3 days/);
     expect(facts.textContent).toContain("Hilton Sydney · Grand Ballroom");
     expect(facts.textContent).toContain("Priya Shah");
     expect(facts.textContent).toContain("PM Jayden Cole");

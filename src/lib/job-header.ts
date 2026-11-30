@@ -6,7 +6,7 @@ import type { DetailHeaderProps } from "@/components/ui/detail-header";
 import type { ActionItem, ActionMenuSpec } from "@/lib/primitives/types";
 import type { LabelIndexEntry } from "@/lib/pdfme/container-labels";
 import { getStatusIntent } from "@/lib/status-colors";
-import { formatDateDayMonth } from "@/lib/formatters";
+import { formatWeekday, formatWeekdayDayMonth } from "@/lib/formatters";
 import { labelGroup } from "@/lib/warehouse-label-items";
 import { ALL_PROJECT_STATUSES, nextStage, progressFor, projectStatusLabel } from "@/lib/job-lifecycle";
 
@@ -236,13 +236,15 @@ function inclusiveDays(start: Date, end: Date): number {
   return Math.max(1, Math.round((b - a) / DAY_MS) + 1);
 }
 
-/** The meta line's dates: `12 Oct – 14 Oct · 3 days`, `12 Oct · 1 day`, or null with no rental dates. */
+/** The meta line's dates: `Wed 12 – Fri 14 Nov · 3 days` (the month once when it is shared), `Wed 12 Nov · 1 day`, or null with no rental dates. */
 export function rentalDatesLabel(start: string | null | undefined, end: string | null | undefined): string | null {
   if (!start) return null;
   const s = new Date(start);
   const e = end ? new Date(end) : s;
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return null;
   const days = inclusiveDays(s, e);
-  const span = days === 1 ? formatDateDayMonth(s) : `${formatDateDayMonth(s)} – ${formatDateDayMonth(e)}`;
+  const sameMonth = s.getFullYear() === e.getFullYear() && s.getMonth() === e.getMonth();
+  const from = sameMonth ? `${formatWeekday(s)} ${s.getDate()}` : formatWeekdayDayMonth(s);
+  const span = days === 1 ? formatWeekdayDayMonth(s) : `${from} – ${formatWeekdayDayMonth(e)}`;
   return `${span} · ${days} ${days === 1 ? "day" : "days"}`;
 }

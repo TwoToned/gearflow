@@ -129,8 +129,8 @@ describe("jobPhoneMenuSpec / jobPhoneSummary (compact phone header)", () => {
   });
 
   it("the meta line is number · status · dates · vN live, skipping what is missing", () => {
-    expect(jobPhoneSummary({ projectNumber: "#2341", statusLabel: "Confirmed", start: "2026-11-12T00:00:00", end: "2026-11-14T00:00:00", liveVersionNumber: 3 })).toBe(
-      "#2341 · Confirmed · 12 Nov – 14 Nov · v3 live",
+    expect(jobPhoneSummary({ projectNumber: "#2341", statusLabel: "Confirmed", start: "2026-11-12T00:00:00", end: "2026-11-14T00:00:00", liveVersionNumber: 3 })).toMatch(
+      /^#2341 · Confirmed · Thu,? 12 – Sat,? 14 Nov · v3 live$/,
     );
     expect(jobPhoneSummary({ projectNumber: "#2341", statusLabel: "Enquiry", start: null, end: null })).toBe("#2341 · Enquiry");
   });
@@ -140,6 +140,8 @@ describe("rentalDatesLabel", () => {
   it("counts calendar days inclusively", () => {
     expect(rentalDatesLabel("2026-11-12T00:00:00", "2026-11-14T00:00:00")).toMatch(/ · 3 days$/);
     expect(rentalDatesLabel("2026-11-12T00:00:00", null)).toMatch(/ · 1 day$/);
+    expect(rentalDatesLabel("2026-11-12T00:00:00", "2026-11-14T00:00:00")).toMatch(/^Thu,? 12 – Sat,? 14 Nov · 3 days$/); // the month once when shared
+    expect(rentalDatesLabel("2026-11-30T00:00:00", "2026-12-02T00:00:00")).toMatch(/^Mon,? 30 Nov – Wed,? 2 Dec · 3 days$/);
     expect(rentalDatesLabel(null, null)).toBeNull();
     expect(rentalDatesLabel("garbage", null)).toBeNull();
   });

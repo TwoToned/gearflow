@@ -32,6 +32,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/auth-client", () => ({ useActiveOrganization: () => ({ data: { id: "org_1" } }) }));
 vi.mock("@/lib/use-permissions", () => ({ useCanDo: () => state.canPublish }));
+vi.mock("@/components/ui/url-saved-views", () => ({ UrlSavedViewsMenu: () => null }));
 vi.mock("@/hooks/use-stable-now", () => ({ useStableNow: () => Date.UTC(2026, 10, 24, 12) }));
 vi.mock("@/hooks/use-xero-linked", () => ({ useXeroIntegration: () => state.xero }));
 vi.mock("@/server/finance-documents", () => ({ generateQuoteArtifact: vi.fn(), generateInvoiceArtifact: vi.fn() }));
@@ -130,9 +131,23 @@ describe("Finance hub", () => {
     state.search = "tab=invoices&seg=overdue";
     setData();
     render(<FinanceHub />);
-    expect(screen.getByText("Overdue", { selector: "span span" })).toBeTruthy();
+    const row = screen.getByText("INV-0041").closest("tr")!;
+    expect(within(row).getByText("Overdue")).toBeTruthy();
+    expect(within(row).getByText(/d overdue/)).toBeTruthy(); // the line under the status: days late
     expect(screen.getByText("Synced")).toBeTruthy();
     expect(screen.getByText("INV-0041")).toBeTruthy();
+  });
+
+  it("the money words sit UNDER the Finance head, and the head's ⋯ offers the CSV export", async () => {
+    state.search = "tab=invoices";
+    setData();
+    const user = userEvent.setup();
+    render(<FinanceHub />);
+    const head = screen.getByRole("heading", { name: "Finance" });
+    const money = screen.getByRole("group", { name: "Money" });
+    expect(head.compareDocumentPosition(money) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Finance options/ }));
+    expect(await screen.findByRole("menuitem", { name: "Export Invoices (CSV)" })).toBeTruthy();
   });
 
   it("without a Xero connection the Xero column is absent and a one-line note says so", () => {

@@ -198,7 +198,7 @@ export function invoiceColumns(moneyVisible: boolean, xeroConnected: boolean): F
 
 // ─── Rows ────────────────────────────────────────────────────────────────
 
-interface HubProjectSource {
+export interface HubProjectSource {
   id: string;
   projectNumber: string;
   name: string;
@@ -263,11 +263,35 @@ export function quoteWhenLine(q: Pick<QuoteSource, "status" | "daysLeft">): stri
   return undefined;
 }
 
-/** A sent quote inside its last week, or a fresh expiry, is the thing to chase: a dot-word on the row. */
-function quoteFlags(q: QuoteSource): LineRowData["flags"] {
-  if (q.status === "SENT" && q.daysLeft != null && q.daysLeft >= 0 && q.daysLeft <= 7) return [{ label: `${q.daysLeft}d left`, tone: "warning" }];
-  if (q.status === "EXPIRED" && !q.dismissed) return [{ label: quoteWhenLine(q) ?? "Expired", tone: "error" }];
-  return [];
+/** The line under a quote's status: `5d left` / `expires today` / `expired 3d ago` (an acknowledged expiry is quiet). */
+export function quoteStatusLine(q: Pick<QuoteSource, "status" | "daysLeft" | "dismissed">): string | undefined {
+  if (q.status === "SENT" && q.daysLeft === 0) return "expires today";
+  if (q.status === "EXPIRED" && q.dismissed) return undefined;
+  return quoteWhenLine(q);
+}
+
+/** The two-line date cell of a quote: `Sent 4 Nov` over `valid to 18 Nov` (or `Never sent`). */
+export function quoteDateLines(q: Pick<QuoteSource, "sentAt" | "validUntil">, timeZone?: string | null): [string, string?] {
+  if (q.sentAt == null) return ["Never sent"];
+  return [`Sent ${dateLabel(q.sentAt, timeZone)}`, q.validUntil != null ? `valid to ${dateLabel(q.validUntil, timeZone)}` : undefined];
+}
+
+/** The two-line date cell of an invoice: `Due 18 Nov` over `issued 4 Nov · $x paid`; a draft or void has one line. */
+export function invoiceDateLines(i: Pick<InvoiceSource, "pill" | "issuedAt" | "dueDate" | "total" | "outstanding">, timeZone?: string | null): [string, string?] {
+  if (i.pill === "VOID") return ["Voided"];
+  if (i.issuedAt == null) return ["Not issued"];
+  const issued = `issued ${dateLabel(i.issuedAt, timeZone)}`;
+  const paid = i.total != null && i.outstanding != null && i.total - i.outstanding > 0 ? `${dollars(i.total - i.outstanding)} paid` : undefined;
+  const second = [issued, paid].filter(Boolean).join(" · ");
+  if (i.pill === "PAID") return ["Paid", second];
+  if (i.dueDate == null) return [`Issued ${dateLabel(i.issuedAt, timeZone)}`, paid];
+  return [`Due ${dateLabel(i.dueDate, timeZone)}`, second];
+}
+
+/** A quote's Job cell: the job NAME over its client; an invoice's: the name over `#num · client`. */
+export function jobCellLines(p: HubProjectSource | null, withNumber: boolean): [string, string?] {
+  if (!p) return ["—"];
+  return [p.name, withNumber ? `${p.projectNumber} · ${p.clientName ?? "No client"}` : (p.clientName ?? undefined)];
 }
 
 export function quoteRow(q: QuoteSource, menu?: ActionMenuSpec, timeZone?: string | null): LineRowData {
@@ -279,12 +303,13 @@ export function quoteRow(q: QuoteSource, menu?: ActionMenuSpec, timeZone?: strin
     subtitle: q.project?.name,
     facts: defined({
       job: jobFact(q.project),
+      status: text(quoteStatusLine(q)),
       sent: text(q.sentAt == null ? undefined : dateLabel(q.sentAt, timeZone)),
       // Absent when the server did not send it; a sent quote's frozen total prints, a draft has none.
       total: q.total != null ? { kind: "money", amount: q.total } : undefined,
     }),
     status: quoteStatusValue(q.status),
-    flags: quoteFlags(q),
+    flags: [],
     menu,
     href: q.project ? financeHref(q.project.id) : undefined,
   };
@@ -313,6 +338,7 @@ export function invoiceRow(i: InvoiceSource, menu?: ActionMenuSpec, timeZone?: s
     subtitle: invoiceKindLine(i),
     facts: defined({
       job: jobFact(i.project),
+      status: text(invoiceStatusLine(i)),
       issued: text(i.issuedAt == null ? undefined : dateLabel(i.issuedAt, timeZone)),
       xero: i.xero ? text(XERO_WORDS[i.xero.status] ?? i.xero.status) : undefined,
       total: i.total != null ? { kind: "money", amount: i.total } : undefined,
@@ -326,7 +352,7 @@ export function invoiceRow(i: InvoiceSource, menu?: ActionMenuSpec, timeZone?: s
 }
 
 /** A job still to invoice a deposit for (the `Deposit due` segment): a project row, not an invoice. */
-export function toRaiseRow(r: ToRaiseSource): LineRowData {
+export function toRaiseRow(r: ToRaiseSource, menu?: ActionMenuSpec): LineRowData {
   return {
     id: r.id,
     kind: "job",
@@ -337,6 +363,7 @@ export function toRaiseRow(r: ToRaiseSource): LineRowData {
       total: r.amount != null ? { kind: "money", amount: r.amount } : undefined,
     }),
     status: { label: "Deposit due", intent: "warning" as ColorIntent },
+    menu,
     href: financeHref(r.id),
   };
 }

@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (772 agent-reachable)
+## Operations (777 agent-reachable)
 
 ### (uncategorised)
 - `categorySlotsWrites.moveSubHireGroupToCategory` (mutation, scope: project:manage_line_items,subHire:update)
@@ -50,6 +50,8 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `projectTasksWrites.undoUpdateNative` (mutation, scope: work:update,project:update)
 - `projectTasksWrites.updateNative` (mutation, scope: work:update,project:update)
 - `projectTemplateWrites.applyTemplateNative` (mutation, scope: project:create,project:update)
+- `saleSourceWrites.setSaleSourceNative` (mutation, scope: project:manage_line_items,asset:update)
+- `saleSourceWrites.undoSaleSourceNative` (mutation, scope: project:manage_line_items,asset:update)
 - `subHirePurchaseOrderWrites.createPurchaseOrderNative` (mutation, scope: subHire:update,supplier:create)
 - `subHirePurchaseOrderWrites.undoCreatePurchaseOrderNative` (mutation, scope: subHire:update,supplier:create,supplier:delete)
 - `subHiresWrites.coverShortfallNative` (mutation, scope: subHire:update,subHire:create,project:manage_line_items)
@@ -483,6 +485,9 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `groupTemplatesWrites.deleteTemplateNative` (mutation, scope: project:manage_line_items)
 - `groupTemplatesWrites.saveGroupAsTemplateNative` (mutation, scope: project:manage_line_items)
 - `groupTemplatesWrites.updateTemplateNative` (mutation, scope: project:manage_line_items)
+- `kitMemberWrites.removeKitMemberNative` (mutation, scope: project:manage_line_items)
+- `kitMemberWrites.setKitMemberQuantityNative` (mutation, scope: project:manage_line_items)
+- `kitMemberWrites.undoKitMemberChangeNative` (mutation, scope: project:manage_line_items)
 - `kitPricingWrites.setKitPricingModeNative` (mutation, scope: project:manage_line_items)
 - `kitPricingWrites.undoKitPricingModeNative` (mutation, scope: project:manage_line_items)
 - `lineItemDuplicateWrites.duplicateLineNative` (mutation, scope: project:manage_line_items)

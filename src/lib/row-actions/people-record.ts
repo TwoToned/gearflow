@@ -103,7 +103,7 @@ export function buildContactRowActions(ctx: ContactRowCtx): ActionMenuSpec {
     items: compact([
       ctx.onEdit && { key: "edit", label: "Edit…", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
       ctx.onMakePrimary && { key: "primary", label: "Make primary", group: "edit", icon: Star, onSelect: ctx.onMakePrimary },
-      ctx.email && { key: "email", label: "Email", group: "reporting", icon: Mail, onSelect: () => { window.location.href = `mailto:${ctx.email}`; } },
+      !!ctx.email && { key: "email", label: "Email", group: "reporting", icon: Mail, onSelect: () => { window.location.href = `mailto:${ctx.email}`; } },
       ctx.onRemove && {
         key: "remove", label: "Remove…", group: "danger", icon: Trash2, danger: true, onSelect: ctx.onRemove,
         confirm: { title: `Remove ${ctx.label}?`, body: "The contact is removed from this record. Its jobs, quotes and invoices are not affected.", confirmLabel: "Remove contact" },

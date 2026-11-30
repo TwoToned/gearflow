@@ -102,6 +102,62 @@ describe("buildEquipmentSections", () => {
     expect(keys({ editLine: () => {} })).not.toContain("sub-hire-shortfall");
   });
 
+  it("the category head carries the derived subtotal, its count, and the short / unpriced / Combined price words", () => {
+    const head = buildEquipmentSections(input()).sections[0].section;
+    // three priced loose lines (3 x 10) + the group's bundle (100): derived, not stored
+    expect(head.amount).toBe(130);
+    expect(head.count).toBe(4);
+    expect(head.flags).toEqual([]);
+
+    const unpricedLine = { ...line("u"), unitPrice: null, lineTotal: null, modelId: "m9" } as unknown as LineItemData;
+    const rolled = {
+      ...cat,
+      pricingDisplay: "ROLLUP",
+      lineItems: [line("a"), unpricedLine],
+      groups: [],
+      mixedGroups: undefined,
+    } as unknown as CategoryData;
+    const over = { a: { overBy: 2, inherited: false } } as unknown as EquipmentSectionsInput["overbookedMap"];
+    const h = buildEquipmentSections(input({ categories: [rolled], overbookedMap: over })).sections[0].section;
+    expect(h.flags).toEqual([
+      { label: "2 short", tone: "error" },
+      { label: "1 unpriced", tone: "warning" },
+      { label: "Combined price", tone: "info" },
+    ]);
+    expect(h.amount).toBe(10);
+  });
+
+  it("a category with nothing priced has a BLANK subtotal, never $0", () => {
+    const blank = { ...cat, lineItems: [{ ...line("u"), unitPrice: null, lineTotal: null }], groups: [], mixedGroups: undefined } as unknown as CategoryData;
+    expect(buildEquipmentSections(input({ categories: [blank] })).sections[0].section.amount).toBeNull();
+  });
+
+  it("category Move up / Move down are absent at the edges and without a handler", () => {
+    const second = { ...cat, id: "c2", name: "Video" } as unknown as CategoryData;
+    const items = (idx: number, handlers: Partial<EquipmentHandlers>) =>
+      buildEquipmentSections(input({ categories: [cat, second], handlers: handlers as EquipmentHandlers })).sections.filter((s) => s.section.id.startsWith("cat-"))[idx].section.menu?.items.map((i) => i.key) ?? [];
+    const moveCategory = () => {};
+    expect(items(0, { moveCategory })).toContain("move-down");
+    expect(items(0, { moveCategory })).not.toContain("move-up");
+    expect(items(1, { moveCategory })).toContain("move-up");
+    expect(items(1, { moveCategory })).not.toContain("move-down");
+    expect(items(0, {})).not.toContain("move-down");
+  });
+
+  it("Find and Filter drop non-matching lines and groups; the head count follows what shows", () => {
+    const rows = (filter: EquipmentSectionsInput["filter"]) =>
+      buildEquipmentSections(input({ filter })).sections.map((s) => [s.section.id, s.rows.map((r) => r.id)]);
+    expect(rows({ q: "line b", filter: "all" })).toEqual([["cat-c1", ["b"]], ["uncat-zone", []]]);
+    // a group stays when one of its members matches
+    expect(rows({ q: "line m1", filter: "all" }).map(([id]) => id)).toContain("grp-g1");
+    const over = { b: { overBy: 1, inherited: false } } as unknown as EquipmentSectionsInput["overbookedMap"];
+    const short = buildEquipmentSections(input({ filter: { q: "", filter: "short" }, overbookedMap: over }));
+    expect(visibleRowIds(short.sections)).toEqual(["b"]);
+    expect(short.sections[0].section.count).toBe(1);
+    // unfiltered subtotal: the head is the category's, not the filter's
+    expect(short.sections[0].section.amount).toBe(130);
+  });
+
   it("cannot drag without permission; the Cost column is opt-in", () => {
     const { rowMeta } = buildEquipmentSections(input({ canDrag: false }));
     expect(rowMeta.get("a")?.disabled).toBe(true);

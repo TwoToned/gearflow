@@ -1144,11 +1144,33 @@ components (deleted: `GroupRow`, `SubHireGroupRow`, `LineItemRow`, `CategoryRow`
 `src/lib/row-actions/` (one `ActionMenu` per row, absent-not-disabled); selection is `useRowSelection` + `BulkBar`;
 drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop resolution still `use-equipment-dnd.ts`).
 
-- **AddBar replaces `Add ▾`.** Under the list: type to find gear/kits (Enter adds with a blank price, the server
-  auto-prices; Undo on a fresh line); Sub-hire / Custom / Sale open the existing add dialog. `?modelId` still preselects
-  once per mount. New group / New category live in the list's ⋯.
-- **Footer.** `FooterTotals` appears once, from the project's STORED `subtotal/discountAmount/taxAmount/total`
-  (`src/lib/equipment-footer-totals.ts`); hidden on a non-live version; blank is `null`, never $0.
+- **Toolbar (UX fidelity, slice A).** `equipment-toolbar.tsx`: view words · `Find a line` · `Filter ▾` · ⋯ · primary
+  `+ Add`. Find and Filter live in the URL (`?q=`, `?filter=`; `use-equipment-filter.ts`, defaults omitted, junk dropped).
+  Filter is All · Short · Unpriced · Sub-hire · Optional · Hidden on documents · Needs review and the button wears the
+  active word (`Short ▾`); the per-line test is `src/lib/equipment-filter.ts`, reading facts the row already carries (the
+  derived overbooking answer, `isUnpricedLine`, `isLinePriceHidden`, the open review marker). A group with no matching member
+  drops out; the category head's subtotal stays the whole category's. The ⋯ is Expand all · Collapse all · Show/Hide cost &
+  margin · Sync accessories / kits (+ New group / New category).
+- **`+ Add` (`A`) replaces the inline AddBar** on the job: a popover (a bottom sheet on a phone) over the SAME
+  `AddBarCommand`; chips All · Gear · Kits · Sub-hire · Custom · Sale; Enter adds with a blank price (the server auto-prices;
+  Undo on a fresh line); a model already on the job shows `already ×4 here → ×5`; free text also offers `Add "x" as a custom
+  line` / `Sub-hire "x"` (both open the existing add dialog). Phone: a sticky red `+ Add line` bar that the BulkBar replaces
+  while anything is ticked. `?modelId` still preselects once per mount. `EquipmentAddBar` (the inline bar, same
+  `useEquipmentAdd` logic) remains for the new-job wizard's What step only.
+- **Category head.** Count, a derived subtotal right-aligned (`equipment-summary.ts`: the recalc arithmetic, blank when
+  nothing is priced, never stored), `n short` (error), `n unpriced` (warning), `Combined price` (info). ⋯ gains Move up /
+  Move down (the drag's own `reorderCategoriesNative`, absent at the edges) and uses the mockup's words (Show combined price /
+  Show individual prices / Delete category).
+- **Footer.** `EquipmentFooter` (`equipment-footer.tsx`): left `n lines · n short · n unpriced · sub-hire $ · n% margin`
+  (margin only when the server sent every sub-hire group's cost), right `Breakdown` (dialog: Gear and kits, Sub-hire charged
+  on, Sales, Services, Discounts, Total, Sub-hire cost of confirmed orders) and `Total $ ex GST`. The total and Breakdown come
+  from the project's STORED anchors only (`subtotal - discountAmount`, `equipmentRevenue`, `saleRevenue`,
+  `subHireCostTotal`); services is the leftover of the anchors, never summed from rows. A non-live version prints the counts
+  but no total; blank is `null`, never $0. (`equipment-footer-totals.ts` remains for the Client view.)
+- **Bulk bar.** `n lines selected · m in groups`; `Sub-hire N short` (primary; walks the existing shortfall sheet one short
+  line at a time, only with `subHire:create`), Edit…, Move to… (Group… / Category…), Exclude from ROI (the row verb's own
+  `setRoiExclusion` per eligible line, skips named), Delete. `Confirm N orders` is not built: an order row is
+  `selectable: false`, so a selection can never hold one.
 - **Orders section.** The job's sub-hire orders are `selectable: false` rows pinned at the end of the table
   (`equipment-orders-section.ts`); ⋯ = Edit order, the next lifecycle step and Cancel, from ONE transition table
   (`src/lib/sub-hire-transitions.ts`, also used by the order dialog).

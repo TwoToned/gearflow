@@ -6,9 +6,11 @@ import type { LineRowListSection } from "@/components/ui/line-row";
 import { canEditAccessoryPlan } from "@/lib/accessory-plan-eligibility";
 import { EQUIPMENT_COLUMNS, equipmentRowModel, type EquipmentRowCtx } from "@/lib/equipment-row-model";
 import type { InlineLineItemPatch } from "@/lib/line-item-edit-payload";
+import { isFilterActive, lineMatches, type EquipmentFilterState } from "@/lib/equipment-filter";
 import { canConvertBackToInventory, canConvertToCustomUnit } from "@/lib/off-inventory";
 import type { OverbookedInfo } from "@/lib/overbooking-core";
-import type { ActionItem, FactColumn, LineRowData, LineRowSectionData, RowSelection } from "@/lib/primitives/types";
+import { ROLLUP_SUBTOTAL_LABEL } from "@/lib/category-pricing-display";
+import type { ActionItem, FactColumn, LineRowData, LineRowSectionData, RowFlag, RowSelection } from "@/lib/primitives/types";
 import { buildCategoryActions } from "@/lib/row-actions/category";
 import { buildGearLineActions } from "@/lib/row-actions/gear-line";
 import { buildGroupActions } from "@/lib/row-actions/group";
@@ -22,6 +24,8 @@ import type { SortableMeta } from "./equipment-list-dnd";
 import type { EquipmentRowEditorTarget } from "./equipment-row-editor";
 import { lineGrossAmount } from "@/lib/discount-mode";
 import { CommentButton, StageCell, type CommentTarget } from "./equipment-row-extras";
+import { canSubHireShortfall } from "./equipment-bulk";
+import { summarizeCategory } from "./equipment-summary";
 import { InlineEditableDiscount, InlineEditablePercent, InlineEditablePrice, InlineEditableQuantity } from "./line-item-inline-cells";
 
 /**
@@ -79,6 +83,8 @@ export interface EquipmentHandlers {
   renameCategory: (cat: CategoryData) => void;
   removeCategory: (cat: CategoryData) => void;
   setPricingDisplay: (cat: CategoryData, next: "ITEMISED" | "ROLLUP") => void;
+  /** Absent when the member cannot reorder; the head then has no Move up / Move down. */
+  moveCategory?: (cat: CategoryData, direction: "up" | "down") => void;
   addToTarget: (target: { categoryId?: string; groupId?: string; label: string }, kind: "own-stock" | "kit" | "custom") => void;
   // project groups
   toggleGroup: (id: string) => void;
@@ -112,6 +118,8 @@ export interface EquipmentSectionsInput {
   customUnit?: CustomUnitContextValue | null;
   /** Discussion badges (per line and per Project Group); absent = none rendered. */
   comments?: CommentTarget;
+  /** Find + Filter (`?q=` / `?filter=`); absent or inactive = every line shows. */
+  filter?: EquipmentFilterState;
   handlers: EquipmentHandlers;
 }
 
@@ -130,6 +138,26 @@ type Ctx = EquipmentSectionsInput & {
 const liId = (id: string) => `li-${id}`;
 const num = (v: unknown): number | null => (v == null || v === "" ? null : Number(v));
 const isVisible = (c: Ctx, i: LineItemData) => !isHiddenFromList(i) && !c.pendingRemovalIds.has(i.id);
+
+/** Find + Filter for one line; `inRollup` is its own category's combined-price state. */
+function passesFilter(c: Ctx, i: LineItemData, inRollup: boolean): boolean {
+  if (!c.filter || !isFilterActive(c.filter)) return true;
+  const marker = c.markerByTarget?.get(i.id);
+  return lineMatches(i, c.filter, {
+    over: i.subHireId != null ? undefined : c.overbookedMap[i.id],
+    inRollup,
+    hasOpenMarker: !!marker && marker.status !== "resolved",
+  });
+}
+
+/** A sub-hire group answers Find by its words, and every filter but `Sub-hire` with no. */
+function subHireGroupPasses(c: Ctx, g: SubHireGroupData): boolean {
+  const f = c.filter;
+  if (!f || !isFilterActive(f)) return true;
+  if (f.filter !== "all" && f.filter !== "subhire") return false;
+  const q = f.q.trim().toLowerCase();
+  return !q || [g.title, g.subHire.supplier?.name, g.subHire.orderNumber].some((t) => !!t && t.toLowerCase().includes(q));
+}
 
 // ─── gear lines ────────────────────────────────────────────────────────────
 
@@ -211,11 +239,6 @@ interface LineWhere {
   inRollup: boolean;
   inGroup: boolean;
   container?: string;
-}
-
-/** A top-level model-backed line that is short of stock and not itself a sub-hire/child. */
-function canSubHireShortfall(item: LineItemData, over?: OverbookedInfo | null): boolean {
-  return !!over && over.overBy > 0 && !over.inherited && !!item.modelId && !item.isKitChild && item.subHireId == null;
 }
 
 function lineRow(item: LineItemData, c: Ctx, where: LineWhere): LineRowData {
@@ -326,11 +349,25 @@ function sectionMetaFor(c: Ctx, id: string, container: string, items: string[], 
   c.sectionMeta.set(id, { sortableId: id, containerId: container, items, disabled });
 }
 
-function projectGroupSection(group: GroupData, cat: CategoryData | null, container: string, containerIds: string[], c: Ctx): LineRowListSection {
+/**
+ * A group's visible members, or `null` when an active Find/Filter drops the group
+ * (no matching member, unless Find names the group itself).
+ */
+function groupItems(c: Ctx, group: GroupData, inRollup: boolean): LineItemData[] | null {
+  const items = (group.lineItems ?? []).filter((i) => isVisible(c, i) && passesFilter(c, i, inRollup));
+  if (c.filter && isFilterActive(c.filter) && items.length === 0) {
+    const q = c.filter.q.trim().toLowerCase();
+    if (c.filter.filter !== "all" || !q || !group.title.toLowerCase().includes(q)) return null;
+  }
+  return items;
+}
+
+function projectGroupSection(group: GroupData, cat: CategoryData | null, container: string, containerIds: string[], c: Ctx): LineRowListSection | null {
   const h = c.handlers;
   const id = `grp-${group.id}`;
-  const items = (group.lineItems ?? []).filter((i) => isVisible(c, i));
   const inRollup = cat?.pricingDisplay === "ROLLUP";
+  const items = groupItems(c, group, inRollup);
+  if (!items) return null;
   const where = cat?.id ?? undefined;
   const label = `${cat?.name ?? "Uncategorized"} > ${group.title}`;
   const section: LineRowSectionData = {
@@ -440,13 +477,27 @@ function categorySlots(cat: CategoryData): MixedGroupSlot[] {
   return cat.mixedGroups ?? cat.groups.map<MixedGroupSlot>((g) => ({ kind: "project", sortOrder: g.sortOrder, projectGroupId: g.id }));
 }
 
-function categoryHead(cat: CategoryData, count: number, c: Ctx): LineRowSectionData {
+/** The head's words: `n short` (error), `n unpriced` (warning), `Combined price` (a fact, not a problem). */
+function categoryFlags(summary: { shortUnits: number; unpriced: number }, rolledUp: boolean): RowFlag[] {
+  const out: RowFlag[] = [];
+  if (summary.shortUnits > 0) out.push({ label: `${summary.shortUnits} short`, tone: "error" });
+  if (summary.unpriced > 0) out.push({ label: `${summary.unpriced} unpriced`, tone: "warning" });
+  if (rolledUp) out.push({ label: ROLLUP_SUBTOTAL_LABEL, tone: "info" });
+  return out;
+}
+
+function categoryHead(cat: CategoryData, count: number, c: Ctx, index: number, total: number): LineRowSectionData {
   const h = c.handlers;
   const target = (kind: "own-stock" | "kit" | "custom") => () => h.addToTarget({ categoryId: cat.id, label: cat.name }, kind);
+  const summary = summarizeCategory(cat, c.overbookedMap);
+  const move = h.moveCategory;
   return {
     id: `cat-${cat.id}`,
     title: cat.name,
     count,
+    // Derived, never stored; blank (not $0) when nothing in the category is priced.
+    amount: summary.amount,
+    flags: categoryFlags(summary, cat.pricingDisplay === "ROLLUP"),
     menu: buildCategoryActions(
       { name: cat.name, pricingDisplay: cat.pricingDisplay },
       {
@@ -454,6 +505,8 @@ function categoryHead(cat: CategoryData, count: number, c: Ctx): LineRowSectionD
         onAddKit: target("kit"),
         onAddCustom: target("custom"),
         onRename: () => h.renameCategory(cat),
+        onMoveUp: move && index > 0 ? () => move(cat, "up") : undefined,
+        onMoveDown: move && index < total - 1 ? () => move(cat, "down") : undefined,
         onSetPricingDisplay: (next) => h.setPricingDisplay(cat, next),
         onRemove: () => h.removeCategory(cat),
       },
@@ -465,11 +518,13 @@ function categorySections(cat: CategoryData, catIds: string[], c: Ctx): LineRowL
   const container = `mixed:${cat.id}`;
   const slots = categorySlots(cat);
   const ids = slotIds(slots);
-  const loose = (cat.lineItems ?? []).filter((i) => isVisible(c, i));
   const where: LineWhere = { catId: cat.id, inRollup: cat.pricingDisplay === "ROLLUP", inGroup: false };
+  const loose = (cat.lineItems ?? []).filter((i) => isVisible(c, i) && passesFilter(c, i, where.inRollup));
   const collapsed = c.collapsedCategories.has(cat.id);
+  const index = catIds.indexOf(`cat-${cat.id}`);
+  const groupCount = cat.groups.filter((g) => groupItems(c, g, where.inRollup) != null).length;
   const head: LineRowListSection = {
-    section: categoryHead(cat, loose.length + cat.groups.length, c),
+    section: categoryHead(cat, loose.length + groupCount, c, index, catIds.length),
     rows: [],
     collapsed,
     onCollapsedChange: (next) => c.handlers.setCategoryCollapsed(cat.id, next),
@@ -494,10 +549,11 @@ function categorySections(cat: CategoryData, catIds: string[], c: Ctx): LineRowL
     flush();
     if (slot.kind === "project") {
       const g = cat.groups.find((x) => x.id === slot.projectGroupId);
-      if (g) out.push(projectGroupSection(g, cat, container, ids, c));
+      const section = g ? projectGroupSection(g, cat, container, ids, c) : null;
+      if (section) out.push(section);
     } else {
       const sg = (cat.subHireGroupTargets ?? []).find((x) => x.id === slot.subHireGroupId);
-      if (sg) out.push(subHireGroupSection(sg, cat, container, ids, c));
+      if (sg && subHireGroupPasses(c, sg)) out.push(subHireGroupSection(sg, cat, container, ids, c));
     }
   }
   flush();
@@ -505,7 +561,7 @@ function categorySections(cat: CategoryData, catIds: string[], c: Ctx): LineRowL
 }
 
 function uncategorisedSections(c: Ctx): LineRowListSection[] {
-  const loose = c.uncategorizedItems.filter((i) => isVisible(c, i));
+  const loose = c.uncategorizedItems.filter((i) => isVisible(c, i) && passesFilter(c, i, false));
   const groupIds = [...c.orphanProjectGroups.map((g) => `grp-${g.id}`), ...c.orphanSubHireGroups.map((g) => `shg-${g.id}`)];
   const where: LineWhere = { inRollup: false, inGroup: false };
   const out: LineRowListSection[] = [
@@ -514,8 +570,13 @@ function uncategorisedSections(c: Ctx): LineRowListSection[] {
       rows: lineRows(loose, c, where, "uncategorized-standalone", loose.map((i) => liId(i.id))),
     },
   ];
-  for (const g of c.orphanProjectGroups) out.push(projectGroupSection(g, null, "uncategorized-groups", groupIds, c));
-  for (const sg of c.orphanSubHireGroups) out.push(subHireGroupSection(sg, null, "uncategorized-groups", groupIds, c));
+  for (const g of c.orphanProjectGroups) {
+    const section = projectGroupSection(g, null, "uncategorized-groups", groupIds, c);
+    if (section) out.push(section);
+  }
+  for (const sg of c.orphanSubHireGroups) {
+    if (subHireGroupPasses(c, sg)) out.push(subHireGroupSection(sg, null, "uncategorized-groups", groupIds, c));
+  }
   return out;
 }
 

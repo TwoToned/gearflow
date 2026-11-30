@@ -67,7 +67,7 @@ describe("EquipmentList (dnd-kit through the LineRowList slots)", () => {
     expect(screen.getByText(/Drag items or groups here/)).toBeTruthy();
   });
 
-  it("prints FooterTotals once, from the totals prop", () => {
+  it("prints the footer slot once, under the table", () => {
     render(
       <EquipmentList
         built={built}
@@ -75,12 +75,10 @@ describe("EquipmentList (dnd-kit through the LineRowList slots)", () => {
         selection={selection}
         dnd={dnd}
         uncatIsEmpty
-        totals={[{ label: "Subtotal", amount: 1000 }, { label: "Total", amount: 1100 }]}
+        footer={<div data-testid="footer">3 lines</div>}
       />,
     );
-    expect(screen.getAllByLabelText("Totals")).toHaveLength(1);
-    const totals = within(screen.getByLabelText("Totals"));
-    expect(totals.getByText("Subtotal")).toBeTruthy();
-    expect(totals.getByText("Total")).toBeTruthy();
+    expect(screen.getAllByTestId("footer")).toHaveLength(1);
+    expect(within(screen.getByTestId("footer")).getByText("3 lines")).toBeTruthy();
   });
 });

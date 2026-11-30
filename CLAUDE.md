@@ -1164,9 +1164,11 @@ A row/bulk verb exists only if an existing mutation backs it; bulk writes are pe
 what they skipped and share ONE Undo closure (`announceListWrite`).
 
 ### Equipment tab (Phase 2a) — AddBar, one accessories editor, one shortfall mutation
-The Equipment tab is `LineRowList` sections (`equipment-sections.tsx`); `AddBar` under the list **replaces the old
-`Add ▾` menu** (Enter adds a gear/kit line with a blank price, the server auto-prices; sub-hire/custom/sale open the
-existing dialog). **Accessories have ONE editor**, `EditAccessoryPlanDialog`: the row's ⋯ and the Edit Item dialog's
+The Equipment tab is `LineRowList` sections (`equipment-sections.tsx`); the toolbar's primary `+ Add` (`A`; a popover, a sheet
+plus a sticky red `+ Add line` bar on a phone, `equipment-add-bar.tsx` over the generic `AddBarCommand`) **replaces the old
+`Add ▾` menu and the inline bar** (Enter adds a gear/kit line with a blank price, the server auto-prices; sub-hire/custom/sale
+open the existing dialog). Find / Filter are the URL's (`?q=`, `?filter=`, `src/lib/equipment-filter.ts`); the category head's
+subtotal and the footer's counts come from `equipment-summary.ts` (derived, blank-not-$0), the footer total from the stored anchors. **Accessories have ONE editor**, `EditAccessoryPlanDialog`: the row's ⋯ and the Edit Item dialog's
 button both open it; never re-embed a picker in Edit Item. On phone a row tap opens `RowEditorSheet`
 (`equipment-row-editor.tsx`), saved through the shared `computeRowSheetPayload` → ONE `patchNative`; anything
 shown in desktop `cells` (discussion badge, serial indicator) must ALSO live in the sheet's `contextSlot`.

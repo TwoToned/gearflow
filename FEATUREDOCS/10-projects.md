@@ -1209,7 +1209,8 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
   is `equipmentAddAvailability.forModels` over the ONE availability core (`loadModelAvailabilityBundle` + `computeModelAvailability`,
   demand through `stockBackedQty`), and a typed asset tag resolves through `resolveAssetTag`. **Kit pricing**
   (`kitPricingWrites.setKitPricingModeNative`, the only path that changes `pricingMode`): KIT_PRICE -> ITEMIZED prices each member from
-  its model rate (guarded on a rate; none = blank, never $0), clears the kit price and carries the members' total on the kit line;
+  its model's day rate x quantity (the same rule as kit add, `lib/kitMemberPricing.ts`; none = blank, never $0), clears the kit price
+  and carries the members' total on the kit line (`lib/kitItemized.ts`, the ONE derivation, pricing-lock aware);
   ITEMIZED -> KIT_PRICE sets the kit price to the members' `lineTotal` sum and clears member prices. Refused on a pricing-locked job;
   the Undo (`undoKitPricingModeNative`) reads the forward audit row and refuses after any later edit to a touched field.
   New row furniture: `LineRowData.link` (an action row: `+ Add to <group>`, the accessories footer) and `titleNode` (custom-line
@@ -1262,3 +1263,18 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
 ## Future-Proofing
 - **ROI Tracking**: Asset.purchasePrice supports revenue attribution against rental income — see [42. Asset Utilization](./42-asset-utilization.md)
 - **Xero Integration**: Groups as line items + ungrouped standalone assets as separate line items
+
+### Equipment tab: BK-E3 additions
+- **Sale source** (`saleSourceWrites.setSaleSourceNative` / `undoSaleSourceNative`): a NEW_STOCK sale -> a rental-fleet unit
+  (`Sell from the rental fleet…`, a dialog choosing one asset by tag or one bulk row of the line's own model). Only before the line is
+  prepped (`convex/lib/saleSource.ts`); the pool takes the quantity back per lineage (`applyLineageSourceChange`), the unit is disposed
+  through the add-sale path's own helpers. The way back is the Undo (or Un-sell); a from-fleet -> new-stock forward switch is not built.
+- **Per-job kit members** (`kitMemberWrites`): inline quantity on a bulk member (never above the kit's own quantity), `Remove from this
+  kit on this job` (red, confirmed, absent once started); both with one exact Undo. Money follows `lib/kitItemized.ts`.
+- **Templates chip** in the add popover lists saved group templates (empty-query `browse` chip) and applies one through the existing
+  `groupTemplatesWrites.applyNative` (no exact reverse: the toast says to delete the group).
+- **Accessory `Packs into…`** plans ONE accessory line through the packing tab's `planInto` (open cases only).
+- **Shortfall sheet**: explicit `Add to draft order SH-n` / `New order`. Not built: a `Lands in <category>` note (the new line's
+  placement is the order group's, not the short line's).
+- **Not built, by finding:** group `Charge as extra` (the mockup bills an extra ON TOP of a priced bundle; `recalc` deliberately folds
+  custom items INTO a priced bundle, so it needs a money-rule decision) and group `+ common items` (not in the prototype; only in the audit text).

@@ -115,7 +115,12 @@ rail + live preview, single clean page, "More details" accordion.
 
 ## Pricing Modes
 - **KIT_PRICE**: Single price on parent row, children have `unitPrice: 0`
-- **ITEMIZED**: Individual prices on each child row, parent has `unitPrice: 0`
+- **ITEMIZED**: Individual prices on each child row (the model's day rate x quantity, blank with no rate). Member rows never bill
+  on their own (`recalcProjectTotals` excludes every `isKitChild`), so the parent's `lineTotal` IS the members' sum, derived and
+  kept current by `convex/lib/kitItemized.ts` (add, toggle, resync, member edit); it has no price of its own. Before BK-E3 an ITEMIZED
+  kit contributed $0 to the job total (a billing bug): jobs added before then keep their stored totals until the kit is touched.
+  On a pricing-locked job the carried total stays frozen. Per job, a bulk member's quantity (up to the kit's own quantity) can change
+  and a member can come off (`kitMemberWrites`, exact Undo, refused once picked/prepped/out); `Sync members` restores the catalogue shape.
 
 ### Discount (issue #883)
 `KIT_PRICE` kits support a flat `$` discount off the parent row's

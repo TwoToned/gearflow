@@ -1182,7 +1182,28 @@ quantity writes. Its Undo, `undoShortfallNative`, takes only order + item ids an
 `subHireItems.coverage` record the cover wrote (refusing if the order is no longer DRAFT, other items joined, or the line
 was edited); never add client-supplied restore quantities. `coverage` describes ONE cover, so no copy/duplicate path may
 carry it. Rate reads (`getSupplierRateHistory`, `getSupplierModelRate`) need `subHire:read`; the row action needs
-`subHire:create`. Both mutations are `danger: "high"`.
+`subHire:create`. Both mutations are `danger: "high"`. The sheet's order is an explicit choice (`Add to draft order SH-n` /
+`New order`); where the new sub-hire line lands is the ORDER GROUP's placement, not the short line's category (no "lands next
+to the line" promise until the cover write takes a placement).
+
+**`LineRowData.link` and `titleNode` (primitives, `src/lib/primitives/types.ts`).** `link` makes a row an ACTION row, not a
+record: one quiet text button across it (`+ Add to Foh rig`, `Edit accessories · n optional not added`); every other field on that
+row is ignored (no select box, cells or menu), so never put money or state on a `link` row. `titleNode` replaces the plain title
+text on desktop only (an inline-editable name); `title` stays the accessible name and the phone's text, so a row that gives a
+`titleNode` must keep `title` meaningful. Anything shown in desktop `cells` / `titleNode` / `titleExtras` must ALSO live in the
+phone row sheet's context.
+
+**An ITEMIZED kit bills through its OWN line (BK-E3 money fix).** `recalcProjectTotals` excludes every `isKitChild` row, so a
+member never bills on its own: an ITEMIZED kit parent's `lineTotal` IS the sum of its members' `lineTotal`s, DERIVED and written
+only by `convex/lib/kitItemized.ts` (`syncItemizedKitTotal` / `syncItemizedKitForLine`; the pure rule + member price in
+`kitMemberPricing.ts`: the model's day rate x quantity, blank with no rate, never $0). Called from kit add, the pricing toggle,
+a resync, a patch of the kit line or a member, the stale-rate recalculation and a per-job member edit; add a new member-price path
+= call it. It holds the PRICING LOCK itself (a locked live version's carried total stays frozen) and a kit added under the lock
+leaves members unpriced. A client document prints the carried total on the kit row only when its members are hidden.
+**Per-job kit members** (`kitMemberWrites`: a bulk member's quantity up to the kit's own configured quantity, or taking a member
+off; exact Undo; refused once the member / kit line / any unit is picked, prepped, packed or out) never touch the catalogue kit;
+`Sync members` restores its shape. **Sale source** (`saleSourceWrites`): new stock -> a rental-fleet unit only BEFORE the line is
+prepped (`convex/lib/saleSource.ts`, the one predicate), pool + disposal through the same lineage / sale-stock helpers, exact Undo.
 
 ### Packing tab (Phase 8) — one `planInto`, a server-sourced Undo, a seal that locks the PLAN
 `src/components/projects/packing-tab.tsx` plans which case each line travels in (FEATUREDOCS/83).

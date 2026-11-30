@@ -388,26 +388,9 @@ function EditLineItemDialogBody({
           </section>
         )}
 
-        {/* Placement & options */}
+        {/* Client documents: what the quote does with this line (the mockup's own section) */}
         <section className="space-y-4 border-t border-line pt-5">
-          <SectionTitle title="Placement & options" hint="Where it lands and how it's treated." />
-
-          {canEditPlacement && (
-            <PlacementFields
-              categories={categories!}
-              categoryId={categoryId}
-              groupId={groupId}
-              onChange={({ categoryId, groupId }) => {
-                setCategoryId(categoryId);
-                setGroupId(groupId);
-              }}
-            />
-          )}
-
-          <Field label="Notes" htmlFor="edit-notes">
-            <Textarea id="edit-notes" {...form.register("notes")} rows={2} />
-          </Field>
-
+          <SectionTitle title="Client documents" hint="How this line shows on the quote." />
           <label className="flex cursor-pointer items-center gap-2.5">
             <Controller
               control={form.control}
@@ -422,6 +405,30 @@ function EditLineItemDialogBody({
             />
             <span className="text-ui-text text-ink-2">Optional item (excluded from totals)</span>
           </label>
+        </section>
+
+        {/* Placement */}
+        {canEditPlacement && (
+          <section className="space-y-4 border-t border-line pt-5">
+            <SectionTitle title="Placement" hint="Where it lands on the job." />
+            <PlacementFields
+              categories={categories!}
+              categoryId={categoryId}
+              groupId={groupId}
+              onChange={({ categoryId, groupId }) => {
+                setCategoryId(categoryId);
+                setGroupId(groupId);
+              }}
+            />
+          </section>
+        )}
+
+        {/* Notes */}
+        <section className="space-y-4 border-t border-line pt-5">
+          <SectionTitle title="Notes" hint="Anything to remember about this line." />
+          <Field label="Notes" htmlFor="edit-notes">
+            <Textarea id="edit-notes" {...form.register("notes")} rows={2} />
+          </Field>
         </section>
 
         {isOverbooked && (

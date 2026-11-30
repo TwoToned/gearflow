@@ -10,21 +10,20 @@ import { OverviewHero, OverviewRows } from "@/components/people/record-overview"
 const createThread = vi.hoisted(() => vi.fn(async () => ({ threadId: "t9" })));
 vi.mock("@/hooks/use-collaboration-writes", () => ({ useCollaborationWrites: () => ({ createThread }) }));
 vi.mock("@/lib/auth-client", () => ({ useActiveOrganization: () => ({ data: { id: "org1" } }) }));
-vi.mock("@/hooks/use-activity-log", () => ({
-  useEntityActivityLog: () => ({
-    data: {
-      items: [
-        { id: "a1", action: "update", summary: "changed the terms", userName: "Sam Lee", createdAt: "2026-11-10T09:30:00.000Z" },
-        { id: "a2", action: "comment_created", summary: "started a discussion", userName: "Sam Lee", createdAt: "2026-11-10T09:31:00.000Z" },
-      ],
-      total: 2,
-    },
-  }),
-}));
 vi.mock("@/hooks/use-authed-query", () => ({
   useAuthedQuery: (ref: unknown, args: unknown) => {
     if (args === "skip") return undefined;
-    const a = args as { threadId?: string };
+    const a = args as { threadId?: string; kind?: string };
+    // `activityLog.recordHistory`: the record's rows, each with its DERIVED type word.
+    if (a.kind) {
+      return {
+        items: [
+          { id: "a1", action: "update", summary: "changed the terms", userName: "Sam Lee", createdAt: "2026-11-10T09:30:00.000Z", type: "change" },
+          { id: "a2", action: "comment_created", summary: "started a discussion", userName: "Sam Lee", createdAt: "2026-11-10T09:31:00.000Z", type: "change" },
+          { id: "a3", action: "update", summary: "sent the quote for #2341", userName: "Sam Lee", createdAt: "2026-11-10T09:20:00.000Z", type: "job" },
+        ],
+      };
+    }
     if (a.threadId) return [{ body: "Call before bumping in", createdAt: 1 }];
     return [{ _id: "t1", createdAt: Date.parse("2026-11-10T10:00:00Z"), createdByName: "Ana Ng" }];
   },
@@ -42,7 +41,15 @@ describe("RecordHistory", () => {
     expect(screen.getByText("Call before bumping in")).toBeTruthy();
     // The `started a discussion` row is replaced by the note's text, never shown twice.
     expect(screen.queryByText("started a discussion")).toBeNull();
-    expect(screen.getByText("2 events · newest first")).toBeTruthy();
+    expect(screen.getByText("3 events · newest first")).toBeTruthy();
+
+    // The type words are this record kind's (a client: Jobs · Money), each filtering by the row's derived type.
+    expect(screen.getByRole("button", { name: "Money" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Calls" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Jobs" }));
+    expect(screen.getByText("sent the quote for #2341")).toBeTruthy();
+    expect(screen.queryByText("changed the terms")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Notes" }));
     expect(screen.queryByText("changed the terms")).toBeNull();

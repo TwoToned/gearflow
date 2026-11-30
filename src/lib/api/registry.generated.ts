@@ -360,6 +360,43 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "activityLog.recordHistory",
+    "module": "activityLog",
+    "fn": "recordHistory",
+    "kind": "query",
+    "guard": "none",
+    "resource": null,
+    "action": null,
+    "scopePairs": [],
+    "agentReachable": false,
+    "args": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "kind",
+        "optional": false,
+        "type": "union"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "6220ab59ec086567",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "A client / crew / supplier / supplier-order record's history: its own rows plus its jobs' / calls' / orders' rows, each with a derived type word (bounded, newest first).",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "activityLogWrites.record",
     "module": "activityLogWrites",
     "fn": "record",
@@ -60360,6 +60397,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "poNumber",
+        "optional": true,
+        "type": "string"
+      },
+      {
         "name": "projectId",
         "optional": true,
         "type": "string"
@@ -60386,7 +60428,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "1164fe49b54a3311",
+    "argsSha": "20262dbd83d61e67",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -60831,13 +60873,18 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "poNumber",
+        "optional": true,
+        "type": "string"
+      },
+      {
         "name": "status",
         "optional": false,
         "type": "union"
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "f8d1dec5ecaadd94",
+    "argsSha": "f4ef76ee56e848ce",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -61194,6 +61241,63 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "supplierRecordWrites.makeContactPrimaryNative",
+    "module": "supplierRecordWrites",
+    "fn": "makeContactPrimaryNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "supplier",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "supplier",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "contactId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "supplierId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "a56f0d1e782f3b77",
+    "returnsSha": "1a5419570c9593c7",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "low",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "supplierRecordWrites.removeContactNative",
     "module": "supplierRecordWrites",
     "fn": "removeContactNative",
@@ -61464,6 +61568,63 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "stability": "tracks-app",
     "summary": null,
     "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "supplierRecordWrites.undoMakeContactPrimaryNative",
+    "module": "supplierRecordWrites",
+    "fn": "undoMakeContactPrimaryNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "supplier",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "supplier",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "contactId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "supplierId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "6701c1d5e79c1d91",
+    "returnsSha": "18d6454b02fa257b",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
     "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
@@ -73397,10 +73558,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1414,
-  agentReachable: 767,
-  queries: 495,
-  mutations: 919,
+  total: 1417,
+  agentReachable: 769,
+  queries: 496,
+  mutations: 921,
   agentReachableQueries: 357,
-  agentReachableMutations: 410,
+  agentReachableMutations: 412,
 } as const;

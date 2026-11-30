@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (767 agent-reachable)
+## Operations (769 agent-reachable)
 
 ### (uncategorised)
 - `categorySlotsWrites.moveSubHireGroupToCategory` (mutation, scope: project:manage_line_items,subHire:update)
@@ -710,11 +710,13 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `supplierRecordWrites.addContactNative` (mutation, scope: supplier:update)
 - `supplierRecordWrites.addDocumentNative` (mutation, scope: supplier:update)
 - `supplierRecordWrites.addOrderFileNative` (mutation, scope: supplier:update)
+- `supplierRecordWrites.makeContactPrimaryNative` (mutation, scope: supplier:update)
 - `supplierRecordWrites.removeContactNative` (mutation, scope: supplier:update)
 - `supplierRecordWrites.removeDocumentNative` (mutation, scope: supplier:update)
 - `supplierRecordWrites.removeOrderFileNative` (mutation, scope: supplier:update)
 - `supplierRecordWrites.undoContactRowNative` (mutation, scope: supplier:update)
 - `supplierRecordWrites.undoDocumentAddNative` (mutation, scope: supplier:update)
+- `supplierRecordWrites.undoMakeContactPrimaryNative` (mutation, scope: supplier:update)
 - `supplierRecordWrites.undoOrderFileAddNative` (mutation, scope: supplier:update)
 - `supplierRecordWrites.undoRowEditNative` (mutation, scope: supplier:update)
 - `supplierRecordWrites.updateContactNative` (mutation, scope: supplier:update)

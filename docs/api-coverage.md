@@ -22,11 +22,11 @@ convention:
 
 | | Total public | Agent-reachable | SERVICE-only | Org-read (fails closed for agents) | Unclassified |
 |---|---|---|---|---|---|
-| Queries | 495 | 357 | 133 | 2 | 3 |
-| Mutations | 919 | 410 | 486 | 0 | 23 |
-| **Total** | **1414** | **767** | **619** | **2** | **26** |
+| Queries | 496 | 357 | 133 | 2 | 4 |
+| Mutations | 921 | 412 | 486 | 0 | 23 |
+| **Total** | **1417** | **769** | **619** | **2** | **27** |
 
-<!-- reachability-floor: 767 -->
+<!-- reachability-floor: 769 -->
 
 The reachability floor above is a CI gate: the agent-reachable count may not drop
 below it. Lowering it is allowed but must be a visible, explained line in a PR
@@ -43,8 +43,8 @@ idempotency key, already required of every mutation) at the dispatcher — see
 | Tier | Agent-reachable mutations |
 |---|---|
 | `high` | 135 |
-| `medium` | 188 |
-| `low` | 87 |
+| `medium` | 189 |
+| `low` | 88 |
 
 ## Modules with no agent-reachable operation
 

@@ -1196,3 +1196,19 @@ cost/charge rolled up) and re-times the assignment's `SCHEDULED` `crewShifts` (a
 surviving day keeps its own location/notes; new days get a shift; dropped days lose theirs; worked
 or cancelled shifts and shift-less assignments are untouched). An unrelated save (rename, price)
 does not rewrite crew times — only an actual schedule change does.
+
+## Crew record backend (BK-P)
+
+- **Mark unconfirmed** is a row of the ONE call-verb table (`canCrewCall(status, "unconfirm")`: CONFIRMED only). The write
+  (`crewAssignmentsWrites.markUnconfirmedManyNative`) returns the call to what the crew member last said (ACCEPTED when they
+  answered, OFFERED when the offer went out, else PENDING) and clears the confirmer stamp. No mail. Its Undo
+  (`undoMarkUnconfirmedManyNative`) takes ids + the forward stamp and reads the prior state from the forward write's own
+  activity rows; it refuses the whole Undo if any call moved on. The planner block ⋯ and the crew Calls row ⋯ both pick it up.
+- **Edit an availability block** (`crewAvailabilityWrites.updateNative`): a full-form save with an exact field-edit Undo
+  (`undoUpdateNative`, ids only), recorded on the crew member's History. The block dialog is one form for add and edit.
+- **Message <name>…** (`sendCrewMessage`, `src/server/crew-communication.ts`): an email to crew members through the offers'
+  sender (`deliverSideEffectEmail`), `crew:update`, org-checked, at most `MAX_CREW_MAIL_BATCH` per call, deduped by a
+  per-dialog `messageId`. Confirm first, no Undo, never a client. Used by the record ⋯, the rail link and the Crew list
+  (the old `mailto:` is gone). The mockup's SMS channel is not built (no SMS provider).
+- **Resend offer** on the Overview health row goes through the same verb table (`canCrewCall(status, "offer")`), with a
+  confirm and no Undo.

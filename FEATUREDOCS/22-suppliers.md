@@ -353,3 +353,30 @@ the job-cost line). Order record: ⋯ gains Attach / Replace supplier invoice…
   no separate PO field), a Lines summary, Files summary, Recent, and the health row's `still needed on #job until
   <date>` (`getDetail` now returns the job's `rentalEndDate`). Receive the gear…, Duplicate order and per-row Extend /
   Mark returned stay absent (need backend).
+
+### People record backend (BK-P)
+
+- **Duplicate order** (`supplierOrdersWrites.duplicateNative`, `supplier:create`): a DRAFT copy of the header and its lines
+  named `<number> (copy)`; lines keep description / quantity / price / model / notes but not the asset link; dates, hire
+  dates, invoice, files and the PO number do not travel. Its Undo (`undoDuplicateNative`, ids only, author + window + once)
+  deletes the copy only while it is exactly as created (header `updatedAt` unchanged, the same lines unedited, nothing
+  linked). It is on the order page ⋯ and the supplier Orders row ⋯.
+- **Extend hire… / Mark returned…** are Orders-row verbs over the existing `extendHireNative` / `markReturnedNative` (shown
+  only for an order on hire, `isOnHire`); the dialog is the order page's `HireDateDialog`.
+- **Receive the gear…** is NOT a new write: it is the header edit (`updateNative`) moving the status to RECEIVED (legal
+  moves from `orderStatusMachine`), with the other header fields resent unchanged and the existing exact
+  `undoHireChangeNative`. Shown while `canReceiveOrder(status)`.
+- **PO number**: `supplierOrders.poNumber` (optional, <= 100), set on the order sheet, shown as the `PO number` fact, covered
+  by the edit's field-diff Undo. Our own `orderNumber` is unchanged; a duplicate does not copy it.
+- **Supplier contact Make primary** (`supplierRecordWrites.makeContactPrimaryNative`): `supplierContacts.isPrimary` is
+  exclusive (absent = false); the Undo (`undoMakeContactPrimaryNative`, ids only) restores the previous primary and refuses
+  once another contact became primary.
+- **Client totals** (`clientRecord.clientAccount`, behind `canSeeJobCost`, so the whole read is `null` for a noFinancials
+  key): `jobTotals` (a job's stored `total`; no entry when it has none), each quote's frozen `snapshot.total`, and `facts`
+  `{ quoted, lifetime }` from the Clients list's own `clientFacts` (never a second formula).
+- **History type words** (`activityLog.recordHistory`, `convex/lib/historyType.ts`): a client / crew / supplier / order's own
+  audit rows plus its jobs' and invoices' / calls' and time entries' / orders' rows, bounded and newest first, each with a
+  type DERIVED from its own entity / details (Jobs · Money, Calls · Time, Orders, Status · Files). Never a stored word. A
+  client's invoice rows exist only for a caller who sees job cost.
+- **Not built**: Xero `Sync now` on a client (the integration only syncs payments org-wide and pushes one invoice; no
+  per-client sync exists).

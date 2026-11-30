@@ -4,10 +4,10 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { api } from "../../../convex/_generated/api";
+import { HISTORY_TYPES, type HistoryRecordKind, type HistoryType } from "../../../convex/lib/historyType";
 
 import { useFormatters } from "@/components/providers/format-provider";
 import { LinkButton } from "@/components/people/record-overview";
-import { useEntityActivityLog } from "@/hooks/use-activity-log";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useCollaborationWrites } from "@/hooks/use-collaboration-writes";
 import { useActiveOrganization } from "@/lib/auth-client";
@@ -21,18 +21,22 @@ import { cn } from "@/lib/utils";
  * audit row is replaced by the note's own text, so a note never shows twice. Everything else is the record's
  * audit log, newest first.
  */
-type HistoryKind = "note" | "change";
+type HistoryKind = "note" | HistoryType;
 interface HistoryEvent { key: string; at: number; who: string; text: string; kind: HistoryKind }
 
-const WORDS: { key: "all" | HistoryKind; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "note", label: "Notes" },
-  { key: "change", label: "Changes" },
-];
+const TYPE_LABELS: Record<Exclude<HistoryType, "change">, string> = { job: "Jobs", money: "Money", call: "Calls", time: "Time", order: "Orders", status: "Status", file: "Files" };
+/** Which record kind each caller's entity type is; the type words come from the one table beside the derivation. */
+const KIND_OF: Record<string, HistoryRecordKind | undefined> = { client: "client", crew: "crew", supplier: "supplier", supplierOrder: "order" };
+
+/** `All · <this record's type words> · Notes · Changes`. */
+function wordsFor(kind: HistoryRecordKind | undefined): { key: "all" | HistoryKind; label: string }[] {
+  const typed = kind ? HISTORY_TYPES[kind].map((t) => ({ key: t as HistoryKind, label: TYPE_LABELS[t] })) : [];
+  return [{ key: "all", label: "All" }, ...typed, { key: "note", label: "Notes" }, { key: "change", label: "Changes" }];
+}
 const PAGE = 25;
 const FETCH = 200;
 
-interface AuditItem { id: string; action?: string; summary?: string; userName?: string; createdAt?: string }
+interface AuditItem { id: string; action?: string; summary?: string; userName?: string; createdAt?: string; type?: HistoryType }
 interface Thread { _id: string; createdAt: number; createdByName: string }
 
 /** One thread's opening note, read live (a thread's text lives on its first comment). */
@@ -92,14 +96,16 @@ export function RecordHistory({ entityType, entityId }: { entityType: string; en
   const { formatDate, formatDateWithTime } = useFormatters();
   const { data: activeOrg } = useActiveOrganization();
   const orgId = activeOrg?.id;
-  const { data } = useEntityActivityLog(entityType, entityId, FETCH);
+  const kind = KIND_OF[entityType];
+  const data = useAuthedQuery(api.activityLog.recordHistory, orgId && kind ? { orgId, kind, id: entityId } : "skip");
+  const WORDS = wordsFor(kind);
   const notes = useNotes(orgId, entityType, entityId);
   const [word, setWord] = React.useState<"all" | HistoryKind>("all");
   const [limit, setLimit] = React.useState(PAGE);
 
-  const audit = ((data?.items ?? []) as AuditItem[])
+  const audit = ((data?.items ?? []) as unknown as AuditItem[])
     .filter((a) => a.action !== "comment_created")
-    .map<HistoryEvent>((a) => ({ key: `a-${a.id}`, at: new Date(a.createdAt ?? 0).getTime(), who: a.userName ?? "", text: a.summary ?? "", kind: "change" }));
+    .map<HistoryEvent>((a) => ({ key: `a-${a.id}`, at: new Date(a.createdAt ?? 0).getTime(), who: a.userName ?? "", text: a.summary ?? "", kind: a.type ?? "change" }));
   const all = [...audit, ...notes].sort((a, b) => b.at - a.at);
   const visible = word === "all" ? all : all.filter((e) => e.kind === word);
   const shown = visible.slice(0, limit);

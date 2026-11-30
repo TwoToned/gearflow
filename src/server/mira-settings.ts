@@ -1,6 +1,7 @@
 "use server";
 
 import { createId } from "@paralleldrive/cuid2";
+import { z } from "zod";
 import { getConvexClient } from "@/lib/convex-client";
 import { api } from "../../convex/_generated/api";
 import { getOrgContext, requirePermission } from "@/lib/org-context";
@@ -139,4 +140,52 @@ export async function disconnectMiraOpenRouter(): Promise<MiraSettingsView> {
     });
   }
   return getMiraSettings();
+}
+
+/**
+ * What Mira's panel needs to word itself, for ANY member (no `orgSettings:read`): whether Mira may
+ * change things (`writeAccessEnabled`, so the Confirm card reads "Write access is off" instead of
+ * offering a button that cannot work) and whether THIS caller may flip it (`canManage`, the header
+ * ⋯'s admin-only item). Booleans only; never the key, model or endpoint.
+ */
+export async function getMiraAccess(): Promise<{ writeAccessEnabled: boolean; canManage: boolean }> {
+  const { organizationId } = await getOrgContext();
+  const convex = await getConvexClient();
+  const existing = await convex.query(api.miraOrgSettings.getForOrg, { organizationId });
+  let canManage = false;
+  try {
+    await requirePermission("orgSettings", "update");
+    canManage = true;
+  } catch {
+    canManage = false;
+  }
+  return serialize({ writeAccessEnabled: existing?.writeAccessEnabled ?? false, canManage });
+}
+
+/**
+ * Flip ONLY `writeAccessEnabled` (the Mira header ⋯'s `Write access` item): the same
+ * `orgSettings:update` gate and the same `miraOrgSettings.patch` as the settings form, so every
+ * member's cached Mira key is revoked and the next question re-provisions with the matching
+ * preset. Needs an existing settings row (the org has connected a key). Audited.
+ */
+export async function setMiraWriteAccess(enabled: boolean): Promise<{ writeAccessEnabled: boolean }> {
+  const { organizationId, userId, userName } = await requirePermission("orgSettings", "update");
+  const on = z.boolean().parse(enabled);
+  const convex = await getConvexClient();
+  const existing = await convex.query(api.miraOrgSettings.getForOrg, { organizationId });
+  if (!existing) throw new Error("Connect Mira in Settings first.");
+  if (existing.writeAccessEnabled !== on) {
+    await convex.mutation(api.miraOrgSettings.patch, { id: existing.id, organizationId, writeAccessEnabled: on, updatedById: userId });
+    await logActivity({
+      organizationId,
+      userId,
+      userName,
+      action: "UPDATE",
+      entityType: "miraSettings",
+      entityId: organizationId,
+      entityName: "Mira AI assistant",
+      summary: `Updated Mira AI assistant settings (write access ${on ? "enabled" : "disabled"})`,
+    });
+  }
+  return serialize({ writeAccessEnabled: on });
 }

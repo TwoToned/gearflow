@@ -15,8 +15,16 @@ vi.mock("@/server/mira", () => ({
   clearMiraConversation: vi.fn(),
 }));
 
+vi.mock("@/lib/use-permissions", () => ({ useCanDo: () => true }));
+
 const isMiraConfigured = vi.hoisted(() => vi.fn());
-vi.mock("@/server/mira-settings", () => ({ isMiraConfigured: (...args: unknown[]) => isMiraConfigured(...args) }));
+const getMiraAccess = vi.hoisted(() => vi.fn());
+const setMiraWriteAccess = vi.hoisted(() => vi.fn());
+vi.mock("@/server/mira-settings", () => ({
+  isMiraConfigured: (...args: unknown[]) => isMiraConfigured(...args),
+  getMiraAccess: (...args: unknown[]) => getMiraAccess(...args),
+  setMiraWriteAccess: (...args: unknown[]) => setMiraWriteAccess(...args),
+}));
 
 import MiraContextProvider from "@/components/providers/mira-context-provider";
 import { MiraLauncher, MiraPanelHost } from "@/components/mira/mira-launcher";
@@ -34,6 +42,10 @@ describe("MiraLauncher + MiraPanel", () => {
     sendMiraMessage.mockReset();
     isMiraConfigured.mockReset();
     isMiraConfigured.mockResolvedValue({ configured: true });
+    getMiraAccess.mockReset();
+    setMiraWriteAccess.mockReset();
+    getMiraAccess.mockResolvedValue({ writeAccessEnabled: true, canManage: true });
+    setMiraWriteAccess.mockResolvedValue({ writeAccessEnabled: false });
     getMiraConversation.mockResolvedValue({ conversationId: null, messages: [] });
     sendMiraMessage.mockResolvedValue({
       conversationId: "conv_1",
@@ -68,7 +80,8 @@ describe("MiraLauncher + MiraPanel", () => {
 
     await user.click(await screen.findByRole("button", { name: /ask mira/i }));
 
-    const input = await screen.findByPlaceholderText(/ask a question/i);
+    // The panel is a dynamic import: its first load can outlast the default 1s.
+    const input = await screen.findByPlaceholderText(/ask a question/i, undefined, { timeout: 5000 });
     await user.type(input, "list assets");
     await user.click(screen.getByRole("button", { name: /send/i }));
 
@@ -91,7 +104,7 @@ describe("MiraLauncher + MiraPanel", () => {
     const word = await screen.findByRole("button", { name: /ask mira/i });
     expect(word.getAttribute("aria-pressed")).toBe("false");
     await user.click(word);
-    await screen.findByText("Looking at Jobs");
+    await screen.findByText("Looking at Jobs", undefined, { timeout: 5000 });
     expect(word.getAttribute("aria-pressed")).toBe("true");
 
     await user.click(screen.getByRole("button", { name: /close mira/i }));
@@ -115,6 +128,65 @@ describe("MiraLauncher + MiraPanel", () => {
 
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("complementary", { name: "Mira" })).toBeNull());
+  });
+
+  const pendingConversation = () => ({
+    conversationId: "conv_1",
+    messages: [
+      {
+        id: "m9",
+        role: "assistant",
+        content: "I drafted it.",
+        createdAt: 1,
+        pendingConfirmation: { operation: "subHires.create", summary: "Create a sub-hire order", args: { supplier: "Scene Change" } },
+      },
+    ],
+  });
+
+  it("a pending call shows Confirm and says there is no Undo when write access is on", async () => {
+    getMiraConversation.mockResolvedValue(pendingConversation());
+    const user = userEvent.setup();
+    renderMira();
+    await user.click(await screen.findByRole("button", { name: /ask mira/i }));
+    expect(await screen.findByText("Needs your confirmation")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /confirm/i })).toBeTruthy();
+    expect(screen.getByText(/cannot be undone from here/i)).toBeTruthy();
+  });
+
+  it("a pending call reads 'Write access is off' with a Settings link and no Confirm when it is off", async () => {
+    getMiraConversation.mockResolvedValue(pendingConversation());
+    getMiraAccess.mockResolvedValue({ writeAccessEnabled: false, canManage: false });
+    const user = userEvent.setup();
+    renderMira();
+    await user.click(await screen.findByRole("button", { name: /ask mira/i }));
+    expect(await screen.findByText("Write access is off")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^confirm$/i })).toBeNull();
+    expect(screen.getByRole("link", { name: /settings › mira/i }).getAttribute("href")).toBe("/settings/mira");
+  });
+
+  it("the header ⋯ opens New chat / Mira settings / write access; the admin item is confirmed, then written", async () => {
+    getMiraConversation.mockResolvedValue(pendingConversation());
+    const user = userEvent.setup();
+    renderMira();
+    await user.click(await screen.findByRole("button", { name: /ask mira/i }));
+    await user.click(await screen.findByRole("button", { name: "Mira options" }));
+    expect(await screen.findByText("New chat")).toBeTruthy();
+    expect(screen.getByText("Mira settings")).toBeTruthy();
+    await user.click(screen.getByText("Turn write access off…"));
+    await user.click(await screen.findByRole("button", { name: "Turn off" }));
+    await waitFor(() => expect(setMiraWriteAccess).toHaveBeenCalledWith(false));
+  });
+
+  it("a member who cannot manage org settings has no write-access item", async () => {
+    getMiraConversation.mockResolvedValue(pendingConversation());
+    getMiraAccess.mockResolvedValue({ writeAccessEnabled: true, canManage: false });
+    const user = userEvent.setup();
+    renderMira();
+    await user.click(await screen.findByRole("button", { name: /ask mira/i }));
+    await screen.findByText("Needs your confirmation");
+    await user.click(await screen.findByRole("button", { name: "Mira options" }));
+    await screen.findByText("New chat");
+    expect(screen.queryByText(/write access/i)).toBeNull();
   });
 
   it("on a phone it is a full-height sheet that Esc also closes", async () => {

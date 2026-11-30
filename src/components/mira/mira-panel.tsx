@@ -2,7 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { Loader2, Send, X, Trash2, Wrench, Check } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Loader2, Send, X, Wrench, Check } from "lucide-react";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { buildMiraMenuActions } from "@/lib/row-actions/mira-menu";
+import { useCanDo } from "@/lib/use-permissions";
+import { getMiraAccess, setMiraWriteAccess } from "@/server/mira-settings";
 import { formatDateWithTime } from "@/lib/formatters";
 import { confirmFacts, operationTitle } from "@/lib/mira/confirm-card";
 import { useMira } from "@/components/providers/mira-context-provider";
@@ -22,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetOverlay, SheetPortal } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useTrail } from "@/components/layout/breadcrumbs";
+import { cn } from "@/lib/utils";
 
 type MiraMessage = MiraConversationView["messages"][number];
 
@@ -99,6 +107,31 @@ export function MiraPanel() {
   });
 
   const pageName = useMiraPageName();
+  const router = useRouter();
+  const canSettings = useCanDo("orgSettings", "read");
+  const { data: access, refetch: refetchAccess } = useServerQuery({
+    queryKey: ["mira-access"],
+    queryFn: () => getMiraAccess(),
+    enabled: !!mira?.open,
+  });
+  const setAccess = useServerMutation({
+    mutationFn: (enabled: boolean) => setMiraWriteAccess(enabled),
+    onSuccess: (res) => {
+      void refetchAccess();
+      toast.success(res.writeAccessEnabled ? "Mira can now make changes (each high-risk one still needs a click)" : "Mira is read-only again; every member's cached key is revoked");
+    },
+  });
+  // Unknown (still loading) reads as ON so a real card never flashes "off"; the server refuses a Confirm it cannot honour anyway.
+  const writeAccessEnabled = access?.writeAccessEnabled ?? true;
+  const menu = buildMiraMenuActions({
+    hasMessages: messages.length > 0,
+    canSettings,
+    canManage: access?.canManage ?? false,
+    writeAccessEnabled,
+    newChat: () => clear.mutate(undefined),
+    openSettings: () => router.push("/settings/mira"),
+    setWriteAccess: (enabled) => setAccess.mutate(enabled),
+  });
 
   if (!mira?.open) return null;
 
@@ -118,11 +151,7 @@ export function MiraPanel() {
           <span className="truncate text-[11px] text-muted" data-testid="mira-looking-at">Looking at {pageName}</span>
         </span>
         <div className="flex items-center gap-1">
-          {messages.length > 0 && (
-            <Button type="button" variant="ghost" size="icon" aria-label="Clear conversation" disabled={clear.isPending} onClick={() => clear.mutate(undefined)}>
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          )}
+          <ActionMenu spec={menu} label="Mira options" />
           <Button type="button" variant="ghost" size="icon" aria-label="Close Mira" onClick={() => mira.setOpen(false)}>
             <X className="h-4 w-4" />
           </Button>
@@ -136,6 +165,7 @@ export function MiraPanel() {
           askPending={ask.isPending}
           askError={ask.error}
           confirmed={confirmed}
+          writeAccessEnabled={writeAccessEnabled}
           onConfirm={(id) => confirm.mutate(id)}
           onDismiss={(id) => dismiss.mutate(id)}
           actionPending={confirm.isPending || dismiss.isPending}
@@ -223,11 +253,13 @@ function MiraMessageList({
   askPending,
   askError,
   confirmed,
+  writeAccessEnabled,
   onConfirm,
   onDismiss,
   actionPending,
 }: {
   confirmed: Record<string, { title: string; at: number }>;
+  writeAccessEnabled: boolean;
   isLoadingConversation: boolean;
   messages: MiraMessage[];
   askPending: boolean;
@@ -241,7 +273,7 @@ function MiraMessageList({
     <>
       {isEmpty && <p className="text-xs text-muted">Ask about the project you&apos;re viewing, or say &ldquo;list assets&rdquo;.</p>}
       {messages.map((m) => (
-        <MiraMessageRow key={m.id} message={m} confirmed={confirmed[m.id]} onConfirm={() => onConfirm(m.id)} onDismiss={() => onDismiss(m.id)} actionPending={actionPending} />
+        <MiraMessageRow key={m.id} message={m} confirmed={confirmed[m.id]} writeAccessEnabled={writeAccessEnabled} onConfirm={() => onConfirm(m.id)} onDismiss={() => onDismiss(m.id)} actionPending={actionPending} />
       ))}
       {askPending && (
         <div className="flex items-center gap-1.5 text-xs text-muted">
@@ -260,18 +292,24 @@ function MiraMessageList({
  */
 function ConfirmCard({
   pending,
+  writeAccessEnabled,
   onConfirm,
   onDismiss,
   actionPending,
 }: {
   pending: NonNullable<MiraMessage["pendingConfirmation"]>;
+  /** Off: the card reads "Write access is off" and offers no Confirm (Mira's key is read-only; it could not run). */
+  writeAccessEnabled: boolean;
   onConfirm: () => void;
   onDismiss: () => void;
   actionPending: boolean;
 }) {
   const facts = confirmFacts((pending.args ?? {}) as Record<string, unknown>);
   return (
-    <div className="border-l-2 border-warn pl-2.5 text-[11px]" data-testid="mira-confirm-card">
+    <div className={cn("border-l-2 pl-2.5 text-[11px]", writeAccessEnabled ? "border-warn" : "border-line-2")} data-testid="mira-confirm-card">
+      <p className={cn("mb-0.5 text-[11px] font-medium", writeAccessEnabled ? "text-warn" : "text-muted")}>
+        {writeAccessEnabled ? "Needs your confirmation" : "Write access is off"}
+      </p>
       <h4 className="text-[12px] font-semibold text-ink">{operationTitle(pending.operation)}</h4>
       <p className="mb-1.5 text-ink">{pending.summary}</p>
       {facts.length > 0 && (
@@ -284,15 +322,33 @@ function ConfirmCard({
           ))}
         </dl>
       )}
-      <div className="flex items-center gap-3">
-        <Button type="button" size="sm" disabled={actionPending} onClick={onConfirm}>
-          <Check className="h-3.5 w-3.5" /> Confirm
-        </Button>
-        <button type="button" disabled={actionPending} onClick={onDismiss} className="text-muted hover:text-ink disabled:opacity-50">
-          Dismiss
-        </button>
-      </div>
-      <p className="mt-1.5 text-muted">Mira cannot approve this itself. Confirming replays exactly this call as you.</p>
+      {writeAccessEnabled ? (
+        <>
+          <div className="flex items-center gap-3">
+            <Button type="button" size="sm" disabled={actionPending} onClick={onConfirm}>
+              <Check className="h-3.5 w-3.5" /> Confirm
+            </Button>
+            <button type="button" disabled={actionPending} onClick={onDismiss} className="text-muted hover:text-ink disabled:opacity-50">
+              Dismiss
+            </button>
+          </div>
+          <p className="mt-1.5 text-muted">
+            Mira cannot approve this itself. Confirming replays exactly this call as you. It cannot be undone from here.
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="text-muted">
+            Mira can look things up but not change them until an admin turns on write access.{" "}
+            <Link href="/settings/mira" className="text-ink underline underline-offset-2">
+              Settings › Mira ›
+            </Link>
+          </p>
+          <button type="button" disabled={actionPending} onClick={onDismiss} className="mt-1.5 text-muted hover:text-ink disabled:opacity-50">
+            Dismiss
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -309,11 +365,13 @@ function ConfirmedLine({ title, at }: { title: string; at: number }) {
 function MiraMessageRow({
   message,
   confirmed,
+  writeAccessEnabled,
   onConfirm,
   onDismiss,
   actionPending,
 }: {
   message: MiraMessage;
+  writeAccessEnabled: boolean;
   confirmed?: { title: string; at: number };
   onConfirm: () => void;
   onDismiss: () => void;
@@ -344,7 +402,7 @@ function MiraMessageRow({
         </div>
       )}
       {message.pendingConfirmation && (
-        <ConfirmCard pending={message.pendingConfirmation} onConfirm={onConfirm} onDismiss={onDismiss} actionPending={actionPending} />
+        <ConfirmCard pending={message.pendingConfirmation} writeAccessEnabled={writeAccessEnabled} onConfirm={onConfirm} onDismiss={onDismiss} actionPending={actionPending} />
       )}
       {confirmed && <ConfirmedLine title={confirmed.title} at={confirmed.at} />}
     </div>

@@ -55,11 +55,12 @@ describe("serviceBulkActions (spec 8, 2026-11-04)", () => {
 });
 
 describe("crew actions", () => {
-  test("send offer only while pending; remove confirms", () => {
+  test("the offer verb follows the crew-call table (send while pending, resend once offered); remove confirms", () => {
     const pending = crewActions({ id: "a", name: "Dev K", status: "PENDING" }, { onSendOffer: noop, onRemove: noop });
     expect(keys(pending)).toContain("send-offer");
     expect(pending.items.find((i) => i.key === "remove")?.confirm?.title).toContain("Dev K");
-    expect(keys(crewActions({ id: "a", name: "Dev K", status: "OFFERED" }, { onSendOffer: noop }))).not.toContain("send-offer");
+    expect(crewActions({ id: "a", name: "Dev K", status: "OFFERED" }, { onSendOffer: noop }).items.find((i) => i.key === "send-offer")?.label).toBe("Resend offer");
+    expect(keys(crewActions({ id: "a", name: "Dev K", status: "CONFIRMED" }, { onSendOffer: noop }))).not.toContain("send-offer");
   });
   test("bulk: confirm counts only those that can still be confirmed", () => {
     const rows = [

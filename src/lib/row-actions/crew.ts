@@ -1,10 +1,11 @@
 import { CalendarPlus, MessageSquare, Pencil, Send, Trash2 } from "lucide-react";
 
 import { assignmentStatusLabels } from "@/lib/status-labels";
+import { canCrewCall } from "../../../convex/lib/crewCallTransitions";
 import type { ActionItem, ActionMenuSpec, BulkAction, RowActionBuilder } from "@/lib/primitives/types";
 
 /** Every status a crew assignment can be set to, in lifecycle order. */
-const CREW_STATUSES = ["PENDING", "OFFERED", "ACCEPTED", "DECLINED", "CONFIRMED", "CANCELLED", "COMPLETED"] as const;
+export const CREW_STATUSES = ["PENDING", "OFFERED", "ACCEPTED", "DECLINED", "CONFIRMED", "CANCELLED", "COMPLETED"] as const;
 
 export interface CrewActionRow {
   id: string;
@@ -22,11 +23,16 @@ export interface CrewActionCtx {
 
 type Entry = ActionItem | false | undefined | null;
 
-/** The crew row's ⋯ (By person view): Edit, Send offer, Message, .ics, Status ▸, Remove. */
+/**
+ * The crew row's ⋯ (under a service and in the project crew table): Edit assignment, Send / Resend
+ * offer, Message, Download .ics, Status ▸, Remove from this job. The offer verb comes from the ONE
+ * crew-call table (`canCrewCall`): PENDING sends, OFFERED resends, anything else has none. Sending
+ * emails the crew (the surface confirms first and toasts with no Undo).
+ */
 export const crewActions: RowActionBuilder<CrewActionRow, CrewActionCtx> = (row, ctx): ActionMenuSpec => {
   const items: Entry[] = [
     ctx.onEdit && { key: "edit", label: "Edit assignment", group: "edit", kbd: "E", icon: Pencil, onSelect: ctx.onEdit },
-    ctx.onSendOffer && row.status === "PENDING" && { key: "send-offer", label: "Send offer", group: "edit", icon: Send, onSelect: ctx.onSendOffer },
+    ctx.onSendOffer && canCrewCall(row.status, "offer") && { key: "send-offer", label: row.status === "OFFERED" ? "Resend offer" : "Send offer", group: "edit", icon: Send, onSelect: ctx.onSendOffer },
     ctx.onMessage && { key: "message", label: "Message", group: "edit", icon: MessageSquare, onSelect: ctx.onMessage },
     {
       key: "ics",
@@ -39,7 +45,7 @@ export const crewActions: RowActionBuilder<CrewActionRow, CrewActionCtx> = (row,
     },
     ctx.onSetStatus && {
       key: "status",
-      label: "Set status",
+      label: "Status",
       group: "organise",
       onSelect: () => {},
       children: CREW_STATUSES.filter((s) => s !== row.status).map((s) => ({
@@ -48,7 +54,7 @@ export const crewActions: RowActionBuilder<CrewActionRow, CrewActionCtx> = (row,
     },
     ctx.onRemove && {
       key: "remove",
-      label: "Remove",
+      label: "Remove from this job",
       group: "danger",
       danger: true,
       icon: Trash2,

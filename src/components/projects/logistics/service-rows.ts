@@ -11,16 +11,17 @@ import {
   type LogisticsAssignment, type LogisticsService,
 } from "@/lib/logistics-model";
 import { shortDaysText } from "@/lib/crew-short-days";
+import type { ReactNode } from "react";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, StatusValue, TotalLine } from "@/lib/primitives/types";
 import { getStatusIntent } from "@/lib/status-colors";
 import { assignmentStatusLabels } from "@/lib/status-labels";
 
-/** When · Crew · On quote · Status (+ Cost · Margin when asked for). Item is the title column. */
+/** When · Crew · Charge · Status (+ Cost · Margin when asked for). Item is the title column. */
 export function logisticsColumns(showCost: boolean): FactColumn[] {
   return [
     { id: "when", header: "When" },
     { id: "crew", header: "Crew" },
-    { id: "charge", header: "On quote", align: "end" },
+    { id: "charge", header: "Charge", align: "end" },
     ...(showCost
       ? [
           { id: "cost", header: "Cost", align: "end" as const },
@@ -132,7 +133,15 @@ export function logisticsTotalLines(
 
 export function serviceRow(
   s: LogisticsService,
-  opts: { menu?: ActionMenuSpec; showCost: boolean; onOpen?: () => void },
+  opts: {
+    menu?: ActionMenuSpec;
+    showCost: boolean;
+    onOpen?: () => void;
+    /** Desktop cell overrides (the crew cell, the status menu); `facts` still feed the phone and the tests. */
+    cells?: Record<string, ReactNode>;
+    /** Replaces the plain crew children (the interactive ones, with their menus and footer). */
+    crewChildren?: LineRowData[];
+  },
 ): LineRowData {
   const short = crewShort(s);
   const facts: Record<string, Fact> = {
@@ -149,13 +158,16 @@ export function serviceRow(
     id: s.id,
     kind: "service",
     title: s.title,
-    subtitle: whereLine(s) || undefined,
+    // Where, then the service's own note, as the one muted line under the title.
+    subtitle: [whereLine(s), s.notes?.trim()].filter(Boolean).join(" · ") || undefined,
     tags: typeTag(s),
-    flags: short ? [{ label: `${short} needed`, tone: "error" }] : undefined,
+    // `n needed` lives in the crew cell on desktop; the flag by the title is the fallback when there is none.
+    flags: short && !opts.cells?.crew ? [{ label: `${short} needed`, tone: "error" }] : undefined,
     facts,
     status: serviceStatusValue(s),
     menu: opts.menu,
-    children: s.crewAssignments.length ? s.crewAssignments.map(crewChild) : undefined,
+    cells: opts.cells,
+    children: opts.crewChildren ?? (s.crewAssignments.length ? s.crewAssignments.map(crewChild) : undefined),
     onOpen: opts.onOpen,
   };
 }

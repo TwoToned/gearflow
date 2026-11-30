@@ -10,6 +10,8 @@ export function useLogisticsState() {
   const [view, setView] = React.useState<LogisticsView>("timeline");
   const [lane, setLane] = React.useState<Lane>("all");
   const [day, setDay] = React.useState("");
+  // The toolbar search (`Find a service or person`).
+  const [q, setQ] = React.useState("");
   const [showCost, setShowCost] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
   const [pickId, setPickId] = React.useState<string | null>(null);
@@ -27,7 +29,7 @@ export function useLogisticsState() {
   const [heldOnly, setHeldOnly] = React.useState(false);
   return {
     orderId, setOrderId, heldOnly, setHeldOnly,
-    view, setView, lane, setLane, day, setDay, showCost, setShowCost,
+    view, setView, lane, setLane, day, setDay, q, setQ, showCost, setShowCost,
     editId, setEditId, pickId, setPickId, assignmentId, setAssignmentId, offerIds, setOfferIds,
     datesOpen, setDatesOpen, cloneOpen, setCloneOpen, callSheetOpen, setCallSheetOpen,
     messageOpen, setMessageOpen, availOpen, setAvailOpen, messageTarget, setMessageTarget,

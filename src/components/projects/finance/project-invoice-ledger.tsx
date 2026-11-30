@@ -73,6 +73,7 @@ export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus
   const client = useAuthedQuery(api.clients.getById, clientId ? { id: clientId } : "skip");
 
   const invoiceWrites = useInvoiceWrites();
+  const createRemaining = useCreateRemainingInvoice(projectId, clientId);
   const paymentWrites = usePaymentWrites();
   const { updateStatus } = useNativeProjectStatus(orgId);
 
@@ -100,8 +101,6 @@ export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus
   // tiles (R-3.1).
   const invoicingState = deriveInvoicingState(invoices as InvoiceLike[], depositPercent, total, now);
   const { partialStep, remainingStep } = invoicingState;
-
-  const createRemaining = useCreateRemainingInvoice(projectId, clientId);
 
   /** UI chain (not a nested mutation) — offer to advance the project once a
    *  BALANCE/FULL invoice is issued (spec: "issuing offers to advance status").

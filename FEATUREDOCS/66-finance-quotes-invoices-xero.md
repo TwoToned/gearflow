@@ -1749,17 +1749,37 @@ can't both spend the same rotating refresh token.
 `FinanceTabSlot` (`src/components/projects/job-tab-slots.tsx`) composes, top to bottom:
 
 - **Position tiles** (`finance/position-tiles.tsx`, words in `src/lib/finance-position.ts`):
-  Quote (`v3 · Sent`, validity), Invoiced (the `deriveInvoicingState` headline:
-  Not started · Draft · Awaiting payment · **Overdue** · Partially paid · **Deposit paid** ·
-  Paid in full), Paid (`$x of $y`, outstanding, overdue in error tone) and **Margin ex GST**.
-  Read-only and DERIVED; the verbs stay in the strips. The Margin tile exists only when the
-  server sent a margin; `null` is absent, never `$0` (owner ruling 2026-11-24, `jobCostVisible`).
+  each is a big figure, a status word, a detail line and the NEXT ACTION. Quote (`Quote · v3`,
+  the FROZEN total from the snapshot, `6 Nov · PO 77812` once accepted or `valid until … · n
+  days`; a draft shows live pricing and says so; `Send quote vN` / `Mark accepted` / `Create
+  quote vN+1`), Invoiced (`$x of $y`, the `deriveInvoicingState` headline as the word: Not
+  started · Draft · Awaiting payment · **Overdue** · Partially paid · **Deposit paid** · Paid in
+  full, `$z not yet raised · 1 draft`, `Invoice ▾`), Paid (`$x of $y issued`, the oldest unpaid
+  invoice's number and due date or its days overdue, `Record payment`) and **Margin ex GST**
+  (a % with a bar coloured at 20 / 40 and `$rev revenue · $costs costs`). DERIVED, never stored.
+  Each action opens the SAME dialog the strips use (`SendQuoteDialog`, `AcceptQuoteDialog`,
+  `RecordPaymentDialog`, `CreatePartialInvoiceDialog`, `useCreateRemainingInvoice`): a second entry
+  point, not a second write path. No tile offers a write while a historical version is on screen.
+  The Margin tile (and its costs) exists only when the server sent a margin; `null` is absent,
+  never `$0` (owner ruling 2026-11-24, `jobCostVisible`).
 - **Stale-pricing notice**, then a **Quotes / Invoices words-switch** (D55). The URL is the only
   state: `?fin=invoices` (Quotes is the default, `src/lib/finance-view.ts`). One strip each.
 - **Quotes strip** = `ProjectQuoteRail`; **Invoices strip** = `ProjectInvoiceLedger` plus a
   one-line **Xero line** (`finance/xero-line.tsx`: organisation, synced / to push / failed from
   the invoices already loaded, `Check payments now`, Settings). Both components are shared
   with Overview's manager dialogs (R-3.1), so the rows below appear there too.
+- **Invoice header** (`project-invoice-ledger.tsx`): the overline, a one-line hint (`Not yet fully
+  invoiced · $x of $y still to raise · <Client>'s partials default to 25% · Payment terms …`) and
+  `Invoice ▾` as the primary (`finance/invoice-menu.tsx`: `Partial balance…` with `defaults to 25%`,
+  `Remaining balance` with the amount). On a phone the same menu is a sticky bar above the bottom
+  nav (Finance tab only: the Overview manager dialog embeds the ledger without it, because a
+  body-portaled bar is click-locked inside a modal Dialog).
+- **Rows**: an invoice row is `status word · number (a draft: "Deposit (draft)", never the raw
+  enum) · kind tag (Deposit 25% / Balance / Full / Credit note, `invoiceKindTag`) · Xero chip
+  (`Xero ✓` / `Xero failed` / `not in Xero`) · dates · total right-aligned`; the dates read `from
+  quote v3 · not numbered until issued` (draft), `issued 6 Nov · due 20 Nov · 3 days overdue`,
+  `… · $x to go` (part paid). A quote row reads `sent 4 Nov to Priya Shah · accepted 6 Nov · ref
+  PO 77812` (`quoteFactsLine`; `never sent` for a draft) with the frozen total at the right.
 - **Row verbs live in ⋯** (`src/lib/row-actions/quote-row.ts`, `invoice-row.ts`; absent, never
   disabled): quote ⋯ = View, Send… (the open live draft only), Rename, Mark accepted, Chase,
   Declined, Recall, Delete permanently (owner, recalled drafts); invoice ⋯ = **Issue…** (draft),

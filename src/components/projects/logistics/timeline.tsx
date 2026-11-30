@@ -8,7 +8,8 @@
  * note: six columns, nothing wraps per word).
  */
 import { LineRowList } from "@/components/ui/line-row";
-import { dayLabel, filledOf, crewShort, type DayGroup } from "@/lib/logistics-model";
+import { dayChargeTotal, dayLabel, filledOf, crewShort, type DayGroup } from "@/lib/logistics-model";
+import { formatCurrency } from "@/lib/formatters";
 import type { FactColumn, LineRowData, RowSelection } from "@/lib/primitives/types";
 import { cn } from "@/lib/utils";
 import { TransportStopRow } from "./transport-stop-row";
@@ -25,6 +26,7 @@ function DayHeader({ group, note }: { group: DayGroup; note: string }) {
   const crew = live.reduce((n, s) => n + filledOf(s).length, 0);
   const needed = live.reduce((n, s) => n + crewShort(s), 0);
   const stops = group.stops?.length ?? 0;
+  const charge = dayChargeTotal(group.services);
   const counts = [
     live.length > 0 || stops === 0 ? live.length + (live.length === 1 ? " service" : " services") : "",
     crew ? crew + " crew" : "",
@@ -38,6 +40,8 @@ function DayHeader({ group, note }: { group: DayGroup; note: string }) {
       </h3>
       <span className="t-mono text-caption text-muted">{counts.join(" · ")}</span>
       {needed > 0 && <span className="text-caption font-medium text-t-out">{needed + " needed"}</span>}
+      {/* The day's charge on the quote (never a cost): blank when nothing that day is priced. */}
+      {charge != null && <span className="t-mono ml-auto text-caption text-ink-2">{formatCurrency(charge)}</span>}
     </div>
   );
 }
@@ -63,9 +67,10 @@ export function Timeline({
               rows={g.services.map((s) => rowFor(s.id))}
               columns={columns}
               selection={selection}
+              itemHeader="Service"
               className={cn(
                 "table-fixed",
-                "[&_td:nth-child(3)]:w-28 [&_td:nth-child(4)]:w-28 [&_td:nth-child(5)]:w-24 [&_td:nth-last-child(2)]:w-28 [&_td:nth-last-child(1)]:w-12",
+                "[&_td:nth-child(3)]:w-28 [&_td:nth-child(4)]:w-64 [&_td:nth-child(5)]:w-24 [&_td:nth-last-child(2)]:w-40 [&_td:nth-last-child(1)]:w-12",
                 i > 0 && "[&_thead]:hidden",
               )}
             />

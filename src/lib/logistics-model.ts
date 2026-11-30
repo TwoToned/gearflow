@@ -25,6 +25,9 @@ export interface LogisticsAssignment {
   rateOverride?: number | null;
   rateType?: string | null;
   estimatedHours?: number | null;
+  /** What the rate cascade resolves to (`$450` per `resolvedRateType`); ABSENT below the pay line. */
+  resolvedRate?: number;
+  resolvedRateType?: string;
   crewMember: { id: string; firstName: string; lastName: string; image: string | null };
 }
 
@@ -329,4 +332,70 @@ export const HANDOVER_TILE_WORDS = { CLIENT_PICKUP: "Client collects", CLIENT_DR
 /** The org's Warehouse crew role (by name, case-insensitive): the default for the counter staff. */
 export function warehouseRoleId(roles: { id: string; name: string; isActive?: boolean }[] | undefined): string | null {
   return (roles ?? []).find((r) => r.isActive !== false && r.name.trim().toLowerCase() === "warehouse")?.id ?? null;
+}
+
+// ─── Crew rows under a service (spec §8 expanded crew) ───────────────────────
+
+/**
+ * A crew call's rate with its unit: `$450/day`, `$55/hr`, `$300 flat`. ABSENT (null)
+ * when the server withheld pay (`resolvedRate` is stripped below the pay line) and
+ * when nothing resolved (0): never a `$0`. Individual crew pay: the caller already
+ * decided visibility by what it sent.
+ */
+export function rateText(a: Pick<LogisticsAssignment, "resolvedRate" | "resolvedRateType">): string | null {
+  const rate = a.resolvedRate;
+  if (rate === undefined || rate === null || !(rate > 0)) return null;
+  const amount = Number.isInteger(rate) ? `$${rate}` : `$${rate.toFixed(2)}`;
+  switch (a.resolvedRateType) {
+    case "HOURLY":
+      return `${amount}/hr`;
+    case "FLAT":
+      return `${amount} flat`;
+    default:
+      return `${amount}/day`;
+  }
+}
+
+/** The service row's crew cell, derived (never stored): the role, who is on it, the count and the gaps. */
+export interface CrewCellModel {
+  role: { name: string; color: string | null } | null;
+  /** Everyone still on the call (declined / cancelled drop off), in assignment order. */
+  people: { id: string; name: string; image: string | null; status: string }[];
+  /** `3 of 4`, or just `3` when no need is stated; `no crew` when neither. */
+  count: string;
+  needed: number;
+  toOffer: number;
+}
+
+export function crewCellModel(s: LogisticsService): CrewCellModel {
+  const need = s.crewCountRequired ?? 0;
+  const gap = crewGap(s);
+  const filled = filledOf(s).length;
+  const count = need > 0 ? `${gap ? gap.filled : filled} of ${need}` : filled > 0 ? `${filled}` : "no crew";
+  return {
+    role: s.crewRole ? { name: s.crewRole.name, color: s.crewRole.color } : null,
+    people: s.crewAssignments
+      .filter((a) => a.status !== "DECLINED" && a.status !== "CANCELLED")
+      .map((a) => ({ id: a.id, name: `${a.crewMember.firstName} ${a.crewMember.lastName}`, image: a.crewMember.image, status: a.status })),
+    count,
+    needed: crewShort(s),
+    toOffer: toOffer(s),
+  };
+}
+
+/** The toolbar search: a service matches on title, address, notes, type word, role or anyone on its crew. */
+export function matchesQuery(s: LogisticsService, q: string): boolean {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return true;
+  const hay = [
+    s.title, s.address, s.notes, TYPE_WORDS[s.type], s.crewRole?.name, s.vehicleDescription, s.clientContactName,
+    ...s.crewAssignments.map((a) => `${a.crewMember.firstName} ${a.crewMember.lastName}`),
+  ];
+  return hay.some((h) => !!h && h.toLowerCase().includes(needle));
+}
+
+/** A day's total on the quote: the sum of its services' charge (never a cost; blank when nothing is priced). */
+export function dayChargeTotal(services: readonly LogisticsService[]): number | null {
+  const sum = services.filter((s) => s.status !== "CANCELLED").reduce((n, s) => n + (s.lineTotal != null && Number(s.lineTotal) > 0 ? Number(s.lineTotal) : 0), 0);
+  return sum > 0 ? sum : null;
 }

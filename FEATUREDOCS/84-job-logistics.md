@@ -79,7 +79,36 @@ of the notes; the runsheet's Where line shows counter, client and rego. The thre
 
 Schema: additive only (two union members, three optional fields, two phase members; no backfill).
 
+## Crew rows, the crew cell and Project crew (UX fidelity pass)
+
+- **Service row crew cell** (`crew-ui.tsx` `CrewCell`, model `crewCellModel`): role tag, avatar stack
+  ringed by status (4 then `+n`), `3 of 4`, a red `1 needed` and an amber `3 to offer`. The status
+  is a word that opens its own menu (`StatusMenu`); both are desktop `cells` over the unchanged
+  `facts`, so the phone and the tests still read the facts. The red `n needed` flag by the title is
+  only the fallback when there is no crew cell. The service's note prints after the where-line.
+- **Expanded crew rows** (`crew-children.tsx`): each call is a child row with its avatar and window,
+  the advisory `Booked: …` / `Pencilled: …` tag, the rate per unit (`rateText`: `$450/day`,
+  `/hr`, `flat`; ABSENT below the pay line, never `$0`), a status word that is a menu, and a ⋯ built
+  by `crewActions`: Edit assignment, Send / Resend offer (the ONE verb table `canCrewCall`: PENDING
+  sends, OFFERED resends), Message, Download .ics, Status ▸, Remove from this job (confirm). Offers
+  email the crew, so they confirm first and toast with no Undo. Beneath the rows: `+ Add crew · n
+  needed` (the Pick crew sheet) and `Request availability`.
+- **Project crew** (`project-crew.tsx`): under the timeline on desktop, a summary line (`6 on the
+  job · 3 confirmed · est. labour $x`, labour only when every row carries pay), `Offer all · n`,
+  `Message crew`, `Request availability`, `Call sheet`, and a table: Name (★ PM, no email) · Role ·
+  Service · When · Availability (the same advisory conflict flags) · Rate (only when pay was sent) ·
+  Status menu · ⋯, in phase groups. No checkboxes there: the bulk verbs stay in By person.
+- **Day header** adds the day's charge on the quote (`dayChargeTotal`, never a cost). **Toolbar
+  search** `Find a service or person` filters services by title, where, note, type, role or crew.
+  **Phone day mode** gains the `Tuesday 11 November · n services` heading, a role and rate sub-line
+  and a status menu on the day's crew, and a footer (`Offer all · n`, `Call sheet`, `Message crew`).
+
 ## Not built (deferred)
 
+- Checkboxes on the crew child rows (`LineRow` only ticks accessory children), Expand all / Collapse
+  all (the row owns its expansion), a child-row `leading` avatar slot, Duplicate service, `Message
+  these crew` for ONE service (the message write is project-wide), a `preferred` tag on a call, a
+  directions link and type glyphs in the where-line, the `When`-first column order.
+
 - A freshly quick-added service with a headcount does not auto-open the picker on save.
-- Crew rows with checkboxes under a service (needs LineRowList `sections`); verbs stay in By person.
+- Crew rows with checkboxes under a service (see above); bulk verbs stay in By person.

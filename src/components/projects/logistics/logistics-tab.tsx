@@ -16,7 +16,7 @@ import { BulkBar } from "@/components/ui/bulk-bar";
 import { FooterTotals } from "@/components/ui/footer-totals";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { counterLocation, groupByDay, inLane, needsLine, totalsOf, warehouseRoleId, type LogisticsService } from "@/lib/logistics-model";
+import { counterLocation, groupByDay, inLane, matchesQuery, needsLine, totalsOf, warehouseRoleId, type LogisticsService } from "@/lib/logistics-model";
 import { useCrewRoles } from "@/hooks/use-crew";
 import { useLocations } from "@/hooks/use-locations";
 import { mergeStops } from "@/lib/logistics-transport";
@@ -25,6 +25,10 @@ import { useCanDo } from "@/lib/use-permissions";
 import { AddServiceBar } from "./add-service-bar";
 import { LogisticsFacts } from "./facts";
 import { LaneBar } from "./lane-bar";
+import { crewChildRows } from "./crew-children";
+import { serviceCells } from "./service-cells";
+import { DayCrewFooter, ProjectCrewSection } from "./project-crew";
+import { Input } from "@/components/ui/input";
 import { LogisticsContent } from "./logistics-content";
 import { LogisticsDialogs } from "./logistics-dialogs";
 import { buildBulk, buildCrewMenu, buildPageMenu, buildServiceMenu, dayTargetsOf, offerRowsFor, type ActionsCtx } from "./logistics-actions";
@@ -91,7 +95,7 @@ function useBodyModel(projectId: string, data: Data) {
 
   // Sub-hire stops are transport: they ride the All and Transport lanes only.
   const stops = ui.lane === "all" || ui.lane === "transport" ? data.stops : [];
-  const groups = mergeStops(groupByDay(data.services.filter((s) => inLane(s, ui.lane))), stops);
+  const groups = mergeStops(groupByDay(data.services.filter((s) => inLane(s, ui.lane) && matchesQuery(s, ui.q))), stops);
   const crewShown = ui.heldOnly ? data.crew.filter((a) => a.status === "CONFIRMED" || a.status === "OFFERED") : data.crew;
   const visibleIds = ui.view === "people" ? crewShown.map((a) => a.id) :groups.flatMap((g) => g.services.map((s) => s.id));
   const selection = useRowSelection(visibleIds);
@@ -160,6 +164,26 @@ function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
   const m = useBodyModel(projectId, data);
   const { ui, actions } = m;
   const serviceMenu = (s: LogisticsService) => buildServiceMenu(s, actions);
+  const crewById = React.useMemo(() => new Map(data.crew.map((a) => [a.id, a])), [data.crew]);
+  // One service row: the crew cell and status menu as cells, the crew as interactive children.
+  const serviceRowFor = (s: LogisticsService) =>
+    serviceRow(s, {
+      menu: serviceMenu(s),
+      showCost: m.showCost,
+      onOpen: () => ui.setEditId(s.id),
+      cells: serviceCells(s, { onSetStatus: m.can.project ? (st) => void m.w.setServiceStatus([s], st) : undefined }),
+      crewChildren: crewChildRows(s, {
+        crewById,
+        conflicts: data.conflicts,
+        menuFor: (a) => buildCrewMenu(a, actions),
+        onSetStatus: m.can.crew ? (a, st) => void m.w.setCrewStatus([a], st) : undefined,
+        onAddCrew: m.can.crew ? () => ui.setPickId(s.id) : undefined,
+        onRequestAvailability: m.can.crew ? () => ui.setAvailOpen(true) : undefined,
+      }),
+    });
+  const pendingCrewIds = data.crew.filter((a) => a.status === "PENDING").map((a) => a.id);
+  const offerAll = m.can.crew ? () => ui.setOfferIds(pendingCrewIds) : undefined;
+  const messageCrew = m.can.crew && data.crew.length > 0 ? () => ui.setMessageOpen(true) : undefined;
   return (
     <div className="space-y-4 pt-4">
       <div className="space-y-4 print:hidden">
@@ -170,7 +194,19 @@ function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
           lane={ui.lane}
           onLane={(l) => { ui.setView("timeline"); ui.setLane(l); }}
           needs={needsLine(totalsOf(data.services))}
-          trailing={<ActionMenu spec={m.pageMenu} label="Logistics options" />}
+          trailing={
+            <>
+              <Input
+                type="search"
+                aria-label="Find a service or person"
+                placeholder="Find a service or person"
+                value={ui.q}
+                onChange={(e) => ui.setQ(e.target.value)}
+                className="h-8 w-48"
+              />
+              <ActionMenu spec={m.pageMenu} label="Logistics options" />
+            </>
+          }
         />
         <LogisticsContent
           view={ui.view}
@@ -186,8 +222,25 @@ function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
           onDay={ui.setDay}
           loadInDay={m.loadInDay}
           loadOutDay={m.loadOutDay}
-          serviceRow={(s) => serviceRow(s, { menu: serviceMenu(s), showCost: m.showCost, onOpen: () => ui.setEditId(s.id) })}
+          serviceRow={serviceRowFor}
           crewRow={(a) => crewRow(a, { conflict: data.conflicts[a.id], menu: buildCrewMenu(a, actions), onOpen: () => ui.setAssignmentId(a.id) })}
+          projectCrew={
+            <ProjectCrewSection
+              crew={data.crew}
+              services={data.services}
+              conflicts={data.conflicts}
+              menuFor={(a) => buildCrewMenu(a, actions)}
+              onSetStatus={m.can.crew ? (a, st) => void m.w.setCrewStatus([a], st) : undefined}
+              onOpen={(a) => ui.setAssignmentId(a.id)}
+              offerCount={pendingCrewIds.length}
+              onOfferAll={offerAll}
+              onMessage={messageCrew}
+              onRequestAvailability={m.can.crew ? () => ui.setAvailOpen(true) : undefined}
+              onCallSheet={() => ui.setCallSheetOpen(true)}
+            />
+          }
+          dayFooter={<DayCrewFooter offerCount={pendingCrewIds.length} onOfferAll={offerAll} onMessage={messageCrew} onCallSheet={() => ui.setCallSheetOpen(true)} />}
+          onSetCrewStatus={m.can.crew ? (id, current, st) => void m.w.setCrewStatus([{ id, status: current }], st) : undefined}
           serviceMenu={serviceMenu}
           onOpenService={(s) => ui.setEditId(s.id)}
           onOpenOrder={ui.setOrderId}

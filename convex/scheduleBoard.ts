@@ -1,10 +1,10 @@
 import { v, ConvexError } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
-import { deriveGearGrid } from "./lib/gearGrid";
+import { deriveGearGrid, deriveModelRow } from "./lib/gearGrid";
 import { callerMayRead, requireOrgReadFor } from "./lib/auth";
 import { isConfirmedOrLater } from "./lib/availabilityCore";
 import type { Doc } from "./_generated/dataModel";
-import { loadSchedule } from "./lib/scheduleFetch";
+import { loadSchedule, SCHEDULE_LIMITS } from "./lib/scheduleFetch";
 import type { JobFacts } from "./lib/scheduleBoard";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 
@@ -78,6 +78,61 @@ export const grid = query({
   },
 });
 
+const STRIP_MAX_DAYS = 31;
+
+/**
+ * One model's free count per day (the Model page's `Free units · next 14 days` strip) and who holds it
+ * today (`n held for #job`). It is NOT a second availability formula: it is the Gear grid's own row
+ * (`deriveModelRow`, the same `loadSchedule` read, budget and `stockBackedQty` claim math), asked for a
+ * model whether or not a job claims it. A cell the read could not cover in full is `unknown`, never a
+ * number. No money field. The model is org-checked (`by_cuid` is global).
+ */
+export const modelFree = query({
+  args: { orgId: v.string(), modelId: v.string(), startMs: v.number(), days: v.number() },
+  handler: async (ctx, { orgId, modelId, startMs, days }) => {
+    const span = Math.floor(days);
+    if (!Number.isFinite(span) || span < 1 || span > STRIP_MAX_DAYS) {
+      throw new ConvexError({ code: "INVALID_RANGE", message: `The strip must cover 1 to ${STRIP_MAX_DAYS} days.` });
+    }
+    const first = Math.floor(startMs / DAY_MS) * DAY_MS;
+    const endMs = first + span * DAY_MS - 1;
+    await authorise(ctx, orgId, first, endMs);
+    const model = await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", modelId)).unique();
+    if (!model || model.organizationId !== orgId) throw new ConvexError({ code: "NOT_FOUND", message: "Model not found." });
+
+    const read = await loadSchedule(ctx, orgId, { start: first, end: endMs });
+    const input = { ...read.inputs, unknownModelIds: new Set(read.inputs.unknownModelIds) };
+    if (!input.models.some((m) => m.id === modelId)) {
+      // No job in the window references this model, so the schedule read did not load it: read its units here (capped, else unknown).
+      const cap = SCHEDULE_LIMITS.perModelUnits;
+      const assets = await ctx.db.query("assets").withIndex("by_modelId", (q) => q.eq("modelId", modelId)).take(cap + 1);
+      const bulks = await ctx.db.query("bulkAssets").withIndex("by_modelId", (q) => q.eq("modelId", modelId)).take(cap + 1);
+      input.models = [...input.models, model];
+      if (assets.length > cap || bulks.length > cap) input.unknownModelIds.add(modelId);
+      else {
+        input.assets = [...input.assets, ...assets.filter((a) => a.organizationId === orgId)];
+        input.bulkAssets = [...input.bulkAssets, ...bulks.filter((b) => b.organizationId === orgId)];
+      }
+    }
+    const dayStarts = Array.from({ length: span }, (_, i) => first + i * DAY_MS);
+    const row = deriveModelRow(input, modelId, dayStarts);
+    // Held for a job today = a held claim whose job has not gone out yet (an out job's units are `Out`, not held).
+    const today = dayStarts[0];
+    const heldFor = row.claims
+      .filter((c) => c.layer === "hard" && c.status !== "CHECKED_OUT" && c.startMs <= today + DAY_MS - 1 && c.endMs >= today)
+      .map((c) => ({ projectId: c.projectId, projectNumber: c.projectNumber, name: c.name, qty: c.qty }));
+    return {
+      truncated: read.truncated,
+      dayStarts,
+      owned: row.owned,
+      inService: row.inService,
+      unknown: row.unknown,
+      cells: row.cells.map((c) => (c.unknown ? { unknown: true as const } : { unknown: false as const, free: c.free, held: c.held })),
+      heldFor,
+    };
+  },
+});
+
 export const jobs = query({
   args: { orgId: v.string(), startMs: v.number(), endMs: v.number() },
   handler: async (ctx, { orgId, startMs, endMs }) => {
@@ -94,6 +149,11 @@ export const jobs = query({
 export const agentOps: AgentOpsAnnotations = {
   grid: {
     summary: "The free gear count per model per day over a date range (held and pencilled demand, from the overbooking engine claims).",
+    danger: "low",
+    mcpTier: 3,
+  },
+  modelFree: {
+    summary: "One model's free unit count per day over the next days, plus which jobs hold it today (the same claim math as the Gear grid).",
     danger: "low",
     mcpTier: 3,
   },

@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { useFormatters } from "@/components/providers/format-provider";
 import { EquipmentAddBar } from "@/components/projects/equipment-add-bar";
+import { UnifiedAddDialog, type UnifiedAddKind } from "@/components/projects/unified-add-dialog";
+import { SubHireOrderDialog } from "@/components/projects/sub-hire-order-dialog";
 import { EQUIPMENT_COLUMNS, equipmentRowModel } from "@/lib/equipment-row-model";
 import { InlineEditablePrice, InlineEditableQuantity } from "@/components/projects/line-item-inline-cells";
 import { BulkBar } from "@/components/ui/bulk-bar";
@@ -14,7 +17,7 @@ import { useRowSelection } from "@/lib/primitives/use-row-selection";
 import { computeInlineLineItemPayload, type InlineLineItemPatch } from "@/lib/line-item-edit-payload";
 import { buildGearLineActions } from "@/lib/row-actions/gear-line";
 import { buildBulkEquipmentActions } from "@/lib/row-actions/bulk-equipment";
-import type { LineItemData } from "@/components/projects/equipment-rows";
+import type { CategoryData, LineItemData } from "@/components/projects/equipment-rows";
 import type { OverbookedInfo } from "@/lib/overbooking-core";
 import type { LineRowData } from "@/lib/primitives/types";
 
@@ -25,13 +28,14 @@ import type { LineRowData } from "@/lib/primitives/types";
  * and `unpriced` read the same), `buildGearLineActions` for the row ⋯ (a handler a
  * draft does not have is absent, never dead), the same inline qty/price cells and
  * the same write (`updateLineItemFromPayload`), `BulkBar` + `buildBulkEquipmentActions`
- * for the ticks. Sub-hire, custom and sale items open from the job's Equipment tab.
+ * for the ticks. Sub-hire, custom and sale add in place through the Equipment tab's own `UnifiedAddDialog` / `SubHireOrderDialog` (the same writes, pointed at the draft).
  */
 export interface WizardLines {
   lines: LineItemData[];
   overbooked: Record<string, OverbookedInfo>;
   total: number;
   isLoading: boolean;
+  categories: CategoryData[];
 }
 
 /** The draft's top-level gear lines, shared by the What and Review steps. */
@@ -39,7 +43,7 @@ export function useWizardLines(draftId: string | undefined, orgId: string | unde
   const tab = useNativeEquipmentTab(draftId, orgId);
   const lines = [...tab.uncategorizedItems, ...tab.categories.flatMap((c) => c.lineItems ?? [])].filter((l) => !l.isKitChild);
   const total = lines.reduce((sum, l) => sum + (Number(l.lineTotal) || 0), 0);
-  return { lines, overbooked: tab.overbookedMap, total, isLoading: tab.isLoading };
+  return { lines, overbooked: tab.overbookedMap, total, isLoading: tab.isLoading, categories: tab.categories as CategoryData[] };
 }
 
 // A draft has no stage, availability-by-asset or discount columns: the Equipment tab's own qty, unit and total.
@@ -48,8 +52,12 @@ const num = (v: unknown): number | null => (v == null || v === "" ? null : Numbe
 
 export function StepWhat({ draftId, orgId, data }: { draftId: string | undefined; orgId: string | undefined; data: WizardLines }) {
   const writes = useLineItemWrites();
+  const { formatCurrency } = useFormatters();
   const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
   const [removing, setRemoving] = useState(false);
+  // Sub-hire / Custom / Sale add in place through the Equipment tab's own dialogs, pointed at the draft.
+  const [addKind, setAddKind] = useState<UnifiedAddKind | null>(null);
+  const [subHireId, setSubHireId] = useState<string | null>(null);
   const { lines, overbooked } = data;
 
   const edit = (item: LineItemData, patch: Exclude<InlineLineItemPatch, { field: "discountPercent" }>) =>
@@ -93,12 +101,31 @@ export function StepWhat({ draftId, orgId, data }: { draftId: string | undefined
         projectId={draftId}
         orgId={orgId}
         invalidate={() => {}}
-        onOpenDialog={() => toast.info("Add sub-hire, custom and sale items from the job's Equipment tab once it is created.")}
+        onOpenDialog={(kind) => setAddKind(kind)}
       />
+      <UnifiedAddDialog
+        open={addKind != null}
+        onOpenChange={(o) => !o && setAddKind(null)}
+        kind={addKind ?? "own-stock"}
+        onKindChange={setAddKind}
+        projectId={draftId}
+        categories={data.categories}
+        onInvalidate={() => {}}
+        onSubHireCreated={(id) => {
+          setAddKind(null);
+          setTimeout(() => setSubHireId(id), 0);
+        }}
+      />
+      <SubHireOrderDialog projectId={draftId} open={subHireId != null} onOpenChange={(o) => !o && setSubHireId(null)} subHireId={subHireId} />
       {rows.length === 0 ? (
         <p className="text-ui-text text-muted">No gear yet. Search a model or kit above and press Enter to add it.</p>
       ) : (
-        <LineRowList rows={rows} columns={COLUMNS} selection={selection} />
+        <>
+          <LineRowList rows={rows} columns={COLUMNS} selection={selection} />
+          <p className="font-mono text-caption text-muted">
+            {rows.length} line{rows.length === 1 ? "" : "s"} · Totals {formatCurrency(data.total, { cents: false })}
+          </p>
+        </>
       )}
       <BulkBar
         noun="line"

@@ -3,15 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { Path, UseFormReturn } from "react-hook-form";
 import { Controller } from "react-hook-form";
-import { X, Truck } from "lucide-react";
+import { X, Truck, ChevronDown } from "lucide-react";
 import { cn, focusRing } from "@/lib/utils";
 import { useFormatters } from "@/components/providers/format-provider";
 import {
   RangeCalendar, DURATION_PRESETS, presetRange, rangeLengthLabel, type DateRange,
 } from "@/components/ui/range-calendar";
-import {
-  Accordion, AccordionContent, AccordionItem, AccordionTrigger,
-} from "@/components/ui/accordion";
 import { useServerQuery } from "@/hooks/use-server-query";
 import type { ProjectFormValues } from "@/lib/validations/project";
 import { peekNextProjectNumber } from "@/server/projects";
@@ -134,7 +131,7 @@ function storedProjectDefaults(p: EditableProject): ProjectFormValues {
 
 const managerIdsOf = (p?: EditableProject) => (p?.projectManagers ?? []).map((pm) => pm.user.id);
 
-export type ProjectFieldsSection = "job" | "schedule" | "where" | "money";
+export type ProjectFieldsSection = "job" | "schedule" | "detail" | "where" | "money";
 
 /** Everything the fields read (pickers' data, the discount lock, the manager set). */
 export function useProjectFieldsState({
@@ -286,9 +283,11 @@ export function ProjectFields({
   return (
     <>
       {has("job") && <JobFields form={form} state={state} />}
-      {has("money") && <MoneyFields form={form} state={state} />}
       {has("schedule") && <ScheduleFields form={form} extras={schedule} />}
+      {has("job") && <TypeManagerFields form={form} state={state} />}
+      {has("detail") && <DetailFields form={form} />}
       {has("where") && <WhereFields form={form} state={state} />}
+      {has("money") && <MoneyFields form={form} state={state} />}
     </>
   );
 }
@@ -296,38 +295,61 @@ export function ProjectFields({
 function JobFields({ form, state }: { form: UseFormReturn<ProjectFormValues>; state: ProjectFieldsState }) {
   const [quickClient, setQuickClient] = useState(false);
   const clientId = form.watch("clientId");
+  return (
+    <div className="space-y-5">
+      {/* Prototype §7c fieldsHtml: Name · code, Client · Contact, dates, Type · Managers, Tags. */}
+      <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)]">
+        <div data-tour-anchor="tour-project-name">
+          <Field label="Name" required error={form.formState.errors.name?.message}>
+            <Input {...form.register("name")} placeholder="e.g. Summer Festival 2026" autoFocus />
+          </Field>
+        </div>
+        {!state.isTemplate && (
+          <Field label="Job code" required hint="Pre-filled from your next sequence." error={form.formState.errors.projectNumber?.message}>
+            <Input {...form.register("projectNumber")} placeholder={state.nextProjectNumber ? `Auto: ${state.nextProjectNumber}` : "e.g. PROJ-2026-0001"} className="font-mono" />
+          </Field>
+        )}
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Client">
+          <Controller control={form.control} name="clientId" render={({ field }) => (
+            <ComboboxPicker value={field.value || ""} onChange={field.onChange} options={state.clientOptions}
+              onSearchChange={state.setClientQuery} loading={state.clients === undefined} selectedLabel={state.selectedClientName}
+              placeholder="Select client…" searchPlaceholder="Search clients…" allowClear
+              onCreateNew={() => setQuickClient(true)} createNewLabel="New client" emptyMessage="No clients found." />
+          )} />
+        </Field>
+        {clientId && (
+          <Field label="Contact" hint="Who this job's documents address.">
+            <Controller control={form.control} name="clientContactId" render={({ field }) => (
+              <ComboboxPicker value={field.value || ""} onChange={field.onChange} options={state.contactOptions}
+                loading={state.clientContacts === undefined} placeholder="Primary contact (default)" searchPlaceholder="Search contacts…"
+                allowClear emptyMessage="This client has no contacts yet." />
+            )} />
+          </Field>
+        )}
+      </div>
+      <QuickCreateClient open={quickClient} onOpenChange={setQuickClient} onCreated={(id) => form.setValue("clientId", id)} />
+    </div>
+  );
+}
+
+/** Type · Job manager(s), then Tags: the rows under the dates (prototype §7c). */
+function TypeManagerFields({ form, state }: { form: UseFormReturn<ProjectFormValues>; state: ProjectFieldsState }) {
   const typeValue = form.watch("type");
   const typeName = PROJECT_TYPE_OPTIONS.find((t) => t.value === typeValue)?.label;
   const { managerIds, setManagerIds, memberOptions } = state;
   return (
-    <div className="space-y-5">
-      <div data-tour-anchor="tour-project-name">
-        <Field label="Name" required error={form.formState.errors.name?.message}>
-          <Input {...form.register("name")} placeholder="e.g. Summer Festival 2026" autoFocus />
-        </Field>
-      </div>
-      {!state.isTemplate && (
-        <Field label="Job code" required hint="Pre-filled from your next sequence — edit if you need a custom code." error={form.formState.errors.projectNumber?.message}>
-          <Input {...form.register("projectNumber")} placeholder={state.nextProjectNumber ? `Auto: ${state.nextProjectNumber}` : "e.g. PROJ-2026-0001"} className="font-mono" />
-        </Field>
-      )}
-      <Field label="Client">
-        <Controller control={form.control} name="clientId" render={({ field }) => (
-          <ComboboxPicker value={field.value || ""} onChange={field.onChange} options={state.clientOptions}
-            onSearchChange={state.setClientQuery} loading={state.clients === undefined} selectedLabel={state.selectedClientName}
-            placeholder="Select client…" searchPlaceholder="Search clients…" allowClear
-            onCreateNew={() => setQuickClient(true)} createNewLabel="New client" emptyMessage="No clients found." />
+    <div className="mt-5 space-y-5">
+      <div className="grid gap-5 sm:grid-cols-2">
+      <Field label="Type">
+        <Controller control={form.control} name="type" render={({ field }) => (
+          <Select value={field.value} onValueChange={field.onChange}>
+            <SelectTrigger><SelectValue>{typeName ?? "Other"}</SelectValue></SelectTrigger>
+            <SelectContent>{PROJECT_TYPE_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+          </Select>
         )} />
       </Field>
-      {clientId && (
-        <Field label="Contact" hint="Who this job's documents address — defaults to the client's primary contact.">
-          <Controller control={form.control} name="clientContactId" render={({ field }) => (
-            <ComboboxPicker value={field.value || ""} onChange={field.onChange} options={state.contactOptions}
-              loading={state.clientContacts === undefined} placeholder="Primary contact (default)" searchPlaceholder="Search contacts…"
-              allowClear emptyMessage="This client has no contacts yet." />
-          )} />
-        </Field>
-      )}
       <Field label="Job manager(s)" error={state.membersError ? "Couldn't load org members — you may not have permission to view them." : undefined}>
         <ComboboxPicker value="" onChange={(id) => { if (id && !managerIds.includes(id)) setManagerIds((p) => [...p, id]); }}
           options={memberOptions.filter((m) => !managerIds.includes(m.value))} placeholder="Add manager…" searchPlaceholder="Search members…" emptyMessage="No members found." />
@@ -345,24 +367,22 @@ function JobFields({ form, state }: { form: UseFormReturn<ProjectFormValues>; st
           </div>
         )}
       </Field>
-      <Field label="Type">
-        <Controller control={form.control} name="type" render={({ field }) => (
-          <Select value={field.value} onValueChange={field.onChange}>
-            <SelectTrigger><SelectValue>{typeName ?? "Other"}</SelectValue></SelectTrigger>
-            <SelectContent>{PROJECT_TYPE_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
-          </Select>
-        )} />
-      </Field>
-      <Field label="Description">
-        <Textarea {...form.register("description")} placeholder="Brief description of the job" rows={2} />
-      </Field>
+      </div>
       <Field label="Tags">
         <Controller name="tags" control={form.control} render={({ field }) => (
           <TagInput value={field.value ?? []} onChange={field.onChange} suggestions={state.orgTags} placeholder="Add tags…" />
         )} />
       </Field>
-      <QuickCreateClient open={quickClient} onOpenChange={setQuickClient} onCreated={(id) => form.setValue("clientId", id)} />
     </div>
+  );
+}
+
+/** Description: behind `Site, description and discount ▾` in the wizard, plain in the edit sheet (prototype §7c). */
+function DetailFields({ form }: { form: UseFormReturn<ProjectFormValues> }) {
+  return (
+    <Field label="Description">
+      <Textarea {...form.register("description")} placeholder="Brief description of the job" rows={2} />
+    </Field>
   );
 }
 
@@ -502,84 +522,77 @@ function ScheduleFields({ form, extras }: { form: UseFormReturn<ProjectFormValue
   const { formatWeekdayDayMonth } = useFormatters();
   const v = form.watch();
   const range: DateRange = { start: fromDateStr(v.rentalStartDate), end: fromDateStr(v.rentalEndDate) };
-  const projectRange: DateRange = { start: fromDateStr(v.projectStartDate), end: fromDateStr(v.projectEndDate) };
+  const hasWindow = !!fromDateStr(v.projectStartDate);
+  // The dates field is collapsed to one line; its inline calendar opens on click (prototype §7c).
+  const [open, setOpen] = useState(false);
+  const [windowOpen, setWindowOpen] = useState(hasWindow);
 
   const setRange = (r: DateRange) => applyRentalRange(form, r);
-  const setProjectRange = (r: DateRange) => {
-    form.setValue("projectStartDate", toDateStr(r.start), { shouldDirty: true });
-    form.setValue("projectEndDate", toDateStr(r.end), { shouldDirty: true });
-  };
-
   const lenLabel = rangeLengthLabel(range);
-  const summary = rangeSummary(range, "No dates yet", formatWeekdayDayMonth);
-  const projectLenLabel = rangeLengthLabel(projectRange);
-  const projectSummary = rangeSummary(projectRange, "Same as rental window", formatWeekdayDayMonth);
-  const softWarning = windowWarning(range, projectRange);
+  const summary = rangeSummary(range, "Pick the rental dates", formatWeekdayDayMonth);
+  const softWarning = windowWarning(range, { start: fromDateStr(v.projectStartDate), end: fromDateStr(v.projectEndDate) });
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-2">
-        <Label>Rental window</Label>
+    <div className="mt-5 space-y-3">
+      <div className="space-y-1.5">
+        <Label>Rental dates</Label>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label="Rental dates"
+          onClick={() => setOpen((o) => !o)}
+          className={cn(
+            "flex min-h-11 w-full items-center justify-between gap-3 rounded-[var(--r)] border border-line bg-card px-3 text-left text-table-cell md:min-h-9",
+            focusRing,
+          )}
+        >
+          <span className={cn("truncate", range.start ? "text-ink" : "text-muted")}>{summary}</span>
+          <span className="flex shrink-0 items-center gap-2">
+            {lenLabel && <span className="rounded-full bg-red-soft px-2.5 py-0.5 text-[12px] font-semibold text-ink">{lenLabel}</span>}
+            <ChevronDown className={cn("size-4 text-muted transition-transform", open && "rotate-180")} aria-hidden />
+          </span>
+        </button>
         <p className="t-micro text-muted">When does the gear leave and come back? This is what gets charged.</p>
       </div>
-
-      <PresetChips range={range} onPick={setRange} />
-      <div className="rounded-[var(--r-lg)] border border-line bg-paper-2/40 p-4">
-        <RangeCalendar value={range} onChange={setRange} busyDays={busyDays} onViewMonthChange={onMonthChange} />
-        <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
-          <span className={cn("text-table-cell font-medium", range.start ? "text-ink" : "text-muted")}>{summary}</span>
-          {lenLabel && (
-            <span className="rounded-full bg-red-soft px-2.5 py-0.5 text-[12px] font-semibold text-ink">{lenLabel}</span>
-          )}
+      {open && (
+        <div className="space-y-3">
+          <PresetChips range={range} onPick={setRange} />
+          <div className="rounded-[var(--r-lg)] border border-line bg-paper-2/40 p-4">
+            <RangeCalendar value={range} onChange={setRange} busyDays={busyDays} onViewMonthChange={onMonthChange} />
+          </div>
         </div>
-      </div>
+      )}
       {footer}
 
-      <Accordion type="single" collapsible defaultValue={projectRange.start ? "project-window" : undefined}>
-        <AccordionItem value="project-window" className="border-line">
-          <AccordionTrigger>
-            Job window
-            {!projectRange.start && <span className="ml-2 t-micro font-normal text-muted">(same as rental)</span>}
-          </AccordionTrigger>
-          <AccordionContent>
-            <div className="space-y-3 pt-1">
-              <p className="t-micro text-muted">
-                When the gear is actually committed — set this only if load-in/load-out fall outside the rental
-                window (e.g. an earlier bump-in or a later strike).
-              </p>
-              <div className="rounded-[var(--r-lg)] border border-line bg-paper-2/40 p-4">
-                <RangeCalendar value={projectRange} onChange={setProjectRange} />
-                <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
-                  <span className={cn("text-table-cell font-medium", projectRange.start ? "text-ink" : "text-muted")}>
-                    {projectSummary}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {projectLenLabel && (
-                      <span className="rounded-full bg-red-soft px-2.5 py-0.5 text-[12px] font-semibold text-ink">{projectLenLabel}</span>
-                    )}
-                    {projectRange.start && (
-                      <button
-                        type="button"
-                        onClick={() => setProjectRange({ start: undefined, end: undefined })}
-                        className={cn("rounded-full px-2.5 py-0.5 text-[12px] font-medium text-muted transition-colors hover:text-t-out", focusRing)}
-                      >
-                        Reset to rental
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-              {softWarning && (
-                <p className="t-micro text-red-text" role="status">{softWarning}</p>
-              )}
-              <div className="space-y-4 pt-1">
-                <MomentRow icon={Truck} label="Job starts" dateName="projectStartDate" timeName="projectStartTime" form={form} />
-                <MomentRow icon={Truck} label="Job ends" dateName="projectEndDate" timeName="projectEndTime" form={form} />
-              </div>
-            </div>
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
+      <p className="text-table-cell text-ink-2">
+        Job window · {hasWindow ? "set below" : "same as rental"} ·{" "}
+        <button type="button" aria-expanded={windowOpen} onClick={() => setWindowOpen((o) => !o)} className={cn("font-medium text-ink underline-offset-4 hover:underline", focusRing)}>
+          {windowOpen ? "Hide" : "Change"}
+        </button>
+      </p>
+      {windowOpen && (
+        <div className="space-y-3 rounded-[var(--r-lg)] border border-line bg-paper-2/40 p-4">
+          <p className="t-micro text-muted">
+            When the gear is actually committed. Set this only if load-in or load-out fall outside the rental dates (an earlier bump-in, a later strike).
+          </p>
+          <div className="space-y-3">
+            <MomentRow icon={Truck} label="Job starts" dateName="projectStartDate" timeName="projectStartTime" form={form} />
+            <MomentRow icon={Truck} label="Job ends" dateName="projectEndDate" timeName="projectEndTime" form={form} />
+          </div>
+          {hasWindow && (
+            <button
+              type="button"
+              onClick={() => {
+                for (const k of ["projectStartDate", "projectEndDate", "projectStartTime", "projectEndTime"] as const) form.setValue(k, "", { shouldDirty: true });
+              }}
+              className={cn("text-[12px] font-medium text-muted transition-colors hover:text-t-out", focusRing)}
+            >
+              Reset to rental
+            </button>
+          )}
+          {softWarning && <p className="t-micro text-red-text" role="status">{softWarning}</p>}
+        </div>
+      )}
     </div>
   );
 }

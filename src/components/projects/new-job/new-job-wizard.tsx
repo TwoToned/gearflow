@@ -161,7 +161,7 @@ function WizardBody({ orgId }: { orgId: string | undefined }) {
     <StepReview
       values={v} data={data} number={draft.number} others={avail.others}
       clientName={state.selectedClientName} locationName={state.locationOptions.find((l) => l.value === v.locationId)?.label}
-      managerCount={state.managerIds.length} discountAmount={Number(doc?.discountAmount) || 0}
+      managerCount={state.managerIds.length} managerNames={state.managerIds.flatMap((id) => state.memberOptions.find((m) => m.value === id)?.label ?? [])} discountAmount={Number(doc?.discountAmount) || 0}
       startsAs={startsAs} onStartsAs={setStartsAs} onEdit={setStep}
     />
   );
@@ -232,10 +232,11 @@ function WhoStep({
       <ProjectFields form={form} state={state} sections={["job", "schedule"]} schedule={availability} />
       <section>
         <button type="button" aria-expanded={more} onClick={() => setMore((m) => !m)} className={cn("flex min-h-11 items-center gap-1 text-table-cell text-ink-2", focusRing)}>
-          Site, location and discount <ChevronDown className={cn("size-4 transition-transform", more && "rotate-180")} />
+          Site, description and discount <ChevronDown className={cn("size-4 transition-transform", more && "rotate-180")} />
         </button>
-        {more && <div className="mt-3"><ProjectFields form={form} state={state} sections={["where", "money"]} /></div>}
+        {more && <div className="mt-3 space-y-5"><ProjectFields form={form} state={state} sections={["detail", "where", "money"]} /></div>}
       </section>
+      <p className="t-micro text-muted">Next adds gear. You can skip it — Equipment is where gear lives afterwards.</p>
     </form>
   );
 }

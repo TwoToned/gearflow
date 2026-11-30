@@ -252,6 +252,7 @@ describe("NewJobWizard", () => {
       await user.click(screen.getByRole("button", { name: "Start from template" }));
       await user.click(await screen.findByText("Gala dinner · 2 lines"));
       await waitFor(() => expect(applyT).toHaveBeenCalledWith("draft1", "t1"));
+      await user.click(screen.getByRole("button", { name: /Site, description and discount/ }));
       await waitFor(() => expect((screen.getByPlaceholderText("Brief description of the job") as HTMLTextAreaElement).value).toBe("Ballroom"));
       // The user's next edit autosaves: the saved baseline already holds the applied values, so nothing server-written is sent back stale.
       update.mockClear();

@@ -115,6 +115,7 @@ describe("JobEditSheet", () => {
     impactRows = [{ modelId: "m1", modelName: "Sennheiser EM4", qty: 2, projectNumbers: ["#2338"] }];
     render(<JobEditSheet projectId="p1" />);
     await screen.findByText("Edit job");
+    fireEvent.click(screen.getByRole("button", { name: "Rental dates" }));
     fireEvent.click(screen.getByRole("button", { name: "1 week" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
     expect(await screen.findByText(/Moving these dates creates a shortage/)).toBeTruthy();
@@ -129,6 +130,7 @@ describe("JobEditSheet", () => {
     impactRows = [{ modelId: "m1", modelName: "X", qty: 1, projectNumbers: ["#1"] }];
     render(<JobEditSheet projectId="p1" />);
     await screen.findByText("Edit job");
+    fireEvent.click(screen.getByRole("button", { name: "Rental dates" }));
     fireEvent.click(screen.getByRole("button", { name: "1 week" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));

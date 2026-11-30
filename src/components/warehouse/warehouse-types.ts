@@ -45,6 +45,8 @@ export interface LineItem {
      *  row id), the source of truth over the line's own `prepContainer` string
      *  below. See `resolveItemContainerId`. */
     containerId?: string | null;
+    /** How the unit came back (GOOD / DAMAGED / MISSING); already on the unit doc the bundle returns. */
+    returnCondition?: string | null;
     asset: { id: string; assetTag: string } | null;
     bulkAsset: { id: string; assetTag: string } | null;
   }>;

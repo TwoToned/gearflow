@@ -308,3 +308,7 @@ since checks only fire at PREP/DE-PREP — see the policy note above).
 
 - CheckItem added to global search (label, category, description matching)
 - "Check Items" added to Settings page commands for command palette
+
+### Scan page: unknown tag and label
+- An unknown tag's `Register an asset with this tag` opens the Assets create sheet with that tag filled (`/assets/registry?new=serialized&tag=`; `/assets/registry/new` forwards `tag`).
+- The card ⋯ (both modes) has `Print label` (the asset label dialog). Form-level Photos on a check is not built: the check write only stores photos per failed item.

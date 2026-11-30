@@ -297,3 +297,6 @@ A client, supplier, crew member and supplier order are each created and edited i
   wizard presets the client.
 - Tests: `convex/peopleCreateUndo.test.ts`, `convex/sheetEditUndo.test.ts`, `sheets/__tests__/people-sheets.smoke.test.tsx`
   (each sheet rendered open) and `people-sheet-hosts.test.tsx`.
+
+### Order sheet: Supplier and For job
+On create the order sheet shows the supplier (read-only: it is raised from the supplier's page) and an optional server-searched `For job` picker backed by the order's existing `projectId`.

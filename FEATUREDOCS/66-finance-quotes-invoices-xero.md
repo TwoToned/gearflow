@@ -1865,3 +1865,14 @@ Every verb calls an EXISTING write or route; the hub invents none, and a verb th
 - **Bulk ticks span pages.** Ticked ids resolve against every row the hook has seen (a phone's "Show more" keeps earlier pages ticked); a tick with no row data left is named in the toast ("N selected rows no longer in the list"), never dropped, and the 50-cap counts what was ticked.
 - **Bulk Xero push is paced** (`XERO_PUSH_SPACING_MS`, 4 s between starts): Xero allows 60 calls a minute per organisation, a push makes up to ~4, and `xero-client` has no 429 retry. A bulk push of n therefore takes about 4n seconds. It shows a progress toast (`Pushing 12 of 50 to Xero…`) with a Cancel that stops starting new pushes and reports what ran (`cancelled, N not started`), and refuses a second batch while one is running.
 
+
+### Hub fidelity pass (UX mockup fidelity, ops lane)
+- The four money words render in the head's sub-line slot (UNDER `Finance`, above the strip). Still absent below the job-cost line.
+- Desktop cells are two-line (`src/components/finance/hub-cells.tsx`, text from the pure builders in `list-views/finance.ts`): Status + a line
+  (`quoteStatusLine`: `5d left` / `expires today` / `expired 3d ago`; `invoiceStatusLine`: `18d overdue · $2,950 to go`, money only when sent),
+  Date (`quoteDateLines` / `invoiceDateLines`: Sent over valid-to, Due over issued · paid) and Job (name over client / `#num · client`).
+  The phone keeps the single-line facts; `facts.status` carries the line there.
+- Head ⋯ (`hubPageMenu`): `Export Quotes|Invoices (CSV)` (rows on the page, same `toCsv` guard) and `Xero settings`; Columns joins when a list has optional columns.
+  Saved Views (`UrlSavedViewsMenu`, tableId `finance-quotes|invoices`) with two built-ins each. The `Deposit due` rows carry `Raise a deposit invoice…`
+  and a draft invoice `Issue on the job…` (both open the job's Finance tab, where the existing writes live). Menu copy: `Chase · copy a follow-up`, `Retry Xero push`.
+- Not built (no backing action/read): `Xero sync…` dialog and `Check payments now`, Contact / PM opt-in columns (no per-row contact/PM in `financeHub`), a `+ New ▾` menu (ListPage's primary is a plain button, `+ New` opens the existing kind-aware job picker), Sent filter `Older` / `Never sent`.

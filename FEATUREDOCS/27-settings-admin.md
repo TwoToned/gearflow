@@ -331,3 +331,11 @@ see FEATUREDOCS/13.
   no cross-project "my open tasks" query exists yet.)
 - **Reports**: The general-purpose custom report builder (`/reports` — quick stats, ~30-report library, saved reports with pin/share) was removed entirely (`chore: remove Reports tab`). What remains: Test & Tag compliance reports at `/test-and-tag/reports` (see [14-test-and-tag](./14-test-and-tag.md)), and the `reports` permission resource, which also gates the Activity Log nav item.
 - Notification-driven alerts surface the same data as the notification system
+
+### Settings chrome, UX mockup fidelity pass
+- The section header has ONE primary/⋯ slot: `SettingsHeaderActions` (`src/components/settings/settings-header-slot.tsx`) portals a section's primary into the
+  layout head (inline when there is no layout above, nothing until the slot mounts). Team's `Invite member` lives there. The 17 older card + Save sections have not
+  adopted it yet.
+- Team's Role cell is a word: `memberRoleMenu` (`src/lib/team-model.ts`) offers exactly `assignableRoles` (the one `member-role-policy`) minus the current role,
+  for a member the viewer may manage, never oneself; picking writes at once through `useTeamWrites.changeRoles` (one toast, signed Undo).
+- Services and Group templates moved under the Money group on the index.

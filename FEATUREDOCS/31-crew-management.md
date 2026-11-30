@@ -1175,3 +1175,9 @@ cost/charge rolled up) and re-times the assignment's `SCHEDULED` `crewShifts` (a
 surviving day keeps its own location/notes; new days get a shift; dropped days lose theirs; worked
 or cancelled shifts and shift-less assignments are untouched). An unrelated save (rename, price)
 does not rewrite crew times — only an actual schedule change does.
+
+### Timesheets fidelity pass
+- `Job ▾` and `Dates ▾` (This week / Last week / Last 30 days) filters and Job / Total sort keys: `crewTimeEntries.allEntries` filters carry `jobId` (project ids, `general` = no job) and
+  `dateFrom`/`dateTo` day stamps resolved on the client from `useStableNow` (never a clock in the args); the sort allow-list gained `job` and `total` (`total` falls back to date for a caller who cannot see pay).
+  The read also returns `jobs` (the Job filter's options). Rate header is `Rate`.
+- Edit entry's footer has a two-step `Delete entry` (hidden for Exported); Log time is one sheet (people ticks + the shared hours, `createManyNative`, one Undo).

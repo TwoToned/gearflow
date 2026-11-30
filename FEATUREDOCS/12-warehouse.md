@@ -52,6 +52,24 @@ same name. `?stage=` selects a stage; the old `?tab=` links (emails, bookmarks) 
   with their own action, a tick action, the row's menu under ⋯). The stage verbs sit in `StageActionBar`,
   pinned above the bottom nav (`PinnedAboveBottomNav`, shared with `BulkBar`). Not yet built: `Pack into`
   case chips and unit chips in the sheet.
+- **The job table's columns and row facts (UX fidelity, slice A).** Desktop columns are select · Item ·
+  `Asset tag · case` · Qty · Status · ⋯ (`JOB_COLUMNS`, `job-table.tsx`). Everything per row is DERIVED on
+  read in `src/lib/warehouse-job-row-facts.ts`, never stored: the tag cell (`SK-0012 … SK-0017` for 3+, `a · b`
+  for 2, then `· LX-04` for packed units), the Status cell (the stage word, replaced by red dot-words `Short n`
+  (To pick) / `n missing` (accessory units returned MISSING) / `n damaged` (units returned DAMAGED)), the
+  sub-line (`n serialised|bulk · check on prep · n short · accessories n of m packed · Batt in LX-04`, each part
+  only when its data exists) and the unit chips under an expanded serialised line (tag · case, tinted by the
+  unit's own stage via the `gearStage` intent; a click calls the stage's ONE scan, `useWarehouseScan`).
+  `LineRow` gained three additive fields for this (`tagsCell`, `statusFlags`, `chips`); with a `tag` column the
+  title no longer prints `tags` inline. On a phone the red chips ride the title line and the kit tag leads the sub-line.
+- **Row ⋯ menus.** Every line row and accessory row carries a ⋯ (also the phone sheet's `More…`), built by
+  `buildWarehouseLineActions` / `buildWarehouseAccessoryActions` (`src/lib/row-actions/warehouse-*.ts`) over the
+  SAME handlers the action bar calls, narrowed to the row (`job/row-menus.ts`): `Prep n + accessories` / `Prep
+  parent only` (To pick), `Move to case…`, `Unpack · back to pick` (Prepped; later stages keep `Move to <stage>`),
+  accessory `Pack with the parent` / `Pack into <active case>` / `Mark verified` / `Report a fault`. Not built (no
+  write exists): `Skip for this job…` and `Pack anyway` (a per-job accessory skip), `Run the check only`,
+  `Where it has been`; the sub-line's shelf, `PO-n due` and `n skipped`, and a `n failed check` chip have no
+  source on this page.
 - **No localStorage pick list.** The online pick list and its tick persistence are deleted; "picked" is the
   `To pick → Prepped` move (the pull sheet document remains under Documents).
 

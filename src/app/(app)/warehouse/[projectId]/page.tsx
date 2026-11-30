@@ -161,12 +161,12 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   const items = useJobItems(placed, cases.containerLabelById);
   const pick = usePickStage({
     projectId, dockMode, lineItems, equipmentItems: items.equipmentItems, overbookedMap, cases, gates, checkFlow, prep, scanPrep, stageActions,
-    scanFeedback, invalidate: move.invalidate,
+    scanFeedback, invalidate: move.invalidate, move, onReportIssue: setReportIssueTarget,
   });
   const stages = useJobStages({
     projectId, stage, dockMode, lineItems, items, cases, gates, move, mutations, stageActions, deploy, scanFeedback,
     captureDeployScan, captureReturnScan, onReportIssue: setReportIssueTarget, onReturn: (keys) => setReturnDialog({ keys }),
-    clearContainer: (label) => mutations.clearContainerMutation.mutate(label),
+    clearContainer: (label) => mutations.clearContainerMutation.mutate(label), prep,
   });
   const durableStrip = intakeToStripEntries(durable.entries, durable.retry, { error: durable.error, unsaved: durable.unsaved ? { raw: durable.unsaved } : null });
   const caseTarget = {

@@ -24,6 +24,8 @@ import type { DeployGate } from "./use-deploy-gate";
 import type { CaseSelection } from "./use-case-selection";
 import type { JobGates } from "./use-job-gates";
 import type { StageMutations } from "./job-types";
+import type { PrepActions } from "./use-prep-actions";
+import { rowMenus } from "./row-menus";
 
 type Stage = "prepped" | "out" | "returned" | "deprepped";
 type Feedback = ReturnType<typeof useScanFeedback>;
@@ -54,6 +56,7 @@ export function useJobStages(deps: {
   captureDeployScan: (raw: string) => void; captureReturnScan: (raw: string) => void;
   onReportIssue: (li: LineItem) => void; onReturn: (keys: string[]) => void;
   clearContainer: (label: string) => void;
+  prep: PrepActions;
 }) {
   const { projectId, stage, dockMode, lineItems, items, cases, gates, move, mutations, stageActions, deploy, scanFeedback } = deps;
   const { containerLabelById } = cases;
@@ -62,7 +65,18 @@ export function useJobStages(deps: {
     toggle: (id: string) => gates.setVerifiedKitItems((p) => { const n = new Set(p); if (!n.delete(id)) n.add(id); return n; }),
   };
   // Verify circles (kit members / accessories) belong to the stages that still gate a move forward.
-  const ctxFor = (s: Stage): JobRowsCtx => ({ stage: s, containerLabelById, categoryOf: () => "", ...(s === "prepped" || s === "out" ? { verify: verifyCtx } : {}) });
+  const ctxFor = (s: Stage): JobRowsCtx => {
+    const verify = s === "prepped" || s === "out" ? verifyCtx : undefined;
+    return {
+      stage: s, containerLabelById, categoryOf: () => "", ...(verify ? { verify } : {}),
+      // A unit chip scans that tag through the stage's own scan (lazily: both are declared below).
+      ...(s === "returned" ? { onScanUnit: (tag: string) => void returnedScan.scan(tag) } : s === "deprepped" ? {} : { onScanUnit: (tag: string) => void movingScan(tag) }),
+      menus: rowMenus({
+        lineItems, stage: s, stageActions, prep: deps.prep, move, onReportIssue: deps.onReportIssue, verify,
+        activeCaseLabel: cases.activeContainerId ? containerLabelById.get(cases.activeContainerId) : undefined,
+      }),
+    };
+  };
   const sections: Record<Stage, JobSection[]> = {
     prepped: buildJobSections(items.equipmentItems, ctxFor("prepped")),
     out: buildJobSections(items.equipmentItems, ctxFor("out")),

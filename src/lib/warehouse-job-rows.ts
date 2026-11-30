@@ -10,7 +10,8 @@ import {
 } from "@/components/warehouse/warehouse-types";
 import { isRelocatedLineId } from "@/components/warehouse/relocate-accessories";
 import { deriveItemStage, type WarehouseStageKey } from "@/components/warehouse/warehouse-stages";
-import type { LineRowData, LineRowSectionData, RowFlag, StateGlyph } from "@/lib/primitives/types";
+import type { ActionMenuSpec, LineRowData, LineRowSectionData, StateGlyph } from "@/lib/primitives/types";
+import { accessoryFacts, casesText, lineTag, statusFlagsFor, subLineFor, tagsText, unitChipsFor } from "@/lib/warehouse-job-row-facts";
 import { getStatusIntent } from "@/lib/status-colors";
 import { isInternalStockLine } from "@/lib/warehouse-subhire-filter";
 import { GEAR_STAGE_LABELS } from "@/lib/vocabulary";
@@ -36,6 +37,13 @@ export interface JobRowsCtx {
   query?: string;
   /** Prepped / Out: each accessory row offers `Verify` (present) and the verified ids feed the deploy / return gates. */
   verify?: { verified: ReadonlySet<string>; toggle: (accessoryId: string) => void };
+  /** Click on a unit chip: scans that tag through the stage's ONE scan pipeline. */
+  onScanUnit?: (tag: string) => void;
+  /** The ⋯ builders' closures (the hooks own the writes); absent = no menu. */
+  menus?: {
+    line?: (li: LineItem) => ActionMenuSpec | undefined;
+    accessory?: (parent: LineItem, accessory: LineItem) => ActionMenuSpec | undefined;
+  };
 }
 
 export interface JobSection { section: LineRowSectionData; rows: LineRowData[]; key: string }
@@ -63,11 +71,6 @@ function glyphsFor(li: LineItem, ctx: JobRowsCtx): StateGlyph[] {
   return out;
 }
 
-function flagsFor(li: LineItem, ctx: JobRowsCtx): RowFlag[] {
-  const short = ctx.shortById?.get(li.id) ?? 0;
-  return short > 0 ? [{ label: `Short ${short}`, tone: "error" }] : [];
-}
-
 function kindOf(li: LineItem): LineRowData["kind"] {
   if (li.kitId) return "kit";
   if (li.subHireId) return "subhire";
@@ -91,28 +94,37 @@ function accessoryStatus(packed: boolean, stage: WarehouseStageKey | null) {
   return { label: stage ? GEAR_STAGE_LABELS[stage] : "To pick", intent: "neutral" as const };
 }
 
+function accessoryPrimary(li: LineItem, a: LineItem, packed: boolean, verify: JobRowsCtx["verify"] | undefined, packWithParent: (id: string) => void): LineRowData["primary"] {
+  if (verify) return { label: verify.verified.has(a.id) ? "Verified" : "Verify", onSelect: () => verify.toggle(a.id) };
+  return canPackWith(li, packed) ? { label: `Pack ${a.quantity} with parent`, onSelect: () => packWithParent(a.id) } : undefined;
+}
+
 /** Accessory rows under a parent: one per accessory line, with its own state word (§9.5). */
 function accessoryRows(
   li: LineItem,
   packWithParent: (accessoryId: string) => void,
   caseOf: (a: LineItem) => string | null,
-  verify?: JobRowsCtx["verify"],
+  verify: JobRowsCtx["verify"] | undefined,
+  ctx: JobRowsCtx,
 ): LineRowData[] {
   return accessoryChildrenOf(li).filter((a) => a.status !== "CANCELLED").map((a) => {
     const packed = a.prepStatus === "PACKED";
     const stage = deriveItemStage(a);
     const here = caseOf(a);
+    const f = accessoryFacts(li, a, here);
     return {
       id: a.id, kind: "accessory", title: a.model?.name ?? a.description ?? "Accessory",
       tags: [a.accessoryInclusion === "OPTIONAL" ? "OPTIONAL" : "DEFAULT"],
+      subtitle: f.subtitle,
       facts: { qty: { kind: "qty", value: packed ? a.quantity : 0, of: a.quantity } },
-      status: accessoryStatus(packed, stage),
+      status: f.apart ? { label: `In ${here}`, intent: "info" as const } : accessoryStatus(packed, stage),
+      statusFlags: statusFlagsFor({ ...a, childLineItems: [a] }, {}),
+      tagsCell: f.tagsCell,
+      menu: ctx.menus?.accessory?.(li, a),
       cells: here ? { place: here } : undefined,
       // Prepped / Out only: a nested accessory is actioned on its own there (`accessoryKey`); on To pick it rides its parent.
       selectable: !!verify,
-      primary: verify
-        ? { label: verify.verified.has(a.id) ? "Verified" : "Verify", onSelect: () => verify.toggle(a.id) }
-        : canPackWith(li, packed) ? { label: `Pack ${a.quantity} with parent`, onSelect: () => packWithParent(a.id) } : undefined,
+      primary: accessoryPrimary(li, a, packed, verify, packWithParent),
     } satisfies LineRowData;
   });
 }
@@ -124,6 +136,7 @@ function kitMemberRows(li: LineItem, verify: NonNullable<JobRowsCtx["verify"]>):
     // `accessory` is the one child kind that carries an action (line-row); a kit member rides the same row.
     id: c.id, kind: "accessory", selectable: false, title: modelDisplayName(c), tags: [c.asset?.assetTag ?? c.bulkAsset?.assetTag].filter((t): t is string => !!t),
     facts: { qty: { kind: "qty", value: c.quantity } },
+    tagsCell: { tags: lineTag(c) ?? "—" },
     status: { label: verify.verified.has(c.id) ? "Verified" : "Not verified", intent: verify.verified.has(c.id) ? ("info" as const) : ("neutral" as const) },
     primary: { label: verify.verified.has(c.id) ? "Verified" : "Verify", onSelect: () => verify.toggle(c.id) },
   } satisfies LineRowData));
@@ -133,13 +146,27 @@ export function buildJobRow(li: LineItem, ctx: JobRowsCtx, packWithParent: (acce
   const caseId = resolveItemContainerId(li);
   const place = caseId ? ctx.containerLabelById.get(caseId) ?? li.prepContainer : li.prepContainer;
   const members = ctx.verify ? kitMemberRows(li, ctx.verify) : [];
-  const children = members.concat(accessoryRows(li, packWithParent, (a) => { const id = resolveItemContainerId(a); return id ? ctx.containerLabelById.get(id) ?? null : null; }, ctx.verify));
+  const children = members.concat(accessoryRows(li, packWithParent, (a) => { const id = resolveItemContainerId(a); return id ? ctx.containerLabelById.get(id) ?? null : null; }, ctx.verify, ctx));
   return {
     id: li.id, kind: kindOf(li), title: modelDisplayName(li), tags: tagsOf(li),
-    glyphs: glyphsFor(li, ctx), flags: flagsFor(li, ctx),
+    glyphs: glyphsFor(li, ctx),
     facts: { qty: { kind: "qty", value: stageQuantity(li, ctx.stage) }, ...(place ? { place: { kind: "place" as const, label: place } } : {}) },
     status: stageStatus(ctx.stage),
+    ...derivedCells(li, ctx),
     children: children.length ? children : undefined,
+  };
+}
+
+/** The sub-line, red chips, tag cell, unit chips and ⋯ of a line (all derived on read, see `warehouse-job-row-facts`). */
+function derivedCells(li: LineItem, ctx: JobRowsCtx): Partial<LineRowData> {
+  const short = ctx.shortById?.get(li.id) ?? 0;
+  const pick = ctx.stage === "pick";
+  return {
+    subtitle: subLineFor(li, { pick, short, labelById: ctx.containerLabelById }),
+    statusFlags: statusFlagsFor(li, { short, pick }),
+    tagsCell: { tags: tagsText(li), cases: casesText(li, ctx.containerLabelById) },
+    chips: unitChipsFor(li, ctx.containerLabelById, ctx.onScanUnit),
+    menu: ctx.menus?.line?.(li),
   };
 }
 
@@ -155,7 +182,8 @@ function rowsFor(li: LineItem, ctx: JobRowsCtx): LineRowData[] {
   return units.map((u, i) => {
     const tag = u.asset?.assetTag ?? u.bulkAsset?.assetTag;
     return {
-      ...base, id: `${li.id}:${i}`, tags: tag ? [tag] : base.tags,
+      ...base, id: `${li.id}:${i}`, tags: tag ? [tag] : base.tags, chips: undefined, menu: undefined,
+      tagsCell: tag ? { tags: tag, cases: base.tagsCell?.cases } : base.tagsCell,
       facts: { ...base.facts, qty: { kind: "qty" as const, value: u.quantity ?? 1 } },
     };
   });

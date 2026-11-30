@@ -37,7 +37,8 @@ describe("warehouse job rows", () => {
   });
   it("short flag and Find filter", () => {
     const row = buildJobRow(li({}), ctx({ shortById: new Map([["l1", 2]]) }));
-    expect(row.flags).toEqual([{ label: "Short 2", tone: "error" }]);
+    expect(row.statusFlags).toEqual([{ label: "Short 2", tone: "error" }]);
+    expect(row.subtitle).toBe("1 bulk · 2 short");
     expect(buildJobSections([li({})], ctx({ query: "zzz" }))).toEqual([]);
   });
 

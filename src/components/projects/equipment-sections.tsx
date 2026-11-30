@@ -729,6 +729,23 @@ function categoryHead(cat: CategoryData, count: number, c: Ctx, index: number, t
   };
 }
 
+/** The nested section for a category slot that is a Project Group or a sub-hire group (`null` when the filter hides it). */
+function groupSlotSection(
+  slot: ReturnType<typeof categorySlots>[number],
+  cat: CategoryData,
+  container: string,
+  ids: string[],
+  c: Ctx,
+): LineRowListSection | null {
+  if (slot.kind === "project") {
+    const g = cat.groups.find((x) => x.id === slot.projectGroupId);
+    return g ? projectGroupSection(g, cat, container, ids, c) : null;
+  }
+  if (slot.kind === "lineItem") return null;
+  const sg = (cat.subHireGroupTargets ?? []).find((x) => x.id === slot.subHireGroupId);
+  return sg && subHireGroupPasses(c, sg) ? subHireGroupSection(sg, cat, container, ids, c) : null;
+}
+
 function categorySections(cat: CategoryData, catIds: string[], c: Ctx): LineRowListSection[] {
   const container = `mixed:${cat.id}`;
   const slots = categorySlots(cat);
@@ -762,14 +779,8 @@ function categorySections(cat: CategoryData, catIds: string[], c: Ctx): LineRowL
       continue;
     }
     flush();
-    if (slot.kind === "project") {
-      const g = cat.groups.find((x) => x.id === slot.projectGroupId);
-      const section = g ? projectGroupSection(g, cat, container, ids, c) : null;
-      if (section) out.push(section);
-    } else {
-      const sg = (cat.subHireGroupTargets ?? []).find((x) => x.id === slot.subHireGroupId);
-      if (sg && subHireGroupPasses(c, sg)) out.push(subHireGroupSection(sg, cat, container, ids, c));
-    }
+    const section = groupSlotSection(slot, cat, container, ids, c);
+    if (section) out.push(section);
   }
   flush();
   return out;

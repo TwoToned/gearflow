@@ -23,6 +23,13 @@ const dayText = (d: string | Date | null | undefined): string | null => {
   return formatDate(d);
 };
 
+/** `start → end`, or whichever end exists. */
+function rangeText(a: string | Date | null | undefined, b: string | Date | null | undefined): string | null {
+  const start = dayText(a);
+  const end = dayText(b);
+  return start && end ? `${start} → ${end}` : (start ?? end);
+}
+
 export interface OrderSubLineInput {
   hireStart?: string | Date | null;
   hireEnd?: string | Date | null;
@@ -33,11 +40,8 @@ export interface OrderSubLineInput {
 
 /** `start → end · n items · ref X · n files` (each part only when it exists). */
 export function orderSubLine(o: OrderSubLineInput): string {
-  const start = dayText(o.hireStart);
-  const end = dayText(o.hireEnd);
-  const parts: string[] = [];
-  if (start && end) parts.push(`${start} → ${end}`);
-  else if (start || end) parts.push((start ?? end) as string);
+  const range = rangeText(o.hireStart, o.hireEnd);
+  const parts: string[] = range ? [range] : [];
   parts.push(`${o.itemCount} item${o.itemCount === 1 ? "" : "s"}`);
   if (o.supplierReference) parts.push(`ref ${o.supplierReference}`);
   if (o.fileCount && o.fileCount > 0) parts.push(`${o.fileCount} file${o.fileCount === 1 ? "" : "s"}`);
@@ -50,14 +54,14 @@ export function onQuoteWords(lines: number): string {
 }
 
 /** The status trail (`Draft › Confirmed › On hire › Returned`). */
-export const ORDER_TRAIL: ReadonlyArray<{ status: SubHireOrderStatus; label: string }> = [
+const ORDER_TRAIL: ReadonlyArray<{ status: SubHireOrderStatus; label: string }> = [
   { status: "DRAFT", label: "Draft" },
   { status: "CONFIRMED", label: "Confirmed" },
   { status: "ON_HIRE", label: "On hire" },
   { status: "RETURNED", label: "Returned" },
 ];
 
-export interface TrailStep {
+interface TrailStep {
   status: SubHireOrderStatus;
   label: string;
   state: "done" | "current" | "todo";

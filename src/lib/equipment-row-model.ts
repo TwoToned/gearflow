@@ -75,7 +75,7 @@ const KIND_TAG: Partial<Record<RowKind, string>> = {
 };
 
 /** Kind tags: `Kit`, `Sale · new stock` / `Sale · from fleet`, ... (a Project Group says `Group` on its own head). */
-export function tagsFor(item: LineItemData, kind: RowKind): string[] {
+function tagsFor(item: LineItemData, kind: RowKind): string[] {
   const base = KIND_TAG[kind];
   if (!base) return [];
   if (kind !== "sale") return [base];
@@ -128,7 +128,7 @@ function accessoriesText(item: LineItemData): string | undefined {
  * The row's sub-line (spec §7.1): kit `n items · kit price`, sub-hire `SH-0012 · via X · n items`, serials, the planned
  * case, `accessories n`, the note and `price set by hand`. Every part is derived from the row; nothing is stored.
  */
-export function subtitleOf(item: LineItemData, ctx: EquipmentRowCtx = {}, kind: RowKind = rowKind(item)): string | undefined {
+function subtitleOf(item: LineItemData, ctx: EquipmentRowCtx = {}, kind: RowKind = rowKind(item)): string | undefined {
   const parts = [
     ...(kind === "subhire" ? subHireText(item) : []),
     membersText(item, kind),
@@ -192,7 +192,7 @@ function markerFlags(ctx: EquipmentRowCtx): RowFlag[] {
 }
 
 /** Problems are an error word, "needs you" items a warning word (vocabulary §4); facts are neutral/info words. */
-export function flagsFor(item: LineItemData, ctx: EquipmentRowCtx): RowFlag[] {
+function flagsFor(item: LineItemData, ctx: EquipmentRowCtx): RowFlag[] {
   const out: RowFlag[] = [];
   if (ctx.overbooked && ctx.overbooked.overBy > 0) out.push(shortFlag(ctx.overbooked));
   out.push(...pricingFlags(item, ctx), ...orderFlags(ctx), ...markerFlags(ctx));

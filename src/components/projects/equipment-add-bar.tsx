@@ -196,7 +196,7 @@ export function pushJustAdded(list: JustAdded[], entry: JustAdded): JustAdded[] 
   return [entry, ...list.filter((e) => e.lineId !== entry.lineId)].slice(0, 4);
 }
 
-export interface AddTarget {
+interface AddTarget {
   id: string;
   label: string;
 }

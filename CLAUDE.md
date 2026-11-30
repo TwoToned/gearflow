@@ -928,6 +928,14 @@ reverse writes for the exact ids it touched (`markUnreadManyNative`, `undismissM
   or kit `locationId`. A new write path that touches `locationId` MUST call it:
   `convex/locationMovementGuard.test.ts` discovers location writes and fails otherwise (add the new file to its
   `EXPECTED_DISCOVERED` map only after it stamps). An absent value prints `—`, never a guess.
+- **Kit member removal has an exact Undo from a snapshot in its own audit row** (BK-A, `convex/lib/kitMemberUndo.ts`,
+  `kitUndoWrites.ts`): `archiveNative` (Retire) and `removeSerializedItemNative` / `removeBulkItemNative` write
+  `details.kitUndo` (what they released); the Undo restores a member only while its asset is exactly as the release left it
+  and refuses the whole Undo otherwise. A new write that releases kit members records the same snapshot. Per-item
+  `Mark missing` is not a verb (state is derived).
+- **The model page's free-units strip is the Gear grid's own row** (`scheduleBoard.modelFree` → `deriveModelRow`, BK-A):
+  never write a second per-day availability formula for a model surface. Model Duplicate copies the accessory plan and checks
+  through `lib/modelDuplicate.ts` with a manifest its Undo checks child by child.
 
 ### Custom accessories — free text, but still a real accessory child
 A not-in-inventory accessory (`modelCustomAccessories` per model, `accessoryPlan.custom` per line,

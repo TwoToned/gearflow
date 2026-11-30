@@ -110,7 +110,7 @@ describe("ModelDetailPage", () => {
     h.params = new URLSearchParams("tab=assets");
     render(<ModelDetailPage id="m1" />);
     expect(screen.queryByText("AURA-9")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: /Retired/ }));
+    await userEvent.click(screen.getByRole("tab", { name: /Retired/ }));
     expect(await screen.findByText("AURA-9")).toBeTruthy();
   });
 

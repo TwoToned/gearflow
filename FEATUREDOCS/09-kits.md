@@ -22,9 +22,15 @@ holds Mark complete (only for the reported-missing marker, exact Undo), Print la
 (the copy sheet), Force return… (only when out), Retire kit… / Reinstate and Delete kit… (own dialog).
 Contents rows have a ⋯ (Open, Remove from kit…) and a bulk `Remove n from kit`; `Add items…` / `Add bulk
 item…` reuse the existing dialogs. The Notes section is gone (D79): notes are a sheet field and show in
-Identity. The booking calendar left the page (the booking shows in `Now`). Needs backend: `Mark missing` /
-`Mark present` per item (state is derived), `Check by scanning`, `Book a repair`, an exact Undo for Retire,
-Reinstate and Remove from kit.
+Identity. The booking calendar left the page (the booking shows in `Now`).
+**BK-A:** `Check by scanning…` / `Check by scanning ›` and the phone's sticky `Scan` open the Scan page's check form on this kit
+(the one scan pipeline). A member row's `Book a repair…` is the existing Report issue dialog. **Retire, Reinstate and Remove from
+kit each have an exact server Undo** (`convex/kitUndoWrites.ts`, ids only): Retire and Remove record what they released in their
+own audit row (`details.kitUndo`, `lib/kitMemberUndo.ts`) and the Undo restores a member only while its asset is exactly as the
+release left it (no kit, the released status, the release's `updatedAt` stamp; bulk stock is re-taken with the guarded
+decrement) and refuses the whole Undo otherwise. Reinstate is its own write (`reinstateNative`, from RETIRED only, a field-edit
+Undo). **Per-item `Mark missing` / `Mark present` is deliberately NOT built**: a kit's state is derived, a stored per-item flag
+would be a second source of truth.
 
 ## Kit state is DERIVED (D75, `convex/lib/kitState.ts`)
 Incomplete is derived from the kit's contents OR the stored `INCOMPLETE` marker (below); Reserved and

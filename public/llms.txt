@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (762 agent-reachable)
+## Operations (768 agent-reachable)
 
 ### (uncategorised)
 - `categorySlotsWrites.moveSubHireGroupToCategory` (mutation, scope: project:manage_line_items,subHire:update)
@@ -293,6 +293,10 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `kitsList.bookingGate` (query, scope: kit:read)
 - `kitsList.listPage` (query, scope: kit:read)
 - `kitsList.segmentCounts` (query, scope: kit:read)
+- `kitUndoWrites.reinstateNative` (mutation, scope: kit:update)
+- `kitUndoWrites.undoArchiveNative` (mutation, scope: kit:delete)
+- `kitUndoWrites.undoReinstateNative` (mutation, scope: kit:update)
+- `kitUndoWrites.undoRemoveNative` (mutation, scope: kit:update)
 - `kitWrites.addBulkItemNative` (mutation, scope: kit:update)
 - `kitWrites.addSerializedItemsNative` (mutation, scope: kit:update)
 - `kitWrites.archiveNative` (mutation, scope: kit:delete)
@@ -337,8 +341,10 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `maintenanceCheckoffWrites.checkOffUnit` (mutation, scope: maintenance:update)
 - `maintenanceEditWrites.editNative` (mutation, scope: maintenance:update)
 - `maintenanceEditWrites.undoEditNative` (mutation, scope: maintenance:update)
+- `maintenanceLifecycleWrites.bulkCompleteNative` (mutation, scope: maintenance:update)
 - `maintenanceLifecycleWrites.completeNative` (mutation, scope: maintenance:update)
 - `maintenanceLifecycleWrites.reopenNative` (mutation, scope: maintenance:update)
+- `maintenanceLifecycleWrites.undoBulkCompleteNative` (mutation, scope: maintenance:update)
 - `maintenanceLifecycleWrites.undoNative` (mutation, scope: maintenance:update)
 - `maintenanceList.listPage` (query, scope: maintenance:read)
 - `maintenanceList.segmentCounts` (query, scope: maintenance:read)

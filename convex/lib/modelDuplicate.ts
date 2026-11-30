@@ -11,6 +11,7 @@
  */
 import { ConvexError } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
+import type { Id } from "../_generated/dataModel";
 import { collectCapped } from "./pagination";
 
 /** A model carries a handful of accessories and checks; a source past this is refused rather than half-copied. */
@@ -35,8 +36,17 @@ const FP: Record<Table, (r: never) => string> = {
   modelCheckItems: checkFp as (r: never) => string,
 };
 
-async function readChildren(ctx: MutationCtx, table: Table, orgId: string, modelId: string) {
-  const { rows, truncated } = await collectCapped(ctx.db.query(table).withIndex("by_modelId", (q) => q.eq("modelId", modelId)), MODEL_CHILD_CAP);
+/** Each table read bounded and org-checked (`by_modelId` is global). */
+async function readAcc(ctx: MutationCtx, orgId: string, modelId: string) {
+  const { rows, truncated } = await collectCapped(ctx.db.query("modelBulkAccessories").withIndex("by_modelId", (q) => q.eq("modelId", modelId)), MODEL_CHILD_CAP);
+  return { rows: rows.filter((r) => r.organizationId === orgId), truncated };
+}
+async function readCustom(ctx: MutationCtx, orgId: string, modelId: string) {
+  const { rows, truncated } = await collectCapped(ctx.db.query("modelCustomAccessories").withIndex("by_modelId", (q) => q.eq("modelId", modelId)), MODEL_CHILD_CAP);
+  return { rows: rows.filter((r) => r.organizationId === orgId), truncated };
+}
+async function readChecks(ctx: MutationCtx, orgId: string, modelId: string) {
+  const { rows, truncated } = await collectCapped(ctx.db.query("modelCheckItems").withIndex("by_modelId", (q) => q.eq("modelId", modelId)), MODEL_CHILD_CAP);
   return { rows: rows.filter((r) => r.organizationId === orgId), truncated };
 }
 
@@ -46,9 +56,9 @@ export async function copyModelChildren(
   a: { orgId: string; srcId: string; newId: string; actorId: string; now: number },
 ): Promise<DuplicateManifest> {
   const out: DuplicateManifest["rows"] = [];
-  const acc = await readChildren(ctx, "modelBulkAccessories", a.orgId, a.srcId);
-  const custom = await readChildren(ctx, "modelCustomAccessories", a.orgId, a.srcId);
-  const checks = await readChildren(ctx, "modelCheckItems", a.orgId, a.srcId);
+  const acc = await readAcc(ctx, a.orgId, a.srcId);
+  const custom = await readCustom(ctx, a.orgId, a.srcId);
+  const checks = await readChecks(ctx, a.orgId, a.srcId);
   if (acc.truncated || custom.truncated || checks.truncated) throw new ConvexError({ code: "MODEL_TOO_LARGE_TO_COPY", message: "That model has too many accessories or checks to copy in one go." });
   let n = 0;
   for (const r of acc.rows) {
@@ -75,23 +85,25 @@ export async function copyModelChildren(
   return { rows: out };
 }
 
-const TABLES: Table[] = ["modelBulkAccessories", "modelCustomAccessories", "modelCheckItems"];
-
 /**
  * The copy's children, when (and only when) they are exactly the ones the duplicate made: same ids, same
  * copied fields, nothing added. Returns the docs to delete, or null when anything differs.
  */
 export async function untouchedChildren(ctx: MutationCtx, orgId: string, modelId: string, manifest: DuplicateManifest) {
-  const docs: { _id: import("../_generated/dataModel").Id<Table> }[] = [];
-  for (const table of TABLES) {
-    const { rows, truncated } = await readChildren(ctx, table, orgId, modelId);
+  const reads: [Table, { rows: { id: string; _id: Id<Table> }[]; truncated: boolean }][] = [
+    ["modelBulkAccessories", await readAcc(ctx, orgId, modelId)],
+    ["modelCustomAccessories", await readCustom(ctx, orgId, modelId)],
+    ["modelCheckItems", await readChecks(ctx, orgId, modelId)],
+  ];
+  const docs: { _id: Id<Table> }[] = [];
+  for (const [table, { rows, truncated }] of reads) {
     const want = manifest.rows.filter((m) => m.table === table);
     if (truncated || rows.length !== want.length) return null;
     const byId = new Map(rows.map((r) => [r.id, r]));
     for (const m of want) {
       const r = byId.get(m.id);
       if (!r || FP[table](r as never) !== m.fp) return null;
-      docs.push(r as never);
+      docs.push(r);
     }
   }
   return docs;

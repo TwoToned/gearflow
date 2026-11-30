@@ -106,7 +106,7 @@ export function FreeStrip({ free, owned }: { free: ModelFree | undefined; owned:
           <div
             key={day}
             role="listitem"
-            title={`${formatWeekdayDayMonth(day)} · ${cell.unknown ? "not checked" : `${cell.free} free`}`}
+            title={`${formatWeekdayDayMonth(new Date(day))} · ${cell.unknown ? "not checked" : `${cell.free} free`}`}
             className={cn("border-t border-line-2 py-1 text-center t-mono text-caption", isLowDay(cell, owned) ? "text-warn" : "text-ink")}
           >
             <i className="mb-0.5 block text-[10.5px] not-italic text-faint">{DOW[new Date(day).getUTCDay()]} {new Date(day).getUTCDate()}</i>

@@ -153,8 +153,20 @@ is no archived state; no Undo). Bulk: `Move contents n` and `Print bin labels n`
   incomplete from the server's derived kit key, bins at 85%+, `Stocktake not checked` always `unknown`: Flow
   has no count record). Contents / Bins are `LineRowList` with checkboxes, a row ⋯ and `BulkBar`; every verb
   is an existing write (`moveContents`, a unit's audited Move, `setLabelsPrinted`, Set as default, Delete).
-  Still deferred (need backend): put-away `Scan` primary, `Add bin…`, `Start a count`, Contents that include
-  the bins' own gear with bin / case / job columns, `n assets from here` on Jobs.
+  **BK-A:** Contents include the BINS' own gear (`locations.detail` arrays carry `binId` / `binName`; a unit also `inCase`
+  = its kit and `job` = the job it is out on, `jobFor`, project read only), with Bin / In case / Job columns, a `No bin`
+  segment and a `Bin: B2 ✕` filter. Jobs lists the jobs at the place PLUS every job its gear is out on, with `n assets from
+  here` (units out on that job now). `+ Add bin…` is the Location sheet given the parent (`?new=1&parent=<id>`, stays on the
+  page). `Scan to put away…` (and the phone's sticky `Scan`, via the ScanTarget registry; no second camera) resolves the tag with
+  `scanLookup.resolve` and moves a serialised unit in with the unit's own audited Move (its exact `undoUpdate`); a kit member,
+  accessory, bulk bin or kit is refused with the reason (`src/lib/put-away.ts`). **Still not built: `Start a count…`**: Flow has no
+  stocktake record (a product decision: what a count writes and how it reconciles).
+- **Asset page (BK-A):** `assetDetail.bundle` `facts.lastScan` = `{ at, by, where, what }` of the newest scan or check
+  (`convex/lib/lastScan.ts`, derived on read, org-checked); the Checks tab has `Run an ad hoc check ›` (the Scan page's check form
+  on this tag); the Maintenance tab's bulk `Mark done n` is `maintenanceLifecycleWrites.bulkCompleteNative` (the same
+  `completeRecord` as the one-record verb, default dispositions, a Pass done today; jobs not open are skipped and named) with ONE
+  whole-batch Undo (`undoBulkCompleteNative`: each job's exact Undo, all or nothing). The rail drops `Model`; there is still no
+  `Owner` (Flow stores no owner: needs a field).
 
 ### Models list (UX Phase 14, `/assets/models`)
 A `ListPage` (`src/components/assets/models-list.tsx`, config in `src/lib/list-views/models.ts`) over
@@ -411,22 +423,22 @@ mounts it. The model read stays the one-shot `models.detail`; every write refetc
 - **ROI** (`model-roi-tab.tsx`): words `Completed & invoiced · Including booked work`, `Last 12 months · All time`,
   `Show cost & payback` (absent for `noFinancials`), a `How is revenue counted?` tooltip link (its own
   `TooltipProvider`), figures not panels, `Where it earned` rows with a totals footer and `Show 25 more`.
-- **Not built (needs backend or a later slice):** the 14-day free-units strip on Overview (it would be a second
-  availability formula; it needs a model-scoped read from `availabilityCore`), `held for #job` in the stock lead
-  (`rowExtras` only knows the job a unit is OUT on), Duplicate opening the edit sheet in create mode with
-  accessories and checks copied (`duplicateNative` copies model fields only), retired units on this page
-  (`models.detail` filters `isActive: false`, which Retire sets), a short `New asset` sheet with the model fixed
-  (`New asset` opens the full asset sheet with the model preselected).
-- **Duplicate** (`modelWrites.duplicateNative`, `model:create`) copies the model's own fields only: no
-  assets, bulk stock, accessories, check items or media rows (the toast says so), the name gets ` (copy)`,
-  the SKU is cleared, and the new-stock sale pool (`saleStockQuantity`, `reorderLevel`) is NOT copied, so a
-  copy never starts with phantom stock. `image` / `images` URLs are shared with the source; that is safe
-  because no path deletes a file a model points at. Its Undo (`undoDuplicateNative`, ids only, gated on
-  the SAME `model:create`, so a manager's Undo works) reads the duplicate's own audit row and deletes the
-  copy only while it is this org's, the author's, inside the server-clock window, the first undo,
-  unedited, and has no asset, bulk stock, job line or sub-hire line on it. `?edit-model=<unknown or
-  another org's id>` drops the param and says "Model not found". The sheet's asset-type lock counts only
-  active units, like the server.
+- **Free units · next 14 days, `held for #job`** (BK-A): `scheduleBoard.modelFree` is the Schedule Gear view's OWN row for one
+  model (`deriveModelRow` over the same `loadSchedule` read, budget and `stockBackedQty` claim math: never a second
+  availability formula; a day the read could not cover is `unknown`, printed as a dash). `heldFor` = the held claims
+  (job not yet out) on today. It needs project read; without it the lead falls back to the unit-status `n reserved`.
+- **Retired units** are returned apart (`models.detail.retiredAssets`: `isActive:false` + status RETIRED); owned counts,
+  stock and labels never include them, the Assets tab lists them only in its Retired segment (Reinstate is the row verb).
+- **Not built:** `Test & tag due` on the short New asset sheet is a read-only hint (the schedule registers on the first test).
+- **Duplicate** (`modelWrites.duplicateNative`, `model:create`) is the **create sheet pre-filled from the model**
+  (`?duplicate-model=<id>`, `ModelSheet` mode `duplicate`): ONE write copies the edited fields (validated with a create's
+  bounds and FK org-checks), the accessory plan (`modelBulkAccessories` + `modelCustomAccessories`) and the check items
+  (`lib/modelDuplicate.ts`). Assets, bulk stock, photos and documents stay with the original; the SKU and the new-stock sale
+  pool are not copied. The write records a manifest of the children it made in its audit row; the Undo
+  (`undoDuplicateNative`, ids only, `model:create`) deletes the copy and those children only while the model is unedited with
+  no dependents AND every child is still exactly as copied (nothing added, edited or removed).
+- **New asset** on a serialised model opens the SHORT sheet over the page (`?new-asset=<modelId>`: Tag, Serial, Location,
+  Condition, Purchase price, the T&T hint; `Create and add another`), through the same `useSerialisedSave`.
 - **Print labels for all** is a browser-print QR sheet (`ModelPrintLabelsDialog`, no PDF type): one label
   per live serialised unit and bulk tag (`modelLabels`), retired units left out.
 - **ROI `Show cost & payback`** hides fleet cost, payback and the cost-recovered panel until asked for; a

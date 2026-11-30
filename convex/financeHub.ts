@@ -366,6 +366,12 @@ export const hubCounts = query({
     return {
       quotes: quoteCounts,
       invoices: invoiceCounts,
+      // The `Xero sync…` dialog's words, derived from the rows already read: only an issued invoice has a Xero state (a draft and a void have none).
+      xero: {
+        synced: invoices.rows.filter((r) => r.xero?.status === "SYNCED").length,
+        failed: invoices.rows.filter((r) => r.xero?.status === "ERROR").length,
+        toPush: invoices.rows.filter((r) => r.xero != null && r.xero.status !== "SYNCED" && r.xero.status !== "ERROR").length,
+      },
       timezone: timezone ?? null,
       truncated: quotesApprox || invoicesApprox || deposit.truncated,
       approx: {

@@ -17,6 +17,7 @@ import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useListUrlState } from "@/hooks/use-list-url-state";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { useXeroIntegration } from "@/hooks/use-xero-linked";
+import { XeroSyncDialog } from "./xero-sync-dialog";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { downloadCsv } from "@/lib/download-csv";
 import { invoicesCsv, quotesCsv } from "@/lib/finance-export";
@@ -158,11 +159,12 @@ const HUB_BUILT_INS = {
 } as const;
 
 /** The head's ⋯ (spec §9j): only what an existing action backs. */
-export function hubPageMenu(o: { tab: HubTab; exportable: boolean; onExport: () => void; onXeroSettings?: () => void }): ActionMenuSpec {
+export function hubPageMenu(o: { tab: HubTab; exportable: boolean; onExport: () => void; onXeroSync?: () => void; onXeroSettings?: () => void }): ActionMenuSpec {
   const noun = o.tab === "quotes" ? "Quotes" : "Invoices";
   return {
     items: [
       ...(o.exportable ? [{ key: "export", label: `Export ${noun} (CSV)`, group: "reporting" as const, onSelect: o.onExport }] : []),
+      ...(o.onXeroSync && o.tab === "invoices" ? [{ key: "xero-sync", label: "Xero sync…", group: "organise" as const, onSelect: o.onXeroSync }] : []),
       ...(o.onXeroSettings && o.tab === "invoices" ? [{ key: "xero-settings", label: "Xero settings", group: "organise" as const, onSelect: o.onXeroSettings }] : []),
     ],
   };
@@ -187,6 +189,8 @@ function FinanceHubInner({ orgId }: { orgId: string | undefined }) {
   const canXeroManage = useCanDo("invoice", "xero_manage");
   const xero = useXeroIntegration();
   const [pickerOpen, setPickerOpen] = React.useState(false);
+  const [xeroSyncOpen, setXeroSyncOpen] = React.useState(false);
+  const canXeroPush = useCanDo("invoice", "xero_push");
   const canNewInvoice = useCanDo("invoice", "create");
   const canNewQuote = useCanDo("invoice", "publish");
   const now = useStableNow();
@@ -209,6 +213,7 @@ function FinanceHubInner({ orgId }: { orgId: string | undefined }) {
       else downloadCsv(invoicesCsv(items as InvoiceSource[], page?.timezone), "invoices.csv");
       toast.success("Exported the rows on this page");
     },
+    onXeroSync: (canXeroManage || canXeroPush) && xero?.isConnected ? () => setXeroSyncOpen(true) : undefined,
     onXeroSettings: canXeroManage && xero?.isConnected ? () => router.push("/settings/xero") : undefined,
   });
 
@@ -231,6 +236,7 @@ function FinanceHubInner({ orgId }: { orgId: string | undefined }) {
         subline={<HubSubline text={list.subline} money={counts?.money as HubMoney | undefined} approx={counts?.approx.words} />}
       />
       {actions.dialogs}
+      <XeroSyncDialog open={xeroSyncOpen} onOpenChange={setXeroSyncOpen} tenantName={xero?.tenantName} counts={counts?.xero} approx={counts?.approx.invoices === true} />
       {kinds.length > 0 ? <JobPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} orgId={orgId} kinds={kinds} /> : null}
     </div>
   );

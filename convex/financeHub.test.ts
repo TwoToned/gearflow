@@ -234,6 +234,8 @@ describe("hubCounts: the strip, the head words and the money words", () => {
     // Invoiced this month = issued this month (4 non-draft, non-void invoices x 110).
     expect(c.money).toEqual({ quoted: 10000, awaitingPayment: 180, overdue: 70, invoicedThisMonth: 440 });
     expect(c.truncated).toBe(false);
+    // The Xero sync dialog's words: only issued/paid invoices have a Xero state (the draft and the void have none); none was pushed.
+    expect(c.xero).toEqual({ synced: 0, failed: 0, toPush: 4 });
     expect(c.approx.words).toEqual({ quoted: false, awaitingPayment: false, overdue: false, invoicedThisMonth: false });
   });
 });

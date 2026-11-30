@@ -38,7 +38,7 @@ export function settingsGateKnown(gate: SettingsGate, load: SettingsCapsLoad): b
   return gate === "xero" ? load.xeroLoaded : true;
 }
 
-export type SettingsStatusKey = "team" | "xero" | "mira";
+export type SettingsStatusKey = "team" | "xero" | "mira" | "customFields" | "checkItems" | "groupTemplates" | "crew";
 
 export type SettingsGroupKey =
   | "organisation"
@@ -101,6 +101,7 @@ export const SETTINGS: readonly SettingsEntry[] = [
   {
     key: "custom-fields", title: "Custom fields", href: "/settings/custom-fields", group: "operations", gate: "orgSettings",
     description: "Extra fields on assets: text, number, date, dropdown or yes/no.",
+    statusKey: "customFields",
     parts: ["fields", "attributes", "dropdown", "asset fields"],
   },
   {
@@ -109,13 +110,25 @@ export const SETTINGS: readonly SettingsEntry[] = [
     parts: ["test tag id", "test profiles", "visual checks", "electrical tests", "testing defaults", "intervals", "email reminders", "digest", "auditor portal", "compliance links"],
   },
   {
+    key: "test-profiles", title: "Test profiles", href: "/settings/test-and-tag/profiles", group: "operations", gate: "orgSettings",
+    description: "The named test routines (visual checks, electrical tests and intervals) a test & tag record uses.",
+    parts: ["profiles", "visual checks", "electrical tests", "interval", "test routine"],
+  },
+  {
+    key: "crew", title: "Crew", href: "/crew?sheet=roles", group: "operations", gate: "orgSettings", statusKey: "crew",
+    description: "Crew roles and their cost and charge rates, edited from the Crew page.",
+    parts: ["crew roles", "roles & rates", "day rate", "hourly rate", "departments"],
+  },
+  {
     key: "check-items", title: "Check items", href: "/settings/check-items", group: "operations", gate: "checkItem",
     description: "The quality checks you assign to models for warehouse prep and return.",
+    statusKey: "checkItems",
     parts: ["quality checks", "prep", "return checks", "model checks"],
   },
   {
     key: "group-templates", title: "Group templates", href: "/settings/group-templates", group: "money", gate: "lineItems",
     description: "Saved bundles of gear you can drop onto a job as a priced group.",
+    statusKey: "groupTemplates",
     parts: ["bundles", "project groups", "templates"],
   },
   {

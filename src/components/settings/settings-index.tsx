@@ -15,6 +15,11 @@ import { usePendingInvitations } from "@/hooks/use-pending-invitations";
 import { useXeroIntegration } from "@/hooks/use-xero-linked";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { getMiraSettings } from "@/server/mira-settings";
+import { useAuthedQuery } from "@/hooks/use-authed-query";
+import { useCheckItems } from "@/hooks/use-check-items";
+import { useCustomFieldDefinitions } from "@/hooks/use-custom-fields";
+import { useCrewRolesForSettings } from "@/hooks/use-crew";
+import { api } from "../../../convex/_generated/api";
 import {
   SETTINGS_GROUPS,
   hiddenSettings,
@@ -49,11 +54,26 @@ function useXeroFact(caps: SettingsCaps): SettingsStatusInputs["xero"] {
   return { connected: integration?.isConnected === true };
 }
 
+/** The list-shaped sections' counts, each read only when this viewer may open the row. */
+function useCountFacts(caps: SettingsCaps, orgId: string | undefined): SettingsStatusInputs["counts"] {
+  const settingsOrg = caps.orgSettingsRead ? orgId : undefined;
+  const fields = useCustomFieldDefinitions(settingsOrg);
+  const checkItems = useCheckItems(caps.checkItemRead ? orgId : undefined);
+  const templates = useAuthedQuery(api.groupTemplates.list, caps.projectManageLineItems && orgId ? { orgId } : "skip");
+  const roles = useCrewRolesForSettings(settingsOrg);
+  return {
+    customFields: fields ? fields.filter((d) => d.entityType === "ASSET" && d.isActive).length : null,
+    checkItems: checkItems ? checkItems.length : null,
+    groupTemplates: templates ? templates.length : null,
+    crew: roles ? roles.length : null,
+  };
+}
+
 /** The status facts, each read only when its row is openable by this viewer. */
 function useStatusInputs(caps: SettingsCaps): SettingsStatusInputs {
   const { data: activeOrg } = useActiveOrganization();
   const orgId = activeOrg?.id;
-  return { team: useTeamFact(caps, orgId), xero: useXeroFact(caps), mira: useMiraFact(caps, orgId) };
+  return { team: useTeamFact(caps, orgId), xero: useXeroFact(caps), mira: useMiraFact(caps, orgId), counts: useCountFacts(caps, orgId) };
 }
 
 function IndexRow({ entry, status }: { entry: SettingsEntry; status: ReturnType<typeof settingsStatus> }) {

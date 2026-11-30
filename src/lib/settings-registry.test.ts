@@ -28,7 +28,13 @@ describe("settings registry", () => {
     const root = join(process.cwd(), "src/app/(app)/settings");
     const dirs = readdirSync(root).filter((d) => statSync(join(root, d)).isDirectory() && d !== "__tests__");
     const onDisk = dirs.filter((d) => readdirSync(join(root, d)).includes("page.tsx")).map((d) => `/settings/${d}`);
-    expect(onDisk.sort()).toEqual(SETTINGS.map((e) => e.href).sort());
+    // Top-level pages only: a nested page (Test profiles) or a link out (Crew) has its own row but no folder here.
+    expect(onDisk.sort()).toEqual(SETTINGS.map((e) => e.href).filter((h) => /^\/settings\/[^/]+$/.test(h)).sort());
+  });
+
+  it("lists Test profiles and Crew as their own rows", () => {
+    expect(SETTINGS.find((e) => e.key === "test-profiles")?.href).toBe("/settings/test-and-tag/profiles");
+    expect(SETTINGS.find((e) => e.key === "crew")?.href).toBe("/crew?sheet=roles");
   });
 
   it("keys, hrefs and groups are unique and known", () => {
@@ -82,12 +88,13 @@ describe("settings registry", () => {
   it("maps a pathname to its entry: longest prefix, the index is none", () => {
     expect(settingsEntryForPath("/settings")).toBeNull();
     expect(settingsEntryForPath("/settings/general")?.key).toBe("general");
-    expect(settingsEntryForPath("/settings/test-and-tag/profiles/x")?.key).toBe("test-and-tag");
+    expect(settingsEntryForPath("/settings/test-and-tag/profiles/x")?.key).toBe("test-profiles");
+    expect(settingsEntryForPath("/settings/test-and-tag")?.key).toBe("test-and-tag");
   });
 });
 
 describe("settings status words", () => {
-  const none = { team: null, xero: null, mira: null };
+  const none = { team: null, xero: null, mira: null, counts: { customFields: null, checkItems: null, groupTemplates: null, crew: null } };
   it("prints nothing until the fact has loaded", () => {
     expect(settingsStatus("team", none)).toBeNull();
     expect(settingsStatus("xero", none)).toBeNull();
@@ -101,5 +108,12 @@ describe("settings status words", () => {
     expect(settingsStatus("mira", { ...none, mira: { hasApiKey: true, writeAccessEnabled: false } })?.label).toBe("On · read-only");
     expect(settingsStatus("mira", { ...none, mira: { hasApiKey: true, writeAccessEnabled: true } })?.label).toBe("On · can write");
     expect(settingsStatus("mira", { ...none, mira: { hasApiKey: false, writeAccessEnabled: false } })?.label).toBe("Not set up");
+  });
+  it("derives the count words, singular and plural, and nothing until loaded", () => {
+    expect(settingsStatus("customFields", none)).toBeNull();
+    expect(settingsStatus("customFields", { ...none, counts: { ...none.counts, customFields: 4 } })?.label).toBe("4 fields");
+    expect(settingsStatus("checkItems", { ...none, counts: { ...none.counts, checkItems: 1 } })?.label).toBe("1 item");
+    expect(settingsStatus("groupTemplates", { ...none, counts: { ...none.counts, groupTemplates: 8 } })?.label).toBe("8 templates");
+    expect(settingsStatus("crew", { ...none, counts: { ...none.counts, crew: 6 } })?.label).toBe("6 roles");
   });
 });

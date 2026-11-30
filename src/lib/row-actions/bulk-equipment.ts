@@ -75,5 +75,5 @@ export const buildBulkEquipmentActions: BulkActionBuilder<BulkEquipmentRow, Bulk
   ];
   const present = out.filter((a): a is BulkAction => !!a);
   // Only orders are selected: the line verbs have nothing to act on, so they are absent.
-  return rows.length === 0 ? present.filter((a) => a.key === "confirm-orders") : present;
+  return rows.length === 0 && drafts > 0 ? present.filter((a) => a.key === "confirm-orders") : present;
 };

@@ -116,7 +116,7 @@ function Tiles({ order, showCost }: { order: OrderSheetSource; showCost: boolean
   const money = (n: number | null | undefined) => (n == null ? "—" : formatCurrency(Number(n)));
   const margin = orderMargin(order.totalCharge, order.totalCost);
   return (
-    <div className={cn("grid gap-3", showCost ? "grid-cols-3" : "grid-cols-1")}>
+    <div className={cn("grid gap-3", showCost ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1")}>
       {showCost && <Tile label="Cost" value={money(order.totalCost)} />}
       <Tile label="Charge" value={money(order.totalCharge)} />
       {showCost && <Tile label="Margin" value={margin == null ? "—" : `${margin}%`} tone={margin != null && margin < 15 ? "warn" : undefined} />}

@@ -12,6 +12,8 @@ import { ensureBulkUnit, ensureSerialisedUnit, expandAccessoryChildLines, syncLi
 import { nextOrdinal } from "./lib/lineItemUnits";
 import * as enums from "./lib/validators";
 import { getKitByCuid } from "./lib/kits";
+import { itemizedMemberPricing } from "./lib/kitMemberPricing";
+import { syncItemizedKitForLine } from "./lib/kitItemized";
 import { getProjectWindow } from "./lib/projectWindow";
 import { pricedUnderLockOnInsert } from "./lib/projectLocks";
 import { deleteCommentsAndMarkersForTarget } from "./lib/commentCleanup";
@@ -721,12 +723,15 @@ export async function createKitLineItemCore(
       createdAt: a.now, updatedAt: a.now,
     });
 
-    const itemized = a.pricingMode === "ITEMIZED";
+    // ITEMIZED members are priced from their model's rate (kitMemberPricing) and the kit line carries
+    // their sum (syncItemizedKitTotal, below). A kit added while pricing is locked defaults to $0 like every
+    // other new line, so its members are left unpriced too: the lock holds and nothing bills.
+    const itemized = a.pricingMode === "ITEMIZED" && !a.pricedUnderLock;
     const serialized = await ctx.db.query("kitSerializedItems").withIndex("by_kitId", (q) => q.eq("kitId", a.kitId)).collect();
     for (const si of serialized) {
       const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", si.assetId)).unique();
       const model = asset?.modelId ? await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", asset.modelId!)).unique() : null;
-      const childPrice = itemized && model?.defaultRentalPrice != null ? Number(model.defaultRentalPrice) : undefined;
+      const childPrice = itemized ? itemizedMemberPricing(model, 1).lineTotal : undefined;
       const childId = createId();
       await ctx.db.insert("projectLineItems", {
         id: childId, organizationId: a.organizationId, projectId: a.projectId, versionId, lineageId: childId, type: "EQUIPMENT",
@@ -744,7 +749,7 @@ export async function createKitLineItemCore(
     for (const bi of bulk) {
       const ba = await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", bi.bulkAssetId)).unique();
       const model = ba?.modelId ? await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", ba.modelId!)).unique() : null;
-      const childTotal = itemized && model?.defaultRentalPrice != null ? Number(model.defaultRentalPrice) * bi.quantity : undefined;
+      const childTotal = itemized ? itemizedMemberPricing(model, bi.quantity).lineTotal : undefined;
       const childId = createId();
       await ctx.db.insert("projectLineItems", {
         id: childId, organizationId: a.organizationId, projectId: a.projectId, versionId, lineageId: childId, type: "EQUIPMENT",
@@ -757,6 +762,7 @@ export async function createKitLineItemCore(
       // carrying quantity, like a loose bulk line).
       await ensureBulkUnit(ctx, { organizationId: a.organizationId, lineItemId: childId, bulkAssetId: bi.bulkAssetId, quantity: bi.quantity });
     }
+    if (itemized) await syncItemizedKitForLine(ctx, a.id, a.organizationId, a.now);
     return { id: a.id };
 }
 

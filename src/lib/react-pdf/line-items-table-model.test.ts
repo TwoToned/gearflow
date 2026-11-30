@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from "vitest";
 import type { DocumentLineItem } from "@/lib/pdfme/types";
-import { buildLineItemsTableModel, QUOTE_TABLE_CONFIG, type TableModelConfig } from "./line-items-table-model";
+import { buildLineItemsTableModel, deriveRowDisplay, priceGatedCellText, QUOTE_TABLE_CONFIG, type TableModelConfig } from "./line-items-table-model";
 
 function makeItem(overrides: Partial<DocumentLineItem>): DocumentLineItem {
   return {
@@ -123,5 +123,24 @@ describe("buildLineItemsTableModel", () => {
     const group = makeItem({ id: "g", groupName: "Audio", isGroupRow: true, childLineItems: [member] });
     const row = buildLineItemsTableModel([group], QUOTE_TABLE_CONFIG).sections[0].rows[0];
     expect(row.kind === "item" && row.children?.[0].grandchildren.map((c) => c.id)).toEqual(["acc"]);
+  });
+});
+
+describe("an ITEMIZED kit's own money cell", () => {
+  const itemized = makeItem({
+    id: "k", kitId: "kit-1", pricingMode: "ITEMIZED", lineTotal: 55,
+    childLineItems: [makeItem({ id: "m1", isKitChild: true, unitPrice: 40, lineTotal: 40 })],
+  });
+  const total = (config: TableModelConfig) => {
+    const display = deriveRowDisplay(itemized, config);
+    return priceGatedCellText({ key: "total" }, itemized, config, display);
+  };
+
+  it("prints the carried total on a client doc, where the members are hidden and this row is the only place the money can print", () => {
+    expect(total(QUOTE_TABLE_CONFIG)).toBe("$55.00");
+  });
+
+  it("stays a dash when the members are listed beneath it with their own prices", () => {
+    expect(total({ ...QUOTE_TABLE_CONFIG, showKitChildren: true })).toBe("-");
   });
 });

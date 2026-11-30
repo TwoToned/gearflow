@@ -63,13 +63,13 @@ describe("setKitPricingModeNative", () => {
     await seed(t);
     expect((await toggle(t, "ITEMIZED")).pricingMode).toBe("ITEMIZED");
     const a = await row(t, "a");
-    expect(a?.unitPrice).toBe(80); // 2 chargeable days at the daily rate x 40
-    expect(a?.lineTotal).toBe(160);
+    expect(a?.unitPrice).toBe(40); // THE ITEMIZED member rule (kit add's): the model's day rate x quantity
+    expect(a?.lineTotal).toBe(80);
     const b = await row(t, "b");
     expect(b?.unitPrice).toBeUndefined();
     expect(b?.lineTotal).toBeUndefined();
     const kit = await row(t, "kit");
-    expect(kit).toMatchObject({ pricingMode: "ITEMIZED", lineTotal: 160 });
+    expect(kit).toMatchObject({ pricingMode: "ITEMIZED", lineTotal: 80 });
     expect(kit?.unitPrice).toBeUndefined();
   });
 

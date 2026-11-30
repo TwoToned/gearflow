@@ -2,6 +2,7 @@ import type { QueryCtx, MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { createId } from "@paralleldrive/cuid2";
 import { ensureSerialisedUnit, ensureBulkUnit, lineUnits } from "./fulfillment";
+import { itemizedMemberPricing } from "./kitMemberPricing";
 
 type Ctx = MutationCtx;
 type KitChild = Doc<"projectLineItems">;
@@ -126,9 +127,9 @@ type InsertCounts = { added: number; unpricedAdded: number };
  *  KIT_PRICE, or a model with no configured rate, leaves it unpriced. Pulled
  *  out of both member-shape helpers below so each stays under the complexity
  *  budget (R-3.6) — this is the one place the itemized-vs-unpriced branch lives. */
-function itemizedMemberPrice(itemized: boolean, rate: number | null | undefined, quantity: number): number | undefined {
-  if (!itemized || rate == null) return undefined;
-  return Number(rate) * quantity;
+function itemizedMemberPrice(itemized: boolean, model: Doc<"models"> | null, quantity: number): number | undefined {
+  if (!itemized) return undefined;
+  return itemizedMemberPricing(model, quantity).lineTotal;
 }
 
 /** Load the model behind an asset/bulkAsset, if any — the shared "does this
@@ -147,7 +148,7 @@ async function serializedKitMemberShape(ctx: Ctx, assetId: string, itemized: boo
   const modelId = asset?.modelId;
   const model = await modelOfMember(ctx, modelId);
   const description = model?.name ?? modelId ?? "";
-  return { modelId, description, price: itemizedMemberPrice(itemized, model?.defaultRentalPrice, 1) };
+  return { modelId, description, price: itemizedMemberPrice(itemized, model, 1) };
 }
 
 /** Bulk-member counterpart of `serializedKitMemberShape` — same pricing rule,
@@ -157,7 +158,7 @@ async function bulkKitMemberShape(ctx: Ctx, bulkAssetId: string, quantity: numbe
   const modelId = ba?.modelId;
   const model = await modelOfMember(ctx, modelId);
   const description = `${quantity}x ${model?.name ?? modelId ?? ""}`;
-  return { modelId, description, total: itemizedMemberPrice(itemized, model?.defaultRentalPrice, quantity) };
+  return { modelId, description, total: itemizedMemberPrice(itemized, model, quantity) };
 }
 
 /** Insert a child for every kit-configured serialized member the line doesn't

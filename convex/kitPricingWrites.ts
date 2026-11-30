@@ -11,7 +11,7 @@ import { recalcProjectTotals } from "./lib/recalc";
 import { resolveOrgDefaultTaxRate } from "./lib/orgSettings";
 import { assertPricingUnlocked } from "./lib/projectLocks";
 import { computeLineTotal, roundCurrency } from "./lib/lineTotal";
-import { inclusiveCalendarDays, computeBlendedCharge, serializePriceBreakdown } from "./lib/billingDerivation";
+import { itemizedKitTotal, itemizedMemberPricing } from "./lib/kitMemberPricing";
 import { kitChildrenOf } from "./lib/kits";
 import { sameValue, undoMarkerId, type FieldValue } from "./lib/fieldEditUndo";
 import { assertWithinUndoWindow } from "./lib/undoWindow";
@@ -20,9 +20,10 @@ import { assertWithinUndoWindow } from "./lib/undoWindow";
  * A kit line's pricing mode, ITEMIZED <-> KIT_PRICE (owner decision 2026-12-01: "carry the total").
  * `pricingMode` stays immutable on `patchNative`; THIS write is the only path that changes it.
  *
- *  - KIT_PRICE -> ITEMIZED: every member is priced from its model's rates (`computeBlendedCharge`, guarded on a
- *    rate existing: a member with no rate stays BLANK, never a price-looking $0). The kit's own price is cleared;
- *    its `lineTotal` carries the members' total, because member rows never bill on their own.
+ *  - KIT_PRICE -> ITEMIZED: every member is priced by THE ITEMIZED rule (`lib/kitMemberPricing`, the same one kit
+ *    add uses: the model's day rate x quantity; a member with no rate stays BLANK, never a price-looking $0). The
+ *    kit's own price is cleared; its `lineTotal` carries the members' total (`lib/kitItemized`), because member rows
+ *    never bill on their own (`recalcProjectTotals` excludes every `isKitChild`).
  *  - ITEMIZED -> KIT_PRICE: the kit's price becomes the members' current `lineTotal` sum (blank when none is
  *    priced) and the member prices clear.
  *
@@ -79,38 +80,32 @@ const modeOf = (line: Doc<"projectLineItems">): Mode => (line.pricingMode === "I
 
 const sum = (rows: { lineTotal?: number }[]): number => roundCurrency(rows.reduce((s, r) => s + (r.lineTotal ?? 0), 0));
 
-/** One member priced from its model's rates; no rate (or a foreign / missing model) = blank, never $0. */
-async function itemizedMemberValues(ctx: MutationCtx, m: Doc<"projectLineItems">, orgId: string, days: number): Promise<Values> {
-  const model = m.modelId ? await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", m.modelId as string)).first() : null;
-  const priced = !!model && model.organizationId === orgId && (model.dailyRate != null || model.weeklyRate != null);
-  if (!priced || !model) return { unitPrice: null, lineTotal: null, priceBreakdown: null };
-  const { perUnitCharge, breakdown } = computeBlendedCharge({ chargeableDays: days, dailyRate: model.dailyRate ?? null, weeklyRate: model.weeklyRate ?? null });
-  return {
-    unitPrice: perUnitCharge,
-    lineTotal: computeLineTotal(perUnitCharge, m.quantity ?? 1, 1, undefined),
-    priceBreakdown: serializePriceBreakdown(breakdown),
-  };
+/** One member priced by THE ITEMIZED member rule (`kitMemberPricing`, same as kit add); no rate (or a foreign / missing model) = blank, never $0. */
+async function itemizedMemberValues(ctx: MutationCtx, m: Doc<"projectLineItems">, orgId: string): Promise<Values> {
+  const found = m.modelId ? await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", m.modelId as string)).first() : null;
+  const model = found && found.organizationId === orgId ? found : null;
+  const { unitPrice, lineTotal } = itemizedMemberPricing(model, m.quantity ?? 1);
+  return { unitPrice: unitPrice ?? null, lineTotal: lineTotal ?? null, priceBreakdown: null };
 }
 
-/** The kit's own side. ITEMIZED: no kit price, the line carries the members' total. KIT_PRICE: the members' current total. */
-function parentAfterValues(to: Mode, line: Doc<"projectLineItems">, carried: number): Values {
-  if (to === "ITEMIZED") return { pricingMode: "ITEMIZED", unitPrice: null, discount: null, discountMode: null, lineTotal: carried > 0 ? carried : null };
+/** The kit's own side. ITEMIZED: no kit price, the line carries the members' total (`itemizedKitTotal`). KIT_PRICE: the members' current total. */
+function parentAfterValues(to: Mode, line: Doc<"projectLineItems">, carried: number | undefined): Values {
+  if (to === "ITEMIZED") return { pricingMode: "ITEMIZED", unitPrice: null, discount: null, discountMode: null, lineTotal: carried ?? null };
   const qty = (line.quantity ?? 0) > 0 ? (line.quantity as number) : 1;
-  const unitPrice = carried > 0 ? roundCurrency(carried / qty) : null;
+  const unitPrice = carried != null && carried > 0 ? roundCurrency(carried / qty) : null;
   const lineTotal = unitPrice == null ? null : computeLineTotal(unitPrice, qty, line.duration ?? 1, undefined);
   return { pricingMode: "KIT_PRICE", unitPrice, discount: null, discountMode: null, lineTotal };
 }
 
 async function planKitPricing(
   ctx: MutationCtx,
-  a: { line: Doc<"projectLineItems">; project: Doc<"projects">; members: Doc<"projectLineItems">[]; to: Mode; orgId: string },
+  a: { line: Doc<"projectLineItems">; members: Doc<"projectLineItems">[]; to: Mode; orgId: string },
 ): Promise<{ parentAfter: Values; memberAfter: Map<string, Values> }> {
-  const days = inclusiveCalendarDays(a.project.rentalStartDate, a.project.rentalEndDate);
   const blank: Values = { unitPrice: null, lineTotal: null, priceBreakdown: null };
   const memberAfter = new Map<string, Values>();
-  for (const m of a.members) memberAfter.set(m.id, a.to === "ITEMIZED" ? await itemizedMemberValues(ctx, m, a.orgId, days) : blank);
+  for (const m of a.members) memberAfter.set(m.id, a.to === "ITEMIZED" ? await itemizedMemberValues(ctx, m, a.orgId) : blank);
   const carried = a.to === "ITEMIZED"
-    ? roundCurrency([...memberAfter.values()].reduce((s, vals) => s + ((vals.lineTotal as number | null) ?? 0), 0))
+    ? itemizedKitTotal([...memberAfter.values()].map((vals) => ({ lineTotal: vals.lineTotal as number | null })))
     : sum(a.members);
   return { parentAfter: parentAfterValues(a.to, a.line, carried), memberAfter };
 }
@@ -131,7 +126,7 @@ export const setKitPricingModeNative = mutation({
     if (modeOf(line) === a.to) throw new ConvexError({ code: "NO_CHANGE", message: `This kit is already ${a.to === "ITEMIZED" ? "itemised" : "priced as one kit price"}.` });
 
     const members = await kitChildrenOf(ctx, a.orgId, line.id);
-    const { parentAfter, memberAfter } = await planKitPricing(ctx, { line, project, members, to: a.to, orgId: a.orgId });
+    const { parentAfter, memberAfter } = await planKitPricing(ctx, { line, members, to: a.to, orgId: a.orgId });
 
     const snapshot: KitPricingSnapshot = {
       parent: { id: line.id, before: pick(line, PARENT_FIELDS), after: parentAfter },

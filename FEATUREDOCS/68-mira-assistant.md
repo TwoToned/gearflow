@@ -148,7 +148,9 @@ the dispatcher's `CONFIRMATION_REQUIRED` gate (a `danger:"high"` op — delete/a
 financial issue/void, bulk-destructive, warehouse dispatch/receive), the loop stops
 calling more tools, gives the model exactly one more turn (tools disabled) to explain
 what it's waiting on in plain text, and returns a `pendingConfirmation` the chat UI
-renders as a Confirm/Dismiss card. Confirming replays the **exact** stored
+renders as a Confirm card (`ConfirmCard` in `mira-panel.tsx`: the operation as words, its args via `src/lib/mira/confirm-card.ts`,
+Confirm / Dismiss, and the line "Mira cannot approve this itself. Confirming replays exactly this call as you"; once confirmed it
+reads `Confirmed by you · <time>`). There is no Undo on the card: an arbitrary dispatched operation has no exact generic reverse. Confirming replays the **exact** stored
 operation/args/idempotencyKey with `confirm: true` — deterministic server-side code, not
 the model retrying — see `confirmMiraPendingAction` in `src/server/mira.ts`.
 

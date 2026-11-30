@@ -45,8 +45,13 @@ The same eleven kinds, grid and per-user save, in a calmer skin:
     `Add widget` offers the panel again (once, as its first kind) when neither is on the
     board (`addableKinds`).
   - A stat tile doesn't navigate while customising.
-  - The keyboard handle (↑↓ Enter Delete) and the per-widget ⋯ (Move, Width, Hide) from
-    §6c.3 are deferred follow-ups.
+  - Each widget title is focusable in Customise (↑↓ moves it one place in reading order, Enter opens its ⋯,
+    Delete hides it), and the per-widget ⋯ (`buildHomeWidgetActions`, `src/lib/row-actions/home-widget.ts`) holds
+    Move up / Move down, Width presets (Quarter … Full, clamped to the widget's min/max by
+    `src/lib/dashboard-widget-moves.ts`) and Hide from Home. Every change goes through the same layout write and Undo toast.
+  - On the floor / Upcoming rows carry a ⋯ (`buildHomeJobRowActions`: Open on the floor, Open job, Jobs · Booked, Copy link); an
+    On the floor row opens the job's floor (`/warehouse/[id]`, or the job without `warehouse:read`). My tasks' ⋯ adds Due today /
+    Due tomorrow (the existing task `update`, exact Undo).
 - **Phone.** The board is read-only, in the saved (y, x) order, with the stat tiles two to
   a row. Customise is absent; the ⋯ sheet says it is on desktop. `+ New job` is a sticky
   bar above the bottom nav (`PinnedAboveBottomNav`).

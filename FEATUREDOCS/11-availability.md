@@ -51,8 +51,13 @@ that applies to none, or that the caller cannot use (`project:update`), is absen
 - A bulk verb runs on at most 50 jobs (`MAX_SCHEDULE_BULK`, a clear message past it; the server still gates every row).
 - One `announceListWrite` toast per batch, skipped rows NAMED and grouped by their own reason
   (`skipped #2370: Dates are locked while the gear is out; #2337: kept its dates`), ONE Undo closure.
-- **Follow-ups (not built):** bulk `Sub-hire n short` from a Gear selection (the cover needs a supplier and price: the
-  Overbookings board defers it for the same reason, FEATUREDOCS/65); a `Sub-hire requested` row on the model-day sheet.
+- **Gear selection (§9o.5):** every model row has an always-on checkbox (shift-click range) and a ⋯ (`buildScheduleGearRowActions`:
+  Open model, Overbookings, `Sub-hire n…` only while hard-short and with `subHire:create`); the bulk bar's `Sub-hire n short`
+  (`buildScheduleGearBulkActions`) opens `SubHireShortDialog`, which lists each ticked short model with the jobs causing it and
+  opens that job's Equipment tab. It writes nothing: a cover is written by `coverShortfallNative` there (a cover needs a
+  supplier and price, so it cannot be one blind bulk write, FEATUREDOCS/65). The peak shortfall is `peakShort`
+  (`src/lib/schedule-gear-short.ts`), derived from the grid's own cells.
+- **Follow-up (not built):** a `Sub-hire requested` row on the model-day sheet.
 
 ### The Gear view (D81, `?view=gear`)
 Head words `Jobs  Gear` (links that keep the range and filters and drop the strip and the open sheets). `scheduleBoard.grid`

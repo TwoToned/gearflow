@@ -118,6 +118,7 @@ export function TasksSection({ projectId, orgId, onOpenLink }: { projectId: stri
     clearSelection();
   };
 
+  const dayKeys = ready ? { today: dueShortcutDate("today", now, timezone), tomorrow: dueShortcutDate("tomorrow", now, timezone) } : undefined;
   const assigneesForMenus = assignees ? { users: assignees.users, crew: assignees.crew } : undefined;
   const setDue = (task: ProjectTaskRow, when: DueShortcut) =>
     actions.patch(task, { dueDate: dueShortcutDate(when, now, timezone) }, `${dueLabel[when]} · “${task.title}”`, `Put the date back on “${task.title}”`);
@@ -193,7 +194,7 @@ export function TasksSection({ projectId, orgId, onOpenLink }: { projectId: stri
                   }}
                   isOverdue={overdue}
                   isSelected={(id) => selected.has(id)}
-                  rowProps={{ assignees: assigneesForMenus, selectMode }}
+                  rowProps={{ assignees: assigneesForMenus, selectMode, dayKeys }}
                   rowHandlers={(task) => ({
                     onLink: () => setLinking(task),
                     onDuplicate: () => void duplicate(task),

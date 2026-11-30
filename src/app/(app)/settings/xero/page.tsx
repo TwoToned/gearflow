@@ -19,6 +19,7 @@ import { syncXeroPaymentsNow } from "@/server/xero-payment-sync";
 import { useServerMutation } from "@/hooks/use-server-mutation";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { Button } from "@/components/ui/button";
+import { SettingsHeaderActions } from "@/components/settings/settings-header-slot";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { FormSection, SettingsCard } from "@/components/layout/page-layouts";
@@ -235,9 +236,10 @@ export default function XeroSettingsPage() {
               </div>
 
               <RequirePermission resource="invoice" action="xero_manage">
-                <div className="mt-4">
+                <SettingsHeaderActions>
                   <Button
                     type="button"
+                    size="sm"
                     loading={saveSettingsMutation.isPending}
                     onClick={() =>
                       saveSettingsMutation.mutate({
@@ -249,7 +251,7 @@ export default function XeroSettingsPage() {
                   >
                     Save coding defaults
                   </Button>
-                </div>
+                </SettingsHeaderActions>
               </RequirePermission>
             </SettingsCard>
           </FormSection>

@@ -39,6 +39,7 @@ import { useLocations } from "@/hooks/use-locations";
 import { useActiveOrganization } from "@/lib/auth-client";
 
 import { Button } from "@/components/ui/button";
+import { SettingsHeaderActions } from "@/components/settings/settings-header-slot";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -218,7 +219,7 @@ export default function WooCommerceSettingsPage() {
         </p>
       </div>
 
-      <form onSubmit={form.handleSubmit((d) => saveMutation.mutate(d))} className="space-y-6">
+      <form id="woocommerce-settings-form" onSubmit={form.handleSubmit((d) => saveMutation.mutate(d))} className="space-y-6">
         {/* Enable/Disable */}
         <SettingsCard className="flex items-center justify-between">
           <div>
@@ -634,10 +635,11 @@ export default function WooCommerceSettingsPage() {
         </div>
 
         {/* Save */}
-        <Button type="submit" disabled={saveMutation.isPending}>
-          {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Save Settings
-        </Button>
+        <SettingsHeaderActions>
+          <Button type="submit" form="woocommerce-settings-form" size="sm" loading={saveMutation.isPending} disabled={saveMutation.isPending}>
+            Save settings
+          </Button>
+        </SettingsHeaderActions>
       </form>
 
       {/* Order Logs */}

@@ -10,7 +10,7 @@ import * as enums from "./lib/validators";
 
 // ── Time-entry read helpers ported from src/lib/crew-scheduling-read.ts (epoch-ms). ──
 const iso = (ms: number | null | undefined): string | null => (ms != null ? new Date(ms).toISOString() : null);
-const TE_SORT_KEYS = new Set(["date", "crewMember", "startTime", "totalHours", "status"]);
+const TE_SORT_KEYS = new Set(["date", "crewMember", "startTime", "totalHours", "status", "job", "total"]);
 function ascNL<T>(a: T | null | undefined, b: T | null | undefined): number {
   if (a == null && b == null) return 0; if (a == null) return 1; if (b == null) return -1;
   return a < b ? -1 : a > b ? 1 : 0;
@@ -68,11 +68,17 @@ function payFields(money: Map<string, EntryMoney> | null, id: string) {
   return { rate: m?.rate ?? null, rateType: m?.rateType ?? null, total: m?.total ?? null, rateIncluded: m?.included ?? false };
 }
 
+/** The `Job ▾` filter value for an entry with no job (general time). */
+const GENERAL_JOB = "general";
+/** A finite ms stamp from a one-value filter, or undefined (the client sends day bounds; never a clock read here). */
+const msOf = (v: string[] | undefined): number | undefined => { const n = Number(v?.[0]); return Number.isFinite(n) && v?.[0] ? n : undefined; };
+
 /** Search + crew-member filter (everything except status, which the strip counts across). */
 function applyNonStatusFilters(
   all: TE[],
   needle: string | undefined,
   crewMemberIds: string[] | undefined,
+  scope: { jobIds?: string[]; from?: number; to?: number },
   memberById: Map<string, Doc<"crewMembers">>,
   projectOf: (e: TE) => Doc<"projects"> | null,
 ): TE[] {
@@ -86,6 +92,9 @@ function applyNonStatusFilters(
     out = out.filter((e) => haystack(e).some((s) => (s ?? "").toLowerCase().includes(needle)));
   }
   if (crewMemberIds?.length) { const set = new Set(crewMemberIds); out = out.filter((e) => set.has(e.crewMemberId)); }
+  if (scope.jobIds?.length) { const set = new Set(scope.jobIds); out = out.filter((e) => set.has(projectOf(e)?.id ?? GENERAL_JOB)); }
+  if (scope.from != null) out = out.filter((e) => e.date >= scope.from!);
+  if (scope.to != null) out = out.filter((e) => e.date <= scope.to!);
   return out;
 }
 /** Membership-gated approver-name map (users mirror). */
@@ -132,7 +141,7 @@ export const allEntries = query({
     const projectOf = (e: TE) => { const asg = e.assignmentId ? asgById.get(e.assignmentId) : null; return asg ? projById.get(asg.projectId) ?? null : null; };
 
     const f = (a.filters ?? {}) as Record<string, string[]>;
-    const scoped = applyNonStatusFilters(allE as TE[], a.search?.trim().toLowerCase(), f.crewMemberId, memberById, projectOf);
+    const scoped = applyNonStatusFilters(allE as TE[], a.search?.trim().toLowerCase(), f.crewMemberId, { jobIds: f.jobId?.slice(0, 50), from: msOf(f.dateFrom), to: msOf(f.dateTo) }, memberById, projectOf);
     const statusSet = f.status?.length ? new Set(f.status) : null;
     const filtered = statusSet ? scoped.filter((e) => statusSet.has(e.status ?? "DRAFT")) : scoped;
 
@@ -147,8 +156,10 @@ export const allEntries = query({
     };
 
     const cmp = order === "asc" ? ascNL : descNF;
-    const valueOf = (e: TE): string | number | null | undefined => sortBy === "crewMember" ? memberById.get(e.crewMemberId)?.lastName : sortBy === "startTime" ? e.startTime : sortBy === "totalHours" ? (e.totalHours ?? null) : sortBy === "status" ? (e.status ?? "DRAFT") : e.date;
-    const sorted = [...filtered].sort((x, y) => { const p = cmp(valueOf(x), valueOf(y)); if (p !== 0) return p; if (sortBy === "date") return descNF(x.startTime, y.startTime); return 0; });
+    // A pay column is never a sort key for a caller who cannot see pay (it falls back to the date).
+    const effectiveSort = sortBy === "total" && !money ? "date" : sortBy;
+    const valueOf = (e: TE): string | number | null | undefined => effectiveSort === "job" ? (projectOf(e)?.name ?? null) : effectiveSort === "total" ? (money?.get(e.id)?.total ?? null) : effectiveSort === "crewMember" ? memberById.get(e.crewMemberId)?.lastName : sortBy === "startTime" ? e.startTime : sortBy === "totalHours" ? (e.totalHours ?? null) : sortBy === "status" ? (e.status ?? "DRAFT") : e.date;
+    const sorted = [...filtered].sort((x, y) => { const p = cmp(valueOf(x), valueOf(y)); if (p !== 0) return p; if (effectiveSort === "date") return descNF(x.startTime, y.startTime); return 0; });
     const total = filtered.length;
     const pageE = sorted.slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize);
     const approvers = await approverNames(ctx, a.orgId, pageE);
@@ -166,7 +177,11 @@ export const allEntries = query({
         approvedBy: e.approvedById ? { name: approvers.get(e.approvedById) ?? null } : null,
       };
     });
-    return { entries, total, counts: statusCounts(scoped), totals, payVisible };
+    // The Job filter's options: every job that has time on it (org-wide, so picking one never narrows the list of choices).
+    const jobSeen = new Map<string, { id: string; name: string; projectNumber: string }>();
+    for (const e of allE as TE[]) { const p = projectOf(e); if (p && !jobSeen.has(p.id)) jobSeen.set(p.id, { id: p.id, name: p.name, projectNumber: p.projectNumber }); }
+    const jobs = [...jobSeen.values()].sort((x, y) => x.name.localeCompare(y.name)).slice(0, 100);
+    return { entries, total, counts: statusCounts(scoped), totals, payVisible, jobs };
   },
 });
 

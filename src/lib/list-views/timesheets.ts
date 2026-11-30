@@ -38,8 +38,8 @@ export function timesheetSegments(counts: TimesheetCounts | undefined): ListSegm
 /** Submitted first: the entries waiting for a decision (the prototype's default). */
 export const TIMESHEETS_SPEC: ListUrlSpec = {
   segments: SEGMENT_DEFS.map((s) => s.key),
-  filters: ["status", "person"],
-  sorts: ["crewMember", "date", "totalHours", "status"],
+  filters: ["status", "person", "job", "dates"],
+  sorts: ["crewMember", "job", "date", "totalHours", "total", "status"],
   defaultSort: "date:desc",
 };
 
@@ -55,9 +55,36 @@ export interface PersonOption {
   name: string;
 }
 
+export interface JobOption {
+  id: string;
+  name: string;
+  projectNumber: string;
+}
+
+/** `Dates ▾`: the words the prototype offers; the ranges resolve against a stable clock, never in the query args. */
+export const DATE_RANGE_OPTIONS = [
+  { value: "thisweek", label: "This week" },
+  { value: "lastweek", label: "Last week" },
+  { value: "30d", label: "Last 30 days" },
+];
+
+const DAY_MS = 86_400_000;
+
+/** `[from, to]` as UTC-midnight day stamps (entries are stored at UTC midnight), or null for an unknown word. */
+export function dateRangeOf(word: string | undefined, now: number, weekStartsOn: 0 | 1 = 1): [number, number] | null {
+  const today = Math.floor(now / DAY_MS) * DAY_MS;
+  const dow = new Date(today).getUTCDay();
+  const weekStart = today - ((dow - weekStartsOn + 7) % 7) * DAY_MS;
+  if (word === "thisweek") return [weekStart, weekStart + 6 * DAY_MS];
+  if (word === "lastweek") return [weekStart - 7 * DAY_MS, weekStart - DAY_MS];
+  if (word === "30d") return [today - 29 * DAY_MS, today];
+  return null;
+}
+
 export function timesheetFilters(
   people: PersonOption[],
   personSearch: { value: string; onChange: (v: string) => void },
+  jobs: JobOption[] = [],
 ): ListFilterDef[] {
   const needle = personSearch.value.trim().toLowerCase();
   const shown = needle ? people.filter((p) => p.name.toLowerCase().includes(needle)) : people;
@@ -68,7 +95,9 @@ export function timesheetFilters(
       options: shown.slice(0, 100).map((p) => ({ value: p.id, label: p.name })),
       search: { ...personSearch, placeholder: "Search people" },
     },
+    { key: "job", label: "Job", options: [...jobs.map((j) => ({ value: j.id, label: `${j.projectNumber} ${j.name}` })), { value: "general", label: "General (no job)" }] },
     { key: "status", label: "Status", options: TIME_ENTRY_STATUS_ORDER.map((s) => ({ value: s, label: timeEntryStatusLabels[s] })) },
+    { key: "dates", label: "Dates", single: true, options: DATE_RANGE_OPTIONS },
   ];
 }
 
@@ -77,11 +106,11 @@ export function timesheetFilters(
 const PAY_COLUMN_IDS = new Set(["rate", "total"]);
 
 const ALL_COLUMNS: FactColumn[] = [
-  { id: "job", header: "Job" },
+  { id: "job", header: "Job", sortKey: "job" },
   { id: "date", header: "Date", sortKey: "date" },
   { id: "hours", header: "Hours", align: "end", sortKey: "totalHours" },
-  { id: "rate", header: "Rate (pay)", align: "end" },
-  { id: "total", header: "Total", align: "end" },
+  { id: "rate", header: "Rate", align: "end" },
+  { id: "total", header: "Total", align: "end", sortKey: "total" },
   { id: "status", header: "Status", sortKey: "status" },
   // Opt-in from ⋯ › Columns.
   { id: "approvedBy", header: "Approved by", optional: true },
@@ -115,12 +144,19 @@ export function statusFilterOf(state: ListUrlState): string[] | undefined {
 }
 
 /** What `crewTimeEntries.allEntries` is called with for a URL state (no clock read). */
-export function timesheetsQueryArgs(state: ListUrlState) {
+export function timesheetsQueryArgs(state: ListUrlState, now: number, weekStartsOn: 0 | 1 = 1) {
   const status = statusFilterOf(state);
   const person = state.filters.person;
+  const job = state.filters.job;
+  const range = dateRangeOf(state.filters.dates?.[0], now, weekStartsOn);
   return {
     search: state.q.trim() || undefined,
-    filters: { ...(status ? { status } : {}), ...(person?.length ? { crewMemberId: person } : {}) },
+    filters: {
+      ...(status ? { status } : {}),
+      ...(person?.length ? { crewMemberId: person } : {}),
+      ...(job?.length ? { jobId: job.slice(0, 50) } : {}),
+      ...(range ? { dateFrom: [String(range[0])], dateTo: [String(range[1])] } : {}),
+    },
     page: state.page,
     pageSize: LIST_PAGE_SIZE,
     sortBy: state.sortBy,

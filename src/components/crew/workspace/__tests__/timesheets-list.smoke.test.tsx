@@ -13,6 +13,7 @@ import userEvent from "@testing-library/user-event";
 import type { FunctionReference } from "convex/server";
 
 beforeAll(() => {
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.setPointerCapture ??= () => {};
   Element.prototype.releasePointerCapture ??= () => {};
@@ -130,7 +131,7 @@ describe("TimesheetsList (smoke)", () => {
 
   it("manager (server payVisible): Rate (pay) and Total columns and the money in the totals line", () => {
     render(<TimesheetsList />);
-    expect(screen.getByRole("columnheader", { name: "Rate (pay)" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Rate" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Total" })).toBeTruthy();
     expect(screen.getAllByText("$450/day").length).toBeGreaterThan(0);
     expect(screen.getByText("Totals · 361h · $16,962")).toBeTruthy();
@@ -139,7 +140,7 @@ describe("TimesheetsList (smoke)", () => {
   it("below manager (server sends no pay): no pay columns and no money anywhere", () => {
     server.payVisible = false;
     render(<TimesheetsList />);
-    expect(screen.queryByRole("columnheader", { name: "Rate (pay)" })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Rate" })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Total" })).toBeNull();
     expect(screen.getByText("Totals · 361h")).toBeTruthy();
     expect(screen.queryByText(/\$/)).toBeNull();
@@ -229,16 +230,16 @@ describe("TimesheetsList (smoke)", () => {
     expect(exportCsv).toHaveBeenCalledWith({ ids: ["e1"] });
   });
 
-  it("Log time: tick people, then one set of hours for all of them", async () => {
+  it("Log time is ONE sheet: tick people and give one set of hours for all of them", async () => {
     const user = userEvent.setup();
     render(<TimesheetsList />);
     await user.click(screen.getByRole("button", { name: "Log time" }));
     const sheet = await screen.findByRole("dialog");
-    const next = within(sheet).getByRole("button", { name: "Next" }) as HTMLButtonElement;
-    expect(next.disabled).toBe(true);
+    // Nobody ticked: the save says so instead of writing.
+    await user.click(within(sheet).getByRole("button", { name: "Log time" }));
+    expect(writes.createMany).not.toHaveBeenCalled();
+    expect(await within(sheet).findByText("Tick at least one person.")).toBeTruthy();
     await user.click(within(sheet).getByRole("checkbox", { name: "Ana Ruiz" }));
-    await user.click(within(sheet).getByRole("button", { name: "Next · 1 ticked" }));
-    expect(await within(sheet).findByLabelText("Start")).toBeTruthy();
     await user.type(within(sheet).getByLabelText("Start"), "08:00");
     await user.type(within(sheet).getByLabelText("End"), "16:00");
     await user.click(within(sheet).getByRole("button", { name: "Log time" }));
@@ -258,9 +259,21 @@ describe("TimesheetsList (smoke)", () => {
     await user.click(within(sheet).getByRole("checkbox", { name: "Ana Ruiz" }));
     await user.type(within(sheet).getByLabelText("Search people"), "Ben");
     await user.click(within(sheet).getByRole("button", { name: "Tick all" }));
-    expect(within(sheet).getByRole("button", { name: "Next · 2 ticked" })).toBeTruthy();
+    expect(within(sheet).getByRole("button", { name: "Log time · 2" })).toBeTruthy();
     await user.click(within(sheet).getByRole("button", { name: "Clear" }));
-    expect(within(sheet).getByRole("button", { name: "Next · 1 ticked" })).toBeTruthy();
+    expect(within(sheet).getByRole("button", { name: "Log time" })).toBeTruthy();
+  });
+
+  it("the Edit entry sheet carries a Delete entry in its footer (two steps, hidden for Exported)", async () => {
+    const user = userEvent.setup();
+    render(<TimesheetsList />);
+    await user.click(screen.getByRole("button", { name: "Ben Lee actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: /Edit entry/ }));
+    const sheet = await screen.findByRole("dialog");
+    await user.click(within(sheet).getByRole("button", { name: "Delete entry" }));
+    expect(writes.remove).not.toHaveBeenCalled();
+    await user.click(within(sheet).getByRole("button", { name: "Delete for good" }));
+    expect(writes.remove).toHaveBeenCalledWith("e2");
   });
 
   it("page ⋯ holds Crew list, Crew roles & rates…, Columns and Export all…; each opens", async () => {

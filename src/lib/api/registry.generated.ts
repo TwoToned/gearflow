@@ -10321,10 +10321,15 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "name": "orgId",
         "optional": false,
         "type": "string"
+      },
+      {
+        "name": "photos",
+        "optional": true,
+        "type": "array"
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "40f204c4b57c668d",
+    "argsSha": "fab40414bf380cfa",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -10958,6 +10963,78 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "clientContactWrites.applyChangesNative",
+    "module": "clientContactWrites",
+    "fn": "applyChangesNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "client",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "client",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "add",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "clientId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "primaryId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "remove",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "update",
+        "optional": false,
+        "type": "array"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "6ffe0cd5d6771e68",
+    "returnsSha": "1a5419570c9593c7",
+    "stability": "tracks-app",
+    "summary": "Add, edit and remove a client's contacts (and name the primary) in one write; Undo is undoChangesNative.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "clientContactWrites.removeNative",
     "module": "clientContactWrites",
     "fn": "removeNative",
@@ -11094,6 +11171,58 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "stability": "tracks-app",
     "summary": null,
     "danger": "low",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "clientContactWrites.undoChangesNative",
+    "module": "clientContactWrites",
+    "fn": "undoChangesNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "client",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "client",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "clientId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "e9aa5f43eef4ab6d",
+    "returnsSha": "efde83ecf2efd768",
+    "stability": "tracks-app",
+    "summary": "Exactly undo a contacts save by its audit id (refuses if any contact it touched changed since).",
+    "danger": "high",
     "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
@@ -27014,6 +27143,187 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "kitWrites.createWithContentsNative",
+    "module": "kitWrites",
+    "fn": "createWithContentsNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "update"
+      },
+      {
+        "resource": "kit",
+        "action": "create"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "assetTag",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "barcode",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "bulk",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "caseDimensions",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "caseType",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "categoryId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "checkMode",
+        "optional": true,
+        "type": "union"
+      },
+      {
+        "name": "condition",
+        "optional": true,
+        "type": "union"
+      },
+      {
+        "name": "createdAt",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "customFieldValues",
+        "optional": true,
+        "type": "any"
+      },
+      {
+        "name": "description",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "image",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "images",
+        "optional": true,
+        "type": "array"
+      },
+      {
+        "name": "isActive",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "name": "locationId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "notes",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "organizationId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "purchaseDate",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "purchasePrice",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "qrCode",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "serialized",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "status",
+        "optional": true,
+        "type": "union"
+      },
+      {
+        "name": "tags",
+        "optional": true,
+        "type": "array"
+      },
+      {
+        "name": "updatedAt",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "weight",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "xeroAccountCode",
+        "optional": true,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "bc7f2d244865ee50",
+    "returnsSha": "8b114161049d5d20",
+    "stability": "tracks-app",
+    "summary": "Create a kit together with its contents (serialized assets and bulk stock) in one all-or-nothing write; its Undo is undoCreateNative.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "kitWrites.deleteNative",
     "module": "kitWrites",
     "fn": "deleteNative",
@@ -27339,7 +27649,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "argsSha": "ab8c571d6cd63c08",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
-    "summary": "Exactly undo the creation of a kit by its audit id (refuses once it has members, jobs, photos, checks or edits).",
+    "summary": "Exactly undo the creation of a kit by its audit id (refuses once it has jobs, photos, checks or edits, or if its own contents were changed or other members added).",
     "danger": "high",
     "mcpTier": null,
     "agentAccess": null,
@@ -30779,6 +31089,63 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "maintenanceLifecycleWrites.stepNative",
+    "module": "maintenanceLifecycleWrites",
+    "fn": "stepNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "maintenance",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "maintenance",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "step",
+        "optional": false,
+        "type": "union"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "0046240eb00108fa",
+    "returnsSha": "de41a6d1a4a33e2c",
+    "stability": "tracks-app",
+    "summary": "Start work (Scheduled to In progress), Send to QA, or Cancel an open maintenance job; cancelling returns held assets to service. Exact Undo: undoNative.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "maintenanceLifecycleWrites.undoNative",
     "module": "maintenanceLifecycleWrites",
     "fn": "undoNative",
@@ -30824,7 +31191,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "argsSha": "c1c43ac6b872f27b",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
-    "summary": "Exactly undo a recent Complete or Reopen by its audit id (refuses if the job or an asset it moved changed since).",
+    "summary": "Exactly undo a recent Complete, Reopen, Start, Send to QA or Cancel by its audit id (refuses if the job or an asset it moved changed since).",
     "danger": "high",
     "mcpTier": null,
     "agentAccess": null,
@@ -73040,10 +73407,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1408,
-  agentReachable: 761,
+  total: 1412,
+  agentReachable: 765,
   queries: 495,
-  mutations: 913,
+  mutations: 917,
   agentReachableQueries: 357,
-  agentReachableMutations: 404,
+  agentReachableMutations: 408,
 } as const;

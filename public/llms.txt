@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (761 agent-reachable)
+## Operations (765 agent-reachable)
 
 ### (uncategorised)
 - `categorySlotsWrites.moveSubHireGroupToCategory` (mutation, scope: project:manage_line_items,subHire:update)
@@ -22,6 +22,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `clientMergeWrites.mergeClientsNative` (mutation, scope: client:update,invoice:update)
 - `clientMergeWrites.undoClientMergeNative` (mutation, scope: client:update,invoice:update)
 - `collaboration.createThread` (mutation, scope: project:manage_line_items,project:read)
+- `kitWrites.createWithContentsNative` (mutation, scope: kit:update,kit:create)
 - `lineItemWrites.addLineItemSmartNative` (mutation, scope: project:manage_line_items,asset:update)
 - `lineItemWrites.addNative` (mutation, scope: project:manage_line_items,asset:update)
 - `lineItemWrites.unsellLineItemNative` (mutation, scope: project:manage_line_items,asset:update)
@@ -129,9 +130,11 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 ### client
 - `clientContacts.forClient` (query, scope: client:read)
 - `clientContactWrites.addNative` (mutation, scope: client:update)
+- `clientContactWrites.applyChangesNative` (mutation, scope: client:update)
 - `clientContactWrites.removeNative` (mutation, scope: client:update)
 - `clientContactWrites.reorderNative` (mutation, scope: client:update)
 - `clientContactWrites.setPrimaryNative` (mutation, scope: client:update)
+- `clientContactWrites.undoChangesNative` (mutation, scope: client:update)
 - `clientContactWrites.updateNative` (mutation, scope: client:update)
 - `clientMedia.list` (query, scope: client:read)
 - `clientMergeWrites.mergedInto` (query, scope: client:read)
@@ -339,6 +342,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `maintenanceEditWrites.undoEditNative` (mutation, scope: maintenance:update)
 - `maintenanceLifecycleWrites.completeNative` (mutation, scope: maintenance:update)
 - `maintenanceLifecycleWrites.reopenNative` (mutation, scope: maintenance:update)
+- `maintenanceLifecycleWrites.stepNative` (mutation, scope: maintenance:update)
 - `maintenanceLifecycleWrites.undoNative` (mutation, scope: maintenance:update)
 - `maintenanceList.listPage` (query, scope: maintenance:read)
 - `maintenanceList.segmentCounts` (query, scope: maintenance:read)

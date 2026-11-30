@@ -71,14 +71,15 @@ describe("FinancialSummary smoke", () => {
     const p = mapProject({ ...RECONSTRUCTED_DOC, serviceCostTotal: 650, labourCostTotal: 300, margin: 4050 } as unknown as Parameters<typeof mapProject>[0]);
     const { container } = renderMapped(p);
     expect(container.textContent).toMatch(/Margin · ex GST\$4,050\.00/);
-    expect(screen.getByText("Labour")).toBeTruthy();
-    expect(screen.getByText("Services")).toBeTruthy();
+    // Services and labour are ONE cost line (650 + 300).
+    expect(screen.getByText("Services & labour")).toBeTruthy();
+    expect(screen.getAllByText("$950.00").length).toBeGreaterThan(0);
   });
 
   it("with job cost visible the margin and costs render", () => {
     render(<FinancialSummary {...BASE_PROPS} labourCostTotal={300} />);
     expect(screen.getByText(/Margin · ex GST/)).toBeTruthy();
-    expect(screen.getByText("Labour")).toBeTruthy();
+    expect(screen.getByText("Services & labour")).toBeTruthy();
   });
 
   it("renders a 'Sale items' revenue row and a 'Sale cost of goods' cost row", () => {
@@ -120,5 +121,24 @@ describe("FinancialSummary smoke", () => {
     expect(screen.queryByText("FOH package")).toBeNull();
     await user.click(screen.getByRole("button", { name: /Show group pricing/ }));
     expect(screen.getByText("FOH package")).toBeTruthy();
+  });
+
+  it("lists an unpriced group and says what counts as $0", async () => {
+    const user = (await import("@testing-library/user-event")).default.setup();
+    render(<FinancialSummary {...BASE_PROPS} pricedGroupCount={1} totalGroupCount={2} groupBreakdown={[{ title: "FOH package", quantity: 1, price: 500 }, { title: "Truss", quantity: 1, price: null }]} />);
+    expect(screen.getByText(/1 of 2 groups priced · 1 unpriced group counts as \$0/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Show group pricing/ }));
+    expect(screen.getByText("Unpriced")).toBeTruthy();
+  });
+
+  it("the header carries the lock pill, the GST rate, and the draft sub-hire note only with job cost", () => {
+    const { rerender } = render(<FinancialSummary {...BASE_PROPS} pricingLocked draftSubHireCount={1} />);
+    expect(screen.getByText("Pricing locked")).toBeTruthy();
+    expect(screen.getByText(/GST 10%/)).toBeTruthy();
+    expect(screen.getByText(/Draft sub-hire orders book revenue but no cost until confirmed/)).toBeTruthy();
+    // No lock, no job cost: no pill, and the cost-side note stays away.
+    rerender(<FinancialSummary {...BASE_PROPS} serviceCostTotal={undefined} labourCostTotal={undefined} margin={null} draftSubHireCount={1} />);
+    expect(screen.queryByText("Pricing locked")).toBeNull();
+    expect(screen.queryByText(/Draft sub-hire orders/)).toBeNull();
   });
 });

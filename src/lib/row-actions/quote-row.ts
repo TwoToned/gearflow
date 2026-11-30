@@ -1,4 +1,4 @@
-import { CheckCircle2, Copy, Eye, Pencil, Send, Trash2, Undo2, XCircle } from "lucide-react";
+import { ArrowRightLeft, CheckCircle2, Copy, Eye, Pencil, Send, Trash2, Undo2, XCircle } from "lucide-react";
 
 import type { ActionItem } from "@/lib/primitives/types";
 
@@ -37,7 +37,7 @@ export function quoteRowFlags(quote: QuoteFlagsInput) {
 }
 
 /**
- * The `invoice:publish` cluster: View, Send (the open draft), Rename, Mark
+ * The `invoice:publish` cluster: View, Compare with the job now, Send (the open draft), Rename, Mark
  * accepted, Chase, Declined, Recall. "Delete draft" is gone (#1231): deleting a
  * version is a Versions-tab verb. Expiry is advisory (2026-09): an EXPIRED
  * revision can still be marked accepted exactly like a live SENT one.
@@ -46,6 +46,8 @@ export function standardQuoteRowActions(
   flags: ReturnType<typeof quoteRowFlags>,
   handlers: {
     onView: () => void;
+    /** Opens the revision's read-only viewer on its "vs the job now" side. */
+    onCompare: () => void;
     /** Present only for the draft the strip's `Send quote vN` would send. */
     onSend?: () => void;
     onAccept: () => void;
@@ -58,6 +60,7 @@ export function standardQuoteRowActions(
   const { isHeldByClient } = flags;
   const actions: ActionItem[] = [];
   actions.push({ key: "view", label: "View this revision", group: "edit", icon: Eye, onSelect: handlers.onView });
+  actions.push({ key: "compare", label: "Compare with the job now", group: "edit", icon: ArrowRightLeft, onSelect: handlers.onCompare });
   if (handlers.onSend) actions.push({ key: "send", label: "Send…", group: "organise", icon: Send, onSelect: handlers.onSend });
   actions.push({ key: "rename", label: "Rename version", group: "edit", icon: Pencil, onSelect: handlers.onEditLabel });
   if (isHeldByClient) actions.push({ key: "accept", label: "Mark accepted", group: "organise", icon: CheckCircle2, onSelect: handlers.onAccept });

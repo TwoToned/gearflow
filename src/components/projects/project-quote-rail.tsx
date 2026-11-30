@@ -252,6 +252,12 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
   const [sendOpen, setSendOpen] = useState(false);
   const [acceptTarget, setAcceptTarget] = useState<QuoteRevisionDoc | null>(null);
   const [viewerTarget, setViewerTarget] = useState<QuoteRevisionDoc | null>(null);
+  // `Compare with the job now` opens the viewer already on its "vs the job now" side.
+  const [viewerMode, setViewerMode] = useState<"current" | undefined>(undefined);
+  const openViewer = (quote: QuoteRevisionDoc, mode?: "current") => {
+    setViewerMode(mode);
+    setViewerTarget(quote);
+  };
   const [deleteRecalledTarget, setDeleteRecalledTarget] = useState<QuoteRevisionDoc | null>(null);
   const [labelTarget, setLabelTarget] = useState<QuoteRevisionDoc | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -315,7 +321,7 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
           revision={revision}
           liveQuote={liveQuote}
           quotes={quotes}
-          onSeeWhatChanged={setViewerTarget}
+          onSeeWhatChanged={(quote) => openViewer(quote)}
         />
       )}
 
@@ -337,7 +343,8 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
         onAccept={setAcceptTarget}
         onDecline={(quote) => setReasonTarget({ id: quote.id, version: quote.version, verb: "decline" })}
         onRecall={(quote) => setReasonTarget({ id: quote.id, version: quote.version, verb: "recall" })}
-        onView={setViewerTarget}
+        onView={(quote) => openViewer(quote)}
+        onCompare={(quote) => openViewer(quote, "current")}
         onDeleteRecalled={setDeleteRecalledTarget}
         onEditLabel={setLabelTarget}
         onChase={(quote) => {
@@ -384,6 +391,7 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
         acceptTarget={acceptTarget}
         onCloseAccept={() => setAcceptTarget(null)}
         viewerTarget={viewerTarget}
+        viewerMode={viewerMode}
         onCloseViewer={() => setViewerTarget(null)}
       />
     </div>
@@ -561,6 +569,7 @@ function QuoteRevisionList({
   onDecline,
   onRecall,
   onView,
+  onCompare,
   onDeleteRecalled,
   onEditLabel,
   onChase,
@@ -588,6 +597,7 @@ function QuoteRevisionList({
   onDecline: (quote: QuoteRevisionDoc) => void;
   onRecall: (quote: QuoteRevisionDoc) => void;
   onView: (quote: QuoteRevisionDoc) => void;
+  onCompare: (quote: QuoteRevisionDoc) => void;
   onDeleteRecalled: (quote: QuoteRevisionDoc) => void;
   onEditLabel: (quote: QuoteRevisionDoc) => void;
   onChase: (quote: QuoteRevisionDoc) => void;
@@ -597,7 +607,7 @@ function QuoteRevisionList({
   }
   return (
     <>
-      <ul className="space-y-1.5">
+      <ul>
         {visibleQuotes.map((quote) => (
           <QuoteRevisionRow
             key={quote.id}
@@ -612,6 +622,7 @@ function QuoteRevisionList({
             onDecline={() => onDecline(quote)}
             onRecall={() => onRecall(quote)}
             onView={() => onView(quote)}
+            onCompare={() => onCompare(quote)}
             onDeleteRecalled={() => onDeleteRecalled(quote)}
             onEditLabel={() => onEditLabel(quote)}
             onChase={() => onChase(quote)}
@@ -662,6 +673,7 @@ function QuoteRailTargetDialogs({
   acceptTarget,
   onCloseAccept,
   viewerTarget,
+  viewerMode,
   onCloseViewer,
 }: {
   projectId: string;
@@ -670,6 +682,7 @@ function QuoteRailTargetDialogs({
   acceptTarget: QuoteRevisionDoc | null;
   onCloseAccept: () => void;
   viewerTarget: QuoteRevisionDoc | null;
+  viewerMode?: "current";
   onCloseViewer: () => void;
 }) {
   const previousQuote = viewerTarget
@@ -697,6 +710,7 @@ function QuoteRailTargetDialogs({
           quote={viewerTarget}
           previousQuote={previousQuote}
           canReprice={false}
+          initialMode={viewerMode}
           nextVersion={viewerTarget.version + 1}
         />
       )}
@@ -719,6 +733,7 @@ function QuoteRowActions({
   quote,
   flags,
   onView,
+  onCompare,
   onSend,
   onAccept,
   onDecline,
@@ -730,6 +745,7 @@ function QuoteRowActions({
   quote: QuoteRevisionDoc;
   flags: ReturnType<typeof quoteRowFlags>;
   onView: () => void;
+  onCompare: () => void;
   onSend?: () => void;
   onAccept: () => void;
   onDecline: () => void;
@@ -742,7 +758,7 @@ function QuoteRowActions({
   const isOwner = useIsOwner();
 
   const actions: ActionItem[] = [
-    ...(canPublish ? standardQuoteRowActions(flags, { onView, onSend, onAccept, onDecline, onRecall, onEditLabel, onChase }) : []),
+    ...(canPublish ? standardQuoteRowActions(flags, { onView, onCompare, onSend, onAccept, onDecline, onRecall, onEditLabel, onChase }) : []),
     ...(isOwner ? ownerOnlyQuoteRowActions(flags, { onDeleteRecalled }) : []),
   ];
 
@@ -764,6 +780,7 @@ function QuoteRevisionRow({
   onDecline,
   onRecall,
   onView,
+  onCompare,
   onDeleteRecalled,
   onEditLabel,
   onChase,
@@ -782,6 +799,7 @@ function QuoteRevisionRow({
   onDecline: () => void;
   onRecall: () => void;
   onView: () => void;
+  onCompare: () => void;
   onDeleteRecalled: () => void;
   onEditLabel: () => void;
   onChase: () => void;
@@ -790,7 +808,7 @@ function QuoteRevisionRow({
   const flags = quoteRowFlags(quote);
 
   return (
-    <li className="flex flex-col gap-1.5 rounded-[var(--r)] border border-line px-3 py-2 text-table-cell">
+    <li className="flex flex-col gap-1.5 border-t border-line py-2.5 text-table-cell first:border-t-0">
       <div className="flex items-center justify-between gap-2">
         <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={onView}>
           <RevisionMeta quote={quote} isLive={isLive} now={now} allProjectVersions={allProjectVersions} recipientName={recipientName} />
@@ -801,6 +819,7 @@ function QuoteRevisionRow({
             quote={quote}
             flags={flags}
             onView={onView}
+            onCompare={onCompare}
             onSend={onSend}
             onAccept={onAccept}
             onDecline={onDecline}
@@ -822,7 +841,7 @@ function QuoteRevisionRow({
  *  promote moves the project's live version elsewhere. */
 function InvoiceLineageNote({ invoicesForVersion, version }: { invoicesForVersion: InvoiceLineageDoc[]; version: number }) {
   if (invoicesForVersion.length === 0) {
-    return <p className="pl-1 t-micro text-fg-4">No invoices issued from v{version}.</p>;
+    return <p className="pl-1 t-micro text-fg-4">No invoices from this revision yet.</p>;
   }
   return (
     <p className="pl-1 t-micro text-fg-4">

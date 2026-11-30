@@ -12,6 +12,7 @@ import { dayChargeTotal, dayLabel, filledOf, crewShort, type DayGroup } from "@/
 import { formatCurrency } from "@/lib/formatters";
 import type { FactColumn, LineRowData, RowSelection } from "@/lib/primitives/types";
 import { cn } from "@/lib/utils";
+import { TypeGlyph } from "./service-cells";
 import { TransportStopRow } from "./transport-stop-row";
 
 function dayNote(key: string, loadIn: string, loadOut: string): string {
@@ -57,6 +58,11 @@ export function Timeline({
   loadInDay: string;
   loadOutDay: string;
 }) {
+  const typeById = new Map(groups.flatMap((g) => g.services).map((s) => [s.id, s.type]));
+  const glyph = (row: LineRowData) => {
+    const type = typeById.get(row.id);
+    return type ? <TypeGlyph type={type} /> : null;
+  };
   return (
     <div>
       {groups.map((g, i) => (
@@ -68,9 +74,10 @@ export function Timeline({
               columns={columns}
               selection={selection}
               itemHeader="Service"
+              leading={glyph}
               className={cn(
                 "table-fixed",
-                "[&_td:nth-child(3)]:w-28 [&_td:nth-child(4)]:w-64 [&_td:nth-child(5)]:w-24 [&_td:nth-last-child(2)]:w-40 [&_td:nth-last-child(1)]:w-12",
+                "[&_td:nth-child(3)]:w-28 [&_td:nth-child(4)]:w-64 [&_td:nth-child(5)]:w-36 [&_td:nth-last-child(2)]:w-40 [&_td:nth-last-child(1)]:w-12",
                 i > 0 && "[&_thead]:hidden",
               )}
             />

@@ -83,9 +83,9 @@ describe("logisticsPageMenu", () => {
     expect(logisticsPageMenu(base).items.find((i) => i.key === "cost")?.label).toBe("Show cost & margin");
     expect(keys(logisticsPageMenu({ ...base, canSeeCost: false }))).not.toContain("cost");
   });
-  test("a read-only viewer keeps the call sheet and the print", () => {
+  test("a read-only viewer keeps the timeline PDF, call sheet and the print", () => {
     const k = keys(logisticsPageMenu({ ...base, canEditProject: false, canEditCrew: false, canSeeCost: false }));
-    expect(k).toEqual(["call-sheet", "print"]);
+    expect(k).toEqual(["timeline-pdf", "call-sheet", "print"]);
   });
   test("offer all confirms and names the advisory clash", () => {
     const item = logisticsPageMenu(base).items.find((i) => i.key === "offer-all");

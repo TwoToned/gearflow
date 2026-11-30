@@ -120,6 +120,7 @@ export interface PageMenuCtx {
   canSeeCost: boolean;
   w: ActionsCtx["w"];
   ui: LogisticsState;
+  expand?: { expandAll: () => void; collapseAll: () => void };
 }
 
 /** The tab's page menu, wired to its handlers. */
@@ -142,6 +143,9 @@ export function buildPageMenu(c: PageMenuCtx) {
     onToggleCost: () => ui.setShowCost((v) => !v),
     onCallSheet: () => ui.setCallSheetOpen(true),
     onPrint: () => window.print(),
+    onTimelinePdf: () => void window.open(`/api/documents/timeline/${projectId}`, "_blank"),
+    onExpandAll: c.expand?.expandAll,
+    onCollapseAll: c.expand?.collapseAll,
     onMessage: () => ui.setMessageOpen(true),
     onRequestAvailability: () => ui.setAvailOpen(true),
     onOfferAll: () => void w.run(() => sendCrewOfferAll(projectId), (r) => r.sent + " offers sent"),

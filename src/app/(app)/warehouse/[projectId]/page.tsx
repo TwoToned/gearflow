@@ -27,7 +27,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { RequirePermission } from "@/components/auth/require-permission";
 import { FadeIn } from "@/components/ui/motion";
-import { StageCard, stageFromParams, type JobStageKey } from "@/components/warehouse/job/stage-card";
+import { StageCard, CHECK_ONLY_MODE, stageFromParams, type JobStageKey } from "@/components/warehouse/job/stage-card";
+import { JobCard } from "@/components/warehouse/job/job-card";
 import { PickStage } from "@/components/warehouse/job/pick-stage";
 import { MovingStage } from "@/components/warehouse/job/moving-stage";
 import { JobToolbar } from "@/components/warehouse/job/job-toolbar";
@@ -220,6 +221,9 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
     onViewProject: () => router.push(`/projects/${projectId}`),
     onOpenEquipment: () => router.push(`/projects/${projectId}?tab=equipment`),
     needs: { on: onlyNeeds, toggle: () => setOnlyNeeds((v) => !v) },
+    checkOnly: stage === "pick" || stage === "prepped" || stage === "out" || stage === "returned"
+      ? { on: dockMode === CHECK_ONLY_MODE, toggle: () => setDockMode((m) => (m === CHECK_ONLY_MODE ? "prep" : CHECK_ONLY_MODE)) }
+      : undefined,
     number: project?.projectNumber ? `#${String(project.projectNumber).replace(/^#/, "")}` : undefined,
     feedback: scanFeedback,
   });
@@ -280,6 +284,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
     <div className="space-y-6">
       <DetailHeader {...headerProps} />
 
+      <JobCard>
       <StageCard
         stage={stage}
         counts={stageCounts}
@@ -342,7 +347,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
           pending={move.moveIsPending}
         />
         <TabsContent value="close-out">
-          <CloseOutTab projectId={projectId} onChanged={() => {}} />
+          <CloseOutTab projectId={projectId} counts={stageCounts} onChanged={() => {}} />
         </TabsContent>
       </Tabs>
       {stage !== "closeout" && (
@@ -352,6 +357,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
           onCaseLabels={cases.realContainers.length > 0 ? () => window.open(`/api/documents/${projectId}?type=container-label`, "_blank") : undefined}
         />
       )}
+      </JobCard>
 
       {gates.kitConfirm && (
         <KitConfirmDialog

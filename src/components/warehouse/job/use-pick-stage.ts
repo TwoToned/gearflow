@@ -43,6 +43,11 @@ export function usePickStage(deps: {
     containerLabelById: cases.containerLabelById,
     categoryOf: (li) => (li.model as { category?: { name?: string } | null } | null)?.category?.name ?? "Equipment",
     shortById: new Map(Object.entries(overbookedMap).map(([id, o]) => [id, o.overBy])),
+    // Kit members show their verify circles here too (J8); the Prep kit confirm already reads this same set.
+    kitVerify: {
+      verified: gates.verifiedKitItems,
+      toggle: (id) => gates.setVerifiedKitItems((p) => { const n = new Set(p); if (!n.delete(id)) n.add(id); return n; }),
+    },
     // A unit chip scans that tag through the one pipeline below (read lazily: `scan` is declared after).
     onScanUnit: (tag) => void scan.scan(tag),
     menus: rowMenus({

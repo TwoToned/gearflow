@@ -55,6 +55,25 @@ describe("warehouse job rows", () => {
     expect(buildJobRow(bulk, ctx()).facts.qty).toEqual({ kind: "qty", value: 6 });
     expect(buildJobRow(bulk, ctx({ stage: "prepped" })).facts.qty).toEqual({ kind: "qty", value: 4 });
   });
+  it("To pick lists kit members with Verify circles (kitVerify) while accessories stay non-selectable (J8)", () => {
+    const toggled: string[] = [];
+    const kitVerify = { verified: new Set(["m1"]), toggle: (id: string) => void toggled.push(id) };
+    const member = (id: string) => li({ id, isKitChild: true, model: { name: `Mic ${id}` } });
+    const acc = li({ id: "acc", childKind: "ACCESSORY", isKitChild: true, quantity: 2, model: { name: "Clip" } });
+    const kit = li({ id: "k", kitId: "kit", childLineItems: [member("m1"), member("m2"), acc] });
+    const row = buildJobRow(kit, ctx({ kitVerify }));
+    const [m1, m2] = row.children!.filter((c) => c.id.startsWith("m"));
+    expect(m1.primary).toMatchObject({ label: "Verified" });
+    expect(m2.primary).toMatchObject({ label: "Verify" });
+    m2.primary!.onSelect();
+    expect(toggled).toEqual(["m2"]);
+    // The accessory is untouched by kitVerify: no Verify button, not selectable (it rides its parent on To pick).
+    const accRow = row.children!.find((c) => c.id === "acc")!;
+    expect(accRow.selectable).toBe(false);
+    expect(accRow.primary?.label ?? "").not.toMatch(/Verif/);
+    // Without kitVerify, To pick shows no member rows (the pre-J8 shape).
+    expect(buildJobRow(kit, ctx()).children?.some((c) => c.id.startsWith("m"))).toBe(false);
+  });
   it("an unpacked accessory of a packed parent offers Pack n with parent", () => {
     const acc = li({ id: "acc", childKind: "ACCESSORY", isKitChild: true, quantity: 4, model: { name: "AA battery" }, accessoryInclusion: "DEFAULT" });
     const row = buildJobRow(li({ prepStatus: "PACKED", childLineItems: [acc] }), ctx({ stage: "prepped" }));

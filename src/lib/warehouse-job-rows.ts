@@ -44,6 +44,12 @@ export interface JobRowsCtx {
   containerKind?: ReadonlyMap<string, string>;
   /** Prepped / Out: each accessory row offers `Verify` (present) and the verified ids feed the deploy / return gates. */
   verify?: { verified: ReadonlySet<string>; toggle: (accessoryId: string) => void };
+  /**
+   * To pick only (J8): kit MEMBER rows with a `Verify` circle, nothing else. The accessories keep `Pack n with parent`
+   * and stay non-selectable (they ride their parent there), so this is NOT `verify`. It writes the SAME verified set the
+   * Prep kit confirm (`Verify first · Prep anyway`) reads, so ticking here changes only what that confirm counts as unverified.
+   */
+  kitVerify?: { verified: ReadonlySet<string>; toggle: (memberId: string) => void };
   /** Click on a unit chip: scans that tag through the stage's ONE scan pipeline. */
   onScanUnit?: (tag: string) => void;
   /** The ⋯ builders' closures (the hooks own the writes); absent = no menu. */
@@ -158,7 +164,7 @@ function skippedRows(li: LineItem, ctx: JobRowsCtx): LineRowData[] {
   } satisfies LineRowData));
 }
 
-/** Kit members under a kit parent (Prepped / Out only): each can be ticked `Verify` before the kit goes. */
+/** Kit members under a kit parent (every stage that gates the kit; J8): each can be ticked `Verify` before the kit goes. */
 function kitMemberRows(li: LineItem, verify: NonNullable<JobRowsCtx["verify"]>): LineRowData[] {
   if (!li.kitId) return [];
   return (li.childLineItems ?? []).filter((c) => c.childKind !== "ACCESSORY" && c.status !== "CANCELLED").map((c) => ({
@@ -174,7 +180,8 @@ function kitMemberRows(li: LineItem, verify: NonNullable<JobRowsCtx["verify"]>):
 export function buildJobRow(li: LineItem, ctx: JobRowsCtx, packWithParent: (accessoryId: string) => void = () => {}): LineRowData {
   const caseId = resolveItemContainerId(li);
   const place = caseId ? ctx.containerLabelById.get(caseId) ?? li.prepContainer : li.prepContainer;
-  const members = ctx.verify ? kitMemberRows(li, ctx.verify) : [];
+  const memberVerify = ctx.verify ?? ctx.kitVerify;
+  const members = memberVerify ? kitMemberRows(li, memberVerify) : [];
   const children = members.concat(accessoryRows(li, packWithParent, (a) => { const id = resolveItemContainerId(a); return id ? ctx.containerLabelById.get(id) ?? null : null; }, ctx.verify, ctx), skippedRows(li, ctx));
   return {
     id: li.id, kind: kindOf(li), title: modelDisplayName(li), tags: tagsOf(li),

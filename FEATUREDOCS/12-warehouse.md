@@ -72,6 +72,25 @@ same name. `?stage=` selects a stage; the old `?tab=` links (emails, bookmarks) 
   Header: back chevron, `#number`, `View project ↗` button, `Job overview ↗` / `Equipment tab ↗` /
   `Only what needs me` in ⋯, `Packing list` in Documents ▾. The truck line, packer name, case kind, shelf
   ordering, skipped count and failed checks come from `warehouseDetail.rowFacts` (see "Derived row facts").
+- **The card, the dock, the phone head, Close-out, kit members on To pick (UX fidelity, slice W3).**
+  *One card (J16):* the stage row, the dock + result strip, both toolbars, the table and the footer sit in
+  `JobCard` (`job/job-card.tsx`): bordered and lit on desktop, borderless on a phone. It is NOT
+  `overflow-hidden` (sticky bar, portaled menus). *Dock (J15):* the dock draws no mode words. `Check only`
+  (resolve a tag, write nothing; `CHECK_ONLY_MODE`, the page's `dockMode`) is switched from the page ⋯
+  (`Check only (scans change nothing)` / `Scan to prep again`, `warehouseHeaderProps({ checkOnly })`) and is
+  worn inside the input as a removable chip (`ScanDock` `modeChip`) while on; the chip's ✕ turns it off. One
+  state, so the menu and the chip never disagree. *Phone head (J27):* `DetailHeader` `variant="warehouse"` on a
+  phone is `WarehousePhoneHead`: one 56px row `‹ title / 2341 · status · truck line`, ONE ⋯ holding the page
+  menu plus Documents (View project is `Job overview ↗`). The truck phrase is printed as given by `truckLine`
+  (it used to print `Truck Truck …`). *Close-out (J32):* `CloseOutTab` is the prototype's stage body: the five
+  stage-count tiles (the strip's own counts, `closeOutTiles`), one notice from the server's `pendingCount`
+  (`closeOutNotice`), the damaged / missing lines reported on return (`closeOutReported`, from the summary's
+  exceptions, with a link to the job's Finance tab to charge for them) and `Close out job` (a confirmed move,
+  no Undo; blocked with a sentence until everything is back). The model is `src/lib/warehouse-close-out.ts`.
+  *Kit members on To pick (J8):* `JobRowsCtx.kitVerify` (NOT `verify`) gives To pick the kit's member rows
+  with `Verify` circles. It writes the same `verifiedKitItems` set the Prep kit confirm (`Verify first · Prep
+  anyway`, `prepKits` / `actKit`) already reads, so the deploy gate checks exactly what it did; accessories
+  deliberately keep `verify` off there (still `Pack n with parent`, not selectable).
 - **Prepped case heads and drag (J18/J19).** A case head reads `LX-04 · 12 packed` (`containerPacked` from
   the container read's `unitCount`) with `Packing` / `Sealed` and `Active` dot-words; Loose reads `n lines`
   and "drop here to take out of a case". The case ⋯ is `buildWarehouseCaseActions`

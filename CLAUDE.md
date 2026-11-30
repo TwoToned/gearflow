@@ -1253,6 +1253,9 @@ once per click and adds no guard of its own; never derive a second reverse mutat
   and not shared across packers (that is a schema follow-up).
 - **`prepItems` reports what THIS call packed** (`packedAccessoryUnits` per parent unit,
   `packedAccessoryLineIds`), never a re-read of line state; the deploy gate compares marked vs that set.
+- **The dock draws no mode words**; `Check only` is the page ⋯ toggle + an in-input chip (`CHECK_ONLY_MODE`). The page is
+  ONE `JobCard`. Kit member verify circles on To pick use `ctx.kitVerify`, never `ctx.verify` (that would make
+  accessories selectable there); both write the one `verifiedKitItems` set.
 - **`page.tsx` must stay ≤ 800 lines** (`page-size.test.ts`, a real assertion, no ratchet): put logic in
   `components/warehouse/job/use-*` hooks and dialogs.
 - Phone: `StageActionBar` + `JobRowSheet`; the pinned dock is `PinnedAboveBottomNav` (shared with `BulkBar`).

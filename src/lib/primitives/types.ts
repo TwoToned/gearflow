@@ -121,7 +121,7 @@ export type RowKind =
 export type Fact =
   | { kind: "qty"; value: number; of?: number; unit?: string }
   | { kind: "money"; amount: number | null }
-  | { kind: "availability"; state: "ok" | "short" | "unknown"; free?: number; short?: number }
+  | { kind: "availability"; state: "ok" | "short" | "unknown"; free?: number; /** usable total, so `2 of 10 free` */ of?: number; short?: number }
   | { kind: "time"; at: string }
   | { kind: "dateRange"; start: string; end: string }
   | { kind: "place"; label: string }
@@ -132,7 +132,7 @@ export type Fact =
 export interface RowFlag {
   label: string;
   /** `info` is a neutral fact word (a category head's `Combined price`), never a problem. */
-  tone: "error" | "warning" | "info";
+  tone: "error" | "warning" | "info" | "primary" | "success" | "neutral";
 }
 
 export interface LineRowData {
@@ -159,6 +159,17 @@ export interface LineRowData {
    * opens the row (`onOpen` / the RowEditorSheet) to edit.
    */
   cells?: Record<string, ReactNode>;
+  /** Desktop: small controls after the title, flags and tags (the serial indicator, the discussion badge). Phone carries them in the row sheet. */
+  titleExtras?: ReactNode;
+  /** Before the title on a CHILD row (an accessory's included circle). */
+  lead?: ReactNode;
+  /** A child row that is off the job (a removed accessory): the title is struck through. */
+  struck?: boolean;
+  /**
+   * Phone only, a total-first card: `right` replaces the first-qty/money rule (the bold figure on the right),
+   * `under` is the small text beneath it (`×2`), and every fact id in `hide` stays out of the folded sub-line.
+   */
+  phone?: { right?: Fact; under?: string; hide?: string[] };
   /** One level: kit members, accessories, group members, bulk units, crew. 44 px, no actions. */
   children?: LineRowData[];
   /**
@@ -182,6 +193,10 @@ export interface LineRowSectionData {
   title: string;
   /** Mono count after the title (`3`); omit for none. */
   count?: number;
+  /** A muted line under the title (a group's `3 members · $1,200 bundle`). */
+  subtitle?: string;
+  /** Desktop + phone: small controls after the flags (a group's discussion badge). */
+  extras?: ReactNode;
   /** Derived subtotal; `null` is BLANK (never $0), `undefined` omits it. Never stored. */
   amount?: number | null;
   /** Dot-words after the count (`Sealed`, `Packing`, `Active`), same look as row flags. */

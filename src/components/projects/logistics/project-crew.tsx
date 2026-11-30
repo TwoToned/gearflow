@@ -36,7 +36,7 @@ function whenOf(a: CrewAssignmentRow): string {
   return [days, times].filter(Boolean).join(" · ") || "—";
 }
 
-export function projectCrewColumns(showRate: boolean): FactColumn[] {
+function projectCrewColumns(showRate: boolean): FactColumn[] {
   return [
     { id: "role", header: "Role" },
     { id: "service", header: "Service" },
@@ -85,7 +85,7 @@ function crewRowFacts(a: CrewAssignmentRow, o: { conflict?: Conflict; rate: stri
   };
 }
 
-export function projectCrewRow(
+function projectCrewRow(
   a: CrewAssignmentRow,
   o: {
     conflict?: Conflict;

@@ -76,7 +76,7 @@ function chargeFact(s: LogisticsService): Fact {
 }
 
 /** The type as a muted tag, unless the title already says it (`Delivery · Delivery` is noise). */
-export function typeTag(s: LogisticsService): string[] | undefined {
+function typeTag(s: LogisticsService): string[] | undefined {
   const word = TYPE_WORDS[s.type];
   return s.title.trim().toLowerCase() === word.toLowerCase() ? undefined : [word];
 }

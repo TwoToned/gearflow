@@ -132,6 +132,18 @@ export interface RowFlag {
   tone: "error" | "warning";
 }
 
+/** One small tinted chip under an expanded row (a unit: `SK-0012 · LX-04`); click is the caller's verb. */
+export interface RowChip {
+  id: string;
+  label: string;
+  /** Muted text after the label (`· LX-04`). */
+  note?: string;
+  intent: ColorIntent;
+  /** Trailing state glyph (`✓`, `✕`, `…`). */
+  glyph?: string;
+  onSelect?: () => void | Promise<void>;
+}
+
 export interface LineRowData {
   id: string;
   kind: RowKind;
@@ -144,6 +156,18 @@ export interface LineRowData {
   /** Keyed by the parent's column ids. */
   facts: Record<string, Fact>;
   status?: StatusValue;
+  /**
+   * Desktop `status` column only: red dot-words that REPLACE the status word while any exist
+   * (`Short 2`, `1 damaged`). Never stored; the caller derives them.
+   */
+  statusFlags?: RowFlag[];
+  /**
+   * Desktop `tag` column only: the mono tag text and, muted after a dot, the case(s). When a list has a
+   * `tag` column the title no longer prints `tags` inline (the column carries them).
+   */
+  tagsCell?: { tags: string; cases?: string };
+  /** Chips shown under the row when it is expanded (units of a serialised line), before `children`. */
+  chips?: RowChip[];
   menu?: ActionMenuSpec;
   /** ONLY for kind "accessory" (§9.5 `Pack n with parent`); never on other kinds
    *  (playbook §10). One quiet text button; `LineRow` ignores it elsewhere. */

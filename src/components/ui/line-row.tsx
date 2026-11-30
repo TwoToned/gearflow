@@ -10,7 +10,7 @@ import { StateGlyphs } from "@/components/ui/state-glyph";
 import { StatusWord } from "@/components/ui/status-word";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { factText, splitPhoneFacts } from "@/lib/primitives/facts";
-import type { Fact, FactColumn, LineRowData, LineRowSectionData, ListSort, RowFlag, RowSelection } from "@/lib/primitives/types";
+import type { Fact, FactColumn, LineRowData, LineRowSectionData, ListSort, RowChip, RowFlag, RowSelection } from "@/lib/primitives/types";
 import { intentStyles } from "@/lib/status-colors";
 import { cn } from "@/lib/utils";
 
@@ -50,10 +50,62 @@ function FlagWord({ flag }: { flag: RowFlag }) {
   );
 }
 
-function Tags({ tags }: { tags?: string[] }) {
-  if (!tags?.length) return null;
+function Tags({ tags, hidden }: { tags?: string[]; hidden?: boolean }) {
+  if (hidden || !tags?.length) return null;
   return <span className="t-mono text-muted">· {tags.join(" · ")}</span>;
 }
+
+/** The `tag` column: mono tags, then the case(s) muted. */
+function TagsCell({ cell }: { cell: NonNullable<LineRowData["tagsCell"]> }) {
+  return (
+    <span className="t-mono text-muted">
+      {cell.tags}
+      {cell.cases && <span> · {cell.cases}</span>}
+    </span>
+  );
+}
+
+/** A list with a `tag` column prints tags there, not after the title. */
+const hasTagColumn = (columns: FactColumn[]) => columns.some((c) => c.id === "tag");
+
+/** Chips under an expanded row (e.g. a serialised line's units), tinted by intent. */
+function ChipList({ chips }: { chips: RowChip[] }) {
+  return (
+    <div className="flex flex-wrap gap-1.5" data-row-chips>
+      {chips.map((c) => {
+        const styles = intentStyles[c.intent];
+        return (
+          <button
+            key={c.id}
+            type="button"
+            disabled={!c.onSelect}
+            onClick={() => void c.onSelect?.()}
+            className={cn("t-mono inline-flex min-h-7 items-center gap-1 rounded-[var(--r)] px-2 text-caption font-medium", styles.pill, c.onSelect && "hover:brightness-110")}
+          >
+            {c.label}
+            {c.note && <span className="opacity-75">· {c.note}</span>}
+            {c.glyph && <span aria-hidden="true">{c.glyph}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The expanded chips: a full-width `<tr>` on desktop (`span` given), a block on phone. */
+function ChipRow({ chips, span }: { chips?: RowChip[]; span?: number }) {
+  if (!chips?.length) return null;
+  if (!span) return <div className="bg-paper-2/40 py-1.5 pl-4 pr-3"><ChipList chips={chips} /></div>;
+  return (
+    <tr data-chip-row className="bg-paper-2/40">
+      <td />
+      <td colSpan={span} className="py-1.5 pl-8 pr-3"><ChipList chips={chips} /></td>
+    </tr>
+  );
+}
+
+/** A row expands when it has child rows or chips. */
+const hasExpansion = (row: LineRowData) => !!(row.children?.length || row.chips?.length);
 
 function Title({ row, linkRef }: { row: LineRowData; linkRef: React.Ref<HTMLAnchorElement> }) {
   const cls = "min-w-0 truncate text-ui-text font-medium text-ink";
@@ -110,6 +162,10 @@ function ExpandToggle({ open, onToggle }: { open: boolean; onToggle: () => void 
 /** A column's cell: the caller's override, else the status word, else the typed fact. */
 function Cell({ row, id }: { row: LineRowData; id: string }) {
   if (row.cells?.[id] != null) return <>{row.cells[id]}</>;
+  if (id === "tag" && row.tagsCell) return <TagsCell cell={row.tagsCell} />;
+  if (id === "status" && row.statusFlags?.length) {
+    return <span className="inline-flex flex-wrap items-center gap-x-2">{row.statusFlags.map((f) => <FlagWord key={f.label} flag={f} />)}</span>;
+  }
   if (id === "status" && row.status) return <StatusWord status={row.status} />;
   return <FactBody fact={row.facts[id]} />;
 }
@@ -162,7 +218,7 @@ function ChildDesktop({ child, columns, span, selection }: { child: LineRowData;
       <td className="pl-8 text-table-cell text-ink-2">
         <span className="font-medium">{child.title}</span>
         {child.subtitle && <span className="ml-2 text-muted">{child.subtitle}</span>}
-        <Tags tags={child.tags} />
+        <Tags tags={child.tags} hidden={hasTagColumn(columns)} />
       </td>
       {columns.map((c) => (
         <td key={c.id} className={cn("px-2", c.align === "end" && "text-right")}>
@@ -191,7 +247,7 @@ function LeadingSlot({ row, leading }: { row: LineRowData; leading?: (row: LineR
 function DesktopRow({ row, columns, selection, wrapRow, dragHandle, leading }: RowProps) {
   const [expanded, setExpanded] = React.useState(false);
   const { linkRef, open, openable } = useWholeRowOpen(row);
-  const hasChildren = !!row.children?.length;
+  const hasChildren = hasExpansion(row);
   const tr = (
       <tr
         data-row-id={row.id}
@@ -211,7 +267,7 @@ function DesktopRow({ row, columns, selection, wrapRow, dragHandle, leading }: R
             <Title row={row} linkRef={linkRef} />
             {row.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
             <StateGlyphs glyphs={row.glyphs} />
-            <Tags tags={row.tags} />
+            <Tags tags={row.tags} hidden={hasTagColumn(columns)} />
           </div>
           {row.subtitle && <div className="truncate text-caption text-muted">{row.subtitle}</div>}
         </td>
@@ -226,6 +282,7 @@ function DesktopRow({ row, columns, selection, wrapRow, dragHandle, leading }: R
   return (
     <>
       {applyWrap(wrapRow, row, tr)}
+      {expanded && <ChipRow chips={row.chips} span={columns.length + 2} />}
       {expanded && row.children?.map((c) => <ChildDesktop key={c.id} child={c} columns={columns} span={columns.length + 3} selection={selection} />)}
     </>
   );
@@ -266,7 +323,7 @@ function PhoneRow({ row, columns, selection, wrapRow, leading }: RowProps) {
   const { linkRef, open, openable } = useWholeRowOpen(row);
   const { right, folded } = splitPhoneFacts(columns.map((c) => c.id), row.facts);
   const sub = phoneSubtitle(row.subtitle, folded);
-  const hasChildren = !!row.children?.length;
+  const hasChildren = hasExpansion(row);
   const card = (
     <div data-row-id={row.id} className="border-t border-line">
       <div
@@ -285,6 +342,7 @@ function PhoneRow({ row, columns, selection, wrapRow, leading }: RowProps) {
         {right && <FactBody fact={right} />}
         {row.menu && <ActionMenu spec={row.menu} label={`${row.title} actions`} />}
       </div>
+      {expanded && <ChipRow chips={row.chips} />}
       {expanded && row.children?.map((c) => <PhoneChild key={c.id} child={c} selection={selection} />)}
     </div>
   );

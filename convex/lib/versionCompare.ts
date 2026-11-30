@@ -153,6 +153,34 @@ function isComparableLine(li: Doc<"projectLineItems">): boolean {
   return !li.isKitChild && !li.isOptional && li.status !== "CANCELLED";
 }
 
+/**
+ * How many lines present in BOTH versions are planned into a different case
+ * (`Packing plan · n lines` on the Compare sheet). Not priced, so it never
+ * touches a row or the bridge. Cases are cloned per version with fresh ids, so
+ * a case is identified by its lineage (`lineageId ?? id`), never its row id; a
+ * line planned into no case on both sides is not a change.
+ */
+export function countPlanMoves(
+  linesA: Doc<"projectLineItems">[],
+  linesB: Doc<"projectLineItems">[],
+  containersA: Pick<Doc<"projectContainers">, "id" | "lineageId">[],
+  containersB: Pick<Doc<"projectContainers">, "id" | "lineageId">[],
+): number {
+  const caseKey = (cs: Pick<Doc<"projectContainers">, "id" | "lineageId">[]) => new Map(cs.map((c) => [c.id, keyOf(c)]));
+  const ka = caseKey(containersA);
+  const kb = caseKey(containersB);
+  const planA = new Map(linesA.filter(isComparableLine).map((l) => [keyOf(l), orNull(l.plannedContainerId)]));
+  let moved = 0;
+  for (const l of linesB.filter(isComparableLine)) {
+    const key = keyOf(l);
+    if (!planA.has(key)) continue;
+    const a = planA.get(key) ?? null;
+    const b = orNull(l.plannedContainerId);
+    if ((a === null ? null : (ka.get(a) ?? a)) !== (b === null ? null : (kb.get(b) ?? b))) moved += 1;
+  }
+  return moved;
+}
+
 /** The comparable-field diff behind "changed" (D50) — split out so the
  *  6-way boolean OR doesn't count against the caller's own cyclomatic
  *  complexity (POLICY.md R-3.6). */

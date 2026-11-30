@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { useMemo } from "react";
+import { Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
@@ -11,20 +11,20 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useCanDo } from "@/lib/use-permissions";
-import { cn } from "@/lib/utils";
 import { api } from "../../../../convex/_generated/api";
-import { MoneyBridgeBar } from "@/components/projects/compare/compare-bridge";
 import {
-  buildCompareGroups,
+  buildChangeSections,
   compareQueryArgs,
+  money,
+  planRowText,
+  pluralize,
   resolveSideArg,
   shortLabel,
+  signedMoney,
   sideDisplayLabel,
   type CompareData,
   type CompareRow,
 } from "@/components/projects/compare/compare-model";
-import { CompareRowsTable } from "@/components/projects/compare/compare-rows";
-import { useCompareStepper } from "@/components/projects/compare/use-compare-stepper";
 import type { CompareModeState, ProjectVersionSummary } from "@/components/projects/project-version-context";
 
 /**
@@ -32,13 +32,16 @@ import type { CompareModeState, ProjectVersionSummary } from "@/components/proje
  * phone) over the job page instead of a page mode that hid every tab. It
  * renders `versionsRead.compareVersions` as it is: the server aligns rows,
  * builds the money bridge and reports plan-field changes; nothing here diffs
- * again (R-3.1). Kept from the page mode: both side pickers (the second may be
- * a sent quote's snapshot, which has totals only), the money bridge with its
- * jump, the change stepper (`n`/`p`), All/Only-changes, and `Make vN live`
- * (which hands off to the ONE Make-live dialog).
+ * again (R-3.1). The body is the prototype's (§7b.4): both side pickers (the
+ * second may be a sent quote's snapshot, which has totals only), a one-line
+ * bridge `$A → $B · +$Δ`, then plain Added / Removed / Changed / Services
+ * groups (title, detail, signed amount) and a muted `Packing plan · n lines`
+ * row (unpriced), with `Totals include services`, `Make vN live` (which hands
+ * off to the ONE Make-live dialog) and `Close` in the footer. The clickable
+ * bridge steps, All/Only-changes toggle and `n`/`p` stepper went with the
+ * table they drove.
  *
- * The sheet is the one scroll container (D46); the header row, bridge and
- * controls scroll with it rather than adding a second scroller.
+ * The sheet is the one scroll container (D46).
  */
 
 export interface CompareSheetProps {
@@ -138,60 +141,73 @@ function SidePickers({ data, compare, versions, liveVersion, onChangeCompare }: 
   );
 }
 
-function ChangeStepper({ activeIndex, total, stepTo }: { activeIndex: number; total: number; stepTo: (delta: number) => void }) {
+/** `$21,910 → $23,880 · +$1,970`: the whole money story in one line (the server's bridge totals). */
+function BridgeLine({ data }: { data: CompareData }) {
+  const { totalA, totalB } = data.bridge;
   return (
-    <div className="flex items-center gap-1">
-      <Button type="button" variant="ghost" size="sm" aria-label="Previous change" disabled={activeIndex <= 0} onClick={() => stepTo(-1)}>
-        <ChevronLeft className="h-3.5 w-3.5" />
-      </Button>
-      <span className="font-mono text-caption tabular-nums">
-        Change {Math.min(activeIndex + 1, total)} of {total}
-      </span>
-      <Button type="button" variant="ghost" size="sm" aria-label="Next change" disabled={activeIndex >= total - 1} onClick={() => stepTo(1)}>
-        <ChevronRight className="h-3.5 w-3.5" />
-      </Button>
-      <span className="hidden gap-1 sm:flex">
-        <kbd className="rounded border border-line-2 px-1 text-caption text-ink-2">n</kbd>
-        <kbd className="rounded border border-line-2 px-1 text-caption text-ink-2">p</kbd>
-      </span>
-    </div>
+    <p className="flex flex-wrap items-baseline gap-x-2 text-ui-text" data-testid="compare-bridge-line">
+      <span className="font-mono tabular-nums">{money(totalA)}</span>
+      <span aria-hidden className="text-muted">{"→"}</span>
+      <b className="font-mono tabular-nums">{money(totalB)}</b>
+      <span aria-hidden className="text-muted">·</span>
+      <b className="font-mono tabular-nums">{signedMoney(totalB - totalA)}</b>
+    </p>
   );
 }
 
-function ViewToggle({ viewMode, setViewMode, data }: { viewMode: "all" | "changes"; setViewMode: (m: "all" | "changes") => void; data: CompareData }) {
-  // 44 px tap targets on a phone (`min-h-11`), compact on desktop.
-  const pill = (mode: "all" | "changes", text: string) => (
-    <button
-      type="button"
-      onClick={() => setViewMode(mode)}
-      className={cn("min-h-11 rounded-full px-3 py-1 text-caption font-medium md:min-h-0", viewMode === mode ? "bg-elev text-ink" : "text-muted")}
-    >
-      {text}
-    </button>
-  );
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="inline-flex items-center gap-1 rounded-full border border-line-2 bg-paper-2 p-0.5">
-        {pill("all", "All rows")}
-        {pill("changes", "Only changes")}
+function ChangeList({ data, rows }: { data: CompareData; rows: CompareRow[] }) {
+  const sections = useMemo(() => buildChangeSections(rows), [rows]);
+  const planMoves = data.packingPlanLineCount ?? 0;
+  if (sections.length === 0 && planMoves === 0) {
+    return (
+      <div className="rounded-[var(--r-lg)] border border-line bg-card p-4 text-caption text-muted">
+        <b className="block text-ink">No differences</b>
+        These two versions have the same lines and prices.
       </div>
-      <span className="text-caption text-muted">
-        cells show {shortLabel(data.a.label)} {"→"} {shortLabel(data.b.label)}
-      </span>
+    );
+  }
+  return (
+    <div>
+      {sections.map((section) => (
+        <section key={section.key} aria-label={section.title}>
+          <h3 className="pb-1 pt-4 text-ui-text font-semibold text-ink">
+            {section.title}
+            <span className="t-mono ml-1.5 font-medium text-faint">{section.entries.length}</span>
+          </h3>
+          {section.entries.map((e) => (
+            <div key={e.key} className="flex items-baseline gap-3 border-t border-line py-2">
+              <div className="min-w-0 flex-1">
+                <div className="text-ui-text font-semibold">{e.title}</div>
+                {e.detail && <div className="text-caption text-muted">{e.detail}</div>}
+              </div>
+              <span className="t-mono whitespace-nowrap">{e.amount === 0 ? "—" : signedMoney(e.amount)}</span>
+            </div>
+          ))}
+        </section>
+      ))}
+      {planMoves > 0 && (
+        <section aria-label="Packing plan">
+          <h3 className="pb-1 pt-4 text-ui-text font-semibold text-ink">
+            Packing plan<span className="t-mono ml-1.5 font-medium text-faint">{pluralize(planMoves, "line")}</span>
+          </h3>
+          <p className="border-t border-line py-2 text-caption text-muted">{planRowText(planMoves)}</p>
+        </section>
+      )}
     </div>
   );
 }
 
-function CompareBody({ data, groups, viewMode, registerRow, activeKey }: { data: CompareData; groups: ReturnType<typeof buildCompareGroups>; viewMode: "all" | "changes"; registerRow: (key: string, el: HTMLTableRowElement | null) => void; activeKey: string | undefined }) {
+function CompareBody({ data, rows }: { data: CompareData; rows: CompareRow[] }) {
+  if (data.rows === null) {
+    return (
+      <div className="rounded-[var(--r-lg)] border border-line bg-card p-4 text-caption text-muted">
+        Row-level breakdown isn&apos;t available for a sent snapshot: only the totals a sent quote froze are captured. The figures above are exact; there is nothing reliable to diff row by row.
+      </div>
+    );
+  }
   return (
     <>
-      {data.rows === null ? (
-        <div className="rounded-[var(--r-lg)] border border-line bg-card p-4 text-caption text-muted">
-          Row-level breakdown isn&apos;t available for a sent snapshot: only the totals a sent quote froze are captured. The figures above are exact; there is nothing reliable to diff row by row.
-        </div>
-      ) : (
-        <CompareRowsTable groups={groups} viewMode={viewMode} registerRow={registerRow} activeKey={activeKey} />
-      )}
+      <ChangeList data={data} rows={rows} />
       {data.planFieldChanges && data.planFieldChanges.length > 0 && (
         <p className="text-caption text-muted">Other plan changes (no money effect): {data.planFieldChanges.map((c) => c.field).join(", ")}.</p>
       )}
@@ -204,18 +220,7 @@ function CompareSheetBody({ open, onOpenChange, projectId, orgId, compare, versi
   const argB = resolveSideArg(compare.b, versions, liveVersion);
   const data = useAuthedQuery(api.versionsRead.compareVersions, compareQueryArgs(orgId, projectId, argA, argB));
 
-  const [viewMode, setViewMode] = useState<"all" | "changes">("changes");
-  const defaultedRef = useRef(false);
-  useEffect(() => {
-    if (defaultedRef.current || !data?.rows) return;
-    defaultedRef.current = true;
-    setViewMode(data.rows.length > 40 ? "changes" : "all"); // D52
-  }, [data?.rows]);
-
   const allRows = useMemo<CompareRow[]>(() => (data?.rows as CompareRow[] | null) ?? [], [data]);
-  const changedRows = useMemo(() => allRows.filter((r) => r.state !== "unchanged"), [allRows]);
-  const groups = useMemo(() => buildCompareGroups(allRows, viewMode), [allRows, viewMode]);
-  const { activeIndex, stepTo, registerRow, jumpToSegment } = useCompareStepper(changedRows);
 
   // Only a real, non-live, captured version can be made live, and only by someone who may publish
   // (the same gate the Versions tab's `Make vN live…` uses).
@@ -230,18 +235,15 @@ function CompareSheetBody({ open, onOpenChange, projectId, orgId, compare, versi
       <div className="flex flex-col gap-3">
         {compareData ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <SidePickers data={compareData} compare={compare} versions={versions} liveVersion={liveVersion} onChangeCompare={onChangeCompare} />
-              {changedRows.length > 0 && <ChangeStepper activeIndex={activeIndex} total={changedRows.length} stepTo={stepTo} />}
-            </div>
-            <MoneyBridgeBar data={compareData} allRows={allRows} jumpToSegment={jumpToSegment} />
-            {compareData.rows !== null && <ViewToggle viewMode={viewMode} setViewMode={setViewMode} data={compareData} />}
-            <CompareBody data={compareData} groups={groups} viewMode={viewMode} registerRow={registerRow} activeKey={changedRows[activeIndex]?.key} />
+            <SidePickers data={compareData} compare={compare} versions={versions} liveVersion={liveVersion} onChangeCompare={onChangeCompare} />
+            <BridgeLine data={compareData} />
+            <CompareBody data={compareData} rows={allRows} />
           </>
         ) : (
           <p className="text-table-cell text-muted">Loading comparison{"…"}</p>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
+          <span className="mr-auto text-caption text-muted">Totals include services</span>
           {makeLiveNumber != null && compareData ? (
             <Button
               type="button"

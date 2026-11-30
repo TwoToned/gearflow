@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 // UX Phase 8 (D20) — the Compare SHEET, rendered for real. It re-hosts
 // `versionsRead.compareVersions` (no second diff): the side pickers OPEN, the
-// stepper (n / p) and the bridge jump move focus, the sent-quote side shows the
-// totals-only note, and Make live hands off. A phone gets the 92% bottom sheet.
+// body is a one-line bridge plus plain Added / Removed / Changed groups and a
+// `Packing plan` row, the sent-quote side shows the totals-only note, and Make
+// live hands off. A phone gets the 92% bottom sheet.
 import React from "react";
 import { describe, it, expect, vi, beforeEach, beforeAll } from "vitest";
-import { render, screen, within, fireEvent } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ProjectVersionSummary } from "@/components/projects/project-version-context";
 
@@ -53,6 +54,7 @@ const DATA = {
     ],
   },
   planFieldChanges: [{ field: "crewNotes" }],
+  packingPlanLineCount: 2,
 };
 
 const props = () => ({
@@ -80,7 +82,6 @@ describe("CompareSheet", () => {
     const sheet = screen.getByRole("dialog", { name: "Compare versions" });
     expect(within(sheet).getByText("Read-only. Nothing here changes the job.")).toBeTruthy();
     expect(within(sheet).getByText("LED panel")).toBeTruthy();
-    expect(within(sheet).getByText("1 line added")).toBeTruthy();
     expect(within(sheet).getByText(/Other plan changes \(no money effect\): crewNotes/)).toBeTruthy();
     expect(data.args).toEqual({ organizationId: "o1", projectId: "p1", a: { kind: "version", versionId: "v3" }, b: { kind: "version", versionId: "v2" } });
   });
@@ -109,18 +110,6 @@ describe("CompareSheet", () => {
     expect(await screen.findByRole("option", { name: "v1" })).toBeTruthy();
   });
 
-  it("restores the 'cells show vA → vB' caption", () => {
-    render(<CompareSheet {...props()} />);
-    expect(screen.getByText(/cells show v3 → v2/)).toBeTruthy();
-  });
-
-  it("the All rows / Only changes pills are 44px targets on a phone", () => {
-    mobile.value = true;
-    render(<CompareSheet {...props()} />);
-    expect(screen.getByRole("button", { name: "All rows" }).className).toContain("min-h-11");
-    expect(screen.getByRole("button", { name: "Only changes" }).className).toContain("min-h-11");
-  });
-
   it("Make vN live needs invoice:publish and a captured, non-live version", () => {
     canPublish.value = false;
     const { unmount } = render(<CompareSheet {...props()} />);
@@ -132,26 +121,27 @@ describe("CompareSheet", () => {
     expect(screen.queryByRole("button", { name: /Make .* live/ })).toBeNull();
   });
 
-  it("the change stepper and n / p walk the CHANGED rows only and focus them; the bridge jump focuses its first row", async () => {
-    const user = userEvent.setup();
+  it("body: one-line bridge, then Added / Changed groups with signed amounts, never the unchanged row, and the plan row", () => {
     render(<CompareSheet {...props()} />);
-    expect(screen.getByText("Change 1 of 2")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Next change" }));
-    expect(screen.getByText("Change 2 of 2")).toBeTruthy();
-    expect(document.activeElement?.textContent).toContain("MAC Aura");
-    fireEvent.keyDown(window, { key: "p" });
-    expect(screen.getByText("Change 1 of 2")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /1 line repriced/ }));
-    expect(screen.getByText("Change 2 of 2")).toBeTruthy();
+    expect(screen.getByTestId("compare-bridge-line").textContent).toMatch(/\$21,910\.00.*\$23,880\.00.*\+\$1,970\.00/);
+    const added = screen.getByRole("region", { name: "Added" });
+    expect(within(added).getByText("LED panel")).toBeTruthy();
+    expect(within(added).getByText("+$1,500.00")).toBeTruthy();
+    const changed = screen.getByRole("region", { name: "Changed" });
+    expect(within(changed).getByText("MAC Aura")).toBeTruthy();
+    expect(within(changed).getByText(/\$400\.00 → \$470\.00/)).toBeTruthy();
+    expect(within(changed).getByText("+$70.00")).toBeTruthy();
+    expect(screen.queryByText("Par Can")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Removed" })).toBeNull();
+    const plan = screen.getByRole("region", { name: "Packing plan" });
+    expect(within(plan).getByText("2 lines planned into a different case. Not priced.")).toBeTruthy();
+    expect(screen.getByText("Totals include services")).toBeTruthy();
   });
 
-  it("All rows / Only changes toggles the unchanged row", async () => {
-    const user = userEvent.setup();
+  it("identical versions say so instead of rendering an empty list", () => {
+    data.value = { ...DATA, rows: [DATA.rows[2]], packingPlanLineCount: 0, planFieldChanges: [] };
     render(<CompareSheet {...props()} />);
-    // 3 rows (<= 40) default to All rows
-    expect(screen.getByText("Par Can")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Only changes" }));
-    expect(screen.queryByText("Par Can")).toBeNull();
+    expect(screen.getByText("No differences")).toBeTruthy();
   });
 
   it("a sent quote's snapshot (totals only) shows the no-rows note, not an empty table", () => {
@@ -185,12 +175,10 @@ describe("CompareSheet", () => {
     expect(screen.queryByRole("button", { name: /Make .* live/ })).toBeNull();
   });
 
-  it("phone: opens as a bottom sheet (n / p still work with a keyboard)", () => {
+  it("phone: opens as a bottom sheet ", () => {
     mobile.value = true;
     render(<CompareSheet {...props()} />);
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(screen.getByText("LED panel")).toBeTruthy();
-    fireEvent.keyDown(window, { key: "n" });
-    expect(screen.getByText("Change 2 of 2")).toBeTruthy();
   });
 });

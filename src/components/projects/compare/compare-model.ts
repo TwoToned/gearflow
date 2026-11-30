@@ -1,5 +1,4 @@
 import { formatCurrency } from "@/lib/formatters";
-import type { ColorIntent } from "@/lib/status-colors";
 import type { CompareSide, ProjectVersionSummary } from "@/components/projects/project-version-context";
 
 /**
@@ -38,31 +37,9 @@ export type CompareData = {
   rows: CompareRow[] | null;
   bridge: { totalA: number; totalB: number; segments: BridgeSegment[] };
   planFieldChanges: { field: string }[] | null;
+  /** Lines planned into a different case in the two versions (unpriced); null for a sent-quote side. */
+  packingPlanLineCount: number | null;
 };
-
-/** A ghost row: the placeholder D50 requires at a moved row's OLD category/group. */
-export type Ghost = { ghost: true; key: string; text: string };
-export type CompareGroup = { label: string; rows: (CompareRow | Ghost)[] };
-
-export const STATE_INTENT: Record<string, ColorIntent> = {
-  added: "success",
-  removed: "error",
-  changed: "warning",
-  moved: "info",
-  planField: "info",
-  snapshotOnly: "neutral",
-  unexplained: "error",
-};
-
-export function stateBadgeLabel(state: string): string {
-  switch (state) {
-    case "added": return "Added";
-    case "removed": return "Removed";
-    case "changed": return "Repriced";
-    case "moved": return "Moved";
-    default: return state;
-  }
-}
 
 export function money(n: number): string {
   return formatCurrency(n);
@@ -108,41 +85,61 @@ export function sideDisplayLabel(side: CompareSide, versions: ProjectVersionSumm
   return `v${target.number}${target.isLive ? " · Live" : ""}${target.label ? ` · ${target.label}` : ""}`;
 }
 
-function ghostFor(row: CompareRow): Ghost {
-  return {
-    ghost: true,
-    key: `${row.key}:ghost`,
-    text: `${row.b?.label ?? row.a?.label ?? "This line"} moved to ${row.categoryLabel ?? "another category"} — counted there, not here`,
-  };
+export type ChangeEntry = { key: string; title: string; detail: string; amount: number };
+export type ChangeSection = { key: "added" | "removed" | "changed" | "services"; title: string; entries: ChangeEntry[] };
+
+function priceDetail(s: RowSnapshot): string {
+  if (s.quantity == null) return "flat price";
+  return s.unitPrice == null ? `×${s.quantity}` : `×${s.quantity} at ${money(s.unitPrice)}`;
 }
 
-/** Groups rows by category label for display (D49/D50), including ghost
- *  placeholders at a moved row's OLD category, ALWAYS shown (even in "Only
- *  changes" mode), since a moved row IS a change. */
-export function buildCompareGroups(allRows: CompareRow[], viewMode: "all" | "changes"): CompareGroup[] {
-  const visible = allRows.filter((r) => viewMode === "all" || r.state !== "unchanged");
-  const byLabel = new Map<string, (CompareRow | Ghost)[]>();
-  const order: string[] = [];
-  function bucket(label: string) {
-    if (!byLabel.has(label)) {
-      byLabel.set(label, []);
-      order.push(label);
-    }
-    return byLabel.get(label)!;
-  }
-  for (const r of visible) bucket(r.categoryLabel ?? "Uncategorized").push(r);
-  for (const r of allRows) {
-    if (r.state === "moved" && r.movedFromCategoryLabel && r.movedFromCategoryLabel !== r.categoryLabel) {
-      bucket(r.movedFromCategoryLabel).push(ghostFor(r));
-    }
-  }
-  return order.map((label) => ({ label, rows: byLabel.get(label)! }));
+function changedDetail(a: RowSnapshot, b: RowSnapshot): string {
+  const parts: string[] = [];
+  if (a.quantity !== b.quantity) parts.push(`qty ${a.quantity ?? "—"} → ${b.quantity ?? "—"}`);
+  if (a.unitPrice !== b.unitPrice) parts.push(`${a.unitPrice == null ? "—" : money(a.unitPrice)} → ${b.unitPrice == null ? "—" : money(b.unitPrice)}`);
+  if (a.discount !== b.discount) parts.push("discount changed");
+  if (a.status !== b.status) parts.push("status changed");
+  return parts.join(" · ") || "price changed";
 }
 
-/** `1` to step forward (`n`), `-1` back (`p`), `null` for any other key. */
-export function stepDirectionForKey(key: string): 1 | -1 | null {
-  const lower = key.toLowerCase();
-  if (lower === "n") return 1;
-  if (lower === "p") return -1;
-  return null;
+function entryFor(r: CompareRow): ChangeEntry {
+  const title = (r.b ?? r.a)?.label ?? "Item";
+  const service = r.kind === "service";
+  if (r.state === "added" && r.b) return { key: r.key, title, detail: service ? "added" : priceDetail(r.b), amount: r.b.lineTotal };
+  if (r.state === "removed" && r.a) return { key: r.key, title, detail: service ? "removed" : priceDetail(r.a), amount: -r.a.lineTotal };
+  if (r.a && r.b) {
+    const moved = r.state === "moved" && r.categoryLabel ? `moved to ${r.categoryLabel}` : null;
+    const detail = [moved, r.a.lineTotal !== r.b.lineTotal || !moved ? changedDetail(r.a, r.b) : null].filter(Boolean).join(" · ");
+    return { key: r.key, title, detail, amount: r.b.lineTotal - r.a.lineTotal };
+  }
+  return { key: r.key, title, detail: "", amount: 0 };
 }
+
+/**
+ * The Compare sheet's body (§7b.4): plain Added / Removed / Changed / Services
+ * groups, each row a title, one detail line and a signed amount. A pure read
+ * of the server's `rows` (R-3.1, no second diff); unchanged rows never appear,
+ * and an empty group is absent. A pure move (category only, same price) is
+ * Changed with `moved to X` and a zero amount.
+ */
+export function buildChangeSections(rows: CompareRow[]): ChangeSection[] {
+  const sections: ChangeSection[] = [
+    { key: "added", title: "Added", entries: [] },
+    { key: "removed", title: "Removed", entries: [] },
+    { key: "changed", title: "Changed", entries: [] },
+    { key: "services", title: "Services", entries: [] },
+  ];
+  const by = (k: ChangeSection["key"]) => sections.find((s) => s.key === k)!;
+  for (const r of rows) {
+    if (r.state === "unchanged") continue;
+    const target = r.kind === "service" ? "services" : r.state === "added" || r.state === "removed" ? r.state : "changed";
+    by(target).entries.push(entryFor(r));
+  }
+  return sections.filter((s) => s.entries.length > 0);
+}
+
+/** `1 line` / `3 lines`, for the `Packing plan · n lines` row. */
+export function planRowText(n: number): string {
+  return `${pluralize(n, "line")} planned into a different case. Not priced.`;
+}
+

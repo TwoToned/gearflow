@@ -321,6 +321,9 @@ async function mailCancellation(assignmentId: string, organizationId: string) {
 
 // ─── Bulk Message ────────────────────────────────────────────────────────────
 
+/** A filter value that is only applied when it was given. */
+const matchesWhenSet = (have: string | null | undefined, want: string | undefined): boolean => !want || have === want;
+
 export async function sendBulkMessage(
   projectId: string,
   message: string,
@@ -345,9 +348,9 @@ export async function sendBulkMessage(
     (a) =>
       a.status !== "CANCELLED" &&
       a.status !== "DECLINED" &&
-      (filter?.phase ? a.phase === filter.phase : true) &&
-      (filter?.crewRoleId ? a.crewRoleId === filter.crewRoleId : true) &&
-      (filter?.serviceId ? a.serviceId === filter.serviceId : true),
+      matchesWhenSet(a.phase, filter?.phase) &&
+      matchesWhenSet(a.crewRoleId, filter?.crewRoleId) &&
+      matchesWhenSet(a.serviceId, filter?.serviceId),
   );
 
   const [project, org] = await Promise.all([

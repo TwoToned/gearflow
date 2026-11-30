@@ -1799,6 +1799,39 @@ export const deleteServiceTemplateNative = mutation({
   },
 });
 
+// Fields a duplicate copies verbatim when set (same job, same client: contact details come across too).
+const DUPLICATE_COPIED = [
+  "versionId", "projectId", "type", "description", "notes", "date", "endDate", "startTime", "endTime", "scheduledTime",
+  "estimatedDuration", "address", "latitude", "longitude", "pricingType", "duration", "vehicleDescription", "numberOfTrips",
+  "clientContactName", "clientContactPhone", "clientVehicle", "crewCountRequired", "crewRoleId",
+] as const;
+// Money a duplicate copies only when a typed one exists (see `duplicatedServiceFields`).
+const DUPLICATE_MONEY = ["unitPrice", "discount", "chargeRateOverride"] as const;
+
+/** Money a duplicate carries: typed figures, never a crew-derived one, and none at all on a pricing-locked job. */
+function duplicatedMoney(source: Doc<"projectServices">, o: { defaultToZero: boolean; hadCrew: boolean }): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (o.defaultToZero) return out;
+  for (const k of DUPLICATE_MONEY) if (source[k] != null) out[k] = source[k]!;
+  // A lineTotal rolled up from crew (no typed price) and a crew-derived cost belong to the crew rows, which the copy lacks.
+  if (source.lineTotal != null && (source.unitPrice != null || !o.hadCrew)) out.lineTotal = source.lineTotal;
+  if (source.costTotal != null && !o.hadCrew) out.costTotal = source.costTotal;
+  return out;
+}
+
+/**
+ * The copy's own fields (everything but its identity): the plain fields above, `showOnDocuments` / `quantity` / `taxable`
+ * defaults, and money (`duplicatedMoney`).
+ */
+function duplicatedServiceFields(
+  source: Doc<"projectServices">,
+  o: { defaultToZero: boolean; hadCrew: boolean },
+): Omit<Doc<"projectServices">, "_id" | "_creationTime" | "id" | "organizationId" | "lineageId" | "title" | "status" | "sortOrder" | "createdAt" | "updatedAt"> {
+  const out: Record<string, unknown> = {};
+  for (const k of DUPLICATE_COPIED) if (source[k] != null) out[k] = source[k];
+  return { ...out, ...duplicatedMoney(source, o), showOnDocuments: source.showOnDocuments ?? false, quantity: source.quantity ?? 1, taxable: source.taxable ?? true } as never;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // duplicateServiceNative — Logistics' row ⋯ › Duplicate. Copies ONE service onto the same job and
 // the same version it sits on, as PLANNED, with NO crew calls: a copied call would book the same
@@ -1832,57 +1865,16 @@ export const duplicateServiceNative = mutation({
 
     const defaultToZero = defaultsToZeroOnInsert(project, source.versionId);
     const hadCrew = (await ctx.db.query("crewAssignments").withIndex("by_serviceId", (q) => q.eq("serviceId", source.id)).take(1)).length > 0;
-    const typedPrice = source.unitPrice != null;
-    const money = (value: number | undefined, keep: boolean): number | undefined => (defaultToZero || !keep ? undefined : value);
-
-    const unitPrice = money(source.unitPrice, true);
-    const discount = money(source.discount, true);
-    // A derived lineTotal (no typed price, charge rolled up from crew) is not copied; a typed one is.
-    const lineTotal = money(source.lineTotal, typedPrice || !hadCrew);
-    const costTotal = money(source.costTotal, !hadCrew);
-    const chargeRateOverride = money(source.chargeRateOverride, true);
-
     const sortOrder = (await versionRows(ctx, "projectServices", source.versionId ?? requireLiveVersionId(project)))
       .filter((s) => s.organizationId === a.orgId)
       .reduce((m, s) => Math.max(m, s.sortOrder ?? 0), -1) + 1;
 
     await ctx.db.insert("projectServices", {
+      ...duplicatedServiceFields(source, { defaultToZero, hadCrew }),
       id: a.newId,
       organizationId: a.orgId,
-      projectId: source.projectId,
-      ...(source.versionId != null ? { versionId: source.versionId } : {}),
       lineageId: a.newId,
-      type: source.type,
       title: `${source.title} (copy)`,
-      ...(source.description != null ? { description: source.description } : {}),
-      ...(source.notes != null ? { notes: source.notes } : {}),
-      ...(source.date != null ? { date: source.date } : {}),
-      ...(source.endDate != null ? { endDate: source.endDate } : {}),
-      ...(source.startTime != null ? { startTime: source.startTime } : {}),
-      ...(source.endTime != null ? { endTime: source.endTime } : {}),
-      ...(source.scheduledTime != null ? { scheduledTime: source.scheduledTime } : {}),
-      ...(source.estimatedDuration != null ? { estimatedDuration: source.estimatedDuration } : {}),
-      ...(source.address != null ? { address: source.address } : {}),
-      ...(source.latitude != null ? { latitude: source.latitude } : {}),
-      ...(source.longitude != null ? { longitude: source.longitude } : {}),
-      showOnDocuments: source.showOnDocuments ?? false,
-      ...(unitPrice != null ? { unitPrice } : {}),
-      quantity: source.quantity ?? 1,
-      ...(source.pricingType != null ? { pricingType: source.pricingType } : {}),
-      ...(source.duration != null ? { duration: source.duration } : {}),
-      ...(discount != null ? { discount } : {}),
-      ...(lineTotal != null ? { lineTotal } : {}),
-      ...(costTotal != null ? { costTotal } : {}),
-      ...(chargeRateOverride != null ? { chargeRateOverride } : {}),
-      taxable: source.taxable ?? true,
-      ...(source.vehicleDescription != null ? { vehicleDescription: source.vehicleDescription } : {}),
-      ...(source.numberOfTrips != null ? { numberOfTrips: source.numberOfTrips } : {}),
-      // The same job and the same client: contact details come across too (unlike a clone to another job).
-      ...(source.clientContactName != null ? { clientContactName: source.clientContactName } : {}),
-      ...(source.clientContactPhone != null ? { clientContactPhone: source.clientContactPhone } : {}),
-      ...(source.clientVehicle != null ? { clientVehicle: source.clientVehicle } : {}),
-      ...(source.crewCountRequired != null ? { crewCountRequired: source.crewCountRequired } : {}),
-      ...(source.crewRoleId != null ? { crewRoleId: source.crewRoleId } : {}),
       status: "PLANNED",
       sortOrder,
       createdAt: a.now,

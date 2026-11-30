@@ -30,25 +30,38 @@ const num = (x: unknown): number | null => (typeof x === "number" && Number.isFi
 
 const SOURCE_TYPES = new Set(["EQUIPMENT", "SERVICE", "GROUP", "CATEGORY", "CUSTOM"]);
 
+function readNumbers(r: Record<string, unknown>): { quantity: number; unitPrice: number; lineTotal: number } | null {
+  const quantity = num(r.quantity);
+  const unitPrice = num(r.unitPrice);
+  const lineTotal = num(r.lineTotal);
+  return quantity == null || unitPrice == null || lineTotal == null ? null : { quantity, unitPrice, lineTotal };
+}
+
+function readLine(r: Record<string, unknown> | undefined): FinanceSnapshotLine | null {
+  if (!r || typeof r.description !== "string") return null;
+  const numbers = readNumbers(r);
+  if (!numbers || typeof r.sourceType !== "string" || !SOURCE_TYPES.has(r.sourceType)) return null;
+  return {
+    ...numbers,
+    sourceType: r.sourceType as FinanceSnapshotLine["sourceType"],
+    description: r.description,
+    ...(typeof r.sourceLineItemId === "string" ? { sourceLineItemId: r.sourceLineItemId } : {}),
+  };
+}
+
 function readLines(raw: unknown): FinanceSnapshotLine[] | null {
   if (!Array.isArray(raw)) return null;
-  const lines: FinanceSnapshotLine[] = [];
-  for (const r of raw as Record<string, unknown>[]) {
-    const quantity = num(r?.quantity);
-    const unitPrice = num(r?.unitPrice);
-    const lineTotal = num(r?.lineTotal);
-    if (typeof r?.description !== "string" || typeof r?.sourceType !== "string" || !SOURCE_TYPES.has(r.sourceType)) return null;
-    if (quantity == null || unitPrice == null || lineTotal == null) return null;
-    lines.push({
-      sourceType: r.sourceType as FinanceSnapshotLine["sourceType"],
-      ...(typeof r.sourceLineItemId === "string" ? { sourceLineItemId: r.sourceLineItemId } : {}),
-      description: r.description,
-      quantity,
-      unitPrice,
-      lineTotal,
-    });
-  }
-  return lines;
+  const lines = (raw as Record<string, unknown>[]).map(readLine);
+  return lines.every((l): l is FinanceSnapshotLine => l !== null) ? lines : null;
+}
+
+/** The frozen figures of a snapshot, or null when it carries none (a draft's is null). */
+function readFigures(snap: Record<string, unknown> | null | undefined): Omit<RevisionBasis, "revision"> | null {
+  const subtotal = num(snap?.subtotal);
+  const taxAmount = num(snap?.taxAmount);
+  const total = num(snap?.total);
+  const lines = readLines(snap?.lines);
+  return subtotal == null || taxAmount == null || total == null || !lines ? null : { subtotal, taxAmount, total, lines };
 }
 
 export async function loadRevisionBasis(
@@ -63,13 +76,7 @@ export async function loadRevisionBasis(
   if (quote.status !== "ACCEPTED") {
     throw REFUSE(`Revision ${revision} was not accepted, so an invoice can't be raised from it.`);
   }
-  const snap = quote.snapshot as Record<string, unknown> | null | undefined;
-  const subtotal = num(snap?.subtotal);
-  const taxAmount = num(snap?.taxAmount);
-  const total = num(snap?.total);
-  const lines = readLines(snap?.lines);
-  if (!snap || subtotal == null || taxAmount == null || total == null || !lines) {
-    throw REFUSE(`Revision ${revision} has no frozen figures to invoice from.`);
-  }
-  return { revision, subtotal, taxAmount, total, lines };
+  const figures = readFigures(quote.snapshot as Record<string, unknown> | null | undefined);
+  if (!figures) throw REFUSE(`Revision ${revision} has no frozen figures to invoice from.`);
+  return { revision, ...figures };
 }

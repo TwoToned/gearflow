@@ -669,6 +669,50 @@ function plain(doc: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
+const CHANGED = (why: string) => new ConvexError({ code: "CHANGED_SINCE", message: `Can't undo: ${why}.` });
+
+/** The total a restored partial is bounded by: the job's, or the accepted revision it named. `null` = that revision is no longer acceptable. */
+async function partialBasisTotal(ctx: MutationCtx, orgId: string, project: Doc<"projects">, inv: Doc<"invoices">): Promise<number | null> {
+  const rev = inv.sourceRevision;
+  if (rev == null || rev === projectLiveRevision(project)) return Number(project.total) || 0;
+  const basis = await loadRevisionBasis(ctx, project, orgId, rev).catch(() => null);
+  return basis ? basis.total : null;
+}
+
+/** A restored DEPOSIT / BALANCE must still fit what the job is worth beside the partials raised since. */
+async function assertPartialFits(ctx: MutationCtx, orgId: string, project: Doc<"projects">, inv: Doc<"invoices">): Promise<void> {
+  if (inv.kind !== "DEPOSIT" && inv.kind !== "BALANCE") return;
+  const basisTotal = await partialBasisTotal(ctx, orgId, project, inv);
+  const prior = await priorPartialTotal(ctx, orgId, inv.projectId);
+  if (basisTotal == null || prior + inv.total > basisTotal + 0.01) throw CHANGED("another partial invoice was raised since");
+}
+
+/** Everything that must still be true for a deleted draft to come back; throws `CHANGED_SINCE` naming what moved. */
+async function assertDraftRestorable(ctx: MutationCtx, orgId: string, id: string, inv: Doc<"invoices">): Promise<void> {
+  const taken = await ctx.db.query("invoices").withIndex("by_cuid", (q) => q.eq("id", id)).first();
+  if (taken) throw CHANGED("that invoice already exists");
+  const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", inv.projectId)).first();
+  if (!project || project.organizationId !== orgId) throw CHANGED("the job is gone");
+  const client = await ctx.db.query("clients").withIndex("by_cuid", (q) => q.eq("id", inv.clientId)).first();
+  if (!client || client.organizationId !== orgId) throw CHANGED("the client is gone");
+  await assertPartialFits(ctx, orgId, project, inv);
+}
+
+type DeletedDraft = { inv: Doc<"invoices">; lines: Record<string, unknown>[] };
+type DeletedSnapshot = { invoice?: Doc<"invoices">; lines?: Record<string, unknown>[] };
+
+const snapshotOf = (forward: Doc<"activityLogs"> | null): DeletedSnapshot | undefined =>
+  (forward?.details as { rowOp?: { snapshot?: DeletedSnapshot } } | undefined)?.rowOp?.snapshot;
+
+/** The draft the forward delete recorded, only if it is this org's, this id's and still a DRAFT; else null. */
+function readDeletedDraft(forward: Doc<"activityLogs"> | null, orgId: string, id: string): DeletedDraft | null {
+  const snap = snapshotOf(forward);
+  const inv = snap?.invoice;
+  if (!forward || forward.organizationId !== orgId || forward.entityId !== id || !inv) return null;
+  if (inv.id !== id || inv.organizationId !== orgId || inv.status !== "DRAFT") return null;
+  return { inv, lines: (snap.lines ?? []).filter((l) => l.invoiceId === id) };
+}
+
 /**
  * The exact Undo of `deleteDraftNative`: puts the draft back, with its lines, exactly as it was deleted.
  * Ids only: the forward audit row holds the snapshot and proves author, server window and once
@@ -686,29 +730,11 @@ export const undoDeleteDraftNative = mutation({
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, a.orgId, "invoice", "create");
     const actor = await resolveActor(ctx, a.actor);
-    const changed = (why: string) => new ConvexError({ code: "CHANGED_SINCE", message: `Can't undo: ${why}.` });
-
     const forward = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.forwardAuditId)).first();
-    const snap = (forward?.details as { rowOp?: { snapshot?: { invoice?: Record<string, unknown>; lines?: Record<string, unknown>[] } } } | undefined)?.rowOp?.snapshot;
-    const inv = snap?.invoice as Doc<"invoices"> | undefined;
-    if (!forward || forward.organizationId !== a.orgId || forward.entityId !== a.id || !inv || inv.id !== a.id || inv.organizationId !== a.orgId || inv.status !== "DRAFT") {
-      throw new ConvexError({ code: "NOT_FOUND", message: "That change was not found, so it can't be undone." });
-    }
-    const taken = await ctx.db.query("invoices").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
-    if (taken) throw changed("that invoice already exists");
-    const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", inv.projectId)).first();
-    if (!project || project.organizationId !== a.orgId) throw changed("the job is gone");
-    const client = await ctx.db.query("clients").withIndex("by_cuid", (q) => q.eq("id", inv.clientId)).first();
-    if (!client || client.organizationId !== a.orgId) throw changed("the client is gone");
-    if (inv.kind === "DEPOSIT" || inv.kind === "BALANCE") {
-      // The basis a partial was raised against is not stored: judge it against the job (or the accepted
-      // revision it named), the same figure `createNative` bounded it by.
-      const basisTotal = inv.sourceRevision != null && inv.sourceRevision !== projectLiveRevision(project)
-        ? (await loadRevisionBasis(ctx, project, a.orgId, inv.sourceRevision).catch(() => null))?.total ?? null
-        : Number(project.total) || 0;
-      const prior = await priorPartialTotal(ctx, a.orgId, inv.projectId);
-      if (basisTotal == null || prior + inv.total > basisTotal + 0.01) throw changed("another partial invoice was raised since");
-    }
+    const draft = readDeletedDraft(forward, a.orgId, a.id);
+    if (!draft) throw new ConvexError({ code: "NOT_FOUND", message: "That change was not found, so it can't be undone." });
+    const { inv } = draft;
+    await assertDraftRestorable(ctx, a.orgId, a.id, inv);
 
     const op = await claimRowOpUndo(ctx, {
       orgId: a.orgId, entityType: "invoice", entityId: a.id, entityName: `${inv.kind} invoice draft`,
@@ -717,10 +743,8 @@ export const undoDeleteDraftNative = mutation({
     if (op.op !== "remove" || op.rowId !== a.id) throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
 
     await ctx.db.insert("invoices", inv as never);
-    for (const line of snap?.lines ?? []) {
-      if (line.invoiceId !== a.id) continue; // never restore a line that was not this invoice's
-      await ctx.db.insert("invoiceLines", line as never);
-    }
+    // Only lines that were this invoice's (`readDeletedDraft` filtered the rest).
+    for (const line of draft.lines) await ctx.db.insert("invoiceLines", line as never);
     return { id: a.id };
   },
 });

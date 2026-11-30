@@ -99,6 +99,11 @@ export function FinanceStrip({
 
 type SummaryProps = Omit<React.ComponentProps<typeof FinancialSummary>, "margin" | "maintenance" | "subHeading">;
 
+/** The sub-hired slice of equipment revenue, or undefined when it should not print (none, or no job-cost read). */
+function subHireOf(pnl: { subHireRevenue: number } | null): number | undefined {
+  return pnl && pnl.subHireRevenue > 0 ? pnl.subHireRevenue : undefined;
+}
+
 /**
  * Financials card: Revenue and Costs in two columns with ONE margin, ex GST.
  * The operational P&L (net margin, maintenance) is read ONLY when the project
@@ -133,7 +138,7 @@ export function FinancialsCard({
     <FinancialSummary
       {...summary}
       // Absent below the job-cost line (that P&L read is all-zero then): Equipment keeps the whole figure.
-      subHireRevenue={pnlLoaded && pnl.subHireRevenue > 0 ? pnl.subHireRevenue : undefined}
+      subHireRevenue={subHireOf(pnlLoaded ? pnl : null)}
       pricingLocked={lock.pricingLocked}
       draftSubHireCount={draftSubHireCount}
       // ONE margin: the project's (the tile's), ex GST. The P&L only supplies the

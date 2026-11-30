@@ -71,6 +71,9 @@ import { RenameCategoryDialog } from "./rename-category-dialog";
 import { AddGroupToolbarDialog } from "./add-group-toolbar-dialog";
 import { EditLineItemDialog } from "./edit-line-item-dialog";
 import { EditAccessoryPlanDialog } from "./edit-accessory-plan-dialog";
+import { AccessoryRemovalDialog } from "./accessory-removal-dialog";
+import { planAfterPuttingBack, planAfterRemoving, planInputOf, removalNeedsReason } from "@/lib/accessory-plan-row";
+import type { AccessoryPlanInput } from "@/hooks/use-line-item-writes";
 import { SubHireOrderDialog } from "./sub-hire-order-dialog";
 import { SubHireShortfallSheet, type ShortfallTarget } from "./sub-hire-shortfall-sheet";
 import {
@@ -194,6 +197,8 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   const canDragEquipment = useCanDo("project", "manage_line_items");
   const canCreateSubHire = useCanDo("subHire", "create");
   const canLinkTasks = useCanDo("project", "update");
+  const canUpdateSubHire = useCanDo("subHire", "update");
+  const canUpdateAsset = useCanDo("asset", "update");
   const [attachItem, setAttachItem] = useState<LineItemData | null>(null);
 
   // Native read-layer path (Phase 4 — the six server-action shared-resource reads +
@@ -283,6 +288,15 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     api.collaboration.listThreadCommentCounts,
     orgId ? { orgId, entityType: "project", entityId: projectId } : "skip"
   ) as Record<string, CommentCount> | undefined;
+
+  // Packing-case labels for the planned-case chip (read-only here; planned on the Packing tab).
+  // `warehouse:read` gates the server read (a viewer has none), so the query is skipped for them rather than thrown.
+  const canReadWarehouse = useCanDo("warehouse", "read");
+  const containers = useAuthedQuery(
+    api.projectContainers.listForProject,
+    orgId && canReadWarehouse ? { orgId, projectId, versionId } : "skip"
+  );
+  const caseLabels = React.useMemo(() => new Map((containers ?? []).map((c) => [c.id, c.label])), [containers]);
 
   // Category sections the user has collapsed (all open by default), and the
   // deployed line whose "Report issue" dialog is open.
@@ -402,6 +416,8 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   // accessoryPlan itself (not on LineItemData), so this just needs enough of
   // the row to resolve the accessory catalog (modelId/assetId/quantity).
   const [editAccessoryItem, setEditAccessoryItem] = useState<LineItemData | null>(null);
+  // An accessory row's "Remove with a reason…" target (a catalog DEFAULT needs its reason before it comes off).
+  const [takeOffTarget, setTakeOffTarget] = useState<{ parent: LineItemData; child: LineItemData } | null>(null);
   // Shortfall → sub-hire sheet target (row ⋯ › "Sub-hire shortfall").
   const [shortfall, setShortfall] = useState<ShortfallTarget | null>(null);
   // Bulk `Sub-hire N short`: the same sheet, walked one short line at a time.
@@ -1268,7 +1284,73 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     setManagingSubHireId(subHireId);
     setShowSubHireOrderDialog(true);
   };
+  // Row verbs added with the §7.1 menus. Each is an EXISTING write; a toast says what happened and
+  // carries the exact reverse where the write has one (Mark optional, accessory take-off / put-back).
+  const runWrite = (write: Promise<unknown>, done: string, undo?: () => Promise<unknown>) =>
+    write.then(
+      () => {
+        invalidate();
+        toast.success(done, undo ? { action: { label: "Undo", onClick: () => void undo().then(() => invalidate(), (e: Error) => toast.error(e.message)) } } : undefined);
+      },
+      (e: Error) => toast.error(e.message),
+    );
+  const setOptional = (item: LineItemData, optional: boolean) =>
+    lineItemWrites.update(
+      item.id,
+      optional ? { isOptional: true, updatedAt: Date.now() } : { isOptional: false, updatedAt: Date.now() },
+      [],
+      { entityName: item.description ?? "Line item", allowOverbook: false },
+    );
+  const savePlan = (parent: LineItemData, next: AccessoryPlanInput, done: string) => {
+    const prior = planInputOf(parent.accessoryPlan);
+    return runWrite(lineItemWrites.updateAccessoryPlan(parent.id, next), done, () => lineItemWrites.updateAccessoryPlan(parent.id, prior));
+  };
+  const takeOffAccessory = (parent: LineItemData, child: LineItemData) => {
+    if (removalNeedsReason(parent.accessoryPlan, child)) {
+      setTakeOffTarget({ parent, child });
+      return;
+    }
+    const next = planAfterRemoving(parent.accessoryPlan, child, "");
+    if (next) void savePlan(parent, next, "Accessory taken off");
+  };
+  const toggleSubHireGroupFlag = (group: SubHireGroupData, flag: "showOnQuote" | "showOnDocs") =>
+    // `updateSubHireGroupNative` full-replaces title / quantity / discount / both flags, so every one is resent.
+    runWrite(
+      subHireWrites.updateGroup(group.id, {
+        title: group.title,
+        quantity: group.quantity,
+        discount: group.discount != null ? Number(group.discount) : undefined,
+        showOnQuote: flag === "showOnQuote" ? group.showOnQuote === false : group.showOnQuote !== false,
+        showOnDocs: flag === "showOnDocs" ? !group.showOnDocs : !!group.showOnDocs,
+      }),
+      flag === "showOnQuote" ? "Quote visibility updated" : "Client documents updated",
+    );
   const handlers: EquipmentHandlers = {
+    toggleLineOptional: canDragEquipment
+      ? (item) =>
+          void runWrite(
+            setOptional(item, !item.isOptional),
+            item.isOptional ? "Item counts again" : "Marked optional",
+            () => setOptional(item, !!item.isOptional),
+          )
+      : undefined,
+    unsellLine: canDragEquipment && canUpdateAsset ? (item) => void runWrite(lineItemWrites.unsell(item.id), "Put back in the fleet") : undefined,
+    takeOffAccessory: canDragEquipment ? takeOffAccessory : undefined,
+    putBackAccessory: canDragEquipment
+      ? (parent, key) => void savePlan(parent, planAfterPuttingBack(parent.accessoryPlan, key), "Accessory put back")
+      : undefined,
+    confirmOrder: canUpdateSubHire ? (id) => setSubHireStatusMut.mutate({ id, next: "CONFIRMED" }) : undefined,
+    toggleSubHireShowOnQuote: canUpdateSubHire ? (g) => void toggleSubHireGroupFlag(g, "showOnQuote") : undefined,
+    toggleSubHireShowOnDocs: canUpdateSubHire ? (g) => void toggleSubHireGroupFlag(g, "showOnDocs") : undefined,
+    duplicateOrder: canCreateSubHire
+      ? (id) => void subHireWrites.duplicate(id).then((r) => { invalidate(); toast.success(`Duplicated as ${r.orderNumber}`); }, (e: Error) => toast.error(e.message))
+      : undefined,
+    removeSubHireItem:
+      canUpdateSubHire
+        ? (item) => {
+            if (item.subHireItemId) void runWrite(subHireWrites.removeItem(item.subHireItemId), "Removed from the order");
+          }
+        : undefined,
     editLine: (item, placement) => {
       setEditLineItemPlacement(placement);
       setEditLineItem(item);
@@ -1349,6 +1431,8 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     expandedGroups,
     pendingRemovalIds,
     overbookedMap: overbookedMap as Record<string, OverbookedInfo>,
+    stockMap: native.stockMap,
+    caseLabels,
     markerByTarget,
     draftSubHireIds,
     moneyLocked,
@@ -1765,6 +1849,16 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
 
       {/* Edit accessories dialog (kebab → "Edit accessories") */}
       <EditAccessoryPlanDialog item={editAccessoryItem} onClose={() => setEditAccessoryItem(null)} />
+      <AccessoryRemovalDialog
+        target={takeOffTarget ? { name: takeOffTarget.child.description ?? takeOffTarget.child.model?.name ?? "this accessory" } : null}
+        onClose={() => setTakeOffTarget(null)}
+        onConfirm={(reason) => {
+          const t = takeOffTarget;
+          setTakeOffTarget(null);
+          const next = t ? planAfterRemoving(t.parent.accessoryPlan, t.child, reason) : null;
+          if (t && next) void savePlan(t.parent, next, "Accessory removed");
+        }}
+      />
 
       {/* Phone row editor (a row tap): qty / price / discount, discussion + serials, availability */}
       <EquipmentRowEditor

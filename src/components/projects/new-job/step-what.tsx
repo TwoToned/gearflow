@@ -60,7 +60,7 @@ export function StepWhat({ draftId, orgId, data }: { draftId: string | undefined
     const model = equipmentRowModel(item, { overbooked: overbooked[item.id] });
     return {
       id: item.id, kind: model.kind, title: model.title, subtitle: model.subtitle, tags: model.tags,
-      glyphs: model.glyphs, flags: model.flags, facts: model.facts,
+      flags: model.flags, facts: model.facts,
       cells: {
         qty: <InlineEditableQuantity value={item.quantity} onSave={(next, allowOverbook) => edit(item, { field: "quantity", value: next, allowOverbook })} />,
         unit: <InlineEditablePrice value={num(item.unitPrice)} onSave={(next) => edit(item, { field: "unitPrice", value: next })} />,

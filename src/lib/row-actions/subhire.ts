@@ -48,18 +48,18 @@ function toggleItems(row: SubHireActionRow, ctx: SubHireActionCtx): Entry[] {
   ];
 }
 
-/**
- * Sub-hire ⋯ (spec §7.1): Open the order (E), Confirm the order (a draft), the documents toggles, Move, Duplicate the
- * order, Exclude from ROI, and on a line `Remove from the order` (danger, last). Absent handler = absent item.
- */
-export const buildSubHireActions: RowActionBuilder<SubHireActionRow, SubHireActionCtx> = (row, ctx): ActionMenuSpec => {
-  const entries: Entry[] = [
+function orderItems(row: SubHireActionRow, ctx: SubHireActionCtx): Entry[] {
+  return [
     ctx.onEditInOrder && { key: "edit-order", label: "Open the order", group: "edit", kbd: "E", icon: ExternalLink, onSelect: ctx.onEditInOrder },
     ctx.onEditPrice && { key: "edit-price", label: "Edit price", group: "edit", icon: Pencil, onSelect: ctx.onEditPrice },
     row.status === "DRAFT" && ctx.onConfirmOrder && { key: "confirm-order", label: "Confirm the order", group: "edit", icon: CheckCircle2, onSelect: ctx.onConfirmOrder },
     ctx.onMoveToCategory && { key: "move-category", label: "Move to…", group: "organise", kbd: "M", icon: ArrowRightLeft, onSelect: ctx.onMoveToCategory },
     ctx.onDuplicateOrder && { key: "duplicate-order", label: "Duplicate the order", group: "organise", icon: Copy, onSelect: ctx.onDuplicateOrder },
-    ...toggleItems(row, ctx),
+  ];
+}
+
+function tailItems(row: SubHireActionRow, ctx: SubHireActionCtx): Entry[] {
+  return [
     ctx.onToggleRoiExclusion && {
       key: "roi", label: row.excludeFromRoi ? "Include in ROI" : "Exclude from ROI", group: "reporting",
       icon: row.excludeFromRoi ? TrendingUp : TrendingDown, onSelect: ctx.onToggleRoiExclusion,
@@ -73,5 +73,12 @@ export const buildSubHireActions: RowActionBuilder<SubHireActionRow, SubHireActi
       },
     },
   ];
-  return { items: entries.filter((e): e is ActionItem => !!e) };
-};
+}
+
+/**
+ * Sub-hire ⋯ (spec §7.1): Open the order (E), Confirm the order (a draft), the documents toggles, Move, Duplicate the
+ * order, Exclude from ROI, and on a line `Remove from the order` (danger, last). Absent handler = absent item.
+ */
+export const buildSubHireActions: RowActionBuilder<SubHireActionRow, SubHireActionCtx> = (row, ctx): ActionMenuSpec => ({
+  items: [...orderItems(row, ctx), ...toggleItems(row, ctx), ...tailItems(row, ctx)].filter((e): e is ActionItem => !!e),
+});

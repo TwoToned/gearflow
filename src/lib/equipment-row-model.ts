@@ -129,17 +129,15 @@ function accessoriesText(item: LineItemData): string | undefined {
  * case, `accessories n`, the note and `price set by hand`. Every part is derived from the row; nothing is stored.
  */
 export function subtitleOf(item: LineItemData, ctx: EquipmentRowCtx = {}, kind: RowKind = rowKind(item)): string | undefined {
-  const parts: string[] = [];
-  if (kind === "subhire") parts.push(...subHireText(item));
-  const members = membersText(item, kind);
-  if (members) parts.push(members);
-  const serials = serialsText(item);
-  if (serials) parts.push(serials);
-  if (ctx.plannedCaseLabel) parts.push(`→ ${ctx.plannedCaseLabel}`);
-  const acc = accessoriesText(item);
-  if (acc) parts.push(acc);
-  if (item.notes) parts.push(item.notes);
-  if (item.priceOverridden) parts.push("price set by hand");
+  const parts = [
+    ...(kind === "subhire" ? subHireText(item) : []),
+    membersText(item, kind),
+    serialsText(item),
+    ctx.plannedCaseLabel && `→ ${ctx.plannedCaseLabel}`,
+    accessoriesText(item),
+    item.notes,
+    item.priceOverridden && "price set by hand",
+  ].filter((p): p is string => typeof p === "string" && p !== "");
   return parts.length ? parts.join(" · ") : undefined;
 }
 

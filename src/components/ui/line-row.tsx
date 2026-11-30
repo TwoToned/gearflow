@@ -268,6 +268,30 @@ function TitleLine({ row, linkRef }: { row: LineRowData; linkRef: React.Ref<HTML
   );
 }
 
+/** The right-hand fact and the folded rest: the row's own total-first card (`row.phone`), else the first qty/money fact. */
+function phoneFacts(row: LineRowData, columns: FactColumn[]): { right?: Fact; folded: Fact[] } {
+  const split = splitPhoneFacts(columns.map((c) => c.id), row.facts);
+  if (!row.phone) return split;
+  const hidden = new Set(row.phone.hide ?? []);
+  const folded = columns
+    .filter((c) => !hidden.has(c.id))
+    .map((c) => row.facts[c.id])
+    .filter((f): f is Fact => !!f && !(f.kind === "money" && f.amount == null));
+  return { right: row.phone.right, folded };
+}
+
+/** The phone card's right edge: the figure, bold on a total-first card, with `×qty` under it. */
+function PhoneRight({ row, fact }: { row: LineRowData; fact: Fact }) {
+  return (
+    <span className="flex shrink-0 flex-col items-end">
+      <span className={row.phone ? "font-semibold text-ink" : undefined}>
+        <FactBody fact={fact} />
+      </span>
+      {row.phone?.under && <span className="text-caption text-muted">{row.phone.under}</span>}
+    </span>
+  );
+}
+
 function phoneSubtitle(subtitle: string | undefined, folded: Fact[]): string {
   return [subtitle, ...folded.map(factText)].filter(Boolean).join(" · ");
 }
@@ -275,12 +299,7 @@ function phoneSubtitle(subtitle: string | undefined, folded: Fact[]): string {
 function PhoneRow({ row, columns, selection, wrapRow, leading }: RowProps) {
   const [expanded, setExpanded] = React.useState(false);
   const { linkRef, open, openable } = useWholeRowOpen(row);
-  const split = splitPhoneFacts(columns.map((c) => c.id), row.facts);
-  const right = row.phone ? row.phone.right : split.right;
-  const hidden = new Set(row.phone?.hide ?? []);
-  const folded = row.phone
-    ? columns.filter((c) => !hidden.has(c.id)).map((c) => row.facts[c.id]).filter((f): f is Fact => !!f && !(f.kind === "money" && f.amount == null) && f !== right)
-    : split.folded;
+  const { right, folded } = phoneFacts(row, columns);
   const sub = phoneSubtitle(row.subtitle, folded);
   const hasChildren = !!row.children?.length;
   const card = (
@@ -298,14 +317,7 @@ function PhoneRow({ row, columns, selection, wrapRow, leading }: RowProps) {
           </div>
           {sub && <div className="truncate text-caption text-muted">{sub}</div>}
         </div>
-        {right && (
-          <span className="flex shrink-0 flex-col items-end">
-            <span className={row.phone ? "font-semibold text-ink" : undefined}>
-              <FactBody fact={right} />
-            </span>
-            {row.phone?.under && <span className="text-caption text-muted">{row.phone.under}</span>}
-          </span>
-        )}
+        {right && <PhoneRight row={row} fact={right} />}
         {row.menu && <ActionMenu spec={row.menu} label={`${row.title} actions`} />}
       </div>
       {expanded && row.children?.map((c) => <PhoneChild key={c.id} child={c} selection={selection} />)}

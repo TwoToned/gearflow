@@ -57,6 +57,8 @@ export function equipmentColumns(showCost: boolean): FactColumn[] {
 /** A margin under 15% reads as a warning (the prototype's rule). */
 const LOW_MARGIN_PERCENT = 15;
 
+const money = (n: number) => formatCurrency(n, undefined, { cents: false });
+
 interface Placement {
   categoryId?: string;
   groupId?: string;
@@ -263,6 +265,18 @@ function circleLabel(title: string, tier: "DEFAULT" | "OPTIONAL", needsReason: b
   return needsReason ? `Remove ${title} (with a reason)` : `Remove ${title}`;
 }
 
+/** `×2 per unit`, then the planned case when there is one. */
+function accessorySubtitle(parent: LineItemData, k: LineItemData, c: Ctx): string {
+  const caseLabel = caseLabelOf(c, k);
+  const per = `×${perParentQuantity(k, parent)} per ${parent.kitId ? "kit" : "unit"}`;
+  return caseLabel ? `${per} · → ${caseLabel}` : per;
+}
+
+/** `Included` (a default) or `Added` (an optional someone opted into). */
+function accessoryStateFlag(tier: "DEFAULT" | "OPTIONAL"): RowFlag {
+  return tier === "OPTIONAL" ? { label: "Added", tone: "info" } : { label: "Included", tone: "neutral" };
+}
+
 /** One accessory row (spec §7.2) under its parent: included circle, tier tag, `×n per unit`, `no charge`, state word, ⋯. */
 function accessoryRow(parent: LineItemData, k: LineItemData, c: Ctx): LineRowData {
   const m = equipmentRowModel(k);
@@ -272,17 +286,15 @@ function accessoryRow(parent: LineItemData, k: LineItemData, c: Ctx): LineRowDat
   const planDriven = key != null;
   const canEdit = !!c.handlers.takeOffAccessory && canEditAccessoryPlan(parent);
   const takeOff = canEdit && planDriven ? () => c.handlers.takeOffAccessory?.(parent, k) : undefined;
-  const caseLabel = caseLabelOf(c, k);
-  const per = `×${perParentQuantity(k, parent)} per ${parent.kitId ? "kit" : "unit"}`;
   const charged = num(k.lineTotal) != null && Number(k.lineTotal) > 0;
   return {
     id: k.id,
     kind: "accessory",
     selectable: false,
     title: m.title,
-    subtitle: [per, caseLabel ? `→ ${caseLabel}` : null].filter(Boolean).join(" · "),
+    subtitle: accessorySubtitle(parent, k, c),
     tags: [tier],
-    flags: [{ label: tier === "OPTIONAL" ? "Added" : "Included", tone: tier === "OPTIONAL" ? "info" : "neutral" }],
+    flags: [accessoryStateFlag(tier)],
     facts: { qty: m.facts.qty, ...(charged ? { unit: m.facts.unit, total: m.facts.total } : {}) },
     cells: charged ? undefined : { total: <CellFigure>no charge</CellFigure> },
     lead: <AccessoryIncludedToggle included label={circleLabel(m.title, tier, needsReason)} onToggle={takeOff} />,
@@ -399,6 +411,15 @@ function subHireSource(shGroup: SubHireGroupData, item: LineItemData) {
   return item.subHireItemId ? (shGroup.items ?? []).find((i) => i.id === item.subHireItemId) : undefined;
 }
 
+/** The Cost and Margin cells (only under `Show cost & margin`); a margin under 15% reads as a warning. */
+function costCells(showCost: boolean, cost: number | null, margin: number | null): Record<string, React.ReactNode> {
+  if (!showCost) return {};
+  return {
+    cost: cost != null ? <CellFigure>{money(cost)}</CellFigure> : undefined,
+    margin: margin != null ? <CellFigure tone={margin < LOW_MARGIN_PERCENT ? "warn" : undefined}>{margin}%</CellFigure> : undefined,
+  };
+}
+
 /** A line the sub-hire order owns: no select box, its menu opens the order. Cost sits under the charge, margin in its column. */
 function subHireChildRow(item: LineItemData, shGroup: SubHireGroupData, c: Ctx): LineRowData {
   const status = shGroup.subHire.status;
@@ -429,12 +450,11 @@ function subHireChildRow(item: LineItemData, shGroup: SubHireGroupData, c: Ctx):
       unit: (
         <div className="flex flex-col items-end gap-0.5">
           <InlineEditablePrice value={num(item.unitPrice)} onSave={(next) => h.inlineUpdate(item, { field: "unitPrice", value: next })} />
-          {cost != null && <span className="text-micro text-muted">cost {formatCurrency(cost, undefined, { cents: false })}</span>}
+          {cost != null && <span className="text-micro text-muted">cost {money(cost)}</span>}
           <InlineEditablePercent value={num(item.discount)} onSave={(next) => h.inlineUpdate(item, { field: "discountPercent", value: next })} />
         </div>
       ),
-      ...(c.showCost ? { cost: cost != null ? <CellFigure>{formatCurrency(cost, undefined, { cents: false })}</CellFigure> : undefined } : {}),
-      ...(c.showCost && margin != null ? { margin: <CellFigure tone={margin < LOW_MARGIN_PERCENT ? "warn" : undefined}>{margin}%</CellFigure> } : {}),
+      ...costCells(c.showCost, cost, margin),
     },
     children: childRows(item, c),
     onOpen: open,
@@ -481,8 +501,6 @@ function groupItems(c: Ctx, group: GroupData, inRollup: boolean): LineItemData[]
   return items;
 }
 
-const money = (n: number) => formatCurrency(n, undefined, { cents: false });
-
 /** The group's sub-line: `n members · $bundle − disc · n shown on docs` (every part derived from the group's own rows). */
 function groupSubtitle(group: GroupData, members: LineItemData[]): string {
   const parts = [`${members.length} member${members.length === 1 ? "" : "s"}`];
@@ -502,15 +520,59 @@ function groupAvailability(members: LineItemData[], c: Ctx): React.ReactNode {
   return short > 0 ? <span className="text-table-cell text-t-out">{`Short ${short}`}</span> : <span className="text-table-cell text-ink-2">All free</span>;
 }
 
+function groupMenu(group: GroupData, cat: CategoryData | null, itemCount: number, label: string, c: Ctx): ActionMenuSpec {
+  const h = c.handlers;
+  const where = cat?.id ?? undefined;
+  return buildGroupActions(
+    { title: group.title, revealPriceInRollup: group.revealPriceInRollup },
+    {
+      inRollupCategory: cat?.pricingDisplay === "ROLLUP",
+      onEdit: () => h.editGroup(group),
+      onEditPrice: () => h.editGroupPrice(group),
+      onAddEquipment: () => h.addToTarget({ categoryId: where, groupId: group.id, label }, "own-stock"),
+      onAddKit: () => h.addToTarget({ categoryId: where, groupId: group.id, label }, "kit"),
+      onSaveAsTemplate: cat ? () => h.saveGroupAsTemplate(group) : undefined,
+      onMoveToCategory: () => h.moveGroup(group),
+      onTogglePriceReveal: () => h.toggleGroupPriceReveal(group),
+      onRemove: () => h.removeGroup(group, itemCount),
+    },
+  );
+}
+
+function groupCells(group: GroupData, items: LineItemData[], c: Ctx): Record<string, React.ReactNode> {
+  const h = c.handlers;
+  const bundle = groupAmount(group);
+  return {
+    availability: groupAvailability(items, c),
+    qty: <span className="text-table-cell text-ink-2">{group.quantity}</span>,
+    unit: (
+      <div className="flex flex-col items-end gap-0.5">
+        <InlineEditablePrice
+          value={num(group.price)}
+          disabled={c.moneyLocked}
+          onSave={(next) => h.inlineGroupPrice(group, { field: "price", value: next })}
+        />
+        <InlineEditableDiscount
+          discount={group.discount != null && Number(group.discount) > 0 ? Number(group.discount) : null}
+          discountMode={group.discountMode}
+          gross={lineGrossAmount({ unitPrice: num(group.price), quantity: group.quantity, duration: 1 })}
+          disabled={c.moneyLocked}
+          onSave={(amount, mode) => h.inlineGroupPrice(group, { field: "discount", value: amount, discountMode: mode })}
+        />
+      </div>
+    ),
+    // The bundle's derived charge (the group bills as ONE line); blank when nothing in it is priced.
+    total: <CellFigure>{bundle != null ? money(bundle) : "—"}</CellFigure>,
+  };
+}
+
 function projectGroupSection(group: GroupData, cat: CategoryData | null, container: string, containerIds: string[], c: Ctx): LineRowListSection | null {
   const h = c.handlers;
   const id = `grp-${group.id}`;
   const inRollup = cat?.pricingDisplay === "ROLLUP";
   const items = groupItems(c, group, inRollup);
   if (!items) return null;
-  const where = cat?.id ?? undefined;
   const label = `${cat?.name ?? "Uncategorized"} > ${group.title}`;
-  const bundle = groupAmount(group);
   const section: LineRowSectionData = {
     id,
     title: group.title,
@@ -519,42 +581,8 @@ function projectGroupSection(group: GroupData, cat: CategoryData | null, contain
     subtitle: groupSubtitle(group, items),
     flags: [{ label: "Group", tone: "neutral" }],
     extras: c.comments ? <CommentButton target={c.comments} lineId={group.id} targetType="group" /> : undefined,
-    menu: buildGroupActions(
-      { title: group.title, revealPriceInRollup: group.revealPriceInRollup },
-      {
-        inRollupCategory: inRollup,
-        onEdit: () => h.editGroup(group),
-        onEditPrice: () => h.editGroupPrice(group),
-        onAddEquipment: () => h.addToTarget({ categoryId: where, groupId: group.id, label }, "own-stock"),
-        onAddKit: () => h.addToTarget({ categoryId: where, groupId: group.id, label }, "kit"),
-        onSaveAsTemplate: cat ? () => h.saveGroupAsTemplate(group) : undefined,
-        onMoveToCategory: () => h.moveGroup(group),
-        onTogglePriceReveal: () => h.toggleGroupPriceReveal(group),
-        onRemove: () => h.removeGroup(group, items.length),
-      },
-    ),
-    cells: {
-      availability: groupAvailability(items, c),
-      qty: <span className="text-table-cell text-ink-2">{group.quantity}</span>,
-      unit: (
-        <div className="flex flex-col items-end gap-0.5">
-          <InlineEditablePrice
-            value={num(group.price)}
-            disabled={c.moneyLocked}
-            onSave={(next) => h.inlineGroupPrice(group, { field: "price", value: next })}
-          />
-          <InlineEditableDiscount
-            discount={group.discount != null && Number(group.discount) > 0 ? Number(group.discount) : null}
-            discountMode={group.discountMode}
-            gross={lineGrossAmount({ unitPrice: num(group.price), quantity: group.quantity, duration: 1 })}
-            disabled={c.moneyLocked}
-            onSave={(amount, mode) => h.inlineGroupPrice(group, { field: "discount", value: amount, discountMode: mode })}
-          />
-        </div>
-      ),
-      // The bundle's derived charge (the group bills as ONE line); blank when nothing in it is priced.
-      total: <CellFigure>{bundle != null ? money(bundle) : "—"}</CellFigure>,
-    },
+    menu: groupMenu(group, cat, items.length, label, c),
+    cells: groupCells(group, items, c),
   };
   sectionMetaFor(c, id, container, containerIds, !c.canDrag || !cat);
   const collapsed = !c.expandedGroups.has(group.id);
@@ -581,6 +609,34 @@ function subHireSubtitle(group: SubHireGroupData, count: number, margin: number 
   return parts.join(" · ");
 }
 
+function subHireGroupMenu(group: SubHireGroupData, c: Ctx): ActionMenuSpec {
+  const h = c.handlers;
+  return buildSubHireActions(
+    { title: group.title, status: group.subHire.status, showOnQuote: group.showOnQuote, showOnDocs: group.showOnDocs },
+    {
+      onEditInOrder: () => h.editInOrder(group.subHire.id),
+      onEditPrice: () => h.editSubHirePrice(group),
+      onConfirmOrder: h.confirmOrder ? () => h.confirmOrder?.(group.subHire.id) : undefined,
+      onMoveToCategory: () => h.moveSubHireGroup(group),
+      onDuplicateOrder: h.duplicateOrder ? () => h.duplicateOrder?.(group.subHire.id) : undefined,
+      onToggleShowOnQuote: h.toggleSubHireShowOnQuote ? () => h.toggleSubHireShowOnQuote?.(group) : undefined,
+      onToggleShowOnDocs: h.toggleSubHireShowOnDocs ? () => h.toggleSubHireShowOnDocs?.(group) : undefined,
+    },
+  );
+}
+
+function subHireGroupCells(group: SubHireGroupData, margin: number | null, c: Ctx): Record<string, React.ReactNode> {
+  const h = c.handlers;
+  const supplier = group.subHire.supplier?.name;
+  return {
+    availability: <span className="text-table-cell text-ink-2">{supplier ? `External · ${supplier}` : "External"}</span>,
+    qty: <span className="text-table-cell text-ink-2">{group.quantity}</span>,
+    cost: <InlineEditablePrice value={num(group.cost)} onSave={(next) => h.inlineSubHirePrice(group, { cost: next ?? null })} />,
+    margin: margin != null ? <CellFigure tone={margin < LOW_MARGIN_PERCENT ? "warn" : undefined}>{margin}%</CellFigure> : undefined,
+    total: <InlineEditablePrice value={num(group.charge)} onSave={(next) => h.inlineSubHirePrice(group, { charge: next ?? null })} />,
+  };
+}
+
 function subHireGroupSection(group: SubHireGroupData, cat: CategoryData | null, container: string, containerIds: string[], c: Ctx): LineRowListSection {
   const h = c.handlers;
   const id = `shg-${group.id}`;
@@ -596,35 +652,8 @@ function subHireGroupSection(group: SubHireGroupData, cat: CategoryData | null, 
     depth: 1,
     subtitle: subHireSubtitle(group, kids.length, margin),
     flags: [{ label: "Sub-hire", tone: "neutral" }, ...orderFlags({ draftOrder: c.draftSubHireIds.has(group.subHire.id), orderStatus: status })],
-    menu: buildSubHireActions(
-      { title: group.title, status, showOnQuote: group.showOnQuote, showOnDocs: group.showOnDocs },
-      {
-        onEditInOrder: () => h.editInOrder(group.subHire.id),
-        onEditPrice: () => h.editSubHirePrice(group),
-        onConfirmOrder: h.confirmOrder ? () => h.confirmOrder?.(group.subHire.id) : undefined,
-        onMoveToCategory: () => h.moveSubHireGroup(group),
-        onDuplicateOrder: h.duplicateOrder ? () => h.duplicateOrder?.(group.subHire.id) : undefined,
-        onToggleShowOnQuote: h.toggleSubHireShowOnQuote ? () => h.toggleSubHireShowOnQuote?.(group) : undefined,
-        onToggleShowOnDocs: h.toggleSubHireShowOnDocs ? () => h.toggleSubHireShowOnDocs?.(group) : undefined,
-      },
-    ),
-    cells: {
-      availability: <span className="text-table-cell text-ink-2">{group.subHire.supplier?.name ? `External · ${group.subHire.supplier.name}` : "External"}</span>,
-      qty: <span className="text-table-cell text-ink-2">{group.quantity}</span>,
-      cost: (
-        <InlineEditablePrice
-          value={num(group.cost)}
-          onSave={(next) => h.inlineSubHirePrice(group, { cost: next ?? null })}
-        />
-      ),
-      margin: margin != null ? <CellFigure tone={margin < LOW_MARGIN_PERCENT ? "warn" : undefined}>{margin}%</CellFigure> : undefined,
-      total: (
-        <InlineEditablePrice
-          value={num(group.charge)}
-          onSave={(next) => h.inlineSubHirePrice(group, { charge: next ?? null })}
-        />
-      ),
-    },
+    menu: subHireGroupMenu(group, c),
+    cells: subHireGroupCells(group, margin, c),
   };
   sectionMetaFor(c, id, container, containerIds, !c.canDrag || !cat);
   const collapsed = !c.expandedGroups.has(group.id);

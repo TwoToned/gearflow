@@ -1174,8 +1174,42 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
 - **Orders section.** The job's sub-hire orders are `selectable: false` rows pinned at the end of the table
   (`equipment-orders-section.ts`); ⋯ = Edit order, the next lifecycle step and Cancel, from ONE transition table
   (`src/lib/sub-hire-transitions.ts`, also used by the order dialog).
-- **Desktop cells** (`cells` slot): per-line discussion badge + serial indicator (Stage cell), inline qty / price / discount
-  (`$ / %`; plain % on sub-hire children). E / M / D hotkeys are driven by the row's own menu `kbd`.
+- **The row (UX fidelity, slice B1).** Columns are select · Item · Availability · Qty · Unit · [Cost · Margin under `Show cost
+  & margin`] · Total · ⋯ (`equipmentColumns`): no Stage column (the stage is a dot-word in the Item cell) and no Disc. column
+  (the discount sits under Unit: `+ Discount` on hover, `−10%` once set). Every state is a WORD (D91), never an icon-only
+  glyph (`glyphsFor` is gone): `Optional`, `Price hidden` / `Price shown` (combined category), `ROI excluded`, `Needs review` /
+  `Follow up` (the marker's kind), `Added after lock` (instead of `Unpriced`), `Prepped` / `Out` / `Returned`, the sub-hire
+  order status. Kind tags: Kit · Sub-hire · Custom · Container · `Sale · new stock` / `Sale · from fleet`; a Project Group head
+  says `Group`. **Availability** is derived from the one overbooking sweep (`reconstructOverbookedStatus` fills an optional
+  `stockOut` map with `stockPositionOf(effective, booked)`; `useNativeEquipmentTab` returns it as `stockMap`): `2 of 10 free`,
+  `Short 2`, `External · <supplier>`, `30 to sell`, `All free` (a group), `Free` (a container). **Sub-line** (`subtitleOf`):
+  kit `n items · kit price|itemised`; sub-hire `SH-0012 · via Supplier · n items`; serials (collapsing to `n serials assigned`
+  past two); `→ <planned case>` (labels from `projectContainers.listForProject`, read only with `warehouse:read`);
+  `accessories n`; the note; `price set by hand`. A group head's sub-line is `n members · $bundle − disc · n shown on docs`; a
+  sub-hire group's is `SH-0012 · via X · n items · 23% margin · shown as sub-hired · not on quote` (margin only under Show cost).
+  A sub-hire line shows `cost $` under its charge and its margin in the Margin column (warn under 15%).
+- **Row ⋯ (spec §7.1), each item only when an existing write backs it.** Gear line: Edit (E) · Edit accessories · [Un-sell on a
+  from-fleet sale: `unsellLineItemNative`] · `Sub-hire the shortfall · n` · `Move to…` (ONE item: a parent with Category… /
+  Group… when both apply; M) · Attach to a task · Show/Hide this price · Mark optional / Make it count (a plain `isOptional`
+  patch, Undo in the toast) · Exclude from ROI · Needs review · Follow up · Delete (D). Sub-hire (group head and line): Open
+  the order (E) · Confirm the order (a draft: the existing status write) · Duplicate the order (`duplicateSubHireNative`) ·
+  Take off the quote / Show on quote and Show as sub-hired (`updateSubHireGroupNative`, which full-replaces, so title, quantity
+  and the group's stored discount are resent) · Exclude from ROI · `Remove from the order` (a line; `removeSubHireItemNative`,
+  confirm, last). Group: `Ungroup (keep the lines)` is the old Delete (the write already keeps the lines). Not built (no
+  backing write): Duplicate a line, Serials as a menu entry (the serial indicator still opens it), kit pricing toggle and
+  Sync members (`pricingMode` is immutable on patch; sync is project-wide), the sale New stock / From fleet switch (`saleMode`
+  is immutable), Comment as a menu item (the badge opens the thread), kit-member ⋯ and inline member qty.
+- **Accessory rows (spec §7.2)** under their parent line: an included circle, name, `DEFAULT` / `OPTIONAL`, `×n per unit|kit`,
+  the planned case, qty, `no charge`, `Included` / `Added`, a ⋯, and one struck-through `Removed · <reason>` row per catalog
+  default taken off (`removedAccessories`, derived on read from the parent's `accessoryPlan`). Every change is the parent's ONE
+  plan write (`updateAccessoryPlanNative`, via `src/lib/accessory-plan-row.ts`): the circle on a DEFAULT asks for a reason
+  (`AccessoryRemovalDialog`), on an added OPTIONAL it just un-adds, on a `Removed` row it puts the default back; each toasts
+  an Undo that re-sends the prior plan. Adding a not-yet-added OPTIONAL stays in `Edit accessories` (its catalog is not on the
+  row); a serial accessory is not plan-driven, so only the editor changes it.
+- **Phone rows**: the total bold on the right with `×qty` under it (`LineRowData.phone`), the state words and sub-line under
+  the name, ⋯ always shown.
+- **Desktop cells** (`cells` slot): inline qty / price / discount (`$ / %`; plain % on sub-hire children); the discussion badge
+  and serial indicator follow the title (`titleExtras`). E / M / D hotkeys are driven by the row's own menu `kbd`.
 - **Phone.** A row tap opens `RowEditorSheet` (`equipment-row-editor.tsx`), saved through ONE `patchNative` via
   `computeRowSheetPayload` (the same payload builder as the dialog and the inline cells; the sheet's resolved dollar discount
   is passed through with `discountMode`, never re-derived). It carries what desktop shows in `cells`: the discussion badge

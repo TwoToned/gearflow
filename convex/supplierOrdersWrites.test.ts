@@ -324,7 +324,7 @@ describe("supplierOrders.getDetail", () => {
     if (!res) throw new Error("expected order");
     expect(res.orderNumber).toBe("PO-1");
     expect(res.supplier).toEqual({ id: "s1", name: "Acme" });
-    expect(res.project).toEqual({ id: "P1", name: "Gig", projectNumber: "P1" });
+    expect(res.project).toEqual({ id: "P1", name: "Gig", projectNumber: "P1", rentalEndDate: null });
     expect(res.items).toHaveLength(1);
     expect(res.items[0]).toMatchObject({ description: "Console x1", model: { id: "mo1", name: "Console" }, asset: { id: "as1", assetTag: "TAG-1" } });
     expect(res.assets).toEqual([{ id: "as1", assetTag: "TAG-1", status: "AVAILABLE", model: { id: "mo1", name: "Console" } }]);

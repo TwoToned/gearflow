@@ -1117,8 +1117,12 @@ actor), from the same `deriveEntryMoney`.
 ## Crew record and documents (UX Phase 13, spec §9m, D72)
 
 `/crew/[id]` is a `RecordShell` page (the same shell as Client / Supplier): `Overview · Calls · Timesheets ·
-Availability · Documents · History`, plus the pre-existing `Calendar` tab (the member's calendar-feed card) kept
-at the end so nothing is lost. `?tab=` is the URL (an unknown or absent tab falls back to Overview; the old
+Availability · Documents · History`. The calendar feed is a DIALOG opened from ⋯ `Calendar feed…` (spec §9m.4; the
+slash command `switch-tab:calendar` opens it too), not a tab. Overview (run 2): overline `This week`, `2 calls · 18 h`,
+lead `Next: role · #job · Tue 11 Nov 06:30`; health = each unconfirmed call (`Calls ›`, the offer itself is re-sent from
+Calls because it emails), the worst document, `n timesheets awaiting approval · h` (`Review ›`); Rates · Role ·
+Availability columns, Upcoming calls rows, Notes + Emergency contact, Recent; the rail is This week / Rates / Role.
+The Calls `Upcoming` word is the prototype's: the call has not ended before today, whatever its state. `?tab=` is the URL (an unknown or absent tab falls back to Overview; the old
 slash-command tab names `assignments` / `time-entries` map to `calls` / `timesheets`). Overview is a headline
 (`Next call 12 Dec`), health rows (the worst document expiry, calls awaiting an answer, unavailable now), and
 Contact / Work / Rates columns; **Rates exist only when the server sent them** (the pay line,

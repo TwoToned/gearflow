@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
  * audit row is replaced by the note's own text, so a note never shows twice. Everything else is the record's
  * audit log, newest first.
  */
-export type HistoryKind = "note" | "change";
+type HistoryKind = "note" | "change";
 interface HistoryEvent { key: string; at: number; who: string; text: string; kind: HistoryKind }
 
 const WORDS: { key: "all" | HistoryKind; label: string }[] = [
@@ -49,25 +49,11 @@ function NoteText({ orgId, threadId }: { orgId: string; threadId: string }) {
   return <span className="whitespace-pre-wrap">{first?.body ?? ""}</span>;
 }
 
-export function RecordHistory({ entityType, entityId, canPost = true }: { entityType: string; entityId: string; canPost?: boolean }) {
-  const { formatDate, formatDateWithTime } = useFormatters();
-  const { data: activeOrg } = useActiveOrganization();
-  const orgId = activeOrg?.id;
-  const { data } = useEntityActivityLog(entityType, entityId, FETCH);
-  const notes = useNotes(orgId, entityType, entityId);
+/** The composer's state and its one write (an entity comment thread); a failed post toasts and keeps the draft. */
+function useNotePost(entityType: string, entityId: string) {
   const writes = useCollaborationWrites();
-  const [word, setWord] = React.useState<"all" | HistoryKind>("all");
-  const [limit, setLimit] = React.useState(PAGE);
   const [draft, setDraft] = React.useState("");
   const [posting, setPosting] = React.useState(false);
-
-  const audit = ((data?.items ?? []) as AuditItem[])
-    .filter((a) => a.action !== "comment_created")
-    .map<HistoryEvent>((a) => ({ key: `a-${a.id}`, at: new Date(a.createdAt ?? 0).getTime(), who: a.userName ?? "", text: a.summary ?? "", kind: "change" }));
-  const all = [...audit, ...notes].sort((a, b) => b.at - a.at);
-  const visible = word === "all" ? all : all.filter((e) => e.kind === word);
-  const shown = visible.slice(0, limit);
-
   const post = async () => {
     const text = draft.trim();
     if (!text || posting) return;
@@ -81,23 +67,47 @@ export function RecordHistory({ entityType, entityId, canPost = true }: { entity
       setPosting(false);
     }
   };
+  return { draft, setDraft, post };
+}
+
+/** The one-line composer (`Leave a note for the team`, Post). */
+function NoteComposer({ entityType, entityId }: { entityType: string; entityId: string }) {
+  const { draft, setDraft, post } = useNotePost(entityType, entityId);
+  return (
+    <form className="flex items-center gap-3 border-b border-line pb-2" onSubmit={(e) => { e.preventDefault(); void post(); }}>
+      <input
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        placeholder="Leave a note for the team"
+        aria-label="Add a note"
+        autoComplete="off"
+        className="min-h-11 w-full bg-transparent text-ui-text text-ink outline-none placeholder:text-muted"
+      />
+      <LinkButton onClick={() => void post()}>Post</LinkButton>
+    </form>
+  );
+}
+
+export function RecordHistory({ entityType, entityId }: { entityType: string; entityId: string }) {
+  const { formatDate, formatDateWithTime } = useFormatters();
+  const { data: activeOrg } = useActiveOrganization();
+  const orgId = activeOrg?.id;
+  const { data } = useEntityActivityLog(entityType, entityId, FETCH);
+  const notes = useNotes(orgId, entityType, entityId);
+  const [word, setWord] = React.useState<"all" | HistoryKind>("all");
+  const [limit, setLimit] = React.useState(PAGE);
+
+  const audit = ((data?.items ?? []) as AuditItem[])
+    .filter((a) => a.action !== "comment_created")
+    .map<HistoryEvent>((a) => ({ key: `a-${a.id}`, at: new Date(a.createdAt ?? 0).getTime(), who: a.userName ?? "", text: a.summary ?? "", kind: "change" }));
+  const all = [...audit, ...notes].sort((a, b) => b.at - a.at);
+  const visible = word === "all" ? all : all.filter((e) => e.kind === word);
+  const shown = visible.slice(0, limit);
 
   let lastDay = "";
   return (
     <div>
-      {canPost ? (
-        <form className="flex items-center gap-3 border-b border-line pb-2" onSubmit={(e) => { e.preventDefault(); void post(); }}>
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Leave a note for the team"
-            aria-label="Add a note"
-            autoComplete="off"
-            className="min-h-11 w-full bg-transparent text-ui-text text-ink outline-none placeholder:text-muted"
-          />
-          <LinkButton onClick={() => void post()}>Post</LinkButton>
-        </form>
-      ) : null}
+      <NoteComposer entityType={entityType} entityId={entityId} />
       <div role="group" aria-label="Filter" className="flex flex-wrap gap-x-4 py-1">
         {WORDS.map((w) => (
           <button key={w.key} type="button" aria-pressed={word === w.key} onClick={() => { setWord(w.key); setLimit(PAGE); }} className={cn("min-h-9 text-ui-text hover:text-ink", word === w.key ? "font-semibold text-ink" : "text-muted")}>

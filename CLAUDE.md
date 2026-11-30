@@ -708,6 +708,11 @@ download is `/api/crew/documents/[id]/file`. `crewWrites.deleteNative` refuses a
 (C2) and deletes their documents and files with them. A People list that reads a capped set reads it
 newest-first and shows a figure that the cap could have cut as `at least $X`, never a confident total.
 
+**Record Overview and History are ONE kit** (`src/components/people/record-overview.tsx`, `record-history.tsx`): every
+record composes `OverviewHero` / `FactsBand` / `OverviewRows` / `NotesBlock` / `RecentBlock` and a per-record `RailBlock`
+rail; never hand-build a second Overview. A note is an entity comment thread (`collaboration.createThread`); the crew
+calendar feed is a dialog from ⋯, not a tab. FEATUREDOCS/22 "Record Overview, rail, History…".
+
 ### People create / edit are URL-driven sheets with exact server Undos (UX Phase 13 slice 4)
 Clients, suppliers, crew and supplier orders are created and edited in `src/components/people/sheets/` (`FormSheet`,
 hosted once per route group in `people-sheet-hosts.tsx`): `?new=1` / `?edit=1` / `?new-order=1`, and the old `/new` and

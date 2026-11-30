@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { Download, Pencil, Trash2 } from "lucide-react";
+import { Pencil } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 
-import { Button } from "@/components/ui/button";
-import { ActionMenu } from "@/components/ui/action-menu";
 import { RecordRows, type HealthItem } from "@/components/people/record-shell";
+import { downloadUrl } from "@/lib/download-url";
+import { buildContactRowActions, buildDownloadBulk, buildPeopleFileActions } from "@/lib/row-actions/people-record";
 import type { ActionMenuSpec, StatusValue } from "@/lib/primitives/types";
 import { fileSizeLabel } from "@/lib/file-size";
 import { dayLabel } from "@/lib/list-views/people";
@@ -27,16 +28,14 @@ export interface DocumentRow {
 const DAY_MS = 86_400_000;
 const contactLabel = (c: ContactRow) => c.name || c.email || c.phone || "contact";
 
-function AddBar({ label, onAdd }: { label: string; onAdd?: () => void }) {
-  if (!onAdd) return null;
-  return (
-    <div className="mb-3 flex justify-end">
-      <Button variant="line" size="sm" onClick={onAdd}>{label}</Button>
-    </div>
-  );
-}
 
 // ─── Contacts ──────────────────────────────────────────────────────────────────────────
+
+/** The page ⋯'s `Add contact…` / `Upload document…` land on the tab with `?add=1`: open the sheet at once (writers only). */
+function useAddRequested(canUpdate: boolean): boolean {
+  const params = useSearchParams();
+  return canUpdate && params.get("add") === "1";
+}
 
 export function ContactsTab({
   contacts,
@@ -51,25 +50,23 @@ export function ContactsTab({
   onEdit: (id: string, v: ContactValues) => Promise<boolean>;
   onRemove: (id: string, label: string) => Promise<boolean>;
 }) {
-  const [adding, setAdding] = React.useState(false);
+  const [adding, setAdding] = React.useState(useAddRequested(canUpdate));
   const [editing, setEditing] = React.useState<ContactRow | null>(null);
-  const menu = (c: ContactRow): ActionMenuSpec => ({
-    items: [
-      { key: "edit", label: "Edit…", group: "organise", icon: Pencil, kbd: "E", onSelect: () => setEditing(c) },
-      { key: "remove", label: "Remove…", group: "danger", icon: Trash2, danger: true, onSelect: () => void onRemove(c.id, contactLabel(c)), confirm: { title: `Remove ${contactLabel(c)}?`, body: "The contact is removed from this supplier. You can undo it for a few minutes.", confirmLabel: "Remove contact" } },
-    ],
-  });
+  // A supplier's contacts have no primary write, so `Make primary` is absent here (it stays absent, not disabled).
+  const menu = (c: ContactRow): ActionMenuSpec =>
+    buildContactRowActions({ label: contactLabel(c), email: c.email, onEdit: canUpdate ? () => setEditing(c) : undefined, onRemove: canUpdate ? () => void onRemove(c.id, contactLabel(c)) : undefined });
   return (
     <div>
-      <AddBar label="Add contact" onAdd={canUpdate ? () => setAdding(true) : undefined} />
       <RecordRows
         noun="contact"
         empty="No other contacts yet. The supplier's main contact is on Overview."
+        action={canUpdate ? { label: "+ Add contact", onSelect: () => setAdding(true) } : undefined}
+        footer={`${contacts.length} ${contacts.length === 1 ? "contact" : "contacts"}`}
         rows={contacts.map((c) => ({
           id: c.id,
           title: contactLabel(c),
           meta: [c.role, c.email, c.phone],
-          trailing: canUpdate ? <ActionMenu spec={menu(c)} label={`${contactLabel(c)} actions`} /> : undefined,
+          menu: menu(c),
         }))}
       />
       {adding ? <ContactSheet open onOpenChange={(o) => !o && setAdding(false)} onSave={onAdd} /> : null}
@@ -114,28 +111,39 @@ export function DocumentsTab({
   onEdit: (id: string, v: DocumentValues) => Promise<boolean>;
   onRemove: (id: string, name: string) => Promise<boolean>;
 }) {
-  const [adding, setAdding] = React.useState(false);
+  const [adding, setAdding] = React.useState(useAddRequested(canUpdate));
   const [editing, setEditing] = React.useState<DocumentRow | null>(null);
-  const menu = (d: DocumentRow): ActionMenuSpec => ({
-    items: [
-      ...(d.file ? [{ key: "open", label: "Open file", group: "organise" as const, icon: Download, onSelect: () => void window.open(d.file!.url, "_blank", "noopener") }] : []),
-      { key: "edit", label: "Edit…", group: "organise", icon: Pencil, kbd: "E", onSelect: () => setEditing(d) },
-      { key: "remove", label: "Remove…", group: "danger", icon: Trash2, danger: true, onSelect: () => void onRemove(d.id, d.name), confirm: { title: `Remove ${d.name}?`, body: "This deletes the document and its file for good. It cannot be undone.", confirmLabel: "Delete document" } },
-    ],
-  });
+  const byId = new Map(documents.map((d) => [d.id, d]));
+  const menu = (d: DocumentRow): ActionMenuSpec => {
+    const base = buildPeopleFileActions({
+      label: d.name,
+      removeCopy: { body: "This deletes the document and its file for good. It cannot be undone.", confirmLabel: "Delete document" },
+      onOpen: d.file ? () => void window.open(d.file!.url, "_blank", "noopener") : undefined,
+      onDownload: d.file ? () => downloadUrl(d.file!.url, d.file!.fileName) : undefined,
+      onRemove: canUpdate ? () => void onRemove(d.id, d.name) : undefined,
+    });
+    // `Change expiry…` / `Edit…` sit between the file verbs and the red Remove.
+    const edit = canUpdate ? [{ key: "edit", label: d.expiryDate != null ? "Change expiry…" : "Set expiry…", group: "edit" as const, icon: Pencil, kbd: "E", onSelect: () => setEditing(d) }] : [];
+    const last = base.items.length - 1;
+    const hasRemove = canUpdate && last >= 0;
+    return { items: hasRemove ? [...base.items.slice(0, last), ...edit, base.items[last]] : [...base.items, ...edit] };
+  };
+  const soon = documents.filter((d) => ["soon", "expired"].includes(documentExpiry(d.expiryDate, now).state)).length;
   return (
     <div>
-      <AddBar label="Add document" onAdd={canUpdate ? () => setAdding(true) : undefined} />
       <RecordRows
         noun="document"
         empty="No documents yet. Keep insurance and contracts here, with an expiry date."
+        action={canUpdate ? { label: "Upload", onSelect: () => setAdding(true) } : undefined}
+        bulk={(ids) => buildDownloadBulk(() => ids.forEach((id) => { const f = byId.get(id)?.file; if (f) downloadUrl(f.url, f.fileName); }))}
+        bulkNoun="file"
+        footer={`${documents.length} ${documents.length === 1 ? "file" : "files"}${soon ? ` · ${soon} expiring within 30 days` : ""}`}
         rows={documents.map((d) => ({
           id: d.id,
           title: d.name,
-          href: d.file?.url,
           meta: [d.kind, d.expiryDate != null ? `expires ${dayLabel(Math.floor(d.expiryDate / DAY_MS))}` : null, d.file ? fileSizeLabel(d.file.fileSize) : null],
           status: expiryStatus(d, now),
-          trailing: canUpdate ? <ActionMenu spec={menu(d)} label={`${d.name} actions`} /> : undefined,
+          menu: menu(d),
         }))}
       />
       {adding ? <DocumentSheet open onOpenChange={(o) => !o && setAdding(false)} onSave={(v, file) => (file ? onAdd(v, file) : Promise.resolve(false))} /> : null}

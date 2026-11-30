@@ -58,9 +58,12 @@ export const listBySupplier = query({
         returnDueDate: o.returnDueDate ?? null,
         returnedDate: o.returnedDate ?? null,
         orderDate: o.orderDate ?? null,
+        expectedDate: o.expectedDate ?? null,
         ...(showMoney ? { total: o.total ?? null } : {}),
         project,
         _count: { items: items.length },
+        // Units across the order's lines (a line without a quantity counts as 1), derived from the items already read.
+        units: items.reduce((n, i) => n + (i.quantity ?? 1), 0),
       });
     }
     return { orders: out, total: out.length };
@@ -96,10 +99,10 @@ export const getDetail = query({
 
     const supplier = await ctx.db.query("suppliers").withIndex("by_cuid", (q) => q.eq("id", order.supplierId)).first();
 
-    let project: { id: string; name: string; projectNumber: string } | null = null;
+    let project: { id: string; name: string; projectNumber: string; rentalEndDate: number | null } | null = null;
     if (order.projectId) {
       const p = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", order.projectId as string)).first();
-      project = p && p.organizationId === orgId ? { id: p.id, name: p.name, projectNumber: p.projectNumber } : null;
+      project = p && p.organizationId === orgId ? { id: p.id, name: p.name, projectNumber: p.projectNumber, rentalEndDate: p.rentalEndDate ?? null } : null;
     }
 
     const items = await ctx.db.query("supplierOrderItems").withIndex("by_orderId", (q) => q.eq("orderId", order.id)).collect();

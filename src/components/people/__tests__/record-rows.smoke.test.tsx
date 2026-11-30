@@ -51,7 +51,7 @@ describe("RecordRows", () => {
 
   it("ticks rows into a BulkBar whose verbs carry the count, and the row ⋯ opens", async () => {
     const copy = vi.fn();
-    render(<RecordRows noun="job" empty="none" rows={rows(3)} bulk={(ids) => [{ key: "copy", label: (n) => `Copy ${n} numbers`, onSelect: () => copy(ids) }]} />);
+    render(<RecordRows noun="job" empty="none" rows={rows(3)} bulk={(ids) => [{ key: "copy", group: "reporting" as const, label: (n) => `Copy ${n} numbers`, onSelect: () => copy(ids) }]} />);
     expect(screen.getAllByRole("checkbox").length).toBe(4); // select-page + 3 rows
     await userEvent.click(screen.getByRole("checkbox", { name: "Select Job 0" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Select Job 2" }));
@@ -88,7 +88,7 @@ describe("RecordShell phone primary", () => {
       status={{ label: "Active", intent: "success" }}
       meta={[]}
       phonePrimary={{ label: "Edit", onSelect: vi.fn() }}
-      tabs={[{ value: "overview", label: "Overview", panel: <RecordRows noun="job" empty="x" rows={rows(2)} bulk={bulk ? () => [{ key: "c", label: () => "Copy", onSelect: vi.fn() }] : undefined} /> }]}
+      tabs={[{ value: "overview", label: "Overview", panel: <RecordRows noun="job" empty="x" rows={rows(2)} bulk={bulk ? () => [{ key: "c", group: "reporting" as const, label: () => "Copy", onSelect: vi.fn() }] : undefined} /> }]}
     />
   );
 

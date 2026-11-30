@@ -5,7 +5,6 @@ import Link from "next/link";
 
 import { HealthRows, Overline, type HealthItem } from "@/components/people/record-shell";
 import { useFormatters } from "@/components/providers/format-provider";
-import { Button } from "@/components/ui/button";
 import { StatusWord } from "@/components/ui/status-word";
 import { useEntityActivityLog } from "@/hooks/use-activity-log";
 import type { StatusValue } from "@/lib/primitives/types";
@@ -56,7 +55,7 @@ export function Column({ title, children, links }: { title: string; children: Re
   );
 }
 
-export interface OverviewRow {
+interface OverviewRow {
   id: string;
   title: string;
   /** The mono id before the title (`#2341`, `SH-0012`). */
@@ -170,5 +169,3 @@ export function Line({ label, children }: { label?: string; children: React.Reac
     <div className="text-ink">{children}</div>
   );
 }
-
-export { Button };

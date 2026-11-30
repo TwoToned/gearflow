@@ -95,7 +95,7 @@ export function buildSubHireRowActions(ctx: { onOpenOrder?: () => void; onOpenJo
 
 // ─── Contacts and files (client, supplier, order) ────────────────────────
 
-export interface ContactRowCtx {
+interface ContactRowCtx {
   /// Absent without `update`: the contact can only be read.
   onEdit?: () => void;
   /// Absent for the primary contact already, or when the record has no primary write (a supplier).
@@ -111,7 +111,7 @@ export function buildContactRowActions(ctx: ContactRowCtx): ActionMenuSpec {
     items: compact([
       ctx.onEdit && { key: "edit", label: "Edit…", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
       ctx.onMakePrimary && { key: "primary", label: "Make primary", group: "edit", icon: Star, onSelect: ctx.onMakePrimary },
-      ctx.email && { key: "email", label: "Email", group: "reporting", icon: Mail, onSelect: () => { window.location.href = `mailto:${ctx.email}`; } },
+      !!ctx.email && { key: "email", label: "Email", group: "reporting", icon: Mail, onSelect: () => { window.location.href = `mailto:${ctx.email}`; } },
       ctx.onRemove && {
         key: "remove", label: "Remove…", group: "danger", icon: Trash2, danger: true, onSelect: ctx.onRemove,
         confirm: { title: `Remove ${ctx.label}?`, body: "The contact is removed from this record. Its jobs, quotes and invoices are not affected.", confirmLabel: "Remove contact" },
@@ -120,12 +120,14 @@ export function buildContactRowActions(ctx: ContactRowCtx): ActionMenuSpec {
   };
 }
 
-export interface PeopleFileCtx {
+interface PeopleFileCtx {
   onOpen?: () => void;
   onDownload?: () => void;
   /// Absent without `update`. Deleting a stored file has no Undo.
   onRemove?: () => void;
   label: string;
+  /** Wording for a record whose file is a document with a row of its own (`Delete document`). */
+  removeCopy?: { body: string; confirmLabel: string };
 }
 
 /** `Open · Download · Remove…` (red last, confirmed; removing a stored file cannot be undone). */
@@ -136,7 +138,7 @@ export function buildPeopleFileActions(ctx: PeopleFileCtx): ActionMenuSpec {
       ctx.onDownload && { key: "download", label: "Download", group: "edit", icon: Download, onSelect: ctx.onDownload },
       ctx.onRemove && {
         key: "remove", label: "Remove…", group: "danger", icon: Trash2, danger: true, onSelect: ctx.onRemove,
-        confirm: { title: `Remove ${ctx.label}?`, body: "The file is deleted from this record and from storage. This cannot be undone.", confirmLabel: "Remove file" },
+        confirm: { title: `Remove ${ctx.label}?`, body: ctx.removeCopy?.body ?? "The file is deleted from this record and from storage. This cannot be undone.", confirmLabel: ctx.removeCopy?.confirmLabel ?? "Remove file" },
       },
     ]),
   };

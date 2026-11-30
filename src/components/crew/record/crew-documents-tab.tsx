@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Download, Pencil, Trash2 } from "lucide-react";
+import { Pencil } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { ActionMenu } from "@/components/ui/action-menu";
+import { buildDownloadBulk, buildPeopleFileActions } from "@/lib/row-actions/people-record";
+import { downloadUrl } from "@/lib/download-url";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -103,6 +103,8 @@ function DocumentSheet({ onOpenChange, initial, onSave }: { onOpenChange: (open:
   );
 }
 
+const DOC_REMOVE_COPY = { body: "This deletes the document and its file for good. It cannot be undone.", confirmLabel: "Delete document" };
+
 export function CrewDocumentsTab({
   documents,
   now,
@@ -121,33 +123,37 @@ export function CrewDocumentsTab({
 }) {
   const [adding, setAdding] = React.useState(false);
   const [editing, setEditing] = React.useState<CrewDocumentRow | null>(null);
-  const menu = (d: CrewDocumentRow): ActionMenuSpec => ({
-    items: [
-      ...(d.file ? [{ key: "open", label: "Open file", group: "organise" as const, icon: Download, onSelect: () => void window.open(d.file!.downloadPath, "_blank", "noopener") }] : []),
-      ...(canWrite
-        ? [
-            { key: "edit", label: "Edit…", group: "organise" as const, icon: Pencil, kbd: "E", onSelect: () => setEditing(d) },
-            { key: "remove", label: "Remove…", group: "danger" as const, icon: Trash2, danger: true, onSelect: () => void onRemove(d.id, d.name), confirm: { title: `Remove ${d.name}?`, body: "This deletes the document and its file for good. It cannot be undone.", confirmLabel: "Delete document" } },
-          ]
-        : []),
-    ],
-  });
+  // `Open · Download · Change expiry… · Remove…` (red last). The file route is the authorised one: never the raw storage URL.
+  const menu = (d: CrewDocumentRow): ActionMenuSpec => {
+    const base = buildPeopleFileActions({
+      label: d.name,
+      removeCopy: DOC_REMOVE_COPY,
+      onOpen: d.file ? () => void window.open(d.file!.downloadPath, "_blank", "noopener") : undefined,
+      onDownload: d.file ? () => downloadUrl(d.file!.downloadPath, d.file!.fileName) : undefined,
+      onRemove: canWrite ? () => void onRemove(d.id, d.name) : undefined,
+    });
+    if (!canWrite) return base;
+    const edit = { key: "edit", label: d.expiresAt != null ? "Change expiry…" : "Set expiry…", group: "edit" as const, icon: Pencil, kbd: "E", onSelect: () => setEditing(d) };
+    const last = base.items.length - 1;
+    return { items: [...base.items.slice(0, last), edit, base.items[last]] };
+  };
+  const byId = new Map(documents.map((d) => [d.id, d]));
+  const expiring = documents.filter((d) => { const s = expiryStatus(d.expiresAt, now); return s?.intent === "warning" || s?.intent === "error"; }).length;
   return (
     <div>
-      {canWrite ? (
-        <div className="mb-3 flex justify-end">
-          <Button variant="line" size="sm" onClick={() => setAdding(true)}>Add document</Button>
-        </div>
-      ) : null}
       <RecordRows
         noun="document"
         empty="No documents yet. Keep licences, tickets and insurance here, with an expiry date."
+        action={canWrite ? { label: "Upload", onSelect: () => setAdding(true) } : undefined}
+        bulk={(ids) => buildDownloadBulk(() => ids.forEach((id) => { const f = byId.get(id)?.file; if (f) downloadUrl(f.downloadPath, f.fileName); }))}
+        bulkNoun="file"
+        footer={`${documents.length} ${documents.length === 1 ? "file" : "files"}${expiring ? ` · ${expiring} expiring within 30 days` : ""}`}
         rows={documents.map((d) => ({
           id: d.id,
           title: d.name,
           meta: [CREW_DOCUMENT_KIND_LABELS[d.kind], d.expiresAt != null ? `expires ${dayLabel(Math.floor(d.expiresAt / DAY_MS))}` : null, d.file ? fileSizeLabel(d.file.fileSize) : null],
           status: expiryStatus(d.expiresAt, now),
-          trailing: <ActionMenu spec={menu(d)} label={`${d.name} actions`} />,
+          menu: menu(d),
         }))}
       />
       {adding ? <DocumentSheet onOpenChange={(o) => !o && setAdding(false)} onSave={(v, file) => (file ? onAdd(v, file) : Promise.resolve(false))} /> : null}

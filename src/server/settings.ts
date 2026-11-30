@@ -364,3 +364,14 @@ export async function getPendingInvitations() {
 
   return serialize(invitations);
 }
+
+/**
+ * The org's own "how to pay us" text (`documents.paymentDetails`, the block already printed on every invoice),
+ * for the invoice row's `Copy payment details`. Copy-only: Flow never emails a client. `invoice:read`, the same
+ * gate as seeing the invoice it prints on.
+ */
+export async function getInvoicePaymentDetails(): Promise<string> {
+  const { organizationId } = await requirePermission("invoice", "read");
+  const settings = (await readOrgSettingsBlob(organizationId)) as OrgSettings;
+  return settings.documents?.paymentDetails?.trim() ?? "";
+}

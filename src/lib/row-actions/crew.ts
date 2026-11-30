@@ -1,4 +1,4 @@
-import { CalendarPlus, MessageSquare, Pencil, Send, Trash2 } from "lucide-react";
+import { CalendarPlus, MessageSquare, Pencil, Send, Star, Trash2 } from "lucide-react";
 
 import { assignmentStatusLabels } from "@/lib/status-labels";
 import { canCrewCall } from "../../../convex/lib/crewCallTransitions";
@@ -11,10 +11,13 @@ export interface CrewActionRow {
   id: string;
   name: string;
   status: string;
+  preferred?: boolean;
 }
 
 export interface CrewActionCtx {
   onEdit?: () => void;
+  /** Mark / unmark as preferred crew for the job (exact Undo). */
+  onTogglePreferred?: () => void;
   onSendOffer?: () => void;
   onMessage?: () => void;
   onSetStatus?: (status: string) => void;
@@ -33,6 +36,7 @@ export const crewActions: RowActionBuilder<CrewActionRow, CrewActionCtx> = (row,
   const items: Entry[] = [
     ctx.onEdit && { key: "edit", label: "Edit assignment", group: "edit", kbd: "E", icon: Pencil, onSelect: ctx.onEdit },
     ctx.onSendOffer && canCrewCall(row.status, "offer") && { key: "send-offer", label: row.status === "OFFERED" ? "Resend offer" : "Send offer", group: "edit", icon: Send, onSelect: ctx.onSendOffer },
+    ctx.onTogglePreferred && { key: "preferred", label: row.preferred ? "Remove preferred" : "Mark as preferred", group: "edit", icon: Star, onSelect: ctx.onTogglePreferred },
     ctx.onMessage && { key: "message", label: "Message", group: "edit", icon: MessageSquare, onSelect: ctx.onMessage },
     {
       key: "ics",

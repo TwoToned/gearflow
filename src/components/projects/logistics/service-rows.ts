@@ -89,7 +89,7 @@ function typeTag(s: LogisticsService): string[] | undefined {
 function crewChild(a: LogisticsAssignment): LineRowData {
   const facts: Record<string, Fact> = { status: { kind: "text", label: assignmentStatusLabels[a.status] ?? a.status } };
   if (a.estimatedCost !== undefined) facts.charge = { kind: "money", amount: a.estimatedCost != null && a.estimatedCost > 0 ? a.estimatedCost : null };
-  return { id: a.id, kind: "crew", title: personName(a), facts };
+  return { id: a.id, kind: "crew", title: personName(a), tags: a.preferred ? ["preferred"] : undefined, facts };
 }
 
 /**

@@ -1,4 +1,4 @@
-import { ArrowRightLeft, CheckCircle2, Copy, Eye, Pencil, Send, Trash2, Undo2, XCircle } from "lucide-react";
+import { ArrowRightLeft, CheckCircle2, Copy, Eye, FileText, Pencil, Send, Trash2, Undo2, XCircle } from "lucide-react";
 
 import type { ActionItem } from "@/lib/primitives/types";
 
@@ -33,7 +33,7 @@ export function quoteRowFlags(quote: QuoteFlagsInput) {
   // never-sent draft delete (#1028).
   const isRecalledDraft = quote.effectiveStatus === "DRAFT" && everSent;
   const isNeverSentDraft = quote.effectiveStatus === "DRAFT" && !everSent;
-  return { isSent, isAccepted, isHeldByClient, isRecalledDraft, isNeverSentDraft };
+  return { version: quote.version, isSent, isAccepted, isHeldByClient, isRecalledDraft, isNeverSentDraft };
 }
 
 /**
@@ -55,6 +55,8 @@ export function standardQuoteRowActions(
     onRecall: () => void;
     onEditLabel: () => void;
     onChase: () => void;
+    /** Accepted revisions only: a BALANCE draft billed from THIS revision's frozen figures. */
+    onRaiseInvoice?: () => void;
   },
 ): ActionItem[] {
   const { isHeldByClient } = flags;
@@ -68,6 +70,7 @@ export function standardQuoteRowActions(
   // (decision 7 of #989); Chase hands the operator text for their own mail client.
   if (isHeldByClient) actions.push({ key: "chase", label: "Chase", group: "organise", icon: Copy, onSelect: handlers.onChase });
   if (isHeldByClient) actions.push({ key: "decline", label: "Mark declined…", group: "organise", icon: XCircle, onSelect: handlers.onDecline });
+  if (flags.isAccepted && handlers.onRaiseInvoice) actions.push({ key: "raise-invoice", label: `Raise an invoice from v${flags.version ?? ""}`.trim(), group: "organise", icon: FileText, onSelect: handlers.onRaiseInvoice });
   if (isHeldByClient) actions.push({ key: "recall", label: "Recall", group: "organise", icon: Undo2, onSelect: handlers.onRecall });
   return actions;
 }

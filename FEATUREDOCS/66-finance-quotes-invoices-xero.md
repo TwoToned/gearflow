@@ -1895,3 +1895,18 @@ Every verb calls an EXISTING write or route; the hub invents none, and a verb th
 - **Bulk ticks span pages.** Ticked ids resolve against every row the hook has seen (a phone's "Show more" keeps earlier pages ticked); a tick with no row data left is named in the toast ("N selected rows no longer in the list"), never dropped, and the 50-cap counts what was ticked.
 - **Bulk Xero push is paced** (`XERO_PUSH_SPACING_MS`, 4 s between starts): Xero allows 60 calls a minute per organisation, a push makes up to ~4, and `xero-client` has no 429 retry. A bulk push of n therefore takes about 4n seconds. It shows a progress toast (`Pushing 12 of 50 to Xero…`) with a Cancel that stops starting new pushes and reports what ran (`cancelled, N not started`), and refuses a second batch while one is running.
 
+
+## Backend lane BK-L (2026-12)
+
+- **Raise an invoice from vN**: `invoicesWrites.createNative({ fromRevision })` bills an ACCEPTED revision's own frozen
+  `quotes.snapshot` (`convex/lib/invoiceRevisionBasis.ts`, org + project checked, the revision NUMBER is the only input;
+  money is never caller-supplied). The quote row ⋯ offers it on an accepted revision and raises a BALANCE draft
+  (so it never double-bills a partial already raised); the invoice's `sourceRevision` is that revision.
+- **Delete draft has an exact Undo**: `deleteDraftNative` records the draft + lines in its audit row (`recordRowOp`);
+  `undoDeleteDraftNative` (ids only) puts them back. Refuses if the id exists again, the job/client is gone, or a
+  restored partial would exceed the job.
+- **Sub-hire charged on**: `projectCosts.operationalCosts.subHireRevenue` (derived on read from the live lines with a
+  `subHireId`, `subHireChargedRevenue` in `convex/lib/recalc.ts`; all-zero below the job-cost line). The Financials card
+  prints it as its own Revenue row and takes it off Equipment so the subtotal still adds up.
+- **Copy payment details for email** (issued invoice ⋯): copies the org's own `documents.paymentDetails` plus the amount
+  due (`getInvoicePaymentDetails`, `invoicePaymentText`). Copy-only: Flow never emails a client.

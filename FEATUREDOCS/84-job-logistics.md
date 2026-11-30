@@ -130,3 +130,18 @@ Schema: additive only (two union members, three optional fields, two phase membe
 
 - A freshly quick-added service with a headcount does not auto-open the picker on save.
 - Crew rows with checkboxes under a service (see above); bulk verbs stay in By person.
+
+## Backend lane BK-L (2026-12)
+
+- **Message these crew** (service row ⋯): `sendBulkMessage(projectId, message, { serviceId })` in
+  `src/server/crew-communication.ts`. Recipients are derived server-side from that service's crew calls (not
+  declined / cancelled, one email per person, capped at `MAX_CREW_MAIL_BATCH`); the text is bounded by
+  `crewMessageSchema`; one audit row. Crew only, never a client. It confirms first (the dialog says so) and has NO Undo
+  (mail cannot be unsent).
+- **Duplicate** (service row ⋯): `projectServicesWrites.duplicateServiceNative` copies one service onto the same job and
+  version as PLANNED with NO crew calls (a copied call would double-book a person) and no crew-derived cost/charge; the
+  typed price copies, a pricing-locked job lands at $0. Exact Undo `undoDuplicateServiceNative` (ids only; refuses once the
+  copy was edited, got crew or was linked). The audit row is `recordRowOp`.
+- **`preferred`** is an optional boolean on `crewAssignments` ("preferred crew for this job"), set only by
+  `crewAssignmentsWrites.setPreferredNative` (false is stored as ABSENT) with an exact Undo. It is NOT the person's
+  PREFERRED availability block (a derived fact about a day, used to rank the Pick crew sheet).

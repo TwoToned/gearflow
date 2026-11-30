@@ -1,4 +1,4 @@
-import { Ban, FileMinus, Send, Trash2 } from "lucide-react";
+import { Ban, Copy, FileMinus, Send, Trash2 } from "lucide-react";
 
 import type { ActionItem } from "@/lib/primitives/types";
 
@@ -32,6 +32,8 @@ interface Handlers {
   onDeleteDraft: () => void;
   onVoidRequest: () => void;
   onDeleteVoidRequest: () => void;
+  /** Issued invoices: copies the org's payment text for the operator's own email (never sent by Flow). */
+  onCopyPayment?: () => void;
 }
 
 const when = (cond: boolean, item: ActionItem): ActionItem[] => (cond ? [item] : []);
@@ -39,7 +41,7 @@ const when = (cond: boolean, item: ActionItem): ActionItem[] => (cond ? [item] :
 function draftActions(perms: Perms, h: Handlers): ActionItem[] {
   return [
     ...when(perms.canIssue, { key: "issue", label: "Issue…", group: "organise", icon: Send, onSelect: h.onIssue }),
-    // A hard delete with no Undo, sitting right under Issue…: it asks first.
+    // Sits right under Issue…, so it asks first; the toast offers the exact Undo (`undoDeleteDraftNative`).
     ...when(perms.canDelete, {
       key: "delete-draft",
       label: "Delete draft",
@@ -49,7 +51,7 @@ function draftActions(perms: Perms, h: Handlers): ActionItem[] {
       danger: true,
       confirm: {
         title: "Delete this draft?",
-        body: "The draft invoice is removed permanently. Nothing has been issued or sent, and this cannot be undone.",
+        body: "The draft invoice is removed. Nothing has been issued or sent. You can undo it from the toast for a few seconds.",
         confirmLabel: "Delete draft",
       },
     }),
@@ -59,6 +61,7 @@ function draftActions(perms: Perms, h: Handlers): ActionItem[] {
 function issuedActions(inv: InvoiceMenuRow, perms: Perms, h: Handlers, hasCreditNote: boolean): ActionItem[] {
   const canCredit = inv.kind !== "CREDIT" && perms.canCreate && !hasCreditNote;
   return [
+    ...when(!!h.onCopyPayment, { key: "copy-payment", label: "Copy payment details for email", group: "edit", icon: Copy, onSelect: () => h.onCopyPayment?.() }),
     ...when(canCredit, { key: "credit-note", label: "Credit note…", group: "organise", icon: FileMinus, onSelect: h.onCreditRequest }),
     ...when(perms.canVoid, { key: "void", label: "Void invoice", group: "danger", icon: Ban, onSelect: h.onVoidRequest, danger: true }),
   ];

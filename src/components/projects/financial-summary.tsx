@@ -15,6 +15,10 @@ interface GroupBreakdownItem {
 
 interface FinancialSummaryProps {
   equipmentRevenue: number | null;
+  /** The sub-hired part of `equipmentRevenue`, charged on to the client (`projectCosts.subHireRevenue`):
+   *  printed as its own `Sub-hire charged on` row, and taken OFF the Equipment row so the subtotal still
+   *  adds up. Absent (undefined) when the caller lacks job cost: Equipment then shows the whole figure. */
+  subHireRevenue?: number;
   /** WS11 (#950) — standalone SALE lines' lineTotal, excluded from
    *  equipmentRevenue (convex/lib/recalc.ts). A SALE line inside a priced
    *  group still rides the group's bundle price, unaffected. */
@@ -136,6 +140,7 @@ function CostsColumn({
 
 function RevenueColumn(p: {
   equipment: number;
+  subHire?: number;
   sale: number;
   service: number;
   subtotal: number | null;
@@ -148,9 +153,10 @@ function RevenueColumn(p: {
   return (
     <div className="space-y-1.5">
       <div className="t-overline text-fg-4">Revenue</div>
-      <Row label="Equipment" value={formatCurrency(p.equipment)} />
+      <Row label="Equipment" value={formatCurrency(Math.max(0, p.equipment - (p.subHire ?? 0)))} />
       {p.sale > 0 && <Row label="Sale items" value={formatCurrency(p.sale)} />}
       {p.service > 0 && <Row label="Services" value={formatCurrency(p.service)} />}
+      {p.subHire != null && p.subHire > 0 && <Row label="Sub-hire charged on" value={formatCurrency(p.subHire)} />}
       <Row label="Subtotal" value={formatCurrency(p.subtotal)} bold />
       {p.discountPercent != null && Number(p.discountPercent) > 0 && (
         <Row label={`Discount (${Number(p.discountPercent)}%)`} value={`-${formatCurrency(p.discountAmount)}`} negative />
@@ -258,7 +264,7 @@ function CardHeading({
 
 type ColumnProps = Pick<
   FinancialSummaryProps,
-  | "equipmentRevenue" | "saleRevenue" | "saleCostTotal" | "serviceChargeTotal" | "serviceCostTotal" | "labourCostTotal"
+  | "equipmentRevenue" | "subHireRevenue" | "saleRevenue" | "saleCostTotal" | "serviceChargeTotal" | "serviceCostTotal" | "labourCostTotal"
   | "subHireCostTotal" | "maintenance" | "subtotal" | "discountPercent" | "discountAmount" | "taxRate" | "taxAmount" | "total" | "margin"
 > & { costsShown: boolean };
 
@@ -269,6 +275,7 @@ function SummaryColumns({ p }: { p: ColumnProps }) {
     <div className={cn("grid gap-6", p.costsShown && "sm:grid-cols-2")}>
       <RevenueColumn
         equipment={num(p.equipmentRevenue)}
+        subHire={p.subHireRevenue}
         sale={num(p.saleRevenue)}
         service={num(p.serviceChargeTotal)}
         subtotal={p.subtotal}

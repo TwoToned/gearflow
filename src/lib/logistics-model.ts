@@ -16,6 +16,8 @@ export type ServiceStatus = "PLANNED" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED
 export interface LogisticsAssignment {
   id: string;
   status: string;
+  /** Preferred crew for this job (a flag on the call). */
+  preferred?: boolean;
   /** ABSENT when the caller can't see crew pay (the server strips it). */
   estimatedCost?: number | null;
   /** The call's own days (ISO), for the per-day crew gap. */

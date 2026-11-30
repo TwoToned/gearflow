@@ -601,6 +601,13 @@ revert restores it. Log time's Undo is ONE atomic `undoCreateManyNative({ ids,
 stamp })` that refuses if any entry moved on — never a loop of deletes.
 FEATUREDOCS/31.
 
+### Logistics / Finance backend (BK-L)
+`crewAssignments.preferred` is a job-scoped flag on the CALL (`setPreferredNative`, exact Undo), never the person's PREFERRED
+availability block. `duplicateServiceNative` copies NO crew calls. `Message these crew` is `sendBulkMessage(..., { serviceId })`:
+crew only, confirm first, no Undo. `createNative({ fromRevision })` reads the ACCEPTED revision's frozen snapshot server-side
+(`invoiceRevisionBasis.ts`); Delete draft's exact Undo re-creates the draft from its own audit row. `subHireRevenue` is a slice of
+equipment revenue, derived on read behind the job-cost line, never stored. FEATUREDOCS/84 and 66.
+
 ### The crew planner — one call-verb table, mail has no Undo
 Which planner verb a crew call offers (Offer / Confirm / Cancel) comes from ONE
 table, `convex/lib/crewCallTransitions.ts` (`canCrewCall`): the server gates

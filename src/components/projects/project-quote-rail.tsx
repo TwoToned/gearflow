@@ -19,6 +19,7 @@ import { ownerOnlyQuoteRowActions, quoteRowFlags, standardQuoteRowActions } from
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { api } from "../../../convex/_generated/api";
 import { useQuoteWrites } from "@/hooks/use-quote-writes";
+import { useInvoiceWrites } from "@/hooks/use-invoice-writes";
 import { generateQuoteArtifact } from "@/server/finance-documents";
 import { diffSnapshotEntries, type SnapshotEntryLike } from "@/lib/project-snapshot-diff";
 import { summarizeDrift, describeDrift } from "@/lib/quote-drift";
@@ -248,6 +249,7 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
   // Frozen at mount: `now` only drives the DERIVED expiry read, and a value that
   // changed every render would re-subscribe the queries on every render.
   const [now] = useState(() => Date.now());
+  const invoiceWrites = useInvoiceWrites();
   const [reasonTarget, setReasonTarget] = useState<ReasonTarget | null>(null);
   const [sendOpen, setSendOpen] = useState(false);
   const [acceptTarget, setAcceptTarget] = useState<QuoteRevisionDoc | null>(null);
@@ -351,6 +353,15 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
           void navigator.clipboard.writeText(chaseSummary(projectNumber, quote, { subtotal, taxAmount, total }, now));
           toast.success("Follow-up copied");
         }}
+        onRaiseInvoice={
+          clientId
+            ? (quote) =>
+                void invoiceWrites
+                  .create(projectId, clientId, { kind: "BALANCE" }, quote.version)
+                  .then(() => toast.success(`Draft invoice raised from v${quote.version}. Find it under Invoices.`))
+                  .catch((e) => toast.error(convexErrorMessage(e, "Couldn't raise the invoice")))
+            : undefined
+        }
       />
 
       <UnacceptedLiveQuoteNotice liveQuote={liveQuote} hasAcceptedQuote={hasAcceptedQuote} />
@@ -573,6 +584,7 @@ function QuoteRevisionList({
   onDeleteRecalled,
   onEditLabel,
   onChase,
+  onRaiseInvoice,
 }: {
   /** The open live draft the strip's `Send quote vN` sends; only its row's ⋯ offers Send. */
   sendableQuoteId: string | null;
@@ -601,6 +613,8 @@ function QuoteRevisionList({
   onDeleteRecalled: (quote: QuoteRevisionDoc) => void;
   onEditLabel: (quote: QuoteRevisionDoc) => void;
   onChase: (quote: QuoteRevisionDoc) => void;
+  /** Present when the job has a client to invoice. */
+  onRaiseInvoice?: (quote: QuoteRevisionDoc) => void;
 }) {
   if (quotes.length === 0) {
     return <p className="t-micro text-fg-4">No quote yet — sending creates v{revision}.</p>;
@@ -626,6 +640,7 @@ function QuoteRevisionList({
             onDeleteRecalled={() => onDeleteRecalled(quote)}
             onEditLabel={() => onEditLabel(quote)}
             onChase={() => onChase(quote)}
+            onRaiseInvoice={onRaiseInvoice ? () => onRaiseInvoice(quote) : undefined}
             now={now}
           />
         ))}
@@ -741,6 +756,7 @@ function QuoteRowActions({
   onDeleteRecalled,
   onEditLabel,
   onChase,
+  onRaiseInvoice,
 }: {
   quote: QuoteRevisionDoc;
   flags: ReturnType<typeof quoteRowFlags>;
@@ -753,12 +769,13 @@ function QuoteRowActions({
   onDeleteRecalled: () => void;
   onEditLabel: () => void;
   onChase: () => void;
+  onRaiseInvoice?: () => void;
 }) {
   const canPublish = useCanDo("invoice", "publish");
   const isOwner = useIsOwner();
 
   const actions: ActionItem[] = [
-    ...(canPublish ? standardQuoteRowActions(flags, { onView, onCompare, onSend, onAccept, onDecline, onRecall, onEditLabel, onChase }) : []),
+    ...(canPublish ? standardQuoteRowActions(flags, { onView, onCompare, onSend, onAccept, onDecline, onRecall, onEditLabel, onChase, onRaiseInvoice }) : []),
     ...(isOwner ? ownerOnlyQuoteRowActions(flags, { onDeleteRecalled }) : []),
   ];
 
@@ -784,6 +801,7 @@ function QuoteRevisionRow({
   onDeleteRecalled,
   onEditLabel,
   onChase,
+  onRaiseInvoice,
   now,
   recipientName,
 }: {
@@ -803,6 +821,7 @@ function QuoteRevisionRow({
   onDeleteRecalled: () => void;
   onEditLabel: () => void;
   onChase: () => void;
+  onRaiseInvoice?: () => void;
   now: number;
 }) {
   const flags = quoteRowFlags(quote);
@@ -827,6 +846,7 @@ function QuoteRevisionRow({
             onDeleteRecalled={onDeleteRecalled}
             onEditLabel={onEditLabel}
             onChase={onChase}
+            onRaiseInvoice={onRaiseInvoice}
           />
         </div>
       </div>

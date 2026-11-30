@@ -132,6 +132,8 @@ export function FinancialsCard({
   return (
     <FinancialSummary
       {...summary}
+      // Absent below the job-cost line (that P&L read is all-zero then): Equipment keeps the whole figure.
+      subHireRevenue={pnlLoaded && pnl.subHireRevenue > 0 ? pnl.subHireRevenue : undefined}
       pricingLocked={lock.pricingLocked}
       draftSubHireCount={draftSubHireCount}
       // ONE margin: the project's (the tile's), ex GST. The P&L only supplies the

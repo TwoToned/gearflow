@@ -184,7 +184,21 @@ export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus
                 onIssue={() => setIssueTarget({ id: inv.id, kind: inv.kind, total: inv.total })}
                 onCreditRequest={() => setCreditTarget({ id: inv.id, number: inv.invoiceNumber ?? inv.id, total: inv.total })}
                 onDeleteDraft={() =>
-                  void invoiceWrites.deleteDraft(inv.id).then(() => toast.success("Draft deleted")).catch((e) => toast.error(convexErrorMessage(e, "Failed")))
+                  void invoiceWrites
+                    .deleteDraft(inv.id)
+                    .then(({ auditId }) =>
+                      toast.success("Draft deleted", {
+                        action: {
+                          label: "Undo",
+                          onClick: () =>
+                            void invoiceWrites
+                              .undoDeleteDraft(inv.id, auditId)
+                              .then(() => toast.success("Draft restored"))
+                              .catch((e) => toast.error(convexErrorMessage(e, "Couldn't undo"))),
+                        },
+                      }),
+                    )
+                    .catch((e) => toast.error(convexErrorMessage(e, "Failed")))
                 }
                 onVoidRequest={() => setVoidTarget({ id: inv.id, number: inv.invoiceNumber ?? inv.id })}
                 onDeleteVoidRequest={() => setDeleteVoidTarget({ id: inv.id, label: inv.invoiceNumber ?? inv.id })}

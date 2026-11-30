@@ -18,6 +18,7 @@ export interface CrewAssignmentRow {
   status: string;
   phase?: string | null;
   isProjectManager?: boolean;
+  preferred?: boolean;
   serviceId?: string | null;
   startDate?: string | null;
   endDate?: string | null;
@@ -51,7 +52,7 @@ function whenText(a: CrewAssignmentRow): string {
 }
 
 function crewTags(a: CrewAssignmentRow): string[] {
-  return [a.crewRole?.name, a.crewMember.email ? "" : "no email"].filter((t): t is string => !!t);
+  return [a.crewRole?.name, a.preferred ? "preferred" : "", a.crewMember.email ? "" : "no email"].filter((t): t is string => !!t);
 }
 
 export function crewRow(

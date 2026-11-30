@@ -10,6 +10,8 @@ import { pushInvoiceToXero } from "@/server/xero";
 import { generateInvoiceArtifact } from "@/server/finance-documents";
 import { useServerMutation } from "@/hooks/use-server-mutation";
 import { formatCurrency, formatDate } from "@/lib/formatters";
+import { invoicePaymentText } from "@/lib/finance-chase";
+import { getInvoicePaymentDetails } from "@/server/settings";
 import { invoiceStatusWord, invoiceDatesLine, invoiceKindTag } from "@/lib/invoice-pill";
 import { invoiceRowMenuActions } from "@/lib/row-actions/invoice-row";
 import { PAYMENT_METHOD_LABELS } from "@/lib/payment-method-labels";
@@ -102,7 +104,14 @@ export function InvoiceRow({
   const menuActions = invoiceRowMenuActions(
     inv,
     { canDelete, canVoid, canIssue, canCreate },
-    { onIssue, onCreditRequest, onDeleteDraft, onVoidRequest, onDeleteVoidRequest },
+    {
+      onIssue, onCreditRequest, onDeleteDraft, onVoidRequest, onDeleteVoidRequest,
+      onCopyPayment: () =>
+        void getInvoicePaymentDetails()
+          .then((details) => navigator.clipboard.writeText(invoicePaymentText({ ...inv, invoiceNumber: inv.invoiceNumber ?? null }, details)))
+          .then(() => toast.success("Payment details copied"))
+          .catch(() => toast.error("Couldn't copy payment details")),
+    },
     hasCreditNote,
   );
 

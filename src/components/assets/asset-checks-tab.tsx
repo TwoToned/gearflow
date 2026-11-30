@@ -4,7 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { Camera } from "lucide-react";
 
-import { FilterWords } from "@/components/assets/detail/filter-words";
+import { FilterWords, linkWord } from "@/components/assets/detail/filter-words";
+import { scanHref } from "@/lib/scan-page";
+import { useCanDo } from "@/lib/use-permissions";
 import { useFormatters } from "@/components/providers/format-provider";
 import { StatusWord } from "@/components/ui/status-word";
 import { useServerQuery } from "@/hooks/use-server-query";
@@ -39,7 +41,8 @@ export function useAssetCheckRecords(assetId: string, filter: ContextFilter = "A
  * (`Prep · #2341 Hilton · Sam Okafor · Fri 7 Nov 16:40`), result rows with a dot-word Pass / Fail / Notes
  * and a photo count, and the footer `n results · n sessions`.
  */
-export function AssetChecksTab({ assetId }: { assetId: string }) {
+export function AssetChecksTab({ assetId, assetTag }: { assetId: string; assetTag?: string }) {
+  const mayScan = useCanDo("warehouse", "scan");
   const [filter, setFilter] = useState<ContextFilter>("ALL");
   const { formatDateWithTime } = useFormatters();
   const { data = [], isLoading } = useAssetCheckRecords(assetId, filter);
@@ -48,7 +51,12 @@ export function AssetChecksTab({ assetId }: { assetId: string }) {
   const results = sessions.reduce((n, s) => n + s.records.length, 0);
   return (
     <div className="space-y-4">
-      <FilterWords value={filter} onChange={setFilter} items={WORDS} />
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <FilterWords value={filter} onChange={setFilter} items={WORDS} />
+        <span className="flex-1" />
+        {/* The Scan page's check form for this tag: an ad hoc check is a check outside a job (no new write). */}
+        {assetTag && mayScan ? <Link href={scanHref({ mode: "check", tag: assetTag })} className={linkWord}>Run an ad hoc check ›</Link> : null}
+      </div>
       {sessions.length === 0 ? (
         <div className="py-10 text-center">
           <p className="text-ui-text text-ink-2">No check records yet</p>

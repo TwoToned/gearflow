@@ -73,9 +73,31 @@ function useReschedule() {
 }
 
 /**
+ * Bulk `Mark done n`: a Pass done today for each open job with its default dispositions (`bulkCompleteNative`); jobs
+ * that are not open are skipped and named; ONE Undo for the batch, exact and whole (`undoBulkCompleteNative`).
+ */
+function useBulkMarkDone() {
+  const writes = useMaintenanceWrites();
+  return async (ids: string[]) => {
+    try {
+      const r = await writes.bulkComplete(ids, "PASS", Date.now());
+      const skippedWhy = r.skipped.length ? ` · ${r.skipped.length} skipped (${[...new Set(r.skipped.map((s) => s.reason.toLowerCase()))].join(", ")})` : "";
+      if (r.done.length === 0) return void toast(`Nothing to mark done${skippedWhy}`);
+      announceListWrite({
+        title: `Marked ${plural(r.done.length, "record")} done${skippedWhy}`,
+        undoneTitle: "Change undone",
+        performUndo: async () => void (await writes.undoBulkComplete(r.done.map((d) => ({ id: d.id, auditId: d.auditId })))),
+      });
+    } catch (e) {
+      showError(e, { fallbackTitle: "Could not mark the records done" });
+    }
+  };
+}
+
+/**
  * Maintenance (§9d): `All Open Done` words, `Schedule service…` / `Report issue…`, a row per record with a
- * checkbox, a dot-word status and a row ⋯ (Open · Mark done… · Reschedule…), and a bulk `Reschedule…`. Every
- * verb is the Maintenance list's own write; there is no bulk Mark done (a completion needs its own dialog).
+ * checkbox, a dot-word status and a row ⋯ (Open · Mark done… · Reschedule…), and a bulk `Mark done n` ·
+ * `Reschedule…`. Every verb has an exact Undo; a single Mark done opens its own dialog (result, labour).
  */
 export function AssetMaintenanceTab({ asset, onSchedule, onReport }: { asset: NativeAssetDetail; onSchedule?: () => void; onReport?: () => void }) {
   const router = useRouter();
@@ -84,6 +106,7 @@ export function AssetMaintenanceTab({ asset, onSchedule, onReport }: { asset: Na
   const [word, setWord] = React.useState<MaintenanceWord>("all");
   const [markingDone, setMarkingDone] = React.useState<string | null>(null);
   const resched = useReschedule();
+  const bulkDone = useBulkMarkDone();
   const records: MRecord[] = asset.maintenanceLinks.map((l) => l.maintenanceRecord).filter((m) => inMaintenanceWord(m.status, word));
   const rows = records.map((m) => rowOf(m, formatDate, {
     open: () => router.push(`/maintenance/${m.id}`),
@@ -109,7 +132,7 @@ export function AssetMaintenanceTab({ asset, onSchedule, onReport }: { asset: Na
         <LineRowList rows={rows} columns={COLUMNS} selection={selection} itemHeader="Record" />
       )}
       <div className="flex items-center gap-3 border-t border-line pt-2 text-caption text-muted"><span>{plural(rows.length, "record")}</span></div>
-      {selection.count > 0 ? <BulkBar selection={selection} actions={buildMaintenanceBulkActions({ onReschedule: canUpdate ? () => resched.setIds([...selection.selected]) : undefined })} noun="record" /> : null}
+      {selection.count > 0 ? <BulkBar selection={selection} actions={buildMaintenanceBulkActions({ onMarkDone: canUpdate ? () => void bulkDone([...selection.selected]) : undefined, onReschedule: canUpdate ? () => resched.setIds([...selection.selected]) : undefined })} noun="record" /> : null}
       <CompleteRecordDialog orgId={asset.organizationId} id={markingDone} open={!!markingDone} onOpenChange={(o) => !o && setMarkingDone(null)} />
       <RescheduleDialog count={resched.ids?.length ?? null} onClose={() => resched.setIds(null)} onSubmit={resched.submit} />
     </div>

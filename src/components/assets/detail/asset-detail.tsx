@@ -63,7 +63,7 @@ interface TabBodyProps {
 function TabBody({ tab, asset, orgId, photoUrl, openTab, onSchedule, onReport }: TabBodyProps) {
   switch (tab) {
     case "availability": return <AssetAvailabilityTab orgId={orgId} assetId={asset.id} openHistory={() => openTab("history")} />;
-    case "checks": return <AssetChecksTab assetId={asset.id} />;
+    case "checks": return <AssetChecksTab assetId={asset.id} assetTag={asset.assetTag} />;
     case "maintenance": return <AssetMaintenanceTab asset={asset} onSchedule={onSchedule} onReport={onReport} />;
     case "history": return <AssetHistoryTab asset={asset} />;
     case "notes": return <NotesTab asset={asset} orgId={orgId} />;

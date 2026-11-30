@@ -51,12 +51,22 @@ export function buildMaintenanceActions(ctx: MaintenanceActionCtx): ActionMenuSp
 }
 
 export interface MaintenanceBulkCtx {
+  /** Bulk `Mark done n`: a Pass for each open job with its default dispositions (exact whole-batch Undo). */
+  onMarkDone?: () => void;
   onReschedule?: () => void;
   onAssign?: () => void;
 }
 
 export function buildMaintenanceBulkActions(ctx: MaintenanceBulkCtx): BulkAction[] {
   const actions: (BulkAction | false | undefined)[] = [
+    ctx.onMarkDone && {
+      key: "mark-done", label: (n) => `Mark done ${n}`, group: "organise", icon: CheckCircle2, onSelect: ctx.onMarkDone,
+      confirm: {
+        title: "Mark the selected jobs done?",
+        body: "Each open job is recorded as a Pass done today, and the assets on it return to service. A job that is already done is skipped. For a Fail, labour or a next due date, complete the job from its own row.",
+        confirmLabel: "Mark done",
+      },
+    },
     ctx.onAssign && { key: "assign", label: (n) => `Assign ${n}`, group: "organise", icon: UserPlus, onSelect: ctx.onAssign },
     ctx.onReschedule && { key: "reschedule", label: (n) => `Reschedule ${n}`, group: "organise", icon: CalendarClock, onSelect: ctx.onReschedule },
   ];

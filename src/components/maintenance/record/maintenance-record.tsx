@@ -174,7 +174,7 @@ export function MaintenanceRecord({ id, orgId }: { id: string; orgId: string | u
   };
   const health: HealthItem[] = checks.items.map((c) => ({ key: c.key, tone: c.tone, text: c.text, action: fixAction(c.fix) }));
 
-  const assetRows = record.assets.map((l) => ({ id: l.assetId, title: <><span className="t-mono">{l.asset.assetTag}</span>{l.asset.customName ? ` · ${l.asset.customName}` : ""}</>, href: `/assets/registry/${l.assetId}`, meta: [l.asset.model.name] }));
+  const assetRows = record.assets.map((l) => ({ id: l.assetId, title: `${l.asset.assetTag}${l.asset.customName ? ` · ${l.asset.customName}` : ""}`, href: `/assets/registry/${l.assetId}`, meta: [l.asset.model.name] }));
   const tabs: RecordTab[] = [
     { value: "overview", label: "Overview", panel: <Overview record={record} word={word} checks={checks} health={health} parts={parts} /> },
     { value: "assets", label: "Assets", count: assetCount, panel: <RecordRows noun="asset" empty="No assets are linked to this job." rows={assetRows} /> },

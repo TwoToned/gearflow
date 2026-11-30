@@ -495,7 +495,7 @@ export default function CrewMemberDetailPage({
             <RailBlock title="This week">
               <Line><b>{weekCalls.length === 1 ? "1 call" : `${weekCalls.length} calls`}</b>{weekHours > 0 ? <span className="text-muted"> · {hoursText(weekHours)}</span> : null}</Line>
               {unconfirmedCalls.length > 0 ? <Line><StatusWord status={{ label: `${unconfirmedCalls.length} unconfirmed`, intent: "warning" }} /></Line> : null}
-              {displayEmail && !inactive ? <LinkButton href={`mailto:${displayEmail}`}>Message {member.firstName}</LinkButton> : null}
+              {canUpdate && member.email && !inactive ? <LinkButton onClick={() => setMessageOpen(true)}>Message {member.firstName}</LinkButton> : null}
             </RailBlock>
             {member.defaultDayRate != null || member.defaultHourlyRate != null || member.overtimeMultiplier != null ? (
               <RailBlock title="Rates">

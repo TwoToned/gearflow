@@ -23,7 +23,7 @@ const dateInput = (iso: string) => new Date(iso).toISOString().slice(0, 10);
 
 /** Form values for a block, or the blank add form. */
 export function blockFormValues(crewMemberId: string, block?: BlockSource | null): CrewAvailabilityFormValues {
-  if (!block) return { crewMemberId, type: "UNAVAILABLE", isAllDay: true, reason: "", startTime: "", endTime: "" };
+  if (!block) return { crewMemberId, type: "UNAVAILABLE", isAllDay: true, reason: "", startTime: "", endTime: "", startDate: "" as unknown as Date, endDate: "" as unknown as Date };
   return {
     crewMemberId,
     type: block.type as CrewAvailabilityFormValues["type"],

@@ -7,6 +7,8 @@ import { writeActivityLog } from "./lib/audit";
 import { assertStrLen } from "./lib/fieldGuards";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
+import type { MutationCtx } from "./_generated/server";
 
 /**
  * Native CREW-AVAILABILITY write mutations (Phase 3 browser-direct — replaces
@@ -101,6 +103,90 @@ export const removeNative = mutation({
   },
 });
 
+// ─── Edit an availability block (BK-P) ─────────────────────────────────────────
+//
+// `Edit availability block…` on the crew record. A full-form edit (absent reason / times = cleared, as the add form
+// treats them) with an EXACT Undo: the forward write records the before/after of only the changed fields in its own
+// audit row (`recordFieldEdit`, on the crew member's history) and `undoUpdateNative` takes ids only.
+
+const EDIT_FIELDS = ["startDate", "endDate", "type", "reason", "isAllDay", "startTime", "endTime"] as const;
+
+async function loadBlockInOrg(ctx: MutationCtx, orgId: string, id: string) {
+  const record = await ctx.db.query("crewAvailabilities").withIndex("by_cuid", (q) => q.eq("id", id)).first();
+  if (!record) throw new ConvexError("Availability record not found");
+  const member = await ctx.db.query("crewMembers").withIndex("by_cuid", (q) => q.eq("id", record.crewMemberId)).first();
+  if (!member || member.organizationId !== orgId) throw new ConvexError("Availability record not found");
+  return { record, member };
+}
+
+export const updateNative = mutation({
+  returns: v.object({ id: v.string(), changed: v.boolean() }),
+  args: {
+    id: v.string(),
+    orgId: v.string(),
+    startDate: v.number(),
+    endDate: v.number(),
+    type: enums.AvailabilityType,
+    reason: v.optional(v.string()),
+    isAllDay: v.boolean(),
+    startTime: v.optional(v.string()),
+    endTime: v.optional(v.string()),
+    now: v.number(),
+    actor: actorValidator,
+    auditId: v.string(),
+  },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "crewAvailability");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "crew", "update");
+    const actor = await resolveActor(ctx, a.actor);
+    const { record, member } = await loadBlockInOrg(ctx, a.orgId, a.id);
+    assertAvailabilityFields({ crewMemberId: record.crewMemberId, reason: a.reason, startTime: a.startTime, endTime: a.endTime });
+    if (a.endDate < a.startDate) throw new ConvexError("The block can't end before it starts.");
+
+    const next = {
+      startDate: a.startDate, endDate: a.endDate, type: a.type, reason: a.reason || undefined, isAllDay: a.isAllDay,
+      startTime: a.isAllDay ? undefined : a.startTime || undefined, endTime: a.isAllDay ? undefined : a.endTime || undefined,
+    };
+    const diff = diffFields(record, next, EDIT_FIELDS);
+    if (!diff) return { id: a.id, changed: false };
+    await ctx.db.patch(record._id, { ...next, updatedAt: a.now });
+    await recordFieldEdit(ctx, {
+      orgId: a.orgId, entityType: "crew_member", entityId: record.crewMemberId, entityName: `${member.firstName} ${member.lastName}`,
+      auditId: a.auditId, actor, now: a.now, diff, extraDetails: { availabilityId: a.id },
+      summary: `Edited ${a.type.toLowerCase()} availability for ${member.firstName} ${member.lastName}`,
+    });
+    return { id: a.id, changed: true };
+  },
+});
+
+/** The exact Undo of `updateNative`: ids only (the block + the FORWARD `auditId`). */
+export const undoUpdateNative = mutation({
+  returns: v.object({ restored: v.array(v.string()) }),
+  args: { id: v.string(), orgId: v.string(), forwardAuditId: v.string(), now: v.number(), actor: actorValidator },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "crewAvailability");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "crew", "update");
+    const actor = await resolveActor(ctx, a.actor);
+    const { record, member } = await loadBlockInOrg(ctx, a.orgId, a.id);
+    const forward = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.forwardAuditId)).first();
+    if ((forward?.details as { availabilityId?: string } | undefined)?.availabilityId !== a.id) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "That change was not found, so it can't be undone." });
+    }
+    return await undoFieldEdit(ctx, {
+      orgId: a.orgId, entityType: "crew_member", entityId: record.crewMemberId, entityName: `${member.firstName} ${member.lastName}`,
+      auditId: a.forwardAuditId, actor, now: a.now,
+      load: async () => (await loadBlockInOrg(ctx, a.orgId, a.id)).record,
+      apply: async (doc, plan) => {
+        const patch: Record<string, unknown> = { ...plan.set, updatedAt: a.now };
+        for (const f of plan.clear) patch[f] = undefined;
+        await ctx.db.patch(doc._id, patch);
+      },
+    });
+  },
+});
+
 // See docs/designs/api-mcp-reimplementation.md §9 for the classification rubric.
 // A crew member's own availability/time-off block is closer to a personal
 // schedule entry than a business record — trivially reversible (add mirrors
@@ -108,4 +194,6 @@ export const removeNative = mutation({
 export const agentOps: AgentOpsAnnotations = {
   addNative: { danger: "low" },
   removeNative: { danger: "low" },
+  updateNative: { danger: "low" },
+  undoUpdateNative: { danger: "low" },
 };

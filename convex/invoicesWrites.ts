@@ -17,6 +17,9 @@ import { resolveOrgInvoiceConfig } from "./lib/orgSettings";
 import { computeDueDate } from "./lib/invoiceDates";
 import { startOfDayInTimezone } from "./lib/quoteDates";
 import { projectLiveRevision } from "./lib/quoteState";
+import { loadRevisionBasis } from "./lib/invoiceRevisionBasis";
+import { recordRowOp, claimRowOpUndo } from "./lib/rowOpUndo";
+import type { FieldValue } from "./lib/fieldEditUndo";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { maybeAutoAdvanceProjectStatus, autoAdvanceStatus } from "./lib/projectAutoStatus";
@@ -99,6 +102,9 @@ export const createNative = mutation({
     depositPercent: v.optional(v.number()),
     depositAmount: v.optional(v.number()),
     depositMode: v.optional(enums.InvoiceDepositMode),
+    /** Raise this invoice from an ACCEPTED quote revision's frozen figures instead of the job's current
+     *  pricing (`lib/invoiceRevisionBasis.ts`). A revision NUMBER only: the money is read server-side. */
+    fromRevision: v.optional(v.number()),
     actor: actorValidator,
     auditId: v.string(),
     now: v.number(),
@@ -126,9 +132,14 @@ export const createNative = mutation({
     const dup = await ctx.db.query("invoices").withIndex("by_cuid", (q) => q.eq("id", fields.id)).first();
     if (dup) throw new ConvexError("Invoice already exists");
 
-    const projectTotal = Number(project.total) || 0;
-    const projectSubtotal = Number(project.subtotal) || 0;
-    const projectTax = Number(project.taxAmount) || 0;
+    // "Raise an invoice from vN": the basis is that revision's own FROZEN snapshot (server-read, never
+    // caller-supplied money); otherwise the job as it stands now. Only the basis differs, every rule below
+    // (remaining balance, deposit %, one summary line for a partial) is the same.
+    if (fields.fromRevision != null) assertNumRange(fields.fromRevision, "fromRevision", { min: 1, integer: true });
+    const basis = fields.fromRevision != null ? await loadRevisionBasis(ctx, project, fields.organizationId, fields.fromRevision) : null;
+    const projectTotal = basis ? basis.total : Number(project.total) || 0;
+    const projectSubtotal = basis ? basis.subtotal : Number(project.subtotal) || 0;
+    const projectTax = basis ? basis.taxAmount : Number(project.taxAmount) || 0;
 
     let subtotal = projectSubtotal;
     let taxAmount = projectTax;
@@ -199,7 +210,7 @@ export const createNative = mutation({
       invoiceNumber: undefined,
       dueDate: fields.dueDate,
       // #1080/#1097 — stamped once here, never updated by issueNative/voidNative.
-      sourceRevision: projectLiveRevision(project),
+      sourceRevision: basis ? basis.revision : projectLiveRevision(project),
       subtotal,
       taxAmount,
       total,
@@ -213,7 +224,7 @@ export const createNative = mutation({
       updatedAt: now,
     });
 
-    const lines = await buildFinanceLines(ctx, fields.projectId, fields.organizationId);
+    const lines = basis ? basis.lines : await buildFinanceLines(ctx, fields.projectId, fields.organizationId);
     // A DEPOSIT/BALANCE invoice doesn't carry the full equipment/service line
     // breakdown (the % is against the total, not itemised) — snapshot a
     // single summary line instead of the full FULL-invoice breakdown.
@@ -629,24 +640,88 @@ export const deleteDraftNative = mutation({
     }
 
     const lines = await ctx.db.query("invoiceLines").withIndex("by_invoiceId", (q) => q.eq("invoiceId", id)).collect();
+    // The draft AS IT WAS goes into its own audit row, in this transaction: that row is all the exact Undo
+    // (`undoDeleteDraftNative`) reads. A draft has no number, payments, PDF bytes or Xero push to lose, so
+    // it can be put back exactly; nothing stored is deleted here, so the Undo never has to re-create a file.
+    const snapshot = { invoice: plain(doc), lines: lines.map(plain) } as unknown as Record<string, FieldValue>;
     for (const line of lines) await ctx.db.delete(line._id);
     await ctx.db.delete(doc._id);
 
-    await writeActivityLog(ctx, {
-      id: auditId,
-      organizationId: orgId,
+    await recordRowOp(ctx, {
+      orgId, entityType: "invoice", entityId: id, entityName: `${doc.kind} invoice draft`, auditId, actor, now,
       action: "INVOICE_DELETED",
-      entityType: "invoice",
-      entityId: id,
-      entityName: `${doc.kind} invoice draft`,
-      userId: actor.userId,
-      userName: actor.userName,
       summary: `Deleted ${doc.kind.toLowerCase()} invoice draft`,
+      op: { op: "remove", table: "invoices", rowId: id, snapshot },
       projectId: doc.projectId,
-      createdAt: now,
     });
 
     return { id };
+  },
+});
+
+/** A Convex doc as plain JSON-able fields (no system columns, no `undefined`). */
+function plain(doc: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, val] of Object.entries(doc)) {
+    if (k === "_id" || k === "_creationTime" || val === undefined) continue;
+    out[k] = val;
+  }
+  return out;
+}
+
+/**
+ * The exact Undo of `deleteDraftNative`: puts the draft back, with its lines, exactly as it was deleted.
+ * Ids only: the forward audit row holds the snapshot and proves author, server window and once
+ * (`claimRowOpUndo`); there is no caller-supplied restore value.
+ *
+ * It refuses, changing nothing, when the world has moved on: the project or client is gone, the id is taken
+ * again, or restoring a partial (DEPOSIT / BALANCE) draft would push the job's partial invoices over what
+ * its basis is worth (another partial was raised since).
+ */
+export const undoDeleteDraftNative = mutation({
+  returns: v.object({ id: v.string() }),
+  args: { id: v.string(), orgId: v.string(), forwardAuditId: v.string(), actor: actorValidator, now: v.number() },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "invoice");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "invoice", "create");
+    const actor = await resolveActor(ctx, a.actor);
+    const changed = (why: string) => new ConvexError({ code: "CHANGED_SINCE", message: `Can't undo: ${why}.` });
+
+    const forward = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.forwardAuditId)).first();
+    const snap = (forward?.details as { rowOp?: { snapshot?: { invoice?: Record<string, unknown>; lines?: Record<string, unknown>[] } } } | undefined)?.rowOp?.snapshot;
+    const inv = snap?.invoice as Doc<"invoices"> | undefined;
+    if (!forward || forward.organizationId !== a.orgId || forward.entityId !== a.id || !inv || inv.id !== a.id || inv.organizationId !== a.orgId || inv.status !== "DRAFT") {
+      throw new ConvexError({ code: "NOT_FOUND", message: "That change was not found, so it can't be undone." });
+    }
+    const taken = await ctx.db.query("invoices").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
+    if (taken) throw changed("that invoice already exists");
+    const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", inv.projectId)).first();
+    if (!project || project.organizationId !== a.orgId) throw changed("the job is gone");
+    const client = await ctx.db.query("clients").withIndex("by_cuid", (q) => q.eq("id", inv.clientId)).first();
+    if (!client || client.organizationId !== a.orgId) throw changed("the client is gone");
+    if (inv.kind === "DEPOSIT" || inv.kind === "BALANCE") {
+      // The basis a partial was raised against is not stored: judge it against the job (or the accepted
+      // revision it named), the same figure `createNative` bounded it by.
+      const basisTotal = inv.sourceRevision != null && inv.sourceRevision !== projectLiveRevision(project)
+        ? (await loadRevisionBasis(ctx, project, a.orgId, inv.sourceRevision).catch(() => null))?.total ?? null
+        : Number(project.total) || 0;
+      const prior = await priorPartialTotal(ctx, a.orgId, inv.projectId);
+      if (basisTotal == null || prior + inv.total > basisTotal + 0.01) throw changed("another partial invoice was raised since");
+    }
+
+    const op = await claimRowOpUndo(ctx, {
+      orgId: a.orgId, entityType: "invoice", entityId: a.id, entityName: `${inv.kind} invoice draft`,
+      auditId: a.forwardAuditId, actor, now: a.now, table: "invoices",
+    });
+    if (op.op !== "remove" || op.rowId !== a.id) throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
+
+    await ctx.db.insert("invoices", inv as never);
+    for (const line of snap?.lines ?? []) {
+      if (line.invoiceId !== a.id) continue; // never restore a line that was not this invoice's
+      await ctx.db.insert("invoiceLines", line as never);
+    }
+    return { id: a.id };
   },
 });
 
@@ -771,6 +846,9 @@ export const agentOps: AgentOpsAnnotations = {
   // Delete = high (§9) even though it's scoped to DRAFT-only invoices —
   // deletion is deletion.
   deleteDraftNative: { danger: "high" },
+  // The exact Undo of deleteDraftNative: re-creates the draft + lines from the forward audit row (ids
+  // only). Same tier as createNative (it adds an unissued DRAFT; nothing is issued, numbered or sent).
+  undoDeleteDraftNative: { danger: "medium" },
   // Genuinely irreversible — erases stored PDF bytes a client may already
   // hold, not just unlinks them (mirrors quotesWrites.ts deleteRecalledNative).
   deleteVoidNative: { danger: "high" },

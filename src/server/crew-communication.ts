@@ -21,7 +21,7 @@ import { getAssignmentsByProject } from "@/lib/crew-scheduling-read";
 import { getCrewMemberById } from "@/lib/crew-read";
 import { getProjectByIdMapped } from "@/lib/projects-read";
 import { buildAssignmentEmailData } from "@/lib/crew-assignment-email-data";
-import { crewMailBatchSchema } from "@/lib/validations/crew";
+import { crewMailBatchSchema, crewMessageSchema, MAX_CREW_MAIL_BATCH } from "@/lib/validations/crew";
 import { canCrewCall } from "../../convex/lib/crewCallTransitions";
 
 function generateToken(): string {
@@ -324,12 +324,16 @@ async function mailCancellation(assignmentId: string, organizationId: string) {
 export async function sendBulkMessage(
   projectId: string,
   message: string,
-  filter?: { phase?: string; crewRoleId?: string }
+  filter?: { phase?: string; crewRoleId?: string; serviceId?: string }
 ) {
-  const { organizationId, userName } = await requirePermission(
+  const { organizationId, userId, userName } = await requirePermission(
     "crew",
     "update"
   );
+  // The trust boundary: the text is bounded like every other crew mail input,
+  // and a service-scoped send (Logistics' `Message these crew`) reaches only
+  // that service's crew — never a client, never another job's people.
+  const text = crewMessageSchema.parse({ message, serviceId: filter?.serviceId }).message;
 
   // crewAssignment / crewMember / project / organization are dual-written /
   // Convex-only — read the project's assignments from Convex and replicate the
@@ -342,7 +346,8 @@ export async function sendBulkMessage(
       a.status !== "CANCELLED" &&
       a.status !== "DECLINED" &&
       (filter?.phase ? a.phase === filter.phase : true) &&
-      (filter?.crewRoleId ? a.crewRoleId === filter.crewRoleId : true),
+      (filter?.crewRoleId ? a.crewRoleId === filter.crewRoleId : true) &&
+      (filter?.serviceId ? a.serviceId === filter.serviceId : true),
   );
 
   const [project, org] = await Promise.all([
@@ -358,7 +363,17 @@ export async function sendBulkMessage(
     }),
   );
   // crewMember email present (mirrors `crewMember: { email: { not: null } }`).
-  const assignments = filteredAssignments.filter((a) => !!memberById.get(a.crewMemberId)?.email);
+  // One email per PERSON (a person on two calls is not mailed twice), capped
+  // at the crew-mail batch size like every other crew mail action.
+  const seenMembers = new Set<string>();
+  const assignments = filteredAssignments
+    .filter((a) => !!memberById.get(a.crewMemberId)?.email)
+    .filter((a) => {
+      if (seenMembers.has(a.crewMemberId)) return false;
+      seenMembers.add(a.crewMemberId);
+      return true;
+    })
+    .slice(0, MAX_CREW_MAIL_BATCH);
 
   let sent = 0;
   const errors: string[] = [];
@@ -371,7 +386,7 @@ export async function sendBulkMessage(
         member.firstName,
         project?.name ?? "",
         project?.projectNumber ?? "",
-        message,
+        text,
         userName,
         org?.name || "RVLT Flow"
       );
@@ -385,6 +400,17 @@ export async function sendBulkMessage(
       errors.push((e as Error).message);
     }
   }
+
+  await logActivity({
+    organizationId,
+    userId,
+    userName,
+    action: "UPDATE",
+    entityType: "project",
+    entityId: projectId,
+    entityName: project?.name ?? "",
+    summary: `Messaged ${sent} of ${assignments.length} crew${filter?.serviceId ? " on one service" : ""}`,
+  });
 
   return serialize({ sent, errors, total: assignments.length });
 }

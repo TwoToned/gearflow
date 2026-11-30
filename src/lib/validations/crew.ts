@@ -205,3 +205,16 @@ export const MAX_CREW_MAIL_BATCH = 100;
 export const crewMailBatchSchema = z.object({
   assignmentIds: z.array(z.string().min(1)).min(1).max(MAX_CREW_MAIL_BATCH),
 });
+
+/** Longest crew message (`sendBulkMessage`): the email body is one block of text. */
+export const MAX_CREW_MESSAGE_LENGTH = 5000;
+
+/**
+ * The input of `sendBulkMessage` (the job's crew, or ONE service's crew when
+ * `serviceId` is set). Recipients are derived server-side from the job's crew
+ * assignments, so a client can never be addressed.
+ */
+export const crewMessageSchema = z.object({
+  message: z.string().trim().min(1, "Write a message").max(MAX_CREW_MESSAGE_LENGTH),
+  serviceId: z.string().min(1).optional(),
+});

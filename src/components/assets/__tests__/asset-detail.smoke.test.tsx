@@ -41,7 +41,9 @@ vi.mock("@/components/assets/asset-sheet", () => ({ AssetSheet: ({ state }: { st
 vi.mock("@/components/warehouse/report-issue-dialog", () => ({ ReportIssueDialog: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="Report issue" /> : null) }));
 vi.mock("@/components/assets/asset-accessories-manager", () => ({ AssetAccessoriesManager: () => <div>accessories manager</div> }));
 vi.mock("@/components/assets/asset-checks-tab", () => ({ AssetChecksTab: () => <div>checks tab</div> }));
-vi.mock("@/components/bookings/booking-calendar", () => ({ BookingCalendar: () => <div>booking calendar</div> }));
+vi.mock("@/components/assets/detail/asset-availability-tab", () => ({ AssetAvailabilityTab: () => <div>availability lanes</div>, useAssetBookings: () => ({ data: [] }) }));
+vi.mock("@/components/assets/detail/use-asset-tab-counts", () => ({ useAssetTabCounts: () => ({}) }));
+vi.mock("@/components/collaboration/comment-thread-panel", () => ({ CommentThreadBody: () => <div>discussion threads</div> }));
 vi.mock("@/components/custom-fields/custom-fields-display", () => ({ CustomFieldsDisplay: () => null }));
 vi.mock("@/components/auth/permission-gate", () => ({ CanDo: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/components/activity/activity-timeline", () => ({ ActivityTimeline: () => <div>activity timeline</div> }));

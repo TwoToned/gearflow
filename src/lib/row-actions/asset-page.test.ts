@@ -11,7 +11,7 @@ const keys = (status: string, ctx: AssetPageCtx) => buildAssetPageActions({ stat
 describe("buildAssetPageActions", () => {
   it("an available unit: Scan first, Retire last and red, no Force return, no Reinstate", () => {
     const spec = buildAssetPageActions({ status: "AVAILABLE" }, all());
-    expect(spec.items.map((i) => i.key)).toEqual(["scan", "move", "schedule", "new-like", "report", "print", "retire"]);
+    expect(spec.items.map((i) => i.key)).toEqual(["scan", "move", "schedule", "report", "new-like", "print", "retire"]);
     expect(spec.items[0]).toMatchObject({ label: "Scan a tag…", kbd: "/" });
     expect(spec.items.at(-1)).toMatchObject({ key: "retire", label: "Retire…", group: "danger", danger: true });
     // Retire opens its own dialog (which names the effects and holds Delete): no second confirm

@@ -13,7 +13,6 @@ import { DetailPageSkeleton } from "@/components/ui/skeleton";
 import { PinnedAboveBottomNav } from "@/components/ui/bulk-bar";
 import { AssetSheet, type AssetSheetState } from "@/components/assets/asset-sheet";
 import { AssetChecksTab } from "@/components/assets/asset-checks-tab";
-import { BookingCalendar } from "@/components/bookings/booking-calendar";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { useCanDo } from "@/lib/use-permissions";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -29,7 +28,11 @@ import { resolveAssetPhotoUrl } from "@/lib/media-utils";
 import type { NativeAssetDetail } from "@/lib/asset-detail-reconstruct";
 import type { AssetHealth } from "../../../../convex/lib/assetHealth";
 import { AssetOverview, AssetRail } from "./asset-overview";
-import { FilesTab, HistoryTab, MaintenanceTab, NotesTab } from "./asset-tab-bodies";
+import { AssetAvailabilityTab } from "./asset-availability-tab";
+import { AssetHistoryTab } from "./asset-history-tab";
+import { AssetMaintenanceTab } from "./asset-maintenance-tab";
+import { FilesTab, NotesTab } from "./asset-tab-bodies";
+import { useAssetTabCounts } from "./use-asset-tab-counts";
 import { AssetDialogsHost, type AssetDialog } from "./asset-dialogs-host";
 import { useAssetHealth } from "./use-asset-health";
 import { useAssetScan } from "./use-asset-scan";
@@ -46,20 +49,23 @@ function NotFound() {
   );
 }
 
-/** `?date=2026-12-03` seeds the Availability tab (kept from the old page). */
-function dateParam(d: string | null): Date | null {
-  const [y, m, day] = (d ?? "").split("-").map(Number);
-  const parsed = y && m && day ? new Date(y, m - 1, day) : null;
-  return parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
+interface TabBodyProps {
+  tab: AssetTabKey;
+  asset: Asset;
+  orgId: string | undefined;
+  photoUrl: string | null;
+  openTab: (t: AssetTabKey) => void;
+  onSchedule?: () => void;
+  onReport?: () => void;
 }
 
 /** The non-Overview tab bodies. Overview is its own component: it has no rail (nothing shows twice). */
-function TabBody({ tab, asset, orgId, photoUrl, date }: { tab: AssetTabKey; asset: Asset; orgId: string | undefined; photoUrl: string | null; date: Date | null }) {
+function TabBody({ tab, asset, orgId, photoUrl, openTab, onSchedule, onReport }: TabBodyProps) {
   switch (tab) {
-    case "availability": return <BookingCalendar entityType="asset" entityId={asset.id} modelId={asset.modelId ?? undefined} initialDate={date} />;
+    case "availability": return <AssetAvailabilityTab orgId={orgId} assetId={asset.id} openHistory={() => openTab("history")} />;
     case "checks": return <AssetChecksTab assetId={asset.id} />;
-    case "maintenance": return <MaintenanceTab asset={asset} />;
-    case "history": return <HistoryTab asset={asset} />;
+    case "maintenance": return <AssetMaintenanceTab asset={asset} onSchedule={onSchedule} onReport={onReport} />;
+    case "history": return <AssetHistoryTab asset={asset} />;
     case "notes": return <NotesTab asset={asset} orgId={orgId} />;
     case "files": return <FilesTab asset={asset} photoUrl={photoUrl} />;
     default: return null;
@@ -92,6 +98,7 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
   const [newLike, setNewLike] = useState<AssetSheetState | null>(null);
   const tag = asset.assetTag;
   const { scan } = useAssetScan(tag);
+  const counts = useAssetTabCounts(orgId, asset.id);
 
   // The URL is the state: `?tab=` and `?edit=1` (the old /edit route redirects here).
   const setParam = useCallback((key: string, value: string | null) => {
@@ -136,11 +143,11 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
         title={tag}
         status={{ label: assetStatusLabels[asset.status] ?? formatLabel(asset.status), intent: getStatusIntent("asset", asset.status) }}
         meta={meta}
-        onEdit={may.update ? openEdit : undefined}
+        primary={may.update ? { label: "Edit", onSelect: openEdit } : undefined}
         menu={menu}
       />
       <TabStrip
-        items={assetTabItems({ maintenance: asset.maintenanceLinks.length, history: asset.lineItems.length, files: photoCount(asset) })}
+        items={assetTabItems({ ...counts, maintenance: asset.maintenanceLinks.length, history: asset.lineItems.length, files: photoCount(asset) })}
         value={tab}
         onValueChange={(v) => openTab(v as AssetTabKey)}
         idPrefix="asset"
@@ -160,7 +167,7 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
         />
       ) : (
         <div className="flex gap-8">
-          <div className="min-w-0 flex-1"><TabBody tab={tab} asset={asset} orgId={orgId} photoUrl={photoUrl} date={dateParam(params.get("date"))} /></div>
+          <div className="min-w-0 flex-1"><TabBody tab={tab} asset={asset} orgId={orgId} photoUrl={photoUrl} openTab={openTab} onSchedule={may.maint ? open("service") : undefined} onReport={may.maint ? open("report") : undefined} /></div>
           <AssetRail asset={asset} />
         </div>
       )}

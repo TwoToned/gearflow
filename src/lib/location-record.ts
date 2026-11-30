@@ -133,6 +133,13 @@ export interface ContentsItem {
   /** Model name, or the kit's own name. */
   name: string;
   status: string;
+  /** The bin it sits in (null = stored directly in this place). */
+  binId: string | null;
+  binName: string | null;
+  /** The kit (case) a unit sits in. */
+  inCase: { id: string; assetTag: string } | null;
+  /** The job a unit is out on now. */
+  job: { id: string; number: string; name: string } | null;
 }
 
 export const CONTENTS_SEGMENTS = [
@@ -140,32 +147,43 @@ export const CONTENTS_SEGMENTS = [
   { key: "asset", label: "Serialised" },
   { key: "bulk", label: "Bulk" },
   { key: "kit", label: "Kits" },
+  /** Stored directly in the place, in no bin (a place with bins only). */
+  { key: "nobin", label: "No bin" },
 ] as const;
 export type ContentsSegmentKey = (typeof CONTENTS_SEGMENTS)[number]["key"];
 
+/** The segments a place offers: `No bin` only means something where there are bins. */
+export function contentsSegmentsFor(hasBins: boolean): (typeof CONTENTS_SEGMENTS)[number][] {
+  return CONTENTS_SEGMENTS.filter((s) => s.key !== "nobin" || hasBins);
+}
+
 export function inContentsSegment(i: ContentsItem, seg: ContentsSegmentKey): boolean {
+  if (seg === "nobin") return i.binId == null;
   return seg === "all" || i.kind === seg;
 }
 
 function matchesContentsSearch(i: ContentsItem, q: string): boolean {
   const s = q.trim().toLowerCase();
-  return s === "" || `${i.assetTag} ${i.name}`.toLowerCase().includes(s);
+  return s === "" || `${i.assetTag} ${i.name} ${i.binName ?? ""} ${i.inCase?.assetTag ?? ""}`.toLowerCase().includes(s);
 }
 
-/** The Contents list, tag order, filtered by segment and search. */
-export function contentsList(items: ContentsItem[], seg: ContentsSegmentKey, q: string): ContentsItem[] {
-  return items.filter((i) => inContentsSegment(i, seg) && matchesContentsSearch(i, q)).sort((a, b) => (a.assetTag < b.assetTag ? -1 : a.assetTag > b.assetTag ? 1 : 0));
+/** The Contents list, tag order, filtered by segment, an optional bin (`""` = no bin) and search. */
+export function contentsList(items: ContentsItem[], seg: ContentsSegmentKey, q: string, bin?: string | null): ContentsItem[] {
+  const inBin = (i: ContentsItem) => bin == null || (bin === "" ? i.binId == null : i.binId === bin);
+  return items.filter((i) => inContentsSegment(i, seg) && inBin(i) && matchesContentsSearch(i, q)).sort((a, b) => (a.assetTag < b.assetTag ? -1 : a.assetTag > b.assetTag ? 1 : 0));
 }
 
-/** The location's detail read as one Contents list (serialised, bulk and kits stored directly here). */
+type Placed = { binId?: string | null; binName?: string | null };
+/** The location's detail read as one Contents list: serialised, bulk and kits stored here AND in its bins. */
 export function contentsOf(d: {
-  assets: { id: string; assetTag: string; status: string; model?: { name?: string } | null }[];
-  bulkAssets: { id: string; assetTag: string; status: string; model?: { name?: string } | null }[];
-  kits: { id: string; assetTag: string; name: string; status: string }[];
+  assets: (Placed & { id: string; assetTag: string; status: string; model?: { name?: string } | null; inCase?: ContentsItem["inCase"]; job?: ContentsItem["job"] })[];
+  bulkAssets: (Placed & { id: string; assetTag: string; status: string; model?: { name?: string } | null })[];
+  kits: (Placed & { id: string; assetTag: string; name: string; status: string })[];
 }): ContentsItem[] {
+  const place = (p: Placed) => ({ binId: p.binId ?? null, binName: p.binName ?? null });
   return [
-    ...d.assets.map((a) => ({ id: a.id, kind: "asset" as const, assetTag: a.assetTag, name: a.model?.name ?? "", status: a.status })),
-    ...d.bulkAssets.map((a) => ({ id: a.id, kind: "bulk" as const, assetTag: a.assetTag, name: a.model?.name ?? "", status: a.status })),
-    ...d.kits.map((k) => ({ id: k.id, kind: "kit" as const, assetTag: k.assetTag, name: k.name, status: k.status })),
+    ...d.assets.map((a) => ({ id: a.id, kind: "asset" as const, assetTag: a.assetTag, name: a.model?.name ?? "", status: a.status, ...place(a), inCase: a.inCase ?? null, job: a.job ?? null })),
+    ...d.bulkAssets.map((a) => ({ id: a.id, kind: "bulk" as const, assetTag: a.assetTag, name: a.model?.name ?? "", status: a.status, ...place(a), inCase: null, job: null })),
+    ...d.kits.map((k) => ({ id: k.id, kind: "kit" as const, assetTag: k.assetTag, name: k.name, status: k.status, ...place(k), inCase: null, job: null })),
   ];
 }

@@ -18,6 +18,7 @@ vi.mock("@/lib/use-permissions", () => ({ useCanDo: () => true }));
 vi.mock("@/hooks/use-server-query", () => ({ useServerQuery: () => ({ data: h.location, isLoading: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/use-keyboard-shortcut", () => ({ useKeyboardShortcut: () => undefined }));
 vi.mock("@/hooks/use-location-writes", () => ({ useLocationWrites: () => ({}) }));
+vi.mock("@/components/scanner/scan-target", () => ({ useScanTarget: () => undefined }));
 vi.mock("@/hooks/use-asset-writes", () => ({ useAssetWrites: () => ({}) }));
 vi.mock("@/hooks/use-media-writes", () => ({ useMediaWrites: () => ({}) }));
 vi.mock("@/hooks/use-locations", () => ({ useLocations: () => [] }));
@@ -70,7 +71,7 @@ describe("LocationDetailPage", () => {
     render(<LocationDetailPage id="l1" />);
     await userEvent.click(screen.getByRole("button", { name: /actions|options/i }));
     const text = (await screen.findAllByRole("menuitem")).map((i) => i.textContent ?? "");
-    expect(text.map((t) => t.replace(/E$/, ""))).toEqual(["Edit…", "Move contents…", "Set as default location", "Print bin labels…", "Delete location…"]);
+    expect(text.map((t) => t.replace(/E$/, ""))).toEqual(["Edit…", "Scan to put away…/", "Print bin labels…", "Move contents…", "Add bin…", "Set as default location", "Delete location…"]);
   });
 
   it("Contents: segments, checkboxes and a row menu; ticking a row shows the bulk bar", async () => {

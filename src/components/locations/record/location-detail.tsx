@@ -13,6 +13,8 @@ import { PageMeta } from "@/components/layout/page-meta";
 import { MediaUploader, type MediaItem } from "@/components/media/media-uploader";
 import { Button } from "@/components/ui/button";
 import { DetailHeader } from "@/components/ui/detail-header";
+import { PinnedAboveBottomNav } from "@/components/ui/bulk-bar";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { DetailPageSkeleton } from "@/components/ui/skeleton";
 import { TabStrip } from "@/components/ui/tab-strip";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
@@ -101,12 +103,14 @@ function LocationView({ location, orgId, refetch }: { location: LocationDetail; 
   const verbs = useLocationVerbs(orgId, location, contents, refetch);
   const stored = location._count.assets + location._count.bulkAssets + location._count.kits;
   const mayUpdate = useCanDo("location", "update");
+  const mayCreate = useCanDo("location", "create");
+  const isMobile = useIsMobile();
   useKeyboardShortcut("e", () => verbs.openEdit?.(), !!verbs.openEdit);
   const truncated = location.assets.length >= 50 || location.bulkAssets.length >= 50 || location.kits.length >= 50;
-  const counts = { contents: stored, bins: location.children.length, jobs: location._count.projects, files: location.media.length };
+  const counts = { contents: contents.length, bins: location.children.length, jobs: location._count.projects, files: location.media.length };
 
   const body: Record<Exclude<LocationTabKey, "overview">, React.ReactNode> = {
-    contents: <ContentsTab items={contents} truncated={truncated} menu={verbs.contentsMenu} bulk={verbs.contentsBulk} />,
+    contents: <ContentsTab items={contents} truncated={truncated} bins={location.children.map((b) => ({ id: b.id, name: b.name }))} menu={verbs.contentsMenu} bulk={verbs.contentsBulk} />,
     bins: <BinsTab bins={location.children} menu={verbs.binMenu} bulk={verbs.binBulk} />,
     jobs: <JobsTab projects={location.projects} />,
     history: <ActivityTimeline entityType="location" entityId={location.id} />,
@@ -121,7 +125,7 @@ function LocationView({ location, orgId, refetch }: { location: LocationDetail; 
           title={location.name}
           status={locationStatusWord(location.fill, stored)}
           meta={headerMeta(location)}
-          primary={mayUpdate && selected === 0 ? { label: "Edit", onSelect: () => verbs.openEdit?.() } : undefined}
+          primary={mayUpdate && selected === 0 && !isMobile ? { label: "Edit", onSelect: () => verbs.openEdit?.() } : undefined}
           menu={verbs.pageMenu}
         />
         <TabStrip items={locationTabItems(isBin, counts)} value={tab} onValueChange={(v) => setTab(v as LocationTabKey)} idPrefix="location" />
@@ -141,9 +145,13 @@ function LocationView({ location, orgId, refetch }: { location: LocationDetail; 
             id: location.id, name: location.name, address: location.address, latitude: location.latitude, longitude: location.longitude,
             type: location.type, isDefault: location.isDefault, notes: location.notes, parentId: location.parent?.id ?? null, tags: location.tags, capacity: location.capacity,
           }}
+          onSaved={refetch}
         />
       ) : null}
       {verbs.dialogs}
+      {verbs.putAwayDialog}
+      {mayCreate ? <LocationSheetHost mode="new" onSaved={refetch} /> : null}
+      {isMobile && selected === 0 && verbs.putAwayOpen ? <PinnedAboveBottomNav><Button className="h-11 w-full" onClick={verbs.putAwayOpen}>Scan</Button></PinnedAboveBottomNav> : null}
     </SelectionReportContext.Provider>
   );
 }

@@ -21,6 +21,7 @@ import {
 } from "@/lib/row-actions/location-tabs";
 import { showError } from "@/lib/show-error";
 import { useCanDo } from "@/lib/use-permissions";
+import { PutAwayDialog, usePutAway } from "./use-put-away";
 import type { LocationDetail } from "./use-location-record";
 
 type Bin = LocationDetail["children"][number];
@@ -102,7 +103,7 @@ function useMay() {
   const asset = useCanDo("asset", "update");
   const bulk = useCanDo("bulkAsset", "update");
   const kit = useCanDo("kit", "update");
-  return { update, delete: useCanDo("location", "delete"), asset, move: update && asset && bulk && kit };
+  return { update, create: useCanDo("location", "create"), delete: useCanDo("location", "delete"), asset, move: update && asset && bulk && kit };
 }
 
 /** The printable labels of the chosen units (a kit has none). */
@@ -132,7 +133,7 @@ function UnitMoveDialog({ ids, byId, locationId, rows, onClose, onMove }: {
   onMove: (ids: string[], to: string | null) => Promise<void>;
 }) {
   const one = ids.length === 1 ? byId.get(ids[0]) : undefined;
-  return <MoveDialog open onOpenChange={(o) => { if (!o) onClose(); }} tag={one ? one.assetTag : plural(ids.length, "asset")} currentLocationId={one ? locationId : null} locations={rows} onMove={(to) => onMove(ids, to)} />;
+  return <MoveDialog open onOpenChange={(o) => { if (!o) onClose(); }} tag={one ? one.assetTag : plural(ids.length, "asset")} currentLocationId={one ? (one.binId ?? locationId) : null} locations={rows} onMove={(to) => onMove(ids, to)} />;
 }
 
 /** The dialogs the verbs open, in one place: Move contents, bin labels, a unit's Move, a unit's labels. */
@@ -188,6 +189,7 @@ export function useLocationVerbs(orgId: string | undefined, location: LocationDe
   const byId = useMemo(() => new Map(contents.map((c) => [c.id, c])), [contents]);
   const moves = useMoves(all, byId, refetch);
   const edits = useLocationEdits(location, refetch);
+  const putAway = usePutAway(orgId, location.id, location.name, (id) => location.children.find((b) => b.id === id)?.name, refetch);
   const isBin = location.parent != null;
   const stored = location._count.assets + location._count.bulkAssets + location._count.kits;
   const binLabel = (b: Bin): BinLabel => ({ id: b.id, name: b.name, printed: b.labelState === "printed" });
@@ -198,6 +200,9 @@ export function useLocationVerbs(orgId: string | undefined, location: LocationDe
 
   const pageMenu: ActionMenuSpec = buildLocationPageActions({
     title: location.name, isBin, isDefault: location.isDefault, onEdit: openEdit,
+    // Put away takes the one scan pipeline (a serialised unit moved in, with its exact Undo): it needs the unit Move permission.
+    onPutAway: may.asset ? putAway.openDialog : undefined,
+    onAddBin: may.create && !isBin ? () => router.replace(`/locations/${location.id}?new=1&parent=${location.id}`) : undefined,
     onMoveContents: may.move ? () => setMoveFrom([source({ id: location.id, name: location.name, stored })]) : undefined,
     onPrintLabels: may.update ? ownLabels : undefined,
     onSetDefault: may.update ? () => void edits.setDefault() : undefined,
@@ -225,5 +230,6 @@ export function useLocationVerbs(orgId: string | undefined, location: LocationDe
     onMoveContents: may.move ? () => setMoveFrom(binsOf(ids).map(source)) : undefined,
   });
   const dialogs = <VerbDialogs location={location} all={all} moveFrom={moveFrom} setMoveFrom={setMoveFrom} labels={labels} setLabels={setLabels} pending={pending} setPending={setPending} byId={byId} moves={moves} refetch={refetch} />;
-  return { pageMenu, openEdit, contentsMenu, contentsBulk, binMenu, binBulk, printLabels: may.update ? ownLabels : undefined, dialogs };
+  const putAwayDialog = <PutAwayDialog open={putAway.dialogOpen} onClose={putAway.closeDialog} placeName={location.name} bins={location.children.map((b) => ({ id: b.id, name: b.name }))} binId={putAway.binId} onBin={putAway.setBinId} onScan={(raw) => void putAway.putAway(raw)} />;
+  return { putAwayDialog, putAwayOpen: may.asset ? putAway.openDialog : undefined, pageMenu, openEdit, contentsMenu, contentsBulk, binMenu, binBulk, printLabels: may.update ? ownLabels : undefined, dialogs };
 }

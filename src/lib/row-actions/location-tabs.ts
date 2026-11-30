@@ -1,4 +1,4 @@
-import { Briefcase, ExternalLink, MapPin, MoveRight, Pencil, Printer, Star, Trash2 } from "lucide-react";
+import { Briefcase, ExternalLink, MapPin, MoveRight, Pencil, Plus, Printer, ScanLine, Star, Trash2 } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 
@@ -15,6 +15,10 @@ export interface LocationPageCtx {
   isBin: boolean;
   isDefault: boolean;
   onEdit?: () => void;
+  /** Scan a tag to put it away here (`/`): the one scan pipeline, a serialised unit moved in with its exact Undo. */
+  onPutAway?: () => void;
+  /** Place only: a new bin inside it (the Location sheet given this parent). */
+  onAddBin?: () => void;
   onMoveContents?: () => void;
   /** Bin: its own label. Place: the labels of its bins. */
   onPrintLabels?: () => void;
@@ -22,14 +26,16 @@ export interface LocationPageCtx {
   onDelete?: () => void;
 }
 
-/** `Edit… · Move contents… · Print bin labels… · Set as default location · ─ · Delete location…`. */
+/** `Edit… · Scan to put away… · Print bin labels… · Move contents… · Add bin… · Set as default location · ─ · Delete location…` (the prototype's order). */
 export function buildLocationPageActions(ctx: LocationPageCtx): ActionMenuSpec {
   const noun = ctx.isBin ? "bin" : "location";
   return {
     items: compact([
       ctx.onEdit && { key: "edit", label: "Edit…", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
+      ctx.onPutAway && { key: "putaway", label: "Scan to put away…", group: "organise", icon: ScanLine, kbd: "/", onSelect: ctx.onPutAway },
+      ctx.onPrintLabels && { key: "print", label: ctx.isBin ? "Print label…" : "Print bin labels…", group: "organise", icon: Printer, onSelect: ctx.onPrintLabels },
       ctx.onMoveContents && { key: "move", label: "Move contents…", group: "organise", icon: MoveRight, onSelect: ctx.onMoveContents },
-      ctx.onPrintLabels && { key: "print", label: ctx.isBin ? "Print label…" : "Print bin labels…", group: "documents", icon: Printer, onSelect: ctx.onPrintLabels },
+      ctx.onAddBin && !ctx.isBin && { key: "addbin", label: "Add bin…", group: "organise", icon: Plus, onSelect: ctx.onAddBin },
       ctx.onSetDefault && !ctx.isDefault && !ctx.isBin && { key: "default", label: "Set as default location", group: "organise", icon: Star, onSelect: ctx.onSetDefault },
       ctx.onDelete && {
         key: "delete",

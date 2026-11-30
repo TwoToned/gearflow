@@ -12,7 +12,13 @@ export interface WarehouseHeaderInput {
   loadsOut?: string;
   truck?: string;
   packing?: string[];
-  openDocument: (type: "pull-slip" | "delivery-docket" | "return-sheet" | "container-label") => void;
+  /** The job number (`#2341`), printed before the title. */
+  number?: string;
+  openDocument: (type: "pull-slip" | "packing-list" | "delivery-docket" | "return-sheet" | "container-label") => void;
+  /** ⋯ `Equipment tab ↗`; omitted = absent. */
+  onOpenEquipment?: () => void;
+  /** ⋯ `Only what needs me` (the toolbar chip's filter, one state); omitted = absent. */
+  needs?: { on: boolean; toggle: () => void };
   /** Opens the pull-sheet dialog (spec §9c.5); omitted = absent. */
   openPullSheet?: () => void;
   hasContainers: boolean;
@@ -34,6 +40,7 @@ export function warehouseHeaderProps(i: WarehouseHeaderInput): DetailHeaderProps
     items: [
       ...(i.openPullSheet ? [doc("pull-sheet", "Pull sheet", i.openPullSheet)] : []),
       doc("pull-slip", "Pull slip", () => i.openDocument("pull-slip")),
+      doc("packing-list", "Packing list", () => i.openDocument("packing-list")),
       doc("delivery-docket", "Delivery docket", () => i.openDocument("delivery-docket")),
       doc("return-sheet", "Return sheet", () => i.openDocument("return-sheet")),
       ...(i.hasContainers ? [doc("container-label", "Case labels", () => i.openDocument("container-label"))] : []),
@@ -41,7 +48,9 @@ export function warehouseHeaderProps(i: WarehouseHeaderInput): DetailHeaderProps
   };
   const menu: ActionMenuSpec = {
     items: [
-      { key: "view-job", label: "View job", group: "organise", icon: ExternalLink, onSelect: i.onViewProject },
+      { key: "view-job", label: "Job overview ↗", group: "organise", icon: ExternalLink, onSelect: i.onViewProject },
+      ...(i.onOpenEquipment ? [{ key: "equipment", label: "Equipment tab ↗", group: "organise" as const, icon: ExternalLink, onSelect: i.onOpenEquipment }] : []),
+      ...(i.needs ? [{ key: "needs-me", label: i.needs.on ? "Show everything" : "Only what needs me", group: "organise" as const, onSelect: i.needs.toggle }] : []),
       { key: "print", label: "Print pull slip", group: "documents", icon: Printer, onSelect: () => i.openDocument("pull-slip") },
       { key: "scan-sound", label: i.feedback.enabled ? "Scan sound: on" : "Scan sound: off", group: "reporting", icon: Volume2, onSelect: i.feedback.toggle },
       ...(i.overrides ?? []).map((o): ActionItem => ({
@@ -53,6 +62,9 @@ export function warehouseHeaderProps(i: WarehouseHeaderInput): DetailHeaderProps
   return {
     variant: "warehouse",
     title: i.name,
+    number: i.number,
+    back: { href: "/warehouse", label: "the floor" },
+    link: { label: "View project", onSelect: i.onViewProject },
     status: { label: i.statusLabel, intent: getStatusIntent("project", i.status) },
     packerFacts: { loadsOut: i.loadsOut, truck: i.truck, packing: i.packing },
     documents,

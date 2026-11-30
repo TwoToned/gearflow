@@ -2,7 +2,8 @@
 
 import { ScanDock, PREP_SCAN_MODES } from "@/components/ui/scan-dock";
 import { ScanStrip, type ScanStripEntry } from "@/components/ui/scan-strip";
-import { StageFilter, type StageFilterOption } from "@/components/ui/stage-filter";
+import type { StageFilterOption } from "@/components/ui/stage-filter";
+import { JobStageStrip, stageProgress } from "@/components/warehouse/job/job-stage-strip";
 import type { JobStage } from "@/lib/warehouse-job-rows";
 import { OUT_LABEL } from "@/lib/vocabulary";
 
@@ -70,11 +71,11 @@ export function StageCard({
   const cfg = dockConfigFor(stage === "closeout" ? "deprepped" : stage);
   return (
     <div className="flex flex-col gap-3">
-      <StageFilter
+      <JobStageStrip
         options={stageOptions(counts, closeoutFlags)}
         value={stage}
-        onChange={(k) => k && onStageChange(k as JobStageKey)}
-        label="Job stage"
+        onChange={(k) => onStageChange(k as JobStageKey)}
+        progress={stageProgress(counts)}
       />
       {stage !== "closeout" && showDock && (
         <>

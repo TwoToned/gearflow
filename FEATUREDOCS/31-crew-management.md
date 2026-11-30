@@ -1122,11 +1122,28 @@ at the end so nothing is lost. `?tab=` is the URL (an unknown or absent tab fall
 slash-command tab names `assignments` / `time-entries` map to `calls` / `timesheets`). Overview is a headline
 (`Next call 12 Dec`), health rows (the worst document expiry, calls awaiting an answer, unavailable now), and
 Contact / Work / Rates columns; **Rates exist only when the server sent them** (the pay line,
-`canSeeCrewPay`): absent, never zero or a dash. ⋯: Email, Calendar feed…, Reactivate / Deactivate…, and
+`canSeeCrewPay`): absent, never zero or a dash. ⋯: Message {first name}… (the user's own `mailto:`), Offer / Resend offer for the first call still waiting on an answer (confirmed: it emails, no Undo), Log time…, Add availability block…, Calendar feed…, Export timesheets (CSV), Crew planner, Reactivate / Deactivate…, and
 **Delete…, which is absent while the person is active**: the server refuses it too (C2:
 `crewWrites.deleteNative` throws `NOT_INACTIVE` unless the status is INACTIVE or ARCHIVED, or the list-visible
-legacy `isActive:false`). Timesheet and call management inside the record is the existing behaviour
-(Phase 15 owns the Timesheets workspace).
+legacy `isActive:false`). **The Calls, Timesheets and Availability tabs are record lists** (`src/components/crew/record/crew-record-tabs.tsx`,
+pure rows in `src/lib/crew-record-rows.ts`, menus in `src/lib/row-actions/crew-record.ts`), rendered by the shared
+`RecordRows` (FEATUREDOCS/22): filter words with counts, select-page and row checkboxes, a BulkBar and a footer.
+- **Calls** (`Upcoming · Past · All`): a call's state reads Confirmed / Unconfirmed / Declined / Worked. The row ⋯ is
+  the planner's ONE call-verb table (`buildCrewCallActions` over `convex/lib/crewCallTransitions.ts`) plus the
+  record's own `Remove from job…`; the writes are the planner's own (`usePlannerWrites`: Offer and Cancel are
+  confirmed first, email the crew and have no Undo; Confirm's Undo is `unconfirmManyNative(result)`). Bulk is
+  `buildPlannerBulkActions` (Offer n / Confirm n / Cancel n). The footer's hours are the planned `estimatedHours`
+  (never pay; a blank is not counted as zero).
+- **Timesheets** (`Pending · Approved · Queried · All`; `Disputed` reads Queried): the row ⋯ and bulk are Phase 15's
+  `buildTimeEntryActions` / `buildTimeEntryBulkActions` over `timeEntryTransitions`, written through
+  `useTimesheetWrites` (the exact guarded Undo, `QueryDialog`). The legacy `ConfirmActionMenuItem` row menu and the
+  `Submit all drafts` / `Approve all` buttons are gone (tick rows and use the bar); `Log time` and `Export CSV`
+  stay. `crewTimeEntries.forMember` carries no pay, so this tab shows none.
+- **Availability** (`Unavailable · Tentative · Preferred`): `Remove…` is confirmed from the row ⋯; there is no edit
+  write, so no `Edit…` (a wrong block is removed and added again).
+An inactive member shows the banner `Inactive. Not offered new calls…` with a `Reactivate` link. On a phone every
+People record has a sticky `Edit` above the bottom nav (`RecordShell` `phonePrimary`), replaced by the BulkBar
+while rows are ticked.
 
 **Crew documents** (`crewDocuments`, `convex/crewDocuments.ts` reads, `convex/crewDocumentsWrites.ts` writes):
 licences, tickets, insurance, contracts and ID, with an optional expiry (`expiresAt`; the expiry STATE is derived

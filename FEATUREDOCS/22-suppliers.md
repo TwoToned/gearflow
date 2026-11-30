@@ -297,3 +297,27 @@ A client, supplier, crew member and supplier order are each created and edited i
   wizard presets the client.
 - Tests: `convex/peopleCreateUndo.test.ts`, `convex/sheetEditUndo.test.ts`, `sheets/__tests__/people-sheets.smoke.test.tsx`
   (each sheet rendered open) and `people-sheet-hosts.test.tsx`.
+
+## Record list tabs (UX fidelity, spec §4.1 / §9m)
+
+Every People record's list tab (and the Maintenance, Test & tag and Category records') renders through ONE
+`RecordRows` (`src/components/people/record-rows.tsx`, re-exported from `record-shell.tsx`), a thin config layer over
+`LineRowList`, never a hand-built list:
+- **Words** (`All 14 · Open 3 · Completed 11`): a row joins a word by listing its key in `row.words`; `All` is implicit.
+- **Checkboxes + BulkBar**: only when the tab passes `bulk(ids)`, and only for verbs an existing write backs (the
+  client Jobs / Quotes & invoices tabs have `Copy n numbers`; the crew tabs use the planner's and the timesheet
+  builders). The record's phone dock holds ONE thing: the sticky `Edit` (`RecordShell` `phonePrimary`) or the
+  BulkBar (`record-shell-context.tsx` reports the selection to the shell).
+- **Row ⋯**: `row.menu`, an `ActionMenuSpec` from a pure builder in `src/lib/row-actions/` (absent-not-disabled,
+  red last with a confirm). `trailing` is the legacy inline control (contacts / documents keep it).
+- **Footer and Show more**: `footer` (totals, hours, `Outstanding $… · n overdue`) replaces the `n nouns` default;
+  `Show 25 more · n left` pages locally.
+- **Money columns**: `amount` is a money fact (`null` is blank, never $0). A tab shows one only when the read
+  carries it behind the right line: the client Jobs tab shows no per-job amount (the jobs read carries none), the
+  Quotes & invoices amount is the invoice total (the whole tab is absent without the job-cost line), and a supplier
+  order's total is whatever `supplierOrders` returns.
+Client: **Jobs** (`Open · Completed`, dates, ⋯ Open / Equipment / Finance / Copy job number, `+ New job`) and **Quotes &
+invoices** (ONE list, `Quotes · Invoices · Overdue`; ⋯ Open in Finance / Open PDF only when `hasPdf` / Copy number).
+Supplier: **Orders** (`Open · Overdue`, ⋯ Open / Edit order… / Copy order number, `+ New order`, Spend footer behind
+the job-cost line). Order record: ⋯ gains Attach / Replace supplier invoice… (opens Files) and the job links, health
+`Supplier invoice not attached` has `Attach ›`, and the Overview job fact links to the job's Equipment.

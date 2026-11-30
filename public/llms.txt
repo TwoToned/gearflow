@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (761 agent-reachable)
+## Operations (764 agent-reachable)
 
 ### (uncategorised)
 - `categorySlotsWrites.moveSubHireGroupToCategory` (mutation, scope: project:manage_line_items,subHire:update)
@@ -481,6 +481,8 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `groupTemplatesWrites.updateTemplateNative` (mutation, scope: project:manage_line_items)
 - `lineItemMergeMaps.getById` (query, scope: project:read)
 - `lineItemMergeMaps.list` (query, scope: project:read)
+- `lineItemRoiWrites.setRoiExclusionManyNative` (mutation, scope: project:manage_line_items)
+- `lineItemRoiWrites.undoRoiExclusionManyNative` (mutation, scope: project:manage_line_items)
 - `lineItemWrites.addCustomNative` (mutation, scope: project:manage_line_items)
 - `lineItemWrites.addKitNative` (mutation, scope: project:manage_line_items)
 - `lineItemWrites.patchManyNative` (mutation, scope: project:manage_line_items)
@@ -658,6 +660,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `subHires.listByProject` (query, scope: subHire:read)
 - `subHiresWrites.addSubHireItemNative` (mutation, scope: subHire:update)
 - `subHiresWrites.changeSubHireProjectNative` (mutation, scope: subHire:update)
+- `subHiresWrites.confirmSubHiresManyNative` (mutation, scope: subHire:update)
 - `subHiresWrites.createSubHireGroupNative` (mutation, scope: subHire:update)
 - `subHiresWrites.createSubHireNative` (mutation, scope: subHire:create)
 - `subHiresWrites.deleteSubHireGroupNative` (mutation, scope: subHire:update)

@@ -5,7 +5,7 @@ import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
-import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
+import { enforceBrowserWriteLimit, assertBulkSizeOk } from "./lib/rateLimiter";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { writeActivityLog } from "./lib/audit";
 import { recalcProjectTotals } from "./lib/recalc";
@@ -492,38 +492,89 @@ export const updateSubHireStatusNative = mutation({
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, a.orgId, "subHire", "update");
     const actor = await resolveActor(ctx, a.actor);
+    return await applySubHireStatus(ctx, { ...a, actor });
+  },
+});
 
-    const subHire = await requireSubHireInOrg(ctx, a.id, a.orgId);
-    const previousStatus = subHire.status ?? "DRAFT";
+/** The ONE status transition (single write and the bulk Confirm below both run it). */
+async function applySubHireStatus(
+  ctx: MutationCtx,
+  a: { id: string; orgId: string; status: string; now: number; actor: Actor; auditId: string },
+): Promise<{ id: string }> {
+  const subHire = await requireSubHireInOrg(ctx, a.id, a.orgId);
+  const previousStatus = subHire.status ?? "DRAFT";
 
-    const validTargets = VALID_TRANSITIONS[previousStatus] ?? [];
-    if (!validTargets.includes(a.status)) {
-      throw new ConvexError(`Cannot transition from ${previousStatus} to ${a.status}`);
+  const validTargets = VALID_TRANSITIONS[previousStatus] ?? [];
+  if (!validTargets.includes(a.status)) {
+    throw new ConvexError(`Cannot transition from ${previousStatus} to ${a.status}`);
+  }
+  if (a.status === "CONFIRMED" && !subHire.projectId) {
+    throw new ConvexError("Assign a project before confirming");
+  }
+
+  await ctx.db.patch(subHire._id, { status: a.status as never, updatedAt: a.now });
+
+  // CONFIRMED regenerates the project lines (parity). Every path recalcs the project.
+  if (a.status === "CONFIRMED") {
+    await regenerateSubHireLines(ctx, a.id, a.orgId, a.now);
+  }
+  if (subHire.projectId) {
+    const taxRate = await orgDefaultTaxRate(ctx, a.orgId);
+    await recalcProjectTotals(ctx, subHire.projectId, a.orgId, taxRate, a.now);
+  }
+
+  const label = await supplierLabel(ctx, subHire.supplierId, a.orgId);
+  await logSubHire(ctx, {
+    orgId: a.orgId, actor: a.actor, auditId: a.auditId, now: a.now,
+    action: "UPDATE", entityId: a.id, entityName: `${subHire.orderNumber} (${label})`,
+    summary: `Changed sub-hire ${subHire.orderNumber} status to ${a.status}`,
+    details: { previousStatus, newStatus: a.status },
+  });
+
+  return { id: a.id };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// confirmSubHiresManyNative — the Equipment tab's `Confirm N orders` (BK-E). Runs the SAME
+// transition as updateSubHireStatusNative per order (DRAFT → CONFIRMED, a project required),
+// in one transaction. A row the gate refuses is SKIPPED and NAMED, never thrown, so one
+// order without a project does not block the rest. A confirm commits the order against the
+// project (regenerates its lines) and has NO exact reverse (CONFIRMED is not a way back to
+// DRAFT in VALID_TRANSITIONS), so there is no Undo: the surface confirms first and says so.
+// ─────────────────────────────────────────────────────────────────────────────
+export const confirmSubHiresManyNative = mutation({
+  returns: v.object({
+    confirmed: v.array(v.string()),
+    skipped: v.array(v.object({ id: v.string(), name: v.string(), reason: v.string() })),
+  }),
+  args: {
+    orgId: v.string(),
+    items: v.array(v.object({ id: v.string(), auditId: v.string() })),
+    now: v.number(),
+    actor: actorValidator,
+  },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "subHire");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "subHire", "update");
+    await assertBulkSizeOk(ctx, a.items.length);
+    const actor = await resolveActor(ctx, a.actor);
+    const confirmed: string[] = [];
+    const skipped: { id: string; name: string; reason: string }[] = [];
+    const seen = new Set<string>();
+    for (const it of a.items) {
+      if (seen.has(it.id)) continue;
+      seen.add(it.id);
+      const row = await ctx.db.query("subHires").withIndex("by_cuid", (q) => q.eq("id", it.id)).first();
+      // by_cuid is global: another org's order is "not found", never edited.
+      if (!row || row.organizationId !== a.orgId) { skipped.push({ id: it.id, name: it.id, reason: "not found" }); continue; }
+      const name = row.orderNumber ?? it.id;
+      if ((row.status ?? "DRAFT") !== "DRAFT") { skipped.push({ id: it.id, name, reason: "not a draft" }); continue; }
+      if (!row.projectId) { skipped.push({ id: it.id, name, reason: "no job assigned" }); continue; }
+      await applySubHireStatus(ctx, { id: it.id, orgId: a.orgId, status: "CONFIRMED", now: a.now, actor, auditId: it.auditId });
+      confirmed.push(it.id);
     }
-    if (a.status === "CONFIRMED" && !subHire.projectId) {
-      throw new ConvexError("Assign a project before confirming");
-    }
-
-    await ctx.db.patch(subHire._id, { status: a.status, updatedAt: a.now });
-
-    // CONFIRMED regenerates the project lines (parity). Every path recalcs the project.
-    if (a.status === "CONFIRMED") {
-      await regenerateSubHireLines(ctx, a.id, a.orgId, a.now);
-    }
-    if (subHire.projectId) {
-      const taxRate = await orgDefaultTaxRate(ctx, a.orgId);
-      await recalcProjectTotals(ctx, subHire.projectId, a.orgId, taxRate, a.now);
-    }
-
-    const label = await supplierLabel(ctx, subHire.supplierId, a.orgId);
-    await logSubHire(ctx, {
-      orgId: a.orgId, actor, auditId: a.auditId, now: a.now,
-      action: "UPDATE", entityId: a.id, entityName: `${subHire.orderNumber} (${label})`,
-      summary: `Changed sub-hire ${subHire.orderNumber} status to ${a.status}`,
-      details: { previousStatus, newStatus: a.status },
-    });
-
-    return { id: a.id };
+    return { confirmed, skipped };
   },
 });
 
@@ -1531,4 +1582,6 @@ export const agentOps: AgentOpsAnnotations = {
   // commits the order against a project — same lock-lifecycle-sensitive shape as
   // projectWrites.updateStatusNative.
   updateSubHireStatusNative: { danger: "high" },
+  // The same commitment, many orders at once; no exact reverse, so the surface confirms first.
+  confirmSubHiresManyNative: { danger: "high" },
 };

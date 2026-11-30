@@ -209,6 +209,7 @@ import type * as lib_writeGuard from "../lib/writeGuard.js";
 import type * as lib_xeroAccountCascade from "../lib/xeroAccountCascade.js";
 import type * as lib_xeroGate from "../lib/xeroGate.js";
 import type * as lineItemMergeMaps from "../lineItemMergeMaps.js";
+import type * as lineItemRoiWrites from "../lineItemRoiWrites.js";
 import type * as lineItemWrites from "../lineItemWrites.js";
 import type * as locationMedia from "../locationMedia.js";
 import type * as locations from "../locations.js";
@@ -579,6 +580,7 @@ declare const fullApi: ApiFromModules<{
   "lib/xeroAccountCascade": typeof lib_xeroAccountCascade;
   "lib/xeroGate": typeof lib_xeroGate;
   lineItemMergeMaps: typeof lineItemMergeMaps;
+  lineItemRoiWrites: typeof lineItemRoiWrites;
   lineItemWrites: typeof lineItemWrites;
   locationMedia: typeof locationMedia;
   locations: typeof locations;

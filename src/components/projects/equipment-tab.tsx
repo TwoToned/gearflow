@@ -20,6 +20,8 @@ import { useCanDo } from "@/lib/use-permissions";
 import { usePathname, useRouter } from "next/navigation";
 import { SubHireOrderSheet, type OrderSheetSource } from "./sub-hire-order-sheet";
 import { EquipmentAdd } from "./equipment-add-bar";
+import { usePackingPlan } from "@/hooks/use-packing-plan";
+import { collectPlannableLines } from "@/lib/packing-tab";
 import { buildServicesSection, type ServiceSource } from "./equipment-services-section";
 import { EquipmentFooter } from "./equipment-footer";
 import { EquipmentToolbar } from "./equipment-toolbar";
@@ -1360,6 +1362,16 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
       flag === "showOnQuote" ? "Quote visibility updated" : "Client documents updated",
     );
   const lineCopyWrites = useEquipmentLineCopyWrites({ lineItemWrites, invalidate, projectId });
+  // Per-accessory case planning: every accessory line on the job goes through the packing tab's ONE `planInto`.
+  const accessoryPlanLines = useMemo(
+    () =>
+      collectPlannableLines(typedCategories, uncategorizedItems as LineItemData[], orphanProjectGroups, orphanSubHireGroups).flatMap((p) =>
+        (p.item.childLineItems ?? []).filter((k) => k.childKind === "ACCESSORY").map((item) => ({ item, categoryName: p.categoryName })),
+      ),
+    [typedCategories, uncategorizedItems, orphanProjectGroups, orphanSubHireGroups],
+  );
+  const { planInto } = usePackingPlan(accessoryPlanLines, containers ?? []);
+  const caseRefs = useMemo(() => (containers ?? []).map((k) => ({ id: k.id, label: k.label, sealed: k.sealedAt != null })), [containers]);
   const lineExtras = useEquipmentLineExtras({
     orgId,
     projectId,
@@ -1369,6 +1381,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   const handlers: EquipmentHandlers = {
     commentOn: lineExtras.commentOn,
     sellFromFleet: lineExtras.sellFromFleet,
+    planAccessory: canDragEquipment && canReadWarehouse ? (child, target) => void planInto([child.id], target) : undefined,
     setKitMemberQuantity: canDragEquipment ? (m, q) => lineCopyWrites.setKitMemberQuantity(m.id, q) : undefined,
     removeKitMember: canDragEquipment ? (m) => void lineCopyWrites.removeKitMember(m.id) : undefined,
     renameLine: canDragEquipment ? lineExtras.renameLine : undefined,
@@ -1481,6 +1494,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     overbookedMap: overbookedMap as Record<string, OverbookedInfo>,
     stockMap: native.stockMap,
     caseLabels,
+    caseRefs,
     markerByTarget,
     draftSubHireIds,
     moneyLocked,

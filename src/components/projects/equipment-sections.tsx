@@ -96,6 +96,8 @@ export interface EquipmentHandlers {
   renameLine?: (item: LineItemData) => void;
   /** Accessory rows (spec §7.2), all through the parent's ONE accessory plan write; absent = the member cannot edit the plan. */
   takeOffAccessory?: (parent: LineItemData, child: LineItemData) => void;
+  /** `Packs into…` on an accessory row: the packing tab's one `planInto` for that one line; absent = no entry. */
+  planAccessory?: (child: LineItemData, target: { id: string; label: string } | null) => void;
   putBackAccessory?: (parent: LineItemData, key: string) => void;
   inlineUpdate: (item: LineItemData, patch: InlineLineItemPatch) => Promise<unknown>;
   toggleLinePriceReveal: (item: LineItemData) => void;
@@ -148,6 +150,8 @@ export interface EquipmentSectionsInput {
   stockMap?: Record<string, StockPosition>;
   /** Packing-case labels by case id, for the planned-case chip. */
   caseLabels?: ReadonlyMap<string, string>;
+  /** The job's cases (label + sealed), for an accessory's `Packs into…`. */
+  caseRefs?: ReadonlyArray<{ id: string; label: string; sealed?: boolean }>;
   markerByTarget?: Map<string, { status: string; reason?: string }>;
   draftSubHireIds: ReadonlySet<string>;
   moneyLocked: boolean;
@@ -324,7 +328,14 @@ function accessoryRow(parent: LineItemData, k: LineItemData, c: Ctx): LineRowDat
     titleExtras: titleExtras(k, c, { accessory: true }),
     menu: buildAccessoryRowActions(
       { title: m.title, tier, planDriven, needsReason },
-      { onTakeOff: takeOff, onEditAccessories: canEdit ? () => c.handlers.editAccessories(parent) : undefined },
+      {
+        onTakeOff: takeOff,
+        onEditAccessories: canEdit ? () => c.handlers.editAccessories(parent) : undefined,
+        // Per-accessory case planning: the packing tab's ONE `planInto` (the tab hands it down), never a write of its own.
+        cases: c.caseRefs,
+        plannedCaseId: k.plannedContainerId ?? null,
+        onPlanInto: c.handlers.planAccessory ? (target) => c.handlers.planAccessory?.(k, target) : undefined,
+      },
     ),
   };
 }

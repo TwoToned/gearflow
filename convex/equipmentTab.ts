@@ -68,6 +68,8 @@ const ACCESSORY_CATALOG_CAP = 200;
  * `m:<row id>` for free text), so a line row can say `n optional not added` without opening the editor. Derived.
  */
 async function readOptionalAccessories(ctx: QueryCtx, orgId: string, modelIds: string[]) {
+  // Catalogue data: a caller who may not read models gets an empty list (absent, so the client prints no count).
+  if (!(await callerMayRead(ctx, orgId, "model"))) return [];
   const rows = await Promise.all(
     modelIds.map(async (modelId) => {
       const [bulk, custom] = await Promise.all([

@@ -20,6 +20,8 @@ export const forModels = query({
   args: { orgId: v.string(), projectId: v.string(), modelIds: v.array(v.string()) },
   handler: async (ctx, { orgId, projectId, modelIds }) => {
     await requireOrgReadFor(ctx, orgId, "project");
+    // Stock counts are model data: read the resource actually read.
+    await requireOrgReadFor(ctx, orgId, "model");
     if (modelIds.length > MAX_MODELS) throw new ConvexError({ code: "TOO_MANY", message: `Ask for at most ${MAX_MODELS} models at a time.` });
     const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", projectId)).first();
     if (!project || project.organizationId !== orgId) throw new ConvexError("Project not found");

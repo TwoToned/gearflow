@@ -17817,11 +17817,8 @@ export const OPENAPI_DOCUMENT = {
       "post": {
         "operationId": "equipmentAddAvailability.forModels",
         "summary": "equipmentAddAvailability.forModels (query)",
-        "description": "Requires scope: project:read. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
+        "description": "Requires scope: project:read or model:read. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
         "x-stability": "tracks-app",
-        "tags": [
-          "project"
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -47872,7 +47869,7 @@ export const OPENAPI_DOCUMENT = {
       "post": {
         "operationId": "subHirePurchaseOrderWrites.undoCreatePurchaseOrderNative",
         "summary": "subHirePurchaseOrderWrites.undoCreatePurchaseOrderNative (mutation)",
-        "description": "Requires scope: subHire:update or supplier:create. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
+        "description": "Requires scope: subHire:update or supplier:create or supplier:delete. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
         "x-stability": "tracks-app",
         "requestBody": {
           "required": true,

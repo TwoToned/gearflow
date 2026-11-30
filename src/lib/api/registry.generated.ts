@@ -21398,11 +21398,15 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "fn": "forModels",
     "kind": "query",
     "guard": "orgReadFor",
-    "resource": "project",
-    "action": "read",
+    "resource": null,
+    "action": null,
     "scopePairs": [
       {
         "resource": "project",
+        "action": "read"
+      },
+      {
+        "resource": "model",
         "action": "read"
       }
     ],
@@ -56660,6 +56664,10 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       {
         "resource": "supplier",
         "action": "create"
+      },
+      {
+        "resource": "supplier",
+        "action": "delete"
       }
     ],
     "agentReachable": true,

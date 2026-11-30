@@ -23,7 +23,7 @@ const NOW = 1_700_000_000_000;
 const asUser = (orgId: string, sub = USER) => ({ subject: sub, orgId });
 const ACTOR = { userId: USER, userName: "Alice" };
 
-async function seed(t: T, role = "manager") {
+async function seed(t: T, role = "admin") {
   await t.run(async (ctx) => {
     await ctx.db.insert("members", { id: "m", organizationId: ORG, userId: USER, role });
     await ctx.db.insert("members", { id: "m2", organizationId: ORG, userId: "user_2", role });
@@ -111,6 +111,15 @@ describe("undoCreatePurchaseOrderNative", () => {
     expect(await po(t)).toBeNull();
     expect((await sh(t))?.supplierOrderId).toBeUndefined();
     await expect(undo(t)).rejects.toThrow(/already undone/i);
+  });
+
+  test("the Undo deletes a PO, so it needs supplier:delete (a manager has create but not delete)", async () => {
+    const t = makeT();
+    await seed(t, "manager");
+    await create(t);
+    await expect(undo(t)).rejects.toThrow();
+    expect(await po(t)).not.toBeNull();
+    expect((await sh(t))?.supplierOrderId).toBe("po1");
   });
 
   test("only the author may undo", async () => {

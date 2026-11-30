@@ -117,6 +117,8 @@ export const undoCreatePurchaseOrderNative = mutation({
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, a.orgId, "subHire", "update");
     await requireOrgPermission(ctx, a.orgId, "supplier", "create");
+    // The Undo deletes a purchase order, so it needs the same right `supplierOrdersWrites.deleteNative` does.
+    await requireOrgPermission(ctx, a.orgId, "supplier", "delete");
     const actor = await resolveActor(ctx, a.actor);
 
     const head = await requireOrderInOrg(ctx, a.id, a.orgId);

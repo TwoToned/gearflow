@@ -30,6 +30,7 @@ import { PhoneGear } from "./phone-gear";
 import { PhoneSchedule } from "./phone-schedule";
 import { DaySheet, JobSheet } from "./schedule-sheets";
 import { rangeLabel, ScheduleToolbar } from "./schedule-toolbar";
+import { useGearBulk } from "./use-gear-bulk";
 import { useScheduleActions } from "./use-schedule-actions";
 import { useScheduleBulk } from "./use-schedule-bulk";
 import { useScheduleRead } from "./use-schedule-read";
@@ -149,7 +150,7 @@ function Notes({ truncated, mode }: { truncated: boolean; mode: "jobs" | "gear" 
       )}
       <p className="text-caption text-muted">
         {mode === "gear"
-          ? "Free = serviceable stock minus what held jobs take · amber is what pencilled jobs would take if confirmed"
+          ? "Free = serviceable − held by confirmed jobs · pencilled jobs never count until confirmed"
           : "Solid bar holds gear · dashed bar is pencilled and holds nothing"}
       </p>
     </>
@@ -198,14 +199,21 @@ function JobsBody({ read, url, today, phone, menuFor, canCreate, selection }: Bo
 
 function GearBody({ read, url, today, phone }: BodyProps) {
   const { data, shown } = read.gear;
+  const bulk = useGearBulk(data, shown);
   if (!data) return <ScheduleSkeleton />;
   if (shown.length === 0) return <GearEmpty filtered={data.rows.length > 0} url={url} cut={read.truncated} />;
   const open = (modelId: string, day: string) => url.openCell(`${modelId}:${day}`);
-  if (phone) {
-    const keys = data.dayStarts.map(keyOfMs);
-    return <PhoneGear data={data} rows={shown} day={phoneDayOf(url.view.day, keys, today)} onDay={url.openDay} onOpenCell={open} />;
-  }
-  return <GearGrid data={data} rows={shown} range={url.range} today={today} categoryName={read.categoryName} onOpenCell={open} />;
+  return (
+    <>
+      {phone ? (
+        <PhoneGear data={data} rows={shown} day={phoneDayOf(url.view.day, data.dayStarts.map(keyOfMs), today)} onDay={url.openDay} onOpenCell={open} selection={bulk.selection} menuFor={bulk.menuFor} />
+      ) : (
+        <GearGrid data={data} rows={shown} range={url.range} today={today} categoryName={read.categoryName} onOpenCell={open} selection={bulk.selection} menuFor={bulk.menuFor} />
+      )}
+      <BulkBar selection={{ count: bulk.ticked.length, clear: bulk.clear }} actions={bulk.actions} noun="model" />
+      {bulk.dialogs}
+    </>
+  );
 }
 
 /** The two existing heads-up dialogs (confirm-impact and date-move-impact) and the Move dates dialog, each hosted once. */

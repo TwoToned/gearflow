@@ -2,6 +2,10 @@
 
 import * as React from "react";
 
+import { ActionMenu } from "@/components/ui/action-menu";
+import { Checkbox } from "@/components/ui/checkbox";
+import type { ActionMenuSpec } from "@/lib/primitives/types";
+import type { GearSelection } from "./use-gear-bulk";
 import { displayDate, keyOfMs } from "@/lib/crew-planner";
 import { formatWeekday } from "@/lib/formatters";
 import { cellWord, shortOnDay, type GearData, type GearRow } from "@/lib/schedule-gear";
@@ -19,6 +23,8 @@ interface Props {
   day: string;
   onDay: (day: string) => void;
   onOpenCell: (modelId: string, day: string) => void;
+  selection: GearSelection;
+  menuFor: (row: GearRow) => ActionMenuSpec;
 }
 
 function Chips({ data, rows, day, onDay }: Pick<Props, "data" | "rows" | "day" | "onDay">) {
@@ -55,7 +61,20 @@ function phoneWord(row: GearRow, i: number): { text: string; className: string }
   return { text: w.kind === "short" ? w.text : `${w.text} free${w.sub ? ` · ${w.sub}` : ""}`, className: tone };
 }
 
-export function PhoneGear({ data, rows, day, onDay, onOpenCell }: Props) {
+/** `12 owned · held 3 · pencilled −2` for the day (§9o.6); a cell that was not checked shows only the stock. */
+function stockLine(r: GearRow, i: number): string {
+  if (r.unknown) return "stock not read";
+  const c = r.cells[i];
+  const parts = [`${r.owned} owned`];
+  if (r.inService > 0) parts.push(`${r.inService} in service`);
+  if (c && !c.unknown) {
+    parts.push(`held ${c.held}`);
+    if (c.atRisk > 0) parts.push(`pencilled −${c.atRisk}`);
+  }
+  return parts.join(" · ");
+}
+
+export function PhoneGear({ data, rows, day, onDay, onOpenCell, selection, menuFor }: Props) {
   const i = Math.max(0, data.dayStarts.findIndex((ms) => keyOfMs(ms) === day));
   return (
     <div className="flex flex-col gap-3">
@@ -64,18 +83,20 @@ export function PhoneGear({ data, rows, day, onDay, onOpenCell }: Props) {
         {rows.map((r) => {
           const w = phoneWord(r, i);
           return (
-            <li key={r.modelId}>
+            <li key={r.modelId} className="flex items-center gap-1 rounded-[var(--r)] border border-line-2 bg-card pl-2 pr-1">
+              <Checkbox aria-label={`Select ${r.name}`} checked={selection.ids.has(r.modelId)} onClick={(e) => selection.onToggle(r.modelId, e.shiftKey)} />
               <button
                 type="button"
                 onClick={() => onOpenCell(r.modelId, day)}
-                className="flex min-h-[60px] w-full items-center justify-between gap-3 rounded-[var(--r)] border border-line-2 bg-card px-3 text-left"
+                className="flex min-h-[60px] min-w-0 flex-1 items-center justify-between gap-3 px-2 text-left"
               >
                 <span className="min-w-0">
                   <span className="block truncate text-ui-text text-ink">{r.name}</span>
-                  <span className="block truncate text-caption text-muted">{r.unknown ? "stock not read" : `${r.owned} owned${r.inService > 0 ? ` · ${r.inService} in service` : ""}`}</span>
+                  <span className="block truncate text-caption text-muted">{stockLine(r, i)}</span>
                 </span>
                 <span className={cn("shrink-0 font-mono text-ui-text font-medium", w.className)}>{w.text}</span>
               </button>
+              <ActionMenu spec={menuFor(r)} label={`${r.name} actions`} />
             </li>
           );
         })}

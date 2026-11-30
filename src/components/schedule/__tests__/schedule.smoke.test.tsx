@@ -436,7 +436,7 @@ describe("Schedule, Gear view (D81)", () => {
     const list = screen.getByRole("list", { name: /Gear on 2026-11-11/ });
     expect(within(list).getByText("short 2")).toBeTruthy();
     expect(within(list).getByText("not checked")).toBeTruthy();
-    await user.click(within(list).getByRole("button", { name: /EM4 receiver/ }));
+    await user.click(within(list).getByRole("button", { name: /^EM4 receiver(?! actions)/ }));
     expect(nav.push).toHaveBeenCalledWith("/availability?view=gear&cell=m1%3A2026-11-11", { scroll: false });
     await user.click(screen.getByRole("tab", { name: /Fri 13/ }));
     expect(nav.push).toHaveBeenLastCalledWith("/availability?view=gear&day=2026-11-13", { scroll: false });

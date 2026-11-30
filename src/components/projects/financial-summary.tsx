@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 interface GroupBreakdownItem {
   title: string;
   quantity: number;
-  price: number;
+  /** `null` = the group has no bundle price: it counts as $0 and lists as Unpriced. */
+  price: number | null;
 }
 
 interface FinancialSummaryProps {
@@ -44,28 +45,6 @@ interface FinancialSummaryProps {
   groupBreakdown?: GroupBreakdownItem[];
   /** The billing-period line (`Billed as 2 wk 1 d · change`), rendered in the card's sub-heading. */
   subHeading?: ReactNode;
-}
-
-function MarginBar({ margin, total }: { margin: number; total: number }) {
-  const pct = total > 0 ? Math.min(100, Math.max(0, (margin / total) * 100)) : 0;
-  const color =
-    pct >= 40
-      ? "bg-[oklch(0.55_0.16_155)]" // success green
-      : pct >= 20
-        ? "bg-[oklch(0.72_0.17_70)]" // warning amber
-        : "bg-[oklch(0.58_0.22_27)]"; // error red
-
-  return (
-    <div className="flex items-center gap-2">
-      <div className="h-1.5 flex-1 rounded-full bg-bg-inset">
-        <div
-          className={cn("h-full rounded-full transition-all duration-500", color)}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <span className="text-xs tabular-nums text-fg-3">{pct.toFixed(0)}%</span>
-    </div>
-  );
 }
 
 function Row({
@@ -103,7 +82,12 @@ function CostsColumn({
   subHire,
   sale,
   maintenance,
+  margin,
+  revenueExGst,
 }: {
+  /** THE one margin, ex GST, and the base its % is of (the tile's base). */
+  margin: number;
+  revenueExGst: number;
   service: number;
   labour: number;
   subHire: number;
@@ -131,6 +115,12 @@ function CostsColumn({
       ))}
       {costs > 0 ? <Row label="Total costs" value={formatCurrency(costs)} bold /> : <Row label="No costs recorded" value="—" muted />}
       {/* Maintenance is its own memo line: it is NOT in the margin above, so it never makes a second margin. */}
+      <Row
+        label="Margin · ex GST"
+        value={`${formatCurrency(margin)}${revenueExGst > 0 ? ` · ${Math.round((margin / revenueExGst) * 100)}%` : ""}`}
+        bold
+        negative={margin < 0}
+      />
       {m.total > 0 && <Row label={`Maintenance (${m.count}), not in margin`} value={formatCurrency(m.total)} muted />}
       {m.count > 0 && (
         <Link href={m.href} className="inline-block text-caption text-link underline-offset-2 hover:underline">
@@ -150,6 +140,7 @@ function RevenueColumn(p: {
   discountAmount: number | null;
   taxRate: number | null;
   taxAmount: number | null;
+  total: number;
 }) {
   return (
     <div className="space-y-1.5">
@@ -162,6 +153,7 @@ function RevenueColumn(p: {
         <Row label={`Discount (${Number(p.discountPercent)}%)`} value={`-${formatCurrency(p.discountAmount)}`} negative />
       )}
       <Row label={`Tax (${p.taxRate != null ? Number(p.taxRate) : 10}%)`} value={formatCurrency(p.taxAmount)} muted />
+      <Row label="Total inc GST" value={formatCurrency(p.total)} bold />
     </div>
   );
 }
@@ -185,11 +177,15 @@ function GroupPricing({ items }: { items: GroupBreakdownItem[] }) {
           {items.map((g, i) => (
             <div key={i} className="flex items-baseline justify-between text-[11px]">
               <span className="min-w-0 truncate text-fg-4">{g.title}</span>
-              <span className="flex-none tabular-nums text-fg-3">
-                {g.quantity > 1 ? `${g.quantity} × ` : ""}
-                {formatCurrency(g.price)}
-                {g.quantity > 1 && ` = ${formatCurrency(g.price * g.quantity)}`}
-              </span>
+              {g.price == null ? (
+                <span className="flex-none font-medium text-warn">Unpriced</span>
+              ) : (
+                <span className="flex-none tabular-nums text-fg-3">
+                  {g.quantity > 1 ? `${g.quantity} × ` : ""}
+                  {formatCurrency(g.price)}
+                  {g.quantity > 1 && ` = ${formatCurrency(g.price * g.quantity)}`}
+                </span>
+              )}
             </div>
           ))}
         </div>
@@ -241,26 +237,12 @@ export function FinancialSummary({
         {subHeading ? <div className="mt-1">{subHeading}</div> : null}
       </div>
 
-      {/* Total + the one margin */}
-      <div className="space-y-2">
-        <div className="flex items-baseline justify-between">
-          <span className="text-xs text-fg-3">Total inc GST</span>
-          <span className="text-lg font-bold tabular-nums tracking-tight text-fg">{formatCurrency(totalVal)}</span>
-        </div>
-        {costsShown && <MarginBar margin={marginVal} total={revenueExGst} />}
-        <div className="flex items-baseline justify-between">
-          {costsShown ? (
-            <span className="text-right text-[11px] text-fg-4">Margin: {formatCurrency(marginVal)} ex GST</span>
-          ) : (
-            <span />
-          )}
-          {totalGroupCount != null && totalGroupCount > 0 && (
-            <span className={cn("text-[11px] tabular-nums", allGroupsPriced ? "text-fg-4" : "text-[oklch(0.72_0.17_70)]")}>
-              {pricedGroupCount}/{totalGroupCount} groups priced
-            </span>
-          )}
-        </div>
-      </div>
+      {totalGroupCount != null && totalGroupCount > 0 && (
+        <p className={cn("text-caption tabular-nums", allGroupsPriced ? "text-fg-4" : "text-warn")}>
+          {pricedGroupCount} of {totalGroupCount} groups priced
+          {allGroupsPriced ? "" : ` · ${totalGroupCount - (pricedGroupCount ?? 0)} unpriced ${totalGroupCount - (pricedGroupCount ?? 0) === 1 ? "group counts" : "groups count"} as $0`}
+        </p>
+      )}
 
       <div className="h-px bg-border" />
 
@@ -274,6 +256,7 @@ export function FinancialSummary({
           discountAmount={discountAmount}
           taxRate={taxRate}
           taxAmount={taxAmount}
+          total={totalVal}
         />
         {costsShown && (
           <CostsColumn
@@ -282,6 +265,8 @@ export function FinancialSummary({
             subHire={subHireCostTotal != null ? Number(subHireCostTotal) : 0}
             sale={saleCostTotal != null ? Number(saleCostTotal) : 0}
             maintenance={maintenance}
+            margin={marginVal}
+            revenueExGst={revenueExGst}
           />
         )}
       </div>

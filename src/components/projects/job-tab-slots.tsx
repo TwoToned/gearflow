@@ -52,9 +52,12 @@ export function FinanceTabSlot(props: FinanceTabSlotProps) {
   const allGroups = props.categories?.flatMap((c) => c.groups) ?? [];
   const totalGroupCount = allGroups.length;
   const pricedGroupCount = allGroups.filter((g) => g.price != null && Number(g.price) > 0).length;
-  const groupBreakdown = allGroups
-    .filter((g) => g.price != null && Number(g.price) > 0)
-    .map((g) => ({ title: g.title, quantity: g.quantity, price: Number(g.price) }));
+  // Every group lists: an unpriced one reads `Unpriced` (it counts as $0), never silently absent.
+  const groupBreakdown = allGroups.map((g) => ({
+    title: g.title,
+    quantity: g.quantity,
+    price: g.price != null && Number(g.price) > 0 ? Number(g.price) : null,
+  }));
 
   return (
     <div className="space-y-6">

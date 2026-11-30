@@ -70,14 +70,14 @@ describe("FinancialSummary smoke", () => {
     // The owner ruling 2026-11-24: projectDetail.bundle sends a member the job-level totals.
     const p = mapProject({ ...RECONSTRUCTED_DOC, serviceCostTotal: 650, labourCostTotal: 300, margin: 4050 } as unknown as Parameters<typeof mapProject>[0]);
     const { container } = renderMapped(p);
-    expect(container.textContent).toMatch(/Margin: \$4,050\.00/);
+    expect(container.textContent).toMatch(/Margin · ex GST\$4,050\.00/);
     expect(screen.getByText("Labour")).toBeTruthy();
     expect(screen.getByText("Services")).toBeTruthy();
   });
 
   it("with job cost visible the margin and costs render", () => {
     render(<FinancialSummary {...BASE_PROPS} labourCostTotal={300} />);
-    expect(screen.getByText(/Margin:/)).toBeTruthy();
+    expect(screen.getByText(/Margin · ex GST/)).toBeTruthy();
     expect(screen.getByText("Labour")).toBeTruthy();
   });
 
@@ -98,10 +98,10 @@ describe("FinancialSummary smoke", () => {
     expect(screen.getByText("Maintenance (2), not in margin")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Maintenance records/ }).getAttribute("href")).toBe("/maintenance?projectId=p1");
     expect(screen.getByText("Total costs").nextSibling?.textContent).toBe("$100.00");
-    expect(container.textContent).toMatch(/Margin: \$400\.00 ex GST/);
+    expect(container.textContent).toMatch(/Margin · ex GST\$400\.00/);
   });
 
-  it("the margin bar's % is of revenue ex GST (the tile's base), not of the GST-inclusive total", () => {
+  it("the margin's % is of revenue ex GST (the tile's base), not of the GST-inclusive total", () => {
     const { container } = render(<FinancialSummary {...BASE_PROPS} serviceCostTotal={600} />); // margin 400 of ex-GST 1000
     expect(container.textContent).toMatch(/40%/);
     expect(container.textContent).not.toMatch(/36%/); // 400 / 1100

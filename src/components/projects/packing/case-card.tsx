@@ -93,7 +93,7 @@ export function CaseCard({
       className={cn("overflow-hidden rounded-[var(--r-lg)] border border-line transition-colors", dropClasses(dragging, isOver, header.sealed))}
     >
       <CaseHeader {...header} />
-      {header.lineCount === 0 ? <p className="px-3 py-3 text-caption text-muted">Nothing planned in this case</p> : shown}
+      {header.lineCount === 0 ? <p className="px-3 py-3 text-caption text-muted">{header.sealed ? "Sealed and empty." : "Drop lines here, or tick lines and use Plan into…"}</p> : shown}
       {header.lineCount > 0 && collapsible && (
         <button
           type="button"

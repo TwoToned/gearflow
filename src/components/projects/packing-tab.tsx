@@ -160,6 +160,7 @@ function PackingBody({ projectId, versionId, data }: { projectId: string; versio
   };
 
   const footer = packingFooterFacts(lines);
+  const { notPlannedCount } = data;
   const nothingMatches = active && filtered.length === 0;
 
   return (
@@ -206,8 +207,12 @@ function PackingBody({ projectId, versionId, data }: { projectId: string; versio
         )}
       </PackingDndProvider>
 
-      <p className="t-mono text-muted">
-        {footer.lines} {footer.lines === 1 ? "line" : "lines"} · {footer.units} {footer.units === 1 ? "unit" : "units"} · {footer.packed} packed in the warehouse
+      <p className="t-mono flex flex-wrap justify-between gap-x-4 text-muted">
+        <span>
+          {footer.lines} {footer.lines === 1 ? "line" : "lines"} · {footer.units} {footer.units === 1 ? "unit" : "units"} · {footer.packed} packed in the warehouse
+          {active ? ` · ${filtered.length} shown` : ""}
+        </span>
+        <span>{notPlannedCount > 0 ? `${notPlannedCount} ${notPlannedCount === 1 ? "line" : "lines"} not planned` : "Nothing left to plan"}</span>
       </p>
 
       {canManage && selection.count > 0 && (

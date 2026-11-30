@@ -55,16 +55,21 @@ export function marginIntent(pct: number): ColorIntent {
   return pct < 20 ? "error" : pct < 40 ? "warning" : "success";
 }
 
-function quoteTile(live: LiveQuote | null, total: number | null, now: number, f: Fmt): PositionTile {
-  if (!live) {
-    return {
-      key: "quote",
-      label: "Quote",
-      headline: total != null ? f.money(total) : "No quote yet",
-      detail: "Sending creates the first version",
-      action: { key: "send-quote", label: "Send quote v1" },
-    };
-  }
+/** `6 Nov · PO 77812` once accepted (the date, then the client's reference when one was given). */
+function acceptedDetail(live: LiveQuote, f: Fmt): string {
+  const parts = [live.acceptedAt != null ? f.date(live.acceptedAt) : null, live.acceptanceRef || null].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "accepted";
+}
+
+/** `valid until 29 Nov · 5 days`, or `expired 12 Nov`; nothing when the quote states no validity. */
+function validityDetail(live: LiveQuote, now: number, f: Fmt): string | null {
+  if (live.validUntil == null) return null;
+  const left = daysUntilValidUntil(live.validUntil, now);
+  if (left == null || left < 0) return `expired ${f.date(live.validUntil)}`;
+  return `valid until ${f.date(live.validUntil)} · ${left} ${plural(left, "day")}`;
+}
+
+function liveQuoteTile(live: LiveQuote, total: number | null, now: number, f: Fmt): PositionTile {
   const base = {
     key: "quote" as const,
     label: `Quote · v${live.version}`,
@@ -72,75 +77,81 @@ function quoteTile(live: LiveQuote | null, total: number | null, now: number, f:
   };
   // A draft carries no frozen money: the figure is the job's live total.
   if (live.status === "DRAFT") {
-    return {
-      ...base,
-      headline: total != null ? f.money(total) : "—",
-      detail: "not sent · live pricing",
-      action: { key: "send-quote", label: `Send quote v${live.version}` },
-    };
+    const action = { key: "send-quote" as const, label: `Send quote v${live.version}` };
+    return { ...base, headline: total != null ? f.money(total) : "—", detail: "not sent · live pricing", action };
   }
   const headline = live.frozenTotal != null ? f.money(live.frozenTotal) : "—";
   if (live.status === "ACCEPTED") {
-    const parts = [live.acceptedAt != null ? f.date(live.acceptedAt) : null, live.acceptanceRef || null].filter(Boolean);
-    return { ...base, headline, detail: parts.length ? parts.join(" · ") : "accepted", action: { key: "new-quote", label: `Create quote v${live.version + 1}` } };
+    const action = { key: "new-quote" as const, label: `Create quote v${live.version + 1}` };
+    return { ...base, headline, detail: acceptedDetail(live, f), action };
   }
-  if (live.status === "SENT" || live.status === "EXPIRED") {
-    const left = live.validUntil != null ? daysUntilValidUntil(live.validUntil, now) : null;
-    const detail =
-      live.validUntil == null
-        ? null
-        : left != null && left >= 0
-          ? `valid until ${f.date(live.validUntil)} · ${left} ${plural(left, "day")}`
-          : `expired ${f.date(live.validUntil)}`;
-    return { ...base, headline, detail, action: { key: "accept-quote", label: "Mark accepted" } };
-  }
-  return { ...base, headline, detail: null };
+  const held = live.status === "SENT" || live.status === "EXPIRED";
+  return {
+    ...base,
+    headline,
+    detail: held ? validityDetail(live, now, f) : null,
+    action: held ? { key: "accept-quote" as const, label: "Mark accepted" } : null,
+  };
 }
+
+function quoteTile(live: LiveQuote | null, total: number | null, now: number, f: Fmt): PositionTile {
+  if (live) return liveQuoteTile(live, total, now, f);
+  return {
+    key: "quote",
+    label: "Quote",
+    headline: total != null ? f.money(total) : "No quote yet",
+    detail: "Sending creates the first version",
+    action: { key: "send-quote", label: "Send quote v1" },
+  };
+}
+
+const INVOICING_INTENT: Record<InvoicingState["headline"], ColorIntent> = {
+  NOT_STARTED: "neutral",
+  DRAFT: "neutral",
+  AWAITING_PAYMENT: "info",
+  OVERDUE: "error",
+  PARTIALLY_PAID: "info",
+  DEPOSIT_PAID: "info",
+  PAID_IN_FULL: "success",
+};
 
 function invoicedTile(inv: InvoicingState, total: number | null, draftCount: number, f: Fmt): PositionTile {
   const parts: string[] = [];
   if (inv.notYetInvoiced != null && inv.notYetInvoiced > 0.005) parts.push(`${f.money(inv.notYetInvoiced)} not yet raised`);
   if (draftCount > 0) parts.push(`${draftCount} ${plural(draftCount, "draft")}`);
   const canRaise = inv.partialStep.kind !== "NONE" || inv.remainingStep.kind !== "NONE";
-  const headline = inv.headline;
   return {
     key: "invoiced",
     label: "Invoiced",
     headline: total != null ? `${f.money(inv.invoicedTotal)} of ${f.money(total)}` : f.money(inv.invoicedTotal),
-    pill: { label: INVOICING_HEADLINE_LABEL[headline], intent: headline === "OVERDUE" ? "error" : headline === "PAID_IN_FULL" ? "success" : headline === "NOT_STARTED" || headline === "DRAFT" ? "neutral" : "info" },
+    pill: { label: INVOICING_HEADLINE_LABEL[inv.headline], intent: INVOICING_INTENT[inv.headline] },
     detail: parts.length ? parts.join(" · ") : "fully invoiced",
-    tone: headline === "OVERDUE" ? "error" : undefined,
+    tone: inv.headline === "OVERDUE" ? "error" : undefined,
     action: canRaise ? { key: "invoice", label: "Invoice" } : null,
   };
+}
+
+/** `INV-0041 · 3 days overdue · $x outstanding` for the first overdue invoice. */
+function overdueDetail(inv: InvoicingState, now: number, f: Fmt): string {
+  const first = inv.overdueInvoices[0];
+  const n = inv.overdueInvoices.length;
+  const out = `${f.money(inv.outstanding)} outstanding`;
+  if (first.dueDate == null) return `${n} ${plural(n, "invoice")} overdue · ${out}`;
+  const days = Math.max(1, Math.floor((now - (first.dueDate + DAY_MS)) / DAY_MS) + 1);
+  return `${first.invoiceNumber ?? "next invoice"} · ${days} ${plural(days, "day")} overdue${n > 1 ? ` · +${n - 1} more` : ""} · ${out}`;
 }
 
 function paidTile(inv: InvoicingState, now: number, f: Fmt): PositionTile {
   const base = { key: "paid" as const, label: "Paid", headline: `${f.money(inv.paidTotal)} of ${f.money(inv.invoicedTotal)} issued` };
   if (inv.issuedInvoices.length === 0) return { ...base, headline: f.money(0), detail: "nothing issued yet", pill: null };
   const next = inv.firstUnpaidIssued;
-  const ref = next?.invoiceNumber ?? "next invoice";
   const action = next ? { key: "record-payment" as const, label: "Record payment" } : null;
   if (inv.overdueInvoices.length > 0) {
-    const first = inv.overdueInvoices[0];
-    const days = first.dueDate != null ? Math.max(1, Math.floor((now - (first.dueDate + DAY_MS)) / DAY_MS) + 1) : null;
-    const n = inv.overdueInvoices.length;
-    return {
-      ...base,
-      pill: { label: "Overdue", intent: "error" },
-      detail: days != null ? `${first.invoiceNumber ?? ref} · ${days} ${plural(days, "day")} overdue${n > 1 ? ` · +${n - 1} more` : ""} · ${f.money(inv.outstanding)} outstanding` : `${n} ${plural(n, "invoice")} overdue · ${f.money(inv.outstanding)} outstanding`,
-      tone: "error",
-      action,
-    };
+    return { ...base, pill: { label: "Overdue", intent: "error" }, detail: overdueDetail(inv, now, f), tone: "error", action };
   }
-  if (inv.outstanding > 0.005) {
-    return {
-      ...base,
-      pill: { label: "Outstanding", intent: "warning" },
-      detail: next?.dueDate != null ? `${ref} due ${f.date(next.dueDate)} · ${f.money(inv.outstanding)} outstanding` : `${f.money(inv.outstanding)} outstanding`,
-      action,
-    };
-  }
-  return { ...base, pill: { label: "Paid", intent: "success" }, detail: "nothing owing", action: null };
+  if (inv.outstanding <= 0.005) return { ...base, pill: { label: "Paid", intent: "success" }, detail: "nothing owing", action: null };
+  const due = next?.dueDate != null ? `${next.invoiceNumber ?? "next invoice"} due ${f.date(next.dueDate)} · ` : "";
+  return { ...base, pill: { label: "Outstanding", intent: "warning" }, detail: `${due}${f.money(inv.outstanding)} outstanding`, action };
 }
 
 export function financePositionTiles(input: {

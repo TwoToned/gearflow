@@ -68,15 +68,23 @@ export function invoiceDatesLine(
     return [inv.sourceRevision != null ? `from quote v${inv.sourceRevision}` : null, "not numbered until issued"].filter(Boolean).join(" · ");
   }
   if (state === "PAID" && lastPaidAt != null) return `paid ${fmt(lastPaidAt)}`;
-  const parts: (string | null)[] = [inv.issuedAt != null ? `issued ${fmt(inv.issuedAt)}` : null, inv.dueDate != null ? `due ${fmt(inv.dueDate)}` : null];
+  const parts: (string | null)[] = [inv.issuedAt != null ? `issued ${fmt(inv.issuedAt)}` : null, inv.dueDate != null ? `due ${fmt(inv.dueDate)}` : null, balanceNote(state, inv, now, money)];
+  return parts.filter(Boolean).join(" · ");
+}
+
+/** The tail of an issued row's dates: `3 days overdue`, or `$x to go` once part paid. */
+function balanceNote(
+  state: InvoicePillState,
+  inv: { dueDate?: number | null; total?: number; amountPaid?: number | null },
+  now: number,
+  money: (n: number) => string,
+): string | null {
   if (state === "OVERDUE" && inv.dueDate != null) {
     const days = Math.max(1, Math.floor((now - (inv.dueDate + DAY_MS)) / DAY_MS) + 1);
-    parts.push(`${days} day${days === 1 ? "" : "s"} overdue`);
-  } else if (state === "PART_PAID" && inv.total != null) {
-    const left = inv.total - (inv.amountPaid ?? 0);
-    if (left > 0.005) parts.push(`${money(left)} to go`);
+    return `${days} day${days === 1 ? "" : "s"} overdue`;
   }
-  return parts.filter(Boolean).join(" · ");
+  const left = state === "PART_PAID" && inv.total != null ? inv.total - (inv.amountPaid ?? 0) : 0;
+  return left > 0.005 ? `${money(left)} to go` : null;
 }
 
 /** The status word for an already-derived pill state (the Finance hub gets the state from the server). */

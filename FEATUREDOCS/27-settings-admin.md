@@ -334,8 +334,13 @@ see FEATUREDOCS/13.
 
 ### Settings chrome, UX mockup fidelity pass
 - The section header has ONE primary/⋯ slot: `SettingsHeaderActions` (`src/components/settings/settings-header-slot.tsx`) portals a section's primary into the
-  layout head (inline when there is no layout above, nothing until the slot mounts). Team's `Invite member` lives there. The 17 older card + Save sections have not
-  adopted it yet.
+  layout head (inline when there is no layout above, nothing until the slot mounts). Team's `Invite member` lives there. The list-shaped sections (API keys, Check items, Custom fields,
+  Services) now put their one primary there and dropped their duplicate in-page heading; the form-shaped ones (General, Billing, Branding, Xero, SSO, WooCommerce, Test & tag,
+  Displays, Calendars, Assets, Mira, Danger zone) still use the older card + Save chrome.
 - Team's Role cell is a word: `memberRoleMenu` (`src/lib/team-model.ts`) offers exactly `assignableRoles` (the one `member-role-policy`) minus the current role,
   for a member the viewer may manage, never oneself; picking writes at once through `useTeamWrites.changeRoles` (one toast, signed Undo).
 - Services and Group templates moved under the Money group on the index.
+- Index status words are derived counts (`settings-status.ts`: `4 fields`, `14 items`, `8 templates`, `6 roles`), read only when the viewer may open the row.
+  `Test profiles` and `Crew` (links to `/crew?sheet=roles`) are their own index rows; the registry drift test compares top-level pages only.
+- Join requests tick rows for a bulk `Approve n` / `Reject n` (`join-request-approvals.tsx`, `src/lib/join-request-bulk.ts`): it loops the existing per-request writes, names failures,
+  and Reject n confirms first (no Undo). Not built: `Preview as role…` (no preview write or read exists).

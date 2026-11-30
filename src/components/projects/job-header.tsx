@@ -263,8 +263,14 @@ export function JobHeader({
   onOpenVersions,
   onMakeLive,
   onOpenDiscussion,
+  phoneTabs,
+  activeTab,
 }: {
   project: JobHeaderProject;
+  /** Phone only: the tab pills, rendered under the compact head. */
+  phoneTabs?: React.ReactNode;
+  /** Progress, Advance and Set status show on a phone only under the Overview pills. */
+  activeTab?: JobTabKey;
   orgId: string | undefined;
   onOpenTab: (tab: JobTabKey) => void;
   onOpenVersions: () => void;
@@ -332,7 +338,7 @@ export function JobHeader({
   const setStatus = can.update && !isMobile ? <SetStatusMenu status={status} onPick={requestStatus} /> : null;
   const progress = props.progress ? { ...props.progress, action: setStatus } : undefined;
   const live = !isTemplate;
-  const phone = phoneHeader(project, props, live ? versionNumber : null, can.update && live ? requestStatus : undefined);
+  const phone = { ...phoneHeader(project, props, live ? versionNumber : null, can.update && live ? requestStatus : undefined), tabs: phoneTabs, showProgress: activeTab === undefined || activeTab === "overview" };
 
   return (
     <div ref={rootRef} id={JOB_HEADER_ID} className="flex flex-col gap-3">

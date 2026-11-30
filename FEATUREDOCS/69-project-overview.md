@@ -52,8 +52,9 @@ tab that owns the fix. A template offers only Location and Team. Below `lg`
 `src/lib/job-rail.ts` holds the panel list and the dot rule.
 
 **Phone header (L3).** `DetailHeader`'s opt-in `phone` prop renders back chevron · title ·
-one meta line (`#no · Status · dates · vN live`) · ⋯, with the progress line and the full-width
-primary under it; Documents, Edit and Set status fold into the ⋯ (`jobPhoneMenuSpec`,
+one meta line (`#no · Status · dates · vN live`) · ⋯, then the tab pills (hosted by the header
+on a phone, `JobHeader` `phoneTabs`); the progress line and the full-width primary render only
+on the Overview tab, under the pills; Documents, Edit and Set status fold into the ⋯ (`jobPhoneMenuSpec`,
 gating unchanged from `src/lib/job-header.ts`). The tab strip becomes pills below `md`
 (`TabStrip phonePills`). Desktop is unchanged.
 

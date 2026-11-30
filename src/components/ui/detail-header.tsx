@@ -71,7 +71,16 @@ export interface DetailHeaderProps {
    * entries live in `phone.menu`); the progress line, a below-progress primary
    * and the strip still follow. Desktop is unchanged.
    */
-  phone?: { backHref: string; backLabel: string; summary: string; menu: ActionMenuSpec };
+  phone?: {
+    backHref: string;
+    backLabel: string;
+    summary: string;
+    menu: ActionMenuSpec;
+    /** Rendered right under the compact head (the tab pills). */
+    tabs?: React.ReactNode;
+    /** Progress line + primary show only when true (the Overview tab), under `tabs`. */
+    showProgress: boolean;
+  };
   /** The one quiet strip, only when it matters (a viewed non-live version). */
   strip?: React.ReactNode;
   className?: string;
@@ -253,9 +262,10 @@ function PhoneHeader({
   return (
     <header className={cn("flex flex-col gap-3", className)}>
       <PhoneHead title={title} lock={lock} phone={phone} />
-      {progress ? <Progress progress={progress} /> : null}
-      {primary ? <PrimaryButton primary={primary} className="h-11 w-full" /> : null}
       {strip ? <div className="flex flex-wrap items-center gap-3 rounded-[12px] bg-paper-2 px-3.5 py-2.5 text-table-cell text-ink-2">{strip}</div> : null}
+      {phone.tabs}
+      {phone.showProgress && progress ? <Progress progress={progress} /> : null}
+      {phone.showProgress && primary ? <PrimaryButton primary={primary} className="h-11 w-full" /> : null}
     </header>
   );
 }

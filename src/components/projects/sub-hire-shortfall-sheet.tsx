@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ComboboxPicker } from "@/components/ui/combobox-picker";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useFormatters } from "@/components/providers/format-provider";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -118,6 +119,9 @@ function ShortfallBody({ target, ...p }: Omit<SubHireShortfallSheetProps, "targe
   const [duration, setDuration] = useState(String(item.duration ?? 1));
   const [unitCharge, setUnitCharge] = useState(item.unitPrice == null ? "" : String(Number(item.unitPrice)));
   const [trim, setTrim] = useState(item.quantity > short);
+  // The new line's documents flags (defaults: on the quote, not shown as sub-hired).
+  const [onQuote, setOnQuote] = useState(true);
+  const [asSubhired, setAsSubhired] = useState(false);
   const [supplierQuery, setSupplierQuery] = useState("");
   const results = useSupplierSearch(p.orgId, useDebouncedValue(supplierQuery, 200));
   const picked = useSupplier(supplierId || undefined);
@@ -136,25 +140,30 @@ function ShortfallBody({ target, ...p }: Omit<SubHireShortfallSheetProps, "targe
 
   const mutation = useServerMutation({
     // ONE server transaction (order + item + trim); the same Zod bounds the server mirrors run first.
-    mutationFn: () =>
-      writes.coverShortfall({
+    mutationFn: async () => {
+      const itemInput = subHireItemSchema.parse({
+        modelId: item.modelId ?? undefined,
+        description: modelName,
+        quantity,
+        unitCost: toNum(unitCost) ?? 0,
+        unitCharge: toNum(unitCharge) ?? 0,
+        pricingType,
+        duration: toNum(duration) ?? 1,
+        discount: 0,
+      });
+      const done = await writes.coverShortfall({
         lineItemId: item.id,
         supplierId,
         draftOrderId: draft?.id,
         hireStart: p.hireStart ?? undefined,
         hireEnd: p.hireEnd ?? undefined,
-        item: subHireItemSchema.parse({
-          modelId: item.modelId ?? undefined,
-          description: modelName,
-          quantity,
-          unitCost: toNum(unitCost) ?? 0,
-          unitCharge: toNum(unitCharge) ?? 0,
-          pricingType,
-          duration: toNum(duration) ?? 1,
-          discount: 0,
-        }),
+        item: itemInput,
         trimLine: trim && canTrim,
-      }),
+      });
+      // The cover write takes no documents flags, so a non-default switch is the item's own existing update.
+      if (!onQuote || asSubhired) await writes.updateItem(done.itemId, { ...itemInput, showOnQuote: onQuote, showOnDocs: asSubhired });
+      return done;
+    },
     onSuccess: (done) => {
       toast.success(`Sub-hire added for ${modelName}`, {
         action: { label: "Undo", onClick: () => void done.undo().catch((e: Error) => toast.error(e.message)) },
@@ -208,6 +217,16 @@ function ShortfallBody({ target, ...p }: Omit<SubHireShortfallSheetProps, "targe
             Reduce this line to the {item.quantity - quantity} we hold in stock (the sub-hire carries the rest)
           </label>
         )}
+        <div className="space-y-2" role="group" aria-label="Client documents">
+          <label className="flex items-center justify-between gap-3 text-table-cell text-ink-2">
+            Show on quote
+            <Switch checked={onQuote} onCheckedChange={setOnQuote} aria-label="Show on quote" />
+          </label>
+          <label className="flex items-center justify-between gap-3 text-table-cell text-ink-2">
+            Show as sub-hired
+            <Switch checked={asSubhired} onCheckedChange={setAsSubhired} aria-label="Show as sub-hired" />
+          </label>
+        </div>
         <p className="text-caption text-muted">
           {supplierId ? (draft ? `Adds to draft order ${draft.orderNumber}.` : "Creates a new draft order.") : "Pick a supplier."}
         </p>

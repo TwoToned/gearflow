@@ -1,4 +1,4 @@
-import { Pencil } from "lucide-react";
+import { Copy, Pencil, Plus } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primitives/types";
 import { SUB_HIRE_TRANSITIONS, type SubHireOrderStatus } from "@/lib/sub-hire-transitions";
@@ -14,6 +14,8 @@ export interface SubHireOrderActionCtx {
   onOpen: () => void;
   /** The ONE status write (`subHireWrites.setStatus` behind the tab's mutation). */
   onSetStatus: (next: SubHireOrderStatus) => void;
+  /** Absent when the member cannot create sub-hire orders: the existing `duplicateSubHireNative`. */
+  onDuplicate?: () => void;
 }
 
 /**
@@ -22,10 +24,16 @@ export interface SubHireOrderActionCtx {
  */
 export const buildSubHireOrderActions: RowActionBuilder<SubHireOrderActionRow, SubHireOrderActionCtx> = (row, ctx): ActionMenuSpec => {
   const t = SUB_HIRE_TRANSITIONS[row.status] ?? {};
-  const items: ActionItem[] = [{ key: "open-order", label: "Edit order", group: "edit", kbd: "E", icon: Pencil, onSelect: ctx.onOpen }];
+  const items: ActionItem[] = [{ key: "open-order", label: "Open the order", group: "edit", kbd: "E", icon: Pencil, onSelect: ctx.onOpen }];
+  if (t.cancel) {
+    items.push({ key: "add-item", label: "Add an item", group: "edit", icon: Plus, onSelect: ctx.onOpen });
+  }
   const forward = t.forward;
   if (forward) {
     items.push({ key: "next-status", label: forward.label, group: "organise", onSelect: () => ctx.onSetStatus(forward.status) });
+  }
+  if (ctx.onDuplicate) {
+    items.push({ key: "duplicate-order", label: "Duplicate", group: "organise", icon: Copy, onSelect: ctx.onDuplicate });
   }
   if (t.cancel) {
     items.push({

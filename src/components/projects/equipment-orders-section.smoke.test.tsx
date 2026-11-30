@@ -30,11 +30,32 @@ function setup(orders: OrderSource[]) {
 }
 
 describe("Orders section", () => {
-  it("is absent with no orders, and its rows are never selectable", () => {
+  it("is absent with no orders, and its rows are selectable (the bar's Confirm n orders)", () => {
     expect(buildOrdersSection([], { now: NOW, showCost: false, onOpen: vi.fn(), onSetStatus: vi.fn() })).toBeNull();
     const { section } = setup([order()]);
-    expect(section.rows[0].selectable).toBe(false);
-    expect(visibleRowIds([section])).toEqual([]);
+    expect(visibleRowIds([section])).toEqual(["order-o1"]);
+  });
+
+  it("says what the prototype says: dates, items, ref, PO and paid tags, lines on the quote, cost only when visible", () => {
+    const o = order({
+      hireStart: "2026-06-12T00:00:00Z", hireEnd: "2026-06-14T00:00:00Z", supplierReference: "Q-77",
+      hasPurchaseOrder: true, paymentStatus: "PARTIALLY_PAID", onQuoteItems: 2, fileCount: 1,
+    });
+    const hidden = buildOrdersSection([o], { now: NOW, showCost: false, onOpen: vi.fn(), onSetStatus: vi.fn() })!;
+    const row = hidden.rows[0];
+    expect(row.subtitle).toBe("12 June 2026 → 14 June 2026 · 2 items · ref Q-77 · 1 file");
+    expect(row.tags).toEqual(["Acme Hire", "PO", "part paid"]);
+    expect(row.facts.availability).toEqual({ kind: "text", label: "2 lines on the quote" });
+    expect(row.cells).toBeUndefined();
+    const shown = buildOrdersSection([o], { now: NOW, showCost: true, onOpen: vi.fn(), onSetStatus: vi.fn() })!;
+    expect(Object.keys(shown.rows[0].cells ?? {})).toEqual(["cost", "margin"]);
+  });
+
+  it("the head carries a New order verb only when the caller may create one", () => {
+    const base = { now: NOW, showCost: false, onOpen: vi.fn(), onSetStatus: vi.fn() };
+    expect(buildOrdersSection([order()], base)!.section.menu).toBeUndefined();
+    const onNew = vi.fn();
+    expect(buildOrdersSection([order()], { ...base, onNew })!.section.menu?.items[0].label).toBe("New sub-hire order");
   });
 
   it("an ON_HIRE order past its end reads Overdue", () => {
@@ -47,10 +68,10 @@ describe("Orders section", () => {
     const user = userEvent.setup();
     render(<LineRowList sections={[section]} columns={equipmentColumns(false)} />);
     expect(screen.getByText("SH-0001")).toBeTruthy();
-    expect(screen.getByText("Acme Hire")).toBeTruthy();
+    expect(screen.getByText(/Acme Hire/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "SH-0001 actions" }));
     await waitFor(() => expect(screen.getByRole("menuitem", { name: /Confirm/ })).toBeTruthy());
-    expect(screen.getByRole("menuitem", { name: /Edit order/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /Open the order/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /Cancel order/ })).toBeTruthy();
     await user.click(screen.getByRole("menuitem", { name: /Confirm/ }));
     expect(onSetStatus).toHaveBeenCalledWith("o1", "CONFIRMED");
@@ -62,7 +83,7 @@ describe("Orders section", () => {
     const user = userEvent.setup();
     render(<LineRowList sections={[section]} columns={equipmentColumns(false)} />);
     await user.click(screen.getByRole("button", { name: "SH-0001 actions" }));
-    await waitFor(() => expect(screen.getByRole("menuitem", { name: /Edit order/ })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: /Open the order/ })).toBeTruthy());
     expect(screen.queryByRole("menuitem", { name: /Cancel order/ })).toBeNull();
   });
 });

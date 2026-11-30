@@ -17,7 +17,9 @@ import {
 } from "@/hooks/use-native-line-item-writes";
 import { useEquipmentDnd } from "@/hooks/use-equipment-dnd";
 import { useCanDo } from "@/lib/use-permissions";
+import { usePathname, useRouter } from "next/navigation";
 import { EquipmentAdd } from "./equipment-add-bar";
+import { buildServicesSection, type ServiceSource } from "./equipment-services-section";
 import { EquipmentFooter } from "./equipment-footer";
 import { EquipmentToolbar } from "./equipment-toolbar";
 import { indexSelectableLines, selectedBulk } from "./equipment-bulk";
@@ -54,7 +56,6 @@ import { BulkDeleteDialog } from "@/components/ui/bulk-delete-dialog";
 import { BulkEditLineItemsDialog } from "./bulk-edit-line-items-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency } from "@/lib/formatters";
-import { SERVICE_TYPE_LABELS } from "@/lib/constants/services";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { UnifiedAddDialog, type UnifiedAddKind } from "./unified-add-dialog";
 import { MoveSubHireGroupDialog } from "./move-sub-hire-group-dialog";
@@ -94,7 +95,7 @@ import { ReportIssueDialog } from "@/components/warehouse/report-issue-dialog";
 import { AttachToTaskDialog } from "@/components/projects/tasks-notes/attach-to-task-dialog";
 import { useCollaborationWrites } from "@/hooks/use-collaboration-writes";
 import { EquipmentList } from "./equipment-list";
-import { buildOrdersSection, type OrderSource } from "./equipment-orders-section";
+import { buildOrdersSection, orderRowId, type OrderSource } from "./equipment-orders-section";
 import type { SubHireOrderStatus } from "@/lib/sub-hire-transitions";
 import { useProject } from "@/hooks/use-projects";
 import { buildEquipmentSections, equipmentColumns, withSectionSelection, type EquipmentHandlers } from "./equipment-sections";
@@ -375,6 +376,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
 
   // Sub-hire order dialog state
   const [showSubHireOrderDialog, setShowSubHireOrderDialog] = useState(false);
+  const [servicesCollapsed, setServicesCollapsed] = useState(false);
   const [managingSubHireId, setManagingSubHireId] = useState<string | null>(null);
 
 
@@ -1280,10 +1282,22 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     },
     onError: (e: Error) => toast.error(e.message),
   });
-  const openOrder = (subHireId: string) => {
+  const openOrder = (subHireId: string | null) => {
     setManagingSubHireId(subHireId);
     setShowSubHireOrderDialog(true);
   };
+  const duplicateOrder = (id: string) =>
+    void subHireWrites.duplicate(id).then(
+      (r) => {
+        invalidate();
+        toast.success(`Duplicated as ${r.orderNumber}`);
+      },
+      (e: Error) => toast.error(e.message),
+    );
+  // `Services on documents` ↗: the services are edited on Logistics.
+  const router = useRouter();
+  const pathname = usePathname();
+  const openLogistics = () => router.push(`${pathname}?tab=labour`);
   // Row verbs added with the §7.1 menus. Each is an EXISTING write; a toast says what happened and
   // carries the exact reverse where the write has one (Mark optional, accessory take-off / put-back).
   const runWrite = (write: Promise<unknown>, done: string, undo?: () => Promise<unknown>) =>
@@ -1342,9 +1356,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     confirmOrder: canUpdateSubHire ? (id) => setSubHireStatusMut.mutate({ id, next: "CONFIRMED" }) : undefined,
     toggleSubHireShowOnQuote: canUpdateSubHire ? (g) => void toggleSubHireGroupFlag(g, "showOnQuote") : undefined,
     toggleSubHireShowOnDocs: canUpdateSubHire ? (g) => void toggleSubHireGroupFlag(g, "showOnDocs") : undefined,
-    duplicateOrder: canCreateSubHire
-      ? (id) => void subHireWrites.duplicate(id).then((r) => { invalidate(); toast.success(`Duplicated as ${r.orderNumber}`); }, (e: Error) => toast.error(e.message))
-      : undefined,
+    duplicateOrder: canCreateSubHire ? duplicateOrder : undefined,
     removeSubHireItem:
       canUpdateSubHire
         ? (item) => {
@@ -1460,18 +1472,30 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   ];
   const listColumns = equipmentColumns(showCostColumn);
   const visibleIds = visibleRowIds(built.sections).filter((id) => built.rowMeta.has(id));
-  const selection = useRowSelection(visibleIds);
-  // The Orders section is pinned AFTER the selection is derived: its rows are
-  // `selectable: false`, so it never joins `visibleIds` or a tick-all.
+  // The Orders section is pinned after the lines. Its rows ARE selectable (the bar's `Confirm n orders`),
+  // but they are not gear lines: the line verbs read `selectedLineItemIds`, never an order id.
   const ordersSection = buildOrdersSection(projectSubHires as OrderSource[], {
     now: new Date(),
     showCost: showCostColumn,
     onOpen: openOrder,
     onSetStatus: (id, next) => setSubHireStatusMut.mutate({ id, next }),
+    onNew: canCreateSubHire ? () => openOrder(null) : undefined,
+    onDuplicate: canCreateSubHire ? duplicateOrder : undefined,
+  });
+  const orderIds = ordersSection ? ordersSection.rows.map((r) => r.id) : [];
+  const selection = useRowSelection([...visibleIds, ...orderIds]);
+  const servicesSection = buildServicesSection(servicesData as ServiceSource[] | undefined, {
+    collapsed: servicesCollapsed,
+    onCollapsedChange: setServicesCollapsed,
+    onOpenLogistics: openLogistics,
   });
   const listBuilt = {
     ...built,
-    sections: [...withSectionSelection(built.sections, selection), ...(ordersSection ? [ordersSection] : [])],
+    sections: [
+      ...withSectionSelection(built.sections, selection),
+      ...withSectionSelection(ordersSection ? [ordersSection] : [], selection),
+      ...(servicesSection ? [servicesSection] : []),
+    ],
   };
 
   // Clear selection on Escape
@@ -1524,6 +1548,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   }
 
   const selectedLineItemIds = visibleIds.filter((id) => selection.isSelected(id));
+  const selectedOrders = orderIds.filter((id) => selection.isSelected(id));
   const bulk = selectedBulk(selectedLineItemIds, lineIndex, summaryInput.overbookedMap, canCreateSubHire);
 
   // `+ Add`'s `already ×4 here → ×5` hint: the quantity of each model already on a top-level line.
@@ -1533,6 +1558,29 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
       existingQtyByModel.set(item.modelId, item.quantity);
     }
   }
+
+  // Bulk `Confirm n orders`: the order row's own `setStatus(CONFIRMED)` per DRAFT order. Orders past
+  // draft are skipped and named; the status write has no exact reverse, so there is no Undo.
+  const draftSelectedOrders = selectedOrders
+    .map((id) => (projectSubHires as OrderSource[]).find((o) => orderRowId(o.id) === id))
+    .filter((o): o is OrderSource => !!o && o.status === "DRAFT");
+  const confirmOrders = async (orders: OrderSource[], selected: number) => {
+    let done = 0;
+    try {
+      for (const o of orders) {
+        await subHireWrites.setStatus(o.id, "CONFIRMED");
+        done += 1;
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not confirm every order");
+    }
+    invalidate();
+    if (done > 0) {
+      const skipped = selected - orders.length;
+      toast.success(`Confirmed ${done} order${done === 1 ? "" : "s"}${skipped > 0 ? `, ${skipped} skipped (not a draft)` : ""}`);
+      selection.clear();
+    }
+  };
 
   // Bulk `Exclude from ROI`: the row verb's own `setRoiExclusion` per eligible line (the
   // builder only offers it when one qualifies); a line already excluded is skipped, not toggled back.
@@ -1630,8 +1678,10 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
       <BulkBar
         noun="line"
         detail={bulkEquipmentDetail(bulk.rows)}
-        selection={{ count: selectedLineItemIds.length, clear: selection.clear }}
+        selection={{ count: selectedLineItemIds.length + selectedOrders.length, clear: selection.clear }}
         actions={buildBulkEquipmentActions(bulk.rows, {
+          draftOrders: draftSelectedOrders.length,
+          onConfirmOrders: canUpdateSubHire ? () => void confirmOrders(draftSelectedOrders, selectedOrders.length) : undefined,
           onSubHireShort: bulk.shortfalls.length > 0 ? () => setShortfallQueue(bulk.shortfalls.map(({ item, short }) => ({ item, short }))) : undefined,
           onEdit: () => setBulkEditOpen(true),
           onMoveToGroup: () => setBulkMoveGroupOpen(true),
@@ -1682,43 +1732,6 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
         />
       )}
 
-      {/* ─── Billable Services on Documents ─────────────────────────────────── */}
-      {(() => {
-        // A service is billable once it has an actual charge — mirrors
-        // buildFinanceLines/build-document-data.ts/recalcProjectTotals (R-3.1),
-        // not a separate "show on documents" flag.
-        const billable = (servicesData ?? []).filter(
-          (s: { lineTotal: number | null; status: string }) => s.status !== "CANCELLED" && Number(s.lineTotal) > 0
-        );
-        if (billable.length === 0) return null;
-        return (
-          <div className="mt-6 rounded-[var(--r-lg)] border border-line bg-card shadow-[var(--sh-card)]">
-            <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-              <h3 className="text-card-title font-semibold text-ink">Services on documents</h3>
-              <span className="t-mono text-muted">({billable.length})</span>
-            </div>
-            <div className="divide-y divide-line">
-              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-              {billable.map((svc: any) => (
-                <div key={svc.id} className="flex items-center justify-between px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-ui-text text-ink-2">{svc.title}</span>
-                    <span className="rounded-full bg-paper-2 px-2 py-0.5 text-badge font-medium text-muted">{SERVICE_TYPE_LABELS[svc.type as keyof typeof SERVICE_TYPE_LABELS] ?? svc.type}</span>
-                  </div>
-                  <div className="flex items-center gap-4 text-ui-text">
-                    {svc.lineTotal != null && Number(svc.lineTotal) > 0 && (
-                      <span className="tabular-nums text-ink">{formatCurrency(Number(svc.lineTotal))}</span>
-                    )}
-                    {svc.costTotal != null && Number(svc.costTotal) > 0 && (
-                      <span className="text-caption tabular-nums text-muted">Cost: {formatCurrency(Number(svc.costTotal))}</span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })()}
       </>
       )}
 

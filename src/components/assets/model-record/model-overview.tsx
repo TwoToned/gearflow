@@ -94,7 +94,7 @@ const DOW = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
  * shows (`scheduleBoard.modelFree`); low days (half the fleet or fewer) in the warn colour, a day that
  * could not be read prints a dash, never a number.
  */
-export function FreeStrip({ free, owned }: { free: ModelFree | undefined; owned: number }) {
+function FreeStrip({ free, owned }: { free: ModelFree | undefined; owned: number }) {
   const { formatWeekdayDayMonth } = useFormatters();
   if (!free) return null;
   const days = free.cells.slice(1).map((cell, i) => ({ cell, day: free.dayStarts[i + 1] }));

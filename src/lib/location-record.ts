@@ -142,7 +142,7 @@ export interface ContentsItem {
   job: { id: string; number: string; name: string } | null;
 }
 
-export const CONTENTS_SEGMENTS = [
+const CONTENTS_SEGMENTS = [
   { key: "all", label: "All" },
   { key: "asset", label: "Serialised" },
   { key: "bulk", label: "Bulk" },

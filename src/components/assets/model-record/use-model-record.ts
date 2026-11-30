@@ -84,7 +84,7 @@ export function useModelBookings(orgId: string | undefined, modelId: string, fro
 
 const DAY_MS = 86_400_000;
 /** Today plus the 14 days the strip shows: the first day is `heldFor`'s "today", the strip starts tomorrow. */
-export const FREE_STRIP_DAYS = 14;
+const FREE_STRIP_DAYS = 14;
 
 /**
  * The model's free units per day and who holds it today: `scheduleBoard.modelFree`, the Gear grid's own row

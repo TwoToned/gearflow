@@ -16,7 +16,7 @@ import { cn, focusRing } from "@/lib/utils";
  */
 type Asset = NativeAssetDetail;
 
-export function Fact({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+function Fact({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("min-w-0", className)}>
       <p className="text-caption font-semibold uppercase tracking-wide text-muted">{label}</p>

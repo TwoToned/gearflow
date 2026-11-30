@@ -682,10 +682,29 @@ function categoryFlags(summary: { shortUnits: number; unpriced: number }, rolled
   return out;
 }
 
+/**
+ * The category as the filter leaves it: the head's subtotal and `n short` / `n unpriced` pills count
+ * only what the table still shows (the prototype computes them from the filtered lines).
+ */
+function filteredCategory(cat: CategoryData, c: Ctx): CategoryData {
+  if (!c.filter || !isFilterActive(c.filter)) return cat;
+  const inRollup = cat.pricingDisplay === "ROLLUP";
+  const groups = cat.groups.flatMap((g) => {
+    const items = groupItems(c, g, inRollup);
+    return items ? [{ ...g, lineItems: items }] : [];
+  });
+  return {
+    ...cat,
+    lineItems: (cat.lineItems ?? []).filter((i) => isVisible(c, i) && passesFilter(c, i, inRollup)),
+    groups,
+    subHireGroupTargets: (cat.subHireGroupTargets ?? []).filter((g) => subHireGroupPasses(c, g)),
+  };
+}
+
 function categoryHead(cat: CategoryData, count: number, c: Ctx, index: number, total: number): LineRowSectionData {
   const h = c.handlers;
   const target = (kind: "own-stock" | "kit" | "custom") => () => h.addToTarget({ categoryId: cat.id, label: cat.name }, kind);
-  const summary = summarizeCategory(cat, c.overbookedMap);
+  const summary = summarizeCategory(filteredCategory(cat, c), c.overbookedMap);
   const move = h.moveCategory;
   return {
     id: `cat-${cat.id}`,

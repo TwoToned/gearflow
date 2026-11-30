@@ -1,4 +1,4 @@
-import { ArrowLeftRight, FolderTree, Pencil, Trash2, TrendingDown, Truck } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, FolderTree, Pencil, Trash2, TrendingDown, Truck } from "lucide-react";
 
 import type { BulkAction, BulkActionBuilder } from "@/lib/primitives/types";
 import { canExcludeFromRoi } from "@/lib/roi";
@@ -24,6 +24,10 @@ export interface BulkEquipmentCtx {
   onExcludeFromRoi?: () => void;
   /** Absent when the member cannot create sub-hire orders. Opens the shortfall sheet for each short line. */
   onSubHireShort?: () => void;
+  /** Selected sub-hire orders that are still drafts (the bar's `Confirm n orders`). */
+  draftOrders?: number;
+  /** Absent when the member cannot update sub-hire orders: the existing status write, per draft order. */
+  onConfirmOrders?: () => void;
   /** The surface's own BulkDeleteDialog owns the confirm (it names what stays). */
   onDelete?: () => void;
 }
@@ -37,7 +41,7 @@ export function bulkEquipmentDetail(rows: BulkEquipmentRow[]): string | undefine
 /**
  * The Equipment tab's bulk verbs (spec §7.5: `Sub-hire N short` · Edit… · Move to… · Exclude from
  * ROI · Delete); each absent when the caller has no handler or no row qualifies. `Confirm N orders`
- * is not here: an order is not a selectable line, so a selection can never hold one.
+ * is the one verb about selected ORDER rows (the Orders section is selectable); every other verb reads only the lines.
  */
 export const buildBulkEquipmentActions: BulkActionBuilder<BulkEquipmentRow, BulkEquipmentCtx> = (rows, ctx) => {
   const shortUnits = rows.reduce((n, r) => n + (r.shortUnits && r.shortUnits > 0 ? r.shortUnits : 0), 0);
@@ -47,7 +51,12 @@ export const buildBulkEquipmentActions: BulkActionBuilder<BulkEquipmentRow, Bulk
     ctx.onMoveToCategory && { key: "move-category", group: "organise", icon: FolderTree, label: () => "Category…", onSelect: ctx.onMoveToCategory },
   ];
   const move = moveEntries.filter((a): a is BulkAction => !!a);
+  const drafts = ctx.draftOrders ?? 0;
   const out: Array<BulkAction | false | undefined> = [
+    ctx.onConfirmOrders && drafts > 0 && {
+      key: "confirm-orders", group: "edit", icon: CheckCircle2, emphasis: "primary",
+      label: () => `Confirm ${drafts} order${drafts === 1 ? "" : "s"}`, onSelect: ctx.onConfirmOrders,
+    },
     ctx.onSubHireShort && shortUnits > 0 && {
       key: "sub-hire-short", group: "edit", icon: Truck, emphasis: "primary", label: () => `Sub-hire ${shortUnits} short`, onSelect: ctx.onSubHireShort,
     },
@@ -64,5 +73,7 @@ export const buildBulkEquipmentActions: BulkActionBuilder<BulkEquipmentRow, Bulk
     },
     ctx.onDelete && { key: "delete", group: "danger", danger: true, icon: Trash2, label: () => "Delete", onSelect: ctx.onDelete },
   ];
-  return out.filter((a): a is BulkAction => !!a);
+  const present = out.filter((a): a is BulkAction => !!a);
+  // Only orders are selected: the line verbs have nothing to act on, so they are absent.
+  return rows.length === 0 ? present.filter((a) => a.key === "confirm-orders") : present;
 };

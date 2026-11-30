@@ -570,21 +570,37 @@ export function reconstructEquipmentAvailability(
 /** The sub-hire summary fields the equipment-tab consumes (+ _count + supplier). */
 export type ProjectSubHireSummary = SubHireRow & {
   _count: { items: number };
+  /** A purchase order is linked (the PO tag; its number needs a read this bundle does not carry). */
+  hasPurchaseOrder: boolean;
+  /** Items that print on the quote (`n lines on the quote`). */
+  onQuoteItems: number;
+  /** The order's items, in order, for the order sheet. */
+  items: SubHireItemRow[];
   supplier: ConvexSupplier | null;
 };
 
 export function reconstructProjectSubHires(bundle: EquipmentTabBundleData): ProjectSubHireSummary[] {
   const ctx = buildContext(bundle);
-  const itemCounts = new Map<string, number>();
-  for (const it of bundle.subHireItems) {
-    itemCounts.set(it.subHireId, (itemCounts.get(it.subHireId) ?? 0) + 1);
+  const itemsByOrder = new Map<string, SubHireItemRow[]>();
+  for (const it of bundle.subHireItems.map(mapSubHireItem)) {
+    const list = itemsByOrder.get(it.subHireId) ?? [];
+    list.push(it);
+    itemsByOrder.set(it.subHireId, list);
   }
+  const linked = new Set(bundle.subHires.filter((s) => s.supplierOrderId).map((s) => s.id));
   return bundle.subHires
     .map(mapSubHire)
     .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0))
-    .map((sh) => ({
+    .map((sh) => {
+      const items = (itemsByOrder.get(sh.id) ?? []).sort((a, b) => a.sortOrder - b.sortOrder);
+      return { sh, items };
+    })
+    .map(({ sh, items }) => ({
       ...sh,
-      _count: { items: itemCounts.get(sh.id) ?? 0 },
+      _count: { items: items.length },
+      hasPurchaseOrder: linked.has(sh.id),
+      onQuoteItems: items.filter((i) => i.showOnQuote).length,
+      items,
       supplier: resolveAttachedSupplier(sh.supplierId, ctx.attachMaps),
     }));
 }

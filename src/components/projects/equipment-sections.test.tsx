@@ -154,8 +154,8 @@ describe("buildEquipmentSections", () => {
     const short = buildEquipmentSections(input({ filter: { q: "", filter: "short" }, overbookedMap: over }));
     expect(visibleRowIds(short.sections)).toEqual(["b"]);
     expect(short.sections[0].section.count).toBe(1);
-    // unfiltered subtotal: the head is the category's, not the filter's
-    expect(short.sections[0].section.amount).toBe(130);
+    // the subtotal counts the FILTERED lines (the prototype computes it from what shows)
+    expect(short.sections[0].section.amount).toBe(10);
   });
 
   it("cannot drag without permission; the Cost column is opt-in", () => {

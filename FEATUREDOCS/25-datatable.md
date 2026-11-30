@@ -17,6 +17,26 @@ matches" (`Clear filters`); phone shows cards, a sticky primary that `BulkBar` r
 headers (`sort`/`onSort`, `aria-sort`) and a `leading` slot. `useTablePreferences` and
 `DataTable` remain for every list not yet migrated.
 
+**Fidelity pass (UX mockup audit, lists lane).** The shell now matches the list prototypes:
+- **Exception segments print red** (`ListSegment.alert` -> `TabStrip` item `danger`): the whole word and
+  its count go red while the count is above 0 (`Needs you`, `Unconfirmed`, `Overdue`, `Missing items`,
+  `Out of stock`, `Needs attention`, `This week` on Overbookings). Set `alert` in the config's segment
+  builder, never a per-page class.
+- **Head:** a mono count after the title (`count`, default the `All` segment's count), the one-line
+  `subline`, and the `Table · Board · Grid` words in the head (not the toolbar), the active word underlined.
+  `secondary` is a quiet button beside the primary (`Scan to find`; an icon button left of the primary on a
+  phone). Primary labels read `+ New job`.
+- **Per-segment empties** (`segmentEmpty`) and `No jobs match that / Loosen a filter or clear them.`; the
+  phone footer is one `Show 25 more · 13 left` row.
+- **`grouping`** (`Group ▾`): consecutive rows with one key sit under a section head with a mono count
+  (page-local; the page sorts by the key). **`cardView`**: a card view for one `view` word (Assets Grid)
+  with the table's selection, bulk, strip and filters.
+- **Gear-list switcher:** every gear list passes `titleMenu={gearListSwitchMenu(key, push)}`
+  (`src/lib/list-views/gear-lists.ts`), so the phone title opens the other lists.
+- Desktop cell bodies a plain `Fact` cannot print (a tone word, mono, a second line, a job link) are
+  `src/components/ui/list-cells.tsx` (`ToneText`, `TwoLineCell`, `JobLink`) through `LineRowData.cells`;
+  every such cell has a text twin in `facts` for the phone.
+
 ## Core Component: `DataTable<TData>` (`src/components/ui/data-table.tsx`)
 - **Props**: `data`, `columns`, `totalRows`, `page`, `pageSize`, `sortField`, `sortDirection`, `filters`, `searchValue`, `columnVisibility`, plus callbacks
 - **Features**: Server-side pagination/sorting, column visibility toggles (localStorage), enum filter dropdowns as checkbox popovers, text search, row selection, active filter chips

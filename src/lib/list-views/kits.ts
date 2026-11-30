@@ -25,7 +25,7 @@ export const KITS_SPEC: ListUrlSpec = {
 };
 
 export function kitSegments(counts: Record<string, number> | undefined): ListSegment[] {
-  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key] }));
+  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key], alert: s.key === "missing" }));
 }
 
 export function kitFilters(categories: { id: string; name: string }[], locations: { id: string; name: string }[], tags: string[]): ListFilterDef[] {

@@ -68,7 +68,7 @@ export const CREW_SPEC: ListUrlSpec = {
 };
 
 export const crewSegments = (counts: Record<string, number> | undefined): ListSegment[] =>
-  CREW_SEGMENTS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key] }));
+  CREW_SEGMENTS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key], alert: s.key === "unconfirmed" }));
 
 export function crewFilters(roles: { id: string; name: string }[], departments: string[]): ListFilterDef[] {
   return [
@@ -207,7 +207,7 @@ export const CLIENTS_SPEC: ListUrlSpec = {
 
 /** `Overdue invoices` is dropped without the invoice line (the server reads it as `all`). */
 export function clientSegments(counts: Record<string, number | null> | undefined, moneyVisible: boolean): ListSegment[] {
-  return CLIENT_SEGMENTS.filter((s) => s.key !== "overdue" || moneyVisible).map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key] ?? undefined }));
+  return CLIENT_SEGMENTS.filter((s) => s.key !== "overdue" || moneyVisible).map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key] ?? undefined, alert: s.key === "overdue" }));
 }
 
 export const clientFilters = (): ListFilterDef[] => [{ key: "type", label: "Type", options: Object.entries(CLIENT_TYPE_LABELS).map(([value, label]) => ({ value, label })) }];
@@ -342,7 +342,7 @@ export const SUPPLIERS_SPEC: ListUrlSpec = {
 };
 
 export const supplierSegments = (counts: Record<string, number> | undefined): ListSegment[] =>
-  SUPPLIER_SEGMENTS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key] }));
+  SUPPLIER_SEGMENTS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key], alert: s.key === "overdue" }));
 
 export function supplierColumns(moneyVisible: boolean): FactColumn[] {
   return [

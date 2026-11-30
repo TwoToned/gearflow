@@ -134,7 +134,7 @@ describe("MaintenanceList (smoke)", () => {
   it("Log maintenance and a row's Edit open the sheet through the URL (no page)", async () => {
     const user = userEvent.setup();
     render(<MaintenanceList />);
-    await user.click(screen.getAllByRole("button", { name: "Log maintenance" })[0]);
+    await user.click(screen.getAllByRole("button", { name: "+ Log maintenance" })[0]);
     expect(nav.push).toHaveBeenCalledWith("/maintenance?new=1");
     await user.click(screen.getByRole("button", { name: "Replace lamp actions" }));
     await user.click(await screen.findByText("Edit"));

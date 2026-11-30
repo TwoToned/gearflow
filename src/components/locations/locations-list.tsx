@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { api } from "../../../convex/_generated/api";
 import { BinLabelsDialog, type BinLabel } from "@/components/locations/bin-labels-dialog";
 import { MoveContentsDialog, moveTitle, type MoveSource } from "@/components/locations/move-contents-dialog";
+import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import type { ListPrimary } from "@/components/ui/list-page-parts";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
@@ -116,13 +117,15 @@ function LocationsListInner({ orgId }: { orgId: string | undefined }) {
       }),
     ),
   );
-  const primary: ListPrimary | undefined = canCreate ? { label: "New location", onSelect: openNew } : undefined;
+  const primary: ListPrimary | undefined = canCreate ? { label: "+ New location", onSelect: openNew } : undefined;
 
   return (
     <>
       <ListPage
         spec={LOCATIONS_SPEC}
         title="Locations"
+        titleMenu={gearListSwitchMenu("locations", router.push)}
+        subline="Warehouses, vehicles, venues and the bins inside them"
         noun="locations"
         bulkNoun="location"
         searchPlaceholder="Search name or address"

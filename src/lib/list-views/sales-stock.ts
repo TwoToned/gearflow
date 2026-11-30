@@ -20,7 +20,7 @@ export const SALES_STOCK_SPEC: ListUrlSpec = {
 };
 
 export function salesStockSegments(counts: Record<string, number> | undefined): ListSegment[] {
-  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key] }));
+  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key], alert: s.key === "out" }));
 }
 
 export function salesStockFilters(categories: { id: string; name: string }[]): ListFilterDef[] {

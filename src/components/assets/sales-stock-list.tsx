@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { api } from "../../../convex/_generated/api";
 import { SalesStockAdjustDialog, type AdjustRequest, type AdjustTarget } from "@/components/assets/sales-stock-adjust-dialog";
 import { ReorderLevelDialog, type ReorderTarget } from "@/components/assets/reorder-level-dialog";
+import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import type { ListPrimary } from "@/components/ui/list-page-parts";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
@@ -145,6 +146,8 @@ function SalesStockListInner({ orgId }: { orgId: string | undefined }) {
       <ListPage
         spec={SALES_STOCK_SPEC}
         title="Sales stock"
+        titleMenu={gearListSwitchMenu("sales-stock", router.push)}
+        subline="Consumables you sell, and what is left on the shelf"
         noun="items"
         bulkNoun="item"
         searchPlaceholder="Search name, maker, model number or SKU"

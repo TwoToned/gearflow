@@ -32,7 +32,7 @@ export const TEST_TAG_SPEC: ListUrlSpec = {
 };
 
 export function testTagSegments(counts: Record<string, number | boolean> | undefined): ListSegment[] {
-  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: typeof counts?.[s.key] === "number" ? (counts[s.key] as number) : undefined }));
+  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, alert: s.key === "overdue", count: typeof counts?.[s.key] === "number" ? (counts[s.key] as number) : undefined }));
 }
 
 export function testTagFilters(profiles: { id: string; name: string }[]): ListFilterDef[] {

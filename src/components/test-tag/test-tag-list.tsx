@@ -8,6 +8,7 @@ import { api } from "../../../convex/_generated/api";
 import { PrintTagsDialog } from "@/components/test-tag/print-tags-dialog";
 import { ReportsDialog } from "@/components/test-tag/reports-dialog";
 import { ScheduleTestDialog } from "@/components/test-tag/schedule-test-dialog";
+import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import type { ListPrimary } from "@/components/ui/list-page-parts";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
@@ -118,13 +119,15 @@ function TestTagListInner({ orgId }: { orgId: string | undefined }) {
       }),
     ),
   );
-  const primary: ListPrimary | undefined = canCreate ? { label: "Register item", onSelect: () => router.push("/test-and-tag/new") } : undefined;
+  const primary: ListPrimary | undefined = canCreate ? { label: "+ Register item", onSelect: () => router.push("/test-and-tag/new") } : undefined;
 
   return (
     <>
     <ListPage
       spec={TEST_TAG_SPEC}
       title="Test & tag"
+      titleMenu={gearListSwitchMenu("test-tag", router.push)}
+      subline="Electrical safety tests and when each is next due"
       noun="items"
       bulkNoun="item"
       searchPlaceholder="Search tag ID, description, make or serial"

@@ -11,6 +11,7 @@ import { toast } from "sonner";
 
 import { api } from "../../../convex/_generated/api";
 import { AssignDialog, RescheduleDialog } from "@/components/maintenance/maintenance-bulk-dialogs";
+import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import type { ListPrimary } from "@/components/ui/list-page-parts";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
@@ -144,13 +145,15 @@ function MaintenanceListInner({ orgId }: { orgId: string | undefined }) {
       }),
     ),
   );
-  const primary: ListPrimary | undefined = canCreate ? { label: "Log maintenance", onSelect: openNew } : undefined;
+  const primary: ListPrimary | undefined = canCreate ? { label: "+ Log maintenance", onSelect: openNew } : undefined;
 
   return (
     <>
       <ListPage
         spec={MAINTENANCE_SPEC}
         title="Maintenance"
+        titleMenu={gearListSwitchMenu("maintenance", router.push)}
+        subline="Repairs, inspections and scheduled servicing"
         noun="records"
         bulkNoun="record"
         searchPlaceholder="Search title, asset tag or model"

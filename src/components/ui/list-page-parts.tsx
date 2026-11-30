@@ -28,6 +28,8 @@ export interface ListSegment {
   label: string;
   /** Muted after the word; omit while loading. */
   count?: number;
+  /** An exception word (`Needs you`, `Overdue`): prints red while its count is above 0 (spec 9b.2 #2). */
+  alert?: boolean;
 }
 
 interface FilterOption {
@@ -48,6 +50,13 @@ export interface ListFilterDef {
 export interface ListPrimary {
   label: string;
   onSelect: () => void;
+}
+
+/** A quiet button beside the primary (`Scan to find`): a labelled button on desktop, an icon button left of the primary on a phone. */
+export interface ListSecondary {
+  label: string;
+  onSelect: () => void;
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
 }
 
 // ─── Head ────────────────────────────────────────────────────────────────
@@ -96,8 +105,21 @@ function HeadWordLinks({ headWords }: { headWords: HeadWords }) {
 }
 
 /** The title; with a `switcher` (the phone's `People ▾`) it opens that menu as a bottom sheet. */
-function HeadTitle({ title, switcher }: { title: string; switcher?: ActionMenuSpec }) {
-  if (!switcher || switcher.items.length === 0) return <h1 className="flex-1 text-page-title font-semibold text-ink">{title}</h1>;
+function HeadTitle({ title, switcher, count }: { title: string; switcher?: ActionMenuSpec; count?: number | string }) {
+  const cnt =
+    count === undefined ? null : (
+      <span className="ml-2 align-baseline text-ui-text font-normal tabular-nums text-muted t-mono" data-testid="head-count">
+        {typeof count === "number" ? count.toLocaleString("en-AU") : count}
+      </span>
+    );
+  if (!switcher || switcher.items.length === 0) {
+    return (
+      <h1 className="flex-1 text-page-title font-semibold text-ink">
+        {title}
+        {cnt}
+      </h1>
+    );
+  }
   return (
     <h1 className="flex-1 text-page-title font-semibold text-ink">
       <ActionMenu
@@ -110,15 +132,31 @@ function HeadTitle({ title, switcher }: { title: string; switcher?: ActionMenuSp
           </button>
         }
       />
+      {cnt}
     </h1>
   );
 }
 
 /** The page ⋯ and, on desktop only, the one primary. */
-function HeadActions({ title, pageMenu, primary }: { title: string; pageMenu?: ActionMenuSpec; primary?: ListPrimary }) {
+function HeadActions({
+  title,
+  pageMenu,
+  primary,
+  secondary,
+}: {
+  title: string;
+  pageMenu?: ActionMenuSpec;
+  primary?: ListPrimary;
+  secondary?: ListSecondary;
+}) {
   return (
     <>
       {pageMenu && pageMenu.items.length > 0 && <ActionMenu spec={pageMenu} label={`${title} options`} />}
+      {secondary && (
+        <Button size="sm" variant="line" onClick={secondary.onSelect}>
+          {secondary.label}
+        </Button>
+      )}
       {primary && (
         <Button size="sm" onClick={primary.onSelect}>
           {primary.label}
@@ -135,9 +173,16 @@ export function ListHead({
   headWords,
   subline,
   titleMenu,
+  count,
+  views,
+  view,
+  onView,
+  secondary,
 }: {
   title: string;
   primary?: ListPrimary;
+  /** Desktop head: a quiet button before the primary. */
+  secondary?: ListSecondary;
   pageMenu?: ActionMenuSpec;
   /** Additive (UX Phase 15, Q-I2): page-level view words, each its own route. */
   headWords?: HeadWords;
@@ -145,17 +190,26 @@ export function ListHead({
   subline?: React.ReactNode;
   /** Additive (UX Phase 13, C9): on a phone the title opens this (the People ▾ switcher); desktop keeps a plain title. */
   titleMenu?: ActionMenuSpec;
+  /** The mono count printed after the title (`Jobs 38`). */
+  count?: number | string;
+  /** `Table · Board · Grid` live in the head, the active word underlined (spec 9b.2, S4). */
+  views?: ViewWord[];
+  view?: string;
+  onView?: (key: string) => void;
 }) {
   const isMobile = useIsMobile();
+  const viewWords = views && views.length > 1 && onView ? <ViewWords views={views} value={view ?? ""} onChange={onView} /> : null;
   return (
     <div className="flex flex-col gap-1">
       <div className="flex min-h-11 items-center gap-2">
-        <HeadTitle title={title} switcher={isMobile ? titleMenu : undefined} />
+        <HeadTitle title={title} switcher={isMobile ? titleMenu : undefined} count={count} />
         {headWords && !isMobile && <HeadWordLinks headWords={headWords} />}
-        <HeadActions title={title} pageMenu={pageMenu} primary={isMobile ? undefined : primary} />
+        {viewWords && !isMobile && viewWords}
+        <HeadActions title={title} pageMenu={pageMenu} primary={isMobile ? undefined : primary} secondary={isMobile ? undefined : secondary} />
       </div>
       {subline && <p className="text-caption text-muted">{subline}</p>}
       {headWords && isMobile && <HeadWordLinks headWords={headWords} />}
+      {viewWords && isMobile && viewWords}
     </div>
   );
 }
@@ -175,7 +229,7 @@ export function ListSegments({
       idPrefix="seg"
       value={value}
       onValueChange={onChange}
-      items={segments.map((s) => ({ value: s.key, label: s.label, count: s.count }))}
+      items={segments.map((s) => ({ value: s.key, label: s.label, count: s.count, danger: s.alert }))}
     />
   );
 }
@@ -276,19 +330,21 @@ export interface ViewWord {
 
 function ViewWords({ views, value, onChange }: { views: ViewWord[]; value: string; onChange: (key: string) => void }) {
   return (
-    <span role="group" aria-label="View" className="inline-flex items-center gap-1">
-      {views.map((v, i) => (
-        <React.Fragment key={v.key}>
-          {i > 0 && <span aria-hidden="true" className="text-muted">·</span>}
-          <button
-            type="button"
-            aria-pressed={v.key === value}
-            onClick={() => onChange(v.key)}
-            className={cn("min-h-11 px-1 text-ui-text md:min-h-9", v.key === value ? "font-medium text-ink" : "text-muted hover:text-ink")}
-          >
-            {v.label}
-          </button>
-        </React.Fragment>
+    <span role="group" aria-label="View" className="inline-flex items-center gap-4">
+      {views.map((v) => (
+        <button
+          key={v.key}
+          type="button"
+          aria-pressed={v.key === value}
+          onClick={() => onChange(v.key)}
+          className={cn(
+            "inline-flex min-h-11 items-center border-b-2 text-ui-text font-medium md:min-h-9",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red",
+            v.key === value ? "border-red text-ink" : "border-transparent text-muted hover:text-ink",
+          )}
+        >
+          {v.label}
+        </button>
       ))}
     </span>
   );
@@ -303,9 +359,6 @@ export function ListToolbar({
   onFilter,
   canClear,
   onClear,
-  views,
-  view,
-  onView,
   extra,
 }: {
   search: string;
@@ -316,9 +369,6 @@ export function ListToolbar({
   onFilter: (key: string, values: string[]) => void;
   canClear: boolean;
   onClear: () => void;
-  views?: ViewWord[];
-  view: string;
-  onView: (key: string) => void;
   /** Trailing slot: the saved-views menu. */
   extra?: React.ReactNode;
 }) {
@@ -346,7 +396,6 @@ export function ListToolbar({
         )}
       </div>
       <div className="flex items-center gap-3">
-        {views && views.length > 1 && <ViewWords views={views} value={view} onChange={onView} />}
         {extra}
       </div>
     </div>
@@ -417,14 +466,19 @@ export function ListFooter({
   if (isMobile) {
     const more = Math.min(pageSize, total - shown);
     return (
-      <div className="flex flex-col items-center gap-1 py-3 text-caption text-muted">
-        <span>
-          Showing {shown} of {total} {word}
-        </span>
-        {more > 0 && (
-          <Button variant="line" size="sm" onClick={() => onPage(page + 1)}>
-            Show {more} more
-          </Button>
+      <div className="flex flex-col items-stretch py-3 text-caption text-muted">
+        {more > 0 ? (
+          <button
+            type="button"
+            onClick={() => onPage(page + 1)}
+            className="min-h-12 w-full border-t border-line text-ui-text font-medium text-blue hover:bg-paper-2"
+          >
+            Show {more} more · {total - shown - more} left
+          </button>
+        ) : (
+          <span className="text-center">
+            {total} {word}
+          </span>
         )}
       </div>
     );
@@ -453,16 +507,25 @@ export function ListEmpty({
   filtered,
   none,
   onClear,
+  noun,
+  segmentCopy,
 }: {
   filtered: boolean;
   none: ListEmptyCopy;
   onClear: () => void;
+  /** Plural noun: `No jobs match that`. */
+  noun?: string;
+  /** A segment with its own empty sentence (`Nothing needs attention`); used when no search or filter is active. */
+  segmentCopy?: ListEmptyCopy;
 }) {
+  if (segmentCopy && !filtered) {
+    return <EmptyState title={segmentCopy.title} description={segmentCopy.description} />;
+  }
   if (filtered) {
     return (
       <EmptyState
-        title="Nothing matches"
-        description="Try a different search or loosen the filters."
+        title={noun ? `No ${noun} match that` : "Nothing matches"}
+        description="Loosen a filter or clear them."
         action={
           <Button variant="line" size="sm" onClick={onClear}>
             Clear filters

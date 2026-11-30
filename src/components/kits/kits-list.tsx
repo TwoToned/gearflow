@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { api } from "../../../convex/_generated/api";
 import { MediaThumbnail } from "@/components/media/media-thumbnail";
+import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import type { ListPrimary } from "@/components/ui/list-page-parts";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
@@ -126,13 +127,15 @@ function KitsListInner({ orgId }: { orgId: string | undefined }) {
     ),
   );
   const photos = React.useMemo(() => new Map(items.map((k) => [k.id, k.media])), [items]);
-  const primary: ListPrimary | undefined = canCreate ? { label: "New kit", onSelect: openNew } : undefined;
+  const primary: ListPrimary | undefined = canCreate ? { label: "+ New kit", onSelect: openNew } : undefined;
 
   return (
     <>
     <ListPage
       spec={KITS_SPEC}
       title="Kits"
+      titleMenu={gearListSwitchMenu("kits", router.push)}
+      subline="Bundles of gear that always travel together"
       noun="kits"
       bulkNoun="kit"
       searchPlaceholder="Search tag, name or description"

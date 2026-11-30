@@ -321,3 +321,35 @@ invoices** (ONE list, `Quotes · Invoices · Overdue`; ⋯ Open in Finance / Ope
 Supplier: **Orders** (`Open · Overdue`, ⋯ Open / Edit order… / Copy order number, `+ New order`, Spend footer behind
 the job-cost line). Order record: ⋯ gains Attach / Replace supplier invoice… (opens Files) and the job links, health
 `Supplier invoice not attached` has `Attach ›`, and the Overview job fact links to the job's Equipment.
+
+### Record Overview, rail, History, Contacts and Files (UX fidelity run 2, spec §9m)
+
+- **One Overview kit** (`src/components/people/record-overview.tsx`): `OverviewHero` (overline, headline, lead, health
+  rows), `FactsBand` / `Column`, `OverviewRows` (`Open jobs n · All 14 jobs ›`, `Open orders`, `Upcoming calls`),
+  `NotesBlock` (`Edit notes` / `Add a note`), `RecentBlock` (the newest four audit rows, `History ›`), and `RailBlock` /
+  `Line` for the per-record rail. A pay or money fact is passed only when the page has it (absent, never zero).
+- **Rails are tailored**: Client = Account (outstanding, invoiced · jobs), Billing, Billing address; Crew = This week
+  (calls · h, unconfirmed, `Message first`), Rates (pay line only), Role; Supplier = On hire (units, worst overdue),
+  Account (+ Spend behind the job-cost line), Address; Order = Total, Hire, Supplier, Job.
+- **History** (`record-history.tsx`) is the Discussion rendering: a one-line composer (`Leave a note for the team`,
+  Post) that creates an entity comment thread (`collaboration.createThread`, the write the old Comments button used),
+  words `All · Notes · Changes`, day headings, `time who what`, `Show 25 more`, `n events · newest first`. A thread's own
+  `started a discussion` audit row is dropped so a note never shows twice.
+- **Client**: Overview lead `n jobs · k open · $X invoiced` (invoiced = non-void invoice totals; a quote total needs
+  backend); health rows add `Not mapped to a Xero contact` (`Map ›`, Xero-linked orgs only), `No primary contact`, and
+  `Chase ›` on an overdue invoice. Contacts is a record list over the existing `clientContactWrites` (`Edit… · Make
+  primary · Email · Remove…`, `+ Add contact`); Files is a record list (`Open · Download · Remove…` without Undo,
+  `Upload`, bulk `Download n`). ⋯ is Edit client… · New job for this client · Change Xero mapping… / Map to Xero… (Xero
+  orgs) · Merge · Clients · Archive client… / Restore client. `Sync now` has no write yet.
+- **Supplier**: headline counts UNITS on hire (`supplierOrders.listBySupplier` now returns `units` and `expectedDate`,
+  derived from the items it already reads), health adds the next delivery and `No contact on file`, Overview lists Open
+  orders, Tags, Spend (job-cost line). Sub-hires rows lead with the job, charge on the right, ⋯ Open order / Open job.
+  Contacts / Documents use the shared row builders (`Email`, `Download`, `Change expiry…`, `Upload`, bulk `Download n`,
+  expiring-within-30-days footer); ⋯ gains Add contact… / Upload document… (they land on the tab with `?add=1`).
+  A supplier contact has no primary, so `Make primary` stays absent.
+- **Order**: Lines is a record list (qty on the right, line total behind the cost line) with linked assets under it;
+  Files is ONE list with the supplier invoice as a row of its own kind; Delete order uses the menu's own confirm (the
+  separate dialog is gone). Overview adds Terms (the supplier's), the order number as the Purchase order fact (there is
+  no separate PO field), a Lines summary, Files summary, Recent, and the health row's `still needed on #job until
+  <date>` (`getDetail` now returns the job's `rentalEndDate`). Receive the gear…, Duplicate order and per-row Extend /
+  Mark returned stay absent (need backend).

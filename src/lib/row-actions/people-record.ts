@@ -118,6 +118,8 @@ export interface PeopleFileCtx {
   /// Absent without `update`. Deleting a stored file has no Undo.
   onRemove?: () => void;
   label: string;
+  /** Wording for a record whose file is a document with a row of its own (`Delete document`). */
+  removeCopy?: { body: string; confirmLabel: string };
 }
 
 /** `Open · Download · Remove…` (red last, confirmed; removing a stored file cannot be undone). */
@@ -128,7 +130,7 @@ export function buildPeopleFileActions(ctx: PeopleFileCtx): ActionMenuSpec {
       ctx.onDownload && { key: "download", label: "Download", group: "edit", icon: Download, onSelect: ctx.onDownload },
       ctx.onRemove && {
         key: "remove", label: "Remove…", group: "danger", icon: Trash2, danger: true, onSelect: ctx.onRemove,
-        confirm: { title: `Remove ${ctx.label}?`, body: "The file is deleted from this record and from storage. This cannot be undone.", confirmLabel: "Remove file" },
+        confirm: { title: `Remove ${ctx.label}?`, body: ctx.removeCopy?.body ?? "The file is deleted from this record and from storage. This cannot be undone.", confirmLabel: ctx.removeCopy?.confirmLabel ?? "Remove file" },
       },
     ]),
   };

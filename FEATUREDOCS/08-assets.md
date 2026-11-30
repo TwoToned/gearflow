@@ -144,8 +144,17 @@ is no archived state; no Undo). Bulk: `Move contents n` and `Print bin labels n`
   per bin, its own stored count, capacity, fill, label state and last movement. Header: Edit and a ⋯ menu
   (Move contents…, Print bin label, Delete…) built by the same `buildLocationActions` the list uses; the Notes
   tab is gone (notes are a sheet field and show in the sidebar).
-- Deferred: put-away `Scan` primary and per-row `Move n to…` in Contents; the full `DetailHeader`/`TabStrip`
-  rebuild of the record page.
+- **The record page is the §4.2 page now** (UX fidelity, §9n; `src/components/locations/record/*`, rules in
+  `src/lib/location-record.ts`, menus in `src/lib/row-actions/location-tabs.ts`): `DetailHeader` (name, the
+  derived `69% full` dot-word, `Warehouse · address · 11 bins`, Edit the one primary, ⋯), controlled `?tab=`
+  words Overview · Contents · Bins · Jobs · History · Files (a bin, a location inside another, has
+  Overview · Contents · History · Files), a context rail on every tab but Overview. Overview is `Needs
+  attention / Nearly tidy / All tidy` over `n of m checks clear` rows (bins with no printed label, kits
+  incomplete from the server's derived kit key, bins at 85%+, `Stocktake not checked` always `unknown`: Flow
+  has no count record). Contents / Bins are `LineRowList` with checkboxes, a row ⋯ and `BulkBar`; every verb
+  is an existing write (`moveContents`, a unit's audited Move, `setLabelsPrinted`, Set as default, Delete).
+  Still deferred (need backend): put-away `Scan` primary, `Add bin…`, `Start a count`, Contents that include
+  the bins' own gear with bin / case / job columns, `n assets from here` on Jobs.
 
 ### Models list (UX Phase 14, `/assets/models`)
 A `ListPage` (`src/components/assets/models-list.tsx`, config in `src/lib/list-views/models.ts`) over
@@ -309,9 +318,10 @@ UX Phase 12 (§9d, D30-D34): a record page in the calm language of the job page.
 
   | Deferred | Why |
   | --- | --- |
-  | 8-week lane strip on Availability | `BookingCalendar` already answers "is it free" and is the shared calendar; a second renderer is a design-system decision, not a Phase 12 one. |
-  | Bulk Mark done / Reschedule on Maintenance | No existing mutation backs a bulk verb (a row/bulk verb exists only if one does, `ListPage` rule); a new bulk write needs its own Undo. |
+  | ~~8-week lane strip on Availability~~ | Built (UX fidelity §9d): `asset-availability-tab.tsx` reads `availability.assetBookings`; `?date=` no longer seeds it. |
+  | Bulk Mark done on Maintenance | Bulk Reschedule is built over `bulkReschedule` (one Undo); Mark done stays a per-row dialog (a completion needs its own result and Undo). |
   | Bulk actions on Files (`Download n`, `Set as photo`) | Same rule: no bulk media write exists, and `Set as photo` is single-select by definition. |
+  | ~~History merged stream~~ | Built: jobs and activity rows interleave newest first (`asset-history-tab.tsx`, `src/lib/asset-record.ts`). The `who` of a scan and `where` are still not on the read. |
   | History `Changes` filter beyond the activity feed | The feed is the only change source; a richer filter needs per-field audit rows the edit Undo does not write. |
   | Next-tag hint on each model-picker result | The tag is reserved on save; peeking it per model would take one counter read per option. |
   | Phone ⋯-as-bottom-sheet smoke test for the asset menu | `ActionMenu`'s phone sheet is covered by its own tests; the asset menu adds no phone-specific code. |

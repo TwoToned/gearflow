@@ -1,4 +1,4 @@
-import { Archive, ArrowDown, ArrowUp, CalendarClock, ClipboardCheck, Copy, DollarSign, Download, ExternalLink, MapPin, Pencil, Printer, RotateCcw, Star, Trash2 } from "lucide-react";
+import { Archive, ClipboardCheck, Copy, DollarSign, ExternalLink, Pencil, Printer, RotateCcw } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 

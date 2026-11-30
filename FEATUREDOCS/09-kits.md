@@ -12,6 +12,20 @@ Condition, Tags. Row ⋯: Open, Edit, Force return (only for a kit that is out; 
 kit that is not out is skipped and the toast says so). Duplicate and Archive arrive with the kit record
 (14b-2): a kit archive releases members and has no exact reverse yet.
 
+## The kit record page (UX fidelity, §9n, `src/components/kits/record/*`)
+`/kits/[id]` is the §4.2 page: `DetailHeader` (name, the DERIVED state dot-word from `kit.state`, `K-0042 ·
+Audio · Warehouse A · 14 items`, Edit the one primary, ⋯), controlled `?tab=` words Overview · Contents ·
+Checks · History · Files and a context rail on every tab but Overview. Rules live in `src/lib/kit-record.ts`
+(health rows, headline `Can't go out / Nearly ready / Ready to go`, members with `Present` / `Missing` taken
+ONLY from `state.missing`, never the stored status) and menus in `src/lib/row-actions/kit-record.ts`. The ⋯
+holds Mark complete (only for the reported-missing marker, exact Undo), Print label…, New kit like this…
+(the copy sheet), Force return… (only when out), Retire kit… / Reinstate and Delete kit… (own dialog).
+Contents rows have a ⋯ (Open, Remove from kit…) and a bulk `Remove n from kit`; `Add items…` / `Add bulk
+item…` reuse the existing dialogs. The Notes section is gone (D79): notes are a sheet field and show in
+Identity. The booking calendar left the page (the booking shows in `Now`). Needs backend: `Mark missing` /
+`Mark present` per item (state is derived), `Check by scanning`, `Book a repair`, an exact Undo for Retire,
+Reinstate and Remove from kit.
+
 ## Kit state is DERIVED (D75, `convex/lib/kitState.ts`)
 Incomplete is derived from the kit's contents OR the stored `INCOMPLETE` marker (below); Reserved and
 Available are derived. The stored physical statuses (`CHECKED_OUT`, `IN_MAINTENANCE`, `RETIRED`) are still

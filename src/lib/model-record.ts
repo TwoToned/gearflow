@@ -5,7 +5,7 @@
  */
 import type { TabStripItem } from "@/components/ui/tab-strip";
 
-export const MODEL_TAB_KEYS = ["overview", "assets", "checks", "documents", "photos", "roi"] as const;
+const MODEL_TAB_KEYS = ["overview", "assets", "checks", "documents", "photos", "roi"] as const;
 export type ModelTabKey = (typeof MODEL_TAB_KEYS)[number];
 
 const TAB_LABELS: Record<ModelTabKey, string> = {
@@ -148,7 +148,7 @@ const DAY = 86_400_000;
 const SOON_DAYS = 30;
 
 export const overdue = (x: ModelAssetExtra | undefined, now: number) => x?.nextDue != null && x.nextDue < now;
-export const dueSoon = (x: ModelAssetExtra | undefined, now: number) => x?.nextDue != null && x.nextDue >= now && x.nextDue < now + SOON_DAYS * DAY;
+const dueSoon = (x: ModelAssetExtra | undefined, now: number) => x?.nextDue != null && x.nextDue >= now && x.nextDue < now + SOON_DAYS * DAY;
 const needsRepair = (a: ModelAssetRow) => a.condition === "POOR" || a.condition === "DAMAGED";
 
 export const ASSET_SEGMENTS = [
@@ -196,7 +196,7 @@ export function matchesFilters(a: ModelAssetRow, f: AssetFilters): boolean {
 }
 
 /** The only sortable columns: an explicit allow-list, never `row[sortBy]`. Cost is not a column here. */
-export const ASSET_SORT_KEYS = ["assetTag", "serialNumber", "status", "condition", "location", "nextDue", "onJob"] as const;
+const ASSET_SORT_KEYS = ["assetTag", "serialNumber", "status", "condition", "location", "nextDue", "onJob"] as const;
 export type AssetSortKey = (typeof ASSET_SORT_KEYS)[number];
 export const resolveAssetSort = (raw: string | null | undefined): AssetSortKey =>
   (ASSET_SORT_KEYS as readonly string[]).includes(raw ?? "") ? (raw as AssetSortKey) : "assetTag";

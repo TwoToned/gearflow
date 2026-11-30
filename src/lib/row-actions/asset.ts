@@ -80,8 +80,8 @@ const PAGE_ITEMS: [PageVerb, PageItem, ((status: string) => boolean)?][] = [
   ["onScan", { key: "scan", label: "Scan a tag…", group: "edit", icon: ScanLine, kbd: "/" }],
   ["onMove", { key: "move", label: "Move to…", group: "organise", icon: MapPin }],
   ["onScheduleService", { key: "schedule", label: "Schedule service…", group: "organise", icon: CalendarClock }],
+  ["onReportIssue", { key: "report", label: "Report issue…", group: "organise", icon: Wrench }],
   ["onNewLike", { key: "new-like", label: "New asset like this…", group: "organise", icon: Copy, kbd: "N" }],
-  ["onReportIssue", { key: "report", label: "Report issue…", group: "reporting", icon: Wrench }],
   ["onPrintLabel", { key: "print", label: "Print label…", group: "documents", icon: Printer }],
   ["onForceReturn", { key: "force", label: "Force return…", group: "organise", icon: RotateCcw }, (s) => s === "CHECKED_OUT"],
   // A unit that is out comes back first (the server refuses ASSET_CHECKED_OUT), so Retire is absent while it is out.

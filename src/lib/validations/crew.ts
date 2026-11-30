@@ -205,3 +205,15 @@ export const MAX_CREW_MAIL_BATCH = 100;
 export const crewMailBatchSchema = z.object({
   assignmentIds: z.array(z.string().min(1)).min(1).max(MAX_CREW_MAIL_BATCH),
 });
+
+/**
+ * `Message <name>…` (BK-P): a free-text email to crew MEMBERS (never a client). One cap, the same
+ * `MAX_CREW_MAIL_BATCH`; `messageId` is minted when the dialog opens, so a double click or a retry of the
+ * same send dedupes at the email scheduler while a second, deliberate message is a new email.
+ */
+export const crewDirectMessageSchema = z.object({
+  crewMemberIds: z.array(z.string().min(1)).min(1).max(MAX_CREW_MAIL_BATCH),
+  message: z.string().trim().min(1, "Write a message").max(2000),
+  messageId: z.string().min(1).max(64),
+});
+export type CrewDirectMessageInput = z.input<typeof crewDirectMessageSchema>;

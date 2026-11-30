@@ -14,6 +14,7 @@ import {
   crewConfirmationEmail,
   crewCancellationEmail,
   crewBulkMessageEmail,
+  crewDirectMessageEmail,
 } from "@/lib/crew-emails";
 import { getConvexClient } from "@/lib/convex-client";
 import { api } from "../../convex/_generated/api";
@@ -21,7 +22,7 @@ import { getAssignmentsByProject } from "@/lib/crew-scheduling-read";
 import { getCrewMemberById } from "@/lib/crew-read";
 import { getProjectByIdMapped } from "@/lib/projects-read";
 import { buildAssignmentEmailData } from "@/lib/crew-assignment-email-data";
-import { crewMailBatchSchema } from "@/lib/validations/crew";
+import { crewMailBatchSchema, crewDirectMessageSchema, type CrewDirectMessageInput } from "@/lib/validations/crew";
 import { canCrewCall } from "../../convex/lib/crewCallTransitions";
 
 function generateToken(): string {
@@ -317,6 +318,44 @@ async function mailCancellation(assignmentId: string, organizationId: string) {
     subject: email.subject,
     html: email.html,
   });
+}
+
+// ─── Direct message to crew (BK-P) ────────────────────────────────────────────
+
+/**
+ * `Message <name>…` (crew record ⋯, the rail's `Message first`): a free-text email to one or more CREW MEMBERS of
+ * this org through the same sender the offers use (`deliverSideEffectEmail`). Recipients are crew members by
+ * construction (never a client); a member who is not this org's, or has no email, is reported in `errors`, never
+ * thrown, so one bad row doesn't stop the rest. It is sent mail: the caller confirms first and there is no Undo.
+ */
+export async function sendCrewMessage(input: CrewDirectMessageInput) {
+  const { organizationId, userId, userName } = await requirePermission("crew", "update");
+  const { crewMemberIds, message, messageId } = crewDirectMessageSchema.parse(input);
+  const ids = [...new Set(crewMemberIds)];
+  const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
+
+  let sent = 0;
+  const errors: string[] = [];
+  for (const id of ids) {
+    try {
+      const member = await getCrewMemberById(id);
+      // `getById` is a global-id read: the org check is ours.
+      if (!member || member.organizationId !== organizationId) throw new Error("Crew member not found");
+      const name = `${member.firstName} ${member.lastName}`;
+      if (!member.email) throw new Error(`${name} has no email address`);
+      const email = crewDirectMessageEmail(member.firstName, message, userName, org?.name || "RVLT Flow");
+      await deliverSideEffectEmail({ idempotencyKey: `crew-message:${id}:${messageId}`, to: member.email, subject: email.subject, html: email.html });
+      sent++;
+    } catch (e) {
+      errors.push((e as Error).message);
+    }
+  }
+
+  await logActivity({
+    organizationId, userId, userName, action: "UPDATE", entityType: "crew_member", entityId: ids[0], entityName: ids.length === 1 ? "crew member" : `${ids.length} crew members`,
+    summary: `Messaged ${sent} of ${ids.length} crew ${ids.length === 1 ? "member" : "members"}`,
+  });
+  return serialize({ sent, errors, total: ids.length });
 }
 
 // ─── Bulk Message ────────────────────────────────────────────────────────────

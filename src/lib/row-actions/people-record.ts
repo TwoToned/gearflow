@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, FileText, Receipt, Pencil, Package } from "lucide-react";
+import { Copy, Download, ExternalLink, FileText, Mail, Package, Pencil, Receipt, Star, Trash2 } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 
@@ -73,4 +73,68 @@ export function buildSupplierOrderRowActions(ctx: SupplierOrderCtx): ActionMenuS
       { key: "copy", label: "Copy order number", group: "reporting", icon: Copy, onSelect: ctx.onCopyNumber },
     ]),
   };
+}
+
+/** A sub-hire row's ⋯: `Open order · Open job` (routes only; an absent target is an absent verb). */
+export function buildSubHireRowActions(ctx: { onOpenOrder?: () => void; onOpenJob?: () => void }): ActionMenuSpec {
+  return {
+    items: compact([
+      ctx.onOpenOrder && { key: "order", label: "Open order", group: "edit", icon: ExternalLink, onSelect: ctx.onOpenOrder },
+      ctx.onOpenJob && { key: "job", label: "Open job", group: "edit", icon: Package, onSelect: ctx.onOpenJob },
+    ]),
+  };
+}
+
+// ─── Contacts and files (client, supplier, order) ────────────────────────
+
+export interface ContactRowCtx {
+  /// Absent without `update`: the contact can only be read.
+  onEdit?: () => void;
+  /// Absent for the primary contact already, or when the record has no primary write (a supplier).
+  onMakePrimary?: () => void;
+  email?: string | null;
+  onRemove?: () => void;
+  label: string;
+}
+
+/** `Edit… · Make primary · Email · Remove…` (red last, confirmed). Email is the user's own mail client. */
+export function buildContactRowActions(ctx: ContactRowCtx): ActionMenuSpec {
+  return {
+    items: compact([
+      ctx.onEdit && { key: "edit", label: "Edit…", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
+      ctx.onMakePrimary && { key: "primary", label: "Make primary", group: "edit", icon: Star, onSelect: ctx.onMakePrimary },
+      ctx.email && { key: "email", label: "Email", group: "reporting", icon: Mail, onSelect: () => { window.location.href = `mailto:${ctx.email}`; } },
+      ctx.onRemove && {
+        key: "remove", label: "Remove…", group: "danger", icon: Trash2, danger: true, onSelect: ctx.onRemove,
+        confirm: { title: `Remove ${ctx.label}?`, body: "The contact is removed from this record. Its jobs, quotes and invoices are not affected.", confirmLabel: "Remove contact" },
+      },
+    ]),
+  };
+}
+
+export interface PeopleFileCtx {
+  onOpen?: () => void;
+  onDownload?: () => void;
+  /// Absent without `update`. Deleting a stored file has no Undo.
+  onRemove?: () => void;
+  label: string;
+}
+
+/** `Open · Download · Remove…` (red last, confirmed; removing a stored file cannot be undone). */
+export function buildPeopleFileActions(ctx: PeopleFileCtx): ActionMenuSpec {
+  return {
+    items: compact([
+      ctx.onOpen && { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
+      ctx.onDownload && { key: "download", label: "Download", group: "edit", icon: Download, onSelect: ctx.onDownload },
+      ctx.onRemove && {
+        key: "remove", label: "Remove…", group: "danger", icon: Trash2, danger: true, onSelect: ctx.onRemove,
+        confirm: { title: `Remove ${ctx.label}?`, body: "The file is deleted from this record and from storage. This cannot be undone.", confirmLabel: "Remove file" },
+      },
+    ]),
+  };
+}
+
+/** `Download 3`: the one bulk verb on a files list. */
+export function buildDownloadBulk(onDownload: () => void): BulkAction[] {
+  return [{ key: "download", group: "reporting", icon: Download, label: (n) => `Download ${n}`, onSelect: onDownload }];
 }

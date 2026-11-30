@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { CheckItemFields } from "@/components/warehouse/check-item-fields";
+import { PhotoGridInput } from "@/components/ui/photo-grid-input";
+import { CHECK_PHOTO_FOLDER } from "../../../convex/lib/checkPhotos";
 
 const WORDS: CheckConditionWord[] = ["Good", "Worn", "Damaged"];
 
@@ -30,6 +32,9 @@ export function CheckSection({
   onCondition,
   notes,
   onNotes,
+  photos,
+  onPhotos,
+  onPhotosUploadingChange,
 }: {
   items: CheckItemData[] | undefined;
   states: CheckStates;
@@ -42,6 +47,9 @@ export function CheckSection({
   onCondition: (c: CheckConditionValue) => void;
   notes: string;
   onNotes: (n: string) => void;
+  photos: string[];
+  onPhotos: (photos: string[]) => void;
+  onPhotosUploadingChange: (uploading: boolean) => void;
 }) {
   const answered = items ? items.filter((i) => i.checkItem.type === "NOTES" || states[i.checkItem.id]?.result).length : 0;
   return (
@@ -111,6 +119,19 @@ export function CheckSection({
           rows={2}
           maxLength={2000}
           className="text-reading-body md:text-ui-text"
+        />
+      </section>
+
+      <section aria-labelledby="scan-photos-head" className="flex flex-col gap-2">
+        <h2 id="scan-photos-head" className="text-ui-text font-semibold text-ink">Photos</h2>
+        <PhotoGridInput
+          value={photos}
+          onChange={onPhotos}
+          onUploadingChange={onPhotosUploadingChange}
+          compact
+          maxPhotos={10}
+          // A check only accepts photos uploaded into this folder, and the server proves each is yours and fresh.
+          folder={CHECK_PHOTO_FOLDER}
         />
       </section>
     </div>

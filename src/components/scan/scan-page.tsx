@@ -386,6 +386,9 @@ function CheckBody({
         onCondition={check.setCondition}
         notes={check.notes}
         onNotes={check.setNotes}
+        photos={check.photos}
+        onPhotos={check.setPhotos}
+        onPhotosUploadingChange={check.onFormPhotosUploadingChange}
       />
     </div>
   );

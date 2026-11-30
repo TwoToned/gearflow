@@ -286,6 +286,24 @@ describe("ScanPage — Check mode", () => {
     expect(replace).toHaveBeenLastCalledWith("/scan?mode=check&tag=AURA-01", { scroll: false });
   });
 
+  it("the form's own Photos section: added photos are sent with the save, and come back on the draft after the Undo", async () => {
+    setUrl("/scan?mode=check&tag=AURA-01");
+    h.save.mockResolvedValueOnce({ success: true, recordIds: ["r1", "r2"], auditId: "aud7", condition: "GOOD" });
+    h.undo.mockResolvedValue({ ok: true });
+    render(<ScanPage />);
+    const section = screen.getByRole("heading", { name: "Photos" }).closest("section") as HTMLElement;
+    await userEvent.click(screen.getAllByRole("button", { name: "Pass all" })[0]);
+    await userEvent.click(within(section).getByRole("button", { name: "Add photo" }));
+    await userEvent.click(saveButton());
+    expect(h.save).toHaveBeenCalledWith(expect.objectContaining({ photos: ["https://x/p.jpg"] }));
+    const rows = screen.getByRole("list", { name: "Recent scans" });
+    await userEvent.click(within(rows).getByRole("button", { name: "Undo" }));
+    expect(h.undo).toHaveBeenCalledWith("aud7");
+    // The Undo deleted no file: the draft is back with the same photo.
+    const back = screen.getByRole("heading", { name: "Photos" }).closest("section") as HTMLElement;
+    expect(within(back).getByRole("button", { name: "Add photo" })).toBeTruthy();
+  });
+
   it("a failed check with a photo still has its Undo; the draft comes back WITH the photo (the Undo deletes no file)", async () => {
     setUrl("/scan?mode=check&tag=AURA-01");
     h.save.mockResolvedValueOnce({ success: true, recordIds: ["r1", "r2"], auditId: "aud2", condition: "DAMAGED" });

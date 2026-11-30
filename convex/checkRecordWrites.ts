@@ -506,6 +506,15 @@ export const completeCheckAndStore = mutation({
 /** The most form-level photos one check carries (the form's picker caps at the same number). */
 const MAX_FORM_PHOTOS = 10;
 
+function assertFormPhotoCount(photos: string[] | undefined): void {
+  if ((photos?.length ?? 0) > MAX_FORM_PHOTOS) throw new ConvexError(`A check can carry at most ${MAX_FORM_PHOTOS} photos`);
+}
+
+/** The check form's own notes and photos, kept on the audit row's `details` (absent when empty). */
+function formExtras(notes: string | undefined, photos: string[] | undefined): { notes?: string; photos?: string[] } {
+  return { ...(notes ? { notes } : {}), ...(photos?.length ? { photos } : {}) };
+}
+
 export const saveAdHocCheck = mutation({
   args: {
     orgId: v.string(),
@@ -530,7 +539,7 @@ export const saveAdHocCheck = mutation({
     await requireOrgPermission(ctx, a.orgId, "warehouse", "scan");
     const actor = await resolveActor(ctx, a.actor);
     assertStrLen(a.notes, "notes", { max: 2000 });
-    if ((a.photos?.length ?? 0) > MAX_FORM_PHOTOS) throw new ConvexError(`A check can carry at most ${MAX_FORM_PHOTOS} photos`);
+    assertFormPhotoCount(a.photos);
 
     const asset = await requireAssetDoc(ctx, a.assetId, a.orgId);
     if (a.bulkAssetId) await assertBulkAssetInOrg(ctx, a.bulkAssetId, a.orgId);
@@ -568,8 +577,7 @@ export const saveAdHocCheck = mutation({
       kind: "adHocCheck", assetId: a.assetId, ...condition, recordIds, createdMaintenanceIds,
       // The SERVER clock (Date.now() is fine in a mutation): the Undo window is measured on it.
       serverSavedAt: Date.now(),
-      ...(a.notes ? { notes: a.notes } : {}),
-      ...(a.photos && a.photos.length ? { photos: a.photos } : {}),
+      ...formExtras(a.notes, a.photos),
     };
     await writeActivityLog(ctx, {
       id: a.auditId, organizationId: a.orgId, action: "CREATE", entityType: "checkRecord",

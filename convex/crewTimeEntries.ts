@@ -97,6 +97,23 @@ function applyNonStatusFilters(
   if (scope.to != null) out = out.filter((e) => e.date <= scope.to!);
   return out;
 }
+/** The sort key's value for an entry: what each timesheet column orders by (an unknown key sorts by date). */
+interface SortCtx {
+  jobName: (e: TE) => string | null;
+  total: (e: TE) => number | null;
+  lastName: (e: TE) => string | undefined;
+}
+type SortValue = string | number | null | undefined;
+const SORT_VALUES: Record<string, (e: TE, c: SortCtx) => SortValue> = {
+  job: (e, c) => c.jobName(e),
+  total: (e, c) => c.total(e),
+  crewMember: (e, c) => c.lastName(e),
+  startTime: (e) => e.startTime,
+  totalHours: (e) => e.totalHours ?? null,
+  status: (e) => e.status ?? "DRAFT",
+  date: (e) => e.date,
+};
+
 /** Membership-gated approver-name map (users mirror). */
 async function approverNames(ctx: QueryCtx, orgId: string, entries: TE[]): Promise<Map<string, string | null>> {
   const ids = [...new Set(entries.map((e) => e.approvedById).filter((x): x is string => !!x))];
@@ -158,8 +175,9 @@ export const allEntries = query({
     const cmp = order === "asc" ? ascNL : descNF;
     // A pay column is never a sort key for a caller who cannot see pay (it falls back to the date).
     const effectiveSort = sortBy === "total" && !money ? "date" : sortBy;
-    const valueOf = (e: TE): string | number | null | undefined => effectiveSort === "job" ? (projectOf(e)?.name ?? null) : effectiveSort === "total" ? (money?.get(e.id)?.total ?? null) : effectiveSort === "crewMember" ? memberById.get(e.crewMemberId)?.lastName : sortBy === "startTime" ? e.startTime : sortBy === "totalHours" ? (e.totalHours ?? null) : sortBy === "status" ? (e.status ?? "DRAFT") : e.date;
-    const sorted = [...filtered].sort((x, y) => { const p = cmp(valueOf(x), valueOf(y)); if (p !== 0) return p; if (effectiveSort === "date") return descNF(x.startTime, y.startTime); return 0; });
+    const sortCtx: SortCtx = { jobName: (e) => projectOf(e)?.name ?? null, total: (e) => money?.get(e.id)?.total ?? null, lastName: (e) => memberById.get(e.crewMemberId)?.lastName };
+    const valueOf = (e: TE) => (SORT_VALUES[effectiveSort] ?? SORT_VALUES.date)(e, sortCtx);
+    const sorted = [...filtered].sort((x, y) => cmp(valueOf(x), valueOf(y)) || (effectiveSort === "date" ? descNF(x.startTime, y.startTime) : 0));
     const total = filtered.length;
     const pageE = sorted.slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize);
     const approvers = await approverNames(ctx, a.orgId, pageE);

@@ -180,6 +180,20 @@ function testerMenuFor(tt: Model["tt"], roster: ReturnType<typeof useMemberRoste
   };
 }
 
+/** The page head: the title, a phone-only subtitle, the desktop primary and the page ⋯. */
+function ScanHeader({ isMobile, subtitle, primary, pageMenu }: { isMobile: boolean; subtitle: string; primary: React.ReactNode; pageMenu: Parameters<typeof ActionMenu>[0]["spec"] }) {
+  return (
+    <header className="flex items-start gap-3">
+      <div className="min-w-0 flex-1">
+        <h1 className="font-display text-page-title font-extrabold leading-tight tracking-tight text-ink">Scan</h1>
+        {isMobile ? <p className="text-caption text-muted">{subtitle}</p> : null}
+      </div>
+      {isMobile ? null : primary}
+      <ActionMenu spec={pageMenu} label="Scan page actions" />
+    </header>
+  );
+}
+
 function ScanPageBody({ session, held, mode }: { session: Session; held: ScanMode[]; mode: ScanMode }) {
   const router = useRouter();
   const isMobile = useIsMobile();
@@ -213,14 +227,12 @@ function ScanPageBody({ session, held, mode }: { session: Session; held: ScanMod
   return (
     <div className={cn("mx-auto flex w-full max-w-[640px] flex-col gap-4", isMobile && "pb-28")}>
       <PageMeta title="Scan" />
-      <header className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-page-title font-extrabold leading-tight tracking-tight text-ink">Scan</h1>
-          {isMobile ? <p className="text-caption text-muted">{phoneSubtitle(mode, model.tt.tester?.name, (mode === "check" ? model.checkCard : model.testCard)?.location?.name)}</p> : null}
-        </div>
-        {isMobile ? null : primary}
-        <ActionMenu spec={pageMenu} label="Scan page actions" />
-      </header>
+      <ScanHeader
+        isMobile={isMobile}
+        subtitle={phoneSubtitle(mode, model.tt.tester?.name, (mode === "check" ? model.checkCard : model.testCard)?.location?.name)}
+        primary={primary}
+        pageMenu={pageMenu}
+      />
 
       <ModeWords held={held} mode={mode} entries={lastScans.entries} onMode={session.setMode} />
 

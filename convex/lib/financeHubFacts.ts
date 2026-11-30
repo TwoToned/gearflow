@@ -276,15 +276,22 @@ export interface InvoiceFilters {
 
 const inClients = (ids: string[] | undefined, row: { project: HubProjectRef | null }) => !ids?.length || (row.project?.clientId != null && ids.includes(row.project.clientId));
 
+/** The Sent word: `never`, `older` (over 30 days ago), or the last N days; absent passes every row. */
+function sentPasses(row: Pick<QuoteHubRow, "sentAt">, sent: string | undefined, now: number): boolean {
+  if (sent === "never") return row.sentAt == null;
+  if (sent === "older") return row.sentAt != null && row.sentAt < now - 30 * DAY_MS;
+  const days = rangeDays(sent);
+  return days == null || (row.sentAt != null && row.sentAt >= now - days * DAY_MS);
+}
+
+/** The Validity word: a live SENT quote whose valid-until falls within N days. */
+function validityPasses(row: Pick<QuoteHubRow, "status" | "validUntil">, validity: string | undefined, now: number): boolean {
+  const days = rangeDays(validity);
+  return days == null || (row.status === "SENT" && row.validUntil != null && row.validUntil <= now + days * DAY_MS);
+}
+
 export function quotePassesFilters(row: QuoteHubRow, f: QuoteFilters, now: number): boolean {
-  if (!inClients(f.clientIn, row)) return false;
-  if (f.sent === "never") return row.sentAt == null;
-  if (f.sent === "older") return row.sentAt != null && row.sentAt < now - 30 * DAY_MS;
-  const sentDays = rangeDays(f.sent);
-  if (sentDays != null && (row.sentAt == null || row.sentAt < now - sentDays * DAY_MS)) return false;
-  const validDays = rangeDays(f.validity);
-  if (validDays != null && !(row.status === "SENT" && row.validUntil != null && row.validUntil <= now + validDays * DAY_MS)) return false;
-  return true;
+  return inClients(f.clientIn, row) && sentPasses(row, f.sent, now) && validityPasses(row, f.validity, now);
 }
 
 function issuedInRange(issuedAt: number | null, range: string | undefined, now: number, monthStart: number): boolean {

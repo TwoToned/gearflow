@@ -303,6 +303,11 @@ export function jobCellLines(p: HubProjectSource | null, withNumber: boolean): [
   return [p.name, withNumber ? `${p.projectNumber} · ${p.clientName ?? "No client"}` : (p.clientName ?? undefined)];
 }
 
+/** The three facts a row takes from its job: the Job cell and the opt-in Contact and PM columns (one place, both lists). */
+function projectFacts(p: HubProjectSource | null) {
+  return { job: jobFact(p), contact: text(p?.clientContact ?? undefined), pm: text(p?.projectManager ?? undefined) };
+}
+
 export function quoteRow(q: QuoteSource, menu?: ActionMenuSpec, timeZone?: string | null): LineRowData {
   const num = q.project?.projectNumber ?? "—";
   return {
@@ -311,9 +316,7 @@ export function quoteRow(q: QuoteSource, menu?: ActionMenuSpec, timeZone?: strin
     title: `${num} v${q.version}`,
     subtitle: q.project?.name,
     facts: defined({
-      job: jobFact(q.project),
-      contact: text(q.project?.clientContact ?? undefined),
-      pm: text(q.project?.projectManager ?? undefined),
+      ...projectFacts(q.project),
       status: text(quoteStatusLine(q)),
       sent: text(q.sentAt == null ? undefined : dateLabel(q.sentAt, timeZone)),
       // Absent when the server did not send it; a sent quote's frozen total prints, a draft has none.
@@ -348,9 +351,7 @@ export function invoiceRow(i: InvoiceSource, menu?: ActionMenuSpec, timeZone?: s
     title: i.invoiceNumber ?? "Draft invoice",
     subtitle: invoiceKindLine(i),
     facts: defined({
-      job: jobFact(i.project),
-      contact: text(i.project?.clientContact ?? undefined),
-      pm: text(i.project?.projectManager ?? undefined),
+      ...projectFacts(i.project),
       status: text(invoiceStatusLine(i)),
       issued: text(i.issuedAt == null ? undefined : dateLabel(i.issuedAt, timeZone)),
       xero: i.xero ? text(XERO_WORDS[i.xero.status] ?? i.xero.status) : undefined,

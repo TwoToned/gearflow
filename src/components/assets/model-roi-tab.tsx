@@ -2,187 +2,94 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Info } from "lucide-react";
 
-import { Stat } from "@/components/ui/stat";
-import { Panel } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState } from "@/components/ui/empty-state";
-import { MobileCardList, type ColumnDef } from "@/components/ui/data-table";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { useModelRoi, type ModelRoiData } from "@/hooks/use-roi";
-import { formatCurrency, formatDate } from "@/lib/formatters";
-import {
-  formatPayback,
-  defaultRoiWindow,
-  ROI_SCOPE_LABELS,
-  type RoiScope,
-} from "@/lib/roi";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PaybackBar } from "@/components/roi/payback-bar";
+import { useFormatters } from "@/components/providers/format-provider";
+import { useModelRoi } from "@/hooks/use-roi";
+import { formatPayback, defaultRoiWindow, type RoiScope } from "@/lib/roi";
+import { cn } from "@/lib/utils";
 
 /**
- * What this model has earned, against what it cost to own.
+ * What this model has earned, against what it cost to own (§9e). Words, not dropdowns:
+ * `Completed & invoiced · Including booked work`, `Last 12 months · All time`, `Show cost & payback`.
  *
- * Revenue comes from the allocation snapshot — every line item's share of the kit
- * or bundle price it was part of — so gear that only ever ships inside a kit still
- * reports earnings. See docs/revenue-allocation-design.md.
+ * Revenue comes from the allocation snapshot (every line item's share of the kit or bundle price it
+ * was part of), so gear that only ever ships inside a kit still reports earnings. See
+ * docs/revenue-allocation-design.md. Cost and payback are hidden until asked for and ABSENT for a
+ * `noFinancials` key (`costRedacted`): no toggle, no figure, not even a dash.
  */
+const PAGE = 25;
 
-type ModelRoi = ModelRoiData;
+function Word({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn("min-h-11 text-table-cell underline-offset-4 hover:underline md:min-h-8", on ? "font-semibold text-ink underline" : "text-muted hover:text-ink")}
+    >
+      {children}
+    </button>
+  );
+}
 
 export function ModelRoiTab({ modelId }: { modelId: string }) {
+  const { formatCurrency, formatDate } = useFormatters();
   const [scope, setScope] = useState<RoiScope>("earned");
   const [allTime, setAllTime] = useState(false);
-  // Cost and payback are what the model OWNS the capital for: hidden until asked for, like
-  // Show margin on a job. A `noFinancials` key never gets `fleetCost` at all (absent, not
-  // null), so the toggle and everything behind it are absent for that caller.
   const [showCost, setShowCost] = useState(false);
-
+  const [shown, setShown] = useState(PAGE);
   const window = useMemo(() => (allTime ? undefined : defaultRoiWindow(scope)), [allTime, scope]);
-
   const { data, isLoading } = useModelRoi(modelId, { scope, from: window?.from, to: window?.to });
 
   if (isLoading || !data) return <Skeleton className="h-72 w-full" />;
   const costAvailable = !data.costRedacted;
   const costShown = costAvailable && showCost;
-
-  // Mobile card layout for the "where it earned" projects table (rendered below `md`).
-  const projectColumns: ColumnDef<ModelRoi["projects"][number]>[] = [
-    {
-      id: "project",
-      header: "Job",
-      mobile: "title",
-      cell: (p) => (
-        <Link href={`/projects/${p.projectId}`} className="text-link hover:underline">
-          {p.projectNumber} — {p.name}
-        </Link>
-      ),
-    },
-    {
-      id: "status",
-      header: "Status",
-      mobile: "badge",
-      cell: (p) => <span className="text-muted">{p.status}</span>,
-    },
-    {
-      id: "date",
-      header: "Rental start",
-      mobile: "meta",
-      cell: (p) => (
-        <span className="text-muted">{p.date ? formatDate(new Date(p.date)) : "—"}</span>
-      ),
-    },
-    {
-      id: "revenue",
-      header: "Attributed",
-      mobile: "meta",
-      cell: (p) => (
-        <span className="tabular-nums text-ink">{formatCurrency(p.revenue)}</span>
-      ),
-    },
-  ];
+  const rows = data.projects.slice(0, shown);
+  const money = (n: number | null | undefined) => formatCurrency(n, { cents: false });
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <Select value={scope} onValueChange={(v) => setScope(v as RoiScope)}>
-          <SelectTrigger className="h-8 w-56">
-            <SelectValue>{ROI_SCOPE_LABELS[scope]}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {(Object.keys(ROI_SCOPE_LABELS) as RoiScope[]).map((s) => (
-              <SelectItem key={s} value={s}>
-                {ROI_SCOPE_LABELS[s]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select value={allTime ? "all" : "12m"} onValueChange={(v) => setAllTime(v === "all")}>
-          <SelectTrigger className="h-8 w-44">
-            <SelectValue>{allTime ? "All time" : "Last 12 months"}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="12m">Last 12 months</SelectItem>
-            <SelectItem value="all">All time</SelectItem>
-          </SelectContent>
-        </Select>
-
-        {/* Tooltip throws without a Provider ancestor, and there is no global one.
-            The Trigger renders its own <button>, so props go directly on it. */}
+      <div className="flex flex-wrap items-center gap-x-3">
+        <Word on={scope === "earned"} onClick={() => setScope("earned")}>Completed &amp; invoiced</Word>
+        <Word on={scope === "booked"} onClick={() => setScope("booked")}>Including booked work</Word>
+        <span aria-hidden="true" className="text-faint">·</span>
+        <Word on={!allTime} onClick={() => setAllTime(false)}>Last 12 months</Word>
+        <Word on={allTime} onClick={() => setAllTime(true)}>All time</Word>
+        <span className="flex-1" />
+        {costAvailable ? <Word on={showCost} onClick={() => setShowCost((s) => !s)}>{showCost ? "Hide cost & payback" : "Show cost & payback"}</Word> : null}
+        {/* Tooltip throws without a Provider ancestor and there is no global one. The Trigger is itself a <button>. */}
         <TooltipProvider>
           <Tooltip>
-            <TooltipTrigger
-              aria-label="How revenue is attributed"
-              className="text-muted hover:text-muted"
-            >
-              <Info className="h-4 w-4" />
-            </TooltipTrigger>
+            <TooltipTrigger className="min-h-11 text-table-cell text-link underline-offset-4 hover:underline md:min-h-8">How is revenue counted?</TooltipTrigger>
             <TooltipContent className="max-w-xs">
-              Revenue is this model&rsquo;s share of every job it went out on — including
-              its slice of any kit or bundle price. Sub-hired units are excluded: that
-              wasn&rsquo;t your capital.
+              Revenue is this model&rsquo;s share of every job it went out on, including its slice of any kit or bundle price. Sub-hired units are excluded: that wasn&rsquo;t your capital.
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
-
-        {costAvailable ? (
-          <button
-            type="button"
-            aria-pressed={showCost}
-            onClick={() => setShowCost((s) => !s)}
-            className="ml-auto min-h-11 text-table-cell text-ink-2 underline-offset-4 hover:underline md:min-h-8"
-          >
-            {showCost ? "Hide cost & payback" : "Show cost & payback"}
-          </button>
-        ) : null}
       </div>
 
-      {data.truncated && (
-        <div className="flex gap-3 rounded-md border border-warn/40 bg-warn-soft p-3">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
-          <p className="text-caption text-ink-2">
-            Showing a partial picture — this model hit a scan limit. Revenue may be
-            understated and payback overstated. Narrow the date range for exact figures.
-          </p>
-        </div>
-      )}
+      {data.truncated ? (
+        <p className="border-l-2 border-warn pl-3 text-caption text-ink-2">
+          Partial picture: this model hit a scan limit. Revenue may be understated{costShown ? " and payback overstated" : ""}. Narrow the date range for exact figures.
+        </p>
+      ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Panel>
-          <Stat bright figure={formatCurrency(data.revenue)} label="Revenue attributed" />
-        </Panel>
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div><div className="mb-1 text-badge font-semibold uppercase tracking-wide text-muted">Revenue attributed</div><div className="font-display text-page-title font-extrabold tabular-nums text-ink">{money(data.revenue)}</div></div>
+        <div>
+          <div className="mb-1 text-badge font-semibold uppercase tracking-wide text-muted">Revenue per unit</div>
+          <div className="font-display text-page-title font-extrabold tabular-nums text-ink">{data.revenuePerUnit != null ? money(data.revenuePerUnit) : "—"}</div>
+          <div className="text-caption text-muted">{data.unitsOwned} {data.unitsOwned === 1 ? "unit" : "units"} owned</div>
+        </div>
         {costShown ? (
-          <Panel>
-            <Stat
-              figure={data.fleetCost != null ? formatCurrency(data.fleetCost) : "—"}
-              label={`Fleet cost (${data.unitsOwned} unit${data.unitsOwned === 1 ? "" : "s"})`}
-            />
-          </Panel>
+          <>
+            <div><div className="mb-1 text-badge font-semibold uppercase tracking-wide text-muted">Fleet cost</div><div className="font-display text-page-title font-extrabold tabular-nums text-ink">{data.fleetCost != null ? money(data.fleetCost) : "—"}</div></div>
+            <div><div className="mb-1 text-badge font-semibold uppercase tracking-wide text-muted">Paid for itself</div><div className="font-display text-page-title font-extrabold tabular-nums text-ink">{formatPayback(data.payback)}</div></div>
+          </>
         ) : null}
-        {costShown ? (
-          <Panel>
-            <Stat figure={formatPayback(data.payback)} label="Paid for itself" />
-          </Panel>
-        ) : null}
-        <Panel>
-          <Stat
-            figure={data.revenuePerUnit != null ? formatCurrency(data.revenuePerUnit) : "—"}
-            label="Revenue per unit"
-          />
-        </Panel>
       </div>
 
       {!costShown ? null : data.fleetCost == null ? (
@@ -192,71 +99,48 @@ export function ModelRoiTab({ modelId }: { modelId: string }) {
             : "Set a purchase price on this model's assets, or a default purchase price / replacement cost on the model, to see how far it is from paying for itself."}
         </p>
       ) : (
-        <Panel>
-          <div className="mb-3 flex items-baseline justify-between">
-            <p className="text-card-title text-ink">Cost recovered</p>
-            <p className="text-caption tabular-nums text-muted">
-              {data.stillToRecover! > 0
-                ? `${formatCurrency(data.stillToRecover!)} to break even`
-                : "Fully recovered"}
-            </p>
+        <div className="max-w-xl">
+          <div className="mb-1 flex items-baseline justify-between text-table-cell">
+            <span>Cost recovered</span>
+            <span className="t-mono text-caption text-muted">{data.stillToRecover! > 0 ? `${money(data.stillToRecover!)} to break even` : "Fully recovered"}</span>
           </div>
           <PaybackBar payback={data.payback} />
-        </Panel>
+        </div>
       )}
 
-      <div>
-        <h4 className="text-card-title text-ink mb-3">
-          Where it earned ({data.projects.length} project
-          {data.projects.length === 1 ? "" : "s"})
-        </h4>
+      <section aria-label="Where it earned">
+        <div className="mb-1 flex items-baseline gap-2 border-b border-line pb-1">
+          <h3 className="text-card-title font-bold text-ink">Where it earned</h3>
+          <span className="text-muted tabular-nums">{data.projects.length}</span>
+        </div>
         {data.projects.length === 0 ? (
-          <EmptyState
-            title="No revenue in this window"
-            description="Widen the date range, or include booked work that hasn't been invoiced yet."
-          />
+          <p className="py-6 text-table-cell text-muted">No revenue in this window. Widen the date range, or include booked work that hasn&rsquo;t been invoiced yet.</p>
         ) : (
-          /* overflow-x-auto, not overflow-hidden: five columns clip rather than scroll on a phone. */
-          <div className="hidden overflow-x-auto rounded-md border border-line md:block">
-            <table className="w-full min-w-[560px]">
-              <thead>
-                <tr className="border-b border-line bg-paper-2">
-                  <th className="px-3 py-2 text-left text-caption text-muted">Job</th>
-                  <th className="px-3 py-2 text-left text-caption text-muted">Status</th>
-                  <th className="px-3 py-2 text-left text-caption text-muted">Rental start</th>
-                  <th className="px-3 py-2 text-right text-caption text-muted">Attributed</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.projects.map((p) => (
-                  <tr key={p.projectId} className="border-b border-line last:border-0">
-                    <td className="px-3 py-2 text-table-cell">
-                      <Link href={`/projects/${p.projectId}`} className="text-link hover:underline">
-                        {p.projectNumber} — {p.name}
-                      </Link>
-                    </td>
-                    <td className="px-3 py-2 text-table-cell text-muted">{p.status}</td>
-                    <td className="px-3 py-2 text-table-cell text-muted">
-                      {p.date ? formatDate(new Date(p.date)) : "—"}
-                    </td>
-                    <td className="px-3 py-2 text-right text-table-cell tabular-nums text-ink">
-                      {formatCurrency(p.revenue)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="divide-y divide-line">
+            {rows.map((p) => (
+              <li key={p.projectId}>
+                <Link href={`/projects/${p.projectId}`} className="flex min-h-12 items-center gap-3 py-1.5 hover:bg-elev">
+                  <span className="t-mono w-14 shrink-0 text-muted">{p.projectNumber}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-ink">{p.name}</span>
+                    <span className="block truncate text-caption text-muted">{p.date ? formatDate(new Date(p.date)) : "—"}</span>
+                  </span>
+                  <span className="text-caption text-muted">{p.status}</span>
+                  <span className="t-mono tabular-nums text-ink">{money(p.revenue)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
-        {data.projects.length > 0 && (
-          <MobileCardList
-            className="md:hidden"
-            data={data.projects}
-            columns={projectColumns}
-            getRowId={(p) => p.projectId}
-          />
-        )}
-      </div>
+        <div className="flex items-center gap-3 border-t border-line pt-2 text-caption text-muted">
+          <span>Totals · <span className="t-mono text-ink">{money(data.revenue)}</span> · {data.projects.length} {data.projects.length === 1 ? "job" : "jobs"}</span>
+          {data.projects.length > rows.length ? (
+            <button type="button" className="ml-auto min-h-11 text-link hover:underline md:min-h-0" onClick={() => setShown((n) => n + PAGE)}>
+              Show {Math.min(PAGE, data.projects.length - rows.length)} more · {data.projects.length - rows.length} left
+            </button>
+          ) : null}
+        </div>
+      </section>
     </div>
   );
 }

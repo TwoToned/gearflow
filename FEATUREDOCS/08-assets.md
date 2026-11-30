@@ -359,9 +359,54 @@ dialogs and the onboarding tour anchor are kept.
   ONE mapping from a stored model to form values, with every field the write sets (rates, sale price,
   sale stock, the deprecated `maintenanceIntervalDays`), because the write treats an absent value as
   "clear it". `isActive` is not in the sheet: Archive and Restore are the only paths.
-- **The page's ⋯** (`buildModelPageActions`, `src/lib/row-actions/model.ts`): New asset · Edit ·
-  `Duplicate…` · `Print labels for all (n)` · `Archive…` (last, red, `model:delete`) or `Restore`
-  (`model:update`). Absent, never disabled. Archive, Restore and Duplicate each toast with an exact Undo.
+- **The page's ⋯** (`buildModelPageActions`, `src/lib/row-actions/model.ts`): `Edit model…` ·
+  `Duplicate model…` · `Print labels for all (n)` · `Archive model…` (last, red, `model:delete`) or `Restore model`
+  (`model:update`). `+ New asset` is the header's one primary (the sticky phone primary, hidden while a bulk
+  bar is up), `Restore model` for an archived model. Absent, never disabled. Archive, Restore and Duplicate
+  each toast with an exact Undo.
+
+### The model record page (UX fidelity, §9e)
+`/assets/models/[id]` is a §4.2 record page like the asset page: `src/components/assets/model-record/*`
+(`ModelDetailPage` → `DetailHeader` · controlled `TabStrip` · rail), `src/app/.../models/[id]/page.tsx` only
+mounts it. The model read stays the one-shot `models.detail`; every write refetches it (and so does each Undo).
+- **Header:** name · `Active` / `Archived` dot-word · `Category · $85/day · $340/wk` (sell rates, never cost) ·
+  `+ New asset` · ⋯. Archived adds a quiet strip with `Restore model`.
+- **Tabs** (`src/lib/model-record.ts`, `?tab=`, counts in the count slot): `Overview · Assets n · Checks n ·
+  Documents n · Photos n · ROI`. An unknown key (the old `details`) lands on Overview; `?tab=roi` still deep-links
+  from the Fleet ROI table; `?tab=assets&edit-asset=` still opens the bulk-stock sheet.
+- **Overview** has no rail: stock line (`12 owned · 3 out · 1 in service`, `modelStock`, derived on read), up to
+  three health rows (`modelHealth`: units in service, units overdue for test & tag, checks failing >= 25%), Earning
+  (the ROI read, last 12 months) · Value · Reliability, Booked (next 30 days, `availability.modelBookings`),
+  Accessories, Model · Technical · Compliance, description, Recent. **Every other tab** has the rail (Stock, omitted
+  on Assets · Value · Model · Technical · Accessories · Recent) built from the SAME `model-facts.tsx` blocks.
+  `replacementCost` is absent for a `noFinancials` key and the blocks print nothing for it.
+- **Assets** is a list, not two hand-built tables: segments (`All · Available · On jobs · In maintenance · Due for
+  T&T · Needs attention`, Retired only when there is one), search, `Location` / `Condition` words, `LineRowList`
+  (checkbox · Tag · Serial · Status · Condition · Location · Next due · On job · ⋯), sort through the ALLOW-LIST
+  `ASSET_SORT_KEYS` (never `row[sortBy]`; cost is not a column), `Show n more`, `BulkBar` (`Edit n… · Move n… ·
+  Schedule service n · Print labels n · Force return n · Retire n`). Next due and On job come from the existing
+  `assets.rowExtras` (first 100 units). Verbs are `src/lib/row-actions/model-tabs.ts`; the hook
+  `use-model-asset-verbs.tsx` wires them to EXISTING writes only: Retire / Reinstate through the shared
+  `useRetireAssets` (one exact Undo), Move (each unit's audited write, one Undo over the batch), Schedule service
+  (one maintenance record for the selection, its own Undo), Force return, `BulkEditDialog`, labels. **There is no
+  per-row icon button and no Delete here**: Delete exists only inside the asset page's Retire dialog, for a bare
+  unit (CLAUDE.md "Retire has an exact Undo, Delete is for a bare row"). Bulk stock rows offer Open · Edit (the
+  `?edit-asset=` sheet) · Print label · Retire.
+- **Checks** (`model-checks-tab.tsx`): rows with number, label, description, type word, ⋯ (Move up / Move down /
+  Remove…), select-all, bulk `Remove n`; `+ Add check` opens a picker that stays open; `Failure rates` as thin bars
+  with a `high` flag from 25%. Remove only unassigns (past responses stay) and has no Undo.
+- **Documents / Photos** (`model-files-tabs.tsx`): rows / a tile grid with checkboxes, ⋯ (Open, Download, Set as
+  primary, Move earlier / later, Remove…), bulk `Remove n`, `Upload` (+ drop), through `/api/uploads` and
+  `mediaWrites`. Remove deletes the stored file: confirmed, no Undo.
+- **ROI** (`model-roi-tab.tsx`): words `Completed & invoiced · Including booked work`, `Last 12 months · All time`,
+  `Show cost & payback` (absent for `noFinancials`), a `How is revenue counted?` tooltip link (its own
+  `TooltipProvider`), figures not panels, `Where it earned` rows with a totals footer and `Show 25 more`.
+- **Not built (needs backend or a later slice):** the 14-day free-units strip on Overview (it would be a second
+  availability formula; it needs a model-scoped read from `availabilityCore`), `held for #job` in the stock lead
+  (`rowExtras` only knows the job a unit is OUT on), Duplicate opening the edit sheet in create mode with
+  accessories and checks copied (`duplicateNative` copies model fields only), retired units on this page
+  (`models.detail` filters `isActive: false`, which Retire sets), a short `New asset` sheet with the model fixed
+  (`New asset` opens the full asset sheet with the model preselected).
 - **Duplicate** (`modelWrites.duplicateNative`, `model:create`) copies the model's own fields only: no
   assets, bulk stock, accessories, check items or media rows (the toast says so), the name gets ` (copy)`,
   the SKU is cleared, and the new-stock sale pool (`saleStockQuantity`, `reorderLevel`) is NOT copied, so a

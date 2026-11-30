@@ -1935,6 +1935,8 @@ export const setAccessoryExcludedNative = mutation({
       orgId: organizationId, entityType: "lineItem", entityId: line.id, entityName: line.description || "Line item",
       auditId, actor, now, diff, links: { projectId: line.projectId },
       summary: exclude ? `Left an accessory behind for this job: ${trimmed}` : "Packed a skipped accessory after all",
+      // The marker `undoSetAccessoryExcludedNative` requires: an Undo can only be pointed at THIS write's audit row.
+      extraDetails: { accessorySkip: true },
     });
     const orgDefaultTaxRate = await resolveOrgDefaultTaxRate(ctx, organizationId);
     await recalcProjectTotals(ctx, line.projectId, organizationId, orgDefaultTaxRate, now);
@@ -1974,12 +1976,23 @@ export const undoSetAccessoryExcludedNative = mutation({
     await requireOrgPermission(ctx, organizationId, "project", "manage_line_items");
     const actor = await resolveActor(ctx, suppliedActor);
     const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", id)).unique();
+    // Only the audit row of a `setAccessoryExcludedNative` write is undoable here (by_cuid is global: org + entity too).
+    const row = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", auditId)).first();
+    const own = row && row.organizationId === organizationId && row.entityType === "lineItem" && row.entityId === id
+      && (row.details as { accessorySkip?: unknown } | undefined)?.accessorySkip === true;
+    if (!own) throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone here." });
     return undoFieldEdit(ctx, {
       orgId: organizationId, entityType: "lineItem", entityId: id, entityName: line?.description || "Line item", auditId, actor, now,
       load: async () => (line && line.organizationId === organizationId ? line : null),
       apply: async (doc, plan) => {
+        // The snapshot must hold the accessory plan and NOTHING else.
+        const keys = [...Object.keys(plan.set), ...plan.clear];
+        if (keys.length !== 1 || keys[0] !== "accessoryPlan") throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone here." });
         assertLineOwnsAccessoryPlan(doc, organizationId);
         const prior = (plan.set.accessoryPlan as AccessoryPlan | undefined) ?? null;
+        // Restoring a plan that newly leaves an accessory behind would delete its child: the forward gate applies here too.
+        const nowExcluded = new Set(((doc.accessoryPlan as AccessoryPlan | undefined)?.excluded) ?? []);
+        for (const key of prior?.excluded ?? []) if (!nowExcluded.has(key)) await assertAccessoryNotPacked(ctx, doc, key);
         await patchAndReconcileAccessoryPlan(ctx, doc, prior, now);
         const orgDefaultTaxRate = await resolveOrgDefaultTaxRate(ctx, organizationId);
         await recalcProjectTotals(ctx, doc.projectId, organizationId, orgDefaultTaxRate, now);
@@ -3069,4 +3082,6 @@ export const agentOps: AgentOpsAnnotations = {
   resyncProjectKitsNative: { danger: "medium" },
   unsellLineItemNative: { danger: "medium" },
   updateAccessoryPlanNative: { danger: "medium" },
+  setAccessoryExcludedNative: { danger: "medium" },
+  undoSetAccessoryExcludedNative: { danger: "medium" },
 };

@@ -68,7 +68,8 @@ describe("CrewRolesSheet (smoke)", () => {
     render(<CrewRolesSheet open onOpenChange={vi.fn()} />);
     const s = sheet();
     expect(within(s).getByText("Crew roles & rates")).toBeTruthy();
-    expect(within(s).getByText("Audio")).toBeTruthy();
+    expect(within(s).getAllByText("Audio").length).toBeGreaterThan(0);
+    for (const h of ["Role", "Rate type", "Cost", "Charge"]) expect(within(s).getByText(h)).toBeTruthy();
     expect(within(s).getByText("Archived")).toBeTruthy();
     expect(within(s).getByText("$600")).toBeTruthy();
     expect(within(s).getByText("$900")).toBeTruthy();
@@ -77,7 +78,7 @@ describe("CrewRolesSheet (smoke)", () => {
   it("below manager: no cost or charge (the server strips them too)", () => {
     perms.manager = false;
     render(<CrewRolesSheet open onOpenChange={vi.fn()} />);
-    expect(within(sheet()).queryByText("Cost / charge")).toBeNull();
+    expect(within(sheet()).queryByText("Charge")).toBeNull();
     expect(within(sheet()).getByText(/managers only/)).toBeTruthy();
   });
 

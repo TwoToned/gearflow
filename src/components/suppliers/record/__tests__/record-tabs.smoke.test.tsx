@@ -8,7 +8,8 @@ import { ContactsTab, DocumentsTab, documentHealthItems, type ContactRow, type D
 import { OrderFilesPanel, type OrderFileRow } from "../order-files-panel";
 
 /** UX Phase 13 B3: the supplier Contacts / Documents tabs and the order Files panel, with their sheets OPENED and driven. */
-vi.mock("next/link", () => ({ default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => <a href={href} {...p}>{children}</a> }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("") }));
+vi.mock("next/link",() => ({ default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => <a href={href} {...p}>{children}</a> }));
 
 beforeAll(() => {
   Element.prototype.hasPointerCapture ??= () => false;
@@ -29,7 +30,7 @@ describe("ContactsTab", () => {
     const onAdd = vi.fn().mockResolvedValue(true);
     render(<ContactsTab contacts={[]} canUpdate onAdd={onAdd} onEdit={vi.fn()} onRemove={vi.fn()} />);
     expect(screen.getByText(/No other contacts yet/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Add contact" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ Add contact" }));
     expect(screen.getByRole("dialog", { name: "Add contact" })).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Add contact" }).at(-1)!);
     expect(await screen.findByText("Provide at least a name, email, or phone number.")).toBeTruthy();
@@ -63,7 +64,11 @@ describe("ContactsTab", () => {
     cleanup();
     render(<ContactsTab contacts={[contact]} canUpdate={false} onAdd={vi.fn()} onEdit={vi.fn()} onRemove={vi.fn()} />);
     expect(screen.queryByRole("button", { name: "Add contact" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Priya Shah actions" })).toBeNull();
+    // A viewer keeps the one read verb (Email); every write verb is absent, not disabled.
+    await user.click(screen.getByRole("button", { name: "Priya Shah actions" }));
+    expect(await screen.findByRole("menuitem", { name: /Email/ })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /Edit/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Remove/ })).toBeNull();
   });
 });
 
@@ -81,7 +86,7 @@ describe("DocumentsTab", () => {
   it("Add document needs a file and a name, then calls onAdd with the epoch-ms expiry and the file", async () => {
     const onAdd = vi.fn().mockResolvedValue(true);
     render(<DocumentsTab documents={[]} now={NOW} canUpdate onAdd={onAdd} onEdit={vi.fn()} onRemove={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Add document" }));
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
     expect(screen.getByRole("dialog", { name: "Add document" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Public liability" } });
     fireEvent.click(screen.getAllByRole("button", { name: "Add document" }).at(-1)!);
@@ -101,7 +106,7 @@ describe("DocumentsTab", () => {
     const onRemove = vi.fn().mockResolvedValue(true);
     render(<DocumentsTab documents={[doc()]} now={NOW} canUpdate onAdd={vi.fn()} onEdit={onEdit} onRemove={onRemove} />);
     await user.click(screen.getByRole("button", { name: "Public liability actions" }));
-    await user.click(await screen.findByRole("menuitem", { name: /Edit/ }));
+    await user.click(await screen.findByRole("menuitem", { name: /Change expiry/ }));
     expect(screen.queryByLabelText("File")).toBeNull();
     expect((screen.getByLabelText("Expires") as HTMLInputElement).value).toBe("2027-02-23");
     fireEvent.change(screen.getByLabelText("Expires"), { target: { value: "2028-02-23" } });

@@ -59,7 +59,46 @@ describe("buildGearLineActions", () => {
     expect(del).toMatchObject({ key: "delete", danger: true, kbd: "D", group: "danger" });
     expect(del.confirm?.confirmLabel).toBeTruthy();
     expect(items.find((i) => i.key === "edit")?.kbd).toBe("E");
-    expect(items.find((i) => i.key === "move-category")?.kbd).toBe("M");
+    expect(items.find((i) => i.key === "move")?.kbd).toBe("M");
+  });
+
+  it("Move to… is ONE item: a parent for two targets, the single target otherwise", () => {
+    const both = buildGearLineActions(row, all).items.filter((i) => i.key.startsWith("move"));
+    expect(both).toHaveLength(1);
+    expect(both[0].children?.map((c) => c.label)).toEqual(["Category…", "Group…"]);
+    expect(keys(row, { onMoveToCategory: vi.fn() })).toEqual(["move-category"]);
+    expect(keys(row, { onMoveToGroup: vi.fn() })).toEqual(["move-group"]);
+  });
+
+  it("orders the menu per §7.1: edit, kind-specific, shortfall · n, move, documents, reporting, delete", () => {
+    const ctx: GearLineActionCtx = {
+      ...all,
+      onSubHireShortfall: vi.fn(), shortBy: 3, onToggleOptional: vi.fn(), onUnsell: vi.fn(),
+      onToggleRoiExclusion: vi.fn(), extraItems: [{ key: "x", label: "X", group: "edit", onSelect: vi.fn() }],
+    };
+    const sale = { ...row, type: "SALE", saleMode: "FROM_RENTAL_STOCK" };
+    const order = keys(sale, ctx);
+    expect(order).toEqual([
+      "edit", "edit-accessories", "x", "unsell", "sub-hire-shortfall", "move", "optional",
+      "needs-review", "follow-up", "delete",
+    ]);
+    expect(buildGearLineActions(sale, ctx).items.find((i) => i.key === "sub-hire-shortfall")?.label).toBe("Sub-hire the shortfall · 3");
+  });
+
+  it("Mark optional flips to Make it count, and is absent on a kit child or container", () => {
+    const ctx = { ...all, onToggleOptional: vi.fn() };
+    const label = (r: GearLineActionRow) => buildGearLineActions(r, ctx).items.find((i) => i.key === "optional")?.label;
+    expect(label(row)).toBe("Mark optional");
+    expect(label({ ...row, isOptional: true })).toBe("Make it count");
+    expect(label({ ...row, isKitChild: true })).toBeUndefined();
+    expect(label({ ...row, isContainerLineItem: true })).toBeUndefined();
+  });
+
+  it("Un-sell only on a from-fleet sale", () => {
+    const ctx = { ...all, onUnsell: vi.fn() };
+    expect(keys({ ...row, type: "SALE", saleMode: "NEW_STOCK" }, ctx)).not.toContain("unsell");
+    expect(keys({ ...row, type: "SALE", saleMode: "FROM_RENTAL_STOCK" }, ctx)).toContain("unsell");
+    expect(keys(row, ctx)).not.toContain("unsell");
   });
 
   it("emits only known groups and places caller extraItems in order", () => {

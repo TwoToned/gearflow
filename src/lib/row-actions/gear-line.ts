@@ -2,10 +2,13 @@ import {
   ArrowRightLeft,
   AlertTriangle,
   BookmarkPlus,
+  CircleCheck,
+  CircleDashed,
   Eye,
   EyeOff,
   Handshake,
   ListChecks,
+  PackageOpen,
   Pencil,
   Puzzle,
   RefreshCw,
@@ -26,6 +29,8 @@ export interface GearLineActionRow {
   status?: string | null;
   modelId?: string | null;
   type?: string | null;
+  saleMode?: string | null;
+  isOptional?: boolean | null;
   kitId?: string | null;
   isKitChild?: boolean | null;
   isCustomItem?: boolean | null;
@@ -47,6 +52,7 @@ export interface GearLineActionCtx {
   inProjectGroup?: boolean;
   isSubHireGroupChild?: boolean;
   onEdit?: () => void;
+  /** `Move to…` is ONE item: both targets make it a parent with `Category…` / `Group…` under it. */
   onMoveToCategory?: () => void;
   onMoveToGroup?: () => void;
   onEditAccessories?: () => void;
@@ -54,6 +60,12 @@ export interface GearLineActionCtx {
   onAttachToTask?: () => void;
   /** Present only on a line that is short of stock (the `Short n` flag): opens the sub-hire sheet. */
   onSubHireShortfall?: () => void;
+  /** The units short, for the label `Sub-hire the shortfall · n`. */
+  shortBy?: number;
+  /** `Mark optional` / `Make it count`: a plain patch of `isOptional`. Absent when the member cannot edit lines. */
+  onToggleOptional?: () => void;
+  /** A from-fleet sale only: put the stock back (the existing `unsellLineItemNative`). */
+  onUnsell?: () => void;
   onMarker?: (status: "needs_review" | "follow_up" | "resolved") => void;
   onReportIssue?: () => void;
   onTogglePriceReveal?: () => void;
@@ -75,19 +87,50 @@ function editItems(ctx: GearLineActionCtx): Entry[] {
   ];
 }
 
-function organiseItems(ctx: GearLineActionCtx): Entry[] {
+/** `Move to…` is one item, whatever the targets: a parent when there are two, the single target otherwise. */
+function moveItem(ctx: GearLineActionCtx): Entry {
+  const { onMoveToCategory: cat, onMoveToGroup: grp } = ctx;
+  if (cat && grp) {
+    return {
+      key: "move", label: "Move to…", group: "organise", kbd: "M", icon: ArrowRightLeft, onSelect: cat,
+      children: [
+        { key: "move-category", label: "Category…", group: "organise", onSelect: cat },
+        { key: "move-group", label: "Group…", group: "organise", onSelect: grp },
+      ],
+    };
+  }
+  const only = cat ?? grp;
+  return (
+    only && {
+      key: cat ? "move-category" : "move-group", label: cat ? "Move to category…" : "Move to group…", group: "organise", kbd: "M",
+      icon: ArrowRightLeft, onSelect: only,
+    }
+  );
+}
+
+function unsellItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
+  const ok = ctx.onUnsell && row.type === "SALE" && row.saleMode === "FROM_RENTAL_STOCK";
+  return (
+    ok && {
+      key: "unsell", label: "Un-sell (back to the fleet)", group: "edit", icon: PackageOpen, onSelect: ctx.onUnsell!,
+      confirm: {
+        title: `Put ${row.title} back in the fleet?`,
+        body: "The unit(s) return to available stock. The sale line stays on the job, priced; remove it too if the sale is off.",
+        confirmLabel: "Put back",
+      },
+    }
+  );
+}
+
+function organiseItems(row: GearLineActionRow, ctx: GearLineActionCtx): Entry[] {
   return [
-    ctx.onAttachToTask && { key: "attach-task", label: "Attach to a task…", group: "organise", icon: ListChecks, onSelect: ctx.onAttachToTask },
     ctx.onSubHireShortfall && {
-      key: "sub-hire-shortfall", label: "Sub-hire shortfall", group: "organise", icon: Truck, onSelect: ctx.onSubHireShortfall,
+      key: "sub-hire-shortfall",
+      label: ctx.shortBy ? `Sub-hire the shortfall · ${ctx.shortBy}` : "Sub-hire the shortfall",
+      group: "organise", icon: Truck, onSelect: ctx.onSubHireShortfall,
     },
-    ctx.onMoveToCategory && {
-      key: "move-category", label: "Move to category", group: "organise", kbd: "M", icon: ArrowRightLeft,
-      onSelect: ctx.onMoveToCategory,
-    },
-    ctx.onMoveToGroup && {
-      key: "move-group", label: "Move to group", group: "organise", icon: ArrowRightLeft, onSelect: ctx.onMoveToGroup,
-    },
+    moveItem(ctx),
+    ctx.onAttachToTask && { key: "attach-task", label: "Attach to a task…", group: "organise", icon: ListChecks, onSelect: ctx.onAttachToTask },
   ];
 }
 
@@ -118,8 +161,18 @@ function discloseItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
   );
 }
 
+function optionalItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
+  const ok = ctx.onToggleOptional && !row.isKitChild && !row.isContainerLineItem;
+  return (
+    ok && {
+      key: "optional", label: row.isOptional ? "Make it count" : "Mark optional", group: "documents",
+      icon: row.isOptional ? CircleCheck : CircleDashed, onSelect: ctx.onToggleOptional!,
+    }
+  );
+}
+
 function documentItems(row: GearLineActionRow, ctx: GearLineActionCtx): Entry[] {
-  return [revealItem(row, ctx), discloseItem(row, ctx)];
+  return [revealItem(row, ctx), discloseItem(row, ctx), optionalItem(row, ctx)];
 }
 
 function markerItems(row: GearLineActionRow, ctx: GearLineActionCtx): Entry[] {
@@ -168,8 +221,9 @@ function dangerItems(row: GearLineActionRow, ctx: GearLineActionCtx): Entry[] {
 export const buildGearLineActions: RowActionBuilder<GearLineActionRow, GearLineActionCtx> = (row, ctx): ActionMenuSpec => ({
   items: [
     ...editItems(ctx),
-    ...organiseItems(ctx),
     ...(ctx.extraItems ?? []),
+    unsellItem(row, ctx),
+    ...organiseItems(row, ctx),
     ...documentItems(row, ctx),
     ...reportingItems(row, ctx),
     ...dangerItems(row, ctx),

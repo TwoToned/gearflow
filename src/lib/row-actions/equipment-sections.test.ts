@@ -50,10 +50,34 @@ describe("section row builders", () => {
     expect(rolled.items.map((i) => i.label)).toEqual(["Move up", "Show individual prices"]);
   });
 
-  it("sub-hire: edit-in-order, price, move", () => {
+  it("sub-hire: open the order, price, move", () => {
     const keys = buildSubHireActions({ title: "S" }, { onEditInOrder: fn(), onEditPrice: fn(), onMoveToCategory: fn() }).items.map((i) => i.key);
     expect(keys).toEqual(["edit-order", "edit-price", "move-category"]);
     expect(buildSubHireActions({ title: "S" }, {}).items).toEqual([]);
+  });
+
+  it("sub-hire: Confirm the order only on a draft; quote / sub-hired toggles flip; Remove is the red last verb", () => {
+    const ctx = {
+      onEditInOrder: fn(), onConfirmOrder: fn(), onToggleShowOnQuote: fn(), onToggleShowOnDocs: fn(), onDuplicateOrder: fn(),
+      onToggleRoiExclusion: fn(), onRemoveFromOrder: fn(),
+    };
+    const draft = buildSubHireActions({ title: "S", status: "DRAFT" }, ctx).items;
+    expect(draft.map((i) => i.key)).toEqual([
+      "edit-order", "confirm-order", "duplicate-order", "show-on-quote", "show-as-subhired", "roi", "remove-from-order",
+    ]);
+    expect(buildSubHireActions({ title: "S", status: "CONFIRMED" }, ctx).items.map((i) => i.key)).not.toContain("confirm-order");
+    const label = (row: { showOnQuote?: boolean }, key: string) =>
+      buildSubHireActions({ title: "S", ...row }, ctx).items.find((i) => i.key === key)?.label;
+    expect(label({}, "show-on-quote")).toBe("Take off the quote");
+    expect(label({ showOnQuote: false }, "show-on-quote")).toBe("Show on quote");
+    const last = draft[draft.length - 1];
+    expect(last).toMatchObject({ label: "Remove from the order", danger: true, group: "danger" });
+    expect(last.confirm?.confirmLabel).toBeTruthy();
+  });
+
+  it("group: Ungroup keeps the lines and is the red last verb", () => {
+    const items = buildGroupActions({ title: "G" }, { onEdit: fn(), onRemove: fn() }).items;
+    expect(items[items.length - 1]).toMatchObject({ label: "Ungroup (keep the lines)", danger: true });
   });
 });
 

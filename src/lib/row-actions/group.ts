@@ -39,14 +39,15 @@ export const buildGroupActions: RowActionBuilder<GroupActionRow, GroupActionCtx>
   const entries: Entry[] = [
     ctx.onEdit && { key: "edit", label: "Edit", group: "edit", kbd: "E", icon: Pencil, onSelect: ctx.onEdit },
     ctx.onEditPrice && { key: "edit-price", label: "Edit price", group: "edit", icon: Pencil, onSelect: ctx.onEditPrice },
-    ctx.onAddEquipment && { key: "add-equipment", label: "Add equipment", group: "edit", icon: Plus, onSelect: ctx.onAddEquipment },
+    ctx.onAddEquipment && { key: "add-equipment", label: "Add lines to the group", group: "edit", icon: Plus, onSelect: ctx.onAddEquipment },
     ctx.onAddKit && { key: "add-kit", label: "Add kit", group: "edit", icon: Package, onSelect: ctx.onAddKit },
     ctx.onSaveAsTemplate && { key: "save-template", label: "Save as template", group: "organise", icon: BookmarkPlus, onSelect: ctx.onSaveAsTemplate },
-    ctx.onMoveToCategory && { key: "move-category", label: "Move to category", group: "organise", kbd: "M", icon: ArrowRightLeft, onSelect: ctx.onMoveToCategory },
+    ctx.onMoveToCategory && { key: "move-category", label: "Move to…", group: "organise", kbd: "M", icon: ArrowRightLeft, onSelect: ctx.onMoveToCategory },
     revealEntry(row, ctx),
     ctx.onRemove && {
-      key: "delete", label: "Delete", group: "danger", kbd: "D", danger: true, icon: Trash2, onSelect: ctx.onRemove,
+      // The group goes and its lines stay as loose lines (that is what the existing write does), so the word says it.
       // The surface's DeleteGroupDialog already states the item count and price impact.
+      key: "delete", label: "Ungroup (keep the lines)", group: "danger", kbd: "D", danger: true, icon: Trash2, onSelect: ctx.onRemove,
     },
   ];
   return { items: entries.filter((e): e is ActionItem => !!e) };

@@ -90,6 +90,17 @@ export function computeStockBreakdown(model: {
   return { totalStock, effectiveStock: totalStock, unavailable: 0 };
 }
 
+/** What the Availability cell says for a line that is NOT short: `free` of `total` usable units (`2 of 10 free`). */
+export interface StockPosition {
+  free: number;
+  total: number;
+}
+
+/** Free = usable stock minus everything booked in the window (this job included); never below 0. The ONE definition. */
+export function stockPositionOf(effectiveStock: number, totalBooked: number): StockPosition {
+  return { free: Math.max(0, effectiveStock - totalBooked), total: effectiveStock };
+}
+
 export interface OverbookedInfo {
   /** How many units over capacity */
   overBy: number;
@@ -434,6 +445,8 @@ export function reconstructOverbookedStatus(
   rentalStartDate: Date | null,
   rentalEndDate: Date | null,
   projectId: string,
+  /** Optional out-map `lineId -> StockPosition` for EVERY relevant line (short or not), filled from the SAME sums the overage uses. */
+  stockOut?: Map<string, StockPosition>,
 ): Map<string, OverbookedInfo> {
   const overbookedMap = new Map<string, OverbookedInfo>();
 
@@ -521,6 +534,11 @@ export function reconstructOverbookedStatus(
     const hardOverBy = hardOverByProject.get(projectId) ?? 0;
     const pencilledOverBy = pencilledOverByProject.get(projectId) ?? 0;
     const combinedOverBy = hardOverBy + pencilledOverBy;
+
+    if (stockOut) {
+      const position = stockPositionOf(effectiveStock, totalBooked);
+      for (const li of relevantItems) if (li.modelId === modelId) stockOut.set(li.id, position);
+    }
 
     if (combinedOverBy > 0) {
       // Would THIS project still be one of the ones that doesn't fit, in the

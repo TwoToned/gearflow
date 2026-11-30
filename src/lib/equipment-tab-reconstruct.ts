@@ -51,11 +51,13 @@ import {
   type MappedLineItem,
   type UnitWithAssetSelect,
 } from "@/lib/project-equipment-reconstruct";
+import { removedAccessoriesOf } from "@/lib/accessory-plan-row";
 import { indexChildren, indexUnits, reconstructScope } from "@/lib/project-line-item-tree-read";
 import {
   reconstructOverbookedStatus,
   type OverbookedInfo,
   type OverbookingBundleData,
+  type StockPosition,
 } from "@/lib/overbooking-core";
 
 /** The raw-doc bundle `equipmentTab.bundle` returns. */
@@ -124,6 +126,7 @@ interface SubHireGroupRow {
   quantity: number;
   cost: number | null;
   charge: number | null;
+  discount: number | null;
   showOnQuote: boolean;
   showOnDocs: boolean;
   targetCategoryId: string | null;
@@ -188,6 +191,7 @@ function mapSubHireGroup(d: RawGroup): SubHireGroupRow {
     quantity: d.quantity ?? 1,
     cost: orNull(d.cost),
     charge: orNull(d.charge),
+    discount: orNull(d.discount),
     showOnQuote: d.showOnQuote ?? true,
     showOnDocs: d.showOnDocs ?? false,
     targetCategoryId: orNull(d.targetCategoryId),
@@ -242,6 +246,17 @@ function buildContext(bundle: EquipmentTabBundleData): EquipmentContext {
   };
 }
 
+/** `Removed · reason` rows need names: a bulk accessory is its model's name (else its tag); free text has no catalog row here. */
+function withRemovedAccessories(line: LineItemData, ctx: EquipmentContext): LineItemData {
+  if (!line.accessoryPlan?.excluded?.length) return line;
+  const nameOf = (key: string): string => {
+    const bulk = ctx.bulkAssetMap.get(key);
+    if (!bulk) return "Custom accessory";
+    return (ctx.attachMaps.models.get(bulk.modelId ?? "") as { name?: string } | undefined)?.name ?? bulk.assetTag;
+  };
+  return { ...line, removedAccessories: removedAccessoriesOf(line.accessoryPlan, nameOf) };
+}
+
 /**
  * Reconstruct (childLineItems depth 1, WITH per-unit fulfillment rows) + fully
  * attach a scope of mapped line items. Units carry `{ id, assetTag }` asset selects
@@ -255,12 +270,13 @@ function attachScope(scopeRows: MappedLineItem[], ctx: EquipmentContext): LineIt
     depth: 1,
   });
   const withModelSupplier = attachLineItemTree(reconstructed, ctx.attachMaps);
-  return attachAssetBulkKitPlain(
+  const attached = attachAssetBulkKitPlain(
     withModelSupplier as never[],
     ctx.assetMap,
     ctx.bulkAssetMap,
     ctx.kitMap,
   ) as unknown as LineItemData[];
+  return attached.map((line) => withRemovedAccessories(line, ctx));
 }
 
 // ─── View 1: getProjectCategories ────────────────────────────────────────────
@@ -280,6 +296,7 @@ function buildSubHireGroupData(
     quantity: g.quantity,
     cost: g.cost,
     charge: g.charge,
+    discount: g.discount,
     sortOrder: g.sortOrder,
     targetCategoryId: g.targetCategoryId,
     showOnQuote: g.showOnQuote,
@@ -530,10 +547,22 @@ export function reconstructOverbookedRecord(
   rentalEndDate: Date | null,
   projectId: string,
 ): Record<string, OverbookedInfo> {
-  if (!overbooking) return {};
+  return reconstructEquipmentAvailability(bundle, overbooking, rentalStartDate, rentalEndDate, projectId).overbooked;
+}
+
+/** The overage record AND, from the same sweep, each line's `free of total` (the Availability cell's `2 of 10 free`). */
+export function reconstructEquipmentAvailability(
+  bundle: EquipmentTabBundleData,
+  overbooking: OverbookingBundleData | undefined,
+  rentalStartDate: Date | null,
+  rentalEndDate: Date | null,
+  projectId: string,
+): { overbooked: Record<string, OverbookedInfo>; stock: Record<string, StockPosition> } {
+  if (!overbooking) return { overbooked: {}, stock: {} };
   const lineItems = bundle.lineItems.map(mapLineItemDoc).filter((li) => li.status !== "CANCELLED");
-  const map = reconstructOverbookedStatus(overbooking, lineItems, rentalStartDate, rentalEndDate, projectId);
-  return Object.fromEntries(map);
+  const stock = new Map<string, StockPosition>();
+  const map = reconstructOverbookedStatus(overbooking, lineItems, rentalStartDate, rentalEndDate, projectId, stock);
+  return { overbooked: Object.fromEntries(map), stock: Object.fromEntries(stock) };
 }
 
 // ─── View 6: getSubHires({ projectId }) — equipment-tab slice ─────────────────

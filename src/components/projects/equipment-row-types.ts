@@ -95,6 +95,21 @@ export interface LineItemData {
   /** Child discriminator: KIT (kit member) vs ACCESSORY (permanently attached
    *  to a parent asset). Drives the "Accessory" badge on child rows. */
   childKind?: string | null;
+  /** On an accessory CHILD line: the tier stamped at creation (`DEFAULT` / `OPTIONAL`). */
+  accessoryInclusion?: string | null;
+  /** On an accessory CHILD line that is free text (no asset): its plan key. */
+  customAccessoryKey?: string | null;
+  /** On the PARENT line: the durable accessory selection (what was removed, and why, what was added). */
+  accessoryPlan?: {
+    excluded: string[];
+    added: { bulkAssetId: string; quantityPerParent?: number }[];
+    excludedReasons?: { bulkAssetId: string; reason: string }[];
+    custom?: { key: string; name: string; quantityPerParent: number }[];
+  } | null;
+  /** On the PARENT line: the catalog defaults taken off it, named, with the reason each carries (derived from the plan on read). */
+  removedAccessories?: Array<{ key: string; name: string; reason: string }>;
+  /** Legacy sub-hire order number typed on the line. */
+  subhireOrderNumber?: string | null;
   pricingMode?: string | null;
   status?: string;
   prepStatus?: string | null;
@@ -159,6 +174,8 @@ export interface SubHireGroupData {
   quantity: number;
   cost: unknown;
   charge: unknown;
+  /** The group's stored discount, resent by every group write that rewrites it. */
+  discount?: unknown;
   sortOrder: number;
   targetCategoryId: string | null;
   showOnQuote?: boolean;

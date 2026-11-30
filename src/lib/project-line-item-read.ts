@@ -308,6 +308,9 @@ export function mapLineItemDoc(d: LineItemDoc): MappedLineItem {
     subHireId: d.subHireId ?? null,
     subHireItemId: d.subHireItemId ?? null,
     subHireGroupId: d.subHireGroupId ?? null,
+    accessoryInclusion: d.accessoryInclusion,
+    accessoryPlan: d.accessoryPlan,
+    customAccessoryKey: d.customAccessoryKey,
     createdAt: msToDate(d.createdAt),
     updatedAt: msToDate(d.updatedAt),
   };

@@ -11,6 +11,8 @@ import {
   formatWeekdayDayMonth as baseFormatWeekdayDayMonth,
   formatDateWithTime as baseFormatDateWithTime,
   formatMonthYear as baseFormatMonthYear,
+  formatTime as baseFormatTime,
+  formatNumber as baseFormatNumber,
   formatConfigFromOrgSettings,
   DEFAULT_FORMAT_CONFIG,
   type FormatConfig,
@@ -43,6 +45,7 @@ export function FormatProvider({ children }: { children: ReactNode }) {
 }
 
 type DateArg = string | Date | null | undefined;
+type DateOrMsArg = DateArg | number;
 
 export interface Formatters {
   /** `{ cents: false }` prints whole dollars for lists (playbook §3.7). */
@@ -50,11 +53,15 @@ export interface Formatters {
   /** The "short" role — day, short month, year. */
   formatDate: (date: DateArg) => string;
   /** No year — a compact range/relative label. */
-  formatDateDayMonth: (date: DateArg) => string;
+  formatDateDayMonth: (date: DateOrMsArg, timeZone?: string | null) => string;
   /** Weekday + full month + year — a page-header-style date. */
   formatDateLong: (date: DateArg) => string;
   /** Short weekday + day + short month, no year — a date-range endpoint label. */
-  formatWeekdayDayMonth: (date: DateArg) => string;
+  formatWeekdayDayMonth: (date: DateOrMsArg, timeZone?: string | null) => string;
+  /** Clock time only, in the org's locale. */
+  formatTime: (date: DateOrMsArg, opts?: { hour?: "numeric" | "2-digit" }) => string;
+  /** A plain number with the org locale's digit grouping (not money). */
+  formatNumber: (value: number | null | undefined, opts?: Intl.NumberFormatOptions) => string;
   /** The "short" role plus a 24-hour clock time. */
   formatDateWithTime: (date: DateArg) => string;
   /** Month + year only — calendar headers. */
@@ -76,9 +83,11 @@ export function useFormatters(): Formatters {
       formatCurrency: (value: number | null | undefined, opts?: { cents?: boolean }) =>
         baseFormatCurrency(value, config, opts),
       formatDate: (date: DateArg) => baseFormatDate(date, config),
-      formatDateDayMonth: (date: DateArg) => baseFormatDateDayMonth(date, config),
+      formatDateDayMonth: (date: DateOrMsArg, timeZone?: string | null) => baseFormatDateDayMonth(date, config, timeZone),
       formatDateLong: (date: DateArg) => baseFormatDateLong(date, config),
-      formatWeekdayDayMonth: (date: DateArg) => baseFormatWeekdayDayMonth(date, config),
+      formatWeekdayDayMonth: (date: DateOrMsArg, timeZone?: string | null) => baseFormatWeekdayDayMonth(date, config, timeZone),
+      formatTime: (date: DateOrMsArg, opts?: { hour?: "numeric" | "2-digit" }) => baseFormatTime(date, config, opts),
+      formatNumber: (value: number | null | undefined, opts?: Intl.NumberFormatOptions) => baseFormatNumber(value, config, opts),
       formatDateWithTime: (date: DateArg) => baseFormatDateWithTime(date, config),
       formatMonthYear: (date: DateArg) => baseFormatMonthYear(date, config),
       config,

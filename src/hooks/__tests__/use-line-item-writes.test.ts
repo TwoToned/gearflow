@@ -45,6 +45,8 @@ vi.mock("../../../convex/_generated/api", () => ({
       reorderNative: {},
       unsellLineItemNative: {},
     },
+    lineItemRoiWrites: { setRoiExclusionManyNative: {}, undoRoiExclusionManyNative: {} },
+    lineItemDuplicateWrites: { duplicateLineNative: {}, undoDuplicateLineNative: {} },
   },
 }));
 

@@ -32,6 +32,10 @@ export const buildSubHireOrderActions: RowActionBuilder<SubHireOrderActionRow, S
   if (forward) {
     items.push({ key: "next-status", label: forward.label, group: "organise", onSelect: () => ctx.onSetStatus(forward.status) });
   }
+  const also = t.also;
+  if (also) {
+    items.push({ key: "also-status", label: also.label, group: "organise", onSelect: () => ctx.onSetStatus(also.status) });
+  }
   if (ctx.onDuplicate) {
     items.push({ key: "duplicate-order", label: "Duplicate", group: "organise", icon: Copy, onSelect: ctx.onDuplicate });
   }

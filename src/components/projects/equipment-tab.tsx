@@ -1491,6 +1491,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   });
   const orderIds = ordersSection ? ordersSection.rows.map((r) => r.id) : [];
   const selection = useRowSelection([...visibleIds, ...orderIds]);
+  const bulkWrites = useEquipmentBulkWrites({ lineItemWrites, subHireWrites, invalidate, clearSelection: selection.clear });
   const servicesSection = buildServicesSection(servicesData as ServiceSource[] | undefined, {
     collapsed: servicesCollapsed,
     onCollapsedChange: setServicesCollapsed,
@@ -1575,7 +1576,6 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   const selectedOrderSourceIds = selectedOrders
     .map((id) => (projectSubHires as OrderSource[]).find((o) => orderRowId(o.id) === id)?.id)
     .filter((id): id is string => !!id);
-  const bulkWrites = useEquipmentBulkWrites({ lineItemWrites, subHireWrites, invalidate, clearSelection: selection.clear });
   // Only lines not already excluded are sent; the server decides eligibility and names what it skipped.
   const excludeManyFromRoi = () =>
     bulkWrites.setRoiExclusion(

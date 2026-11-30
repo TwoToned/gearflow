@@ -1185,6 +1185,19 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
   shortfall sheet's `Show on quote` / `Show as sub-hired` switches ride in the one `coverShortfallNative` call (always explicit).
   The add popover has a `to <category>` target and a `Just added` strip (last four, Remove). Still needs backend: PO number /
   create PO, order file count and attach, availability on add results, Templates chip, asset-tag resolve.
+- **Equipment backend writes (BK-E).** Four server writes sit under the tab, each ONE transaction. **Bulk Exclude from ROI**
+  (`lineItemRoiWrites.setRoiExclusionManyNative`): per changed line a `recordFieldEdit` audit row, then one recalc per project;
+  eligibility is `lineCanExcludeFromRoi`, which a test pins equal to `canExcludeFromRoi`; its Undo `undoRoiExclusionManyNative`
+  takes only `{id, auditId}` pairs (`undoFieldEdit`: author, server window, once, per-field compare-and-set), re-runs the
+  allocation, and names the lines that changed since. **Confirm N orders** (`subHiresWrites.confirmSubHiresManyNative`) runs the
+  same `applySubHireStatus` as the single status write per DRAFT order that has a job; skipped orders are named; NO Undo (CONFIRMED
+  has no way back to DRAFT) and the toast says so. **Duplicate** (`lineItemDuplicateWrites.duplicateLineNative`) copies a
+  model-backed gear line by running `addNative` as a nested sub-transaction (availability, lock default, accessories, recalc) and
+  stores a snapshot in its own audit row; `undoDuplicateLineNative` (ids only) deletes the copy through `removeNative` only while
+  every snapshotted field is unchanged and nothing is prepped or unit-backed. Kit, kit member, sub-hire, sale, case, custom and
+  serial-asset lines are refused (`duplicateRefusal`, mirrored by `canDuplicateLine`, parity-tested). **Sync members** for one kit
+  line is `resyncProjectKitsNative` with an optional `lineItemId` (no Undo). `Mark on hire` is `SUB_HIRE_TRANSITIONS[CONFIRMED].also`
+  (the server already allowed it). Client wiring: `use-equipment-bulk-writes.ts`.
 - **The row (UX fidelity, slice B1).** Columns are select · Item · Availability · Qty · Unit · [Cost · Margin under `Show cost
   & margin`] · Total · ⋯ (`equipmentColumns`): no Stage column (the stage is a dot-word in the Item cell) and no Disc. column
   (the discount sits under Unit: `+ Discount` on hover, `−10%` once set). Every state is a WORD (D91), never an icon-only

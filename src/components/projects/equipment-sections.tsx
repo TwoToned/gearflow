@@ -15,7 +15,7 @@ import { ROLLUP_SUBTOTAL_LABEL } from "@/lib/category-pricing-display";
 import type { ActionItem, ActionMenuSpec, FactColumn, LineRowData, LineRowSectionData, RowFlag, RowSelection } from "@/lib/primitives/types";
 import { buildCategoryActions } from "@/lib/row-actions/category";
 import { buildAccessoryRowActions } from "@/lib/row-actions/accessory";
-import { buildGearLineActions } from "@/lib/row-actions/gear-line";
+import { buildGearLineActions, type GearLineActionCtx } from "@/lib/row-actions/gear-line";
 import { buildGroupActions } from "@/lib/row-actions/group";
 import { buildSubHireActions } from "@/lib/row-actions/subhire";
 import type { CustomUnitContextValue } from "./custom-unit-context";
@@ -344,6 +344,14 @@ interface LineWhere {
   container?: string;
 }
 
+/** `Duplicate` and `Sync members from the kit`: each absent unless the caller can edit lines. */
+function copyVerbs(h: EquipmentHandlers, item: LineItemData): Pick<GearLineActionCtx, "onDuplicate" | "onSyncKit"> {
+  return {
+    onDuplicate: h.duplicateLine ? () => h.duplicateLine?.(item) : undefined,
+    onSyncKit: h.syncKit ? () => h.syncKit?.(item) : undefined,
+  };
+}
+
 function gearMenu(item: LineItemData, c: Ctx, where: LineWhere, model: ReturnType<typeof equipmentRowModel>, over: OverbookedInfo | null | undefined, hasOpenMarker: boolean): ActionMenuSpec {
   const h = c.handlers;
   const place: Placement = { categoryId: where.catId, groupId: where.groupId };
@@ -362,8 +370,7 @@ function gearMenu(item: LineItemData, c: Ctx, where: LineWhere, model: ReturnTyp
       shortBy: over?.overBy,
       onToggleOptional: h.toggleLineOptional ? () => h.toggleLineOptional?.(item) : undefined,
       onUnsell: h.unsellLine ? () => h.unsellLine?.(item) : undefined,
-      onDuplicate: h.duplicateLine ? () => h.duplicateLine?.(item) : undefined,
-      onSyncKit: h.syncKit ? () => h.syncKit?.(item) : undefined,
+      ...copyVerbs(h, item),
       onMarker: (s) => h.setMarker(item.id, s),
       onReportIssue: item.status === "CHECKED_OUT" ? () => h.reportIssue(item) : undefined,
       onTogglePriceReveal: () => h.toggleLinePriceReveal(item),

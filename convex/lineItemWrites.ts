@@ -2036,6 +2036,15 @@ async function resyncOneKitLine(
  * PM review rather than imply every resync leaves the job fully priced.
  * RBAC(project, manage_line_items).
  */
+/** Every kit parent line, or just `lineItemId`; a named line that is not a kit line on this job is a refusal, never a silent no-op. */
+function pickKitLinesToSync<L extends { id: string; kitId?: string; isKitChild?: boolean }>(lines: L[], lineItemId: string | undefined): L[] {
+  const picked = lines.filter((l) => !!l.kitId && !l.isKitChild && (lineItemId === undefined || l.id === lineItemId));
+  if (lineItemId !== undefined && picked.length === 0) {
+    throw new ConvexError({ code: "NOT_FOUND", message: "That kit line was not found on this job." });
+  }
+  return picked;
+}
+
 export const resyncProjectKitsNative = mutation({
   returns: v.object({
     linesChecked: v.number(),
@@ -2061,11 +2070,7 @@ export const resyncProjectKitsNative = mutation({
     const project = await requireLineProjectInOrg(ctx, projectId, organizationId);
 
     const lines = await liveRows(ctx, project, "projectLineItems");
-    const kitParents = lines.filter((l) => !!l.kitId && !l.isKitChild && (lineItemId === undefined || l.id === lineItemId));
-    // A named line that is not a kit line on this job's live version is a refusal, never a silent no-op.
-    if (lineItemId !== undefined && kitParents.length === 0) {
-      throw new ConvexError({ code: "NOT_FOUND", message: "That kit line was not found on this job." });
-    }
+    const kitParents = pickKitLinesToSync(lines, lineItemId);
 
     let linesChecked = 0;
     let linesUpdated = 0;

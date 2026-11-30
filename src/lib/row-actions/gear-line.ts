@@ -136,7 +136,7 @@ function organiseItems(row: GearLineActionRow, ctx: GearLineActionCtx): Entry[] 
   return [
     ctx.onDuplicate && canDuplicateLine(row) && { key: "duplicate", label: "Duplicate", group: "organise", icon: Copy, onSelect: ctx.onDuplicate },
     // A kit's own line only: re-reads the kit's CURRENT members into this job.
-    ctx.onSyncKit && row.kitId && !row.isKitChild && {
+    ctx.onSyncKit && !!row.kitId && !row.isKitChild && {
       key: "sync-kit", label: "Sync members from the kit", group: "organise", icon: RefreshCw, onSelect: ctx.onSyncKit,
     },
     ctx.onSubHireShortfall && {

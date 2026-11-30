@@ -22,7 +22,7 @@ const NOW = 1_700_000_000_000;
 const asUser = (orgId: string, sub = USER) => ({ subject: sub, orgId });
 const ACTOR = { userId: USER, userName: "Alice" };
 
-async function seed(t: ReturnType<typeof convexTest>, role = "manager") {
+async function seed(t: ReturnType<typeof makeT>, role = "manager") {
   await t.run(async (ctx) => {
     await ctx.db.insert("members", { id: "m", organizationId: ORG, userId: USER, role });
     await ctx.db.insert("members", { id: "m2", organizationId: ORG, userId: "user_2", role });
@@ -35,14 +35,14 @@ async function seed(t: ReturnType<typeof convexTest>, role = "manager") {
     await ctx.db.insert("projectLineItems", line("done", { excludeFromRoi: true }) as never);
   });
 }
-const flag = async (t: ReturnType<typeof convexTest>, id: string) =>
+const flag = async (t: ReturnType<typeof makeT>, id: string) =>
   t.run(async (ctx) => (await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", id)).first())?.excludeFromRoi ?? null);
 
-const exclude = (t: ReturnType<typeof convexTest>, ids: string[], excluded = true, orgId = ORG, sub = USER) =>
+const exclude = (t: ReturnType<typeof makeT>, ids: string[], excluded = true, orgId = ORG, sub = USER) =>
   t.withIdentity(asUser(orgId, sub)).mutation(api.lineItemRoiWrites.setRoiExclusionManyNative, {
     ids: ids.map((id) => ({ id, auditId: `au-${id}` })), orgId, excluded, actor: { userId: sub, userName: "Alice" }, now: NOW,
   });
-const undo = (t: ReturnType<typeof convexTest>, ids: string[], sub = USER) =>
+const undo = (t: ReturnType<typeof makeT>, ids: string[], sub = USER) =>
   t.withIdentity(asUser(ORG, sub)).mutation(api.lineItemRoiWrites.undoRoiExclusionManyNative, {
     items: ids.map((id) => ({ id, auditId: `au-${id}` })), orgId: ORG, actor: { userId: sub, userName: "Alice" }, now: NOW,
   });

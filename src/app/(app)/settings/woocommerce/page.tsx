@@ -10,7 +10,6 @@ import {
   Copy,
   Eye,
   EyeOff,
-  Loader2,
   RefreshCw,
   CheckCircle2,
   XCircle,

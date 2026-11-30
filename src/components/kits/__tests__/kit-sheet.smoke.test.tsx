@@ -5,7 +5,7 @@
 // call; an unchanged edit says so and offers none; clearing a purchase price is sent as blank.
 import React from "react";
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 beforeAll(() => {
@@ -31,6 +31,16 @@ vi.mock("@/hooks/use-locations", () => ({ useLocations: () => [{ id: "wh", name:
 vi.mock("@/components/assets/quick-create-location", () => ({ QuickCreateLocation: () => null }));
 vi.mock("@/components/settings/xero-coding-fields", () => ({ XeroAccountCodeField: () => null }));
 vi.mock("@/server/settings", () => ({ peekNextAssetTags: async () => ["KIT-0042"] }));
+// `useCandidates` reads the assets, then the bulk stock, on every render: answer by call order.
+const reads = vi.hoisted(() => ({ n: 0 }));
+vi.mock("@/hooks/use-authed-query", () => ({
+  useAuthedQuery: (_ref: unknown, args: unknown) => {
+    if (args === "skip") return undefined;
+    return reads.n++ % 2 === 0
+      ? [{ id: "a1", assetTag: "ULXD-01", model: { name: "Shure receiver" } }]
+      : [{ id: "b1", assetTag: "ANT-10", availableQuantity: 4, model: { name: "Paddle antenna" } }];
+  },
+}));
 const writes = vi.hoisted(() => ({
   create: vi.fn(async (_v: unknown) => ({ id: "new1", auditId: "cr1" })),
   edit: vi.fn(async (_id: string, _v: unknown) => ({ id: "k1", auditId: "ed1", changed: true })),
@@ -73,6 +83,29 @@ describe("KitSheet", () => {
     toasts.undo?.();
     await waitFor(() => expect(writes.undoCreate).toHaveBeenCalledWith("new1", "cr1"));
     expect(nav.push).toHaveBeenCalledWith("/kits/new1");
+  });
+
+  it("create: Contents is search-first, Enter adds the top result, bulk gets a quantity, and the kit saves with them", async () => {
+    const user = userEvent.setup();
+    render(<KitSheet open onOpenChange={() => {}} />);
+    expect(screen.getByText("Contents")).toBeTruthy();
+    const box = screen.getByLabelText("Add to the kit");
+    await user.type(box, "ulxd{Enter}");
+    await user.type(box, "ant");
+    await user.click(await screen.findByRole("button", { name: /ANT-10.*Paddle antenna/ }));
+    const qty = screen.getByLabelText("Quantity of ANT-10") as HTMLInputElement;
+    fireEvent.change(qty, { target: { value: "3" } });
+    await waitFor(() => expect((screen.getByPlaceholderText("e.g. KIT-AUD-001") as HTMLInputElement).value).toBe("KIT-0042"));
+    await user.type(screen.getByPlaceholderText("Wireless mic case"), "Wireless case");
+    await user.click(screen.getByRole("button", { name: "Create kit" }));
+    await waitFor(() => expect(writes.create).toHaveBeenCalled());
+    expect(writes.create.mock.calls[0][1]).toEqual({ serialized: [{ assetId: "a1" }], bulk: [{ bulkAssetId: "b1", quantity: 3 }] });
+    expect(toasts.titles).toContain("Created KIT-0042 with 2 items");
+  });
+
+  it("edit has no Contents section (members are managed on the kit's page)", () => {
+    render(<KitSheet open onOpenChange={() => {}} kit={KIT} />);
+    expect(screen.queryByText("Contents")).toBeNull();
   });
 
   it("duplicate: pre-fills the name with (copy) and a fresh tag", async () => {

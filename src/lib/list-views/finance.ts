@@ -8,6 +8,7 @@
  * Overdue outranks Part paid): this module never reads a stored status column. Money columns and the
  * money words exist only when the server sent them: ABSENT, never a column of zeros or dashes.
  */
+import { DEFAULT_FORMAT_CONFIG, formatCurrency, formatDateDayMonth, type FormatConfig } from "@/lib/formatters";
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, StatusValue } from "@/lib/primitives/types";
@@ -20,8 +21,8 @@ export const HUB_TABS: readonly HubTab[] = ["quotes", "invoices"];
 export const parseHubTab = (raw: string | null | undefined): HubTab => (raw === "invoices" ? "invoices" : "quotes");
 
 /** `26 Nov` in the ORG's timezone (invoices and quotes are stamped in it, so a UTC label can print the wrong day). */
-const dateLabel = (ms: number, timeZone?: string | null) => new Date(ms).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: timeZone ?? undefined });
-const dollars = (n: number) => `$${Math.round(n).toLocaleString("en-AU")}`;
+const dateLabel = (ms: number, timeZone: string | null | undefined, config: FormatConfig) => formatDateDayMonth(ms, config, timeZone);
+const dollars = (n: number, config: FormatConfig) => formatCurrency(Math.round(n), config, { cents: false });
 const text = (label: string | null | undefined): Fact | undefined => (label ? { kind: "text", label } : undefined);
 
 function defined(facts: Record<string, Fact | undefined>): Record<string, Fact> {
@@ -162,16 +163,16 @@ export interface MoneyWord {
   tone: "error" | "neutral";
 }
 
-const floor = (n: number, approx: boolean | undefined) => `${approx ? "at least " : ""}${dollars(n)}`;
+const floor = (n: number, approx: boolean | undefined, config: FormatConfig) => `${approx ? "at least " : ""}${dollars(n, config)}`;
 
 /** The four words, or none: a caller below the job-cost line gets no `money` and so no words at all. */
-export function moneyWords(money: HubMoney | undefined, approx?: Partial<Record<keyof HubMoney, boolean>>): MoneyWord[] {
+export function moneyWords(money: HubMoney | undefined, approx?: Partial<Record<keyof HubMoney, boolean>>, config: FormatConfig = DEFAULT_FORMAT_CONFIG): MoneyWord[] {
   if (!money) return [];
   return [
-    { key: "quoted", label: "Quoted", amount: floor(money.quoted, approx?.quoted), href: "/finance?tab=quotes&seg=sent", tone: "neutral" },
-    { key: "awaitingPayment", label: "Awaiting payment", amount: floor(money.awaitingPayment, approx?.awaitingPayment), href: "/finance?tab=invoices&seg=issued", tone: "neutral" },
-    { key: "invoicedThisMonth", label: "Invoiced this month", amount: floor(money.invoicedThisMonth, approx?.invoicedThisMonth), href: "/finance?tab=invoices&seg=all&issued=month", tone: "neutral" },
-    { key: "overdue", label: "Overdue", amount: floor(money.overdue, approx?.overdue), href: "/finance?tab=invoices&seg=overdue", tone: money.overdue > 0 ? "error" : "neutral" },
+    { key: "quoted", label: "Quoted", amount: floor(money.quoted, approx?.quoted, config), href: "/finance?tab=quotes&seg=sent", tone: "neutral" },
+    { key: "awaitingPayment", label: "Awaiting payment", amount: floor(money.awaitingPayment, approx?.awaitingPayment, config), href: "/finance?tab=invoices&seg=issued", tone: "neutral" },
+    { key: "invoicedThisMonth", label: "Invoiced this month", amount: floor(money.invoicedThisMonth, approx?.invoicedThisMonth, config), href: "/finance?tab=invoices&seg=all&issued=month", tone: "neutral" },
+    { key: "overdue", label: "Overdue", amount: floor(money.overdue, approx?.overdue, config), href: "/finance?tab=invoices&seg=overdue", tone: money.overdue > 0 ? "error" : "neutral" },
   ];
 }
 
@@ -270,7 +271,7 @@ function quoteFlags(q: QuoteSource): LineRowData["flags"] {
   return [];
 }
 
-export function quoteRow(q: QuoteSource, menu?: ActionMenuSpec, timeZone?: string | null): LineRowData {
+export function quoteRow(q: QuoteSource, menu?: ActionMenuSpec, timeZone?: string | null, config: FormatConfig = DEFAULT_FORMAT_CONFIG): LineRowData {
   const num = q.project?.projectNumber ?? "—";
   return {
     id: q.id,
@@ -279,7 +280,7 @@ export function quoteRow(q: QuoteSource, menu?: ActionMenuSpec, timeZone?: strin
     subtitle: q.project?.name,
     facts: defined({
       job: jobFact(q.project),
-      sent: text(q.sentAt == null ? undefined : dateLabel(q.sentAt, timeZone)),
+      sent: text(q.sentAt == null ? undefined : dateLabel(q.sentAt, timeZone, config)),
       // Absent when the server did not send it; a sent quote's frozen total prints, a draft has none.
       total: q.total != null ? { kind: "money", amount: q.total } : undefined,
     }),
@@ -298,14 +299,14 @@ export function invoiceKindLine(i: Pick<InvoiceSource, "kind" | "depositPercent"
 }
 
 /** What sits under the status: `$2,950 to go` (money only), or the days late. */
-export function invoiceStatusLine(i: Pick<InvoiceSource, "pill" | "overdueDays" | "outstanding">): string | undefined {
-  const owed = i.outstanding != null && i.outstanding > 0 ? `${dollars(i.outstanding)} to go` : undefined;
+export function invoiceStatusLine(i: Pick<InvoiceSource, "pill" | "overdueDays" | "outstanding">, config: FormatConfig = DEFAULT_FORMAT_CONFIG): string | undefined {
+  const owed = i.outstanding != null && i.outstanding > 0 ? `${dollars(i.outstanding, config)} to go` : undefined;
   if (i.pill === "OVERDUE") return [i.overdueDays != null ? `${i.overdueDays}d overdue` : undefined, owed].filter(Boolean).join(" · ") || undefined;
   if (i.pill === "PART_PAID") return owed;
   return undefined;
 }
 
-export function invoiceRow(i: InvoiceSource, menu?: ActionMenuSpec, timeZone?: string | null): LineRowData {
+export function invoiceRow(i: InvoiceSource, menu?: ActionMenuSpec, timeZone?: string | null, config: FormatConfig = DEFAULT_FORMAT_CONFIG): LineRowData {
   return {
     id: i.id,
     kind: "job",
@@ -313,7 +314,7 @@ export function invoiceRow(i: InvoiceSource, menu?: ActionMenuSpec, timeZone?: s
     subtitle: invoiceKindLine(i),
     facts: defined({
       job: jobFact(i.project),
-      issued: text(i.issuedAt == null ? undefined : dateLabel(i.issuedAt, timeZone)),
+      issued: text(i.issuedAt == null ? undefined : dateLabel(i.issuedAt, timeZone, config)),
       xero: i.xero ? text(XERO_WORDS[i.xero.status] ?? i.xero.status) : undefined,
       total: i.total != null ? { kind: "money", amount: i.total } : undefined,
     }),

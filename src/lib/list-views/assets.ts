@@ -4,6 +4,7 @@
  * `Kind` switches between two lists (`assets.listPage` and `bulkAssets.listPage`);
  * the page supplies the queries and handlers.
  */
+import { DEFAULT_FORMAT_CONFIG, formatDate, type FormatConfig } from "@/lib/formatters";
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData } from "@/lib/primitives/types";
@@ -193,15 +194,13 @@ export interface AssetExtras {
   job?: { id: string; name: string; number: string } | null;
 }
 
-const day = (ms: number) => new Date(ms).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
-
-function serializedFacts(a: AssetSource, extras: AssetExtras): Record<string, Fact> {
+function serializedFacts(a: AssetSource, extras: AssetExtras, config: FormatConfig): Record<string, Fact> {
   const facts: Record<string, Fact> = {};
   if (a.model?.name) facts.model = { kind: "text", label: a.model.name };
   if (a.serialNumber) facts.serial = { kind: "text", label: a.serialNumber };
   facts.condition = { kind: "text", label: conditionLabels[a.condition ?? "GOOD"] ?? "" };
   if (a.location?.name) facts.location = { kind: "place", label: a.location.name };
-  if (extras.nextDue != null) facts.nextDue = { kind: "text", label: day(extras.nextDue) };
+  if (extras.nextDue != null) facts.nextDue = { kind: "text", label: formatDate(new Date(extras.nextDue), config) };
   if (extras.job) facts.onJob = { kind: "text", label: `${extras.job.number} ${extras.job.name}` };
   return facts;
 }
@@ -216,9 +215,9 @@ function bulkFacts(a: AssetSource): Record<string, Fact> {
   return facts;
 }
 
-export function assetRowOf(a: AssetSource, kind: AssetKind, extras: AssetExtras, menu?: ActionMenuSpec): LineRowData {
+export function assetRowOf(a: AssetSource, kind: AssetKind, extras: AssetExtras, menu?: ActionMenuSpec, config: FormatConfig = DEFAULT_FORMAT_CONFIG): LineRowData {
   const status = a.status ?? (kind === "bulk" ? "ACTIVE" : "AVAILABLE");
-  const facts = kind === "bulk" ? bulkFacts(a) : serializedFacts(a, extras);
+  const facts = kind === "bulk" ? bulkFacts(a) : serializedFacts(a, extras, config);
   if (a.tags?.length) facts.tags = { kind: "text", label: a.tags.join(", ") };
   return {
     id: a.id,

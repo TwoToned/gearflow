@@ -3,6 +3,7 @@
  * are derived on the server (`convex/lib/locationFacts.ts`); `Last movement` is stamped by
  * `convex/lib/locationMovement.ts` and prints `—` when absent, never a guess.
  */
+import { DEFAULT_FORMAT_CONFIG, formatDate, type FormatConfig } from "@/lib/formatters";
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData } from "@/lib/primitives/types";
@@ -76,18 +77,16 @@ export interface LocationSource {
   labelState: "printed" | "not-printed";
 }
 
-const day = (ms: number) => new Date(ms).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
-
 /** `412 / 600 · 69%` with a capacity; just the count without one (never a 0%). */
 export function capacityText(l: Pick<LocationSource, "stored" | "capacity" | "fill">): string {
   return l.capacity == null ? "not set" : `${l.stored} / ${l.capacity} · ${l.fill}%`;
 }
 
-export function locationRowOf(l: LocationSource, menu?: ActionMenuSpec): LineRowData {
+export function locationRowOf(l: LocationSource, menu?: ActionMenuSpec, config: FormatConfig = DEFAULT_FORMAT_CONFIG): LineRowData {
   const facts: Record<string, Fact> = {
     assets: { kind: "qty", value: l.stored },
     capacity: { kind: "text", label: capacityText(l) },
-    lastMovement: { kind: "text", label: l.lastMovement != null ? day(l.lastMovement) : "—" },
+    lastMovement: { kind: "text", label: l.lastMovement != null ? formatDate(new Date(l.lastMovement), config) : "—" },
   };
   if (l.address) facts.address = { kind: "text", label: l.address };
   if (l.tags.length) facts.tags = { kind: "text", label: l.tags.join(", ") };

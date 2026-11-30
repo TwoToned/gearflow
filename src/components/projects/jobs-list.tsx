@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatters } from "@/components/providers/format-provider";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, FileStack, TriangleAlert } from "lucide-react";
@@ -124,13 +125,14 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
   const [tagIds, setTagIds] = React.useState<string[] | null>(null);
 
   const pms = usePmRoster(orgId);
+  const { config } = useFormatters();
   const { data: session } = useSession();
   const userId = session?.user.id;
   const builtInViews = React.useMemo(() => jobsBuiltInViews(userId), [userId]);
   const rows = items.map((p) => {
     const menu = buildJobActions({ title: p.name, status: p.status }, rowCtxFor(p, perms, w, setDialog));
     const pmName = p.projectManagerId ? pms.nameOf.get(p.projectManagerId) : undefined;
-    const row = jobRowOf(p, { issues: issues?.[p.id] ?? null, blocking: blocking?.[p.id] ?? 0, pmName }, menu);
+    const row = jobRowOf(p, { issues: issues?.[p.id] ?? null, blocking: blocking?.[p.id] ?? 0, pmName }, menu, config);
     return { ...row, cells: { status: statusCell(row, p) } };
   });
 

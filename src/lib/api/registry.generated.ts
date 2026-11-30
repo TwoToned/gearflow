@@ -17869,6 +17869,38 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "crewRoles.peopleCounts",
+    "module": "crewRoles",
+    "fn": "peopleCounts",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "crew",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "crew",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "549a746c6908f6ab",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "Crew members per crew role (capped; atLeast lists roles at the cap), for the roles sheet's N people.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "crewRoles.ratesVisible",
     "module": "crewRoles",
     "fn": "ratesVisible",
@@ -73407,10 +73439,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1412,
-  agentReachable: 765,
-  queries: 495,
+  total: 1413,
+  agentReachable: 766,
+  queries: 496,
   mutations: 917,
-  agentReachableQueries: 357,
+  agentReachableQueries: 358,
   agentReachableMutations: 408,
 } as const;

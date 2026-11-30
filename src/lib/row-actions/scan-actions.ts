@@ -108,6 +108,8 @@ export interface TtCardMenuCtx {
   onOpen: (href: string) => void;
   /** Absent when the item has never been tested: there is no last test to repeat. */
   onQuickPass?: () => void;
+  /** Ticks every visual check (its own exact Undo); absent when no test profile applies. */
+  onPassAllVisual?: () => void;
   onClearScan: () => void;
   onRetire: () => void;
   /** Absent without `maintenance:create`, or for an item with no inventory asset. */
@@ -120,6 +122,7 @@ export function buildTtCardMenu(c: TtCardMenuCtx): ActionMenuSpec {
   return spec([
     c.assetId && { key: "open", label: "Open asset", group: "edit", icon: ExternalLink, onSelect: () => c.onOpen(`/assets/registry/${c.assetId}`) },
     c.onQuickPass && { key: "quick-pass", label: "Quick pass: repeat the last test", group: "edit", icon: RotateCcw, onSelect: c.onQuickPass },
+    c.onPassAllVisual && { key: "pass-all-visual", label: "Pass all visual", group: "edit", icon: CheckCheck, onSelect: c.onPassAllVisual },
     maintenanceItem(c.onCreateMaintenance),
     printLabelItem(c.onPrintLabel),
     { key: "tt", label: "Open in test & tag list", group: "organise", icon: ClipboardList, onSelect: () => c.onOpen(`/test-and-tag/${c.ttId}`) },

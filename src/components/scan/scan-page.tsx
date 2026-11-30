@@ -216,7 +216,7 @@ function ScanPageBody({ session, held, mode }: { session: Session; held: ScanMod
       <header className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-page-title font-extrabold leading-tight tracking-tight text-ink">Scan</h1>
-          {isMobile ? <p className="text-caption text-muted">{phoneSubtitle(mode, model.tt.tester?.name)}</p> : null}
+          {isMobile ? <p className="text-caption text-muted">{phoneSubtitle(mode, model.tt.tester?.name, (mode === "check" ? model.checkCard : model.testCard)?.location?.name)}</p> : null}
         </div>
         {isMobile ? null : primary}
         <ActionMenu spec={pageMenu} label="Scan page actions" />
@@ -301,9 +301,9 @@ function ScanPageBody({ session, held, mode }: { session: Session; held: ScanMod
   );
 }
 
-/** Phone head: `Check · Sam Tester` (§9i.6) — the mode, and who is scanning / testing. */
-function phoneSubtitle(mode: ScanMode, name: string | undefined): string {
-  return name ? `${SCAN_MODE_LABELS[mode]} · ${name}` : SCAN_MODE_LABELS[mode];
+/** Phone head: `Check · Sam Tester · Warehouse A` (§9i.6) — the mode, who is scanning / testing, and where the loaded item is. */
+function phoneSubtitle(mode: ScanMode, name: string | undefined, location?: string | null): string {
+  return [SCAN_MODE_LABELS[mode], name, location].filter(Boolean).join(" · ");
 }
 
 const DOCK_PLACEHOLDER: Record<ScanMode, string> = { check: "Scan or type a tag to check", tt: "Scan or type a tag or test tag" };

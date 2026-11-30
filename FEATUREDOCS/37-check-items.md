@@ -312,3 +312,5 @@ since checks only fire at PREP/DE-PREP — see the policy note above).
 ### Scan page: unknown tag and label
 - An unknown tag's `Register an asset with this tag` opens the Assets create sheet with that tag filled (`/assets/registry?new=serialized&tag=`; `/assets/registry/new` forwards `tag`).
 - The card ⋯ (both modes) has `Print label` (the asset label dialog). Form-level Photos on a check is not built: the check write only stores photos per failed item.
+- Test & tag's card ⋯ has `Pass all visual` (the same draft pass as the section button and Ctrl+Shift+P, present only when a test profile applies). The phone subtitle is
+  `Check · <tester> · <location>`.

@@ -24,6 +24,8 @@ import {
   Accordion, AccordionContent, AccordionItem, AccordionTrigger,
 } from "@/components/ui/accordion";
 import { SmartFormSection, SmartFormField } from "@/components/ui/smart-form";
+import { announceListWrite } from "@/lib/list-write-toast";
+import { ClientContactsField, useContactsEditor } from "./client-contacts-field";
 import { useSheetAnnounce } from "./use-sheet-announce";
 
 /**
@@ -64,13 +66,32 @@ export function ClientSheet({ initialData, onClose, onSaved }: ClientSheetProps)
   const clientWrites = useClientWrites();
   const announce = useSheetAnnounce("client");
   const [saving, setSaving] = useState(false);
+  // Edit only: the contacts rows (create seeds the primary contact from the fields below).
+  const contacts = useContactsEditor(orgId, initialData?.id);
+
+  /** The contacts save: ONE write, its own exact Undo (ids only), a toast that says so. */
+  const saveContacts = async (clientId: string, name: string) => {
+    const changes = contacts.changes();
+    if (!changes) return;
+    const r = await clientWrites.applyContacts(clientId, changes);
+    if (!r.changed) return;
+    announceListWrite({
+      title: `Saved contacts on ${name}`,
+      undoneTitle: `Undone · contacts on ${name} restored`,
+      performUndo: async () => void (await clientWrites.undoContacts(clientId, r.auditId)),
+    });
+  };
 
   const submit = form.handleSubmit(async (data) => {
     setSaving(true);
     try {
-      const saved = initialData ? await clientWrites.update(initialData.id, data) : await clientWrites.create(data);
-      if (initialData) announce.updated("client", data.name, saved);
-      else announce.created("client", data.name, saved);
+      // An edit that changed only the contacts writes no client fields.
+      const fieldsChanged = !initialData || form.formState.isDirty;
+      const saved = !initialData ? await clientWrites.create(data) : fieldsChanged ? await clientWrites.update(initialData.id, data) : { id: initialData.id, auditId: "" };
+      if (initialData) {
+        if (fieldsChanged) announce.updated("client", data.name, saved);
+        await saveContacts(initialData.id, data.name);
+      } else announce.created("client", data.name, saved);
       onClose();
       onSaved?.(saved);
     } catch (e) {
@@ -89,7 +110,7 @@ export function ClientSheet({ initialData, onClose, onSaved }: ClientSheetProps)
       primaryLabel={isEditing ? "Save" : "Create client"}
       onSubmit={submit}
       submitting={saving}
-      dirty={form.formState.isDirty}
+      dirty={form.formState.isDirty || contacts.changes() !== null}
     >
       <div className="space-y-8">
         {/* Identity */}
@@ -145,6 +166,13 @@ export function ClientSheet({ initialData, onClose, onSaved }: ClientSheetProps)
                 <Input {...form.register("contactPhone")} placeholder="+61 400 000 000" />
               </SmartFormField>
             </div>
+          </SmartFormSection>
+        )}
+
+        {/* Contacts — edit: the rows (create seeds the primary contact from the Contact fields above). One write, one Undo. */}
+        {isEditing && (
+          <SmartFormSection title="Contacts" hint="Who to send quotes, dockets and invoices to. Saved with the client; one is primary.">
+            <ClientContactsField editor={contacts} />
           </SmartFormSection>
         )}
 

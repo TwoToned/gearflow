@@ -2,6 +2,7 @@ import {
   ArrowRightLeft,
   AlertTriangle,
   BookmarkPlus,
+  Boxes,
   CircleCheck,
   CircleDashed,
   Copy,
@@ -26,6 +27,7 @@ import { canDiscloseGroupChild } from "@/lib/group-child-disclosure";
 import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primitives/types";
 import { canDuplicateLine } from "@/lib/line-duplicate";
 import { canExcludeFromRoi } from "@/lib/roi";
+import { saleLineHasPrepProgress } from "../../../convex/lib/saleSource";
 
 /** The facts about a gear line the menu depends on (all already on the row). */
 export interface GearLineActionRow {
@@ -34,6 +36,10 @@ export interface GearLineActionRow {
   modelId?: string | null;
   type?: string | null;
   saleMode?: string | null;
+  /** Prep progress: a picked / prepped / out sale cannot change its stock source. */
+  salePickedAt?: number | null;
+  prepStatus?: string | null;
+  checkedOutQuantity?: number | null;
   isOptional?: boolean | null;
   assetId?: string | null;
   kitId?: string | null;
@@ -76,6 +82,8 @@ export interface GearLineActionCtx {
   onToggleOptional?: () => void;
   /** A from-fleet sale only: put the stock back (the existing `unsellLineItemNative`). */
   onUnsell?: () => void;
+  /** A new-stock sale not yet prepped: `Sell from the rental fleet…` (`saleSourceWrites`, exact Undo). */
+  onSellFromFleet?: () => void;
   onMarker?: (status: "needs_review" | "follow_up" | "resolved") => void;
   onReportIssue?: () => void;
   onTogglePriceReveal?: () => void;
@@ -141,6 +149,16 @@ function unsellItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
       },
     }
   );
+}
+
+/**
+ * A new-stock sale only, and only BEFORE the line is prepped (owner decision 2026-12-01; the server refuses it
+ * otherwise, `convex/lib/saleSource.ts` is the one predicate): opens the fleet-unit choice.
+ */
+function sellFromFleetItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
+  const ok =
+    ctx.onSellFromFleet && row.type === "SALE" && row.saleMode === "NEW_STOCK" && !!row.modelId && !saleLineHasPrepProgress(row, []);
+  return ok && { key: "sell-from-fleet", label: "Sell from the rental fleet…", group: "edit", icon: Boxes, onSelect: ctx.onSellFromFleet! };
 }
 
 /** A kit line only: the one switch between members priced and one kit price (the label names the OTHER mode). */
@@ -265,6 +283,7 @@ export const buildGearLineActions: RowActionBuilder<GearLineActionRow, GearLineA
     ...editItems(ctx),
     ...(ctx.extraItems ?? []),
     unsellItem(row, ctx),
+    sellFromFleetItem(row, ctx),
     ...organiseItems(row, ctx),
     ...documentItems(row, ctx),
     ...reportingItems(row, ctx),

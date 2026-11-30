@@ -133,5 +133,25 @@ export function useEquipmentLineCopyWrites({
     }
   };
 
-  return { duplicateLine, syncKit, setKitPricing };
+  /** A new-stock sale -> the rental fleet (before it is prepped): ONE write, ONE exact Undo (refused if anything changed since). */
+  const setSaleSource = async (id: string, choice: { assetId?: string; bulkAssetId?: string }) => {
+    try {
+      const res = await lineItemWrites.setSaleSource(id, choice);
+      invalidate();
+      if (res.warning) toast.warning(res.warning);
+      announceListWrite({
+        title: "Sale now sold from the rental fleet",
+        undoneTitle: "Sale back on new stock",
+        performUndo: async () => {
+          await lineItemWrites.undoSaleSource(id, res.auditId);
+          invalidate();
+        },
+      });
+    } catch (e) {
+      showError(e, { fallbackTitle: "Could not change where the sale's stock comes from" });
+      throw e;
+    }
+  };
+
+  return { duplicateLine, syncKit, setKitPricing, setSaleSource };
 }

@@ -48,6 +48,7 @@ vi.mock("../../../convex/_generated/api", () => ({
     lineItemRoiWrites: { setRoiExclusionManyNative: {}, undoRoiExclusionManyNative: {} },
     lineItemDuplicateWrites: { duplicateLineNative: {}, undoDuplicateLineNative: {} },
     kitPricingWrites: { setKitPricingModeNative: {}, undoKitPricingModeNative: {} },
+    saleSourceWrites: { setSaleSourceNative: {}, undoSaleSourceNative: {} },
   },
 }));
 

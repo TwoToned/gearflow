@@ -237,6 +237,8 @@ export function useLineItemWrites() {
   const undoDuplicateM = useMutation(api.lineItemDuplicateWrites.undoDuplicateLineNative);
   const kitPricingM = useMutation(api.kitPricingWrites.setKitPricingModeNative);
   const undoKitPricingM = useMutation(api.kitPricingWrites.undoKitPricingModeNative);
+  const saleSourceM = useMutation(api.saleSourceWrites.setSaleSourceNative);
+  const undoSaleSourceM = useMutation(api.saleSourceWrites.undoSaleSourceNative);
 
   const actor = () => ({
     userId: session?.user.id ?? "",
@@ -608,6 +610,23 @@ export function useLineItemWrites() {
     undoKitPricingMode: async (id: string, forwardAuditId: string): Promise<{ projectId: string }> => {
       try {
         return await undoKitPricingM({ orgId: requireOrg(), id, forwardAuditId, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    /** A new-stock sale's source -> the rental fleet (before it is prepped), one write with an exact Undo. */
+    setSaleSource: async (id: string, choice: { assetId?: string; bulkAssetId?: string }): Promise<{ auditId: string; warning?: string }> => {
+      try {
+        return await saleSourceM({ orgId: requireOrg(), id, to: "FROM_RENTAL_STOCK", ...choice, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    /** The exact Undo of `setSaleSource`: ids only, read back from the forward audit row. */
+    undoSaleSource: async (id: string, forwardAuditId: string): Promise<{ projectId: string }> => {
+      try {
+        return await undoSaleSourceM({ orgId: requireOrg(), id, forwardAuditId, auditId: createId(), actor: actor(), now: Date.now() });
       } catch (e) {
         throw mapNativeWriteError(e);
       }

@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import type { InlineLineItemPatch } from "@/lib/line-item-edit-payload";
 import type { LineItemData } from "./equipment-row-types";
+import { SaleSourceDialog, type SaleSourceChoice } from "./sale-source-dialog";
 import { equipmentRowModel } from "@/lib/equipment-row-model";
 
 /**
@@ -19,13 +20,17 @@ export function useEquipmentLineExtras({
   orgId,
   projectId,
   inlineUpdate,
+  setSaleSource,
 }: {
   orgId?: string;
   projectId: string;
   inlineUpdate: (item: LineItemData, patch: InlineLineItemPatch) => Promise<unknown>;
+  /** The tab's one `setSaleSource` closure; absent = the member cannot move a sale to the fleet (no menu entry). */
+  setSaleSource?: (id: string, choice: SaleSourceChoice) => Promise<unknown>;
 }) {
   const [commentLineId, setCommentLineId] = React.useState<string | null>(null);
   const [renaming, setRenaming] = React.useState<LineItemData | null>(null);
+  const [selling, setSelling] = React.useState<LineItemData | null>(null);
 
   const overlays = (
     <>
@@ -45,12 +50,14 @@ export function useEquipmentLineExtras({
         />
       )}
       <RenameLineDialog item={renaming} onClose={() => setRenaming(null)} onSave={(item, name) => inlineUpdate(item, { field: "description", value: name })} />
+      {setSaleSource && <SaleSourceDialog item={selling} onClose={() => setSelling(null)} onConfirm={(item, choice) => setSaleSource(item.id, choice)} />}
     </>
   );
 
   return {
     commentOn: orgId ? (item: LineItemData) => setCommentLineId(item.id) : undefined,
     renameLine: (item: LineItemData) => setRenaming(item),
+    sellFromFleet: setSaleSource ? (item: LineItemData) => setSelling(item) : undefined,
     overlays,
   };
 }

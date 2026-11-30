@@ -50,6 +50,8 @@ export interface LineItemData {
   /** Set only when `type === "SALE"` — which stock pool the sale drew from.
    *  Drives the Sale badge's sub-label (equipment-row-descriptors.ts). */
   saleMode?: string | null;
+  /** A new-stock sale the packer has picked (prep progress): its stock source can no longer change. */
+  salePickedAt?: number | null;
   priceBreakdown?: string | null;
   priceOverridden?: boolean;
   /** True when `unitPrice`/`discount` were forced to $0/unset by the server's

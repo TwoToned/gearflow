@@ -129,6 +129,19 @@ describe("buildGearLineActions", () => {
     expect(label({ ...row, isContainerLineItem: true })).toBeUndefined();
   });
 
+  it("Sell from the rental fleet only on a new-stock sale that is not yet prepped", () => {
+    const sale = { ...row, type: "SALE", saleMode: "NEW_STOCK" };
+    const ctx = { ...all, onSellFromFleet: vi.fn() };
+    expect(keys(sale, ctx)).toContain("sell-from-fleet");
+    expect(keys(sale, all)).not.toContain("sell-from-fleet");
+    expect(keys({ ...sale, saleMode: "FROM_RENTAL_STOCK" }, ctx)).not.toContain("sell-from-fleet");
+    expect(keys(row, ctx)).not.toContain("sell-from-fleet");
+    expect(keys({ ...sale, modelId: null }, ctx)).not.toContain("sell-from-fleet");
+    for (const started of [{ salePickedAt: 1 }, { status: "PREPPED" }, { status: "CHECKED_OUT" }, { prepStatus: "PACKED" }, { checkedOutQuantity: 1 }]) {
+      expect(keys({ ...sale, ...started }, ctx)).not.toContain("sell-from-fleet");
+    }
+  });
+
   it("Un-sell only on a from-fleet sale", () => {
     const ctx = { ...all, onUnsell: vi.fn() };
     expect(keys({ ...row, type: "SALE", saleMode: "NEW_STOCK" }, ctx)).not.toContain("unsell");

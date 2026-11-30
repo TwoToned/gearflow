@@ -1349,9 +1349,15 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
       flag === "showOnQuote" ? "Quote visibility updated" : "Client documents updated",
     );
   const lineCopyWrites = useEquipmentLineCopyWrites({ lineItemWrites, invalidate, projectId });
-  const lineExtras = useEquipmentLineExtras({ orgId, projectId, inlineUpdate: handleInlineLineItemUpdate });
+  const lineExtras = useEquipmentLineExtras({
+    orgId,
+    projectId,
+    inlineUpdate: handleInlineLineItemUpdate,
+    setSaleSource: canDragEquipment && canUpdateAsset ? lineCopyWrites.setSaleSource : undefined,
+  });
   const handlers: EquipmentHandlers = {
     commentOn: lineExtras.commentOn,
+    sellFromFleet: lineExtras.sellFromFleet,
     renameLine: canDragEquipment ? lineExtras.renameLine : undefined,
     duplicateLine: canDragEquipment ? (item) => void lineCopyWrites.duplicateLine(item.id) : undefined,
     syncKit: canDragEquipment ? (item) => void lineCopyWrites.syncKit(item.id) : undefined,

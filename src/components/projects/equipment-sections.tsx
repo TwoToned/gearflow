@@ -80,6 +80,8 @@ export interface EquipmentHandlers {
   toggleLineOptional?: (item: LineItemData) => void;
   /** A from-fleet sale's `Un-sell`: absent without `asset:update` + line edit. */
   unsellLine?: (item: LineItemData) => void;
+  /** A new-stock sale's `Sell from the rental fleet…` (before it is prepped): absent without `asset:update` + line edit. */
+  sellFromFleet?: (item: LineItemData) => void;
   /** `Duplicate` and a kit line's `Sync members from the kit` (BK-E writes); absent without `manage_line_items`. */
   duplicateLine?: (item: LineItemData) => void;
   syncKit?: (item: LineItemData) => void;
@@ -433,6 +435,7 @@ function gearMenu(item: LineItemData, c: Ctx, where: LineWhere, model: ReturnTyp
       shortBy: over?.overBy,
       onToggleOptional: h.toggleLineOptional ? () => h.toggleLineOptional?.(item) : undefined,
       onUnsell: h.unsellLine ? () => h.unsellLine?.(item) : undefined,
+      onSellFromFleet: h.sellFromFleet ? () => h.sellFromFleet?.(item) : undefined,
       ...copyVerbs(h, item),
       ...openVerbs(h, item, where.inGroup),
       onMarker: (s) => h.setMarker(item.id, s),

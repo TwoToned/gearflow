@@ -161,6 +161,7 @@ export const getDetail = query({
       expectedDate: order.expectedDate ?? null,
       receivedDate: order.receivedDate ?? null,
       returnDueDate: order.returnDueDate ?? null,
+      poNumber: order.poNumber ?? null,
       returnedDate: order.returnedDate ?? null,
       ...(showMoney ? { subtotal: order.subtotal ?? null, taxAmount: order.taxAmount ?? null, total: order.total ?? null } : {}),
       notes: order.notes ?? null,

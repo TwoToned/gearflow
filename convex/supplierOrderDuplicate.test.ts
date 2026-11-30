@@ -117,3 +117,23 @@ describe("supplierOrdersWrites.undoDuplicateNative", () => {
     await expect(undo(t, { orgId: "org_2" }, asOther)).rejects.toThrow();
   });
 });
+
+describe("supplier order poNumber", () => {
+  test("create stores it trimmed, a duplicate does not copy it, an edit sets it and its Undo restores it", async () => {
+    const t = makeT(); await seed(t);
+    await t.withIdentity(asUser).mutation(api.supplierOrdersWrites.createNative, { id: "n1", orgId: ORG, supplierId: "s1", orderNumber: "PO-9", type: "PURCHASE", poNumber: "  4500123 ", now: NOW, actor, auditId: "c1" });
+    const get = (id: string) => t.run(async (ctx) => ctx.db.query("supplierOrders").withIndex("by_cuid", (q) => q.eq("id", id)).first());
+    expect((await get("n1"))?.poNumber).toBe("4500123");
+    await t.withIdentity(asUser).mutation(api.supplierOrdersWrites.duplicateNative, { id: "n2", orgId: ORG, sourceId: "n1", now: NOW + 1, actor, auditId: "c2" });
+    expect((await get("n2"))?.poNumber).toBeUndefined();
+    await t.withIdentity(asUser).mutation(api.supplierOrdersWrites.updateNative, { id: "n1", orgId: ORG, status: "DRAFT", poNumber: "777", now: NOW + 2, actor, auditId: "e1" });
+    expect((await get("n1"))?.poNumber).toBe("777");
+    await t.withIdentity(asUser).mutation(api.supplierOrdersWrites.undoHireChangeNative, { id: "n1", orgId: ORG, forwardAuditId: "e1", now: NOW + 3, actor });
+    expect((await get("n1"))?.poNumber).toBe("4500123");
+  });
+
+  test("rejects a PO number over the 100-char bound", async () => {
+    const t = makeT(); await seed(t);
+    await expect(t.withIdentity(asUser).mutation(api.supplierOrdersWrites.createNative, { id: "n1", orgId: ORG, supplierId: "s1", orderNumber: "PO-9", type: "PURCHASE", poNumber: "9".repeat(101), now: NOW, actor, auditId: "c1" })).rejects.toThrow(/poNumber/);
+  });
+});

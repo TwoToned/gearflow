@@ -40,8 +40,9 @@ const actorValidator = v.object({ userId: v.string(), userName: v.string() });
  * runs client-side only; a browser-direct caller invoking this mutation skips it
  * entirely (R-8.6.2).
  */
-function assertSupplierOrderFields(f: { orderNumber?: string; notes?: string }): void {
+function assertSupplierOrderFields(f: { orderNumber?: string; poNumber?: string; notes?: string }): void {
   if (f.orderNumber != null) assertStrLen(f.orderNumber, "orderNumber", { min: 1, max: 100 });
+  assertStrLen(f.poNumber, "poNumber", { max: 100 });
   assertStrLen(f.notes, "notes", { max: 2000 });
 }
 
@@ -58,6 +59,7 @@ export const createNative = mutation({
     expectedDate: v.optional(v.number()),
     receivedDate: v.optional(v.number()),
     projectId: v.optional(v.string()),
+    poNumber: v.optional(v.string()),
     notes: v.optional(v.string()),
     now: v.number(),
     actor: actorValidator,
@@ -106,6 +108,7 @@ export const createNative = mutation({
       expectedDate: a.expectedDate ?? undefined,
       receivedDate: a.receivedDate ?? undefined,
       projectId: a.projectId || undefined,
+      poNumber: a.poNumber?.trim() || undefined,
       notes: a.notes || undefined,
       createdById: actor.userId,
       createdAt: a.now,
@@ -132,6 +135,7 @@ export const updateFields = {
   status: enums.SupplierOrderStatus,
   orderDate: v.optional(v.number()),
   expectedDate: v.optional(v.number()),
+  poNumber: v.optional(v.string()),
   notes: v.optional(v.string()),
 };
 
@@ -157,6 +161,7 @@ export const updateNative = mutation({
     const order = await ctx.db.query("supplierOrders").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
     if (!order || order.organizationId !== a.orgId) throw new ConvexError("Order not found");
     assertStrLen(a.notes, "notes", { max: 2000 }); // R-8.6.2: mirror supplierOrderUpdateSchema
+    assertStrLen(a.poNumber, "poNumber", { max: 100 });
 
     const previousStatus = order.status ?? "DRAFT";
     if (!isLegalOrderMove(previousStatus, a.status)) throw new ConvexError(`Cannot transition from ${previousStatus} to ${a.status}`);
@@ -165,6 +170,7 @@ export const updateNative = mutation({
       status: a.status,
       orderDate: a.orderDate ?? undefined,
       expectedDate: a.expectedDate ?? undefined,
+      poNumber: a.poNumber?.trim() || undefined,
       notes: a.notes ?? undefined,
       updatedAt: a.now,
     };
@@ -176,7 +182,7 @@ export const updateNative = mutation({
 
     const summary = a.status !== previousStatus ? `Changed order ${order.orderNumber} status to ${a.status}` : `Updated order ${order.orderNumber}`;
     // The before/after of ONLY the changed fields, for the sheet's exact Undo (`undoHireChangeNative` is field-agnostic).
-    const diff = diffFields(order, { ...order, ...patch }, ["status", "orderDate", "expectedDate", "notes", "receivedDate"]);
+    const diff = diffFields(order, { ...order, ...patch }, ["status", "orderDate", "expectedDate", "poNumber", "notes", "receivedDate"]);
     if (diff) {
       await recordFieldEdit(ctx, { orgId: a.orgId, entityType: "supplierOrder", entityId: a.id, entityName: order.orderNumber, auditId: a.auditId, actor, now: a.now, diff, summary });
     } else {

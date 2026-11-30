@@ -259,7 +259,7 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
     },
     {
       value: "contacts", label: "Contacts", count: contacts.length,
-      panel: <ContactsTab contacts={contacts} canUpdate={canUpdate} onAdd={(v) => recordWrites.addContact(id, v)} onEdit={(cid, v) => recordWrites.updateContact(id, cid, v)} onRemove={(cid, label) => recordWrites.removeContact(id, cid, label)} />,
+      panel: <ContactsTab contacts={contacts} canUpdate={canUpdate} onAdd={(v) => recordWrites.addContact(id, v)} onEdit={(cid, v) => recordWrites.updateContact(id, cid, v)} onMakePrimary={(cid, label) => recordWrites.makePrimary(id, cid, label)} onRemove={(cid, label) => recordWrites.removeContact(id, cid, label)} />,
     },
     {
       value: "documents", label: "Documents", count: documents.length,

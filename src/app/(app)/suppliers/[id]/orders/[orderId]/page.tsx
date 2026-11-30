@@ -5,7 +5,7 @@ import { use, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CopyPlus, Pencil, Trash2 } from "lucide-react";
+import { CopyPlus, PackageCheck, Pencil, Trash2 } from "lucide-react";
 
 import { api } from "../../../../../../../convex/_generated/api";
 import { useSupplierOrderDetail } from "@/hooks/use-supplier-orders";
@@ -22,6 +22,7 @@ import { RecordHistory } from "@/components/people/record-history";
 import { RecordRows, RecordShell, type HealthItem, type RecordRow, type RecordTab } from "@/components/people/record-shell";
 import { HireDateDialog, type HireMode } from "@/components/suppliers/orders/hire-dialogs";
 import { useDuplicateOrder } from "@/components/suppliers/orders/use-duplicate-order";
+import { canReceiveOrder, useReceiveOrder } from "@/components/suppliers/orders/use-receive-order";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { OrderFilesPanel, type OrderFileRow } from "@/components/suppliers/record/order-files-panel";
@@ -119,6 +120,7 @@ function OrderRecord({
   const canDelete = useCanDo("supplier", "delete");
   const canCreate = useCanDo("supplier", "create");
   const duplicateOrder = useDuplicateOrder(orgId);
+  const receiveOrder = useReceiveOrder();
   const now = useStableNow();
   const recordWrites = useSupplierRecordWrites(orgId);
   const orderWrites = useSupplierOrderWrites();
@@ -163,6 +165,7 @@ function OrderRecord({
   const menu: ActionMenuSpec = {
     items: [
       ...(canUpdate ? [{ key: "edit", label: "Edit order…", group: "edit" as const, icon: Pencil, onSelect: onEdit }] : []),
+      ...(canUpdate && canReceiveOrder(order.status) ? [{ key: "receive", label: "Receive the gear…", group: "edit" as const, icon: PackageCheck, onSelect: () => void receiveOrder({ id: orderId, supplierId, orderNumber: order.orderNumber, type: order.type as never, status: order.status as never, orderDate: order.orderDate, expectedDate: order.expectedDate, poNumber: order.poNumber, notes: order.notes }), confirm: { title: `Receive the gear on ${order.orderNumber}?`, body: `Marks ${plural(units, "unit")} received today and the order Received. You can undo it right after.`, confirmLabel: "Receive" } }] : []),
       ...(canUpdate && onHire ? [{ key: "extend", label: "Extend hire…", group: "edit" as const, onSelect: () => setHire("extend") }, { key: "return", label: "Mark returned…", group: "edit" as const, onSelect: () => setHire("return") }] : []),
       ...(canUpdate ? [{ key: "invoice", label: order.invoice ? "Replace supplier invoice…" : "Attach supplier invoice…", group: "edit" as const, onSelect: pickInvoice }] : []),
       ...(canCreate ? [{ key: "duplicate", label: "Duplicate order", group: "organise" as const, icon: CopyPlus, onSelect: () => void duplicateOrder({ id: orderId, orderNumber: order.orderNumber }, (copy) => router.push(`/suppliers/${supplierId}/orders/${copy.id}`)) }] : []),
@@ -199,6 +202,7 @@ function OrderRecord({
         <Column title="Order" links={order.project ? <LinkButton href={`/projects/${order.project.id}?tab=equipment`}>{order.project.projectNumber} Equipment ›</LinkButton> : undefined}>
           <Line label="Type">{typeLabel}</Line>
           <Line label={order.type === "PURCHASE" ? "Purchase order" : "Order no."}><span className="t-mono">{order.orderNumber}</span></Line>
+          <Line label="PO number">{order.poNumber ? <span className="t-mono">{order.poNumber}</span> : null}</Line>
           <Line label="Supplier">{order.supplier ? <Link href={`/suppliers/${supplierId}`} className="hover:underline">{order.supplier.name}</Link> : null}</Line>
           <Line label="Job">{order.project ? <Link href={`/projects/${order.project.id}`} className="hover:underline">{jobLabel}</Link> : null}</Line>
         </Column>

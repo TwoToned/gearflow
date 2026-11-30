@@ -9,6 +9,7 @@ export const supplierOrderSchema = z.object({
   expectedDate: z.union([z.literal(""), z.coerce.date()]).optional().transform(v => v === "" ? undefined : v),
   receivedDate: z.union([z.literal(""), z.coerce.date()]).optional().transform(v => v === "" ? undefined : v),
   projectId: z.string().optional(),
+  poNumber: z.string().max(100).optional(),
   notes: z.string().max(2000).optional(),
 });
 
@@ -23,6 +24,7 @@ export const supplierOrderUpdateSchema = supplierOrderSchema.pick({
   status: true,
   orderDate: true,
   expectedDate: true,
+  poNumber: true,
   notes: true,
 });
 

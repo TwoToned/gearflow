@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { usePlatformName } from "@/lib/use-platform-name";
 import { useBreadcrumbs } from "@/components/layout/breadcrumbs";
+import { usePhoneHeader } from "@/components/layout/shell-header";
+import type { ActionMenuSpec } from "@/lib/primitives/types";
 
 /**
  * Sets the document title and favicon dynamically, and names the record for the
@@ -11,12 +13,18 @@ import { useBreadcrumbs } from "@/components/layout/breadcrumbs";
  * gets a real trail with no extra call. A list page's title is ignored by the trail
  * (it only fills an id segment).
  *
+ * `identity` and `menu` are the PHONE header's second line and ⋯ (`usePhoneHeader`,
+ * shell-header.tsx): the same two props on the same component, so a page publishes its
+ * identity line and Page actions with no second mechanism.
+ *
  * Usage: <PageMeta title="Pippin" /> → "Pippin — RVLT Flow"
  *        <PageMeta title="Settings" /> → "Settings — RVLT Flow"
+ *        <PageMeta title="#2341 Hilton" identity="Equipment · Confirmed · 12 – 14 Nov" menu={spec} />
  */
-export function PageMeta({ title }: { title?: string }) {
+export function PageMeta({ title, identity, menu }: { title?: string; identity?: string; menu?: ActionMenuSpec }) {
   const platformName = usePlatformName();
   useBreadcrumbs(title);
+  usePhoneHeader({ identity, menu });
 
   useEffect(() => {
     document.title = title

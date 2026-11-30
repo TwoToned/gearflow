@@ -157,3 +157,20 @@ deliverable; a server-side sender (a job that signs a Web Push request per subsc
 and calls the push service, on a `notifications`-table event) is a follow-up big enough to
 deserve its own pass rather than being rushed into an already-large phase. `worker/index.ts`'s
 `push` handler has no effect until that sender exists.
+
+## UX fidelity pass (2026-11-30)
+
+- **Task row ⋯** (`buildTaskRowActions`): Edit… · Link a file or line… · Duplicate · Move to top · Mark done/Reopen ·
+  Mark in progress / Back to "To do" · Mark cancelled · Due ▸ · Delete. All existing writes: status verbs are
+  `useTaskActions().patch`, Duplicate is `create` (`<title> (copy)`, same notes/priority/due/assignee), Move to top is
+  `reorder` within the group (absent when already first), Link opens `LinkToTaskDialog` (files + equipment lines
+  through the ONE link write and its exact Undo). Service links do not exist (`projectTaskLinks` kinds are lineItem /
+  file / discussion): needs backend.
+- **Due label** (`taskDueLabel`): `Today` / `Tomorrow` / `Fri 7 Nov`, then `· overdue`; a done/cancelled row is muted
+  (`done Fri 6 Nov` / `cancelled`, no assignee/due menus).
+- **Section heading counts** (`section-meta.tsx`): `TASKS · 5 open · 1 overdue`, `FILES · 6 · 1 without a category`,
+  `DISCUSSION · 2 open · 1 blocking`, read from the sections' own subscriptions.
+- **Discussion** renders `discussion-threads.tsx` (composer on top that opens in place, author name, age,
+  `● Blocking · holds prep`, `n replies ›`, `Resolve` / `Block prep`, `Show n resolved ›`) over the SAME
+  `useCollaborationWrites` the Sheet's `CommentThreadBody` uses, which stays for every other consumer.
+- **Phone**: the section nav is a filled chip row (active chip dark) and a sticky `+ Add task` focuses the add row.

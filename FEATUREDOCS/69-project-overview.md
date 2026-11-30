@@ -262,6 +262,16 @@ Finance tab's `StalePricingBanner` and is deliberately not a readiness row.
 
 ## Related
 
+### UX fidelity pass (2026-11-30)
+
+- The quote line prints `v3 accepted Thu 6 Nov · PO 77812` (the live quote row's `acceptedAt` / `acceptanceRef`) and
+  offers `New version` (the Finance rail's own `quoteWrites.newVersion`, absent while a draft is open).
+- `rentalDatesLabel` is `Thu 12 – Sat 14 Nov · 3 days` (month once when shared).
+- Not built (needs backend / owner decision): a Where **access note** (no field exists), the Edit-dates sheet's
+  "move the services and crew calls with the window" toggle (no write retimes them), a paperwork readiness row (which
+  documents a job requires is not defined), `Deposit paid` invoicing wording (Phase 10 derivation merge), and an
+  Overview margin toggle (§6b keeps margin off Overview).
+
 - [10 — Projects](./10-projects.md) · [62 — Lifecycle locks](./62-project-lifecycle-locks.md)
 - [64 — Incident reporting](./64-incident-reporting.md) — the incidents the row counts
 - [65 — Overbookings & Gaps board](./65-overbookings-gaps-board.md) — the org-wide sibling

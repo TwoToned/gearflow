@@ -535,7 +535,13 @@ core layer (`PointerSensor`, 6 px activation; grips are desktop-only).
   case under the same id and restores those lines by `restorePlannedContainers`;
   an asset-backed case offers no Undo (the container's model is not on the
   container row, so it cannot be re-created exactly).
-- **Toolbar / tab ⋯.** Bare search, `Category ▾`, `Status ▾`, `Clear`; tab ⋯ = Print
+- **Line ⋯ (fidelity pass 2026-11-30).** `buildPackingLineActions`: `Plan into… ▸`, `Unplan (back from X)`, then the
+  links `Show on Equipment` / `Open the warehouse page` (a packed line shows `Move it in the warehouse` instead). A
+  packed line or one in a sealed case keeps ONLY the links (plan verbs are absent, the ⋯ is never empty); `planInto`
+  stays the one plan writer. The footer's right side is `n lines not planned` / `Nothing left to plan`, `· n shown`
+  while filtering; the Unplanned card hints `Drag a line onto a case, or tick lines and use Plan into…`; an empty
+  case says `Drop lines here, or tick lines and use Plan into…` (`Sealed and empty.` when sealed).
+- **Toolbar / tab ⋯.** Bare search, `Category ▾`, `Status ▾` (bare filter WORDS that read their value, menus), `Clear`; tab ⋯ = Print
   all case labels, Manifest, Select the unplanned, Show every / fewer lines, Open
   the warehouse page (desktop only). `+ Add case` is an outline button on desktop
   and the red pinned bar on a phone, replaced by the bulk bar while anything is

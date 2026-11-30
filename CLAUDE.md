@@ -1220,8 +1220,10 @@ Versions is a job tab (`?tab=versions`; `V` and ⋯ › Version › Manage versi
   (`versionsPreview.versionRowFacts`: the newest 6 versions, `plannedCount` only for the newest 3, budgeted
   on TOTAL documents, `truncated`/`null` when a cap bites). Never add per-row queries.
 - **Compare is a read-only SHEET** (`compare/compare-sheet.tsx`, a 92% bottom sheet on a phone), not a page
-  mode: it renders `versionsRead.compareVersions` (no second diff) with both side pickers, the money bridge
-  jump and the `n`/`p` stepper. **Make live is ONE dialog** (`versions/make-live-dialog.tsx`: counts-only
+  mode: it renders `versionsRead.compareVersions` (no second diff) as both side pickers, a one-line bridge
+  `$A → $B · +$Δ`, plain Added / Removed / Changed / Services groups (`buildChangeSections`, signed amounts) and a
+  muted `Packing plan · n lines` row (`packingPlanLineCount`, derived from the plan the read already loads, never
+  priced). **Make live is ONE dialog** (`versions/make-live-dialog.tsx`: counts-only
   preview that fails OPEN, Undo only when `conflicts.length === 0`, server-checked via `expectLiveVersionId` AND `undoOfAuditId`: it refuses if ANY newer make-live exists on the
   project, so A→B→A can't be fooled; the reverse flip's own conflicts are surfaced, never discarded).
   `VersionOverlays` hosts both once under `ProjectVersionProvider`; every entry point calls the context's

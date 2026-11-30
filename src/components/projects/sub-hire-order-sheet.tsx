@@ -1,0 +1,253 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { StatusWord } from "@/components/ui/status-word";
+import { useFormatters } from "@/components/providers/format-provider";
+import { useSubHireWrites, type SubHireHeadInput } from "@/hooks/use-sub-hire-writes";
+import { getStatusIntent } from "@/lib/status-colors";
+import { formatLabel, subHireStatusLabels } from "@/lib/status-labels";
+import { nextOrderStep, orderMargin, orderSubLine, orderTrail, paymentTag } from "@/lib/sub-hire-order-facts";
+import { SUB_HIRE_TRANSITIONS, type SubHireOrderStatus } from "@/lib/sub-hire-transitions";
+import { cn } from "@/lib/utils";
+
+/**
+ * The order sheet (spec §7.5, prototype `orderSheet`): status trail, Cost / Charge / Margin tiles, the
+ * items with `Edit` and `Add an item`, and the paperwork. Every control is an EXISTING write
+ * (`setStatus`, `setPaymentStatus`, `update` for the supplier ref); the item editor is the existing
+ * `SubHireOrderDialog`, opened through `onEditItems`. Cost, margin and per-item cost words are only
+ * built when the caller says cost is visible. Purchase-order creation and file attachment need new
+ * backend reads, so they are not offered here.
+ */
+
+export interface OrderSheetItem {
+  id: string;
+  description: string;
+  quantity: number;
+  unitCost: number;
+  unitCharge: number;
+  showOnQuote: boolean;
+  showOnDocs: boolean;
+}
+
+export interface OrderSheetSource {
+  id: string;
+  orderNumber: string;
+  status: string;
+  supplierId: string;
+  projectId?: string | null;
+  supplier?: { name?: string | null } | null;
+  hireStart?: string | Date | null;
+  hireEnd?: string | Date | null;
+  supplierReference?: string | null;
+  paymentStatus?: string | null;
+  hasPurchaseOrder?: boolean;
+  showOnDocs?: boolean;
+  notes?: string | null;
+  defaultTargetCategoryId?: string | null;
+  defaultTargetGroupId?: string | null;
+  totalCharge?: number | null;
+  totalCost?: number | null;
+  items?: OrderSheetItem[];
+}
+
+export interface SubHireOrderSheetProps {
+  order: OrderSheetSource | null;
+  showCost: boolean;
+  /** Whether the member may change the order (status, payment, reference). */
+  canUpdate: boolean;
+  onClose: () => void;
+  /** Opens the existing order dialog on this order: the item editor (`Edit`, `Add an item`). */
+  onEditItems: (subHireId: string) => void;
+  /** After any write, so the tab refreshes what it does not subscribe to. */
+  onChanged?: () => void;
+}
+
+const PAYMENTS: ReadonlyArray<{ value: "UNPAID" | "PARTIALLY_PAID" | "PAID"; label: string }> = [
+  { value: "UNPAID", label: "Unpaid" },
+  { value: "PARTIALLY_PAID", label: "Part paid" },
+  { value: "PAID", label: "Paid" },
+];
+
+function headInput(o: OrderSheetSource, supplierReference: string): SubHireHeadInput {
+  return {
+    supplierId: o.supplierId,
+    projectId: o.projectId ?? undefined,
+    supplierReference,
+    hireStart: o.hireStart ?? undefined,
+    hireEnd: o.hireEnd ?? undefined,
+    showOnDocs: o.showOnDocs ?? false,
+    notes: o.notes ?? undefined,
+    defaultTargetCategoryId: o.defaultTargetCategoryId ?? null,
+    defaultTargetGroupId: o.defaultTargetGroupId ?? null,
+  };
+}
+
+function Trail({ status }: { status: string }) {
+  const steps = orderTrail(status);
+  if (!steps) return null;
+  return (
+    <ol aria-label="Order status" className="mt-3 flex flex-wrap items-center gap-1 text-caption">
+      {steps.map((s, i) => (
+        <li key={s.status} aria-current={s.state === "current" ? "step" : undefined} className="flex items-center gap-1">
+          {i > 0 && <span className="text-muted" aria-hidden>›</span>}
+          <span className={cn(s.state === "current" ? "font-semibold text-ink" : s.state === "done" ? "text-ink-2" : "text-muted")}>{s.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Tile({ label, value, tone }: { label: string; value: string; tone?: "warn" }) {
+  return (
+    <div className="rounded-[var(--r)] border border-line p-3">
+      <div className="text-overline text-muted">{label}</div>
+      <div className={cn("tabular-nums text-card-title font-semibold", tone === "warn" ? "text-warning" : "text-ink")}>{value}</div>
+    </div>
+  );
+}
+
+function OrderBody({ order, showCost, canUpdate, onClose, onEditItems, onChanged }: Omit<SubHireOrderSheetProps, "order"> & { order: OrderSheetSource }) {
+  const { formatCurrency } = useFormatters();
+  const writes = useSubHireWrites();
+  const [ref, setRef] = useState(order.supplierReference ?? "");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setRef(order.supplierReference ?? ""), [order.supplierReference]);
+
+  const run = async (write: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    try {
+      await write();
+      onChanged?.();
+      toast.success(done);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const items = order.items ?? [];
+  const margin = orderMargin(order.totalCharge, order.totalCost);
+  const transitions = SUB_HIRE_TRANSITIONS[order.status] ?? {};
+  const next = nextOrderStep(order.status);
+  const money = (n: number | null | undefined) => (n == null ? "—" : formatCurrency(Number(n)));
+  const tag = paymentTag(order.paymentStatus);
+  const setStatus = (status: SubHireOrderStatus) => void run(() => writes.setStatus(order.id, status), "Order status updated");
+
+  return (
+    <>
+      <SheetHeader>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="t-mono font-semibold">{order.orderNumber}</span>
+          <StatusWord status={{ label: subHireStatusLabels[order.status] ?? formatLabel(order.status), intent: getStatusIntent("subHire", order.status) }} />
+          {order.hasPurchaseOrder && <span className="text-caption text-muted">PO</span>}
+          {tag && <span className="text-caption text-muted">{tag}</span>}
+        </div>
+        <SheetTitle>{order.supplier?.name ?? "Sub-hire order"}</SheetTitle>
+        <SheetDescription>
+          {orderSubLine({ hireStart: order.hireStart, hireEnd: order.hireEnd, itemCount: items.length, supplierReference: order.supplierReference })}
+        </SheetDescription>
+        <Trail status={order.status} />
+      </SheetHeader>
+
+      <div className="flex-1 space-y-5 overflow-y-auto px-4 pb-4">
+        <div className={cn("grid gap-3", showCost ? "grid-cols-3" : "grid-cols-1")}>
+          {showCost && <Tile label="Cost" value={money(order.totalCost)} />}
+          <Tile label="Charge" value={money(order.totalCharge)} />
+          {showCost && <Tile label="Margin" value={margin == null ? "—" : `${margin}%`} tone={margin != null && margin < 15 ? "warn" : undefined} />}
+        </div>
+
+        <section aria-label="Items">
+          <h3 className="mb-2 text-overline text-muted">Items</h3>
+          {items.length === 0 ? (
+            <p className="text-caption text-muted">No items yet.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {items.map((it) => (
+                <li key={it.id} className="flex items-center gap-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-table-cell font-medium text-ink">
+                      {it.description} <span className="t-mono text-muted">×{it.quantity}</span>
+                    </div>
+                    <div className="truncate text-caption text-muted">
+                      {it.showOnQuote ? "on quote" : "cost only"}
+                      {it.showOnDocs ? " · shown as sub-hired" : ""}
+                      {showCost ? ` · cost ${formatCurrency(it.unitCost)} · charge ${formatCurrency(it.unitCharge)}` : ` · charge ${formatCurrency(it.unitCharge)}`}
+                    </div>
+                  </div>
+                  {canUpdate && (
+                    <Button type="button" variant="line" size="sm" onClick={() => onEditItems(order.id)} aria-label={`Edit ${it.description}`}>Edit</Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {canUpdate && (
+            <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => onEditItems(order.id)}>+ Add an item</Button>
+          )}
+        </section>
+
+        <section aria-label="Paperwork" className="space-y-3">
+          <h3 className="text-overline text-muted">Paperwork</h3>
+          <div className="flex items-center gap-3 text-table-cell">
+            <span className="w-28 text-muted">Supplier ref</span>
+            <Input
+              value={ref}
+              disabled={!canUpdate}
+              placeholder="Their quote or invoice number"
+              onChange={(e) => setRef(e.target.value)}
+              onBlur={() => {
+                if (canUpdate && ref !== (order.supplierReference ?? "")) void run(() => writes.update(order.id, headInput(order, ref)), "Supplier reference saved");
+              }}
+            />
+          </div>
+          <div className="flex items-center gap-3 text-table-cell">
+            <span className="w-28 text-muted">Payment</span>
+            <div role="radiogroup" aria-label="Payment" className="flex overflow-hidden rounded-[var(--r)] border border-line">
+              {PAYMENTS.map((p) => {
+                const on = (order.paymentStatus ?? "UNPAID") === p.value;
+                return (
+                  <button
+                    key={p.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    disabled={!canUpdate || busy}
+                    onClick={() => !on && void run(() => writes.setPaymentStatus(order.id, p.value), "Payment updated")}
+                    className={cn("px-3 py-1.5 text-caption", on ? "bg-elev font-semibold text-ink" : "text-ink-2 hover:bg-elev/50")}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <SheetFooter>
+        {canUpdate && transitions.cancel && (
+          <Button type="button" variant="ghost" className="mr-auto text-danger" disabled={busy} onClick={() => setStatus("CANCELLED")}>Cancel order</Button>
+        )}
+        <Button type="button" variant="line" onClick={onClose}>Close</Button>
+        {canUpdate && next && <Button type="button" disabled={busy} onClick={() => setStatus(next.status)}>{next.label} order</Button>}
+      </SheetFooter>
+    </>
+  );
+}
+
+export function SubHireOrderSheet(props: SubHireOrderSheetProps) {
+  const { order, onClose } = props;
+  return (
+    <Sheet open={!!order} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent side="right" className="flex w-full flex-col sm:max-w-lg">
+        {order && <OrderBody key={order.id} {...props} order={order} />}
+      </SheetContent>
+    </Sheet>
+  );
+}

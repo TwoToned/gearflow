@@ -85,19 +85,25 @@ describe("SubHireShortfallSheet", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
-  it("the documents switches default on-quote / not-as-sub-hired and only a changed one costs the item's own update", async () => {
+  it("the documents flags ride in the ONE cover call, defaults included, with no second write", async () => {
     const update = vi.fn(async () => {});
     (writes as Record<string, unknown>).updateItem = update;
     writes.coverShortfall.mockClear();
     render(<SubHireShortfallSheet target={{ item: ITEM, short: 2 }} projectId="p1" draftOrders={[]} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Acme Hire/ }));
-    const onQuote = screen.getByRole("switch", { name: "Show on quote" });
-    expect(onQuote.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("switch", { name: "Show on quote" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("switch", { name: "Show as sub-hired" }).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Add sub-hire" }));
+    await waitFor(() => expect(writes.coverShortfall).toHaveBeenCalledTimes(1));
+    expect(writes.coverShortfall.mock.calls[0][0]).toMatchObject({ item: { showOnQuote: true, showOnDocs: false } });
+
+    writes.coverShortfall.mockClear();
+    fireEvent.click(screen.getByRole("switch", { name: "Show on quote" }));
     fireEvent.click(screen.getByRole("switch", { name: "Show as sub-hired" }));
     fireEvent.click(screen.getByRole("button", { name: "Add sub-hire" }));
-    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
-    expect(update).toHaveBeenCalledWith("it1", expect.objectContaining({ showOnQuote: true, showOnDocs: true }));
+    await waitFor(() => expect(writes.coverShortfall).toHaveBeenCalledTimes(1));
+    expect(writes.coverShortfall.mock.calls[0][0]).toMatchObject({ item: { showOnQuote: false, showOnDocs: true } });
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("appends to the supplier's existing draft order instead of creating one", () => {

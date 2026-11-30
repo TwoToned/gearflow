@@ -150,8 +150,11 @@ function ShortfallBody({ target, ...p }: Omit<SubHireShortfallSheetProps, "targe
         pricingType,
         duration: toNum(duration) ?? 1,
         discount: 0,
+        // Part of the ONE atomic cover, always explicit: what the switches show is what is stored.
+        showOnQuote: onQuote,
+        showOnDocs: asSubhired,
       });
-      const done = await writes.coverShortfall({
+      return writes.coverShortfall({
         lineItemId: item.id,
         supplierId,
         draftOrderId: draft?.id,
@@ -160,9 +163,6 @@ function ShortfallBody({ target, ...p }: Omit<SubHireShortfallSheetProps, "targe
         item: itemInput,
         trimLine: trim && canTrim,
       });
-      // The cover write takes no documents flags, so a non-default switch is the item's own existing update.
-      if (!onQuote || asSubhired) await writes.updateItem(done.itemId, { ...itemInput, showOnQuote: onQuote, showOnDocs: asSubhired });
-      return done;
     },
     onSuccess: (done) => {
       toast.success(`Sub-hire added for ${modelName}`, {

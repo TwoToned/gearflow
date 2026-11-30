@@ -48,6 +48,23 @@ const heads = (t: T) => t.run(async (ctx) => ctx.db.query("subHires").collect())
 const items = (t: T) => t.run(async (ctx) => ctx.db.query("subHireItems").collect());
 const lineQty = (t: T) => t.run(async (ctx) => (await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", "line1")).first())?.quantity);
 
+describe("coverShortfallNative documents flags", () => {
+  test("stores exactly the flags sent, in the one write, and the Undo still reverses the cover", async () => {
+    const t = makeT();
+    await seed(t);
+    const c = t.withIdentity(asUser(ORG));
+    const r = await c.mutation(api.subHiresWrites.coverShortfallNative, cover({ showOnQuote: false, showOnDocs: true }));
+    expect((await items(t))[0]).toMatchObject({ id: "it1", showOnQuote: false, showOnDocs: true });
+    expect(await lineQty(t)).toBe(3);
+    await c.mutation(api.subHiresWrites.undoShortfallNative, {
+      orgId: ORG, orderId: r.orderId, itemId: r.itemId, now: NOW + 1, actor: ACTOR, auditId: "u1",
+    });
+    expect(await items(t)).toHaveLength(0);
+    expect(await heads(t)).toHaveLength(0);
+    expect(await lineQty(t)).toBe(5);
+  });
+});
+
 describe("coverShortfallNative", () => {
   test("creates a draft order, adds the item and trims the line in one go", async () => {
     const t = makeT();

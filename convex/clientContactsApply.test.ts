@@ -11,6 +11,7 @@ import { api } from "./_generated/api";
 
 const modules = import.meta.glob("./**/*.ts");
 type T = TestConvex<typeof schema>;
+type Who = Parameters<T["withIdentity"]>[0];
 const ORG = "org_1";
 const asUser = { subject: "user_1", orgId: ORG };
 const ACTOR = { userId: "user_1", userName: "Alice" };
@@ -33,9 +34,9 @@ async function seed(t: T) {
   });
 }
 type Args = { add?: unknown[]; update?: unknown[]; remove?: string[]; primaryId?: string };
-const apply = (t: T, a: Args, auditId = "u1", who: Record<string, unknown> = asUser, clientId = "c1") =>
+const apply = (t: T, a: Args, auditId = "u1", who: Who = asUser, clientId = "c1") =>
   t.withIdentity(who).mutation(api.clientContactWrites.applyChangesNative, { orgId: ORG, clientId, add: [], update: [], remove: [], ...a, now: NOW, actor: ACTOR, auditId } as never);
-const undo = (t: T, who: Record<string, unknown> = asUser) =>
+const undo = (t: T, who: Who = asUser) =>
   t.withIdentity(who).mutation(api.clientContactWrites.undoChangesNative, { orgId: ORG, clientId: "c1", auditId: "u1", now: NOW + 1, actor: ACTOR });
 const rows = (t: T) => t.run(async (ctx) => (await ctx.db.query("clientContacts").collect()).map(({ _id, _creationTime, updatedAt, ...r }) => (void _id, void _creationTime, void updatedAt, r)).sort((a, b) => a.id.localeCompare(b.id)));
 

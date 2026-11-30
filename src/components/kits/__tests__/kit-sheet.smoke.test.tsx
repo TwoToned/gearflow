@@ -42,7 +42,7 @@ vi.mock("@/hooks/use-authed-query", () => ({
   },
 }));
 const writes = vi.hoisted(() => ({
-  create: vi.fn(async (_v: unknown) => ({ id: "new1", auditId: "cr1" })),
+  create: vi.fn(async (_v: unknown, _c?: unknown) => ({ id: "new1", auditId: "cr1" })),
   edit: vi.fn(async (_id: string, _v: unknown) => ({ id: "k1", auditId: "ed1", changed: true })),
   undoCreate: vi.fn(async () => ({})),
   undoEdit: vi.fn(async () => ({})),

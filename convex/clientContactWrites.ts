@@ -1,6 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { assertWritesEnabled } from "./lib/writeGuard";
@@ -482,7 +483,8 @@ export const undoChangesNative = mutation({
     }
     for (const snap of d.removed) {
       if (snap.organizationId !== a.orgId || snap.clientId !== a.clientId) throw moved();
-      await ctx.db.insert("clientContacts", { ...(snap as never), isPrimary: false });
+      // The snapshot is the row exactly as the save found it (this write recorded it); the primary is set once, below.
+      await ctx.db.insert("clientContacts", { ...(snap as unknown as Omit<Doc<"clientContacts">, "_id" | "_creationTime">), isPrimary: false });
     }
     for (const c of await contactsOf(ctx, a.orgId, a.clientId)) {
       if ((c.isPrimary ?? false) !== (c.id === d.primary.before)) await ctx.db.patch(c._id, { isPrimary: c.id === d.primary.before });

@@ -11,6 +11,7 @@ import { api } from "./_generated/api";
 
 const modules = import.meta.glob("./**/*.ts");
 type T = TestConvex<typeof schema>;
+type Who = Parameters<T["withIdentity"]>[0];
 const ORG = "org_1";
 const asUser = { subject: "user_1", orgId: ORG };
 const ACTOR = { userId: "user_1", userName: "Alice" };
@@ -40,9 +41,9 @@ const args = (over: Record<string, unknown> = {}) => ({
   id: "new1", organizationId: ORG, assetTag: "K-NEW", name: "New kit", locationId: "wh", createdAt: NOW, updatedAt: NOW, actor: ACTOR, auditId: "c1",
   serialized: [{ assetId: "a1" }, { assetId: "a2", position: "top" }], bulk: [{ bulkAssetId: "b1", quantity: 3 }], ...over,
 });
-const create = (t: T, over: Record<string, unknown> = {}, who: Record<string, unknown> = asUser) =>
+const create = (t: T, over: Record<string, unknown> = {}, who: Who = asUser) =>
   t.withIdentity(who).mutation(api.kitWrites.createWithContentsNative, args(over) as never);
-const undo = (t: T, who: Record<string, unknown> = asUser) =>
+const undo = (t: T, who: Who = asUser) =>
   t.withIdentity(who).mutation(api.kitWrites.undoCreateNative, { orgId: ORG, id: "new1", auditId: "c1", now: NOW + 1, actor: ACTOR });
 const asset = (t: T, id: string) => t.run(async (ctx) => (await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", id)).first())!);
 const bulk = (t: T) => t.run(async (ctx) => (await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", "b1")).first())!);

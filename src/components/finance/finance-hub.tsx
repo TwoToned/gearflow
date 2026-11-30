@@ -230,7 +230,7 @@ function FinanceHubInner({ orgId }: { orgId: string | undefined }) {
         primary={kinds.length > 0 ? { label: "+ New", onSelect: () => setPickerOpen(true) } : undefined}
         pageMenu={pageMenu}
         columnsKey={`finance-${tab}`}
-        toolbarExtra={<UrlSavedViewsMenu tableId={`finance-${tab}`} spec={specFor(tab)} state={state} setState={setState} builtIns={HUB_BUILT_INS[tab]} />}
+        toolbarExtra={<UrlSavedViewsMenu tableId={`finance-${tab}`} spec={specFor(tab)} state={state} setState={setState} builtIns={[...HUB_BUILT_INS[tab]]} />}
         bulk={toRaise ? undefined : tab === "quotes" ? actions.quoteBulk : actions.invoiceBulk}
         {...list}
         subline={<HubSubline text={list.subline} money={counts?.money as HubMoney | undefined} approx={counts?.approx.words} />}

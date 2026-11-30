@@ -18,23 +18,47 @@ export interface AssetActionRow {
 export interface AssetActionCtx {
   onOpen: () => void;
   onEdit?: () => void;
+  /** `Job #2341`: the job a unit that is out is on. */
+  job?: { number: string; onOpen: () => void };
+  onMove?: () => void;
+  onScheduleService?: () => void;
+  onPrintLabel?: () => void;
+  /** `Duplicate…`: a new asset like this one (a sheet over the list). */
+  onDuplicate?: () => void;
+  /** Present only for a unit that is out (a deployed row; meaningless otherwise). */
+  onForceReturn?: () => void;
   onRetire?: () => void;
+  onReinstate?: () => void;
 }
 
 type Entry = ActionItem | false | undefined | null;
 const compact = (entries: Entry[]): ActionItem[] => entries.filter((e): e is ActionItem => !!e);
 
-/** Serialised assets can be retired (`assetWrites.archiveNative`); a bulk row has no such write yet. */
+/**
+ * The registry row's ⋯ (prototype §9b.4): Open · Edit… · Job #n · Move to… · Schedule service… ·
+ * Duplicate… · Force return · Print label · Retire… / Reinstate…. A bulk-stock row offers Open, Edit
+ * and Print label only (its other writes live on the model page). Retire is absent while a unit is
+ * out (the server refuses it, ASSET_CHECKED_OUT); a retired unit offers Reinstate… instead.
+ */
 export function buildAssetActions(row: AssetActionRow, ctx: AssetActionCtx): ActionMenuSpec {
-  const retirable = row.kind === "serialized" && row.status !== "RETIRED";
+  const serialized = row.kind === "serialized";
+  const status = row.status ?? "";
+  const retirable = serialized && status !== "RETIRED" && status !== "CHECKED_OUT";
   return {
     items: compact([
       { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
-      ctx.onEdit && { key: "edit", label: "Edit", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
+      ctx.onEdit && { key: "edit", label: "Edit…", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
+      serialized && ctx.job && { key: "job", label: `Job #${ctx.job.number}`, group: "edit", icon: ExternalLink, onSelect: ctx.job.onOpen },
+      serialized && ctx.onMove && { key: "move", label: "Move to…", group: "organise", icon: MapPin, onSelect: ctx.onMove },
+      serialized && ctx.onScheduleService && { key: "schedule", label: "Schedule service…", group: "organise", icon: CalendarClock, onSelect: ctx.onScheduleService },
+      serialized && ctx.onDuplicate && { key: "duplicate", label: "Duplicate…", group: "organise", icon: Copy, onSelect: ctx.onDuplicate },
+      serialized && status === "CHECKED_OUT" && ctx.onForceReturn && { key: "force", label: "Force return…", group: "organise", icon: RotateCcw, onSelect: ctx.onForceReturn },
+      serialized && status === "RETIRED" && ctx.onReinstate && { key: "reinstate", label: "Reinstate…", group: "organise", icon: RotateCcw, onSelect: ctx.onReinstate },
+      ctx.onPrintLabel && { key: "print", label: "Print label", group: "documents", icon: Printer, onSelect: ctx.onPrintLabel },
       retirable &&
         ctx.onRetire && {
           key: "retire",
-          label: "Retire",
+          label: "Retire…",
           group: "danger",
           icon: Archive,
           danger: true,

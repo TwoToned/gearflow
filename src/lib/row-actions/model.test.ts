@@ -1,6 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
-import { buildModelPageActions, type ModelPageCtx } from "./model";
+import { buildModelActions, buildModelPageActions, type ModelPageCtx } from "./model";
 import { modelLabels } from "../model-labels";
 
 const all: ModelPageCtx = { onNewAsset: () => {}, onEdit: () => {}, onDuplicate: () => {}, onPrintLabels: () => {}, onArchive: () => {}, onRestore: () => {} };
@@ -33,5 +33,25 @@ describe("modelLabels", () => {
     expect(labels.map((l) => l.tag)).toEqual(["AURA-2", "AURA-10", "AURA-B1"]);
     expect(labels[0].caption).toBe("Spare");
     expect(labels[2]).toMatchObject({ kind: "bulk", caption: "Aura · bulk × 6" });
+  });
+});
+
+describe("buildModelActions (list row)", () => {
+  const ctx = { onOpen: vi.fn(), onEdit: vi.fn(), onEditRates: vi.fn(), onAssignChecks: vi.fn(), onDuplicate: vi.fn(), onArchive: vi.fn(), onRestore: vi.fn() };
+  const k = (isActive?: boolean) => buildModelActions(ctx, { name: "Aura", isActive }).items.map((i) => i.key);
+
+  it("an active model: Open, Edit, rates, checks, Duplicate, then Archive last (red, confirmed)", () => {
+    expect(k(true)).toEqual(["open", "edit", "edit-rates", "assign-checks", "duplicate", "archive"]);
+    const archive = buildModelActions(ctx, { name: "Aura", isActive: true }).items.at(-1)!;
+    expect(archive.danger).toBe(true);
+    expect(archive.confirm).toBeDefined();
+  });
+
+  it("an archived model offers Restore instead, and nothing that prices or checks it", () => {
+    expect(k(false)).toEqual(["open", "edit", "duplicate", "restore"]);
+  });
+
+  it("an omitted handler is absent, not disabled", () => {
+    expect(buildModelActions({ onOpen: vi.fn() }).items.map((i) => i.key)).toEqual(["open"]);
   });
 });

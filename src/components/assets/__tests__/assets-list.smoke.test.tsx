@@ -44,7 +44,6 @@ vi.mock("convex/react", () => ({
   useMutation: () => vi.fn(async () => undefined),
 }));
 vi.mock("@/server/csv", () => ({ exportAssetsCSV: vi.fn(async () => ""), exportBulkAssetsCSV: vi.fn(async () => "") }));
-vi.mock("@/components/assets/asset-gallery", () => ({ AssetGallery: () => <div>GALLERY</div> }));
 vi.mock("@/components/assets/csv-import-dialog", () => ({ CSVImportDialog: () => null }));
 vi.mock("@/components/assets/bulk-asset-dialogs", () => ({
   BulkEditDialog: () => null,
@@ -70,6 +69,7 @@ const ASSET_PAGE = {
   pageSize: 25,
   totalPages: 1,
   dueCap: null,
+  segmentCounts: { all: 6, available: 3, "on-jobs": 1, maintenance: 0, due: 1, attention: 2, retired: 0 },
 };
 const BULK_PAGE = {
   bulkAssets: [{ id: "b1", assetTag: "XLR-1", modelId: "m1", status: "ACTIVE", totalQuantity: 10, availableQuantity: 7, tags: [], model: { name: "XLR", category: null }, location: null }],
@@ -116,7 +116,8 @@ describe("AssetsList (smoke)", () => {
   it("defaults to the Table of serialized assets with the job it is out on", () => {
     render(<AssetsList />);
     expect(screen.getByText("AV-001")).toBeTruthy();
-    expect(screen.getByText("P-1 Gig")).toBeTruthy();
+    expect(screen.getByText("#P-1")).toBeTruthy();
+    expect(screen.getByText("Gig")).toBeTruthy();
     expect(lastBulkArgs).toBeUndefined();
     expect(lastAssetArgs).toMatchObject({ orgId: "org1", page: 1, pageSize: 25, sortBy: "assetTag" });
   });
@@ -138,20 +139,36 @@ describe("AssetsList (smoke)", () => {
     expect(screen.queryByRole("tab", { name: /Due for T&T/ })).toBeNull();
   });
 
-  it("view=grid shows the gallery and hides the segments and filters it ignores", () => {
+  it("view=grid keeps the strip and filters, draws cards with a checkbox and a menu, and bulk still works", async () => {
+    const user = userEvent.setup();
     nav.search = "view=grid";
     render(<AssetsList />);
-    expect(screen.getByText("GALLERY")).toBeTruthy();
-    expect(screen.queryByRole("tab", { name: /Needs attention/ })).toBeNull();
+    expect(screen.getByRole("tab", { name: /Needs attention/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Kind" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "AV-001 actions" })).toBeTruthy();
+    await user.click(screen.getByRole("checkbox", { name: "Select AV-001" }));
+    expect(await screen.findByText("1 asset selected")).toBeTruthy();
   });
 
-  it("the row menu opens: Open, Edit and Retire last", async () => {
+  it("the strip prints the server's counts and the exception reads red", () => {
+    render(<AssetsList />);
+    const attention = screen.getByRole("tab", { name: /Needs attention/ });
+    expect(attention.textContent).toContain("2");
+    expect(attention.className).toContain("text-error");
+    expect(screen.getByRole("button", { name: "Scan to find" })).toBeTruthy();
+  });
+
+  it("the row menu of a unit that is out: Open, Edit, its Job, Move, Force return, Print label; no Retire", async () => {
     const user = userEvent.setup();
     render(<AssetsList />);
     await user.click(screen.getByRole("button", { name: "AV-001 actions" }));
     expect(await screen.findByText("Open")).toBeTruthy();
-    expect(screen.getByText("Edit")).toBeTruthy();
-    expect(screen.getByText("Retire")).toBeTruthy();
+    expect(screen.getByText("Edit…")).toBeTruthy();
+    expect(screen.getByText("Job #P-1")).toBeTruthy();
+    expect(screen.getByText("Move to…")).toBeTruthy();
+    expect(screen.getByText("Force return…")).toBeTruthy();
+    expect(screen.getByText("Print label")).toBeTruthy();
+    expect(screen.queryByText("Retire…")).toBeNull();
   });
 
   it("the page menu holds Export and Import; Columns holds the opt-in Tags", async () => {
@@ -159,7 +176,8 @@ describe("AssetsList (smoke)", () => {
     render(<AssetsList />);
     await user.click(screen.getByRole("button", { name: "Assets options" }));
     expect(await screen.findByText("Export CSV")).toBeTruthy();
-    expect(screen.getByText("Import CSV")).toBeTruthy();
+    expect(screen.getByText("Import CSV…")).toBeTruthy();
+    expect(screen.getByText("Models")).toBeTruthy();
     expect(screen.getByText("Columns")).toBeTruthy();
   });
 

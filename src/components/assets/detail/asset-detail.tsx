@@ -1,7 +1,7 @@
 "use client";
 // use-client: live Convex data via client subscription (R-8.1.1)
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
@@ -88,7 +88,9 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
   const isMobile = useIsMobile();
   const { reinstateMany } = useRetireAssets();
   const may = { update: useCanDo("asset", "update"), create: useCanDo("asset", "create"), maint: useCanDo("maintenance", "create"), checkIn: useCanDo("warehouse", "check_in") };
-  const [dialog, setDialog] = useState<AssetDialog>(null);
+  // The registry row's ⋯ (Move to… / Schedule service…) lands here with `?do=`: open that dialog once, then drop the param.
+  const doParam = params.get("do");
+  const [dialog, setDialog] = useState<AssetDialog>(() => (doParam === "move" || doParam === "service" ? doParam : null));
   const [newLike, setNewLike] = useState<AssetSheetState | null>(null);
   const tag = asset.assetTag;
   const { scan } = useAssetScan(tag);
@@ -100,6 +102,10 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
     const qs = next.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }, [params, pathname, router]);
+  useEffect(() => {
+    if (doParam) setParam("do", null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
   const tab = resolveAssetTab(params.get("tab"));
   const openTab = (t: AssetTabKey) => setParam("tab", t === "overview" ? null : t);
   const editing = params.get("edit") === "1" && may.update;

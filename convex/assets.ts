@@ -6,9 +6,10 @@ import { LocationMovements, stampLocationMovement } from "./lib/locationMovement
 import { matchesSearch, compareValues, paginateItems } from "./lib/listQuery";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
-import { assetInSegment, dueAssetMap, parseAssetSegment } from "./lib/assetAttention";
+import { assetInSegment, assetSegmentCounts, dueAssetMap, parseAssetSegment } from "./lib/assetAttention";
 import { resolveNow } from "./lib/projectSegments";
 import { assetCostGuard } from "./lib/gearCostRedact";
+import { returnDueAt } from "./lib/overdueReturns";
 
 /**
  * Thin CRUD for Asset (Convex table "assets"). GENERATED — Phase 2/5.
@@ -137,8 +138,13 @@ export const listPage = query({
         location: r.locationId ? locationMap.get(r.locationId) ?? null : null,
       };
     });
+    // The strip's counts (one per segment, A1): the SAME `assetInSegment` the filter uses, over the whole
+    // org (Retired over the retired units, every other over the active ones). The due set is the one
+    // capped indexed read, shared with the filter when a due segment is open.
+    const countDue = needsDue ? dueRead : await dueAssetMap(ctx, a.orgId, now);
+    const segmentCounts = assetSegmentCounts(rows, countDue.due, now);
     // `dueCap` is set only when the due set was cut short: the segment is then "the first n", not complete.
-    return { assets, total, page, pageSize, totalPages, dueCap: dueRead.truncated ? dueRead.cap : null };
+    return { assets, total, page, pageSize, totalPages, dueCap: countDue.truncated ? countDue.cap : null, segmentCounts };
   },
 });
 
@@ -160,7 +166,7 @@ export const rowExtras = query({
     // read projects / test-and-tag simply gets that field omitted, never an error.
     const canJob = await canRead(ctx, orgId, "project");
     const canDue = await canRead(ctx, orgId, "testTag");
-    const out: Record<string, { nextDue?: number | null; job?: { id: string; name: string; number: string } | null }> = {};
+    const out: Record<string, { nextDue?: number | null; job?: { id: string; name: string; number: string; overdue?: boolean } | null }> = {};
     for (const id of new Set(ids.slice(0, ROW_EXTRAS_MAX_IDS))) {
       const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", id)).first();
       if (!asset || asset.organizationId !== orgId) continue;
@@ -211,7 +217,9 @@ async function jobFor(ctx: QueryCtx, orgId: string, assetId: string) {
   if (!line || line.organizationId !== orgId) return null;
   const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", line.projectId)).first();
   if (!project || project.organizationId !== orgId) return null;
-  return { id: project.id, name: project.name, number: project.projectNumber };
+  // `overdue`: this unit is still out past the job's end date (the same end-date rule as `lib/overdueReturns.ts`).
+  const due = returnDueAt(project);
+  return { id: project.id, name: project.name, number: project.projectNumber, ...(due != null && due < Date.now() ? { overdue: true } : {}) };
 }
 
 /**

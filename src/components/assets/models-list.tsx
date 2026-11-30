@@ -8,6 +8,7 @@ import { api } from "../../../convex/_generated/api";
 import { BulkAssignChecksDialog, BulkRateUpdateDialog } from "@/components/assets/model-bulk-dialogs";
 import { CSVImportDialog } from "@/components/assets/csv-import-dialog";
 import { MediaThumbnail } from "@/components/media/media-thumbnail";
+import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import type { ListPrimary } from "@/components/ui/list-page-parts";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
@@ -15,6 +16,9 @@ import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useCategoriesWithParent } from "@/hooks/use-categories";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import { useListUrlState } from "@/hooks/use-list-url-state";
+import { useModelVerbs } from "@/hooks/use-model-verbs";
+import { ToneText } from "@/components/ui/list-cells";
+import { factText } from "@/lib/primitives/facts";
 import { useOrgTags } from "@/hooks/use-org-tags";
 import { usePaginatedTableResult } from "@/hooks/use-paginated-table-result";
 import { useStableNow } from "@/hooks/use-stable-now";
@@ -24,6 +28,7 @@ import {
   MODEL_COLUMNS,
   MODEL_ITEM_HEADER,
   MODEL_ITEM_SORT_KEY,
+  isOutOfStock,
   modelFilters,
   modelRowOf,
   modelSegments,
@@ -68,6 +73,7 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
   const canCreate = useCanDo("model", "create");
   const canUpdate = useCanDo("model", "update");
   const canChecks = useCanDo("checkItem", "update");
+  const canArchive = useCanDo("model", "delete");
 
   const page = useAuthedQuery(api.modelsList.listPage, orgId ? { orgId, ...modelsQueryArgs(state, now) } : "skip");
   const counts = useAuthedQuery(api.modelsList.segmentCounts, orgId ? { orgId, now } : "skip");
@@ -81,21 +87,32 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
 
   useKeyboardShortcut("n", () => canCreate && router.push("/assets/models?new-model=1")); // the model sheet (ModelSheetHost, in the assets layout)
 
-  const rows = items.map((m) =>
-    modelRowOf(
+  const verbs = useModelVerbs({ onChanged: () => {}, onOpenModel: (to) => router.push(`/assets/models/${to}`) });
+  const rows = items.map((m) => {
+    const row = modelRowOf(
       m,
-      buildModelActions({
-        onOpen: () => router.push(`/assets/models/${m.id}`),
-        onEdit: canUpdate ? () => router.push(`/assets/models?edit-model=${m.id}`) : undefined,
-      }),
-    ),
-  );
+      buildModelActions(
+        {
+          onOpen: () => router.push(`/assets/models/${m.id}`),
+          onEdit: canUpdate ? () => router.push(`/assets/models?edit-model=${m.id}`) : undefined,
+          onEditRates: canUpdate ? () => openBulk("edit-rates", [m.id]) : undefined,
+          onAssignChecks: canChecks ? () => openBulk("assign-checks", [m.id]) : undefined,
+          onDuplicate: canCreate ? () => void verbs.duplicate(m.id) : undefined,
+          onArchive: canArchive ? () => void verbs.archive(m.id, m.name) : undefined,
+          onRestore: canUpdate ? () => void verbs.restore(m.id, m.name) : undefined,
+        },
+        { name: m.name, isActive: m.isActive },
+      ),
+    );
+    // Available reads red at 0 (desktop cell; the phone folds the same number into its sub line).
+    return { ...row, cells: isOutOfStock(m) ? { available: <ToneText tone="error" mono>{factText(row.facts.available)}</ToneText> } : undefined };
+  });
 
   const openBulk = (kind: "edit-rates" | "assign-checks", ids: string[]) => {
     setBulkIds(new Set(ids));
     setDialog(kind);
   };
-  const primary: ListPrimary | undefined = canCreate ? { label: "New model", onSelect: () => router.push("/assets/models?new-model=1") } : undefined;
+  const primary: ListPrimary | undefined = canCreate ? { label: "+ New model", onSelect: () => router.push("/assets/models?new-model=1") } : undefined;
   const pageMenu: ActionMenuSpec = canCreate
     ? {
         items: [
@@ -111,6 +128,8 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
       <ListPage
         spec={MODELS_SPEC}
         title="Models"
+        titleMenu={gearListSwitchMenu("models", router.push)}
+        subline="Everything you own or hire out, by model"
         noun="models"
         bulkNoun="model"
         searchPlaceholder="Search name, maker, model number or SKU"

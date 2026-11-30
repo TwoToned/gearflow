@@ -7,7 +7,7 @@
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData } from "@/lib/primitives/types";
-import { getStatusIntent } from "@/lib/status-colors";
+import { getStatusIntent, type ColorIntent } from "@/lib/status-colors";
 import { assetStatusLabels, bulkAssetStatusLabels, conditionLabels } from "@/lib/status-labels";
 import { OUT_LABEL } from "@/lib/vocabulary";
 
@@ -20,14 +20,16 @@ const SEGMENT_DEFS = [
   { key: "available", label: "Available" },
   { key: "on-jobs", label: "On jobs" },
   { key: "maintenance", label: "In maintenance" },
-  { key: "retired", label: "Retired" },
   { key: "due", label: "Due for T&T" },
+  // The exception reads red when non-zero, and Retired is parked last (§9b.2).
   { key: "attention", label: "Needs attention" },
+  { key: "retired", label: "Retired" },
 ] as const;
 
 export const ASSETS_SPEC: ListUrlSpec = {
   segments: SEGMENT_DEFS.map((s) => s.key),
-  filters: ["kind", "status", "condition", "loc", "cat", "tag", "model"],
+  // `group` carries the table's `Group ▾` (model | location); it is a view option, not a row filter.
+  filters: ["kind", "status", "condition", "loc", "cat", "tag", "model", "group"],
   sorts: ["assetTag", "model", "serialNumber", "status", "condition", "location", "totalQuantity", "availableQuantity"],
   defaultSort: "assetTag:asc",
   views: ["table", "grid"],
@@ -36,8 +38,25 @@ export const ASSETS_SPEC: ListUrlSpec = {
 /** Bulk stock has no per-unit status, deployment or test-tag schedule: only All and Retired apply. */
 const SERIALIZED_ONLY_SEGMENTS: readonly string[] = ["available", "on-jobs", "maintenance", "due", "attention"];
 
-export function assetSegments(kind: AssetKind): ListSegment[] {
-  return SEGMENT_DEFS.filter((s) => kind === "serialized" || !SERIALIZED_ONLY_SEGMENTS.includes(s.key)).map((s) => ({ key: s.key, label: s.label }));
+/** The strip; counts come from `assets.listPage`'s `segmentCounts` (serialised only; absent while loading). */
+export function assetSegments(kind: AssetKind, counts?: Record<string, number>): ListSegment[] {
+  return SEGMENT_DEFS.filter((s) => kind === "serialized" || !SERIALIZED_ONLY_SEGMENTS.includes(s.key)).map((s) => ({
+    key: s.key,
+    label: s.label,
+    count: kind === "serialized" ? counts?.[s.key] : undefined,
+    alert: s.key === "attention",
+  }));
+}
+
+/** `Group ▾`: rows sit under a head per model or location. The page is sorted by the same key. */
+export const GROUP_OPTIONS = [
+  { value: "model", label: "Model" },
+  { value: "location", label: "Location" },
+] as const;
+
+export function groupOf(state: ListUrlState): "model" | "location" | undefined {
+  const g = state.filters.group?.[0];
+  return g === "model" || g === "location" ? g : undefined;
 }
 
 export function kindOf(state: ListUrlState): AssetKind {
@@ -88,6 +107,7 @@ export function assetFilters(kind: AssetKind, src: AssetFilterSources): ListFilt
     words.push({ key: "condition", label: "Condition", options: CONDITIONS.map((c) => ({ value: c, label: conditionLabels[c] ?? c })) });
   }
   words.push(
+    { key: "group", label: "Group", single: true, options: GROUP_OPTIONS.map((o) => ({ ...o })) },
     { key: "loc", label: "Location", options: src.locations.map((l) => ({ value: l.id, label: l.name })) },
     { key: "cat", label: "Category", options: src.categories.map((c) => ({ value: c.id, label: c.name })) },
     { key: "tag", label: "Tags", options: src.tags.map((t) => ({ value: t, label: t })) },
@@ -114,7 +134,8 @@ export const SERIALIZED_COLUMNS: FactColumn[] = [
   { id: "location", header: "Location", sortKey: "location" },
   { id: "nextDue", header: "Next due" },
   { id: "onJob", header: "On job" },
-  // Opt-in from the page ⋯ › Columns.
+  // Opt-in from the page ⋯ › Columns. Value is cost: absent for a `noFinancials` key (the server omits it).
+  { id: "value", header: "Value", align: "end", optional: true },
   { id: "tags", header: "Tags", optional: true },
 ];
 
@@ -148,8 +169,9 @@ export function assetsQueryArgs(state: ListUrlState) {
     modelIdIn: known(f.model),
     page: state.page,
     pageSize: LIST_PAGE_SIZE,
-    sortBy: state.sortBy,
-    sortOrder: state.sortOrder,
+    // A grouped table is sorted by its group key, so a group is one contiguous run.
+    sortBy: groupOf(state) ?? state.sortBy,
+    sortOrder: groupOf(state) ? "asc" : state.sortOrder,
   };
 }
 
@@ -183,6 +205,8 @@ export interface AssetSource {
   totalQuantity?: number;
   availableQuantity?: number;
   tags?: string[] | null;
+  replacementCost?: number | null;
+  purchasePrice?: number | null;
   model?: { name?: string | null; category?: { name?: string | null } | null } | null;
   location?: { name?: string | null } | null;
 }
@@ -190,19 +214,33 @@ export interface AssetSource {
 /** The page-scoped derived columns (`assets.rowExtras`). */
 export interface AssetExtras {
   nextDue?: number | null;
-  job?: { id: string; name: string; number: string } | null;
+  job?: { id: string; name: string; number: string; overdue?: boolean } | null;
 }
 
-const day = (ms: number) => new Date(ms).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
+const DAY_MS = 24 * 60 * 60 * 1000;
+const dayMonth = (ms: number) => new Date(ms).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
 
-function serializedFacts(a: AssetSource, extras: AssetExtras): Record<string, Fact> {
+/** `T&T 14 Aug`: muted; amber inside 30 days; red `T&T 5d overdue` once past (§9b.4). Only T&T is read today. */
+export function nextDueView(ms: number, now: number): { label: string; tone: ColorIntent } {
+  if (ms < now) return { label: `T&T ${Math.max(1, Math.floor((now - ms) / DAY_MS))}d overdue`, tone: "error" };
+  return { label: `T&T ${dayMonth(ms)}`, tone: ms - now <= 30 * DAY_MS ? "warning" : "neutral" };
+}
+
+/** Poor and Damaged are the words that need a look; the rest print muted. */
+export function conditionTone(condition: string | null | undefined): ColorIntent {
+  return condition === "DAMAGED" ? "error" : condition === "POOR" ? "warning" : "neutral";
+}
+
+function serializedFacts(a: AssetSource, extras: AssetExtras, now: number): Record<string, Fact> {
   const facts: Record<string, Fact> = {};
   if (a.model?.name) facts.model = { kind: "text", label: a.model.name };
   if (a.serialNumber) facts.serial = { kind: "text", label: a.serialNumber };
   facts.condition = { kind: "text", label: conditionLabels[a.condition ?? "GOOD"] ?? "" };
   if (a.location?.name) facts.location = { kind: "place", label: a.location.name };
-  if (extras.nextDue != null) facts.nextDue = { kind: "text", label: day(extras.nextDue) };
-  if (extras.job) facts.onJob = { kind: "text", label: `${extras.job.number} ${extras.job.name}` };
+  if (extras.nextDue != null) facts.nextDue = { kind: "text", label: nextDueView(extras.nextDue, now).label };
+  if (extras.job) facts.onJob = { kind: "text", label: `#${extras.job.number} ${extras.job.name}` };
+  const value = a.replacementCost ?? a.purchasePrice;
+  if (value != null) facts.value = { kind: "money", amount: value };
   return facts;
 }
 
@@ -216,21 +254,28 @@ function bulkFacts(a: AssetSource): Record<string, Fact> {
   return facts;
 }
 
-export function assetRowOf(a: AssetSource, kind: AssetKind, extras: AssetExtras, menu?: ActionMenuSpec): LineRowData {
+export function assetRowOf(a: AssetSource, kind: AssetKind, extras: AssetExtras, menu?: ActionMenuSpec, now: number = 0): LineRowData {
   const status = a.status ?? (kind === "bulk" ? "ACTIVE" : "AVAILABLE");
-  const facts = kind === "bulk" ? bulkFacts(a) : serializedFacts(a, extras);
+  const facts = kind === "bulk" ? bulkFacts(a) : serializedFacts(a, extras, now);
   if (a.tags?.length) facts.tags = { kind: "text", label: a.tags.join(", ") };
   return {
     id: a.id,
     kind: "gear",
     title: a.assetTag,
-    subtitle: [a.customName, a.model?.category?.name].filter(Boolean).join(" · ") || undefined,
+    // The model's category and tags sit under the Model cell (`modelSecondLine`), so the sub line is the unit's own name.
+    subtitle: a.customName || undefined,
     tags: a.tags?.length ? a.tags : undefined,
+    flags: extras.job?.overdue ? [{ label: "job overdue", tone: "error" }] : undefined,
     facts,
     status: { label: assetStatusLabel(kind, status), intent: getStatusIntent(kind === "bulk" ? "bulkAsset" : "asset", status) },
     menu,
     href: kind === "bulk" ? `/assets/registry/${a.id}?type=bulk` : `/assets/registry/${a.id}`,
   };
+}
+
+/** The Model cell's second line: `Audio · lead, cable`. */
+export function modelSecondLine(a: AssetSource): string | undefined {
+  return [a.model?.category?.name, a.tags?.length ? a.tags.join(", ") : undefined].filter(Boolean).join(" · ") || undefined;
 }
 
 // ─── Export ──────────────────────────────────────────────────────────────

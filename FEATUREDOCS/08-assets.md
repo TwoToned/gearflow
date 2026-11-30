@@ -153,7 +153,9 @@ A `ListPage` (`src/components/assets/models-list.tsx`, config in `src/lib/list-v
 T&T · Archived` (counts from `modelsList.segmentCounts`; Due reuses the Assets list's `dueAssetMap` rule).
 Columns: Owned, Available (units available now: active serialised units + bulk `availableQuantity`), Day rate;
 opt-in from ⋯ › Columns: Value (replacement cost, redacted for a `noFinancials` key), Type, Tags. Page ⋯:
-Export CSV, Import CSV, Import rates…. Bulk: `Edit rates n` and `Assign checks n` (the two moved dialogs in
+Export CSV, Import CSV, Import rates…. Row ⋯ (fidelity pass): Open · Edit · Edit rates… · Assign checks… ·
+Duplicate model… · Archive… (the model page's soft archive, exact Undo) or Restore on an archived row; `rates incomplete` is an
+amber flag and Available prints red at 0. Bulk: `Edit rates n` and `Assign checks n` (the two moved dialogs in
 `model-bulk-dialogs.tsx`), each with ONE toast Undo. Edit rates writes one field-edit audit row per model
 (`convex/lib/fieldEditUndo.ts`) and `modelWrites.undoModelFieldEditsNative` restores them atomically (refused
 as a whole by another person, past 10 minutes, already undone, or when any model's rate changed since).
@@ -207,6 +209,19 @@ in localStorage `assets-view-mode`. The URL is the state: `seg`, `q`, `kind=bulk
 `condition`, `loc`, `cat`, `tag`, `model`, `sort`, `page`, `view=grid`. Config in
 `src/lib/list-views/assets.ts`, row menu in `src/lib/row-actions/asset.ts`.
 
+- **Fidelity pass:** the strip prints counts (`assets.listPage` returns `segmentCounts`, the same
+  `assetInSegment` test the filter uses; `assetSegmentCounts` in `convex/lib/assetAttention.ts`) in the
+  order All · Available · On jobs · In maintenance · Due for T&T · **Needs attention (red)** · Retired.
+  `Group ▾` (Model / Location) is `?group=` and sorts the page by that key. `Scan to find` (desktop focuses
+  Search, phone opens the camera and the decoded tag becomes the search). Cells: bold Model with category
+  and tags under it, condition Poor amber / Damaged red, `Next due` as `T&T 14 Aug` (amber inside 30 days,
+  red `T&T 5d overdue`; Service dates are not on the read yet), `On job` as a link, a red `job overdue`
+  flag (`rowExtras.job.overdue`: the unit is out past the job's end date). Row ⋯: Open · Edit… · Job #n ·
+  Move to… · Schedule service… (those two open the unit page's own dialogs through `?do=move|service`) ·
+  Duplicate… · Force return… (out units) · Reinstate… (retired) · Print label · Retire… (absent while out).
+  **Grid** is `cardView` over the same rows: strip, filters, Views, checkbox, ⋯ and bulk all work in it
+  (the old `AssetGallery` is gone). Not built: bulk Move to…/Print labels/Schedule service, mixed
+  serial + bulk rows, shelf under Location, Owner column.
 - **Kind** filter word switches `assets.listPage` (serialized) and `bulkAssets.listPage` (bulk).
   Segments: All, Available, On jobs, In maintenance, Retired, **Due for T&T**, **Needs attention**
   (serialized only; bulk has All + Retired). Derived on read in `convex/lib/assetAttention.ts`.

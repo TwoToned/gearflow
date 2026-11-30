@@ -44,7 +44,7 @@ export function segFromDays(raw: string | null): OverbookingSegment | null {
 
 export function overbookingSegments(activeSeg: string, total: number | undefined): ListSegment[] {
   // Only the open window is loaded (one bundle per window), so only it can carry a count.
-  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: s.key === activeSeg ? total : undefined }));
+  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: s.key === activeSeg ? total : undefined, alert: s.key === "week" }));
 }
 
 const KIND_OPTIONS = [
@@ -62,12 +62,26 @@ export function overbookingFilters(): ListFilterDef[] {
 export const OVERBOOKING_ITEM_HEADER = "Issue";
 export const OVERBOOKING_ITEM_SORT_KEY = "what";
 
+/** Model (the kind is an inline dot-word after it) · Short by · Jobs (links) · Dates · Sub-hire. */
 export const OVERBOOKING_COLUMNS: FactColumn[] = [
-  { id: "kind", header: "Kind", sortKey: "severity" },
-  { id: "short", header: "Short", align: "end" },
-  { id: "when", header: "When", sortKey: "when" },
+  { id: "short", header: "Short by", align: "end" },
   { id: "jobs", header: "Jobs" },
+  { id: "when", header: "Dates", sortKey: "when" },
+  { id: "subhire", header: "Sub-hire" },
 ];
+
+/**
+ * The Sub-hire cell's words. Only what the board already knows: a sale row is covered by `reorder`, a
+ * crew row has no sub-hire (`n/a`); a gear row's cover status (`Requested · <supplier>`) is not on the board.
+ */
+export function subHireText(r: Pick<OverbookingRowSource, "group">): string {
+  return r.group === "sale" ? "reorder instead" : r.group === "crew" ? "n/a" : "—";
+}
+
+/** Hard gear rows: the ones `Sub-hire n short` counts (the same rows that offer `Sub-hire…`). */
+export function uncoveredGearRows(rows: OverbookingRowSource[]): OverbookingRowSource[] {
+  return rows.filter((r) => r.subHire);
+}
 
 export interface OverbookingRowSource {
   id: string;
@@ -206,16 +220,17 @@ const STATUS: Record<OverbookingRowSource["severity"], StatusValue["intent"]> = 
 
 export function overbookingRowOf(r: OverbookingRowSource, menu?: ActionMenuSpec): LineRowData {
   const facts: Record<string, Fact> = {
-    kind: { kind: "text", label: r.kindLabel },
     short: { kind: "text", label: r.shortText },
+    jobs: r.jobs.length ? { kind: "text", label: r.jobs.map((j) => `#${j.projectNumber}`).join(", ") } : { kind: "text", label: "—" },
     when: { kind: "text", label: r.whenText },
-    jobs: r.jobs.length ? { kind: "text", label: r.jobs.map((j) => j.projectNumber).join(", ") } : { kind: "text", label: "—" },
+    subhire: { kind: "text", label: subHireText(r) },
   };
   return {
     id: r.id,
     kind: "job",
     title: r.title,
-    subtitle: r.kindLabel,
+    // The kind sits after the name as a dot-word (red hard, amber soft), not in a column of its own.
+    flags: [{ label: r.kindLabel, tone: r.severity === "hard" ? "error" : "warning" }],
     facts,
     status: { label: r.severity === "hard" ? "Hard" : "Soft", intent: STATUS[r.severity] },
     menu,

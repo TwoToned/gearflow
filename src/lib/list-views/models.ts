@@ -105,6 +105,9 @@ export function pricingState(m: Pick<ModelSource, "dailyRate" | "weeklyRate" | "
   return n === 3 ? "complete" : n > 0 ? "incomplete" : "none";
 }
 
+/** Available prints red at 0 (nothing left to hire out), as the prototype does. */
+export const isOutOfStock = (m: Pick<ModelSource, "available">) => m.available <= 0;
+
 export function modelRowOf(m: ModelSource, menu?: ActionMenuSpec): LineRowData {
   const facts: Record<string, Fact> = {
     owned: { kind: "qty", value: m.owned },
@@ -120,6 +123,8 @@ export function modelRowOf(m: ModelSource, menu?: ActionMenuSpec): LineRowData {
     kind: "gear",
     title: m.name,
     subtitle: [category, m.manufacturer, m.modelNumber].filter(Boolean).join(" · ") || undefined,
+    // `rates incomplete`: some, but not all, of the day/week/month rates are set (an unpriced model has no mark).
+    flags: pricingState(m) === "incomplete" ? [{ label: "rates incomplete", tone: "warning" }] : undefined,
     facts,
     menu,
     href: `/assets/models/${m.id}`,

@@ -23,6 +23,7 @@ vi.mock("next/navigation", () => ({
 }));
 const org = vi.hoisted(() => ({ id: "org1" }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
+vi.mock("@/hooks/use-model-verbs", () => ({ useModelVerbs: () => ({ duplicate: vi.fn(), archive: vi.fn(), restore: vi.fn() }) }));
 vi.mock("@/lib/auth-client", () => ({
   useActiveOrganization: () => ({ data: { id: org.id } }),
   useSession: () => ({ data: { user: { id: "user1", name: "Alice" } } }),
@@ -120,6 +121,9 @@ describe("ModelsList (smoke)", () => {
     await user.click(screen.getByRole("button", { name: "MAC Aura actions" }));
     expect(await screen.findByText("Open")).toBeTruthy();
     expect(screen.getByText("Edit")).toBeTruthy();
+    expect(screen.getByText("Edit rates…")).toBeTruthy();
+    expect(screen.getByText("Duplicate model…")).toBeTruthy();
+    expect(screen.getByText("Archive…")).toBeTruthy();
   });
 
   it("the page menu holds Export, Import, Import rates and Columns (Value is opt-in)", async () => {

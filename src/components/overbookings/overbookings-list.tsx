@@ -4,8 +4,11 @@ import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { SubHireShortfallDialog } from "@/components/overbookings/sub-hire-shortfall-dialog";
+import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
+import { JobLink } from "@/components/ui/list-cells";
+import { setFilter } from "@/lib/list-url-state";
 import { useListUrlState } from "@/hooks/use-list-url-state";
 import { useNativeOverbookingBoard } from "@/hooks/use-native-overbooking-board";
 import { useActiveOrganization } from "@/lib/auth-client";
@@ -23,6 +26,7 @@ import {
   pageRows,
   rowsForState,
   segFromDays,
+  uncoveredGearRows,
   type OverbookingRowSource,
 } from "@/lib/list-views/overbookings";
 import { buildOverbookingActions } from "@/lib/row-actions/overbooking";
@@ -63,8 +67,14 @@ function OverbookingsListInner({ orgId }: { orgId: string | undefined }) {
 
   const all = React.useMemo(() => (data ? flattenBoard(data) : []), [data]);
   const shown = React.useMemo(() => rowsForState(all, state), [all, state]);
-  const rows = pageRows(shown, state.page).map((r) =>
-    overbookingRowOf(
+  const shortRows = uncoveredGearRows(all);
+  // `Sub-hire n short`: narrow the list to the hard gear rows, each of which offers Sub-hire… (the dialog opens one job's
+  // Equipment tab, so there is no batch write to run from here).
+  const primary = canSubHire && shortRows.length > 0
+    ? { label: `Sub-hire ${shortRows.length} short`, onSelect: () => setState(setFilter({ ...state, page: 1 }, "kind", ["overbooked"])) }
+    : undefined;
+  const rows = pageRows(shown, state.page).map((r) => ({
+    ...overbookingRowOf(
       r,
       buildOverbookingActions({
         jobs: r.jobs,
@@ -74,19 +84,26 @@ function OverbookingsListInner({ orgId }: { orgId: string | undefined }) {
         onReorder: r.group === "sale" && canReadModels ? () => router.push(`/assets/sales-stock?q=${encodeURIComponent(r.title)}`) : undefined,
       }),
     ),
-  );
+    cells: r.jobs.length
+      ? { jobs: <span className="flex flex-wrap gap-x-3">{r.jobs.map((j) => <JobLink key={j.id} id={j.id} number={j.projectNumber} />)}</span> }
+      : undefined,
+  }));
 
   return (
     <>
       <ListPage
         spec={OVERBOOKINGS_SPEC}
         title="Overbookings"
+        titleMenu={gearListSwitchMenu("overbookings", router.push)}
+        subline="Gear over capacity, and what covers it"
         noun="issues"
         bulkNoun="issue"
         searchPlaceholder="Search gear, job or crew"
         segments={overbookingSegments(state.seg, data ? all.length : undefined)}
         filters={overbookingFilters()}
         columns={OVERBOOKING_COLUMNS}
+        primary={primary}
+        segmentEmpty={{ week: { title: "Nothing short this week", description: "No overbookings, crew gaps or pencilled clashes in the next 7 days." } }}
         rows={rows}
         total={shown.length}
         loading={isLoading}

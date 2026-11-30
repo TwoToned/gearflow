@@ -13,16 +13,55 @@ export interface ModelActionCtx {
   onOpen: () => void;
   /** Opens the model edit sheet (`?edit-model=<id>`, Phase 12). */
   onEdit?: () => void;
+  /** The bulk Edit rates / Assign checks dialogs, for this one model. */
+  onEditRates?: () => void;
+  onAssignChecks?: () => void;
+  onDuplicate?: () => void;
+  /** `model:delete`; absent on an archived row. */
+  onArchive?: () => void;
+  /** `model:update`; present only on an archived row. */
+  onRestore?: () => void;
+}
+
+/** The facts about a model row the menu depends on. */
+export interface ModelRowFacts {
+  name: string;
+  /** `false` = archived (`isActive`); absent is active. */
+  isActive?: boolean | null;
 }
 
 type Entry = ActionItem | false | undefined | null;
 const compact = (entries: Entry[]): ActionItem[] => entries.filter((e): e is ActionItem => !!e);
 
-export function buildModelActions(ctx: ModelActionCtx): ActionMenuSpec {
+/**
+ * The row's ⋯ (prototype §9b.5): Open · Edit · Edit rates… · Assign checks… · Duplicate… · Archive… (red,
+ * last) or Restore on an archived row. Add accessory and Print labels stay on the model page (they need the
+ * model's own accessories / units). Archive is the model page's soft archive with its exact Undo.
+ */
+export function buildModelActions(ctx: ModelActionCtx, row: ModelRowFacts = { name: "this model" }): ActionMenuSpec {
+  const archived = row.isActive === false;
   return {
     items: compact([
       { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
       ctx.onEdit && { key: "edit", label: "Edit", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
+      !archived && ctx.onEditRates && { key: "edit-rates", label: "Edit rates…", group: "organise", icon: DollarSign, onSelect: ctx.onEditRates },
+      !archived && ctx.onAssignChecks && { key: "assign-checks", label: "Assign checks…", group: "organise", icon: ClipboardCheck, onSelect: ctx.onAssignChecks },
+      ctx.onDuplicate && { key: "duplicate", label: "Duplicate model…", group: "organise", icon: Copy, onSelect: ctx.onDuplicate },
+      archived && ctx.onRestore && { key: "restore", label: "Restore", group: "organise", icon: RotateCcw, onSelect: ctx.onRestore },
+      !archived &&
+        ctx.onArchive && {
+          key: "archive",
+          label: "Archive…",
+          group: "danger",
+          icon: Archive,
+          danger: true,
+          onSelect: ctx.onArchive,
+          confirm: {
+            title: `Archive ${row.name}?`,
+            body: "The model is hidden from new quotes and pickers, and no new job lines can use it. Its assets, existing lines, reservations and availability are not touched. You can restore it from its page.",
+            confirmLabel: "Archive model",
+          },
+        },
     ]),
   };
 }

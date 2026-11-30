@@ -8,6 +8,11 @@ The page is a `ListPage` (`src/components/overbookings/overbookings-list.tsx`, c
 answers with ONE reactive bundle (`overbookingBoard.bundle`, one window); the module flattens it into rows
 (`flattenBoard`), filters by Kind, sorts and pages in memory. Nothing re-derives what is short: the board's own
 computations stand.
+- **Fidelity pass:** columns are Model (the kind is an inline red/amber dot-word after the name) · Short by ·
+  Jobs (links) · Dates · Sub-hire (`reorder instead` for sale stock, `n/a` for crew; a gear row's `Requested ·
+  <supplier>` is not on the board yet). The primary `Sub-hire n short` (n = hard gear rows, needs `subHire:create`)
+  narrows the list to `Kind: Overbooked`, where each row offers `Sub-hire…`: that dialog opens one job's Equipment
+  tab, so there is no batch write and no bulk verb. `This week` prints red when non-zero.
 - **Strip = the window**: `This week` (7 days, the default) · `Next 30 days` · `All` (90 days), in the URL (`?seg=`).
   Only the open window is loaded, so only it carries a count. The old `?days=` link is an alias (7 becomes the
   week, 30 the month, longer or odd the All word) rewritten into `?seg=` and dropped; the `overbookings.rangeDays`

@@ -5,14 +5,18 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AssetSheet, type AssetSheetState } from "@/components/assets/asset-sheet";
 import { useConvex, useConvexAuth } from "convex/react";
 import { toast } from "sonner";
-import { Download, Upload } from "lucide-react";
+import { Download, ScanLine, Upload } from "lucide-react";
 
 import { api } from "../../../convex/_generated/api";
-import { AssetGallery } from "@/components/assets/asset-gallery";
+import { AssetCard } from "@/components/assets/asset-card";
+import { PrintLabelDialog } from "@/components/assets/detail/asset-dialogs";
+import { CameraScannerDialog } from "@/components/scanner/camera-scanner-dialog";
+import { JobLink, ToneText, TwoLineCell } from "@/components/ui/list-cells";
 import { BulkAddTagsDialog, BulkEditDialog } from "@/components/assets/bulk-asset-dialogs";
 import { CSVImportDialog } from "@/components/assets/csv-import-dialog";
 import { MediaThumbnail } from "@/components/media/media-thumbnail";
 import { DeleteDialog } from "@/components/ui/delete-dialog";
+import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import type { ListFilterDef, ListPrimary } from "@/components/ui/list-page-parts";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
@@ -40,14 +44,19 @@ import {
   assetSegments,
   assetsQueryArgs,
   bulkQueryArgs,
+  conditionTone,
   exportFilename,
+  groupOf,
   kindOf,
+  modelSecondLine,
+  nextDueView,
   serializedQueryArgs,
   type AssetExtras,
   type AssetKind,
   type AssetSource,
 } from "@/lib/list-views/assets";
 import { withPatch, type ListUrlState } from "@/lib/list-url-state";
+import { factText } from "@/lib/primitives/facts";
 import { plural } from "@/lib/list-write-toast";
 import type { ActionMenuSpec, LineRowData } from "@/lib/primitives/types";
 import { buildAssetActions, buildAssetBulkActions } from "@/lib/row-actions/asset";
@@ -117,7 +126,14 @@ function useAssetsPage(orgId: string | undefined, state: ListUrlState, now: numb
   const extras = useAuthedQuery(api.assets.rowExtras, orgId && kind === "serialized" && ids.length > 0 ? { orgId, ids } : "skip") as
     | Record<string, AssetExtras>
     | undefined;
-  return { items, total, isLoading, extras, dueCap: kind === "serialized" ? (serialized?.dueCap ?? null) : null };
+  return {
+    items,
+    total,
+    isLoading,
+    extras,
+    dueCap: kind === "serialized" ? (serialized?.dueCap ?? null) : null,
+    counts: kind === "serialized" ? (serialized?.segmentCounts as Record<string, number> | undefined) : undefined,
+  };
 }
 
 type Dialog = { kind: "edit" | "tags" | "force" | "retire"; ids: string[] } | null;
@@ -126,6 +142,7 @@ interface Perms {
   update: boolean;
   create: boolean;
   checkIn: boolean;
+  maint: boolean;
 }
 
 function downloadCsv(csv: string, filename: string) {
@@ -145,25 +162,35 @@ async function exportRegistry(kind: AssetKind) {
   }
 }
 
-function assetsPageMenu(kind: AssetKind, perms: Perms, openImport: () => void): ActionMenuSpec {
-  if (!perms.create) return { items: [] };
+/** Sibling lists first (everyone), then the CSV verbs (`asset:create`). Columns is merged in by ListPage. */
+function assetsPageMenu(kind: AssetKind, perms: Perms, openImport: () => void, push: (href: string) => void): ActionMenuSpec {
+  const links: ActionMenuSpec["items"] = [
+    { key: "models", label: "Models", group: "edit", onSelect: () => push("/assets/models") },
+    { key: "kits", label: "Kits", group: "edit", onSelect: () => push("/kits") },
+    { key: "locations", label: "Locations", group: "edit", onSelect: () => push("/locations") },
+  ];
+  if (!perms.create) return { items: links };
   return {
     items: [
+      ...links,
+      { key: "import", label: "Import CSV…", group: "organise", icon: Upload, onSelect: openImport },
       { key: "export", label: "Export CSV", group: "reporting", icon: Download, onSelect: () => void exportRegistry(kind) },
-      { key: "import", label: "Import CSV", group: "organise", icon: Upload, onSelect: openImport },
     ],
   };
 }
 
 /** Retires the rows through the shared closure (`useRetireAssets`): each write audited, ONE exact Undo for the selection. */
 function useRetire(seen: React.MutableRefObject<Map<string, AssetSource>>, kind: AssetKind) {
-  const { retireMany: retire } = useRetireAssets();
+  const { retireMany: retire, reinstateMany: reinstate } = useRetireAssets();
+  const toRows = (ids: string[]) =>
+    ids.map((id) => ({ id, tag: seen.current.get(id)?.assetTag ?? id, kind, status: seen.current.get(id)?.status }));
   async function retireMany(ids: string[]) {
-    await retire(
-      ids.map((id) => ({ id, tag: seen.current.get(id)?.assetTag ?? id, kind, status: seen.current.get(id)?.status })),
-    );
+    await retire(toRows(ids));
   }
-  return { retireMany };
+  async function reinstateIds(ids: string[]) {
+    await reinstate(toRows(ids));
+  }
+  return { retireMany, reinstateIds };
 }
 
 export function AssetsList() {
@@ -185,9 +212,10 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
     update: useCanDo("asset", "update"),
     create: useCanDo("asset", "create"),
     checkIn: useCanDo("warehouse", "check_in"),
+    maint: useCanDo("maintenance", "create"),
   };
 
-  const { items, total, isLoading, extras, dueCap } = useAssetsPage(orgId, state, now, kind);
+  const { items, total, isLoading, extras, dueCap, counts } = useAssetsPage(orgId, state, now, kind);
   const photos = usePhotos(orgId);
   const seen = React.useRef(new Map<string, AssetSource>());
   React.useEffect(() => {
@@ -197,23 +225,37 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
   const [dialog, setDialog] = React.useState<Dialog>(null);
   const [importOpen, setImportOpen] = React.useState(false);
   const [modelSearch, setModelSearch] = React.useState("");
-  const { retireMany } = useRetire(seen, kind);
+  const { retireMany, reinstateIds } = useRetire(seen, kind);
   const lookups = useLookups(orgId);
+  const [labelFor, setLabelFor] = React.useState<{ tag: string; name: string } | null>(null);
+  const [scanOpen, setScanOpen] = React.useState(false);
+  const group = groupOf(state);
 
   const rows = items.map((a) => {
     const href = kind === "bulk" ? `/assets/registry/${a.id}?type=bulk` : `/assets/registry/${a.id}`;
+    const job = extras?.[a.id]?.job;
+    // Move / Schedule service are the unit page's own dialogs: `?do=` opens them there (one dialog host, no second copy).
+    const toUnit = (dialogKey: string) => () => router.push(`/assets/registry/${a.id}?do=${dialogKey}`);
     const menu = buildAssetActions(
       { id: a.id, title: a.assetTag, kind, status: a.status },
       {
         onOpen: () => router.push(href),
         // Edit is a sheet over the record: the unit's own page, or its model's page for bulk stock (D31, D62).
         onEdit: perms.update ? () => router.push(kind === "serialized" ? `/assets/registry/${a.id}?edit=1` : `/assets/models/${a.modelId}?tab=assets&edit-asset=${a.id}`) : undefined,
+        job: job ? { number: job.number, onOpen: () => router.push(`/projects/${job.id}`) } : undefined,
+        onMove: perms.update ? toUnit("move") : undefined,
+        onScheduleService: perms.maint ? toUnit("service") : undefined,
+        onPrintLabel: () => setLabelFor({ tag: a.assetTag, name: a.customName || a.model?.name || a.assetTag }),
+        onDuplicate: perms.create ? () => router.push(`/assets/registry?new=serialized&modelId=${a.modelId}`) : undefined,
+        onForceReturn: perms.checkIn ? () => setDialog({ kind: "force", ids: [a.id] }) : undefined,
         onRetire: perms.update ? () => void retireMany([a.id]) : undefined,
+        onReinstate: perms.update ? () => void reinstateIds([a.id]) : undefined,
       },
     );
-    const row = assetRowOf(a, kind, extras?.[a.id] ?? {}, menu);
-    return { ...row, cells: { status: row.status && <StatusWord status={row.status} /> } };
+    const row = assetRowOf(a, kind, extras?.[a.id] ?? {}, menu, now);
+    return { ...row, cells: registryCells(row, a, extras?.[a.id], now) };
   });
+  const groupKeys = new Map(items.map((a) => [a.id, (group === "location" ? a.location?.name : a.model?.name) || "None"]));
 
   // Create is a sheet over this list: `?new=serialized|bulk` (+ `modelId`), also what `/assets/registry/new` redirects to.
   const goNew = () => router.push(`/assets/registry?new=${kind}`);
@@ -222,7 +264,13 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
     perms.create && (newParam === "serialized" || newParam === "bulk")
       ? { mode: "create", kind: newParam, defaults: { modelId: searchParams.get("modelId") ?? undefined } }
       : null;
-  const primary: ListPrimary | undefined = perms.create ? { label: kind === "bulk" ? "New bulk asset" : "New asset", onSelect: goNew } : undefined;
+  const primary: ListPrimary | undefined = perms.create ? { label: kind === "bulk" ? "+ New bulk asset" : "+ New asset", onSelect: goNew } : undefined;
+  // Desktop: the scan wedge types into Search, so focus it; a phone opens the camera (a decoded tag becomes the search).
+  const scan = {
+    label: "Scan to find",
+    icon: ScanLine,
+    onSelect: () => (window.matchMedia("(min-width: 860px)").matches ? document.querySelector<HTMLInputElement>('input[type="search"][aria-label="Search"]')?.focus() : setScanOpen(true)),
+  };
   const filters: ListFilterDef[] = assetFilters(kind, { ...lookups, modelSearch: { value: modelSearch, onChange: setModelSearch } });
 
   return (
@@ -230,11 +278,20 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
       <ListPage
         spec={ASSETS_SPEC}
         title="Assets"
+        titleMenu={gearListSwitchMenu("assets", router.push)}
+        subline="Every unit you own, tagged and tracked"
         noun="assets"
         bulkNoun="asset"
-        searchPlaceholder="Search tag, serial, name or model"
-        segments={grid ? [] : assetSegments(kind).map((s) => s)}
-        filters={grid ? [] : filters}
+        searchPlaceholder="Search tag, serial, model or location"
+        segments={assetSegments(kind, counts)}
+        segmentEmpty={ASSET_SEGMENT_EMPTY}
+        secondary={scan}
+        grouping={group && !grid ? { key: (r) => groupKeys.get(r.id) ?? "None", title: (k) => k } : undefined}
+        cardView={{
+          view: "grid",
+          card: (row, select) => <AssetCard row={row} photo={photoFor(row, items, photos)} selected={select.selected} onToggle={select.toggle} />,
+        }}
+        filters={filters}
         views={[
           { key: "table", label: "Table" },
           { key: "grid", label: "Grid" },
@@ -249,15 +306,24 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
         itemSortKey={ASSET_ITEM_SORT_KEY}
         leading={(row) => <RowThumb row={row} items={items} photos={photos} />}
         primary={primary}
-        pageMenu={grid ? undefined : assetsPageMenu(kind, perms, () => setImportOpen(true))}
+        pageMenu={assetsPageMenu(kind, perms, () => setImportOpen(true), router.push)}
         bulk={(ids) => assetsBulk(ids, kind, perms, seen, setDialog)}
         empty={{
           title: "No assets yet",
           description: "Every piece of gear your organisation owns, tracked individually.",
           action: primary,
         }}
-        toolbarExtra={grid ? undefined : <AssetsSavedViews state={state} setState={setState} />}
-        renderView={(view) => (view === "grid" ? <AssetGallery hostSearch={state.q} /> : null)}
+        toolbarExtra={<AssetsSavedViews state={state} setState={setState} />}
+      />
+      <PrintLabelDialog open={!!labelFor} onOpenChange={(o) => !o && setLabelFor(null)} tag={labelFor?.tag ?? ""} name={labelFor?.name ?? ""} />
+      <CameraScannerDialog
+        open={scanOpen}
+        onOpenChange={setScanOpen}
+        title="Scan a tag to find it"
+        onScan={(value) => {
+          setScanOpen(false);
+          setState(withPatch(state, { q: value, page: 1 }));
+        }}
       />
       <AssetsDialogs
         orgId={orgId}
@@ -308,6 +374,34 @@ function useLookups(orgId: string | undefined) {
       tags,
     };
   }, [locationDocs, categoryDocs, modelDocs, tags]);
+}
+
+/** The empty sentences for the exception segments (§9b.2). */
+const ASSET_SEGMENT_EMPTY: Record<string, { title: string; description?: string }> = {
+  attention: { title: "Nothing needs attention", description: "No missing gear, nothing overdue, nothing in poor condition." },
+  due: { title: "Nothing is due for test and tag" },
+  maintenance: { title: "Nothing is in maintenance" },
+};
+
+function photoFor(row: LineRowData, items: AssetSource[], photos: ReturnType<typeof usePhotos>): Thumb | undefined {
+  const a = items.find((i) => i.id === row.id);
+  return photos?.assetPhotos?.[row.id] ?? (a ? photos?.modelPhotos?.[a.modelId] : undefined);
+}
+
+/** Desktop cell bodies the plain facts cannot print: bold model + category line, tone words, a job link. */
+function registryCells(row: LineRowData, a: AssetSource, extra: AssetExtras | undefined, now: number): Record<string, React.ReactNode> {
+  const cells: Record<string, React.ReactNode> = { status: row.status && <StatusWord status={row.status} /> };
+  if (row.facts.model) cells.model = <TwoLineCell strong first={factText(row.facts.model)} second={modelSecondLine(a)} />;
+  const tone = conditionTone(a.condition);
+  if (row.facts.condition && tone !== "neutral") {
+    cells.condition = <StatusWord status={{ label: factText(row.facts.condition), intent: tone }} />;
+  }
+  if (extra?.nextDue != null) {
+    const v = nextDueView(extra.nextDue, now);
+    cells.nextDue = <ToneText tone={v.tone}>{v.label}</ToneText>;
+  }
+  if (extra?.job) cells.onJob = <JobLink id={extra.job.id} number={extra.job.number} name={extra.job.name} />;
+  return cells;
 }
 
 function RowThumb({ row, items, photos }: { row: LineRowData; items: AssetSource[]; photos: ReturnType<typeof usePhotos> }) {

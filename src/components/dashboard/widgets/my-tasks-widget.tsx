@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
+import { addDays, startOfDay } from "date-fns";
 import { useNativeMyOpenTasks } from "@/hooks/use-native-dashboard";
 import { useProjectTaskWrites } from "@/hooks/use-project-tasks-writes";
 import { useStableNow } from "@/hooks/use-stable-now";
@@ -26,6 +27,25 @@ const TASK_CAP = 100;
 
 function taskHref(t: OpenTask): string {
   return t.projectId ? `/projects/${t.projectId}?tab=tasks` : "/my-tasks";
+}
+
+/** Due today / tomorrow: the same `update` write, one exact Undo (ids only, from the write's own audit row). */
+function useSetTaskDue() {
+  const writes = useProjectTaskWrites();
+  return async (t: OpenTask, daysFromToday: 0 | 1, now: number) => {
+    let res: { changed: boolean; auditId: string };
+    try {
+      res = await writes.update(t.id, { dueDate: addDays(startOfDay(now), daysFromToday).getTime() });
+    } catch (e) {
+      showError(e, { fallbackTitle: "Couldn't change the due date" });
+      return;
+    }
+    announceListWrite({
+      title: `“${t.title}” due ${daysFromToday === 0 ? "today" : "tomorrow"}`,
+      undoneTitle: `“${t.title}” due date put back`,
+      performUndo: res.changed ? async () => void (await writes.undoUpdate(res.auditId, [t.id])) : undefined,
+    });
+  };
 }
 
 /**
@@ -79,12 +99,28 @@ function TickButton({ task, onComplete }: { task: OpenTask; onComplete: (t: Open
   );
 }
 
-function TaskRow({ task, now, onComplete }: { task: OpenTask; now: number; onComplete?: (t: OpenTask) => void }) {
+function TaskRow({
+  task,
+  now,
+  onComplete,
+  onDue,
+}: {
+  task: OpenTask;
+  now: number;
+  onComplete?: (t: OpenTask) => void;
+  onDue?: (t: OpenTask, days: 0 | 1) => void;
+}) {
   const router = useRouter();
   const { formatDateDayMonth } = useFormatters();
   const due = taskDueText(task.dueDate, now, (d) => formatDateDayMonth(d));
   const where = task.projectId ? `${task.projectNumber} ${task.projectName}` : "Personal";
   const open: ActionItem = { key: "open", label: task.projectId ? "Open on the job" : "Open in My tasks", group: "edit", onSelect: () => router.push(taskHref(task)) };
+  const dueItems: ActionItem[] = onDue
+    ? [
+        { key: "due-today", label: "Due today", group: "organise", onSelect: () => onDue(task, 0) },
+        { key: "due-tomorrow", label: "Due tomorrow", group: "organise", onSelect: () => onDue(task, 1) },
+      ]
+    : [];
   const done: ActionItem[] = onComplete ? [{ key: "done", label: "Mark done", group: "edit", onSelect: () => onComplete(task) }] : [];
   return (
     <li className="flex min-h-[52px] items-center gap-1.5 border-t border-line first:border-t-0">
@@ -104,7 +140,7 @@ function TaskRow({ task, now, onComplete }: { task: OpenTask; now: number; onCom
         </span>
         {due && <span className={cn("shrink-0 whitespace-nowrap text-[12.5px]", DUE_CLASS[due.tone])}>{due.text}</span>}
       </Link>
-      <ActionMenu label={`${task.title} actions`} spec={{ items: [open, ...done] }} />
+      <ActionMenu label={`${task.title} actions`} spec={{ items: [open, ...dueItems, ...done] }} />
     </li>
   );
 }
@@ -114,6 +150,7 @@ export function MyTasksWidget({ orgId }: { orgId: string | undefined }) {
   const tasks = useNativeMyOpenTasks(orgId);
   const now = useStableNow();
   const complete = useCompleteTask();
+  const setDue = useSetTaskDue();
   const { permissions } = useCurrentRole();
   const onComplete = canCompleteTasks(permissions) ? (task: OpenTask) => void complete(task) : undefined;
 
@@ -137,7 +174,7 @@ export function MyTasksWidget({ orgId }: { orgId: string | undefined }) {
       <WidgetCount>{tasks.length >= TASK_CAP ? `${TASK_CAP}+` : tasks.length}</WidgetCount>
       <ul>
         {tasks.slice(0, 6).map((t) => (
-          <TaskRow key={t.id} task={t} now={now} onComplete={onComplete} />
+          <TaskRow key={t.id} task={t} now={now} onComplete={onComplete} onDue={onComplete ? (task, days) => void setDue(task, days, now) : undefined} />
         ))}
       </ul>
     </>

@@ -1,6 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
@@ -526,6 +527,29 @@ export const duplicateNative = mutation({
  * it is still a bare DRAFT exactly as created: no header edit since (`updatedAt` unchanged), the same lines unedited and
  * none added, no invoice, no file, nothing linked to it. Any change refuses the whole Undo.
  */
+const copyChanged = (why: string) => new ConvexError({ code: "CHANGED_SINCE", message: `Can't undo: ${why}.` });
+
+/** The copy's own facts a duplicate recorded: the lines as copied and the header's `updatedAt`. */
+async function copySnapshot(ctx: MutationCtx, orgId: string, id: string, forwardAuditId: string): Promise<{ lines: string[]; updatedAt?: number }> {
+  const forward = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", forwardAuditId)).first();
+  const snap = (forward?.details as { rowOp?: { snapshot?: { lines?: string[]; updatedAt?: number } } } | undefined)?.rowOp?.snapshot;
+  if (!forward || forward.organizationId !== orgId || forward.entityId !== id || !snap?.lines) throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
+  return { lines: snap.lines, updatedAt: snap.updatedAt };
+}
+
+/** Refuses unless the copy is still a bare DRAFT exactly as created; returns its lines (to delete). */
+async function assertCopyUntouched(ctx: MutationCtx, orgId: string, order: Doc<"supplierOrders">, snap: { lines: string[]; updatedAt?: number }) {
+  if (order.updatedAt !== snap.updatedAt || (order.status ?? "DRAFT") !== "DRAFT" || order.invoiceFileId) throw copyChanged("the copy was edited");
+  const lines = await ctx.db.query("supplierOrderItems").withIndex("by_orderId", (q) => q.eq("orderId", order.id)).take(MAX_DUPLICATE_LINES + 2);
+  const now = lines.map(lineFingerprint).sort();
+  const was = [...snap.lines].sort();
+  if (now.length !== was.length || now.some((f, i) => f !== was[i])) throw copyChanged("its lines were changed");
+  const blocker = await referenceBlocker(ctx, "supplierOrder", orgId, { id: order.id, _creationTime: order._creationTime });
+  // The copied lines are the only references the copy was born with.
+  if (blocker && !blocker.startsWith("a line was added")) throw copyChanged(blocker);
+  return lines;
+}
+
 export const undoDuplicateNative = mutation({
   returns: v.object({ id: v.string() }),
   args: { id: v.string(), orgId: v.string(), forwardAuditId: v.string(), now: v.number(), actor: actorValidator },
@@ -535,20 +559,7 @@ export const undoDuplicateNative = mutation({
     await requireOrgPermission(ctx, a.orgId, "supplier", "create");
     const actor = await resolveActor(ctx, a.actor);
     const order = await loadHireOrder(ctx, a.orgId, a.id);
-
-    const changed = (why: string) => new ConvexError({ code: "CHANGED_SINCE", message: `Can't undo: ${why}.` });
-    const forward = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.forwardAuditId)).first();
-    const snap = (forward?.details as { rowOp?: { snapshot?: { lines?: string[]; updatedAt?: number } } } | undefined)?.rowOp?.snapshot;
-    if (!forward || forward.organizationId !== a.orgId || forward.entityId !== a.id || !snap?.lines) throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
-
-    if (order.updatedAt !== snap.updatedAt || (order.status ?? "DRAFT") !== "DRAFT" || order.invoiceFileId) throw changed("the copy was edited");
-    const lines = await ctx.db.query("supplierOrderItems").withIndex("by_orderId", (q) => q.eq("orderId", a.id)).take(MAX_DUPLICATE_LINES + 2);
-    const now = lines.map(lineFingerprint).sort();
-    const was = [...snap.lines].sort();
-    if (now.length !== was.length || now.some((f, i) => f !== was[i])) throw changed("its lines were changed");
-    const blocker = await referenceBlocker(ctx, "supplierOrder", a.orgId, { id: order.id, _creationTime: order._creationTime });
-    // The copied lines are the only references the copy was born with.
-    if (blocker && !blocker.startsWith("a line was added")) throw changed(blocker);
+    const lines = await assertCopyUntouched(ctx, a.orgId, order, await copySnapshot(ctx, a.orgId, a.id, a.forwardAuditId));
 
     await claimRowOpUndo(ctx, { orgId: a.orgId, entityType: "supplierOrder", entityId: a.id, entityName: order.orderNumber, auditId: a.forwardAuditId, actor, now: a.now, table: "supplierOrders" });
     for (const it of lines) await ctx.db.delete(it._id);

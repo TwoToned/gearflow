@@ -603,7 +603,8 @@ FEATUREDOCS/31.
 
 ### The crew planner — one call-verb table, mail has no Undo
 Which planner verb a crew call offers (Offer / Confirm / Cancel) comes from ONE
-table, `convex/lib/crewCallTransitions.ts` (`canCrewCall`): the server gates
+table, `convex/lib/crewCallTransitions.ts` (`canCrewCall`; `Mark unconfirmed` is its `unconfirm` row, CONFIRMED only, no mail,
+exact `undoMarkUnconfirmedManyNative`; `Message <name>…` is `sendCrewMessage`, confirm first, no Undo, crew only): the server gates
 (`confirmManyNative`, `cancelManyNative`, `sendCrewOffers`) and the planner menus
 read it, so add a status there, not in a menu. `sendCrewOffers` refuses a call
 that is not PENDING/OFFERED (it would knock a yes back to OFFERED). Offer and
@@ -707,6 +708,11 @@ user session, never an API key, never warehouse / viewer, and it covers the expi
 download is `/api/crew/documents/[id]/file`. `crewWrites.deleteNative` refuses a member who is not INACTIVE or ARCHIVED
 (C2) and deletes their documents and files with them. A People list that reads a capped set reads it
 newest-first and shows a figure that the cap could have cut as `at least $X`, never a confident total.
+**A record's History type word (Jobs · Money · Calls · Time · Orders · Status · Files) is DERIVED** from each audit row's
+entity / details (`convex/lib/historyType.ts`, read by `activityLog.recordHistory`), never stored. A client's lifetime /
+quoted / per-job totals come from `clientAccount` (`canSeeJobCost`, the Clients list's own `clientFacts`). A supplier order's
+`Duplicate order` has an untouched-only Undo and never copies assets, dates, files, invoice or the PO number; `Receive the
+gear…` is the header edit to RECEIVED (`orderStatusMachine`), not a second write.
 
 **Record Overview and History are ONE kit** (`src/components/people/record-overview.tsx`, `record-history.tsx`): every
 record composes `OverviewHero` / `FactsBand` / `OverviewRows` / `NotesBlock` / `RecentBlock` and a per-record `RailBlock`

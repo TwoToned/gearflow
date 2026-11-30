@@ -581,6 +581,18 @@ async function unconfirmRecord(ctx: MutationCtx, orgId: string, id: string, stam
   return (row?.metadata ?? null) as { prevStatus?: string; prevConfirmedAt?: number | null; prevConfirmedById?: string | null; newStatus?: string } | null;
 }
 
+type UnconfirmPrior = NonNullable<Awaited<ReturnType<typeof unconfirmRecord>>>;
+
+/** One call of an Undo: it must be this org's, marked by this user at this stamp, and still exactly as that write left it. */
+async function unconfirmUndoStep(ctx: MutationCtx, orgId: string, id: string, stamp: number, userId: string): Promise<{ doc: AssignmentDoc; prior: UnconfirmPrior }> {
+  const doc = await findAssignment(ctx, id);
+  if (!doc || doc.organizationId !== orgId) throw new ConvexError("Assignment not found");
+  const prior = await unconfirmRecord(ctx, orgId, id, stamp, userId);
+  if (!prior || prior.prevStatus !== "CONFIRMED") throw new ConvexError("Nothing to undo for this call");
+  if (doc.status !== prior.newStatus || doc.updatedAt !== stamp) throw new ConvexError("This call changed after it was marked unconfirmed, so it can't be undone");
+  return { doc, prior };
+}
+
 /** The exact Undo of `markUnconfirmedManyNative`: refuses the whole Undo if any call moved on since. */
 export const undoMarkUnconfirmedManyNative = mutation({
   returns: v.object({ count: v.number() }),
@@ -588,15 +600,8 @@ export const undoMarkUnconfirmedManyNative = mutation({
   handler: async (ctx, a) => {
     const actor = await guardAssignmentBulk(ctx, a.orgId, a.actor, a.ids.length);
     const ids = [...new Set(a.ids)];
-    const plan: { doc: AssignmentDoc; prior: NonNullable<Awaited<ReturnType<typeof unconfirmRecord>>> }[] = [];
-    for (const id of ids) {
-      const doc = await findAssignment(ctx, id);
-      if (!doc || doc.organizationId !== a.orgId) throw new ConvexError("Assignment not found");
-      const prior = await unconfirmRecord(ctx, a.orgId, id, a.stamp, actor.userId);
-      if (!prior || prior.prevStatus !== "CONFIRMED") throw new ConvexError("Nothing to undo for this call");
-      if (doc.status !== prior.newStatus || doc.updatedAt !== a.stamp) throw new ConvexError("This call changed after it was marked unconfirmed, so it can't be undone");
-      plan.push({ doc, prior });
-    }
+    const plan: { doc: AssignmentDoc; prior: UnconfirmPrior }[] = [];
+    for (const id of ids) plan.push(await unconfirmUndoStep(ctx, a.orgId, id, a.stamp, actor.userId));
     for (const { doc, prior } of plan) {
       await replaceAssignment(ctx, doc, { status: "CONFIRMED", updatedAt: a.now, confirmedAt: prior.prevConfirmedAt ?? undefined, confirmedById: prior.prevConfirmedById ?? undefined },
         [prior.prevConfirmedAt == null ? "confirmedAt" : "", prior.prevConfirmedById == null ? "confirmedById" : ""].filter(Boolean));

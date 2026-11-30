@@ -31,6 +31,8 @@ export interface HubProjectRef {
   name: string;
   clientId: string | null;
   clientName: string | null;
+  /** The client's named contact (the embedded `clients.contactName`, already read with the client): the opt-in Contact column. */
+  clientContact?: string | null;
 }
 
 export interface QuoteHubRow {
@@ -255,7 +257,7 @@ export function rangeDays(range: string | undefined): number | null {
 
 export interface QuoteFilters {
   clientIn?: string[];
-  /** Sent within the last N days. */
+  /** Sent within the last N days; `older` = sent more than 30 days ago; `never` = never sent. */
   sent?: string;
   /** Valid until within the next N days (a live sent quote). */
   validity?: string;
@@ -274,6 +276,8 @@ const inClients = (ids: string[] | undefined, row: { project: HubProjectRef | nu
 
 export function quotePassesFilters(row: QuoteHubRow, f: QuoteFilters, now: number): boolean {
   if (!inClients(f.clientIn, row)) return false;
+  if (f.sent === "never") return row.sentAt == null;
+  if (f.sent === "older") return row.sentAt != null && row.sentAt < now - 30 * DAY_MS;
   const sentDays = rangeDays(f.sent);
   if (sentDays != null && (row.sentAt == null || row.sentAt < now - sentDays * DAY_MS)) return false;
   const validDays = rangeDays(f.validity);

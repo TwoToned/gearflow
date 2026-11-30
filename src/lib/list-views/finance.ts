@@ -71,16 +71,18 @@ const XERO_OPTIONS = [
   { value: "NOT_SYNCED", label: "Not in Xero" },
   { value: "ERROR", label: "Failed" },
 ];
-const SENT_OPTIONS = [
+const RECENT_OPTIONS = [
   { value: "7d", label: "Last 7 days" },
   { value: "30d", label: "Last 30 days" },
   { value: "90d", label: "Last 90 days" },
 ];
+/** The quotes Sent word also offers the two ends of the range (§9j.3): over 30 days ago, and never sent. */
+const SENT_OPTIONS = [...RECENT_OPTIONS.slice(0, 2), { value: "older", label: "Older" }, { value: "never", label: "Never sent" }];
 const VALIDITY_OPTIONS = [
   { value: "7d", label: "Within 7 days" },
   { value: "30d", label: "Within 30 days" },
 ];
-const ISSUED_OPTIONS = [{ value: "month", label: "This month" }, ...SENT_OPTIONS];
+const ISSUED_OPTIONS = [{ value: "month", label: "This month" }, ...RECENT_OPTIONS];
 
 /**
  * The spec's filter words. `Also show` opts declined/superseded quotes or void invoices back in under All (the
@@ -132,7 +134,7 @@ export function hubQueryArgs(tab: HubTab, state: ListUrlState, now: number) {
     clientIn: f.client?.length ? f.client.slice(0, MAX_CLIENT_FILTER) : undefined,
   };
   if (tab === "quotes") {
-    return { ...base, includeClosed: f.show?.[0] === "closed", sent: known(f.sent, ["7d", "30d", "90d"] as const)?.[0], validity: known(f.validity, ["7d", "30d"] as const)?.[0] };
+    return { ...base, includeClosed: f.show?.[0] === "closed", sent: known(f.sent, ["7d", "30d", "older", "never"] as const)?.[0], validity: known(f.validity, ["7d", "30d"] as const)?.[0] };
   }
   return {
     ...base,
@@ -182,6 +184,7 @@ export function quoteColumns(moneyVisible: boolean): FactColumn[] {
     { id: "job", header: "Job", sortKey: "job" },
     { id: "status", header: "Status", sortKey: "status" },
     { id: "sent", header: "Sent", sortKey: "sent" },
+    { id: "contact", header: "Contact", optional: true },
     ...(moneyVisible ? [{ id: "total", header: "Total", sortKey: "total", align: "end" as const }] : []),
   ];
 }
@@ -191,6 +194,7 @@ export function invoiceColumns(moneyVisible: boolean, xeroConnected: boolean): F
     { id: "job", header: "Job", sortKey: "job" },
     { id: "status", header: "Status", sortKey: "status" },
     { id: "issued", header: "Issued", sortKey: "issued" },
+    { id: "contact", header: "Contact", optional: true },
     ...(xeroConnected ? [{ id: "xero", header: "Xero" }] : []),
     ...(moneyVisible ? [{ id: "total", header: "Total", sortKey: "total", align: "end" as const }] : []),
   ];
@@ -203,6 +207,7 @@ export interface HubProjectSource {
   projectNumber: string;
   name: string;
   clientName: string | null;
+  clientContact?: string | null;
 }
 
 export interface QuoteSource {
@@ -303,6 +308,7 @@ export function quoteRow(q: QuoteSource, menu?: ActionMenuSpec, timeZone?: strin
     subtitle: q.project?.name,
     facts: defined({
       job: jobFact(q.project),
+      contact: text(q.project?.clientContact ?? undefined),
       status: text(quoteStatusLine(q)),
       sent: text(q.sentAt == null ? undefined : dateLabel(q.sentAt, timeZone)),
       // Absent when the server did not send it; a sent quote's frozen total prints, a draft has none.
@@ -338,6 +344,7 @@ export function invoiceRow(i: InvoiceSource, menu?: ActionMenuSpec, timeZone?: s
     subtitle: invoiceKindLine(i),
     facts: defined({
       job: jobFact(i.project),
+      contact: text(i.project?.clientContact ?? undefined),
       status: text(invoiceStatusLine(i)),
       issued: text(i.issuedAt == null ? undefined : dateLabel(i.issuedAt, timeZone)),
       xero: i.xero ? text(XERO_WORDS[i.xero.status] ?? i.xero.status) : undefined,

@@ -104,12 +104,17 @@ async function loadRefs(ctx: QueryCtx, orgId: string, projectIds: Set<string>, b
   const grantedClients = clientIds.slice(0, budget.take(clientIds.length));
   const clients = await Promise.all(grantedClients.map((id) => ctx.db.query("clients").withIndex("by_cuid", (q) => q.eq("id", id)).unique()));
   const clientName = new Map<string, string>();
-  for (const c of clients) if (c && c.organizationId === orgId) clientName.set(c.id, c.name);
+  const clientContact = new Map<string, string>();
+  for (const c of clients) {
+    if (!c || c.organizationId !== orgId) continue;
+    clientName.set(c.id, c.name);
+    if (c.contactName) clientContact.set(c.id, c.contactName);
+  }
 
   const ref = (projectId: string): HubProjectRef | null => {
     const p = byId.get(projectId);
     if (!p) return null;
-    return { id: p.id, projectNumber: p.projectNumber, name: p.name, clientId: p.clientId ?? null, clientName: p.clientId ? (clientName.get(p.clientId) ?? null) : null };
+    return { id: p.id, projectNumber: p.projectNumber, name: p.name, clientId: p.clientId ?? null, clientName: p.clientId ? (clientName.get(p.clientId) ?? null) : null, clientContact: p.clientId ? (clientContact.get(p.clientId) ?? null) : null };
   };
   return { ref };
 }
@@ -216,6 +221,8 @@ const knownSeg = <T extends string>(all: readonly T[], seg: string | undefined):
 /** What a caller without invoice read gets: nothing (a role check on top of the org match, the navCounts pattern). */
 /** The ranges the Sent / Validity / Issued filters offer (`rangeDays`); `issued` also takes `month`. */
 const dayRange = v.union(v.literal("7d"), v.literal("30d"), v.literal("90d"));
+/** The Sent filter also takes `older` (sent over 30 days ago) and `never` (never sent). */
+const sentRange = v.union(dayRange, v.literal("older"), v.literal("never"));
 /** Filter bounds: a Client filter picks a handful of clients, and every id is a short cuid; a search is a few words. */
 export const MAX_FILTER_VALUES = 50;
 export const MAX_FILTER_ID_LEN = 64;
@@ -238,7 +245,7 @@ export const quotesPage = query({
     search: v.optional(v.string()),
     includeClosed: v.optional(v.boolean()),
     clientIn: v.optional(v.array(v.string())),
-    sent: v.optional(dayRange),
+    sent: v.optional(sentRange),
     validity: v.optional(dayRange),
     page: v.optional(v.number()),
     pageSize: v.optional(v.number()),

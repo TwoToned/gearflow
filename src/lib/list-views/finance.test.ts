@@ -55,9 +55,21 @@ describe("columns: a money column exists only when the server sent money", () =>
   it("quotes and invoices", () => {
     expect(quoteColumns(true).map((c) => c.id)).toContain("total");
     expect(quoteColumns(false).map((c) => c.id)).not.toContain("total");
-    expect(invoiceColumns(false, true).map((c) => c.id)).toEqual(["job", "status", "issued", "xero"]);
-    expect(invoiceColumns(true, false).map((c) => c.id)).toEqual(["job", "status", "issued", "total"]);
+    expect(invoiceColumns(false, true).map((c) => c.id)).toEqual(["job", "status", "issued", "contact", "xero"]);
+    expect(invoiceColumns(true, false).map((c) => c.id)).toEqual(["job", "status", "issued", "contact", "total"]);
     expect(invoiceColumns(true, false).every((c) => c.id !== "total" || c.sortKey === "total")).toBe(true);
+  });
+  it("Contact is an opt-in column carrying the client's named contact, absent when there is none", () => {
+    expect(quoteColumns(false).find((c) => c.id === "contact")?.optional).toBe(true);
+    expect(invoiceColumns(false, false).find((c) => c.id === "contact")?.optional).toBe(true);
+    const withContact = { ...project, clientContact: "Sam Lee" };
+    expect(quoteRow(quote({ project: withContact })).facts.contact).toEqual({ kind: "text", label: "Sam Lee" });
+    expect(invoiceRow(invoice({ project: withContact })).facts.contact).toEqual({ kind: "text", label: "Sam Lee" });
+    expect("contact" in quoteRow(quote()).facts).toBe(false);
+  });
+  it("the quotes Sent word offers Older and Never sent, and sends them to the server", () => {
+    const sent = hubFilters("quotes").find((f) => f.key === "sent");
+    expect(sent?.options.map((o) => o.label)).toEqual(["Last 7 days", "Last 30 days", "Older", "Never sent"]);
   });
   it("a hidden money field is simply not on the row (never a zero)", () => {
     const q = quoteRow(quote({ total: undefined }));

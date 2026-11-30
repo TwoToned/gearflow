@@ -192,6 +192,8 @@ describe("the spec's filters (Client / Sent / Validity / Kind / Issued / Xero)",
     expect(ids(byClient)).toEqual(["q_dep"]);
     expect((byClient as unknown as { clients: { id: string; name: string }[] }).clients.map((c) => c.id)).toEqual(["c2", "c1"]);
     expect(ids(await page(t, asUser, "quotesPage", { segment: "all", sent: "7d" }))).toEqual(["q_legacy", "q_sent"]); // sent 5 days ago
+    expect(ids(await page(t, asUser, "quotesPage", { segment: "all", sent: "older" }))).toEqual(["q_dep", "q_old_expired"]); // sent over 30 days ago
+    expect(ids(await page(t, asUser, "quotesPage", { segment: "all", sent: "never", includeClosed: true })).every((id) => id !== "q_dep")).toBe(true);
     expect(ids(await page(t, asUser, "quotesPage", { segment: "all", validity: "7d" }))).toEqual(["q_dep"]); // valid until within 7 days
     expect(ids(await page(t, asUser, "quotesPage", { segment: "all", validity: "30d" }))).toEqual(["q_dep", "q_legacy", "q_sent"]);
   });

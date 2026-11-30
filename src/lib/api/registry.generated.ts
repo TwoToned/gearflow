@@ -22368,7 +22368,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "c62d5af7474b3327",
+    "argsSha": "84df6a5383ca4008",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "A page of the org Finance hub's quotes, by derived status (Draft, Sent, Accepted, Expired), searchable and sortable.",

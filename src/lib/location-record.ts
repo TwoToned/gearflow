@@ -5,7 +5,7 @@
  * key (`convex/lib/kitState.ts`), never a stored status.
  */
 import type { TabStripItem } from "@/components/ui/tab-strip";
-import type { ColorIntent } from "@/lib/primitives/types";
+import type { ColorIntent } from "@/lib/status-colors";
 import { plural } from "@/lib/list-write-toast";
 
 export const LOCATION_TAB_KEYS = ["overview", "contents", "bins", "jobs", "history", "files"] as const;
@@ -49,7 +49,7 @@ export function locationTabItems(isBin: boolean, counts: LocationTabCounts): Tab
 /** `69% full` (amber from 85%), or the stored count when no capacity is set (a fill is never guessed). */
 export function locationStatusWord(fill: number | null, stored: number): { label: string; intent: ColorIntent } {
   if (fill == null) return { label: plural(stored, "asset"), intent: "neutral" };
-  return { label: `${fill}% full`, intent: fill >= 85 ? "warn" : "success" };
+  return { label: `${fill}% full`, intent: fill >= 85 ? "warning" : "success" };
 }
 
 // ─── Health ──────────────────────────────────────────────────────────────

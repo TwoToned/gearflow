@@ -21,7 +21,7 @@ describe("tabs", () => {
 describe("status word", () => {
   it("prints percent full, amber from 85, and never guesses a fill", () => {
     expect(locationStatusWord(69, 10)).toEqual({ label: "69% full", intent: "success" });
-    expect(locationStatusWord(85, 10).intent).toBe("warn");
+    expect(locationStatusWord(85, 10).intent).toBe("warning");
     expect(locationStatusWord(null, 1)).toEqual({ label: "1 asset", intent: "neutral" });
   });
 });

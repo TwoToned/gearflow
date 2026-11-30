@@ -1,4 +1,4 @@
-import { ArrowLeftRight, PackageOpen, Undo2, Wrench } from "lucide-react";
+import { ArrowLeftRight, PackageCheck, PackageOpen, Undo2, Wrench } from "lucide-react";
 
 import { buildGearLineActions, type GearLineActionRow } from "@/lib/row-actions/gear-line";
 import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primitives/types";
@@ -12,6 +12,11 @@ import type { JobStage } from "@/lib/warehouse-job-rows";
 export interface WarehouseLineActionCtx {
   stage: JobStage;
   onReportIssue?: () => void;
+  /** To pick: `Prep 2 + accessories` / `Prep 2` (the label is the caller's, from `prepSelectionInfo`). */
+  onPrep?: () => void;
+  prepLabel?: string;
+  /** To pick, a line with accessories still to pack: pack the parent alone. */
+  onPrepParentOnly?: () => void;
   onMoveToCase?: () => void;
   /** Reverse one stage (Prepped → To pick, Out → Prepped, Returned → Out, De-prepped → Returned). */
   onMoveBack?: () => void;
@@ -20,12 +25,22 @@ export interface WarehouseLineActionCtx {
 }
 
 const BACK_LABEL: Record<JobStage, string | null> = {
-  pick: null, prepped: "Move to To pick", out: "Move to Prepped", returned: "Move to Out", deprepped: "Move to Returned",
+  pick: null, prepped: "Unpack · back to pick", out: "Move to Prepped", returned: "Move to Out", deprepped: "Move to Returned",
 };
+
+/** To pick only: the row's own Prep verbs (the action bar's, narrowed to this line). */
+function prepItems(ctx: WarehouseLineActionCtx): Array<ActionItem | null> {
+  if (ctx.stage !== "pick") return [];
+  return [
+    ctx.onPrep ? { key: "prep", label: ctx.prepLabel ?? "Prep", group: "organise", icon: PackageCheck, onSelect: ctx.onPrep } : null,
+    ctx.onPrepParentOnly ? { key: "prep-parent-only", label: "Prep parent only", group: "organise", icon: PackageCheck, onSelect: ctx.onPrepParentOnly } : null,
+  ];
+}
 
 function warehouseItems(ctx: WarehouseLineActionCtx): ActionItem[] {
   const back = BACK_LABEL[ctx.stage];
   const items: Array<ActionItem | null> = [
+    ...prepItems(ctx),
     ctx.onMoveToCase && ctx.stage !== "deprepped" ? { key: "move-to-case", label: "Move to case…", group: "organise", icon: ArrowLeftRight, onSelect: ctx.onMoveToCase } : null,
     ctx.onMoveBack && back ? { key: "move-back", label: back, group: "organise", icon: Undo2, onSelect: ctx.onMoveBack } : null,
     ctx.onConvertToCustom ? { key: "prep-as-custom", label: "Prep as custom item", group: "organise", icon: PackageOpen, onSelect: ctx.onConvertToCustom } : null,

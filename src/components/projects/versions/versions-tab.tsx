@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { ActionMenu } from "@/components/ui/action-menu";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -12,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCanDo } from "@/lib/use-permissions";
 import { buildVersionRowActions } from "@/lib/row-actions/version-row";
 import { formatCurrency } from "@/lib/formatters";
-import { versionDate, versionDiffLine, versionFactLine, versionTitle, type VersionRowFacts } from "@/lib/versions-tab";
+import { versionDate, versionDiffLine, versionFactLine, versionHeading, versionTitle, type VersionRowFacts } from "@/lib/versions-tab";
 import { cn } from "@/lib/utils";
 import { api } from "../../../../convex/_generated/api";
 import { useProjectVersion, type ProjectVersionSummary } from "@/components/projects/project-version-context";
@@ -39,6 +40,7 @@ import { toast } from "sonner";
  */
 export function VersionsTab({ projectId, orgId }: { projectId: string; orgId: string | undefined }) {
   const isMobile = useIsMobile();
+  const router = useRouter();
   const ctx = useProjectVersion();
   const { versions, isLoadingVersions, liveVersion, viewingNumber, setViewingNumber, openCompare, openMakeLive } = ctx;
   const canPublish = useCanDo("invoice", "publish");
@@ -80,10 +82,24 @@ export function VersionsTab({ projectId, orgId }: { projectId: string; orgId: st
     return <EmptyState title="No versions yet" description="A version is saved when the job is created. Save another to try a different plan." />;
   }
 
+  // A draft compares with the live version; the live row compares with the version before it
+  // (`Compare with v2…`), falling back to the one on screen / the newest draft when nothing is older.
   const compareWith = (v: ProjectVersionSummary): ProjectVersionSummary | null => {
     if (!liveVersion || ordered.length < 2) return null;
     if (!v.isLive) return liveVersion;
-    return ordered.find((x) => x.number === viewingNumber && !x.isLive) ?? newestDraft ?? null;
+    const previous = ordered.find((x) => x.number < v.number);
+    return previous ?? ordered.find((x) => x.number === viewingNumber && !x.isLive) ?? newestDraft ?? null;
+  };
+
+  // `Compare two versions…` (the heading ⋯): live against its previous version, or the newest draft.
+  const compareTarget = liveVersion ? compareWith(liveVersion) : null;
+  const tabMenu = {
+    items: [
+      ...(compareTarget
+        ? [{ key: "compare", label: "Compare two versions…", group: "reporting" as const, onSelect: () => openCompare({ kind: "version", number: null }, { kind: "version", number: compareTarget.number }) }]
+        : []),
+      { key: "finance", label: "Quotes and invoices in Finance", group: "reporting" as const, onSelect: () => router.push(`/projects/${projectId}?tab=finance`) },
+    ],
   };
 
   const rowMenu = (v: ProjectVersionSummary) => {
@@ -104,6 +120,12 @@ export function VersionsTab({ projectId, orgId }: { projectId: string; orgId: st
 
   return (
     <div className={cn(isMobile && "pb-24")}>
+      <div className="flex items-center justify-between pb-1">
+        <h2 className="text-overline uppercase tracking-wide text-muted">
+          Versions <span className="t-mono text-faint">{ordered.length}</span>
+        </h2>
+        <ActionMenu spec={tabMenu} label="Versions actions" />
+      </div>
       <ul aria-label="Versions" className="divide-y divide-line">
         {ordered.map((v) => (
           <VersionRow
@@ -116,6 +138,11 @@ export function VersionsTab({ projectId, orgId }: { projectId: string; orgId: st
           />
         ))}
       </ul>
+      {liveVersion ? (
+        <p className="pt-3 text-caption text-muted">
+          v{liveVersion.number} is live — the warehouse, availability and invoices follow it. Every other version is a draft you can open, edit and make live.
+        </p>
+      ) : null}
       {factsRead?.truncated ? <p className="pt-3 text-caption text-muted">Line, planned and money facts are shown for the newest versions only.</p> : null}
       {isMobile ? <VersionsTabPrimary projectId={projectId} sticky /> : null}
 
@@ -158,7 +185,7 @@ function VersionRow({
         <span className="t-mono hidden w-24 shrink-0 text-muted md:block">{versionDate(v.createdAt)}</span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2">
-            <span className={cn("truncate text-ui-text text-ink", v.isLive && "font-semibold")}>{versionTitle(v)}</span>
+            <span className={cn("truncate text-ui-text text-ink", v.isLive && "font-semibold")}>{versionHeading(v)}</span>
             {v.isLive ? <StatusWord status={{ label: "Live", intent: "success" }} className="text-caption" /> : null}
             {viewing && !v.isLive ? <StatusWord status={{ label: "Viewing", intent: "info" }} className="text-caption" /> : null}
           </span>

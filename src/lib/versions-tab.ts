@@ -38,6 +38,11 @@ export function versionTitle(v: Pick<VersionRowSource, "number" | "label" | "isL
   return [`v${v.number}`, v.isLive ? "Live" : null, v.label].filter(Boolean).join(" · ");
 }
 
+/** `v3 · Hilton revision`: the row's visible title. `Live` is its own `● Live` word beside it, never printed twice. */
+export function versionHeading(v: Pick<VersionRowSource, "number" | "label">): string {
+  return [`v${v.number}`, v.label].filter(Boolean).join(" · ");
+}
+
 /** `Thu 6 Nov` for the mono date column. */
 export function versionDate(createdAt: number): string {
   return formatWeekdayDayMonth(createdAt);

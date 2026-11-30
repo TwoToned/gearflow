@@ -87,7 +87,7 @@ export function buildSubHireRowActions(ctx: { onOpenOrder?: () => void; onOpenJo
 
 // ─── Contacts and files (client, supplier, order) ────────────────────────
 
-export interface ContactRowCtx {
+interface ContactRowCtx {
   /// Absent without `update`: the contact can only be read.
   onEdit?: () => void;
   /// Absent for the primary contact already, or when the record has no primary write (a supplier).
@@ -112,7 +112,7 @@ export function buildContactRowActions(ctx: ContactRowCtx): ActionMenuSpec {
   };
 }
 
-export interface PeopleFileCtx {
+interface PeopleFileCtx {
   onOpen?: () => void;
   onDownload?: () => void;
   /// Absent without `update`. Deleting a stored file has no Undo.

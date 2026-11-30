@@ -107,7 +107,7 @@ const MONEY_WORDS = [
 ];
 
 /** An invoice's one word (Void / Paid / Overdue / Issued) and whether it is late. */
-export function invoiceWord(i: Pick<AccountInvoice, "status" | "paymentStatus" | "dueDate">, now: number) {
+function invoiceWord(i: Pick<AccountInvoice, "status" | "paymentStatus" | "dueDate">, now: number) {
   const late = i.status === "ISSUED" && i.paymentStatus !== "PAID" && i.dueDate != null && i.dueDate < now;
   if (i.status === "VOID") return { label: "Void", late };
   if (i.paymentStatus === "PAID") return { label: "Paid", late };
@@ -115,7 +115,7 @@ export function invoiceWord(i: Pick<AccountInvoice, "status" | "paymentStatus" |
 }
 
 /** What the client still owes across issued, unpaid invoices, and how many are late. */
-export function outstandingOf(invoices: AccountInvoice[], now: number): { amount: number; overdue: number } {
+function outstandingOf(invoices: AccountInvoice[], now: number): { amount: number; overdue: number } {
   let amount = 0;
   let overdue = 0;
   for (const i of invoices) {

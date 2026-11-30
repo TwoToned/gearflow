@@ -31,7 +31,7 @@ export function resolveRecordTab(requested: string | null | undefined, tabs: { v
   return tabs.find((t) => t.value === requested)?.value ?? tabs[0]?.value ?? "overview";
 }
 
-export function useRecordTab(tabs: { value: string }[]): [string, (next: string) => void] {
+function useRecordTab(tabs: { value: string }[]): [string, (next: string) => void] {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -178,4 +178,4 @@ export function Facts({ title, facts }: { title: string; facts: { label: string;
 }
 
 // The list tab renderer lives in `record-rows.tsx` (UX fidelity, audit P1); re-exported so every record keeps one import.
-export { RecordRows, type RecordRow, type RecordRowsProps, type RecordWord } from "@/components/people/record-rows";
+export { RecordRows, type RecordRow } from "@/components/people/record-rows";

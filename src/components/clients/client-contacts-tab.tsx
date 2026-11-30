@@ -14,7 +14,7 @@ import { useServerMutation } from "@/hooks/use-server-mutation";
 import { buildContactRowActions } from "@/lib/row-actions/people-record";
 import type { ClientContactFormValues } from "@/lib/validations/client-contact";
 
-export interface ClientContactRow {
+interface ClientContactRow {
   id: string;
   name?: string | null;
   role?: string | null;

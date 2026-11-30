@@ -31,6 +31,12 @@ const contactLabel = (c: ContactRow) => c.name || c.email || c.phone || "contact
 
 // ─── Contacts ──────────────────────────────────────────────────────────────────────────
 
+/** The page ⋯'s `Add contact…` / `Upload document…` land on the tab with `?add=1`: open the sheet at once (writers only). */
+function useAddRequested(canUpdate: boolean): boolean {
+  const params = useSearchParams();
+  return canUpdate && params.get("add") === "1";
+}
+
 export function ContactsTab({
   contacts,
   canUpdate,
@@ -44,9 +50,7 @@ export function ContactsTab({
   onEdit: (id: string, v: ContactValues) => Promise<boolean>;
   onRemove: (id: string, label: string) => Promise<boolean>;
 }) {
-  const params = useSearchParams();
-  // The page ⋯'s `Add contact…` lands here with ?add=1.
-  const [adding, setAdding] = React.useState(canUpdate && params.get("add") === "1");
+  const [adding, setAdding] = React.useState(useAddRequested(canUpdate));
   const [editing, setEditing] = React.useState<ContactRow | null>(null);
   // A supplier's contacts have no primary write, so `Make primary` is absent here (it stays absent, not disabled).
   const menu = (c: ContactRow): ActionMenuSpec =>
@@ -107,9 +111,7 @@ export function DocumentsTab({
   onEdit: (id: string, v: DocumentValues) => Promise<boolean>;
   onRemove: (id: string, name: string) => Promise<boolean>;
 }) {
-  const params = useSearchParams();
-  // The page ⋯'s `Upload document…` lands here with ?add=1.
-  const [adding, setAdding] = React.useState(canUpdate && params.get("add") === "1");
+  const [adding, setAdding] = React.useState(useAddRequested(canUpdate));
   const [editing, setEditing] = React.useState<DocumentRow | null>(null);
   const byId = new Map(documents.map((d) => [d.id, d]));
   const menu = (d: DocumentRow): ActionMenuSpec => {

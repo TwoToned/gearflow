@@ -50,6 +50,13 @@ export default function SupplierDetailPage({ params }: { params: Promise<{ id: s
 
 type OrderRow = { id: string; orderNumber: string; type: string; status: string; returnDueDate?: number | null; returnedDate?: number | null; orderDate?: number | null; expectedDate?: number | null; units?: number; project: { id: string; projectNumber: string; name: string } | null; _count: { items: number }; total: number | null };
 
+/** `3 Nov – 14 Nov` for a hire, the order day otherwise. */
+function orderDates(o: OrderRow): string | null {
+  const from = o.orderDate ? day(o.orderDate) : "";
+  if (o.returnDueDate) return `${from} – ${day(o.returnDueDate)}`;
+  return from || null;
+}
+
 function orderStatus(o: OrderRow): StatusValue {
   const s = orderHireState({ type: o.type, status: o.status, returnDueDate: o.returnDueDate, returnedDate: o.returnedDate });
   const intent = s.intent === "live" ? "primary" : s.intent === "warn" ? "warning" : s.intent === "ok" ? "success" : s.intent === "info" ? "info" : "neutral";
@@ -208,7 +215,7 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
             const lateDays = returnLateDays(o, today);
             return {
               id: o.id, title: o.project ? `${o.orderNumber} · ${o.project.name}` : o.orderNumber, href: `/suppliers/${id}/orders/${o.id}`,
-              meta: [supplierOrderTypeLabels[o.type] ?? o.type, o.project?.projectNumber, o.returnDueDate ? `${o.orderDate ? day(o.orderDate) : ""} – ${day(o.returnDueDate)}` : o.orderDate ? day(o.orderDate) : null, plural(unitsOf(o), "unit"), lateDays > 0 ? `return ${lateDays}d overdue` : null],
+              meta: [supplierOrderTypeLabels[o.type] ?? o.type, o.project?.projectNumber, orderDates(o), plural(unitsOf(o), "unit"), lateDays > 0 ? `return ${lateDays}d overdue` : null],
               status: orderStatus(o),
               amount: o.total ?? undefined,
               words: [...(["DRAFT", "ORDERED", "PARTIAL"].includes(o.status) ? ["open"] : []), ...(lateDays > 0 ? ["overdue"] : [])],

@@ -56,6 +56,8 @@ export type RowActionBuilder<Row, Ctx> = (row: Row, ctx: Ctx) => ActionMenuSpec;
 /** @public Contract for the surface phases. */
 export interface BulkAction extends Omit<ActionItem, "label" | "children"> {
   label: (count: number) => string;
+  /** `primary` draws the verb as the bar's one red action (e.g. `Sub-hire 3 short`). Default is the outline verb. */
+  emphasis?: "primary";
   /** One sub-level (e.g. `Set status ▾`); the count stays in the parent label. */
   children?: BulkAction[];
 }
@@ -129,7 +131,8 @@ export type Fact =
 /** Inline dot-word after the title: `Short 2` (error), `Needs check` (warning). */
 export interface RowFlag {
   label: string;
-  tone: "error" | "warning";
+  /** `info` is a neutral fact word (a category head's `Combined price`), never a problem. */
+  tone: "error" | "warning" | "info";
 }
 
 export interface LineRowData {

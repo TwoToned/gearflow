@@ -45,6 +45,8 @@ export interface BulkBarProps {
   actions: BulkAction[];
   /** Noun for the selected rows: "line" → "3 lines selected". */
   noun?: string;
+  /** Muted words after the count (`· 2 in groups`). */
+  detail?: string;
   /** Optional leading control (e.g. a select-all checkbox) kept from a surface. */
   leading?: React.ReactNode;
   className?: string;
@@ -150,14 +152,14 @@ function Verb({
     );
   }
   return (
-    <Button size="sm" variant="line" className={verbClass(action)} onClick={() => onRun(action)}>
+    <Button size="sm" variant={action.emphasis === "primary" ? "primary" : "line"} className={verbClass(action)} onClick={() => onRun(action)}>
       {action.icon ? <action.icon className="mr-1 h-3 w-3" /> : null}
       {action.label(count)}
     </Button>
   );
 }
 
-export function BulkBar({ selection, actions, noun = "item", leading, className, inDialog = false }: BulkBarProps) {
+export function BulkBar({ selection, actions, noun = "item", detail, leading, className, inDialog = false }: BulkBarProps) {
   const isMobile = useIsMobile() && !inDialog;
   const [pending, setPending] = React.useState<BulkAction | null>(null);
   const { count } = selection;
@@ -183,6 +185,7 @@ export function BulkBar({ selection, actions, noun = "item", leading, className,
       <span className="text-ui-text font-medium text-ink tabular-nums">
         {count} {noun}
         {count === 1 ? "" : "s"} selected
+        {detail ? <span className="font-normal text-muted"> · {detail}</span> : null}
       </span>
       {leading}
       {orderBulkActions(actions).map((a) => (

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { buildBulkEquipmentActions } from "./bulk-equipment";
+import { buildBulkEquipmentActions, bulkEquipmentDetail } from "./bulk-equipment";
 import { buildCategoryActions } from "./category";
 import { buildGroupActions } from "./group";
 import { buildSubHireActions } from "./subhire";
@@ -43,6 +43,13 @@ describe("section row builders", () => {
     expect(del).toHaveBeenCalled();
   });
 
+  it("category: the mockup's words; Move up / Move down only when a handler is given (absent at the edge)", () => {
+    const spec = buildCategoryActions({ name: "RF" }, { onSetPricingDisplay: fn(), onRemove: fn(), onMoveDown: fn() });
+    expect(spec.items.map((i) => i.label)).toEqual(["Move down", "Show combined price", "Delete category"]);
+    const rolled = buildCategoryActions({ name: "RF", pricingDisplay: "ROLLUP" }, { onSetPricingDisplay: fn(), onMoveUp: fn() });
+    expect(rolled.items.map((i) => i.label)).toEqual(["Move up", "Show individual prices"]);
+  });
+
   it("sub-hire: edit-in-order, price, move", () => {
     const keys = buildSubHireActions({ title: "S" }, { onEditInOrder: fn(), onEditPrice: fn(), onMoveToCategory: fn() }).items.map((i) => i.key);
     expect(keys).toEqual(["edit-order", "edit-price", "move-category"]);
@@ -54,16 +61,37 @@ describe("buildBulkEquipmentActions", () => {
   const ctx = { onEdit: fn(), onMoveToGroup: fn(), onMoveToCategory: fn(), onExcludeFromRoi: fn(), onDelete: fn() };
   const gear = { modelId: "m" };
 
-  it("the four live verbs, delete last and red; labels are plain", () => {
+  it("Edit… · Move to… (group, category) · delete last and red", () => {
     const a = buildBulkEquipmentActions([gear], { ...ctx, onExcludeFromRoi: undefined });
-    expect(a.map((x) => x.key)).toEqual(["edit", "move-group", "move-category", "delete"]);
+    expect(a.map((x) => x.key)).toEqual(["edit", "move", "delete"]);
+    expect(a[0].label(1)).toBe("Edit…");
+    const move = a.find((x) => x.key === "move")!;
+    expect(move.label(1)).toBe("Move to…");
+    expect(move.children!.map((c) => c.key)).toEqual(["move-group", "move-category"]);
     expect(a[a.length - 1].danger).toBe(true);
   });
 
-  it("Exclude from ROI carries the count and only shows when some row can be excluded", () => {
-    const a = buildBulkEquipmentActions([gear, { modelId: "n" }], ctx);
-    expect(a.find((x) => x.key === "exclude-roi")!.label(2)).toBe("Exclude 2 from ROI");
+  it("Exclude from ROI only shows when some row can be excluded, and names the count when only some can", () => {
+    const all = buildBulkEquipmentActions([gear, { modelId: "n" }], ctx);
+    expect(all.find((x) => x.key === "exclude-roi")!.label(2)).toBe("Exclude from ROI");
+    const some = buildBulkEquipmentActions([gear, { modelId: null }], ctx);
+    expect(some.find((x) => x.key === "exclude-roi")!.label(2)).toBe("Exclude 1 from ROI");
     expect(buildBulkEquipmentActions([{ modelId: null }], ctx).some((x) => x.key === "exclude-roi")).toBe(false);
     expect(buildBulkEquipmentActions([{ modelId: "m", excludeFromRoi: true }], ctx).some((x) => x.key === "exclude-roi")).toBe(false);
+  });
+
+  it("Sub-hire N short is the one primary verb, first, and only with a handler and a short line", () => {
+    const rows = [{ modelId: "m", shortUnits: 2 }, { modelId: "n", shortUnits: 3 }, { modelId: "o", shortUnits: 0 }];
+    const a = buildBulkEquipmentActions(rows, { ...ctx, onSubHireShort: fn() });
+    expect(a[0].key).toBe("sub-hire-short");
+    expect(a[0].label(3)).toBe("Sub-hire 5 short");
+    expect(a[0].emphasis).toBe("primary");
+    expect(buildBulkEquipmentActions(rows, ctx).some((x) => x.key === "sub-hire-short")).toBe(false);
+    expect(buildBulkEquipmentActions([{ modelId: "m" }], { ...ctx, onSubHireShort: fn() }).some((x) => x.key === "sub-hire-short")).toBe(false);
+  });
+
+  it("the bar's detail counts the lines inside a group", () => {
+    expect(bulkEquipmentDetail([{ inGroup: true }, { inGroup: true }, {}])).toBe("2 in groups");
+    expect(bulkEquipmentDetail([{}, {}])).toBeUndefined();
   });
 });

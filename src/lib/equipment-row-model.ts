@@ -101,14 +101,20 @@ function shortFlag(info: OverbookedInfo): RowFlag {
   return { label: `Short ${info.overBy}`, tone: pencilled || info.inherited ? "warning" : "error" };
 }
 
+/**
+ * A blank price is a missing price, not a $0 one: both a locked-add and a null
+ * read as Unpriced. The ONE definition: the row flag, the category head, the
+ * footer count and the `Unpriced` filter all read it.
+ */
+export function isUnpricedLine(item: LineItemData): boolean {
+  return !!item.pricedUnderLock || (!item.isKitChild && numOrNull(item.unitPrice) == null && !item.isContainerLineItem);
+}
+
 /** Problems are an error word, "needs you" items a warning word (vocabulary §4). */
 export function flagsFor(item: LineItemData, ctx: EquipmentRowCtx): RowFlag[] {
   const out: RowFlag[] = [];
   if (ctx.overbooked && ctx.overbooked.overBy > 0) out.push(shortFlag(ctx.overbooked));
-  // Blank price is a missing price, not a $0 one: both a locked-add and a null read as Unpriced.
-  if (item.pricedUnderLock || (!item.isKitChild && numOrNull(item.unitPrice) == null && !item.isContainerLineItem)) {
-    out.push({ label: "Unpriced", tone: "warning" });
-  }
+  if (isUnpricedLine(item)) out.push({ label: "Unpriced", tone: "warning" });
   if (ctx.draftOrder) out.push({ label: "Draft order", tone: "warning" });
   return out;
 }

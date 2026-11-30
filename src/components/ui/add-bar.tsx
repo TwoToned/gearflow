@@ -43,6 +43,8 @@ export interface AddBarProps {
   placeholder?: string;
   /** Text of the phone trigger button. */
   phoneLabel?: string;
+  /** Adds a leading chip with this word that is pressed while no kind is (e.g. `All`). */
+  allLabel?: string;
   disabled?: boolean;
   className?: string;
 }
@@ -94,13 +96,19 @@ function useAddBarSearch(search: AddBarProps["search"], query: string, kind: str
   return { results, loading };
 }
 
-function AddBarCommand({
+/**
+ * The command itself (kind chips, input, results), without the bar's own
+ * chrome: a surface that hosts it in its own popover or sheet (the Equipment
+ * toolbar's `+ Add`) renders this directly.
+ */
+export function AddBarCommand({
   kinds,
   search,
   onAdd,
   onOpenEditor,
   placeholder,
   disabled,
+  allLabel,
   autoFocus,
   opensUpward,
   onDone,
@@ -147,6 +155,19 @@ function AddBarCommand({
   return (
     <div className="relative">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-2" role="group" aria-label="Kind">
+        {allLabel ? (
+          <button
+            type="button"
+            aria-pressed={kind === null}
+            onClick={() => setKind(null)}
+            className={cn(
+              "min-h-11 border-b-2 px-0.5 text-table-cell font-medium [@media(pointer:fine)]:min-h-7",
+              kind === null ? "border-ink text-ink" : "border-transparent text-muted",
+            )}
+          >
+            {allLabel}
+          </button>
+        ) : null}
         {kinds.map((k) => (
           <button
             key={k.key}

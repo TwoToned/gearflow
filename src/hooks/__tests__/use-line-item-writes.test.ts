@@ -36,6 +36,8 @@ vi.mock("../../../convex/_generated/api", () => ({
       addCustomNative: { __mock: "addCustom" },
       addKitNative: { __mock: "addKit" },
       updateAccessoryPlanNative: {},
+      setAccessoryExcludedNative: {},
+      undoSetAccessoryExcludedNative: {},
       resyncProjectAccessoriesNative: {},
       resyncProjectKitsNative: {},
       patchNative: {},

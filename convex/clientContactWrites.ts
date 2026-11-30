@@ -6,7 +6,7 @@ import { requireOrgPermission, resolveActor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { assertBulkSizeOk, enforceBrowserWriteLimit } from "./lib/rateLimiter";
-import { assertWithinUndoWindow } from "./lib/undoWindow";
+import { assertNotAlreadyUndone, assertWithinUndoWindow } from "./lib/undoWindow";
 import { writeActivityLog } from "./lib/audit";
 import { assertStrLen } from "./lib/fieldGuards";
 
@@ -338,6 +338,89 @@ async function contactsOf(ctx: MutationCtx, orgId: string, clientId: string) {
   return rows.filter((r) => r.organizationId === orgId).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 }
 
+type ContactDoc = Doc<"clientContacts">;
+interface ContactsPlan {
+  updated: ContactsEditSnapshot["updated"];
+  survivors: ContactDoc[];
+  primaryBefore: string | null;
+  primaryAfter: string | null;
+}
+type ContactsInput = {
+  add: Array<{ id: string } & ContactText>;
+  update: Array<{ contactId: string; set: ContactText; clear: string[] }>;
+  remove: string[];
+  primaryId?: string;
+};
+
+/** The ids an edit names must be this client's, none twice, no new id already taken, and the result within the cap. */
+async function assertContactIds(ctx: MutationCtx, a: ContactsInput, byId: Map<string, ContactDoc>): Promise<void> {
+  const touched = [...a.update.map((u) => u.contactId), ...a.remove];
+  if (new Set(touched).size !== touched.length || new Set(a.add.map((c) => c.id)).size !== a.add.length) throw new ConvexError("A contact is listed twice");
+  for (const id of touched) if (!byId.has(id)) throw new ConvexError("That contact is not on this client.");
+  for (const c of a.add) {
+    if (await ctx.db.query("clientContacts").withIndex("by_cuid", (q) => q.eq("id", c.id)).first()) throw new ConvexError("Client contact already exists");
+  }
+  if (byId.size - a.remove.length + a.add.length > MAX_CONTACTS_PER_CLIENT) throw new ConvexError(`A client can have at most ${MAX_CONTACTS_PER_CLIENT} contacts.`);
+}
+
+/** Each edit's before / after text, the floor and bounds held for the RESULT; an edit that changes nothing is dropped. */
+function plannedUpdates(a: ContactsInput, byId: Map<string, ContactDoc>): ContactsEditSnapshot["updated"] {
+  const updated: ContactsEditSnapshot["updated"] = [];
+  for (const u of a.update) {
+    if (u.clear.some((f) => !(CONTACT_TEXT_FIELDS as readonly string[]).includes(f))) throw new ConvexError("That field can't be cleared here");
+    assertClientContactFields(u.set);
+    const before = textOf(byId.get(u.contactId)!);
+    const after: ContactText = { ...before, ...textOf(u.set) };
+    for (const f of u.clear as ContactTextField[]) delete after[f];
+    assertContactHasSubstance(after);
+    if (!sameText(before, after)) updated.push({ id: u.contactId, before, after });
+  }
+  return updated;
+}
+
+/** Validates the whole edit and works out the result: the edits, who survives, and which contact is primary after. */
+async function planContactChanges(ctx: MutationCtx, a: ContactsInput, existing: ContactDoc[]): Promise<ContactsPlan> {
+  const byId = new Map(existing.map((c) => [c.id, c]));
+  await assertContactIds(ctx, a, byId);
+  for (const c of a.add) {
+    assertClientContactFields(c);
+    assertContactHasSubstance(c);
+  }
+  const updated = plannedUpdates(a, byId);
+  const removedIds = new Set(a.remove);
+  const survivors = existing.filter((c) => !removedIds.has(c.id));
+  const finalIds = [...survivors.map((c) => c.id), ...a.add.map((c) => c.id)];
+  if (a.primaryId !== undefined && !finalIds.includes(a.primaryId)) throw new ConvexError("That contact is not on this client.");
+  const standing = existing.find((c) => c.isPrimary)?.id ?? null;
+  const keepStanding = standing != null && finalIds.includes(standing);
+  const primaryAfter = finalIds.length === 0 ? null : (a.primaryId ?? (keepStanding ? standing : finalIds[0]));
+  return { updated, survivors, primaryBefore: standing, primaryAfter };
+}
+
+/** Applies a planned edit; returns the full snapshot of every removed row (the Undo re-inserts them). */
+async function writeContactChanges(ctx: MutationCtx, a: ContactsInput & { orgId: string; clientId: string; now: number }, existing: ContactDoc[], plan: ContactsPlan): Promise<ContactsEditSnapshot["removed"]> {
+  const byId = new Map(existing.map((c) => [c.id, c]));
+  const removed: ContactsEditSnapshot["removed"] = [];
+  for (const id of a.remove) {
+    const { _id, _creationTime, ...snap } = byId.get(id)!;
+    removed.push(snap);
+    await ctx.db.delete(_id);
+  }
+  for (const u of plan.updated) {
+    const patch: Record<string, unknown> = { updatedAt: a.now };
+    for (const f of CONTACT_TEXT_FIELDS) if (u.before[f] !== u.after[f]) patch[f] = u.after[f];
+    await ctx.db.patch(byId.get(u.id)!._id, patch);
+  }
+  let sortOrder = existing.reduce((max, c) => Math.max(max, c.sortOrder ?? -1), -1) + 1;
+  for (const c of a.add) {
+    await ctx.db.insert("clientContacts", { id: c.id, organizationId: a.orgId, clientId: a.clientId, ...textOf(c), isPrimary: c.id === plan.primaryAfter, sortOrder: sortOrder++, createdAt: a.now, updatedAt: a.now });
+  }
+  for (const c of plan.survivors) {
+    if ((c.isPrimary ?? false) !== (c.id === plan.primaryAfter)) await ctx.db.patch(c._id, { isPrimary: c.id === plan.primaryAfter });
+  }
+  return removed;
+}
+
 /**
  * Saves the Contacts rows of the client sheet: `add` new rows, `update` (set + clear) existing ones, `remove`
  * some, and optionally name the `primaryId`. The usefulness floor and the 50-row cap hold for the RESULT; a client
@@ -365,76 +448,86 @@ export const applyChangesNative = mutation({
     if (!client || client.organizationId !== a.orgId) throw new ConvexError("Client not found");
 
     const existing = await contactsOf(ctx, a.orgId, a.clientId);
-    const byId = new Map(existing.map((c) => [c.id, c]));
-    const touched = [...a.update.map((u) => u.contactId), ...a.remove];
-    if (new Set(touched).size !== touched.length) throw new ConvexError("A contact is listed twice");
-    for (const id of touched) if (!byId.has(id)) throw new ConvexError("That contact is not on this client.");
-    if (new Set(a.add.map((c) => c.id)).size !== a.add.length) throw new ConvexError("A contact is listed twice");
-    for (const c of a.add) {
-      if (await ctx.db.query("clientContacts").withIndex("by_cuid", (q) => q.eq("id", c.id)).first()) throw new ConvexError("Client contact already exists");
-    }
-    if (existing.length - a.remove.length + a.add.length > MAX_CONTACTS_PER_CLIENT) throw new ConvexError(`A client can have at most ${MAX_CONTACTS_PER_CLIENT} contacts.`);
+    const plan = await planContactChanges(ctx, a, existing);
+    if (a.add.length === 0 && plan.updated.length === 0 && a.remove.length === 0 && plan.primaryAfter === plan.primaryBefore) return { changed: false };
 
-    for (const c of a.add) {
-      assertClientContactFields(c);
-      assertContactHasSubstance(c);
-    }
-    const updated: ContactsEditSnapshot["updated"] = [];
-    for (const u of a.update) {
-      if (u.clear.some((f) => !(CONTACT_TEXT_FIELDS as readonly string[]).includes(f))) throw new ConvexError("That field can't be cleared here");
-      assertClientContactFields(u.set);
-      const row = byId.get(u.contactId)!;
-      const before = textOf(row);
-      const after: ContactText = { ...before, ...textOf(u.set) };
-      for (const f of u.clear as ContactTextField[]) delete after[f];
-      assertContactHasSubstance(after);
-      if (!sameText(before, after)) updated.push({ id: u.contactId, before, after });
-    }
-
-    const removedIds = new Set(a.remove);
-    const survivors = existing.filter((c) => !removedIds.has(c.id));
-    const finalIds = [...survivors.map((c) => c.id), ...a.add.map((c) => c.id)];
-    if (a.primaryId !== undefined && !finalIds.includes(a.primaryId)) throw new ConvexError("That contact is not on this client.");
-    const standing = existing.find((c) => c.isPrimary)?.id ?? null;
-    const primaryAfter = finalIds.length === 0 ? null : (a.primaryId ?? (standing && finalIds.includes(standing) ? standing : finalIds[0]));
-    const primaryBefore = standing;
-
-    if (a.add.length === 0 && updated.length === 0 && a.remove.length === 0 && primaryAfter === primaryBefore) return { changed: false };
-
-    const removed: ContactsEditSnapshot["removed"] = [];
-    for (const id of a.remove) {
-      const { _id, _creationTime, ...snap } = byId.get(id)!;
-      void _id; void _creationTime;
-      removed.push(snap);
-      await ctx.db.delete(byId.get(id)!._id);
-    }
-    for (const u of updated) {
-      const row = byId.get(u.id)!;
-      const patch: Record<string, unknown> = { updatedAt: a.now };
-      for (const f of CONTACT_TEXT_FIELDS) if (u.before[f] !== u.after[f]) patch[f] = u.after[f];
-      await ctx.db.patch(row._id, patch);
-    }
-    let sortOrder = existing.reduce((max, c) => Math.max(max, c.sortOrder ?? -1), -1) + 1;
-    for (const c of a.add) {
-      await ctx.db.insert("clientContacts", { id: c.id, organizationId: a.orgId, clientId: a.clientId, ...textOf(c), isPrimary: c.id === primaryAfter, sortOrder: sortOrder++, createdAt: a.now, updatedAt: a.now });
-    }
-    for (const c of survivors) {
-      if ((c.isPrimary ?? false) !== (c.id === primaryAfter)) await ctx.db.patch(c._id, { isPrimary: c.id === primaryAfter });
-    }
-
+    const removed = await writeContactChanges(ctx, a, existing, plan);
     const details: ContactsEditSnapshot = {
       kind: "clientContactsEdit", serverSavedAt: Date.now(),
-      added: a.add.map((c) => ({ id: c.id, updatedAt: a.now, text: textOf(c) })), updated, removed, primary: { before: primaryBefore, after: primaryAfter },
+      added: a.add.map((c) => ({ id: c.id, updatedAt: a.now, text: textOf(c) })), updated: plan.updated, removed, primary: { before: plan.primaryBefore, after: plan.primaryAfter },
     };
     await writeActivityLog(ctx, {
       id: a.auditId, organizationId: a.orgId, action: "UPDATE", entityType: "client", entityId: a.clientId, entityName: client.name,
       userId: actor.userId, userName: actor.userName,
-      summary: `Changed contacts on client ${client.name} (${a.add.length} added, ${updated.length} edited, ${a.remove.length} removed)`,
+      summary: `Changed contacts on client ${client.name} (${a.add.length} added, ${plan.updated.length} edited, ${a.remove.length} removed)`,
       details, createdAt: a.now,
     });
     return { changed: true };
   },
 });
+
+const contactsMoved = () => new ConvexError("These contacts changed since: the save can't be undone");
+
+/** The row's details when it is THIS client's contacts-edit audit row in this org, else null. */
+function contactsEditDetails(row: Doc<"activityLogs"> | null, a: { orgId: string; clientId: string }): ContactsEditSnapshot | null {
+  if (!row) return null;
+  const d = row.details as Partial<ContactsEditSnapshot> | undefined;
+  const ok = [row.organizationId === a.orgId, row.entityType === "client", row.entityId === a.clientId, row.action === "UPDATE", d?.kind === "clientContactsEdit"].every(Boolean);
+  return ok ? (d as ContactsEditSnapshot) : null;
+}
+
+/** The forward row this Undo reverses, proven this client's contacts edit, the caller's, in the window and not yet undone. */
+async function loadContactsEditRow(ctx: MutationCtx, a: { orgId: string; clientId: string; auditId: string }, actorUserId: string): Promise<ContactsEditSnapshot> {
+  const row = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.auditId)).first();
+  const d = contactsEditDetails(row, a);
+  if (!row || !d) throw new ConvexError("These contact changes can't be undone");
+  if (row.userId !== actorUserId) throw new ConvexError("Only the person who changed these contacts can undo it");
+  assertWithinUndoWindow(d.serverSavedAt, Date.now(), "change");
+  await assertNotAlreadyUndone(ctx, a.orgId, a.auditId, "These contact changes were already undone");
+  return d;
+}
+
+
+/** Throws unless every contact the save touched, and which one is primary, is still exactly as the save left it. */
+function assertContactsUnchanged(current: ContactDoc[], d: ContactsEditSnapshot): void {
+  const byId = new Map(current.map((c) => [c.id, c]));
+  const addedOk = d.added.every((x) => {
+    const c = byId.get(x.id);
+    return !!c && c.updatedAt === x.updatedAt && sameText(textOf(c), x.text);
+  });
+  const updatedOk = d.updated.every((x) => {
+    const c = byId.get(x.id);
+    return !!c && sameText(textOf(c), x.after);
+  });
+  const removedStayGone = !d.removed.some((x) => byId.has(x.id as string));
+  const primaryOk = (current.find((c) => c.isPrimary)?.id ?? null) === d.primary.after;
+  const withinCap = current.length - d.added.length + d.removed.length <= MAX_CONTACTS_PER_CLIENT;
+  if (!(addedOk && updatedOk && removedStayGone && primaryOk && withinCap)) throw contactsMoved();
+}
+
+/** Puts the contacts back as the save found them: added rows go, edited text returns, removed rows come back, the old primary is primary. */
+async function revertContacts(ctx: MutationCtx, a: { orgId: string; clientId: string; now: number }, current: ContactDoc[], d: ContactsEditSnapshot): Promise<void> {
+  const byId = new Map(current.map((c) => [c.id, c]));
+  for (const x of d.added) await ctx.db.delete(byId.get(x.id)!._id);
+  for (const x of d.updated) {
+    const patch: Record<string, unknown> = { updatedAt: a.now };
+    for (const f of CONTACT_TEXT_FIELDS) if (x.after[f] !== x.before[f]) patch[f] = x.before[f]; // undefined clears
+    await ctx.db.patch(byId.get(x.id)!._id, patch);
+  }
+  for (const snap of d.removed) {
+    if (snap.organizationId !== a.orgId || snap.clientId !== a.clientId) throw contactsMoved();
+    // The snapshot is the row exactly as the save found it (this write recorded it); the primary is set once, below.
+    await ctx.db.insert("clientContacts", { ...(snap as unknown as Omit<ContactDoc, "_id" | "_creationTime">), isPrimary: false });
+  }
+  await setPrimaryOnly(ctx, a.orgId, a.clientId, d.primary.before);
+}
+
+/** Exactly one primary (or none): `primaryId` is primary and every other contact of the client is not. */
+async function setPrimaryOnly(ctx: MutationCtx, orgId: string, clientId: string, primaryId: string | null): Promise<void> {
+  for (const c of await contactsOf(ctx, orgId, clientId)) {
+    if ((c.isPrimary ?? false) !== (c.id === primaryId)) await ctx.db.patch(c._id, { isPrimary: c.id === primaryId });
+  }
+}
 
 /**
  * The exact Undo of `applyChangesNative` (ids only). Refuses, changing nothing, unless: the audit row is this client's
@@ -447,48 +540,13 @@ export const undoChangesNative = mutation({
   handler: async (ctx, a) => {
     await guards(ctx, a.orgId);
     const actor = await resolveActor(ctx, a.actor);
-    const row = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.auditId)).first();
-    const d = row?.details as ContactsEditSnapshot | undefined;
-    if (!row || row.organizationId !== a.orgId || row.entityType !== "client" || row.entityId !== a.clientId || row.action !== "UPDATE" || d?.kind !== "clientContactsEdit") {
-      throw new ConvexError("These contact changes can't be undone");
-    }
-    if (row.userId !== actor.userId) throw new ConvexError("Only the person who changed these contacts can undo it");
-    assertWithinUndoWindow(d.serverSavedAt, Date.now(), "change");
-    const marker = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", `undo:${a.auditId}`)).first();
-    if (marker && marker.organizationId === a.orgId) throw new ConvexError("These contact changes were already undone");
+    const d = await loadContactsEditRow(ctx, a, actor.userId);
     const client = await ctx.db.query("clients").withIndex("by_cuid", (q) => q.eq("id", a.clientId)).first();
     if (!client || client.organizationId !== a.orgId) throw new ConvexError("Client not found");
 
     const current = await contactsOf(ctx, a.orgId, a.clientId);
-    const byId = new Map(current.map((c) => [c.id, c]));
-    const moved = () => new ConvexError("These contacts changed since: the save can't be undone");
-    for (const x of d.added) {
-      const c = byId.get(x.id);
-      if (!c || c.updatedAt !== x.updatedAt || !sameText(textOf(c), x.text)) throw moved();
-    }
-    for (const x of d.updated) {
-      const c = byId.get(x.id);
-      if (!c || !sameText(textOf(c), x.after)) throw moved();
-    }
-    for (const x of d.removed) if (byId.has(x.id as string)) throw moved();
-    if ((current.find((c) => c.isPrimary)?.id ?? null) !== d.primary.after) throw moved();
-    if (current.length - d.added.length + d.removed.length > MAX_CONTACTS_PER_CLIENT) throw moved();
-
-    for (const x of d.added) await ctx.db.delete(byId.get(x.id)!._id);
-    for (const x of d.updated) {
-      const c = byId.get(x.id)!;
-      const patch: Record<string, unknown> = { updatedAt: a.now };
-      for (const f of CONTACT_TEXT_FIELDS) if (x.after[f] !== x.before[f]) patch[f] = x.before[f]; // undefined clears
-      await ctx.db.patch(c._id, patch);
-    }
-    for (const snap of d.removed) {
-      if (snap.organizationId !== a.orgId || snap.clientId !== a.clientId) throw moved();
-      // The snapshot is the row exactly as the save found it (this write recorded it); the primary is set once, below.
-      await ctx.db.insert("clientContacts", { ...(snap as unknown as Omit<Doc<"clientContacts">, "_id" | "_creationTime">), isPrimary: false });
-    }
-    for (const c of await contactsOf(ctx, a.orgId, a.clientId)) {
-      if ((c.isPrimary ?? false) !== (c.id === d.primary.before)) await ctx.db.patch(c._id, { isPrimary: c.id === d.primary.before });
-    }
+    assertContactsUnchanged(current, d);
+    await revertContacts(ctx, a, current, d);
     await writeActivityLog(ctx, {
       id: `undo:${a.auditId}`, organizationId: a.orgId, action: "UNDO", entityType: "client", entityId: a.clientId, entityName: client.name,
       userId: actor.userId, userName: actor.userName, summary: `Undid the contact changes on client ${client.name}`, details: { undoOf: a.auditId }, createdAt: a.now,

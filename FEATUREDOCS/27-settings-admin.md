@@ -213,20 +213,32 @@ were never in scope.
 job board card (`formatDateDayMonth` + `formatCurrency(…, { cents: false })`),
 custom-field DATE values (`formatDate`), the account "Member since"
 (`formatMonthYear`), display-token "Last seen" (`formatDateWithTime`) and the job
-version drift line (`formatCurrency`). **Still hard-coded, deliberately left**
-(they have no `useFormatters()` or need a timezone/number-only role): the UTC-pinned
-day labels (`logistics/people-view.tsx`, `maintenance/record/parts-tab.tsx`),
-the pure `src/lib/list-views/*.ts` row builders, the printed test-tag label,
-number-grouping `toLocaleString("en-AU")` calls, the warehouse display board
-(token page, no org context), and server-side e-mail / PDF / export renderers.
-The ratchet pattern does not see these (it matches `format(…, "…MMM…")` only), so
-the next sweep is a grep for `toLocale(Date|Time)?String\(("en-|undefined)`.
+version drift line (`formatCurrency`). **Still hard-coded (locale-ratchet follow-up).** The follow-up sweep added
+`formatNumber`, `formatTime` and an optional `timeZone` on `formatDateDayMonth` /
+`formatWeekdayDayMonth` (UTC-pinned day labels), moved the component/page sites, the
+maintenance record + parts tab, logistics crew rows and the jobs/assets/locations/finance
+list-view builders onto them (builders take an optional trailing `FormatConfig`, default AU).
+What is left (42) and why: **server-side renderers with no org config in scope** (e-mail
+`notification-emails.ts` x4, `notifications.ts`, `project-services.ts` x2, `test-tag-reports.ts`,
+pdfme `build-document-data.ts` / `call-sheet-services.ts`; `formatConfigFromOrgSettings` exists but
+no server caller has the org's settings loaded yet); **machine formats that must not vary**
+(`ical.ts` x4, `project-number.ts`, `quote-validity.ts`, `finance-export.ts` ISO day via `en-CA`,
+and the `api-key-connect-agent.tsx` stored key name); **printed test-tag label** (`label-template.tsx`
+x2); **no org context** (warehouse display board x4, site-admin pages x7, setup wizard
+`step-branding.tsx`); **pure helpers whose many callers are not threaded yet**
+(`logistics-model.ts` `dayLabel`/`dayShortLabel`, `list-views/people.ts` `dayLabel`/`wholeDollars` and
+`list-views/timesheets.ts` `entryDay` each have 3-8 call sites, `lock-copy.ts`, `team-model.ts`,
+`warehouse-scan-classify.ts`); and **validation messages** that print a money limit
+(`maintenance-sheet.ts`, `complete-dialog.tsx`). The ratchet now also matches these
+(`toLocale(Date|Time)?String(` / `Intl.(DateTimeFormat|NumberFormat)(` with an `"en-…"` literal,
+`undefined`, `[]` or no locale argument), baseline 67 at introduction, now 42.
 
 **The ratchet** (`scripts/date-format-ratchet.sh`, `pnpm run
 date-format-ratchet`, wired into CI's `hygiene` job): counts inline `format(x,
 "…")` calls whose format string contains a word-based month/weekday token
-(`MMM`/`MMMM`/`EEE`/`EEEE` — the exact axis that reorders per locale). The
-count is a ratchet baseline (`.date-format-ratchet-baseline`, currently 0 — every word-token `format()` display call is migrated, so any new one fails CI)
+(`MMM`/`MMMM`/`EEE`/`EEEE` — the exact axis that reorders per locale), plus the hard-coded-locale
+`toLocale*String` / `Intl.*Format` calls above. The
+count is a ratchet baseline (`.date-format-ratchet-baseline`, currently 42; the date-fns axis is 0)
 like `any-ratchet`/`knip-ratchet`/`complexity-ratchet` — it can only go down;
 a new inline display-date format string fails CI, forcing new dates through a
 named role instead.

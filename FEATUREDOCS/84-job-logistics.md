@@ -103,12 +103,30 @@ Schema: additive only (two union members, three optional fields, two phase membe
   **Phone day mode** gains the `Tuesday 11 November · n services` heading, a role and rate sub-line
   and a status menu on the day's crew, and a footer (`Offer all · n`, `Call sheet`, `Message crew`).
 
+## When and Charge cells, type glyph, Expand all (second fidelity pass)
+
+- **When cell** (`WhenCell`): the window in mono, and the truck's own time as a blue micro-line (`drop
+  07:00`, `client collects 10:00`). With the cell present the truck time leaves the where-line
+  (`whereLine(s, { truck: false })`); phone cards still read it from the where-line. A client row's
+  where-line also prints the contact phone.
+- **Charge cell** (`ChargeCell`): the price, an `on quote` micro-label, and with `Show cost` and a
+  server-sent cost, `cost $380 · 37%` (margin % of the charge, red when negative) UNDER it. There are
+  no Cost / Margin columns any more; the columns are `When · Crew · Charge · Status`. An unpriced
+  service with a cost reads `internal`, never `$0`. Cost is absent below the pay line, so the line is.
+- **Type glyph** (`TypeGlyph`, lucide icon per type) through `LineRowList`'s `leading` slot.
+- **Expand all / Collapse all** in the page menu (only when some service has crew rows).
+  `LineRow` owns each row's expansion, so `use-expand-all.ts` presses the rows' own toggles inside the
+  timeline container. A `defaultExpanded` / controlled `expanded` prop on `LineRow` would replace it.
+- **Project timeline PDF** in the page menu (`/api/documents/timeline/<id>`).
+- **Facts strip**: `Thu 12 – Sat 14 Nov` with a `3 days` sub-line; Load in / out carry the weekday.
+
 ## Not built (deferred)
 
-- Checkboxes on the crew child rows (`LineRow` only ticks accessory children), Expand all / Collapse
-  all (the row owns its expansion), a child-row `leading` avatar slot, Duplicate service, `Message
-  these crew` for ONE service (the message write is project-wide), a `preferred` tag on a call, a
-  directions link and type glyphs in the where-line, the `When`-first column order.
+- Checkboxes on the crew child rows (`LineRow` only ticks accessory children), a child-row `leading`
+  avatar slot, Duplicate service, `Message these crew` for ONE service (the message write is
+  project-wide), a `preferred` tag on a call, the pin / truck icons and the directions link in the
+  where-line (`LineRowData.subtitle` is a string), the `When`-first column order (`LineRow` always
+  renders the title column first), a grouped `+ Add service ▾` menu (spec §5.5 keeps the AddBar chips).
 
 - A freshly quick-added service with a headcount does not auto-open the picker on save.
 - Crew rows with checkboxes under a service (see above); bulk verbs stay in By person.

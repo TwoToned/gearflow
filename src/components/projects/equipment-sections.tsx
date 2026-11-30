@@ -1,17 +1,20 @@
 import * as React from "react";
 import { PackageOpen, Undo2 } from "lucide-react";
 
-import { gearStageValue } from "@/components/ui/status-word";
 import type { LineRowListSection } from "@/components/ui/line-row";
 import { canEditAccessoryPlan } from "@/lib/accessory-plan-eligibility";
-import { EQUIPMENT_COLUMNS, equipmentRowModel, type EquipmentRowCtx } from "@/lib/equipment-row-model";
+import { accessoryKeyOf, accessoryTierOf, perParentQuantity, removalNeedsReason } from "@/lib/accessory-plan-row";
+import { EQUIPMENT_COLUMNS, equipmentRowModel, orderFlags, type EquipmentRowCtx } from "@/lib/equipment-row-model";
+import { formatCurrency } from "@/lib/formatters";
+import { canExcludeFromRoi } from "@/lib/roi";
 import type { InlineLineItemPatch } from "@/lib/line-item-edit-payload";
 import { isFilterActive, lineMatches, type EquipmentFilterState } from "@/lib/equipment-filter";
 import { canConvertBackToInventory, canConvertToCustomUnit } from "@/lib/off-inventory";
-import type { OverbookedInfo } from "@/lib/overbooking-core";
+import type { OverbookedInfo, StockPosition } from "@/lib/overbooking-core";
 import { ROLLUP_SUBTOTAL_LABEL } from "@/lib/category-pricing-display";
-import type { ActionItem, FactColumn, LineRowData, LineRowSectionData, RowFlag, RowSelection } from "@/lib/primitives/types";
+import type { ActionItem, ActionMenuSpec, FactColumn, LineRowData, LineRowSectionData, RowFlag, RowSelection } from "@/lib/primitives/types";
 import { buildCategoryActions } from "@/lib/row-actions/category";
+import { buildAccessoryRowActions } from "@/lib/row-actions/accessory";
 import { buildGearLineActions } from "@/lib/row-actions/gear-line";
 import { buildGroupActions } from "@/lib/row-actions/group";
 import { buildSubHireActions } from "@/lib/row-actions/subhire";
@@ -23,9 +26,9 @@ import { isHiddenFromList } from "./equipment-rows";
 import type { SortableMeta } from "./equipment-list-dnd";
 import type { EquipmentRowEditorTarget } from "./equipment-row-editor";
 import { lineGrossAmount } from "@/lib/discount-mode";
-import { CommentButton, StageCell, type CommentTarget } from "./equipment-row-extras";
+import { AccessoryIncludedToggle, CellFigure, CommentButton, StageCell, type CommentTarget } from "./equipment-row-extras";
 import { canSubHireShortfall } from "./equipment-bulk";
-import { summarizeCategory } from "./equipment-summary";
+import { groupAmount, marginPercent, summarizeCategory } from "./equipment-summary";
 import { InlineEditableDiscount, InlineEditablePercent, InlineEditablePrice, InlineEditableQuantity } from "./line-item-inline-cells";
 
 /**
@@ -40,18 +43,19 @@ import { InlineEditableDiscount, InlineEditablePercent, InlineEditablePrice, Inl
  */
 
 const COST_COLUMN: FactColumn = { id: "cost", header: "Cost", align: "end" };
+const MARGIN_COLUMN: FactColumn = { id: "margin", header: "Margin", align: "end" };
 
-/** Inline discount (`$`/`%`): a cells-only column, there is no discount FACT (the stored dollar amount is edited, never a derived %). */
-const DISCOUNT_COLUMN: FactColumn = { id: "discount", header: "Disc.", align: "end" };
-
-/** The list's columns: Disc. follows Unit; Cost (sub-hire groups only) sits before Total when margin is shown. */
+/**
+ * The list's columns (spec §7.1): Availability · Qty · Unit · [Cost · Margin when `Show cost & margin`] · Total.
+ * The discount is not a column: it sits under Unit (`+ Discount` on hover, `−10%` once set); the stage is a word
+ * in the Item cell.
+ */
 export function equipmentColumns(showCost: boolean): FactColumn[] {
-  return EQUIPMENT_COLUMNS.flatMap((c) => {
-    if (c.id === "unit") return [c, DISCOUNT_COLUMN];
-    if (c.id === "total" && showCost) return [COST_COLUMN, c];
-    return [c];
-  });
+  return EQUIPMENT_COLUMNS.flatMap((c) => (c.id === "total" && showCost ? [COST_COLUMN, MARGIN_COLUMN, c] : [c]));
 }
+
+/** A margin under 15% reads as a warning (the prototype's rule). */
+const LOW_MARGIN_PERCENT = 15;
 
 interface Placement {
   categoryId?: string;
@@ -69,6 +73,13 @@ export interface EquipmentHandlers {
   /** Absent when the member cannot create sub-hire orders: the row then has no shortfall action. */
   subHireShortfall?: (item: LineItemData, short: number) => void;
   removeLine: (id: string) => void;
+  /** `Mark optional` / `Make it count`: absent when the member cannot edit lines. */
+  toggleLineOptional?: (item: LineItemData) => void;
+  /** A from-fleet sale's `Un-sell`: absent without `asset:update` + line edit. */
+  unsellLine?: (item: LineItemData) => void;
+  /** Accessory rows (spec §7.2), all through the parent's ONE accessory plan write; absent = the member cannot edit the plan. */
+  takeOffAccessory?: (parent: LineItemData, child: LineItemData) => void;
+  putBackAccessory?: (parent: LineItemData, key: string) => void;
   inlineUpdate: (item: LineItemData, patch: InlineLineItemPatch) => Promise<unknown>;
   toggleLinePriceReveal: (item: LineItemData) => void;
   toggleLineDisclosure: (item: LineItemData) => void;
@@ -78,6 +89,12 @@ export interface EquipmentHandlers {
   setMarker: (id: string, status: "needs_review" | "follow_up" | "resolved") => void;
   reportIssue: (item: LineItemData) => void;
   editInOrder: (subHireId: string) => void;
+  /** Sub-hire row verbs, each over an existing sub-hire write; absent = the member cannot do it. */
+  confirmOrder?: (subHireId: string) => void;
+  toggleSubHireShowOnQuote?: (group: SubHireGroupData) => void;
+  toggleSubHireShowOnDocs?: (group: SubHireGroupData) => void;
+  duplicateOrder?: (subHireId: string) => void;
+  removeSubHireItem?: (item: LineItemData) => void;
   // categories
   setCategoryCollapsed: (id: string, collapsed: boolean) => void;
   renameCategory: (cat: CategoryData) => void;
@@ -110,6 +127,10 @@ export interface EquipmentSectionsInput {
   expandedGroups: ReadonlySet<string>;
   pendingRemovalIds: ReadonlySet<string>;
   overbookedMap: Record<string, OverbookedInfo>;
+  /** `free of total` per line from the same sweep (the Availability cell's `2 of 10 free`). */
+  stockMap?: Record<string, StockPosition>;
+  /** Packing-case labels by case id, for the planned-case chip. */
+  caseLabels?: ReadonlyMap<string, string>;
   markerByTarget?: Map<string, { status: string; reason?: string }>;
   draftSubHireIds: ReadonlySet<string>;
   moneyLocked: boolean;
@@ -175,20 +196,15 @@ function customUnitItems(item: LineItemData, c: Ctx, over?: OverbookedInfo | nul
   return out;
 }
 
-function lineCells(item: LineItemData, c: Ctx, model: ReturnType<typeof equipmentRowModel>): Record<string, React.ReactNode> {
-  const editable = model.kind !== "container" && item.subHireGroupId == null;
-  const stage = (
-    <StageCell
-      status={model.stage ? gearStageValue(model.stage) : undefined}
-      item={item}
-      comments={c.comments}
-      disableReassign={item.childKind === "ACCESSORY"}
-    />
-  );
-  if (!editable) return { status: stage };
-  return {
-    status: stage,
-    discount: (
+/** The unit cell: the price, with the discount under it (`+ Discount` on hover, `−10%` once set). */
+function unitCell(item: LineItemData, c: Ctx, extra?: React.ReactNode): React.ReactNode {
+  return (
+    <div className="flex flex-col items-end gap-0.5">
+      <InlineEditablePrice
+        value={num(item.unitPrice)}
+        disabled={c.moneyLocked}
+        onSave={(next) => c.handlers.inlineUpdate(item, { field: "unitPrice", value: next })}
+      />
       <InlineEditableDiscount
         discount={item.discount != null && Number(item.discount) > 0 ? Number(item.discount) : null}
         discountMode={item.discountMode}
@@ -196,41 +212,113 @@ function lineCells(item: LineItemData, c: Ctx, model: ReturnType<typeof equipmen
         disabled={c.moneyLocked}
         onSave={(amount, mode) => c.handlers.inlineUpdate(item, { field: "discount", value: amount, discountMode: mode })}
       />
-    ),
+      {extra}
+    </div>
+  );
+}
+
+function lineCells(item: LineItemData, c: Ctx, model: ReturnType<typeof equipmentRowModel>): Record<string, React.ReactNode> {
+  const editable = model.kind !== "container" && item.subHireGroupId == null;
+  if (!editable) return {};
+  return {
     qty: (
       <InlineEditableQuantity
         value={item.quantity}
         onSave={(next, allowOverbook) => c.handlers.inlineUpdate(item, { field: "quantity", value: next, allowOverbook })}
       />
     ),
-    unit: (
-      <InlineEditablePrice
-        value={num(item.unitPrice)}
-        disabled={c.moneyLocked}
-        onSave={(next) => c.handlers.inlineUpdate(item, { field: "unitPrice", value: next })}
-      />
+    unit: unitCell(item, c),
+  };
+}
+
+/** The serial indicator and the discussion badge, after the title (the phone's row sheet carries both). */
+function titleExtras(item: LineItemData, c: Ctx, opts: { kitMember?: boolean; accessory?: boolean } = {}): React.ReactNode {
+  return <StageCell item={item} comments={opts.kitMember || opts.accessory ? undefined : c.comments} kitMember={opts.kitMember} disableReassign={opts.accessory} />;
+}
+
+const caseLabelOf = (c: Ctx, item: LineItemData): string | undefined => {
+  const id = item.plannedContainerId ?? (item.units ?? []).find((u) => u.containerId)?.containerId ?? null;
+  return id ? c.caseLabels?.get(id) : undefined;
+};
+
+/** A kit member: `in kit`, its serial, no menu (nothing edits a member alone: see the hand-back). */
+function kitChildRow(k: LineItemData, c: Ctx): LineRowData {
+  const m = equipmentRowModel(k);
+  return {
+    id: k.id,
+    kind: "gear",
+    // Equipment bulk verbs act on lines, never on a kit/accessory child.
+    selectable: false,
+    title: m.title,
+    subtitle: m.subtitle,
+    tags: ["in kit"],
+    facts: { qty: m.facts.qty, unit: m.facts.unit, total: m.facts.total },
+    titleExtras: titleExtras(k, c, { kitMember: true }),
+  };
+}
+
+/** The accessory's circle label: what a click does. */
+function circleLabel(title: string, tier: "DEFAULT" | "OPTIONAL", needsReason: boolean): string {
+  if (tier === "OPTIONAL") return `Take ${title} off`;
+  return needsReason ? `Remove ${title} (with a reason)` : `Remove ${title}`;
+}
+
+/** One accessory row (spec §7.2) under its parent: included circle, tier tag, `×n per unit`, `no charge`, state word, ⋯. */
+function accessoryRow(parent: LineItemData, k: LineItemData, c: Ctx): LineRowData {
+  const m = equipmentRowModel(k);
+  const tier = accessoryTierOf(k);
+  const key = accessoryKeyOf(k);
+  const needsReason = removalNeedsReason(parent.accessoryPlan, k);
+  const planDriven = key != null;
+  const canEdit = !!c.handlers.takeOffAccessory && canEditAccessoryPlan(parent);
+  const takeOff = canEdit && planDriven ? () => c.handlers.takeOffAccessory?.(parent, k) : undefined;
+  const caseLabel = caseLabelOf(c, k);
+  const per = `×${perParentQuantity(k, parent)} per ${parent.kitId ? "kit" : "unit"}`;
+  const charged = num(k.lineTotal) != null && Number(k.lineTotal) > 0;
+  return {
+    id: k.id,
+    kind: "accessory",
+    selectable: false,
+    title: m.title,
+    subtitle: [per, caseLabel ? `→ ${caseLabel}` : null].filter(Boolean).join(" · "),
+    tags: [tier],
+    flags: [{ label: tier === "OPTIONAL" ? "Added" : "Included", tone: tier === "OPTIONAL" ? "info" : "neutral" }],
+    facts: { qty: m.facts.qty, ...(charged ? { unit: m.facts.unit, total: m.facts.total } : {}) },
+    cells: charged ? undefined : { total: <CellFigure>no charge</CellFigure> },
+    lead: <AccessoryIncludedToggle included label={circleLabel(m.title, tier, needsReason)} onToggle={takeOff} />,
+    titleExtras: titleExtras(k, c, { accessory: true }),
+    menu: buildAccessoryRowActions(
+      { title: m.title, tier, planDriven, needsReason },
+      { onTakeOff: takeOff, onEditAccessories: canEdit ? () => c.handlers.editAccessories(parent) : undefined },
     ),
   };
 }
 
-function childRows(item: LineItemData): LineRowData[] | undefined {
+/** A removed default: struck through, `Removed · reason`, its circle empty (click puts it back). */
+function removedAccessoryRow(parent: LineItemData, r: { key: string; name: string; reason: string }, c: Ctx): LineRowData {
+  const canEdit = !!c.handlers.putBackAccessory && canEditAccessoryPlan(parent);
+  const putBack = canEdit ? () => c.handlers.putBackAccessory?.(parent, r.key) : undefined;
+  return {
+    id: `removed-${parent.id}-${r.key}`,
+    kind: "accessory",
+    selectable: false,
+    struck: true,
+    title: r.name,
+    tags: ["DEFAULT"],
+    flags: [{ label: r.reason ? `Removed · ${r.reason}` : "Removed", tone: "warning" }],
+    facts: {},
+    lead: <AccessoryIncludedToggle included={false} label={`Put ${r.name} back`} onToggle={putBack} />,
+    menu: buildAccessoryRowActions({ title: r.name, tier: "DEFAULT", planDriven: true, needsReason: false }, { onPutBack: putBack }),
+  };
+}
+
+function childRows(item: LineItemData, c: Ctx): LineRowData[] | undefined {
   const kids = (item.childLineItems ?? []) as LineItemData[];
-  if (kids.length === 0) return undefined;
-  return kids.map((k) => {
-    const m = equipmentRowModel(k);
-    const accessory = k.childKind === "ACCESSORY";
-    return {
-      id: k.id,
-      kind: accessory ? "accessory" : "gear",
-      // Equipment bulk verbs act on lines, never on a kit/accessory child (as before the primitive ticked accessories).
-      selectable: false,
-      title: m.title,
-      subtitle: m.subtitle,
-      facts: { qty: m.facts.qty, unit: m.facts.unit, total: m.facts.total },
-      // A kit member's serial swap / an accessory's serial list, as live.
-      cells: { status: <StageCell item={k} kitMember={!accessory} disableReassign={accessory} /> },
-    };
-  });
+  const rows = [
+    ...kids.map((k) => (k.childKind === "ACCESSORY" ? accessoryRow(item, k, c) : kitChildRow(k, c))),
+    ...(item.removedAccessories ?? []).map((r) => removedAccessoryRow(item, r, c)),
+  ];
+  return rows.length > 0 ? rows : undefined;
 }
 
 interface LineWhere {
@@ -241,41 +329,52 @@ interface LineWhere {
   container?: string;
 }
 
+function gearMenu(item: LineItemData, c: Ctx, where: LineWhere, model: ReturnType<typeof equipmentRowModel>, over: OverbookedInfo | null | undefined, hasOpenMarker: boolean): ActionMenuSpec {
+  const h = c.handlers;
+  const place: Placement = { categoryId: where.catId, groupId: where.groupId };
+  return buildGearLineActions(
+    { ...item, title: model.title, hasOpenMarker },
+    {
+      inRollupCategory: where.inRollup,
+      inProjectGroup: where.inGroup,
+      isSubHireGroupChild: item.subHireGroupId != null,
+      onEdit: () => h.editLine(item, place),
+      onMoveToCategory: () => h.moveLineToCategory(item.id, where.catId),
+      onMoveToGroup: () => h.moveLineToGroup(item.id, where.groupId),
+      onEditAccessories: canEditAccessoryPlan(item) ? () => h.editAccessories(item) : undefined,
+      onAttachToTask: h.attachToTask ? () => h.attachToTask?.(item) : undefined,
+      onSubHireShortfall: h.subHireShortfall && canSubHireShortfall(item, over) ? () => h.subHireShortfall?.(item, over!.overBy) : undefined,
+      shortBy: over?.overBy,
+      onToggleOptional: h.toggleLineOptional ? () => h.toggleLineOptional?.(item) : undefined,
+      onUnsell: h.unsellLine ? () => h.unsellLine?.(item) : undefined,
+      onMarker: (s) => h.setMarker(item.id, s),
+      onReportIssue: item.status === "CHECKED_OUT" ? () => h.reportIssue(item) : undefined,
+      onTogglePriceReveal: () => h.toggleLinePriceReveal(item),
+      onToggleGroupDisclosure: () => h.toggleLineDisclosure(item),
+      onToggleRoiExclusion: () => h.toggleLineRoi(item),
+      onRemove: () => h.removeLine(item.id),
+      extraItems: customUnitItems(item, c, over),
+    },
+  );
+}
+
 function lineRow(item: LineItemData, c: Ctx, where: LineWhere): LineRowData {
   const over = item.subHireId != null ? undefined : c.overbookedMap[item.id];
   const marker = c.markerByTarget?.get(item.id);
-  const hasOpenMarker = !!marker && marker.status !== "resolved";
+  const markerKind = marker && marker.status !== "resolved" ? (marker.status as "needs_review" | "follow_up") : null;
   const ctx: EquipmentRowCtx = {
     overbooked: over,
+    stockFree: c.stockMap?.[item.id],
     inRollupCategory: where.inRollup,
     inProjectGroup: where.inGroup,
     draftOrder: !!item.subHireId && c.draftSubHireIds.has(item.subHireId),
-    hasOpenMarker,
+    marker: markerKind,
+    plannedCaseLabel: caseLabelOf(c, item),
   };
   const model = equipmentRowModel(item, ctx);
   const h = c.handlers;
   const place: Placement = { categoryId: where.catId, groupId: where.groupId };
-  const menu = buildGearLineActions(
-      { ...item, title: model.title, hasOpenMarker },
-      {
-        inRollupCategory: where.inRollup,
-        inProjectGroup: where.inGroup,
-        isSubHireGroupChild: item.subHireGroupId != null,
-        onEdit: () => h.editLine(item, place),
-        onMoveToCategory: () => h.moveLineToCategory(item.id, where.catId),
-        onMoveToGroup: () => h.moveLineToGroup(item.id, where.groupId),
-        onEditAccessories: canEditAccessoryPlan(item) ? () => h.editAccessories(item) : undefined,
-        onAttachToTask: h.attachToTask ? () => h.attachToTask?.(item) : undefined,
-        onSubHireShortfall: h.subHireShortfall && canSubHireShortfall(item, over) ? () => h.subHireShortfall?.(item, over!.overBy) : undefined,
-        onMarker: (s) => h.setMarker(item.id, s),
-        onReportIssue: item.status === "CHECKED_OUT" ? () => h.reportIssue(item) : undefined,
-        onTogglePriceReveal: () => h.toggleLinePriceReveal(item),
-        onToggleGroupDisclosure: () => h.toggleLineDisclosure(item),
-        onToggleRoiExclusion: () => h.toggleLineRoi(item),
-        onRemove: () => h.removeLine(item.id),
-        extraItems: customUnitItems(item, c, over),
-      },
-    );
+  const menu = gearMenu(item, c, where, model, over, markerKind != null);
   // Phone: a row tap opens the RowEditorSheet (the tab wires `openRowEditor` only there).
   const phoneEditable = model.kind !== "container" && item.subHireGroupId == null && !!h.openRowEditor;
   return {
@@ -284,50 +383,70 @@ function lineRow(item: LineItemData, c: Ctx, where: LineWhere): LineRowData {
     title: model.title,
     subtitle: model.subtitle,
     tags: model.tags,
-    glyphs: model.glyphs,
     flags: model.flags,
     facts: model.facts,
-    status: model.stage ? gearStageValue(model.stage) : undefined,
+    phone: model.phone,
+    titleExtras: titleExtras(item, c),
     cells: lineCells(item, c, model),
-    children: childRows(item),
+    children: childRows(item, c),
     onOpen: phoneEditable ? () => h.openRowEditor?.({ item, menu, over }) : () => h.editLine(item, place),
     menu,
   };
 }
 
-/** A line the sub-hire order owns: no select box, no price edits, its menu opens the order. */
+/** The source `subHireItems` row behind a derived sub-hire line (its cost lives there). */
+function subHireSource(shGroup: SubHireGroupData, item: LineItemData) {
+  return item.subHireItemId ? (shGroup.items ?? []).find((i) => i.id === item.subHireItemId) : undefined;
+}
+
+/** A line the sub-hire order owns: no select box, its menu opens the order. Cost sits under the charge, margin in its column. */
 function subHireChildRow(item: LineItemData, shGroup: SubHireGroupData, c: Ctx): LineRowData {
-  const model = equipmentRowModel(item, { draftOrder: c.draftSubHireIds.has(shGroup.subHire.id) });
-  const open = () => c.handlers.editInOrder(shGroup.subHire.id);
+  const status = shGroup.subHire.status;
+  const model = equipmentRowModel(item, { orderStatus: status, draftOrder: status === "DRAFT" });
+  const h = c.handlers;
+  const open = () => h.editInOrder(shGroup.subHire.id);
+  const source = subHireSource(shGroup, item);
+  const cost = c.showCost ? num(source?.unitCost) : null;
+  const margin = marginPercent(num(item.unitPrice), cost);
   return {
     id: item.id,
     kind: model.kind,
     title: model.title,
     subtitle: model.subtitle,
     tags: model.tags,
-    glyphs: model.glyphs,
     flags: model.flags,
     facts: model.facts,
+    phone: model.phone,
     selectable: false,
     // These route through updateSubHireItemNative (not lock-gated); discount is a plain 0-100%.
     cells: {
       qty: (
         <InlineEditableQuantity
           value={item.quantity}
-          onSave={(next, allowOverbook) => c.handlers.inlineUpdate(item, { field: "quantity", value: next, allowOverbook })}
+          onSave={(next, allowOverbook) => h.inlineUpdate(item, { field: "quantity", value: next, allowOverbook })}
         />
       ),
-      unit: <InlineEditablePrice value={num(item.unitPrice)} onSave={(next) => c.handlers.inlineUpdate(item, { field: "unitPrice", value: next })} />,
-      discount: (
-        <InlineEditablePercent
-          value={num(item.discount)}
-          onSave={(next) => c.handlers.inlineUpdate(item, { field: "discountPercent", value: next })}
-        />
+      unit: (
+        <div className="flex flex-col items-end gap-0.5">
+          <InlineEditablePrice value={num(item.unitPrice)} onSave={(next) => h.inlineUpdate(item, { field: "unitPrice", value: next })} />
+          {cost != null && <span className="text-micro text-muted">cost {formatCurrency(cost, undefined, { cents: false })}</span>}
+          <InlineEditablePercent value={num(item.discount)} onSave={(next) => h.inlineUpdate(item, { field: "discountPercent", value: next })} />
+        </div>
       ),
+      ...(c.showCost ? { cost: cost != null ? <CellFigure>{formatCurrency(cost, undefined, { cents: false })}</CellFigure> : undefined } : {}),
+      ...(c.showCost && margin != null ? { margin: <CellFigure tone={margin < LOW_MARGIN_PERCENT ? "warn" : undefined}>{margin}%</CellFigure> } : {}),
     },
-    children: childRows(item),
+    children: childRows(item, c),
     onOpen: open,
-    menu: buildSubHireActions({ title: model.title }, { onEditInOrder: open }),
+    menu: buildSubHireActions(
+      { title: model.title, status, showOnQuote: true, excludeFromRoi: item.excludeFromRoi },
+      {
+        onEditInOrder: open,
+        onConfirmOrder: h.confirmOrder ? () => h.confirmOrder?.(shGroup.subHire.id) : undefined,
+        onToggleRoiExclusion: canExcludeFromRoi(item) ? () => h.toggleLineRoi(item) : undefined,
+        onRemoveFromOrder: h.removeSubHireItem ? () => h.removeSubHireItem?.(item) : undefined,
+      },
+    ),
   };
 }
 
@@ -362,6 +481,27 @@ function groupItems(c: Ctx, group: GroupData, inRollup: boolean): LineItemData[]
   return items;
 }
 
+const money = (n: number) => formatCurrency(n, undefined, { cents: false });
+
+/** The group's sub-line: `n members · $bundle − disc · n shown on docs` (every part derived from the group's own rows). */
+function groupSubtitle(group: GroupData, members: LineItemData[]): string {
+  const parts = [`${members.length} member${members.length === 1 ? "" : "s"}`];
+  const price = num(group.price);
+  if (price != null) {
+    const discount = num(group.discount);
+    parts.push(discount != null && discount > 0 ? `${money(price * group.quantity)} − ${money(discount)}` : money(price * group.quantity));
+  }
+  const shown = members.filter((m) => m.showInGroupOnDocs).length;
+  if (shown > 0) parts.push(`${shown} shown on docs`);
+  return parts.join(" · ");
+}
+
+/** `All free` while every member holds its stock; `Short n` (units) when any is over. */
+function groupAvailability(members: LineItemData[], c: Ctx): React.ReactNode {
+  const short = members.reduce((n, m) => n + (m.subHireId != null ? 0 : (c.overbookedMap[m.id]?.overBy ?? 0)), 0);
+  return short > 0 ? <span className="text-table-cell text-t-out">{`Short ${short}`}</span> : <span className="text-table-cell text-ink-2">All free</span>;
+}
+
 function projectGroupSection(group: GroupData, cat: CategoryData | null, container: string, containerIds: string[], c: Ctx): LineRowListSection | null {
   const h = c.handlers;
   const id = `grp-${group.id}`;
@@ -370,11 +510,15 @@ function projectGroupSection(group: GroupData, cat: CategoryData | null, contain
   if (!items) return null;
   const where = cat?.id ?? undefined;
   const label = `${cat?.name ?? "Uncategorized"} > ${group.title}`;
+  const bundle = groupAmount(group);
   const section: LineRowSectionData = {
     id,
     title: group.title,
     count: items.length,
     depth: 1,
+    subtitle: groupSubtitle(group, items),
+    flags: [{ label: "Group", tone: "neutral" }],
+    extras: c.comments ? <CommentButton target={c.comments} lineId={group.id} targetType="group" /> : undefined,
     menu: buildGroupActions(
       { title: group.title, revealPriceInRollup: group.revealPriceInRollup },
       {
@@ -390,24 +534,26 @@ function projectGroupSection(group: GroupData, cat: CategoryData | null, contain
       },
     ),
     cells: {
-      ...(c.comments ? { status: <CommentButton target={c.comments} lineId={group.id} targetType="group" /> } : {}),
+      availability: groupAvailability(items, c),
       qty: <span className="text-table-cell text-ink-2">{group.quantity}</span>,
-      discount: (
-        <InlineEditableDiscount
-          discount={group.discount != null && Number(group.discount) > 0 ? Number(group.discount) : null}
-          discountMode={group.discountMode}
-          gross={lineGrossAmount({ unitPrice: num(group.price), quantity: group.quantity, duration: 1 })}
-          disabled={c.moneyLocked}
-          onSave={(amount, mode) => h.inlineGroupPrice(group, { field: "discount", value: amount, discountMode: mode })}
-        />
+      unit: (
+        <div className="flex flex-col items-end gap-0.5">
+          <InlineEditablePrice
+            value={num(group.price)}
+            disabled={c.moneyLocked}
+            onSave={(next) => h.inlineGroupPrice(group, { field: "price", value: next })}
+          />
+          <InlineEditableDiscount
+            discount={group.discount != null && Number(group.discount) > 0 ? Number(group.discount) : null}
+            discountMode={group.discountMode}
+            gross={lineGrossAmount({ unitPrice: num(group.price), quantity: group.quantity, duration: 1 })}
+            disabled={c.moneyLocked}
+            onSave={(amount, mode) => h.inlineGroupPrice(group, { field: "discount", value: amount, discountMode: mode })}
+          />
+        </div>
       ),
-      total: (
-        <InlineEditablePrice
-          value={num(group.price)}
-          disabled={c.moneyLocked}
-          onSave={(next) => h.inlineGroupPrice(group, { field: "price", value: next })}
-        />
-      ),
+      // The bundle's derived charge (the group bills as ONE line); blank when nothing in it is priced.
+      total: <CellFigure>{bundle != null ? money(bundle) : "—"}</CellFigure>,
     },
   };
   sectionMetaFor(c, id, container, containerIds, !c.canDrag || !cat);
@@ -424,26 +570,46 @@ function projectGroupSection(group: GroupData, cat: CategoryData | null, contain
   };
 }
 
+/** `SH-0012 · via Supplier · n items · 23% margin · shown as sub-hired · not on quote` (margin only when the cost came). */
+function subHireSubtitle(group: SubHireGroupData, count: number, margin: number | null): string {
+  const parts = [group.subHire.orderNumber];
+  if (group.subHire.supplier?.name) parts.push(`via ${group.subHire.supplier.name}`);
+  parts.push(`${count} item${count === 1 ? "" : "s"}`);
+  if (margin != null) parts.push(`${margin}% margin`);
+  if (group.showOnDocs) parts.push("shown as sub-hired");
+  if (group.showOnQuote === false) parts.push("not on quote");
+  return parts.join(" · ");
+}
+
 function subHireGroupSection(group: SubHireGroupData, cat: CategoryData | null, container: string, containerIds: string[], c: Ctx): LineRowListSection {
   const h = c.handlers;
   const id = `shg-${group.id}`;
   const parent = (group.lineItems ?? [])[0];
   const kids = ((parent?.childLineItems ?? []) as LineItemData[]).filter((i) => isVisible(c, i));
+  const status = group.subHire.status;
+  const cost = c.showCost ? num(group.cost) : null;
+  const margin = marginPercent(num(group.charge), cost);
   const section: LineRowSectionData = {
     id,
     title: group.title,
     count: kids.length,
     depth: 1,
-    flags: c.draftSubHireIds.has(group.subHire.id) ? [{ label: "Draft order", tone: "warning" }] : undefined,
+    subtitle: subHireSubtitle(group, kids.length, margin),
+    flags: [{ label: "Sub-hire", tone: "neutral" }, ...orderFlags({ draftOrder: c.draftSubHireIds.has(group.subHire.id), orderStatus: status })],
     menu: buildSubHireActions(
-      { title: group.title },
+      { title: group.title, status, showOnQuote: group.showOnQuote, showOnDocs: group.showOnDocs },
       {
         onEditInOrder: () => h.editInOrder(group.subHire.id),
         onEditPrice: () => h.editSubHirePrice(group),
+        onConfirmOrder: h.confirmOrder ? () => h.confirmOrder?.(group.subHire.id) : undefined,
         onMoveToCategory: () => h.moveSubHireGroup(group),
+        onDuplicateOrder: h.duplicateOrder ? () => h.duplicateOrder?.(group.subHire.id) : undefined,
+        onToggleShowOnQuote: h.toggleSubHireShowOnQuote ? () => h.toggleSubHireShowOnQuote?.(group) : undefined,
+        onToggleShowOnDocs: h.toggleSubHireShowOnDocs ? () => h.toggleSubHireShowOnDocs?.(group) : undefined,
       },
     ),
     cells: {
+      availability: <span className="text-table-cell text-ink-2">{group.subHire.supplier?.name ? `External · ${group.subHire.supplier.name}` : "External"}</span>,
       qty: <span className="text-table-cell text-ink-2">{group.quantity}</span>,
       cost: (
         <InlineEditablePrice
@@ -451,6 +617,7 @@ function subHireGroupSection(group: SubHireGroupData, cat: CategoryData | null, 
           onSave={(next) => h.inlineSubHirePrice(group, { cost: next ?? null })}
         />
       ),
+      margin: margin != null ? <CellFigure tone={margin < LOW_MARGIN_PERCENT ? "warn" : undefined}>{margin}%</CellFigure> : undefined,
       total: (
         <InlineEditablePrice
           value={num(group.charge)}

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import type { RowSelection } from "@/lib/primitives/types";
 import { buildEquipmentSections, equipmentColumns, withSectionSelection, type EquipmentHandlers, type EquipmentSectionsInput } from "./equipment-sections";
-import type { CategoryData, GroupData, LineItemData } from "./equipment-row-types";
+import type { CategoryData, GroupData, LineItemData, SubHireGroupData } from "./equipment-row-types";
 import { visibleRowIds } from "@/components/ui/line-row";
 
 const line = (id: string) =>
@@ -67,13 +67,13 @@ describe("buildEquipmentSections", () => {
     expect(visibleRowIds(closedCat.sections)).toEqual([]);
   });
 
-  it("rows carry an inline discount cell, a stage cell, and the Disc. column follows Unit", () => {
+  it("columns are Availability, Qty, Unit, Total (no Stage, no Disc.); the discount sits in the Unit cell", () => {
     const { sections } = buildEquipmentSections(input());
     const row = sections[0].rows[0];
-    expect(Object.keys(row.cells ?? {})).toEqual(expect.arrayContaining(["status", "discount", "qty", "unit"]));
-    expect(sections[1].section.cells).toHaveProperty("discount");
-    const ids = equipmentColumns(false).map((c) => c.id);
-    expect(ids.indexOf("discount")).toBe(ids.indexOf("unit") + 1);
+    expect(Object.keys(row.cells ?? {})).toEqual(["qty", "unit"]);
+    expect(row.titleExtras).toBeTruthy();
+    expect(sections[1].section.cells).toHaveProperty("unit");
+    expect(equipmentColumns(false).map((c) => c.id)).toEqual(["availability", "qty", "unit", "total"]);
   });
 
   it("section tick-all: a category covers its rows and nested groups; toggling selects, then clears", () => {
@@ -162,7 +162,69 @@ describe("buildEquipmentSections", () => {
     const { rowMeta } = buildEquipmentSections(input({ canDrag: false }));
     expect(rowMeta.get("a")?.disabled).toBe(true);
     expect(equipmentColumns(false).some((c) => c.id === "cost")).toBe(false);
-    const ids = equipmentColumns(true).map((c) => c.id);
-    expect(ids.indexOf("cost")).toBe(ids.indexOf("total") - 1);
+    expect(equipmentColumns(true).map((c) => c.id)).toEqual(["availability", "qty", "unit", "cost", "margin", "total"]);
+  });
+});
+
+describe("accessory, group and sub-hire rows", () => {
+  const acc = (id: string, over: Record<string, unknown> = {}) =>
+    ({ id, description: `Acc ${id}`, quantity: 8, unitPrice: null, lineTotal: null, isKitChild: true, childKind: "ACCESSORY", bulkAssetId: id, accessoryInclusion: "DEFAULT", ...over }) as unknown as LineItemData;
+  const parent = {
+    ...line("p"),
+    modelId: "m1",
+    quantity: 4,
+    accessoryPlan: { excluded: ["gone"], added: [], excludedReasons: [{ bulkAssetId: "gone", reason: "client has one" }] },
+    removedAccessories: [{ key: "gone", name: "Old cable", reason: "client has one" }],
+    childLineItems: [acc("c1"), acc("c2", { accessoryInclusion: "OPTIONAL" })],
+  } as unknown as LineItemData;
+  const withParent = (h: Partial<EquipmentHandlers>) =>
+    buildEquipmentSections(
+      input({ categories: [{ ...cat, lineItems: [parent], groups: [], mixedGroups: [{ kind: "lineItem", sortOrder: 0, lineItemId: "p" }] } as unknown as CategoryData], handlers: { editLine: () => {}, ...h } as EquipmentHandlers }),
+    ).sections[0].rows[0];
+
+  it("each accessory is a child row: tier tag, x n per unit, state word, no charge, menu through the one plan write", () => {
+    const row = withParent({ takeOffAccessory: () => {}, editAccessories: () => {} });
+    const [def, opt, removed] = row.children ?? [];
+    expect(row.children).toHaveLength(3);
+    expect([def.kind, def.tags, def.subtitle, def.flags?.[0].label]).toEqual(["accessory", ["DEFAULT"], "×2 per unit", "Included"]);
+    expect([opt.tags, opt.flags?.[0].label]).toEqual([["OPTIONAL"], "Added"]);
+    expect(def.menu?.items.map((i) => i.label)).toEqual(["Remove with a reason…", "Edit accessories…"]);
+    expect(opt.menu?.items.map((i) => i.label)).toContain("Take off");
+    expect(removed).toMatchObject({ struck: true, title: "Old cable" });
+    expect(removed.flags?.[0].label).toBe("Removed · client has one");
+    expect(Object.keys(def.cells ?? {})).toEqual(["total"]);
+  });
+
+  it("without the plan write there is no take-off item", () => {
+    const row = withParent({});
+    expect(row.children?.[0].menu?.items.map((i) => i.key)).toEqual([]);
+  });
+
+  it("a group says Group, its members and bundle, and has an availability cell", () => {
+    const g = { ...group("g1", [line("m1"), line("m2")]), price: 100, quantity: 2, discount: 20 } as unknown as GroupData;
+    const sec = buildEquipmentSections(input({ categories: [{ ...cat, groups: [g], mixedGroups: undefined, lineItems: [] } as unknown as CategoryData] })).sections[1];
+    expect(sec.section.flags).toEqual([{ label: "Group", tone: "neutral" }]);
+    expect(sec.section.subtitle).toBe("2 members · $200 − $20");
+    expect(sec.section.cells).toHaveProperty("availability");
+  });
+
+  it("a sub-hire group names its order, supplier, count, margin and what prints", () => {
+    const sh = {
+      id: "sh1", title: "Moving heads", quantity: 2, cost: 100, charge: 130, sortOrder: 0, targetCategoryId: "c1",
+      showOnQuote: false, showOnDocs: true,
+      subHire: { id: "o1", orderNumber: "SH-0012", status: "CONFIRMED", supplier: { id: "s", name: "Scene Change" } },
+      lineItems: [{ ...line("p1"), childLineItems: [line("k1")] }],
+    } as unknown as SubHireGroupData;
+    const sections = buildEquipmentSections(
+      input({ categories: [{ ...cat, groups: [], lineItems: [], subHireGroupTargets: [sh], mixedGroups: [{ kind: "subHire", sortOrder: 0, subHireGroupId: "sh1" }] } as unknown as CategoryData], showCost: true }),
+    ).sections;
+    const sec = sections.find((s) => s.section.id === "shg-sh1")!.section;
+    expect(sec.subtitle).toBe("SH-0012 · via Scene Change · 1 item · 23% margin · shown as sub-hired · not on quote");
+    expect(sec.flags?.map((f) => f.label)).toEqual(["Sub-hire", "Confirmed"]);
+  });
+
+  it("stock free prints on the Availability fact", () => {
+    const row = buildEquipmentSections(input({ stockMap: { a: { free: 2, total: 10 } } })).sections[0].rows[0];
+    expect(row.facts.availability).toMatchObject({ state: "ok", free: 2, of: 10 });
   });
 });

@@ -52,7 +52,8 @@ const shortOf = (map: OverbookedMap, item: LineItemData): number => {
   return o && o.overBy > 0 ? o.overBy : 0;
 };
 
-function groupAmount(g: GroupData): number | null {
+/** A Project Group's derived charge: its bundle (`price x qty - discount`) plus any custom extras it bills on top. */
+export function groupAmount(g: GroupData): number | null {
   const price = num(g.price);
   const bundle = Math.max(0, (price ?? 0) * (g.quantity ?? 0) - (num(g.discount) ?? 0));
   const extras =

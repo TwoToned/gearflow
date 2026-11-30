@@ -10,7 +10,7 @@ import type { TaskLink } from "@/lib/task-links";
 import { formatDateInTimezone } from "@/lib/formatters";
 import type { ActionItem } from "@/lib/primitives/types";
 import { isOpenTask } from "@/lib/project-task-groups";
-import { TASK_PRIORITY_LABELS, type ProjectTaskRow } from "@/lib/project-tasks";
+import { TASK_PRIORITY_LABELS, type ProjectTaskRow, type ProjectTaskStatus } from "@/lib/project-tasks";
 import type { Assignable, AssignTarget } from "@/lib/row-actions/task-bulk";
 import { buildTaskRowActions, dueShortcutItems, type DueShortcut } from "@/lib/row-actions/task-row";
 import { cn, focusRing } from "@/lib/utils";
@@ -37,6 +37,11 @@ export interface TaskRowProps {
   onSetDue: (when: DueShortcut) => void;
   onAssign: (target: AssignTarget) => void;
   onDelete: () => void;
+  onLink: () => void;
+  onDuplicate: () => void;
+  /** Absent when the task already leads its group. */
+  onMoveToTop?: () => void;
+  onSetStatus: (status: ProjectTaskStatus) => void;
   /** This task's links (Slice E): chips under the assignee / due line. Absent = none shown. */
   links?: readonly TaskLink[];
   onOpenLink?: (link: TaskLink) => void;
@@ -146,7 +151,16 @@ export function TaskRow(p: TaskRowProps) {
         </div>
       </div>
       <ActionMenu
-        spec={buildTaskRowActions(task, { onEdit: p.onEdit, onToggleDone: p.onToggleDone, onSetDue: p.onSetDue, onDelete: p.onDelete })}
+        spec={buildTaskRowActions(task, {
+          onEdit: p.onEdit,
+          onToggleDone: p.onToggleDone,
+          onSetDue: p.onSetDue,
+          onDelete: p.onDelete,
+          onLink: p.onLink,
+          onDuplicate: p.onDuplicate,
+          onMoveToTop: p.onMoveToTop,
+          onSetStatus: p.onSetStatus,
+        })}
         label={`${task.title} actions`}
       />
     </li>

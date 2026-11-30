@@ -82,7 +82,7 @@ export function TasksNotesTab({
             <Heading id="tn-tasks">Tasks</Heading>
             <VersionNotTrackedNote what="Tasks" />
             {/* Keyed by org: switching organisation must drop the selection and any open sheet. */}
-            <TasksSection key={orgId} projectId={projectId} onOpenLink={openLink} />
+            <TasksSection key={orgId} projectId={projectId} orgId={orgId} onOpenLink={openLink} />
           </section>
           <section ref={slot("files")}>
             <Heading id="tn-files">Files</Heading>

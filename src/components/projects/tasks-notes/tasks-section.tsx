@@ -8,6 +8,7 @@ import { TaskAddRow } from "@/components/projects/tasks-notes/task-add-row";
 import { TaskGroupList } from "@/components/projects/tasks-notes/task-group";
 import { TaskSheet } from "@/components/projects/tasks-notes/task-sheet";
 import { useSession } from "@/lib/auth-client";
+import { LinkToTaskDialog } from "@/components/projects/tasks-notes/link-to-task-dialog";
 import { useTaskActions } from "@/hooks/use-task-actions";
 import { useTaskDueClock } from "@/hooks/use-task-due-clock";
 import { useProjectTaskList } from "@/hooks/use-project-task-list";
@@ -19,7 +20,7 @@ import {
   reorderWithinGroup,
   type TaskFilter,
 } from "@/lib/project-task-groups";
-import type { ProjectTaskRow } from "@/lib/project-tasks";
+import type { ProjectTaskRow, ProjectTaskStatus } from "@/lib/project-tasks";
 import type { TaskLink } from "@/lib/task-links";
 import { useTaskLinkActions, useTaskLinks } from "@/hooks/use-task-links";
 import { assignLabel, assignPatch, buildTaskBulkActions, type AssignTarget } from "@/lib/row-actions/task-bulk";
@@ -36,6 +37,13 @@ import { cn, focusRing } from "@/lib/utils";
  * loaded nothing is flagged overdue (never a guess in the wrong zone).
  * Mount with `key={orgId}`: an org switch must drop the selection.
  */
+
+const STATUS_TOASTS: Record<ProjectTaskStatus, (title: string) => [string, string]> = {
+  TODO: (t) => [`Back to “To do” · “${t}”`, `Put “${t}” back`],
+  IN_PROGRESS: (t) => [`In progress · “${t}”`, `Put “${t}” back`],
+  DONE: (t) => [`Done · “${t}”`, `“${t}” is open again`],
+  CANCELLED: (t) => [`Cancelled · “${t}”`, `“${t}” is open again`],
+};
 
 const dueLabel: Record<DueShortcut, string> = { today: "Due today", tomorrow: "Due tomorrow", nextWeek: "Due next week", clear: "Cleared the date" };
 
@@ -79,7 +87,7 @@ function Toolbar(p: {
   );
 }
 
-export function TasksSection({ projectId, onOpenLink }: { projectId: string; onOpenLink?: (link: TaskLink) => void }) {
+export function TasksSection({ projectId, orgId, onOpenLink }: { projectId: string; orgId?: string; onOpenLink?: (link: TaskLink) => void }) {
   const { tasks, isLoading, refetch, assignees } = useProjectTaskList(projectId);
   const actions = useTaskActions(projectId, refetch);
   const { byTask: linksByTask } = useTaskLinks(projectId);
@@ -94,6 +102,7 @@ export function TasksSection({ projectId, onOpenLink }: { projectId: string; onO
   const [selected, setSelected] = React.useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = React.useState<ProjectTaskRow | null>(null);
   const [doneOpen, setDoneOpen] = React.useState(false);
+  const [linking, setLinking] = React.useState<ProjectTaskRow | null>(null);
 
   const groups = React.useMemo(() => groupTasks(tasks, { filter, search, userId, now, timezone }), [tasks, filter, search, userId, now, timezone]);
   const byId = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
@@ -114,6 +123,18 @@ export function TasksSection({ projectId, onOpenLink }: { projectId: string; onO
     actions.patch(task, { dueDate: dueShortcutDate(when, now, timezone) }, `${dueLabel[when]} · “${task.title}”`, `Put the date back on “${task.title}”`);
   const assign = (task: ProjectTaskRow, target: AssignTarget) =>
     actions.patch(task, assignPatch(target), `${assignLabel(target, assigneesForMenus)} · “${task.title}”`, `Put the assignee back on “${task.title}”`);
+  const setStatus = (task: ProjectTaskRow, status: ProjectTaskStatus) => {
+    const [title, undone] = STATUS_TOASTS[status](task.title);
+    return actions.patch(task, { status }, title, undone);
+  };
+  const duplicate = (task: ProjectTaskRow) =>
+    actions.create(`${task.title} (copy)`, {
+      description: task.description,
+      priority: task.priority,
+      dueDate: task.dueDate ? task.dueDate.slice(0, 10) : null,
+      assigneeUserId: task.assigneeUserId,
+      assigneeCrewId: task.assigneeCrewId,
+    });
   const bulk = async (run: () => Promise<void>) => {
     await run();
     clearSelection();
@@ -174,6 +195,17 @@ export function TasksSection({ projectId, onOpenLink }: { projectId: string; onO
                   isSelected={(id) => selected.has(id)}
                   rowProps={{ assignees: assigneesForMenus, selectMode }}
                   rowHandlers={(task) => ({
+                    onLink: () => setLinking(task),
+                    onDuplicate: () => void duplicate(task),
+                    onMoveToTop:
+                      selectMode || group.tasks[0]?.id === task.id
+                        ? undefined
+                        : () => {
+                            const ids = group.tasks.map((t) => t.id);
+                            const next = reorderWithinGroup(allOrdered, ids, task.id, ids[0]);
+                            if (next) void actions.reorder(next);
+                          },
+                    onSetStatus: (status) => void setStatus(task, status),
                     onSelectedChange: (checked) =>
                       setSelected((prev) => {
                         const next = new Set(prev);
@@ -197,6 +229,8 @@ export function TasksSection({ projectId, onOpenLink }: { projectId: string; onO
       )}
 
       {selectMode && selected.size > 0 && <BulkBar selection={{ count: selected.size, clear: clearSelection }} actions={bulkActions} noun="task" />}
+
+      {linking && <LinkToTaskDialog projectId={projectId} orgId={orgId} task={linking} onClose={() => setLinking(null)} />}
 
       {editing && (
         <TaskSheet

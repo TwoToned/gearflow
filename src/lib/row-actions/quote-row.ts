@@ -57,14 +57,14 @@ export function standardQuoteRowActions(
 ): ActionItem[] {
   const { isHeldByClient } = flags;
   const actions: ActionItem[] = [];
-  actions.push({ key: "view", label: "View", group: "edit", icon: Eye, onSelect: handlers.onView });
+  actions.push({ key: "view", label: "View this revision", group: "edit", icon: Eye, onSelect: handlers.onView });
   if (handlers.onSend) actions.push({ key: "send", label: "Send…", group: "organise", icon: Send, onSelect: handlers.onSend });
   actions.push({ key: "rename", label: "Rename version", group: "edit", icon: Pencil, onSelect: handlers.onEditLabel });
   if (isHeldByClient) actions.push({ key: "accept", label: "Mark accepted", group: "organise", icon: CheckCircle2, onSelect: handlers.onAccept });
   // #1225 (Q2) — a follow-up nudge. Flow doesn't email the client itself
   // (decision 7 of #989); Chase hands the operator text for their own mail client.
   if (isHeldByClient) actions.push({ key: "chase", label: "Chase", group: "organise", icon: Copy, onSelect: handlers.onChase });
-  if (isHeldByClient) actions.push({ key: "decline", label: "Declined", group: "organise", icon: XCircle, onSelect: handlers.onDecline });
+  if (isHeldByClient) actions.push({ key: "decline", label: "Mark declined…", group: "organise", icon: XCircle, onSelect: handlers.onDecline });
   if (isHeldByClient) actions.push({ key: "recall", label: "Recall", group: "organise", icon: Undo2, onSelect: handlers.onRecall });
   return actions;
 }

@@ -62,9 +62,13 @@ export function FinanceTabSlot(props: FinanceTabSlotProps) {
         projectId={props.projectId}
         orgId={props.orgId}
         clientId={props.clientId}
+        projectNumber={props.projectNumber}
+        projectStatus={props.projectStatus}
+        subtotal={props.subtotal}
         total={props.total}
         taxAmount={props.taxAmount}
         margin={props.margin}
+        readOnly={isViewingVersion}
       />
       {/* Recalculate is a live-data write action — not meaningful while
           viewing a read-only historical version. */}

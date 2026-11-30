@@ -10,7 +10,7 @@ import { pushInvoiceToXero } from "@/server/xero";
 import { generateInvoiceArtifact } from "@/server/finance-documents";
 import { useServerMutation } from "@/hooks/use-server-mutation";
 import { formatCurrency, formatDate } from "@/lib/formatters";
-import { invoiceStatusWord, invoiceDatesLine } from "@/lib/invoice-pill";
+import { invoiceStatusWord, invoiceDatesLine, invoiceKindTag } from "@/lib/invoice-pill";
 import { invoiceRowMenuActions } from "@/lib/row-actions/invoice-row";
 import { PAYMENT_METHOD_LABELS } from "@/lib/payment-method-labels";
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,12 @@ export interface InvoiceRowDoc {
   paymentStatus?: string;
   /** Set on a credit note: the invoice it credits. */
   creditForInvoiceId?: string;
+  /** The quote revision whose figures this invoice came from (stamped at create). */
+  sourceRevision?: number;
+  /** Deposit slice as entered: a % of the job total, or a dollar figure. */
+  depositPercent?: number;
+  depositMode?: string;
+  depositAmount?: number;
 }
 
 interface PaymentRowDoc {
@@ -110,12 +116,12 @@ export function InvoiceRow({
   const amountPaid = inv.amountPaid ?? 0;
   const balanceRemaining = inv.total - amountPaid;
   const lastPaidAt = livePayments.reduce<number | null>((max, p) => (max == null || p.paidAt > max ? p.paidAt : max), null);
-  const datesLine = invoiceDatesLine(inv, now, lastPaidAt, (ms) => formatDate(new Date(ms)));
+  const datesLine = invoiceDatesLine(inv, now, lastPaidAt, (ms) => formatDate(new Date(ms)), formatCurrency);
 
   return (
     <li className="rounded-[var(--r)] border border-line px-3 py-2 text-table-cell">
       <div className="flex items-center justify-between gap-2">
-        <InvoiceRowFacts inv={inv} now={now} datesLine={datesLine} balanceRemaining={balanceRemaining} />
+        <InvoiceRowFacts inv={inv} now={now} datesLine={datesLine} xeroLinked={xeroLinked} />
 
         <div className="flex shrink-0 items-center gap-1.5">
           <InvoiceDocumentAction invoice={inv} projectId={projectId} />
@@ -135,30 +141,37 @@ export function InvoiceRow({
 }
 
 /** The left side of the row: one status word, number, total, balance, Xero chip, dates. */
-function InvoiceRowFacts({ inv, now, datesLine, balanceRemaining }: { inv: InvoiceRowDoc; now: number; datesLine: string; balanceRemaining: number }) {
-  const showBalance = inv.status !== "DRAFT" && (inv.amountPaid ?? 0) > 0 && balanceRemaining > 0.005;
+function InvoiceRowFacts({ inv, now, datesLine, xeroLinked }: { inv: InvoiceRowDoc; now: number; datesLine: string; xeroLinked: boolean }) {
+  const kindTag = invoiceKindTag(inv, formatCurrency);
+  // A draft has no number yet: it is titled by its kind (`Deposit (draft)`), never the raw enum.
+  const title = inv.invoiceNumber ?? `${kindTag.split(" ")[0]} (draft)`;
   return (
     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
       <StatusWord status={invoiceStatusWord(inv, now)} />
-      <span className="font-medium text-fg">{inv.invoiceNumber ?? `${inv.kind} (draft)`}</span>
-      <span className="tabular-nums text-fg-4">{formatCurrency(inv.total)}</span>
-      {showBalance && <span className="text-caption text-fg-4">Balance {formatCurrency(balanceRemaining)}</span>}
-      <InvoiceXeroSyncBadge status={inv.xeroSyncStatus} error={inv.lastSyncError} />
+      <span className="font-medium text-fg">{title}</span>
+      <Badge status="neutral">{kindTag}</Badge>
+      <InvoiceXeroSyncBadge status={inv.xeroSyncStatus} error={inv.lastSyncError} issued={inv.status === "ISSUED" || inv.status === "VOID"} xeroLinked={xeroLinked} />
       {datesLine && <span className="text-caption text-muted">{datesLine}</span>}
+      {/* The total is mono and right-aligned (a credit note reads negative on its own). */}
+      <span className="ml-auto tabular-nums text-fg-4">{formatCurrency(inv.total)}</span>
     </div>
   );
 }
 
-/** The Xero sync status badge on an invoice row. */
-function InvoiceXeroSyncBadge({ status, error }: { status?: string; error?: string }) {
-  if (status === "SYNCED") return <Badge status="ok">Synced to Xero</Badge>;
+/**
+ * The Xero chip: `Xero ✓` once synced, `Xero failed` on an error, `not in Xero`
+ * for an issued invoice that has not been pushed (only when Xero is linked).
+ */
+function InvoiceXeroSyncBadge({ status, error, issued, xeroLinked }: { status?: string; error?: string; issued: boolean; xeroLinked: boolean }) {
+  if (status === "SYNCED") return <Badge status="ok">Xero ✓</Badge>;
   if (status === "ERROR") {
     return (
       <span className="flex items-center gap-1 text-destructive" title={error}>
-        <AlertCircle className="h-3.5 w-3.5" /> Xero push failed
+        <AlertCircle className="h-3.5 w-3.5" /> Xero failed
       </span>
     );
   }
+  if (issued && xeroLinked) return <span className="text-caption text-fg-4">not in Xero</span>;
   return null;
 }
 

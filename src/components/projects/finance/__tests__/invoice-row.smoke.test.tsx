@@ -80,7 +80,7 @@ describe("InvoiceRow", () => {
   it("reads Part paid before the due day", () => {
     renderRow({ paymentStatus: "PARTIALLY_PAID", amountPaid: 100 });
     expect(screen.getByText("Part paid")).toBeTruthy();
-    expect(screen.getByText(/Balance \$900\.00/)).toBeTruthy();
+    expect(screen.getByText(/\$900\.00 to go/)).toBeTruthy();
   });
 
   it("the stored document is a download of the stored bytes, never a live render", () => {

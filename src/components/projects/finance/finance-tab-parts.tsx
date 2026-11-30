@@ -70,7 +70,7 @@ export function FinanceStrip({
     return (
       <div className="space-y-4">
         <XeroLine projectId={projectId} orgId={orgId} />
-        <ProjectInvoiceLedger projectId={projectId} orgId={orgId} clientId={clientId} projectStatus={projectStatus} total={total} />
+        <ProjectInvoiceLedger projectId={projectId} orgId={orgId} clientId={clientId} projectStatus={projectStatus} total={total} phoneSticky />
       </div>
     );
   }

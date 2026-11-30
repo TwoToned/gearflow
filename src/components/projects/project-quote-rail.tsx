@@ -11,6 +11,8 @@ import {
   Send,
 } from "lucide-react";
 import { quoteStatusLabel } from "@/lib/quote-status-label";
+import { quoteFactsLine } from "@/lib/quote-row-facts";
+import { useClientContacts } from "@/hooks/use-clients";
 import { StatusWord } from "@/components/ui/status-word";
 import { ownerOnlyQuoteRowActions, quoteRowFlags, standardQuoteRowActions } from "@/lib/row-actions/quote-row";
 
@@ -79,6 +81,10 @@ interface QuoteRevisionDoc {
   /** #1080/#1097 — internal name for the version, editable from the row.
    *  Printed on the document only when `labelOnDocument` was stamped at send. */
   label?: string;
+  /** Who the send went to, and how it was accepted (spec §8b row facts). */
+  recipientContactId?: string;
+  acceptedAt?: number;
+  acceptanceRef?: string;
   /** #1233 (Phase 6) — the REAL `projectVersions` row this revision's snapshot
    *  was built from. Absent on every pre-#1233 row (treated as targeting the
    *  live version, same fallback `convex/lib/quoteState.ts` uses server-side).
@@ -256,6 +262,8 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
     orgId ? { orgId, projectId, now } : "skip",
   );
   const quoteWrites = useQuoteWrites();
+  const contacts = useClientContacts(clientId ?? undefined, orgId);
+  const contactNames = Object.fromEntries((contacts ?? []).map((c) => [c.id, c.name || c.email || ""]));
 
   const newVersionMutation = useServerMutation({
     mutationFn: () => quoteWrites.newVersion(projectId),
@@ -322,6 +330,7 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
         invoices={invoices}
         projectId={projectId}
         now={now}
+        contactNames={contactNames}
         allProjectVersions={allProjectVersions}
         sendableQuoteId={viewingVersion ? null : draftQuoteId}
         onSend={() => setSendOpen(true)}
@@ -419,7 +428,10 @@ function QuoteRailHeader({
 }) {
   return (
     <div className="flex items-center justify-between">
-      <h3 className="t-overline text-fg-3">Quote</h3>
+      <div className="min-w-0">
+        <h3 className="t-overline text-fg-3">Quotes</h3>
+        <p className="t-micro text-fg-4">Sending freezes pricing at that revision. Flow generates the PDF; it does not email the client.</p>
+      </div>
       <CanDo resource="invoice" action="publish">
         {viewingVersion ? (
           viewedVersionQuoteWritable && (
@@ -541,6 +553,7 @@ function QuoteRevisionList({
   invoices,
   projectId,
   now,
+  contactNames,
   allProjectVersions,
   sendableQuoteId,
   onSend,
@@ -565,6 +578,8 @@ function QuoteRevisionList({
   invoices?: InvoiceLineageDoc[];
   projectId: string;
   now: number;
+  /** contact id -> display name, for `sent … to <contact>`. */
+  contactNames: Record<string, string>;
   /** #1233 — every real `projectVersions` row, for the per-row "v{N}" tag
    *  (`RevisionMeta`). Empty when the caller didn't opt in (Overview) — the
    *  tag then never renders, same as today. */
@@ -591,6 +606,7 @@ function QuoteRevisionList({
             invoicesForVersion={invoices?.filter((inv) => inv.sourceRevision === quote.version) ?? []}
             projectId={projectId}
             allProjectVersions={allProjectVersions}
+            recipientName={quote.recipientContactId ? contactNames[quote.recipientContactId] : undefined}
             onSend={quote.id === sendableQuoteId ? onSend : undefined}
             onAccept={() => onAccept(quote)}
             onDecline={() => onDecline(quote)}
@@ -752,7 +768,9 @@ function QuoteRevisionRow({
   onEditLabel,
   onChase,
   now,
+  recipientName,
 }: {
+  recipientName?: string;
   quote: QuoteRevisionDoc;
   isLive: boolean;
   invoicesForVersion: InvoiceLineageDoc[];
@@ -775,7 +793,7 @@ function QuoteRevisionRow({
     <li className="flex flex-col gap-1.5 rounded-[var(--r)] border border-line px-3 py-2 text-table-cell">
       <div className="flex items-center justify-between gap-2">
         <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={onView}>
-          <RevisionMeta quote={quote} isLive={isLive} now={now} allProjectVersions={allProjectVersions} />
+          <RevisionMeta quote={quote} isLive={isLive} now={now} allProjectVersions={allProjectVersions} recipientName={recipientName} />
         </button>
         <div className="flex shrink-0 items-center gap-1.5">
           <QuoteDocumentAction quote={quote} projectId={projectId} />
@@ -900,7 +918,9 @@ function RevisionMeta({
   isLive,
   now,
   allProjectVersions,
+  recipientName,
 }: {
+  recipientName?: string;
   quote: QuoteRevisionDoc;
   isLive: boolean;
   now: number;
@@ -925,9 +945,13 @@ function RevisionMeta({
       {isLive && <Badge status="ok">Live</Badge>}
       <ProjectVersionTag show={allProjectVersions.length > 1} number={projectVersionNumber} />
       {quote.label && <span className="truncate text-fg-4">&ldquo;{quote.label}&rdquo;</span>}
-      {total != null && <span className="tabular-nums text-fg-4">{formatCurrency(total)}</span>}
-      {quote.sentAt != null && <span className="text-fg-4">sent {formatDate(new Date(quote.sentAt))}</span>}
+      {(() => {
+        const facts = quoteFactsLine(quote, recipientName, (ms) => formatDate(new Date(ms)));
+        return facts ? <span className="text-fg-4">{facts}</span> : null;
+      })()}
       {quote.effectiveStatus === "SENT" && quote.validUntil != null && <ValidityLabel validUntil={quote.validUntil} now={now} />}
+      {/* The frozen total sits at the right edge, in mono. */}
+      {total != null && <span className="ml-auto tabular-nums text-fg-4">{formatCurrency(total)}</span>}
     </div>
   );
 }

@@ -26,10 +26,19 @@ vi.mock("@/hooks/use-authed-query", async () => {
       if (name === "quotes:revisionStateForProject") {
         return { revision: 1, liveRevision: 1, hasAcceptedQuote: true, draftQuoteId: null, liveQuote: { id: "q1", version: 1, status: "ACCEPTED", sentAt: 1, validUntil: null, snapshotId: null } };
       }
+      if (name === "quotes:listForProject") {
+        return [{ id: "q1", version: 1, effectiveStatus: "ACCEPTED", snapshot: { total: 1100 }, acceptedAt: T0 - 6 * DAY, acceptanceRef: "PO 77812" }];
+      }
       return undefined;
     },
   };
 });
+vi.mock("@/hooks/use-quote-writes", () => ({ useQuoteWrites: () => ({ newVersion: vi.fn() }) }));
+vi.mock("@/hooks/use-invoice-writes", () => ({ useInvoiceWrites: () => ({ create: vi.fn() }) }));
+vi.mock("@/components/auth/permission-gate", () => ({ CanDo: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+vi.mock("@/components/projects/finance/record-payment-dialog", () => ({
+  RecordPaymentDialog: ({ invoiceNumber }: { invoiceNumber: string }) => <div role="dialog">Record payment dialog {invoiceNumber}</div>,
+}));
 
 import { PositionTiles } from "@/components/projects/finance/position-tiles";
 import { FinanceWordsSwitch } from "@/components/projects/finance/finance-tab-parts";
@@ -54,11 +63,26 @@ describe("FinanceWordsSwitch", () => {
 describe("PositionTiles", () => {
   it("reads one derivation: Overdue outranks Part paid, in error tone, with the margin tile when sent", () => {
     render(<PositionTiles projectId="p1" orgId="o1" total={1100} taxAmount={100} margin={400} />);
-    expect(screen.getByText("v1 · Accepted")).toBeTruthy();
-    expect(screen.getByText("Overdue")).toBeTruthy(); // the Invoiced tile's headline
-    expect(screen.getByText(/1 invoice overdue/).className).toMatch(/error/);
+    expect(screen.getByText("Quote · v1")).toBeTruthy();
+    expect(screen.getByText(/PO 77812/)).toBeTruthy(); // accepted date + reference
+    expect(screen.getAllByText("Overdue").length).toBe(2); // the Invoiced and Paid tiles' pills
+    expect(screen.getByText(/3 days overdue/).className).toMatch(/error/);
     expect(screen.getByText("Margin ex GST")).toBeTruthy();
-    expect(screen.getByText("$400.00")).toBeTruthy();
+    expect(screen.getByText("40%")).toBeTruthy(); // margin 400 of $1,000 ex GST
+  });
+
+  it("each tile carries its next action; Record payment opens the existing dialog on the oldest unpaid invoice", async () => {
+    const user = userEvent.setup();
+    render(<PositionTiles projectId="p1" orgId="o1" total={1100} taxAmount={100} margin={400} />);
+    expect(screen.getByRole("button", { name: "Create quote v2" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Invoice/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Record payment" }));
+    expect(screen.getByRole("dialog").textContent).toContain("Record payment dialog");
+  });
+
+  it("offers no write while a historical version is on screen", () => {
+    render(<PositionTiles projectId="p1" orgId="o1" total={1100} taxAmount={100} margin={400} readOnly />);
+    expect(screen.queryByRole("button", { name: "Record payment" })).toBeNull();
   });
 
   it("renders NO margin tile (and no $0) when the server sent none", () => {

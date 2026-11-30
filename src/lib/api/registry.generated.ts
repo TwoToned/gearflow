@@ -87,6 +87,48 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "activityLog.assetHistory",
+    "module": "activityLog",
+    "fn": "assetHistory",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "asset",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "asset",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "assetId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "limit",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "2e62f19ef44d9b4c",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "One asset's newest audit rows and the jobs it was on (bounded, newest first).",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "activityLog.exportRows",
     "module": "activityLog",
     "fn": "exportRows",
@@ -28760,6 +28802,125 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "lineItemWrites.setAccessoryExcludedNative",
+    "module": "lineItemWrites",
+    "fn": "setAccessoryExcludedNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "accessoryId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "exclude",
+        "optional": false,
+        "type": "boolean"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "organizationId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "reason",
+        "optional": true,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "1ec8a0c877f2dc37",
+    "returnsSha": "03f3db641059a5f0",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "lineItemWrites.undoSetAccessoryExcludedNative",
+    "module": "lineItemWrites",
+    "fn": "undoSetAccessoryExcludedNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "organizationId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "5015c188f44ffde7",
+    "returnsSha": "18d6454b02fa257b",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "lineItemWrites.unsellLineItemNative",
     "module": "lineItemWrites",
     "fn": "unsellLineItemNative",
@@ -41242,6 +41403,53 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "returnsSha": "5b219410cc26ff1a",
     "stability": "tracks-app",
     "summary": "Undo a custom case delete by its batch audit id: re-create the case in place and put its planned lines back. Once per delete.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "projectContainerPlanWrites.undoMoveUnitsNative",
+    "module": "projectContainerPlanWrites",
+    "fn": "undoMoveUnitsNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "warehouse",
+    "action": "check_out",
+    "scopePairs": [
+      {
+        "resource": "warehouse",
+        "action": "check_out"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "moveAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "d682d5a87b434cf4",
+    "returnsSha": "42f28e263a2d90a0",
+    "stability": "tracks-app",
+    "summary": "Undo a move of units between cases by its audit id: put each unit back where the server recorded, only where it is still as the move left it. Once per move.",
     "danger": "low",
     "mcpTier": 3,
     "agentAccess": null,
@@ -67961,6 +68169,43 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "warehouseDetail.rowFacts",
+    "module": "warehouseDetail",
+    "fn": "rowFacts",
+    "kind": "query",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "fefad8ad30daf59f",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "warehouseFloor.lineUnits",
     "module": "warehouseFloor",
     "fn": "lineUnits",
@@ -73040,10 +73285,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1408,
-  agentReachable: 761,
-  queries: 495,
-  mutations: 913,
-  agentReachableQueries: 357,
-  agentReachableMutations: 404,
+  total: 1413,
+  agentReachable: 766,
+  queries: 497,
+  mutations: 916,
+  agentReachableQueries: 359,
+  agentReachableMutations: 407,
 } as const;

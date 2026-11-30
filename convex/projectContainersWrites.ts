@@ -579,20 +579,27 @@ async function moveUnitsToContainer(
   toContainerId: string | null,
   orgId: string,
   now: number,
-): Promise<{ moved: number; projectId?: string }> {
+): Promise<{ moved: number; projectId?: string; moves: UnitMove[] }> {
   let moved = 0;
   let projectId: string | undefined;
+  const moves: UnitMove[] = [];
   for (const unitId of unitIds) {
     const unit = await ctx.db.query("projectLineItemUnits").withIndex("by_cuid", (q) => q.eq("id", unitId)).first();
     if (!unit || unit.organizationId !== orgId) continue; // missing/cross-org — skipped, never moved
+    moves.push({ unitId: unit.id, from: unit.containerId ?? null, to: toContainerId });
     await ctx.db.patch(unit._id, { containerId: toContainerId ?? undefined, updatedAt: now });
     moved++;
     if (projectId) continue;
     const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", unit.lineItemId)).first();
     projectId = line?.projectId;
   }
-  return { moved, projectId };
+  return { moved, projectId, moves };
 }
+
+/** One unit's move, as the forward audit row records it: what `undoMoveUnitsNative` reads back (never the client). */
+export type UnitMove = { unitId: string; from: string | null; to: string | null };
+/** `metadata.kind` of a `moveUnitsNative` audit row. */
+export const UNIT_MOVE_KIND = "UNIT_MOVE";
 
 function describeMoveSummary(moved: number, targetLabel: string | undefined): string {
   const suffix = moved === 1 ? "" : "s";
@@ -620,7 +627,7 @@ export const moveUnitsNative = mutation({
     const actor = await resolveActor(ctx, suppliedActor);
 
     const target = toContainerId ? await requireContainerInOrg(ctx, toContainerId, orgId) : null;
-    const { moved, projectId } = await moveUnitsToContainer(ctx, unitIds, toContainerId, orgId, now);
+    const { moved, projectId, moves } = await moveUnitsToContainer(ctx, unitIds, toContainerId, orgId, now);
 
     if (moved > 0 && projectId) {
       await logContainerChange(ctx, {
@@ -629,6 +636,9 @@ export const moveUnitsNative = mutation({
         entityId: toContainerId ?? "loose",
         entityName: target?.label ?? "Loose",
         summary: describeMoveSummary(moved, target?.label),
+        // Everything `undoMoveUnitsNative` needs, from the server's own row: the author, the SERVER clock and each
+        // unit's previous case. The Undo takes ids only.
+        metadata: { kind: UNIT_MOVE_KIND, authorId: actor.userId, serverSavedAt: Date.now(), moves },
       });
     }
 

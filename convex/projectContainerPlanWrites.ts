@@ -8,6 +8,7 @@ import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit, assertBulkSizeOk } from "./lib/rateLimiter";
 import { writeActivityLog } from "./lib/audit";
 import { isContainerSealed } from "./lib/containerSeal";
+import { assertWithinUndoWindow } from "./lib/undoWindow";
 import {
   actorValidator,
   insertContainerWithLine,
@@ -18,6 +19,8 @@ import {
   PLAN_LINE_KIND,
   planLineAuditId,
   type DeletedCaseSnapshot,
+  type UnitMove,
+  UNIT_MOVE_KIND,
 } from "./projectContainersWrites";
 
 /**
@@ -350,7 +353,55 @@ export const undoDeleteContainerNative = mutation({
   },
 });
 
+/**
+ * The exact reverse of one `moveUnitsNative` call (a drag / Move to case), addressed by that call's `auditId`. IDS
+ * ONLY: each unit's previous case is read from the forward audit row (`metadata.moves`), never the client. Refuses
+ * as a whole unless the row is this org's unit-move row, the caller made the move, it is inside the server window and
+ * it has not been undone; then it restores ONLY the units still in the case the move left them in (a later move by
+ * anyone is never clobbered) whose previous case still exists, and counts the rest as `skipped`. The marker
+ * (`undo:<moveAuditId>`) makes it once-only.
+ */
+export const undoMoveUnitsNative = mutation({
+  returns: v.object({ restored: v.number(), skipped: v.number() }),
+  args: { orgId: v.string(), moveAuditId: v.string(), now: v.number(), actor: actorValidator },
+  handler: async (ctx, { orgId, moveAuditId, now, actor: suppliedActor }) => {
+    await assertWritesEnabled(ctx, "warehouse");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, orgId, "warehouse", "check_out");
+    const actor = await resolveActor(ctx, suppliedActor);
+
+    await assertNotAlreadyUndone(ctx, moveAuditId, orgId);
+    const row = await auditRowOrNull(ctx, moveAuditId, orgId);
+    const meta = row?.metadata as { kind?: string; authorId?: string; serverSavedAt?: number; moves?: UnitMove[] } | undefined;
+    if (!row || row.entityType !== "projectContainer" || meta?.kind !== UNIT_MOVE_KIND || !meta.moves || !row.projectId) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "That move was not found, so it can't be undone." });
+    }
+    if (meta.authorId !== actor.userId) throw new ConvexError({ code: "NOT_AUTHOR", message: "Only the person who made a change can undo it." });
+    assertWithinUndoWindow(meta.serverSavedAt ?? 0, Date.now(), "change");
+    await assertBulkSizeOk(ctx, meta.moves.length);
+
+    const cache: CaseLookup = new Map();
+    let restored = 0;
+    for (const m of meta.moves) {
+      const unit = await ctx.db.query("projectLineItemUnits").withIndex("by_cuid", (q) => q.eq("id", m.unitId)).first();
+      if (!unit || unit.organizationId !== orgId || (unit.containerId ?? null) !== m.to) continue;
+      const back = m.from ? await caseOrNull(ctx, m.from, orgId, cache) : null;
+      if (m.from && (!back || back.projectId !== row.projectId)) continue; // its old case is gone: never guess another
+      await ctx.db.patch(unit._id, { containerId: m.from ?? undefined, updatedAt: now });
+      restored++;
+    }
+    if (restored === 0) throw new ConvexError({ code: "CHANGED_SINCE", message: "Can't undo: those items were moved again since." });
+    await writeActivityLog(ctx, {
+      id: undoMarkerId(moveAuditId), organizationId: orgId, action: "UPDATE", entityType: "projectContainer", entityId: row.entityId,
+      entityName: row.entityName, userId: actor.userId, userName: actor.userName, projectId: row.projectId,
+      summary: `Undid a move of ${restored} unit${restored === 1 ? "" : "s"}`, metadata: { undoOf: moveAuditId }, createdAt: now,
+    });
+    return { restored, skipped: meta.moves.length - restored };
+  },
+});
+
 export const agentOps: AgentOpsAnnotations = {
+  undoMoveUnitsNative: { summary: "Undo a move of units between cases by its audit id: put each unit back where the server recorded, only where it is still as the move left it. Once per move.", danger: "low", mcpTier: 3 },
   sealNative: { summary: "Seal a packing case: its plan is locked (no lines planned in or out) until unsealed.", danger: "low", mcpTier: 3 },
   unsealNative: { summary: "Unseal a packing case so its plan can change again.", danger: "low", mcpTier: 3 },
   restorePlannedContainersNative: { summary: "Undo a bulk plan change by its batch audit id: put lines back to the case the server recorded, only where they are still as that change left them. Once per change.", danger: "low", mcpTier: 3 },

@@ -50,8 +50,19 @@ export const listForProject = query({
     ]);
     const assetTagById = new Map(assetDocs.filter((a): a is NonNullable<typeof a> => !!a).map((a) => [a.id, a.assetTag]));
     const bulkAssetTagById = new Map(bulkAssetDocs.filter((b): b is NonNullable<typeof b> => !!b).map((b) => [b.id, b.assetTag]));
+    // The case's kind word (`Road case`): the model name of the asset / bulk asset that IS the case, derived on
+    // read (never stored). A custom case is `Custom case`; a stale reference is `null`.
+    const modelIds = [...new Set([...assetDocs, ...bulkAssetDocs].map((d) => d?.modelId).filter((m): m is string => !!m))];
+    const modelDocs = await Promise.all(modelIds.map((id) => ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", id)).unique()));
+    const modelNameById = new Map(modelDocs.filter((m): m is NonNullable<typeof m> => !!m && m.organizationId === orgId).map((m) => [m.id, m.name]));
+    const kindLabelOf = (c: { kind: string; assetId?: string; bulkAssetId?: string }): string | null => {
+      if (c.kind === "CUSTOM") return "Custom case";
+      const doc = c.kind === "ASSET" ? assetDocs.find((a) => a?.id === c.assetId) : bulkAssetDocs.find((b) => b?.id === c.bulkAssetId);
+      return doc?.modelId ? modelNameById.get(doc.modelId) ?? null : null;
+    };
     const withTags = withCounts.map((c) => ({
       ...c,
+      typeLabel: kindLabelOf(c),
       tag:
         c.kind === "ASSET"
           ? (c.assetId ? assetTagById.get(c.assetId) ?? null : null)

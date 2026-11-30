@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
-import { requireOrgReadFor } from "./lib/auth";
+import { callerMayRead, requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { canSeeCrewPay, canSeeJobCost } from "./lib/crewPayVisibility";
 import { activityMoneyRedactor, crewDocumentRedactor, crewDocumentRowMember } from "./lib/activityPay";
@@ -245,6 +245,48 @@ export const recentForProject = query({
   },
 });
 
+const ASSET_HISTORY_MAX = 50;
+
+/**
+ * `Where it has been` (warehouse job row / unit ⋯): one asset's newest audit rows and the jobs it was on, newest
+ * first, BOUNDED (at most `ASSET_HISTORY_MAX` of each). Org-checked: `by_organizationId_assetId` scopes by org in
+ * the index, the asset itself is org-checked, and each job / line is org-checked (their indexes are global). Money
+ * in a row's field diff is redacted exactly as every other activity read (`redactRows`); the jobs list needs
+ * project read.
+ */
+export const assetHistory = query({
+  args: { orgId: v.string(), assetId: v.string(), limit: v.optional(v.number()) },
+  handler: async (ctx, { orgId, assetId, limit }) => {
+    await requireOrgReadFor(ctx, orgId, "asset");
+    const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", assetId)).unique();
+    if (!asset || asset.organizationId !== orgId) return null;
+    const take = Math.min(Math.max(Math.floor(limit ?? 20), 1), ASSET_HISTORY_MAX);
+    const rows = (await ctx.db
+      .query("activityLogs")
+      .withIndex("by_organizationId_assetId", (q) => q.eq("organizationId", orgId).eq("assetId", assetId))
+      .order("desc")
+      .take(take)) as unknown as LogDoc[];
+    const items = await attachUsers(ctx, await redactRows(ctx, orgId, rows));
+    const jobs = (await callerMayRead(ctx, orgId, "project")) ? await jobsForAsset(ctx, orgId, assetId, take) : [];
+    return { assetTag: asset.assetTag, items, jobs };
+  },
+});
+
+async function jobsForAsset(ctx: QueryCtx, orgId: string, assetId: string, take: number) {
+  const units = (await ctx.db.query("projectLineItemUnits").withIndex("by_assetId", (q) => q.eq("assetId", assetId)).order("desc").take(take)).filter((u) => u.organizationId === orgId);
+  const jobs = await Promise.all(units.map(async (u) => {
+    const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", u.lineItemId)).unique();
+    if (!line || line.organizationId !== orgId) return null;
+    const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", line.projectId)).unique();
+    if (!project || project.organizationId !== orgId || project.isTemplate === true) return null;
+    return {
+      projectId: project.id, projectNumber: project.projectNumber, name: project.name, status: project.status ?? null,
+      checkedOutAt: u.checkedOutAt ?? null, returnedAt: u.returnedAt ?? null, returnCondition: u.returnCondition ?? null,
+    };
+  }));
+  return jobs.filter((j): j is NonNullable<typeof j> => j !== null);
+}
+
 /** Raw rows for CSV export (newest-first). CSV assembly stays server-side. */
 export const exportRows = query({
   args: { orgId: v.string(), ...filterArgs },
@@ -268,5 +310,6 @@ export const agentOps: AgentOpsAnnotations = {
   list: { summary: "Filtered, sorted, paginated org activity log.", danger: "low", mcpTier: 2 },
   listByEntity: { summary: "Activity log entries for one entity (e.g. a project or asset).", danger: "low", mcpTier: 2 },
   recentForProject: { summary: "The newest few activity log entries touching one project (bounded, newest first).", danger: "low", mcpTier: 3 },
+  assetHistory: { summary: "One asset's newest audit rows and the jobs it was on (bounded, newest first).", danger: "low", mcpTier: 3 },
   exportRows: { summary: "Raw activity log rows for CSV export, org-scoped and filtered.", danger: "low", mcpTier: 3 },
 };

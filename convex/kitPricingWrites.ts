@@ -92,6 +92,29 @@ async function itemizedMemberValues(ctx: MutationCtx, m: Doc<"projectLineItems">
   };
 }
 
+/** The kit's own side. ITEMIZED: no kit price, the line carries the members' total. KIT_PRICE: the members' current total. */
+function parentAfterValues(to: Mode, line: Doc<"projectLineItems">, carried: number): Values {
+  if (to === "ITEMIZED") return { pricingMode: "ITEMIZED", unitPrice: null, discount: null, discountMode: null, lineTotal: carried > 0 ? carried : null };
+  const qty = (line.quantity ?? 0) > 0 ? (line.quantity as number) : 1;
+  const unitPrice = carried > 0 ? roundCurrency(carried / qty) : null;
+  const lineTotal = unitPrice == null ? null : computeLineTotal(unitPrice, qty, line.duration ?? 1, undefined);
+  return { pricingMode: "KIT_PRICE", unitPrice, discount: null, discountMode: null, lineTotal };
+}
+
+async function planKitPricing(
+  ctx: MutationCtx,
+  a: { line: Doc<"projectLineItems">; project: Doc<"projects">; members: Doc<"projectLineItems">[]; to: Mode; orgId: string },
+): Promise<{ parentAfter: Values; memberAfter: Map<string, Values> }> {
+  const days = inclusiveCalendarDays(a.project.rentalStartDate, a.project.rentalEndDate);
+  const blank: Values = { unitPrice: null, lineTotal: null, priceBreakdown: null };
+  const memberAfter = new Map<string, Values>();
+  for (const m of a.members) memberAfter.set(m.id, a.to === "ITEMIZED" ? await itemizedMemberValues(ctx, m, a.orgId, days) : blank);
+  const carried = a.to === "ITEMIZED"
+    ? roundCurrency([...memberAfter.values()].reduce((s, vals) => s + ((vals.lineTotal as number | null) ?? 0), 0))
+    : sum(a.members);
+  return { parentAfter: parentAfterValues(a.to, a.line, carried), memberAfter };
+}
+
 export const setKitPricingModeNative = mutation({
   returns: v.object({ projectId: v.string(), auditId: v.string(), pricingMode: mode }),
   args: { id: v.string(), orgId: v.string(), to: mode, actor: actorValidator, auditId: v.string(), now: v.number() },
@@ -108,23 +131,7 @@ export const setKitPricingModeNative = mutation({
     if (modeOf(line) === a.to) throw new ConvexError({ code: "NO_CHANGE", message: `This kit is already ${a.to === "ITEMIZED" ? "itemised" : "priced as one kit price"}.` });
 
     const members = await kitChildrenOf(ctx, a.orgId, line.id);
-    const days = inclusiveCalendarDays(project.rentalStartDate, project.rentalEndDate);
-    const memberAfter = new Map<string, Values>();
-    for (const m of members) {
-      memberAfter.set(m.id, a.to === "ITEMIZED" ? await itemizedMemberValues(ctx, m, a.orgId, days) : { unitPrice: null, lineTotal: null, priceBreakdown: null });
-    }
-
-    // The kit's own side. ITEMIZED: no kit price, the line carries the members' total. KIT_PRICE: the members' current total.
-    const carried = a.to === "ITEMIZED"
-      ? roundCurrency([...memberAfter.values()].reduce((s, vals) => s + ((vals.lineTotal as number | null) ?? 0), 0))
-      : sum(members);
-    const qty = line.quantity > 0 ? line.quantity : 1;
-    const parentAfter: Values = a.to === "ITEMIZED"
-      ? { pricingMode: "ITEMIZED", unitPrice: null, discount: null, discountMode: null, lineTotal: carried > 0 ? carried : null }
-      : (() => {
-          const unitPrice = carried > 0 ? roundCurrency(carried / qty) : null;
-          return { pricingMode: "KIT_PRICE", unitPrice, discount: null, discountMode: null, lineTotal: unitPrice == null ? null : computeLineTotal(unitPrice, qty, line.duration ?? 1, undefined) };
-        })();
+    const { parentAfter, memberAfter } = await planKitPricing(ctx, { line, project, members, to: a.to, orgId: a.orgId });
 
     const snapshot: KitPricingSnapshot = {
       parent: { id: line.id, before: pick(line, PARENT_FIELDS), after: parentAfter },
@@ -157,6 +164,39 @@ function readSnapshot(details: unknown): KitPricingSnapshot {
 const holds = (doc: object, expected: Values): boolean =>
   Object.entries(expected).every(([k, val]) => sameValue((doc as Record<string, unknown>)[k] ?? null, val));
 
+type UndoArgs = { id: string; orgId: string; forwardAuditId: string };
+
+/** The forward audit row, read back: this org's, this line's, the author's, inside the window, not yet undone. */
+async function claimForwardSnapshot(ctx: MutationCtx, a: UndoArgs, actorId: string): Promise<KitPricingSnapshot> {
+  const row = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.forwardAuditId)).first();
+  if (!row || row.organizationId !== a.orgId || row.entityType !== "lineItem" || row.entityId !== a.id) {
+    throw new ConvexError({ code: "NOT_FOUND", message: "That change was not found, so it can't be undone." });
+  }
+  const snap = readSnapshot(row.details);
+  if (snap.parent.id !== a.id) throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
+  const marker = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", undoMarkerId(a.forwardAuditId))).first();
+  if (marker && marker.organizationId === a.orgId) throw new ConvexError({ code: "ALREADY_UNDONE", message: "That change was already undone." });
+  if (snap.authorId !== actorId) throw new ConvexError({ code: "NOT_AUTHOR", message: "Only the person who made a change can undo it." });
+  assertWithinUndoWindow(snap.serverSavedAt, Date.now(), "change");
+  return snap;
+}
+
+/** The forward write's own gates, re-run, and the compare-and-set: every touched field still holds what the forward write left. */
+async function loadUndoTargets(ctx: MutationCtx, a: UndoArgs, snap: KitPricingSnapshot) {
+  const line = await requireKitLine(ctx, a.id, a.orgId);
+  const project = await requireProject(ctx, line, a.orgId);
+  assertPricingUnlocked(project, line.versionId);
+  const changed = (label: string) => new ConvexError({ code: "NOT_UNDOABLE", message: `${label} changed since, so the pricing can't be put back.` });
+  if (!holds(line, snap.parent.after)) throw changed("The kit line");
+  const members: Doc<"projectLineItems">[] = [];
+  for (const m of snap.members) {
+    const doc = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", m.id)).first();
+    if (!doc || doc.organizationId !== a.orgId || doc.parentLineItemId !== line.id || !holds(doc, m.after)) throw changed("A kit member");
+    members.push(doc);
+  }
+  return { line, members };
+}
+
 export const undoKitPricingModeNative = mutation({
   returns: v.object({ projectId: v.string() }),
   args: { id: v.string(), orgId: v.string(), forwardAuditId: v.string(), actor: actorValidator, auditId: v.string(), now: v.number() },
@@ -167,30 +207,8 @@ export const undoKitPricingModeNative = mutation({
     const actor = await resolveActor(ctx, a.actor);
     await assertAuditIdFree(ctx, a.auditId);
 
-    const row = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.forwardAuditId)).first();
-    if (!row || row.organizationId !== a.orgId || row.entityType !== "lineItem" || row.entityId !== a.id) {
-      throw new ConvexError({ code: "NOT_FOUND", message: "That change was not found, so it can't be undone." });
-    }
-    const snap = readSnapshot(row.details);
-    if (snap.parent.id !== a.id) throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
-    const marker = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", undoMarkerId(a.forwardAuditId))).first();
-    if (marker && marker.organizationId === a.orgId) throw new ConvexError({ code: "ALREADY_UNDONE", message: "That change was already undone." });
-    if (snap.authorId !== actor.userId) throw new ConvexError({ code: "NOT_AUTHOR", message: "Only the person who made a change can undo it." });
-    assertWithinUndoWindow(snap.serverSavedAt, Date.now(), "change");
-
-    // The forward write's own gates, re-run: the kit line is still a kit line of this org, on an unlocked job.
-    const line = await requireKitLine(ctx, a.id, a.orgId);
-    const project = await requireProject(ctx, line, a.orgId);
-    assertPricingUnlocked(project, line.versionId);
-    const changed = (label: string) => new ConvexError({ code: "NOT_UNDOABLE", message: `${label} changed since, so the pricing can't be put back.` });
-    if (!holds(line, snap.parent.after)) throw changed("The kit line");
-    const members: Doc<"projectLineItems">[] = [];
-    for (const m of snap.members) {
-      const doc = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", m.id)).first();
-      if (!doc || doc.organizationId !== a.orgId || doc.parentLineItemId !== line.id) throw changed("A kit member");
-      if (!holds(doc, m.after)) throw changed("A kit member");
-      members.push(doc);
-    }
+    const snap = await claimForwardSnapshot(ctx, a, actor.userId);
+    const { line, members } = await loadUndoTargets(ctx, a, snap);
 
     await ctx.db.patch(line._id, toPatch(snap.parent.before, a.now));
     for (const [i, m] of snap.members.entries()) await ctx.db.patch(members[i]._id, toPatch(m.before, a.now));

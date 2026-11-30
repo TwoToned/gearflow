@@ -407,6 +407,14 @@ function customNameNode(item: LineItemData, title: string, c: Ctx): React.ReactN
   );
 }
 
+/** `Comment` and `Rename`: the verbs that only open a surface (each absent unless the tab wired it for this row). */
+function openVerbs(h: EquipmentHandlers, item: LineItemData, inGroup: boolean): Pick<GearLineActionCtx, "onComment" | "onRename"> {
+  return {
+    onComment: h.commentOn ? () => h.commentOn?.(item) : undefined,
+    onRename: h.renameLine && canRenameLine(item, inGroup) ? () => h.renameLine?.(item) : undefined,
+  };
+}
+
 function gearMenu(item: LineItemData, c: Ctx, where: LineWhere, model: ReturnType<typeof equipmentRowModel>, over: OverbookedInfo | null | undefined, hasOpenMarker: boolean): ActionMenuSpec {
   const h = c.handlers;
   const place: Placement = { categoryId: where.catId, groupId: where.groupId };
@@ -426,17 +434,31 @@ function gearMenu(item: LineItemData, c: Ctx, where: LineWhere, model: ReturnTyp
       onToggleOptional: h.toggleLineOptional ? () => h.toggleLineOptional?.(item) : undefined,
       onUnsell: h.unsellLine ? () => h.unsellLine?.(item) : undefined,
       ...copyVerbs(h, item),
+      ...openVerbs(h, item, where.inGroup),
       onMarker: (s) => h.setMarker(item.id, s),
       onReportIssue: item.status === "CHECKED_OUT" ? () => h.reportIssue(item) : undefined,
       onTogglePriceReveal: () => h.toggleLinePriceReveal(item),
       onToggleGroupDisclosure: () => h.toggleLineDisclosure(item),
       onToggleRoiExclusion: () => h.toggleLineRoi(item),
-      onComment: h.commentOn ? () => h.commentOn?.(item) : undefined,
-      onRename: h.renameLine && canRenameLine(item, where.inGroup) ? () => h.renameLine?.(item) : undefined,
       onRemove: () => h.removeLine(item.id),
       extraItems: customUnitItems(item, c, over),
     },
   );
+}
+
+/** The title furniture: a custom line's inline name, and (after the stage/serial/comment badge) a group member's eye. */
+function titleParts(item: LineItemData, c: Ctx, inGroup: boolean, title: string): Pick<LineRowData, "titleNode" | "titleExtras"> {
+  const custom = item.isCustomItem && !item.isContainerLineItem && item.subHireGroupId == null;
+  const eye = inGroup && canDiscloseGroupChild(item);
+  return {
+    titleNode: custom ? customNameNode(item, title, c) : undefined,
+    titleExtras: (
+      <>
+        {titleExtras(item, c)}
+        {eye && <GroupDisclosureEye shown={!!item.showInGroupOnDocs} title={title} onToggle={() => c.handlers.toggleLineDisclosure(item)} />}
+      </>
+    ),
+  };
 }
 
 function lineRow(item: LineItemData, c: Ctx, where: LineWhere): LineRowData {
@@ -467,15 +489,7 @@ function lineRow(item: LineItemData, c: Ctx, where: LineWhere): LineRowData {
     flags: model.flags,
     facts: model.facts,
     phone: model.phone,
-    titleNode: item.isCustomItem && !item.isContainerLineItem && item.subHireGroupId == null ? customNameNode(item, model.title, c) : undefined,
-    titleExtras: (
-      <>
-        {titleExtras(item, c)}
-        {where.inGroup && canDiscloseGroupChild(item) && c.handlers.toggleLineDisclosure && (
-          <GroupDisclosureEye shown={!!item.showInGroupOnDocs} title={model.title} onToggle={() => c.handlers.toggleLineDisclosure(item)} />
-        )}
-      </>
-    ),
+    ...titleParts(item, c, where.inGroup, model.title),
     cells: lineCells(item, c, model),
     children: childRows(item, c),
     onOpen: phoneEditable ? () => h.openRowEditor?.({ item, menu, over }) : () => h.editLine(item, place),
@@ -643,6 +657,20 @@ function groupCells(group: GroupData, items: LineItemData[], c: Ctx): Record<str
   };
 }
 
+/** `+ Add to <group>` closes the members: only while nothing filters the list, and for a caller who can add. */
+const showAddToGroup = (c: Ctx): boolean => c.canDrag && !(c.filter && isFilterActive(c.filter));
+
+function addToGroupRow(group: GroupData, target: { categoryId?: string; label: string }, c: Ctx): LineRowData {
+  return {
+    id: `add-to-${group.id}`,
+    kind: "gear",
+    selectable: false,
+    title: `Add to ${group.title}`,
+    facts: {},
+    link: { label: `+ Add to ${group.title}`, onSelect: () => c.handlers.addToTarget({ ...target, groupId: group.id }, "own-stock") },
+  };
+}
+
 function projectGroupSection(group: GroupData, cat: CategoryData | null, container: string, containerIds: string[], c: Ctx): LineRowListSection | null {
   const h = c.handlers;
   const id = `grp-${group.id}`;
@@ -667,17 +695,7 @@ function projectGroupSection(group: GroupData, cat: CategoryData | null, contain
   const rows = collapsed
     ? []
     : lineRows(items, c, { catId: cat?.id, groupId: group.id, inRollup, inGroup: true }, `items:${group.id}`, memberIds);
-  // `+ Add to <group>` closes the members (only while nothing filters the list, and for a caller who can add).
-  if (!collapsed && c.canDrag && !(c.filter && isFilterActive(c.filter))) {
-    rows.push({
-      id: `add-to-${group.id}`,
-      kind: "gear",
-      selectable: false,
-      title: `Add to ${group.title}`,
-      facts: {},
-      link: { label: `+ Add to ${group.title}`, onSelect: () => h.addToTarget({ categoryId: cat?.id, groupId: group.id, label }, "own-stock") },
-    });
-  }
+  if (!collapsed && showAddToGroup(c)) rows.push(addToGroupRow(group, { categoryId: cat?.id, label }, c));
   return {
     section,
     rows,

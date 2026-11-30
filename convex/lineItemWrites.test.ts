@@ -1733,6 +1733,29 @@ describe("lineItemWrites.resyncProjectKitsNative", () => {
   const childrenOfLi1 = (t: ReturnType<typeof makeT>) =>
     t.run(async (ctx) => ctx.db.query("projectLineItems").withIndex("by_parentLineItemId", (q) => q.eq("parentLineItemId", "li1")).collect());
 
+  test("BK-E: `lineItemId` syncs ONE kit line; a line that is not a kit line on the job is refused", async () => {
+    const t = makeT();
+    await seedKit(t, { pricingMode: "ITEMIZED" });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("models", { id: "m3", organizationId: ORG, name: "Stand", assetType: "SERIALIZED", defaultRentalPrice: 8 });
+      await ctx.db.insert("assets", { id: "a-new", organizationId: ORG, modelId: "m3", assetTag: "A-NEW", status: "AVAILABLE" });
+      await ctx.db.insert("kitSerializedItems", { id: "ks-new", organizationId: ORG, kitId: "kit1", assetId: "a-new", addedById: USER });
+      // A second kit line on the same kit that must be left alone.
+      await ctx.db.insert("projectLineItems", {
+        versionId: "v-p1", lineageId: "li2", id: "li2", organizationId: ORG, projectId: "p1", type: "EQUIPMENT",
+        kitId: "kit1", isKitChild: false, pricingMode: "ITEMIZED", quantity: 1, status: "CONFIRMED", checkedOutQuantity: 0, createdAt: NOW, updatedAt: NOW,
+      });
+    });
+    const one = await t.withIdentity(asUser(ORG)).mutation(api.lineItemWrites.resyncProjectKitsNative, { ...resyncArgs, lineItemId: "li1" });
+    expect(one.linesChecked).toBe(1);
+    expect(one.childrenAdded).toBe(1);
+    const li2Kids = await t.run(async (ctx) => ctx.db.query("projectLineItems").withIndex("by_parentLineItemId", (q) => q.eq("parentLineItemId", "li2")).collect());
+    expect(li2Kids).toHaveLength(0);
+    await expect(
+      t.withIdentity(asUser(ORG)).mutation(api.lineItemWrites.resyncProjectKitsNative, { ...resyncArgs, auditId: "log2", lineItemId: "child-a-def" }),
+    ).rejects.toThrow(/kit line was not found/);
+  });
+
   test("no-ops when the kit's membership hasn't changed since the line was added", async () => {
     const t = makeT();
     await seedKit(t, { pricingMode: "ITEMIZED" });

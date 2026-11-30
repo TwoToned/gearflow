@@ -2047,11 +2047,13 @@ export const resyncProjectKitsNative = mutation({
   args: {
     projectId: v.string(),
     organizationId: v.string(),
+    /** BK-E: sync ONE kit line (the row's `Sync members`). Absent = every kit on the job, as before. */
+    lineItemId: v.optional(v.string()),
     actor: actorValidator,
     auditId: v.string(),
     now: v.number(),
   },
-  handler: async (ctx, { projectId, organizationId, actor: suppliedActor, auditId, now }) => {
+  handler: async (ctx, { projectId, organizationId, lineItemId, actor: suppliedActor, auditId, now }) => {
     await assertWritesEnabled(ctx, "lineItem");
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, organizationId, "project", "manage_line_items");
@@ -2059,7 +2061,11 @@ export const resyncProjectKitsNative = mutation({
     const project = await requireLineProjectInOrg(ctx, projectId, organizationId);
 
     const lines = await liveRows(ctx, project, "projectLineItems");
-    const kitParents = lines.filter((l) => !!l.kitId && !l.isKitChild);
+    const kitParents = lines.filter((l) => !!l.kitId && !l.isKitChild && (lineItemId === undefined || l.id === lineItemId));
+    // A named line that is not a kit line on this job's live version is a refusal, never a silent no-op.
+    if (lineItemId !== undefined && kitParents.length === 0) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "That kit line was not found on this job." });
+    }
 
     let linesChecked = 0;
     let linesUpdated = 0;

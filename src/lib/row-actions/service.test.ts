@@ -75,7 +75,7 @@ describe("logisticsPageMenu", () => {
   const base: LogisticsPageCtx = {
     hasServices: true, hasWindow: true, offerCount: 2, clashCount: 1, crewCount: 3, showCost: false,
     canEditProject: true, canEditCrew: true, canSeeCost: true,
-    onEditDates: noop, onGenerate: noop, onImport: noop, onToggleCost: noop, onCallSheet: noop, onPrint: noop,
+    onEditDates: noop, onGenerate: noop, onImport: noop, onToggleCost: noop, onCallSheet: noop, onPrint: noop, onTimelinePdf: noop,
     onMessage: noop, onRequestAvailability: noop, onOfferAll: noop,
   };
   test("cost and margin is manager-only and off by default", () => {

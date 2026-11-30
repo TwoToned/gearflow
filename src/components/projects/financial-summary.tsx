@@ -208,18 +208,21 @@ function HeaderActions({ locked, hasGroups, open, onToggle }: { locked: boolean;
 }
 
 /** The two quiet notes under the heading: groups priced, and draft sub-hire orders carrying no cost yet. */
-function Notes({ priced, total, draftSubHires }: { priced?: number; total?: number; draftSubHires: number }) {
-  const unpriced = total != null && priced != null ? total - priced : 0;
-  const showGroups = total != null && total > 0;
-  if (!showGroups && draftSubHires === 0) return null;
+function GroupsNote({ priced, total }: { priced: number; total: number }) {
+  const unpriced = total - priced;
+  return (
+    <p className={cn("text-caption tabular-nums", unpriced > 0 ? "text-warn" : "text-fg-4")}>
+      {priced} of {total} groups priced
+      {unpriced > 0 ? ` · ${unpriced} unpriced ${unpriced === 1 ? "group counts" : "groups count"} as $0` : ""}
+    </p>
+  );
+}
+
+function Notes({ priced = 0, total = 0, draftSubHires }: { priced?: number; total?: number; draftSubHires: number }) {
+  if (total === 0 && draftSubHires === 0) return null;
   return (
     <div className="space-y-0.5">
-      {showGroups && (
-        <p className={cn("text-caption tabular-nums", unpriced > 0 ? "text-warn" : "text-fg-4")}>
-          {priced} of {total} groups priced
-          {unpriced > 0 ? ` · ${unpriced} unpriced ${unpriced === 1 ? "group counts" : "groups count"} as $0` : ""}
-        </p>
-      )}
+      {total > 0 && <GroupsNote priced={priced} total={total} />}
       {draftSubHires > 0 && <p className="text-caption text-fg-4">Draft sub-hire orders book revenue but no cost until confirmed.</p>}
     </div>
   );
@@ -231,6 +234,65 @@ function gstText(taxRate: number | null): string | null {
   return Number(taxRate) === 0 ? "no GST" : `GST ${Number(taxRate)}%`;
 }
 
+const num = (v: number | null | undefined): number => (v != null ? Number(v) : 0);
+
+/** The card's title row (lock pill, group-pricing toggle) and the billing / GST sub-heading under it. */
+function CardHeading({
+  subHeading, gst, locked, hasGroups, open, onToggle,
+}: { subHeading?: ReactNode; gst: string | null; locked: boolean; hasGroups: boolean; open: boolean; onToggle: () => void }) {
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="t-overline text-fg-3">Financials</div>
+        <HeaderActions locked={locked} hasGroups={hasGroups} open={open} onToggle={onToggle} />
+      </div>
+      {subHeading || gst ? (
+        <div className="mt-1 flex flex-wrap items-center gap-x-2">
+          {subHeading}
+          {gst && <span className="text-caption text-muted">{subHeading ? "· " : ""}{gst}</span>}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+type ColumnProps = Pick<
+  FinancialSummaryProps,
+  | "equipmentRevenue" | "saleRevenue" | "saleCostTotal" | "serviceChargeTotal" | "serviceCostTotal" | "labourCostTotal"
+  | "subHireCostTotal" | "maintenance" | "subtotal" | "discountPercent" | "discountAmount" | "taxRate" | "taxAmount" | "total" | "margin"
+> & { costsShown: boolean };
+
+/** Revenue on the left; Costs and the one margin on the right only when job cost is visible. */
+function SummaryColumns({ p }: { p: ColumnProps }) {
+  const revenueExGst = num(p.total) - num(p.taxAmount);
+  return (
+    <div className={cn("grid gap-6", p.costsShown && "sm:grid-cols-2")}>
+      <RevenueColumn
+        equipment={num(p.equipmentRevenue)}
+        sale={num(p.saleRevenue)}
+        service={num(p.serviceChargeTotal)}
+        subtotal={p.subtotal}
+        discountPercent={p.discountPercent}
+        discountAmount={p.discountAmount}
+        taxRate={p.taxRate}
+        taxAmount={p.taxAmount}
+        total={num(p.total)}
+      />
+      {p.costsShown && (
+        <CostsColumn
+          service={num(p.serviceCostTotal)}
+          labour={num(p.labourCostTotal)}
+          subHire={num(p.subHireCostTotal)}
+          sale={num(p.saleCostTotal)}
+          maintenance={p.maintenance ?? null}
+          margin={num(p.margin)}
+          revenueExGst={revenueExGst}
+        />
+      )}
+    </div>
+  );
+}
+
 /**
  * The Finance tab's Financials card (spec §8b): Revenue and Costs in two
  * columns with ONE margin, ex GST. Invoiced / paid figures live in the
@@ -239,51 +301,20 @@ function gstText(taxRate: number | null): string | null {
  * caller without job cost, and absent and null are the SAME here (a
  * reconstructed project maps absent to null).
  */
-export function FinancialSummary({
-  equipmentRevenue,
-  saleRevenue,
-  saleCostTotal,
-  serviceChargeTotal,
-  serviceCostTotal,
-  labourCostTotal,
-  subHireCostTotal,
-  maintenance = null,
-  subtotal,
-  discountPercent,
-  discountAmount,
-  taxRate,
-  taxAmount,
-  total,
-  margin,
-  pricedGroupCount,
-  totalGroupCount,
-  groupBreakdown = [],
-  subHeading,
-  pricingLocked = false,
-  draftSubHireCount = 0,
-}: FinancialSummaryProps) {
+export function FinancialSummary({ pricedGroupCount, totalGroupCount, groupBreakdown = [], subHeading, pricingLocked = false, draftSubHireCount = 0, ...rest }: FinancialSummaryProps) {
   const [groupsOpen, setGroupsOpen] = useState(false);
-  const totalVal = total != null ? Number(total) : 0;
-  const marginVal = margin != null ? Number(margin) : 0;
-  // The margin's base is revenue EX GST (the same base as the tile): total less tax.
-  const revenueExGst = totalVal - (taxAmount != null ? Number(taxAmount) : 0);
-  const costsShown = margin != null && serviceCostTotal != null && labourCostTotal != null;
-  const gst = gstText(taxRate);
+  const costsShown = rest.margin != null && rest.serviceCostTotal != null && rest.labourCostTotal != null;
 
   return (
     <div className="space-y-4">
-      <div>
-        <div className="flex items-center justify-between gap-3">
-          <div className="t-overline text-fg-3">Financials</div>
-          <HeaderActions locked={pricingLocked} hasGroups={groupBreakdown.length > 0} open={groupsOpen} onToggle={() => setGroupsOpen((v) => !v)} />
-        </div>
-        {subHeading || gst ? (
-          <div className="mt-1 flex flex-wrap items-center gap-x-2">
-            {subHeading}
-            {gst && <span className="text-caption text-muted">{subHeading ? "· " : ""}{gst}</span>}
-          </div>
-        ) : null}
-      </div>
+      <CardHeading
+        subHeading={subHeading}
+        gst={gstText(rest.taxRate)}
+        locked={pricingLocked}
+        hasGroups={groupBreakdown.length > 0}
+        open={groupsOpen}
+        onToggle={() => setGroupsOpen((v) => !v)}
+      />
 
       <Notes priced={pricedGroupCount} total={totalGroupCount} draftSubHires={costsShown ? draftSubHireCount : 0} />
 
@@ -291,30 +322,7 @@ export function FinancialSummary({
 
       <div className="h-px bg-border" />
 
-      <div className={cn("grid gap-6", costsShown && "sm:grid-cols-2")}>
-        <RevenueColumn
-          equipment={equipmentRevenue != null ? Number(equipmentRevenue) : 0}
-          sale={saleRevenue != null ? Number(saleRevenue) : 0}
-          service={serviceChargeTotal != null ? Number(serviceChargeTotal) : 0}
-          subtotal={subtotal}
-          discountPercent={discountPercent}
-          discountAmount={discountAmount}
-          taxRate={taxRate}
-          taxAmount={taxAmount}
-          total={totalVal}
-        />
-        {costsShown && (
-          <CostsColumn
-            service={Number(serviceCostTotal)}
-            labour={Number(labourCostTotal)}
-            subHire={subHireCostTotal != null ? Number(subHireCostTotal) : 0}
-            sale={saleCostTotal != null ? Number(saleCostTotal) : 0}
-            maintenance={maintenance}
-            margin={marginVal}
-            revenueExGst={revenueExGst}
-          />
-        )}
-      </div>
+      <SummaryColumns p={{ ...rest, costsShown }} />
     </div>
   );
 }

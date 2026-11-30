@@ -51,21 +51,30 @@ function WhoCell({ a, row }: { a: LogisticsAssignment; row?: CrewAssignmentRow }
   );
 }
 
-function crewChildRow(s: LogisticsService, a: LogisticsAssignment, d: CrewChildDeps): LineRowData {
-  const row = d.crewById.get(a.id);
-  const conflict = d.conflicts[a.id];
-  const status = { label: assignmentStatusLabels[a.status] ?? a.status, intent: getStatusIntent("assignment", a.status) };
-  const facts: Record<string, Fact> = { status: { kind: "text", label: status.label } };
+/** The call's cost fact; ABSENT when the server sent no pay (never a blank or `$0` standing in). */
+function crewCostFacts(a: LogisticsAssignment, label: string): Record<string, Fact> {
+  const facts: Record<string, Fact> = { status: { kind: "text", label } };
   if (a.estimatedCost !== undefined) facts.charge = { kind: "money", amount: a.estimatedCost != null && a.estimatedCost > 0 ? a.estimatedCost : null };
-  const rate = rateText(a);
+  return facts;
+}
+
+/** The advisory clash label and `no email`, as tags. */
+function crewChildTags(row: CrewAssignmentRow | undefined, conflict: Conflict | undefined): string[] | undefined {
   const noEmail = row && !row.crewMember.email ? "no email" : null;
   const tags = [conflict?.label, noEmail].filter((t): t is string => !!t);
+  return tags.length ? tags : undefined;
+}
+
+function crewChildRow(s: LogisticsService, a: LogisticsAssignment, d: CrewChildDeps): LineRowData {
+  const row = d.crewById.get(a.id);
+  const status = { label: assignmentStatusLabels[a.status] ?? a.status, intent: getStatusIntent("assignment", a.status) };
+  const rate = rateText(a);
   return {
     id: a.id,
     kind: "crew",
     title: personName(a),
-    tags: tags.length ? tags : undefined,
-    facts,
+    tags: crewChildTags(row, d.conflicts[a.id]),
+    facts: crewCostFacts(a, status.label),
     status,
     cells: {
       when: <WhoCell a={a} row={row} />,

@@ -22,17 +22,24 @@ function dayNote(key: string, loadIn: string, loadOut: string): string {
   return "";
 }
 
-function DayHeader({ group, note }: { group: DayGroup; note: string }) {
+const plural = (n: number, one: string, many: string) => n + (n === 1 ? one : many);
+
+/** `2 services · 3 crew · 1 sub-hire stop`, and how many crew the day is still short. */
+function dayCounts(group: DayGroup): { counts: string[]; needed: number } {
   const live = group.services.filter((s) => s.status !== "CANCELLED");
   const crew = live.reduce((n, s) => n + filledOf(s).length, 0);
-  const needed = live.reduce((n, s) => n + crewShort(s), 0);
   const stops = group.stops?.length ?? 0;
-  const charge = dayChargeTotal(group.services);
   const counts = [
-    live.length > 0 || stops === 0 ? live.length + (live.length === 1 ? " service" : " services") : "",
+    live.length > 0 || stops === 0 ? plural(live.length, " service", " services") : "",
     crew ? crew + " crew" : "",
-    stops ? stops + (stops === 1 ? " sub-hire stop" : " sub-hire stops") : "",
+    stops ? plural(stops, " sub-hire stop", " sub-hire stops") : "",
   ].filter(Boolean);
+  return { counts, needed: live.reduce((n, s) => n + crewShort(s), 0) };
+}
+
+function DayHeader({ group, note }: { group: DayGroup; note: string }) {
+  const { counts, needed } = dayCounts(group);
+  const charge = dayChargeTotal(group.services);
   return (
     <div className="mt-4 flex items-baseline gap-3 first:mt-1">
       <h3 className="t-overline text-ink">

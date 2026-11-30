@@ -129,39 +129,46 @@ export function logisticsTotalLines(
   return lines;
 }
 
-export function serviceRow(
-  s: LogisticsService,
-  opts: {
-    menu?: ActionMenuSpec;
-    showCost: boolean;
-    onOpen?: () => void;
-    /** Desktop cell overrides (the crew cell, the status menu); `facts` still feed the phone and the tests. */
-    cells?: Record<string, ReactNode>;
-    /** Replaces the plain crew children (the interactive ones, with their menus and footer). */
-    crewChildren?: LineRowData[];
-  },
-): LineRowData {
-  const short = crewShort(s);
+type RowOpts = {
+  menu?: ActionMenuSpec;
+  showCost: boolean;
+  onOpen?: () => void;
+  /** Desktop cell overrides (the crew cell, the status menu); `facts` still feed the phone and the tests. */
+  cells?: Record<string, ReactNode>;
+  /** Replaces the plain crew children (the interactive ones, with their menus and footer). */
+  crewChildren?: LineRowData[];
+};
+
+/** When · Crew · Charge, plus Cost and Margin only when asked for AND the server sent the cost. */
+function serviceFacts(s: LogisticsService, showCost: boolean): Record<string, Fact> {
   const facts: Record<string, Fact> = {
     when: { kind: "time", at: whenText(s) || "—" },
     crew: { kind: "text", label: crewText(s) },
     charge: chargeFact(s),
   };
-  // The cost (crew pay rolled in) and the margin exist only when the server sent the cost.
-  if (opts.showCost && s.costTotal !== undefined) {
+  if (showCost && s.costTotal !== undefined) {
     facts.cost = { kind: "money", amount: s.costTotal != null && Number(s.costTotal) > 0 ? Number(s.costTotal) : null };
     facts.margin = { kind: "money", amount: margin(s) };
   }
+  return facts;
+}
+
+/** Where, then the service's own note, as the one muted line under the title. */
+function serviceSubtitle(s: LogisticsService, truckInWhen: boolean): string | undefined {
+  return [whereLine(s, { truck: !truckInWhen }), s.notes?.trim()].filter(Boolean).join(" · ") || undefined;
+}
+
+export function serviceRow(s: LogisticsService, opts: RowOpts): LineRowData {
+  const short = crewShort(s);
   return {
     id: s.id,
     kind: "service",
     title: s.title,
-    // Where, then the service's own note, as the one muted line under the title.
-    subtitle: [whereLine(s, { truck: !opts.cells?.when }), s.notes?.trim()].filter(Boolean).join(" · ") || undefined,
+    subtitle: serviceSubtitle(s, !!opts.cells?.when),
     tags: typeTag(s),
     // `n needed` lives in the crew cell on desktop; the flag by the title is the fallback when there is none.
     flags: short && !opts.cells?.crew ? [{ label: `${short} needed`, tone: "error" }] : undefined,
-    facts,
+    facts: serviceFacts(s, opts.showCost),
     status: serviceStatusValue(s),
     menu: opts.menu,
     cells: opts.cells,

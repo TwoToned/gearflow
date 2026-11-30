@@ -68,8 +68,8 @@ function organiseEntries(c: LogisticsPageCtx): Entry[] {
       onSelect: c.onGenerate,
     },
     c.canEditProject && { key: "import", label: "Import services", group: "organise", icon: Copy, onSelect: c.onImport },
-    c.onExpandAll && { key: "expand-all", label: "Expand all", group: "organise", icon: ChevronsUpDown, onSelect: c.onExpandAll },
-    c.onCollapseAll && { key: "collapse-all", label: "Collapse all", group: "organise", icon: ChevronsDownUp, onSelect: c.onCollapseAll },
+    c.onExpandAll ? { key: "expand-all", label: "Expand all", group: "organise", icon: ChevronsUpDown, onSelect: c.onExpandAll } : false,
+    c.onCollapseAll ? { key: "collapse-all", label: "Collapse all", group: "organise", icon: ChevronsDownUp, onSelect: c.onCollapseAll } : false,
   ];
 }
 

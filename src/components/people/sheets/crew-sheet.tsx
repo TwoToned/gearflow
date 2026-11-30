@@ -125,7 +125,7 @@ export function CrewSheet({ initialData, onClose, onSaved }: CrewSheetProps) {
       onOpenChange={(o) => !o && onClose()}
       title={isEditing ? `Edit ${fullName || "crew member"}` : "New crew member"}
       description={isEditing ? undefined : "Who are we booking? A name does it. Link their platform login and the details fill in."}
-      primaryLabel={isEditing ? "Save" : "Create crew member"}
+      primaryLabel={isEditing ? "Save" : "Add crew member"}
       onSubmit={save(false)}
       submitting={saving}
       dirty={form.formState.isDirty}
@@ -317,10 +317,10 @@ export function CrewSheet({ initialData, onClose, onSaved }: CrewSheetProps) {
                   </SmartFormField>
 
                   <div className="grid gap-5 sm:grid-cols-2">
-                    <SmartFormField label="Emergency contact name">
+                    <SmartFormField label="Emergency contact">
                       <Input {...form.register("emergencyContactName")} placeholder="Emergency contact name" />
                     </SmartFormField>
-                    <SmartFormField label="Emergency contact phone">
+                    <SmartFormField label="Emergency phone">
                       <Input {...form.register("emergencyContactPhone")} placeholder="+61 400 000 000" />
                     </SmartFormField>
                   </div>

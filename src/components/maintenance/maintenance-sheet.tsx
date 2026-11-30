@@ -169,9 +169,9 @@ export function MaintenanceSheet({ open, onOpenChange, record }: Props) {
     <FormSheet
       open={open}
       onOpenChange={onOpenChange}
-      title={editing ? `Edit ${record.title}` : "Log maintenance"}
+      title={editing ? `Edit ${record.title}` : "New maintenance job"}
       description={editing ? undefined : "Log a repair, inspection or other work. Add parts and complete it from the job's page."}
-      primaryLabel={editing ? "Save" : "Log job"}
+      primaryLabel={editing ? "Save" : "Create job"}
       onSubmit={submit}
       submitting={saving || uploading}
       dirty={dirty}

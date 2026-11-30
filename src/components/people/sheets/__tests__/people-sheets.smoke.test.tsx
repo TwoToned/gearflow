@@ -26,6 +26,7 @@ vi.mock("@/hooks/use-native-client-writes", () => ({ useClientWrites: () => h.cl
 vi.mock("@/hooks/use-supplier-writes", () => ({ useSupplierWrites: () => h.supplier }));
 vi.mock("@/hooks/use-crew-writes", () => ({ useCrewWrites: () => h.crew }));
 vi.mock("@/hooks/use-supplier-order-writes", () => ({ useSupplierOrderWrites: () => h.order }));
+vi.mock("@/hooks/use-authed-query", () => ({ useAuthedQuery: () => undefined }));
 vi.mock("@/hooks/use-org-tags", () => ({ useOrgTags: () => [] }));
 vi.mock("@/hooks/use-crew", () => ({ useCrewRoles: () => [] }));
 vi.mock("@/hooks/use-server-query", () => ({ useServerQuery: () => ({ data: [] }) }));
@@ -117,7 +118,7 @@ describe("crew: Save and add another", () => {
     await waitFor(() => expect((screen.getByPlaceholderText("e.g. John") as HTMLInputElement).value).toBe(""));
     await userEvent.type(screen.getByPlaceholderText("e.g. John"), "Cy");
     await userEvent.type(screen.getByPlaceholderText("e.g. Smith"), "Dee");
-    await click("Create crew member");
+    await click("Add crew member");
     await waitFor(() => expect(h.crew.create).toHaveBeenCalledTimes(2));
     expect(onClose).toHaveBeenCalledTimes(1);
   });

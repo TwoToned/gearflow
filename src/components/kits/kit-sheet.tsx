@@ -30,7 +30,12 @@ import { kitSchema, type KitFormValues } from "@/lib/validations/kit";
 import { peekNextAssetTags } from "@/server/settings";
 
 const CONDITIONS = ["NEW", "GOOD", "FAIR", "POOR", "DAMAGED"] as const;
-const CHECK_MODES: Record<string, string> = { KIT_LEVEL: "Kit level: check the kit once, contents inherit", PER_ITEM: "Per item: each asset gets its own model checks" };
+const CHECK_MODES: Record<string, string> = { KIT_LEVEL: "One check for the case", PER_ITEM: "Check each item" };
+/** The hint rewrites with the mode (spec §9l): what the warehouse will actually do. */
+const CHECK_MODE_HINTS: Record<string, string> = {
+  KIT_LEVEL: "The kit is checked once as a case; its contents inherit that check.",
+  PER_ITEM: "Each asset in the kit goes through its own model's check items.",
+};
 
 const EMPTY: KitFormValues = { name: "", assetTag: "", description: "", categoryId: "", condition: "NEW", checkMode: "KIT_LEVEL", locationId: "", weight: undefined, caseType: "", caseDimensions: "", notes: "", purchaseDate: undefined, purchasePrice: undefined, tags: [], xeroAccountCode: "" };
 
@@ -148,10 +153,20 @@ export function KitSheet({ open, onOpenChange, kit, copyOf }: Props) {
                   </Select>
                 )} />
               </SmartFormField>
+              <div className="sm:col-span-2">
+                <SmartFormField label="Check mode" hint={CHECK_MODE_HINTS[v.checkMode ?? "KIT_LEVEL"]}>
+                  <Controller control={form.control} name="checkMode" render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger aria-label="Check mode"><SelectValue>{CHECK_MODES[field.value ?? "KIT_LEVEL"]}</SelectValue></SelectTrigger>
+                      <SelectContent>{Object.entries(CHECK_MODES).map(([k, label]) => <SelectItem key={k} value={k}>{label}</SelectItem>)}</SelectContent>
+                    </Select>
+                  )} />
+                </SmartFormField>
+              </div>
             </div>
           </SmartFormSection>
 
-          <SmartFormSection title="Place" hint="Where it lives and how it is checked.">
+          <SmartFormSection title="Place" hint="Where it lives.">
             <div className="grid gap-4 sm:grid-cols-2">
               <SmartFormField label="Category">
                 <Controller control={form.control} name="categoryId" render={({ field }) => (
@@ -174,16 +189,6 @@ export function KitSheet({ open, onOpenChange, kit, copyOf }: Props) {
                   />
                 )} />
               </SmartFormField>
-              <div className="sm:col-span-2">
-                <SmartFormField label="Check mode">
-                  <Controller control={form.control} name="checkMode" render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger aria-label="Check mode"><SelectValue>{CHECK_MODES[field.value ?? "KIT_LEVEL"]}</SelectValue></SelectTrigger>
-                      <SelectContent>{Object.entries(CHECK_MODES).map(([k, label]) => <SelectItem key={k} value={k}>{label}</SelectItem>)}</SelectContent>
-                    </Select>
-                  )} />
-                </SmartFormField>
-              </div>
             </div>
           </SmartFormSection>
 
@@ -214,7 +219,6 @@ export function KitSheet({ open, onOpenChange, kit, copyOf }: Props) {
               )}
             </div>
           </details>
-          {v.checkMode === "PER_ITEM" && <p className="t-micro text-muted">Each asset in the kit goes through its own model&apos;s check items in the warehouse.</p>}
         </div>
       </FormSheet>
       <QuickCreateLocation open={showCreateLocation} onOpenChange={setShowCreateLocation} onCreated={(id) => form.setValue("locationId", id, { shouldDirty: true })} />

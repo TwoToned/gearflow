@@ -48,6 +48,9 @@ const CREATE_DEFAULTS: ClientFormValues = {
 
 const CLIENT_TYPE_ORDER = ["COMPANY", "INDIVIDUAL", "VENUE", "PRODUCTION_COMPANY"] as const;
 
+/** The Type words come FIRST and relabel the name field (spec §9l): a person has a full name, a venue a venue name. */
+const NAME_LABEL: Record<string, string> = { COMPANY: "Company name", INDIVIDUAL: "Full name", VENUE: "Venue name", PRODUCTION_COMPANY: "Production company name" };
+
 export function ClientSheet({ initialData, onClose, onSaved }: ClientSheetProps) {
   const isEditing = !!initialData;
   const { data: activeOrg } = useActiveOrganization();
@@ -92,15 +95,6 @@ export function ClientSheet({ initialData, onClose, onSaved }: ClientSheetProps)
         {/* Identity */}
         <SmartFormSection title="Identity" hint="Who they are and how to file them." divider={false}>
           <div className="grid gap-5 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <SmartFormField label="Name" required error={form.formState.errors.name?.message}>
-                <Input
-                  {...form.register("name")}
-                  placeholder="e.g. Acme Productions"
-                  aria-invalid={!!form.formState.errors.name}
-                />
-              </SmartFormField>
-            </div>
             <SmartFormField label="Type">
               <Controller control={form.control} name="type" render={({ field }) => (
                 <Select value={field.value} onValueChange={field.onChange}>
@@ -115,6 +109,15 @@ export function ClientSheet({ initialData, onClose, onSaved }: ClientSheetProps)
                 </Select>
               )} />
             </SmartFormField>
+            <div className="sm:col-span-2">
+              <SmartFormField label={NAME_LABEL[v.type ?? "COMPANY"] ?? "Name"} required error={form.formState.errors.name?.message}>
+                <Input
+                  {...form.register("name")}
+                  placeholder="e.g. Acme Productions"
+                  aria-invalid={!!form.formState.errors.name}
+                />
+              </SmartFormField>
+            </div>
           </div>
         </SmartFormSection>
 
@@ -125,9 +128,11 @@ export function ClientSheet({ initialData, onClose, onSaved }: ClientSheetProps)
         {!isEditing && (
           <SmartFormSection title="Contact" hint="Where quotes, dockets and invoices land. Add more contacts from the client's page once it's created.">
             <div className="grid gap-5 sm:grid-cols-2">
-              <SmartFormField label="Contact name">
-                <Input {...form.register("contactName")} placeholder="Primary contact person" />
-              </SmartFormField>
+              {v.type !== "INDIVIDUAL" && (
+                <SmartFormField label="Contact name">
+                  <Input {...form.register("contactName")} placeholder="Primary contact person" />
+                </SmartFormField>
+              )}
               <SmartFormField label="Contact email" error={form.formState.errors.contactEmail?.message}>
                 <Input
                   type="email"

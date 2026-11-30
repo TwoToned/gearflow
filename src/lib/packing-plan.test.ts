@@ -147,17 +147,26 @@ describe("buildPackingLineActions / buildPackingBulkActions", () => {
     { id: "sl", label: "SEAL-01", sealed: true },
   ];
   const onPlanInto = () => {};
+  const links = { onShowOnEquipment: () => {}, onOpenWarehouse: () => {} };
+  const ctx = { cases, onPlanInto, ...links };
   test("Plan into… lists open cases except the current one; Unplan only when planned", () => {
-    const spec = buildPackingLineActions({ id: "a", canPlan: true, plannedCase: { id: "lx", label: "LX-02", sealed: false } }, { cases, onPlanInto });
-    expect(spec.items.map((i) => i.label)).toEqual(["Plan into…", "Unplan"]);
+    const spec = buildPackingLineActions({ id: "a", canPlan: true, plannedCase: { id: "lx", label: "LX-02", sealed: false } }, ctx);
+    expect(spec.items.map((i) => i.label)).toEqual([
+      "Plan into…",
+      "Unplan (back from LX-02)",
+      "Show on Equipment",
+      "Open the warehouse page",
+    ]);
     expect(spec.items[0].children?.map((c) => c.label)).toEqual(["VID-04"]);
-    const unplanned = buildPackingLineActions({ id: "a", canPlan: true, plannedCase: null }, { cases, onPlanInto });
-    expect(unplanned.items.map((i) => i.label)).toEqual(["Plan into…"]);
+    const unplanned = buildPackingLineActions({ id: "a", canPlan: true, plannedCase: null }, ctx);
+    expect(unplanned.items.map((i) => i.label)).toEqual(["Plan into…", "Show on Equipment", "Open the warehouse page"]);
     expect(unplanned.items[0].children?.map((c) => c.label)).toEqual(["LX-02", "VID-04"]);
   });
-  test("a packed line, or a line inside a sealed case, has no ⋯ items", () => {
-    expect(buildPackingLineActions({ id: "a", canPlan: false, plannedCase: null }, { cases, onPlanInto }).items).toEqual([]);
-    expect(buildPackingLineActions({ id: "a", canPlan: true, plannedCase: { id: "sl", label: "SEAL-01", sealed: true } }, { cases, onPlanInto }).items).toEqual([]);
+  test("a packed line, or a line inside a sealed case, keeps only the links (no plan verbs)", () => {
+    expect(buildPackingLineActions({ id: "a", canPlan: false, plannedCase: null }, ctx).items.map((i) => i.label)).toEqual(["Move it in the warehouse"]);
+    expect(
+      buildPackingLineActions({ id: "a", canPlan: true, plannedCase: { id: "sl", label: "SEAL-01", sealed: true } }, ctx).items.map((i) => i.label),
+    ).toEqual(["Show on Equipment", "Open the warehouse page"]);
   });
   test("bulk verbs carry the count and never offer a sealed case", () => {
     const actions = buildPackingBulkActions({ cases, canUnplan: true, onPlanInto });

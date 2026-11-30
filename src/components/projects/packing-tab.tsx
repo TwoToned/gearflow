@@ -117,12 +117,15 @@ function PackingBody({ projectId, versionId, data }: { projectId: string; versio
   const dropTargets: DropTarget[] = [{ id: null, label: UNPLANNED_LABEL, sealed: false }, ...caseRefs];
 
   const renderRow = ({ item, categoryName }: PlannableLine) => {
-    const menu: ActionMenuSpec = canManage
-      ? buildPackingLineActions(
-          { id: item.id, canPlan: canDragLine(item), plannedCase: plannedCaseOf(item, containers) },
-          { cases: caseRefs, onPlanInto: (id, label) => void planInto([item.id], id ? { id, label: label ?? "" } : null) },
-        )
-      : { items: [] };
+    const menu: ActionMenuSpec = buildPackingLineActions(
+      { id: item.id, canPlan: canManage && canDragLine(item), plannedCase: plannedCaseOf(item, containers) },
+      {
+        cases: caseRefs,
+        onPlanInto: (id, label) => void planInto([item.id], id ? { id, label: label ?? "" } : null),
+        onShowOnEquipment: () => router.push(`/projects/${projectId}?tab=equipment`),
+        onOpenWarehouse: () => router.push(`/warehouse/${projectId}`),
+      },
+    );
     return (
       <PackingLineRow
         key={item.id}

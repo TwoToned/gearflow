@@ -67,6 +67,20 @@ export async function applyLineagePatch(
   await applyLineagePoolChange(ctx, { orgId: a.orgId, projectId: a.doc.projectId, lineItemId: a.doc.id, actor: a.actor, now: a.now, before: [...others, asPoolRow(a.doc)], after: [...others, patched] });
 }
 
+/**
+ * A sale row is about to switch source (`saleMode`): the lineage goes from its current rows to the same rows with
+ * this one's `saleMode` changed. NEW_STOCK -> FROM_RENTAL_STOCK returns what the row took to the pool (unless another
+ * copy of the lineage still takes it); the reverse takes it again. The ONE pool path for a source switch and its Undo.
+ */
+export async function applyLineageSourceChange(
+  ctx: MutationCtx,
+  a: { orgId: string; doc: Doc<"projectLineItems">; saleMode: "NEW_STOCK" | "FROM_RENTAL_STOCK"; actor: SaleActor; now: number },
+): Promise<void> {
+  const others = (await loadLineageRows(ctx, a.orgId, a.doc.projectId, a.doc.lineageId ?? a.doc.id, new Set([a.doc.id]))).map(asPoolRow);
+  const switched: PoolRow = { ...asPoolRow(a.doc), saleMode: a.saleMode };
+  await applyLineagePoolChange(ctx, { orgId: a.orgId, projectId: a.doc.projectId, lineItemId: a.doc.id, actor: a.actor, now: a.now, before: [...others, asPoolRow(a.doc)], after: [...others, switched] });
+}
+
 /** A whole version's rows are about to be deleted: apply the change for every lineage they touch (call BEFORE deleting). */
 export async function applyVersionDeletePool(ctx: MutationCtx, a: { orgId: string; projectId: string; rows: Doc<"projectLineItems">[]; actor: SaleActor; now: number }): Promise<void> {
   const gone = new Set(a.rows.map((r) => r.id));

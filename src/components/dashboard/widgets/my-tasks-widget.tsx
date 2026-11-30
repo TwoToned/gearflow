@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
-import { addDays, startOfDay } from "date-fns";
+import { addDays, format, startOfDay } from "date-fns";
 import { useNativeMyOpenTasks } from "@/hooks/use-native-dashboard";
 import { useProjectTaskWrites } from "@/hooks/use-project-tasks-writes";
 import { useStableNow } from "@/hooks/use-stable-now";
@@ -35,7 +35,7 @@ function useSetTaskDue() {
   return async (t: OpenTask, daysFromToday: 0 | 1, now: number) => {
     let res: { changed: boolean; auditId: string };
     try {
-      res = await writes.update(t.id, { dueDate: addDays(startOfDay(now), daysFromToday).getTime() });
+      res = await writes.update(t.id, { dueDate: format(addDays(startOfDay(now), daysFromToday), "yyyy-MM-dd") });
     } catch (e) {
       showError(e, { fallbackTitle: "Couldn't change the due date" });
       return;

@@ -30,6 +30,7 @@ import {
 import { useActiveOrganization } from "@/lib/auth-client";
 import { useCanDo } from "@/lib/use-permissions";
 import { FadeIn } from "@/components/ui/motion";
+import { SettingsHeaderActions } from "@/components/settings/settings-header-slot";
 
 import { Button } from "@/components/ui/button";
 import { DeleteDialog } from "@/components/ui/delete-dialog";
@@ -239,14 +240,8 @@ export default function CheckItemsPage() {
   return (
     <FadeIn>
       <div className="space-y-6">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h2 className="t-heading text-fg">Check Items</h2>
-            <p className="text-[12px] text-fg-3">
-              Define quality check items that can be assigned to models for warehouse prep &amp; return.
-            </p>
-          </div>
-          {canCreate && (
+        {canCreate && (
+          <SettingsHeaderActions>
             <Button
               size="sm"
               onClick={() => {
@@ -255,10 +250,10 @@ export default function CheckItemsPage() {
               }}
             >
               <Plus className="mr-2 h-4 w-4" />
-              Add Check Item
+              Add check item
             </Button>
-          )}
-        </div>
+          </SettingsHeaderActions>
+        )}
 
         {items.length > 5 && (
           <Input

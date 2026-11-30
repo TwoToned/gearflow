@@ -20,23 +20,32 @@ cd "$(dirname "$0")/.."
 
 BASELINE_FILE=".date-format-ratchet-baseline"
 PATTERN='format\([^)]*,[[:space:]]*"[^"]*(MMM|EEE)[^"]*"'
+# Second axis (widened after #1447): a hard-coded or ambient locale — `toLocale(Date|Time)?String(`
+# / `Intl.(DateTimeFormat|NumberFormat)(` whose first argument is a string-literal locale
+# ("en-AU"), `undefined`, `[]`, or absent. Those render the same for every org instead of
+# following the org's format settings (`useFormatters()` / `src/lib/formatters.ts`).
+LOCALE_PATTERN='(toLocale(Date|Time)?String|Intl\.(DateTimeFormat|NumberFormat))\((\)|\[\]|undefined|"en(-[A-Za-z]+)?"|'"'"'en(-[A-Za-z]+)?'"'"')'
 # `grep -c ... || true` (not `grep | wc -l`): under `pipefail`, a zero-match grep (exit 1)
 # inside the pipeline would abort the script before it ever reports a 0 count.
-current=$(grep -rInE "$PATTERN" src --include='*.ts' --include='*.tsx' 2>/dev/null \
-  | grep -cE -v '\.test\.|\.spec\.|__tests__|src/lib/formatters\.ts' || true)
-current=${current:-0}
+count_matches() {
+  local n
+  n=$(grep -rInE "$1" src --include='*.ts' --include='*.tsx' 2>/dev/null \
+    | grep -cE -v '\.test\.|\.spec\.|__tests__|src/lib/formatters\.ts' || true)
+  echo "${n:-0}"
+}
+current=$(( $(count_matches "$PATTERN") + $(count_matches "$LOCALE_PATTERN") ))
 baseline=$(cat "$BASELINE_FILE" 2>/dev/null || echo 0)
 
-echo "inline display-date-format count: current=$current baseline=$baseline"
+echo "inline display-date/locale-format count: current=$current baseline=$baseline"
 
 if [ "$current" -gt "$baseline" ]; then
-  echo "❌ Inline display-date format() calls grew ${baseline} -> ${current}. Route the new"
-  echo "   call(s) through a named role in src/lib/formatters.ts (formatDate/formatDateDayMonth/"
-  echo "   formatDateLong/formatDateWithTime/formatMonthYear) instead of a new format(x, \"…\") string."
+  echo "❌ Inline date/locale format calls grew ${baseline} -> ${current}. Route the new call(s)"
+  echo "   through a named role in src/lib/formatters.ts (useFormatters() in components) instead of"
+  echo "   a new format(x, \"…\") string or a hard-coded toLocale*String / Intl locale."
   exit 1
 fi
 if [ "$current" -lt "$baseline" ]; then
-  echo "✅ Inline display-date format() calls dropped ${baseline} -> ${current}. Lock it in:"
+  echo "✅ Inline date/locale format calls dropped ${baseline} -> ${current}. Lock it in:"
   echo "   echo ${current} > ${BASELINE_FILE}"
 fi
 echo "✅ ratchet holds."

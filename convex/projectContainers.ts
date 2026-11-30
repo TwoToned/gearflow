@@ -4,6 +4,11 @@ import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { resolveVersionId, versionRows } from "./lib/versionScope";
 
+/** How many rows sharing one `by_cuid` id the case-tag lookup scans. An id is
+ *  unique by intent; anything past 1 is a duplicate or a cross-org collision,
+ *  so a small cap covers it without an unbounded read (R-9.8). */
+const MAX_SAME_ID_ROWS = 8;
+
 /**
  * Reads for ProjectContainer (#1296 packing containers — build plan phase
  * 1a). Writes live in `projectContainersWrites.ts` (phase 1b).
@@ -52,10 +57,10 @@ export const listForProject = query({
     const bulkAssetIds = [...new Set(withCounts.filter((c) => c.kind === "BULK_ASSET" && c.bulkAssetId).map((c) => c.bulkAssetId as string))];
     const [assetDocs, bulkAssetDocs] = await Promise.all([
       Promise.all(assetIds.map(async (id) =>
-        (await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", id)).collect()).find((a) => a.organizationId === orgId),
+        (await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", id)).take(MAX_SAME_ID_ROWS)).find((a) => a.organizationId === orgId),
       )),
       Promise.all(bulkAssetIds.map(async (id) =>
-        (await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", id)).collect()).find((b) => b.organizationId === orgId),
+        (await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", id)).take(MAX_SAME_ID_ROWS)).find((b) => b.organizationId === orgId),
       )),
     ]);
     const assetTagById = new Map(assetDocs.filter((a): a is NonNullable<typeof a> => !!a).map((a) => [a.id, a.assetTag]));

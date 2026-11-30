@@ -13,7 +13,8 @@ import { computeLineTotal } from "./lib/lineTotal";
 import { sameValue, undoMarkerId, type FieldValue } from "./lib/fieldEditUndo";
 import { assertWithinUndoWindow } from "./lib/undoWindow";
 import { lineUnits } from "./lib/fulfillment";
-import { lineHasPrepProgress } from "./lib/saleSource";
+// Despite the name it tests ANY line (picked, prepped, packed, out or back): a kit member's per-job edit reads it too.
+import { saleLineHasPrepProgress as lineHasPrepProgress } from "./lib/saleSource";
 import { syncItemizedKitForLine } from "./lib/kitItemized";
 import { removeLineItemCascadeCore } from "./projectLineItems";
 
@@ -112,6 +113,18 @@ async function catalogueQuantity(ctx: MutationCtx, parent: Doc<"projectLineItems
   return Math.max(hit?.quantity ?? 0, 0);
 }
 
+/** Every gate on a bulk member's quantity change (the forward write's own; the Undo re-runs the started-gate). */
+async function assertQuantityChangeAllowed(ctx: MutationCtx, member: Doc<"projectLineItems">, parent: Doc<"projectLineItems">, quantity: number): Promise<void> {
+  const refuse = (code: string, message: string) => new ConvexError({ code, message });
+  if (!Number.isInteger(quantity) || quantity < 1) throw refuse("BAD_QUANTITY", "A kit member needs a quantity of at least 1. Take it off the kit to remove it.");
+  if (!member.bulkAssetId) throw refuse("NOT_BULK", "A serialised member is one unit: take it off the kit instead.");
+  if (quantity === (member.quantity ?? 0)) throw refuse("NO_CHANGE", "That is already the quantity.");
+  const ceiling = Math.max(await catalogueQuantity(ctx, parent, member), member.quantity ?? 0);
+  if (quantity > ceiling) throw refuse("OVER_KIT_QUANTITY", `The kit holds ${ceiling} of this member. Change the kit itself to hold more.`);
+  const accessories = await assertNotStarted(ctx, member, parent);
+  if (accessories.length > 0) throw refuse("HAS_ACCESSORIES", "This member carries accessories that scale with it: use Sync members to change it.");
+}
+
 function newMemberValues(member: Doc<"projectLineItems">, quantity: number): Values {
   const rest = (member.description ?? "").replace(/^\d+x\s+/, "");
   const lineTotal = member.unitPrice != null ? computeLineTotal(Number(member.unitPrice), quantity, member.duration ?? 1, undefined) : null;
@@ -127,15 +140,8 @@ export const setKitMemberQuantityNative = mutation({
     await requireOrgPermission(ctx, a.orgId, "project", "manage_line_items");
     const actor = await resolveActor(ctx, a.actor);
     await assertAuditIdFree(ctx, a.auditId);
-    if (!Number.isInteger(a.quantity) || a.quantity < 1) throw new ConvexError({ code: "BAD_QUANTITY", message: "A kit member needs a quantity of at least 1. Take it off the kit to remove it." });
-
     const { member, parent } = await loadMember(ctx, a.id, a.orgId);
-    if (!member.bulkAssetId) throw new ConvexError({ code: "NOT_BULK", message: "A serialised member is one unit: take it off the kit instead." });
-    if (a.quantity === (member.quantity ?? 0)) throw new ConvexError({ code: "NO_CHANGE", message: "That is already the quantity." });
-    const ceiling = Math.max(await catalogueQuantity(ctx, parent, member), member.quantity ?? 0);
-    if (a.quantity > ceiling) throw new ConvexError({ code: "OVER_KIT_QUANTITY", message: `The kit holds ${ceiling} of this member. Change the kit itself to hold more.` });
-    const accessories = await assertNotStarted(ctx, member, parent);
-    if (accessories.length > 0) throw new ConvexError({ code: "HAS_ACCESSORIES", message: "This member carries accessories that scale with it: use Sync members to change it." });
+    await assertQuantityChangeAllowed(ctx, member, parent, a.quantity);
 
     const before = pick(member, LINE_FIELDS);
     const after = newMemberValues(member, a.quantity);
@@ -231,20 +237,29 @@ async function undoQuantity(ctx: MutationCtx, a: UndoArgs, snap: MemberSnapshot,
   return parent;
 }
 
+/** Every snapshotted row is this org's and its id is still free (nothing took its place). */
+async function assertRowsFree(ctx: MutationCtx, lines: RowDoc[], orgId: string): Promise<void> {
+  for (const l of lines) {
+    const id = l.id as string;
+    const exists = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", id)).first();
+    if (exists || l.organizationId !== orgId) throw changed();
+  }
+}
+
+/** A serialised member's asset is not claimed by another line of this job and version meanwhile. */
+async function assertAssetUnclaimed(ctx: MutationCtx, member: RowDoc | undefined, parent: Doc<"projectLineItems">): Promise<void> {
+  const assetId = member?.assetId as string | undefined;
+  if (!assetId) return;
+  const claims = await ctx.db.query("projectLineItems").withIndex("by_assetId", (q) => q.eq("assetId", assetId)).collect();
+  if (claims.some((c) => c.organizationId === parent.organizationId && c.projectId === parent.projectId && c.versionId === parent.versionId)) throw changed();
+}
+
 async function undoRemoval(ctx: MutationCtx, a: UndoArgs, snap: MemberSnapshot): Promise<Doc<"projectLineItems">> {
   const parent = await loadParent(ctx, snap.parentId, a.orgId);
   if (lineHasPrepProgress(parent, [])) throw STARTED;
   const lines = snap.rows?.lines ?? [];
-  for (const l of lines) {
-    const id = l.id as string;
-    const exists = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", id)).first();
-    if (exists || l.organizationId !== a.orgId) throw changed();
-  }
-  const member = lines.find((l) => l.id === snap.memberId);
-  if (member?.assetId) {
-    const claims = await ctx.db.query("projectLineItems").withIndex("by_assetId", (q) => q.eq("assetId", member.assetId as string)).collect();
-    if (claims.some((c) => c.organizationId === a.orgId && c.projectId === parent.projectId && c.versionId === parent.versionId)) throw changed();
-  }
+  await assertRowsFree(ctx, lines, a.orgId);
+  await assertAssetUnclaimed(ctx, lines.find((l) => l.id === snap.memberId), parent);
   for (const l of lines) await ctx.db.insert("projectLineItems", l as never);
   for (const u of snap.rows?.units ?? []) await ctx.db.insert("projectLineItemUnits", u as never);
   return parent;

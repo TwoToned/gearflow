@@ -6,7 +6,7 @@ import { roundCurrency } from "./lineTotal";
  */
 
 /** A model's rate for one day of one unit, or `undefined` when it has none. */
-export function memberDayRate(model: { defaultRentalPrice?: number | null; dailyRate?: number | null } | null | undefined): number | undefined {
+function memberDayRate(model: { defaultRentalPrice?: number | null; dailyRate?: number | null } | null | undefined): number | undefined {
   const rate = model?.defaultRentalPrice ?? model?.dailyRate;
   return rate == null ? undefined : Number(rate);
 }

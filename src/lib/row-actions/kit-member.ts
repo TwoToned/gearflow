@@ -1,7 +1,7 @@
 import { Trash2 } from "lucide-react";
 
-import type { ActionMenuSpec, RowActionBuilder } from "@/lib/primitives/types";
-import { lineHasPrepProgress } from "../../../convex/lib/saleSource";
+import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primitives/types";
+import { saleLineHasPrepProgress as lineHasPrepProgress } from "../../../convex/lib/saleSource";
 
 /** The facts about a kit member the menu and the inline quantity depend on (all already on the row). */
 export interface KitMemberRow {
@@ -14,7 +14,7 @@ export interface KitMemberRow {
 }
 
 /** True while the member is still the plan's to change: not picked, prepped, packed, out or back (the server refuses it otherwise). */
-export function kitMemberEditable(row: KitMemberRow): boolean {
+function kitMemberEditable(row: KitMemberRow): boolean {
   return !lineHasPrepProgress(row, row.units ?? []);
 }
 
@@ -31,7 +31,7 @@ export interface KitMemberActionCtx {
  * the row's own inline cell. The action is absent, never disabled, once the member has started in the warehouse.
  */
 export const buildKitMemberActions: RowActionBuilder<KitMemberRow, KitMemberActionCtx> = (row, ctx): ActionMenuSpec => ({
-  items: [
+  items: ([
     ctx.onRemove &&
       kitMemberEditable(row) && {
         key: "remove-from-kit",
@@ -46,5 +46,5 @@ export const buildKitMemberActions: RowActionBuilder<KitMemberRow, KitMemberActi
           confirmLabel: "Remove from the kit",
         },
       },
-  ].filter((e): e is NonNullable<typeof e> => !!e),
+  ] as Array<ActionItem | false | undefined>).filter((e): e is ActionItem => !!e),
 });

@@ -24,11 +24,18 @@ import { isLiveVersionRow } from "./projectLocks";
  * sync), one day, times the member's quantity. No rate = BLANK, never a price-looking $0.
  */
 
+/** True when the carried total must not move: the project is missing / foreign, or its pricing is locked on this (live) version. */
+async function totalIsFrozen(ctx: MutationCtx, parent: Doc<"projectLineItems">): Promise<boolean> {
+  const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", parent.projectId)).first();
+  if (!project || project.organizationId !== parent.organizationId) return true;
+  return project.pricingLocked === true && isLiveVersionRow(project, parent.versionId);
+}
+
 /**
  * Write the derived total onto one ITEMIZED kit parent (a no-op for any other line, and when it already holds).
  * `members` may be passed when the caller has just read them; otherwise they are read here, org-checked.
  */
-export async function syncItemizedKitTotal(
+async function syncItemizedKitTotal(
   ctx: MutationCtx,
   parent: Doc<"projectLineItems">,
   now: number,
@@ -39,9 +46,7 @@ export async function syncItemizedKitTotal(
   // member's quantity edit is structural (patchNative never gates it) but it must not move the kit's billed
   // total, so the total stays frozen until the lock is cleared (the same rule `assertPricingUnlocked` states).
   // A non-live version is exempt, exactly as everywhere else.
-  const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", parent.projectId)).first();
-  if (!project || project.organizationId !== parent.organizationId) return false;
-  if (project.pricingLocked === true && isLiveVersionRow(project, parent.versionId)) return false;
+  if (await totalIsFrozen(ctx, parent)) return false;
   const rows = members ?? (await kitChildrenOf(ctx, parent.organizationId, parent.id));
   const total = itemizedKitTotal(rows);
   // An ITEMIZED parent carries no price of its own: its members are the price.

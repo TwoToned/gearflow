@@ -16,50 +16,45 @@ import type { LineItemData } from "./equipment-row-types";
 
 export type SaleSourceChoice = { assetId?: string; bulkAssetId?: string };
 
+interface PickerProps {
+  item: LineItemData;
+  onClose: () => void;
+  onConfirm: (item: LineItemData, choice: SaleSourceChoice) => Promise<unknown>;
+}
+
 /**
  * `Sell from the rental fleet…` (a new-stock sale, before it is prepped): choose the fleet unit the sale disposes of.
  * A serialised model takes one asset by tag (the add-sale form's own lookup), a bulk model one of its stock rows.
  * Writes nothing itself: `onConfirm` is the tab's one `setSaleSource` closure (ONE write, ONE exact Undo).
  */
-export function SaleSourceDialog({
-  item,
-  onClose,
-  onConfirm,
-}: {
-  item: LineItemData | null;
-  onClose: () => void;
-  onConfirm: (item: LineItemData, choice: SaleSourceChoice) => Promise<unknown>;
-}) {
-  const { data: activeOrg } = useActiveOrganization();
-  const orgId = activeOrg?.id;
-  const title = item ? equipmentRowModel(item).title : "";
-  const bulkModel = item?.model?.assetType === "BULK";
-  const [tag, setTag] = React.useState("");
-  const [lookupTag, setLookupTag] = React.useState("");
-  const [bulkId, setBulkId] = React.useState<string | null>(null);
+export function SaleSourceDialog({ item, onClose, onConfirm }: { item: LineItemData | null } & Omit<PickerProps, "item">) {
+  return (
+    <Dialog open={item != null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-md">{item && <Picker key={item.id} item={item} onClose={onClose} onConfirm={onConfirm} />}</DialogContent>
+    </Dialog>
+  );
+}
+
+function Picker(p: PickerProps) {
+  const bulk = p.item.model?.assetType === "BULK";
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Sell {equipmentRowModel(p.item).title} from the rental fleet</DialogTitle>
+        <DialogDescription>
+          The sale stops taking stock from the new-stock pool (it goes back) and sells {bulk ? `${p.item.quantity} from a fleet stock row` : "one fleet unit"} instead.
+          Only before the line is prepped; Undo puts it all back.
+        </DialogDescription>
+      </DialogHeader>
+      {bulk ? <BulkPicker {...p} /> : <SerialisedPicker {...p} />}
+    </>
+  );
+}
+
+function ChoiceFooter({ choice, item, onClose, onConfirm }: PickerProps & { choice: SaleSourceChoice | null }) {
   const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => {
-    setTag("");
-    setLookupTag("");
-    setBulkId(null);
-  }, [item?.id]);
-
-  const bulkRows = useAuthedQuery(api.bulkAssets.listByModel, item && orgId && bulkModel && item.modelId ? { modelId: item.modelId, orgId } : "skip");
-  const activeBulk = (bulkRows ?? []).filter((b) => b.isActive !== false);
-  const chosenBulk = bulkId ?? activeBulk[0]?.id ?? null;
-  const { data: lookup, isLoading } = useServerQuery({
-    queryKey: ["sale-source-asset-lookup", orgId, lookupTag],
-    queryFn: () => lookupAssetByTag(lookupTag, undefined, undefined, undefined),
-    enabled: !!item && !bulkModel && lookupTag.length > 0,
-  });
-  const asset = lookup?.found ? lookup.asset : null;
-  const sameModel = !!asset && asset.modelId === item?.modelId;
-  const choice: SaleSourceChoice | null = bulkModel
-    ? chosenBulk ? { bulkAssetId: chosenBulk } : null
-    : asset && sameModel ? { assetId: asset.id } : null;
-
   const submit = async () => {
-    if (!item || !choice) return;
+    if (!choice) return;
     setBusy(true);
     try {
       await onConfirm(item, choice);
@@ -70,36 +65,53 @@ export function SaleSourceDialog({
       setBusy(false);
     }
   };
-
   return (
-    <Dialog open={item != null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Sell {title} from the rental fleet</DialogTitle>
-          <DialogDescription>
-            The sale stops taking stock from the new-stock pool (it goes back) and sells {bulkModel ? `${item?.quantity ?? 0} from a fleet stock row` : "one fleet unit"} instead.
-            Only before the line is prepped; Undo puts it all back.
-          </DialogDescription>
-        </DialogHeader>
-        {bulkModel ? (
-          <BulkChoice rows={bulkRows === undefined ? undefined : activeBulk} chosen={chosenBulk} onChoose={setBulkId} />
-        ) : (
-          <SerialisedChoice
-            tag={tag}
-            onTag={setTag}
-            onLookup={() => setLookupTag(tag.trim())}
-            lookupTag={lookupTag}
-            loading={isLoading}
-            assetTag={asset?.assetTag ?? null}
-            wrongModel={!!asset && !sameModel}
-          />
-        )}
-        <DialogFooter>
-          <Button type="button" variant="line" onClick={onClose}>Cancel</Button>
-          <Button type="button" disabled={busy || !choice} onClick={() => void submit()}>Sell from the fleet</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <DialogFooter>
+      <Button type="button" variant="line" onClick={onClose}>Cancel</Button>
+      <Button type="button" disabled={busy || !choice} onClick={() => void submit()}>Sell from the fleet</Button>
+    </DialogFooter>
+  );
+}
+
+function BulkPicker(p: PickerProps) {
+  const { data: activeOrg } = useActiveOrganization();
+  const orgId = activeOrg?.id;
+  const [picked, setPicked] = React.useState<string | null>(null);
+  const rows = useAuthedQuery(api.bulkAssets.listByModel, orgId && p.item.modelId ? { modelId: p.item.modelId, orgId } : "skip");
+  const active = rows?.filter((b) => b.isActive !== false);
+  const chosen = picked ?? active?.[0]?.id ?? null;
+  return (
+    <>
+      <BulkChoice rows={active} chosen={chosen} onChoose={setPicked} />
+      <ChoiceFooter {...p} choice={chosen ? { bulkAssetId: chosen } : null} />
+    </>
+  );
+}
+
+function SerialisedPicker(p: PickerProps) {
+  const { data: activeOrg } = useActiveOrganization();
+  const [tag, setTag] = React.useState("");
+  const [lookupTag, setLookupTag] = React.useState("");
+  const { data: lookup, isLoading } = useServerQuery({
+    queryKey: ["sale-source-asset-lookup", activeOrg?.id, lookupTag],
+    queryFn: () => lookupAssetByTag(lookupTag, undefined, undefined, undefined),
+    enabled: lookupTag.length > 0,
+  });
+  const asset = lookup?.found ? lookup.asset : null;
+  const sameModel = !!asset && asset.modelId === p.item.modelId;
+  return (
+    <>
+      <SerialisedChoice
+        tag={tag}
+        onTag={setTag}
+        onLookup={() => setLookupTag(tag.trim())}
+        lookupTag={lookupTag}
+        loading={isLoading}
+        assetTag={asset?.assetTag ?? null}
+        wrongModel={!!asset && !sameModel}
+      />
+      <ChoiceFooter {...p} choice={asset && sameModel ? { assetId: asset.id } : null} />
+    </>
   );
 }
 
@@ -129,6 +141,19 @@ function BulkChoice({
   );
 }
 
+function LookupNote(p: { loading: boolean; assetTag: string | null; wrongModel: boolean; lookupTag: string }) {
+  if (p.loading) {
+    return <p className="flex items-center gap-2 text-caption text-muted"><Loader2 className="h-3.5 w-3.5 animate-spin" />Looking up…</p>;
+  }
+  if (p.wrongModel) {
+    return <p className="flex items-center gap-2 text-caption text-t-out"><XCircle className="h-3.5 w-3.5" />{p.assetTag} is not the same model as this sale.</p>;
+  }
+  if (p.assetTag) {
+    return <p className="flex items-center gap-2 text-caption text-ok"><CheckCircle2 className="h-3.5 w-3.5" />Selling <span className="t-mono">{p.assetTag}</span></p>;
+  }
+  return <p className="flex items-center gap-2 text-caption text-t-out"><XCircle className="h-3.5 w-3.5" />No asset found with tag &quot;{p.lookupTag}&quot;.</p>;
+}
+
 function SerialisedChoice(p: {
   tag: string;
   onTag: (v: string) => void;
@@ -156,16 +181,7 @@ function SerialisedChoice(p: {
         />
         <Button type="button" variant="line" onClick={p.onLookup}>Find</Button>
       </div>
-      {p.lookupTag &&
-        (p.loading ? (
-          <p className="flex items-center gap-2 text-caption text-muted"><Loader2 className="h-3.5 w-3.5 animate-spin" />Looking up…</p>
-        ) : p.wrongModel ? (
-          <p className="flex items-center gap-2 text-caption text-t-out"><XCircle className="h-3.5 w-3.5" />{p.assetTag} is not the same model as this sale.</p>
-        ) : p.assetTag ? (
-          <p className="flex items-center gap-2 text-caption text-ok"><CheckCircle2 className="h-3.5 w-3.5" />Selling <span className="t-mono">{p.assetTag}</span></p>
-        ) : (
-          <p className="flex items-center gap-2 text-caption text-t-out"><XCircle className="h-3.5 w-3.5" />No asset found with tag &quot;{p.lookupTag}&quot;.</p>
-        ))}
+      {p.lookupTag && <LookupNote loading={p.loading} assetTag={p.assetTag} wrongModel={p.wrongModel} lookupTag={p.lookupTag} />}
     </div>
   );
 }

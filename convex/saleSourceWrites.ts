@@ -70,16 +70,31 @@ async function validateChoice(ctx: MutationCtx, line: Doc<"projectLineItems">, o
   if ((c.assetId == null) === (c.bulkAssetId == null)) {
     throw new ConvexError({ code: "CHOOSE_STOCK", message: "Choose the unit to sell: one serialised asset or one bulk stock row." });
   }
-  if (c.assetId) {
-    const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", c.assetId as string)).first();
-    if (!asset || asset.organizationId !== orgId) throw new ConvexError({ code: "NOT_FOUND", message: "Asset not found in this organization." });
-    if (asset.modelId !== line.modelId) throw new ConvexError({ code: "WRONG_MODEL", message: `${asset.assetTag} is not the same model as this line.` });
-    if ((line.quantity ?? 0) !== 1) throw new ConvexError({ code: "SERIALISED_QTY", message: "A serialised unit sells one at a time: set the quantity to 1 first." });
-    return;
-  }
-  const bulk = await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", c.bulkAssetId as string)).first();
+  if (c.assetId) return validateAsset(ctx, line, orgId, c.assetId);
+  return validateBulk(ctx, line, orgId, c.bulkAssetId as string);
+}
+
+async function validateAsset(ctx: MutationCtx, line: Doc<"projectLineItems">, orgId: string, assetId: string): Promise<void> {
+  const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", assetId)).first();
+  if (!asset || asset.organizationId !== orgId) throw new ConvexError({ code: "NOT_FOUND", message: "Asset not found in this organization." });
+  if (asset.modelId !== line.modelId) throw new ConvexError({ code: "WRONG_MODEL", message: `${asset.assetTag} is not the same model as this line.` });
+  if ((line.quantity ?? 0) !== 1) throw new ConvexError({ code: "SERIALISED_QTY", message: "A serialised unit sells one at a time: set the quantity to 1 first." });
+}
+
+async function validateBulk(ctx: MutationCtx, line: Doc<"projectLineItems">, orgId: string, bulkAssetId: string): Promise<void> {
+  const bulk = await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", bulkAssetId)).first();
   if (!bulk || bulk.organizationId !== orgId) throw new ConvexError({ code: "NOT_FOUND", message: "Bulk asset not found in this organization." });
   if (bulk.modelId !== line.modelId) throw new ConvexError({ code: "WRONG_MODEL", message: `${bulk.assetTag} is not the same model as this line.` });
+}
+
+/** The forward write's line gates: a NEW_STOCK sale with a model, not prepped, and the chosen unit valid. */
+async function loadSwitchableLine(ctx: MutationCtx, a: { id: string; orgId: string; assetId?: string; bulkAssetId?: string }): Promise<Doc<"projectLineItems">> {
+  const line = await loadSaleLine(ctx, a.id, a.orgId);
+  if (line.saleMode !== "NEW_STOCK") throw new ConvexError({ code: "NO_CHANGE", message: "This sale is not taking stock from the new-stock pool." });
+  if (!line.modelId) throw new ConvexError({ code: "NO_MODEL", message: "This sale has no model, so there is no fleet unit to sell." });
+  await assertNotPrepped(ctx, line);
+  await validateChoice(ctx, line, a.orgId, { assetId: a.assetId, bulkAssetId: a.bulkAssetId });
+  return line;
 }
 
 /** Dispose the chosen unit exactly as the add path does; returns the bulk quantity that left the fleet and any non-blocking warning. */
@@ -126,12 +141,8 @@ export const setSaleSourceNative = mutation({
     const actor = await resolveActor(ctx, a.actor);
     await assertAuditIdFree(ctx, a.auditId);
 
-    const line = await loadSaleLine(ctx, a.id, a.orgId);
-    if (line.saleMode !== "NEW_STOCK") throw new ConvexError({ code: "NO_CHANGE", message: "This sale is not taking stock from the new-stock pool." });
-    if (!line.modelId) throw new ConvexError({ code: "NO_MODEL", message: "This sale has no model, so there is no fleet unit to sell." });
-    await assertNotPrepped(ctx, line);
+    const line = await loadSwitchableLine(ctx, a);
     const choice: Choice = { assetId: a.assetId, bulkAssetId: a.bulkAssetId };
-    await validateChoice(ctx, line, a.orgId, choice);
 
     const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", line.projectId)).first();
     if (!project || project.organizationId !== a.orgId) throw new ConvexError("Forbidden: project belongs to another organization.");

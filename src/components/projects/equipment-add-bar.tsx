@@ -40,7 +40,7 @@ const ADD_KINDS = [
 const TEMPLATE_KIND = { key: "template", label: "Templates", browse: true };
 
 /** A saved group template as the popover offers it (`groupTemplates`, applied through the existing `applyNative`). */
-export interface AddTemplate {
+interface AddTemplate {
   id: string;
   name: string;
   /** `Beta 52A ×1, SM57 ×3`: its members, as words. */
@@ -48,12 +48,39 @@ export interface AddTemplate {
   itemCount: number;
 }
 
-export function templateResults(templates: readonly AddTemplate[] | undefined, query: string): AddBarResult[] {
+function templateResults(templates: readonly AddTemplate[] | undefined, query: string): AddBarResult[] {
   const q = query.trim().toLowerCase();
   return (templates ?? [])
     .filter((t) => !q || t.name.toLowerCase().includes(q))
     .slice(0, 8)
     .map((t) => ({ id: t.id, kind: "template", title: t.name, subtitle: `group of ${t.itemCount}${t.members ? ` · ${t.members}` : ""}`, detail: "Template" }));
+}
+
+/** A chip whose results need no catalogue read: a dialog kind's one "Add … as a …" offer, or the saved templates. */
+function earlyResults(kind: string | null, query: string, templates: readonly AddTemplate[] | undefined): AddBarResult[] | null {
+  if (kind && DIALOG_KINDS[kind]) {
+    return [{ id: `dialog:${kind}`, kind, title: `Add "${query}" as a ${DIALOG_NOUN[kind]}`, detail: "Opens the form" }];
+  }
+  return kind === "template" ? templateResults(templates, query) : null;
+}
+
+/** What adding a result that is not a catalogue line does: open its form, or apply the template. */
+function specialAdd(
+  r: AddBarResult,
+  h: { dialog: (kind: UnifiedAddKind) => void; template: (r: AddBarResult) => Promise<void> },
+): (() => void | Promise<void>) | null {
+  if (r.kind === "template") return () => h.template(r);
+  return DIALOG_KINDS[r.kind] ? () => h.dialog(dialogKindFor(r)) : null;
+}
+
+/** A second Enter on a result opens its form; a template has none, so it does nothing. */
+function openEditorFor(r: AddBarResult, open: (kind: UnifiedAddKind, modelId?: string) => void): void {
+  if (r.kind !== "template") open(dialogKindFor(r), r.kind === "gear" ? r.id : undefined);
+}
+
+/** The popover's kind chips: the Templates chip only when there are saved templates and a way to apply one. */
+function kindsFor(templates: readonly AddTemplate[] | undefined, onApply: unknown) {
+  return templates?.length && onApply ? [...ADD_KINDS, TEMPLATE_KIND] : ADD_KINDS;
 }
 
 const DIALOG_KINDS: Record<string, UnifiedAddKind> = { "sub-hire": "sub-hire", custom: "custom", sale: "sale" };
@@ -177,19 +204,16 @@ function useEquipmentAdd({
 
   const search = React.useCallback(
     async (query: string, kind: string | null): Promise<AddBarResult[]> => {
-      if (kind && DIALOG_KINDS[kind]) {
-        return [{ id: `dialog:${kind}`, kind, title: `Add "${query}" as a ${DIALOG_NOUN[kind]}`, detail: "Opens the form" }];
-      }
-      if (kind === "template") return templateResults(templates, query);
+      const early = earlyResults(kind, query, templates);
+      if (early) return early;
       if (!orgId) return [];
       const hits = kind === "kit" ? [] : ((await convex.query(api.search.models, { orgId, query })) as ModelHit[]);
       const free = await freeFor(convex, orgId, projectId, hits);
       const tagged = kind === "kit" || kind === "custom" ? [] : await tagResults(convex, orgId, query, labels.current);
       const models = [...tagged, ...modelResults(hits, existingQtyByModel, labels.current, free).filter((r) => !tagged.some((t) => t.id === r.id))];
       const kits = kind === "gear" ? [] : kitResults((await convex.query(api.search.kits, { orgId, query })) as KitHit[], labels.current);
-      // Free text with no chip chosen also offers the two kinds that are not in the catalogue.
-      const saved = kind === null ? templateResults(templates, query) : [];
-      return [...models, ...kits, ...saved, ...(kind === null ? freeTextOffers(query) : [])];
+      // No chip chosen: saved templates match too, and free text also offers the two kinds that are not in the catalogue.
+      return [...models, ...kits, ...(kind === null ? [...templateResults(templates, query), ...freeTextOffers(query)] : [])];
     },
     [convex, orgId, projectId, existingQtyByModel, templates],
   );
@@ -220,8 +244,8 @@ function useEquipmentAdd({
 
   const add = React.useCallback(
     async (r: AddBarResult) => {
-      if (DIALOG_KINDS[r.kind]) return openDialog(dialogKindFor(r));
-      if (r.kind === "template") return applyTemplate(r);
+      const special = specialAdd(r, { dialog: openDialog, template: applyTemplate });
+      if (special) return special();
       if (!writes.enabled) return void toast.error("Not ready, try again in a moment.");
       try {
         // Blank price: the server auto-prices (and leaves a rate-less model unpriced).
@@ -390,12 +414,12 @@ export function EquipmentAdd({
     <>
     <TargetPicker targets={targets ?? []} value={categoryId ?? ""} onChange={setTargetId} />
     <AddBarCommand
-      kinds={templates && onApplyTemplate && templates.length > 0 ? [...ADD_KINDS, TEMPLATE_KIND] : ADD_KINDS}
+      kinds={kindsFor(templates, onApplyTemplate)}
       allLabel="All"
       search={search}
       onAdd={add}
       // A template has no editor: a second Enter on it does nothing rather than opening a form for a kind that is not one.
-      onOpenEditor={(r) => (r.kind === "template" ? undefined : openDialog(dialogKindFor(r), r.kind === "gear" ? r.id : undefined))}
+      onOpenEditor={(r) => openEditorFor(r, openDialog)}
       placeholder="Model, kit, asset tag, supplier item…"
       disabled={disabled}
       autoFocus

@@ -251,9 +251,9 @@ describe("testTagAssetsWrites.undoCreateNative / undoReactivateNative", () => {
   });
 
   test("undoCreate refuses another user, the server-clock window, an edit and a test since", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(NOW);
     const t = makeT(); await seedMember(t);
     await t.run(async (ctx) => { await ctx.db.insert("members", { id: "m2", organizationId: ORG, userId: "user_2", role: "admin" }); });
-    const clock = vi.spyOn(Date, "now").mockReturnValue(NOW);
     try {
       await create(t);
       await expect(undoCreate(t, { actor: { userId: "user_2", userName: "Bob" } }, { subject: "user_2", orgId: ORG, role: "admin" })).rejects.toThrow(/Only the person/);

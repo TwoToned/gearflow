@@ -2747,6 +2747,11 @@ export default defineSchema({
     status: v.optional(enums.AssignmentStatus),
     phase: v.optional(enums.ProjectPhase),
     isProjectManager: v.optional(v.boolean()),
+    // "Preferred crew for this job" (Logistics crew rows' `preferred` tag). Set only by
+    // `crewAssignmentsWrites.setPreferredNative`; absent = not preferred (`false` is never stored, so
+    // there is one representation). It is NOT the person's PREFERRED availability block: that is a
+    // different, derived fact about a day, read from `crewAvailability`.
+    preferred: v.optional(v.boolean()),
     startDate: v.optional(v.number()),
     startTime: v.optional(v.string()),
     endDate: v.optional(v.number()),

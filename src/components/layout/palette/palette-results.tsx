@@ -2,6 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 import { StatusWord } from "@/components/ui/status-word";
+import { useFormatters } from "@/components/providers/format-provider";
 import { jobStatusLabel } from "@/lib/list-views/jobs";
 import { getStatusIntent } from "@/lib/status-colors";
 import type { PaletteRow, PaletteSection } from "@/lib/palette/model";
@@ -24,11 +25,15 @@ interface RowProps {
 
 /** The right-hand words: a job's dot-word status, a hint, and the drill affordance. */
 function RowTail({ row, selected, isMobile }: Pick<RowProps, "row" | "selected" | "isMobile">) {
+  const { formatDateDayMonth } = useFormatters();
+  const from = row.dates ? formatDateDayMonth(new Date(row.dates.startMs)) : null;
+  const to = row.dates ? formatDateDayMonth(new Date(row.dates.endMs)) : null;
   return (
     <>
       {row.status && (
         <StatusWord status={{ label: jobStatusLabel(row.status), intent: getStatusIntent("project", row.status) }} className="shrink-0 text-[12px]" />
       )}
+      {from && to && <span className="shrink-0 font-mono text-[11.5px] text-fg-3">{from === to ? from : `${from} – ${to}`}</span>}
       {row.hint && <span className={row.hint.startsWith("/") ? KBD : "shrink-0 text-xs text-fg-3/70"}>{row.hint}</span>}
       {row.hasChildren && selected && !isMobile && <kbd className={KBD}>Tab →</kbd>}
       {row.hasChildren && isMobile && <ChevronRight className="h-4 w-4 shrink-0 text-fg-3/60" aria-hidden />}

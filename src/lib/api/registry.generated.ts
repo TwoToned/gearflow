@@ -54128,6 +54128,48 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "scheduleBoard.subHireRequests",
+    "module": "scheduleBoard",
+    "fn": "subHireRequests",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "subHire",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "subHire",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "endMs",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "startMs",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "1810374176adf92f",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "Sub-hire items asked of a supplier (order still draft or confirmed) over a date range: model, supplier, quantity, hire window. No money.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "search.clients",
     "module": "search",
     "fn": "clients",
@@ -56775,6 +56817,122 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "stability": "tracks-app",
     "summary": null,
     "danger": null,
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "subHireShortfallManyWrites.coverShortfallManyNative",
+    "module": "subHireShortfallManyWrites",
+    "fn": "coverShortfallManyNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "subHire",
+        "action": "update"
+      },
+      {
+        "resource": "subHire",
+        "action": "create"
+      },
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "models",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "285bc6067ee70fd2",
+    "returnsSha": "2a9dcbeca57b06dc",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "subHireShortfallManyWrites.undoShortfallManyNative",
+    "module": "subHireShortfallManyWrites",
+    "fn": "undoShortfallManyNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "subHire",
+        "action": "update"
+      },
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "covers",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "f354a2869a36f29f",
+    "returnsSha": "f338caaf0dd24d0e",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
     "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
@@ -73040,10 +73198,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1408,
-  agentReachable: 761,
-  queries: 495,
-  mutations: 913,
-  agentReachableQueries: 357,
-  agentReachableMutations: 404,
+  total: 1411,
+  agentReachable: 764,
+  queries: 496,
+  mutations: 915,
+  agentReachableQueries: 358,
+  agentReachableMutations: 406,
 } as const;

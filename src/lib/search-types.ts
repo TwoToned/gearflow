@@ -31,4 +31,6 @@ export type SearchResult = {
   isChild?: boolean;
   /** Status field for projects (used by warehouse filtering) */
   status?: string;
+  /** A job's rental window (ms): the palette prints it as a mono range. */
+  dates?: { startMs: number; endMs: number };
 };

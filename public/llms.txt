@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (761 agent-reachable)
+## Operations (764 agent-reachable)
 
 ### (uncategorised)
 - `categorySlotsWrites.moveSubHireGroupToCategory` (mutation, scope: project:manage_line_items,subHire:update)
@@ -49,6 +49,8 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `projectTasksWrites.undoUpdateNative` (mutation, scope: work:update,project:update)
 - `projectTasksWrites.updateNative` (mutation, scope: work:update,project:update)
 - `projectTemplateWrites.applyTemplateNative` (mutation, scope: project:create,project:update)
+- `subHireShortfallManyWrites.coverShortfallManyNative` (mutation, scope: subHire:update,subHire:create,project:manage_line_items)
+- `subHireShortfallManyWrites.undoShortfallManyNative` (mutation, scope: subHire:update,project:manage_line_items)
 - `subHiresWrites.coverShortfallNative` (mutation, scope: subHire:update,subHire:create,project:manage_line_items)
 - `subHiresWrites.undoShortfallNative` (mutation, scope: subHire:update,project:manage_line_items,subHire:delete)
 
@@ -651,6 +653,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 
 ### subHire
 - `dashboardSubHire.bundle` (query, scope: subHire:read)
+- `scheduleBoard.subHireRequests` (query, scope: subHire:read)
 - `subHireMedia.getById` (query, scope: subHire:read)
 - `subHireMedia.list` (query, scope: subHire:read)
 - `subHires.getById` (query, scope: subHire:read)

@@ -60,3 +60,9 @@ export async function readableSearchTypes(ctx: QueryCtx, orgId: string): Promise
   const readable = new Set(resources.filter((_, i) => allowed[i]));
   return new Set(SEARCH_RESULT_TYPES.filter((t) => readable.has(SEARCH_RESULT_RESOURCE[t])));
 }
+
+/** A job's rental window as the palette prints it (search result + Recent row); absent unless both ends are numbers. */
+export function jobDates(p: { rentalStartDate?: unknown; rentalEndDate?: unknown }): { startMs: number; endMs: number } | undefined {
+  const { rentalStartDate: s, rentalEndDate: e } = p;
+  return typeof s === "number" && typeof e === "number" ? { startMs: s, endMs: e } : undefined;
+}

@@ -5,6 +5,7 @@ import { callerMayRead, requireOrgReadFor } from "./lib/auth";
 import { isConfirmedOrLater } from "./lib/availabilityCore";
 import type { Doc } from "./_generated/dataModel";
 import { loadSchedule } from "./lib/scheduleFetch";
+import { loadSubHireRequests } from "./lib/scheduleSubHireRequests";
 import type { JobFacts } from "./lib/scheduleBoard";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 
@@ -78,6 +79,24 @@ export const grid = query({
   },
 });
 
+/**
+ * The model-day sheet's `Sub-hire requested` rows: sub-hire items asked of a supplier (order still
+ * DRAFT or CONFIRMED) whose hire window overlaps the range. Its own guard: it reads `subHire`, so
+ * a role that cannot read sub-hires gets none (never an error: the sheet just has no such section).
+ * No money leaves it (`convex/lib/scheduleSubHireRequests.ts`).
+ */
+export const subHireRequests = query({
+  args: { orgId: v.string(), startMs: v.number(), endMs: v.number() },
+  handler: async (ctx, { orgId, startMs, endMs }) => {
+    await requireOrgReadFor(ctx, orgId, "subHire");
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs || endMs - startMs > MAX_RANGE_DAYS * DAY_MS) {
+      throw new ConvexError({ code: "INVALID_RANGE", message: `The schedule range must be 1 to ${MAX_RANGE_DAYS} days.` });
+    }
+    if (!(await callerMayRead(ctx, orgId, "subHire"))) return { truncated: false, rows: [] };
+    return loadSubHireRequests(ctx, orgId, { startMs, endMs });
+  },
+});
+
 export const jobs = query({
   args: { orgId: v.string(), startMs: v.number(), endMs: v.number() },
   handler: async (ctx, { orgId, startMs, endMs }) => {
@@ -94,6 +113,11 @@ export const jobs = query({
 export const agentOps: AgentOpsAnnotations = {
   grid: {
     summary: "The free gear count per model per day over a date range (held and pencilled demand, from the overbooking engine claims).",
+    danger: "low",
+    mcpTier: 3,
+  },
+  subHireRequests: {
+    summary: "Sub-hire items asked of a supplier (order still draft or confirmed) over a date range: model, supplier, quantity, hire window. No money.",
     danger: "low",
     mcpTier: 3,
   },

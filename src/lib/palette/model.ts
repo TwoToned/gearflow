@@ -30,6 +30,8 @@ export interface PaletteRow {
   mono?: string;
   /** A job's status, rendered as a dot-word. */
   status?: string;
+  /** A job's rental window (ms), rendered as a mono range at the right. */
+  dates?: { startMs: number; endMs: number };
   /** Muted text at the right (a type word, a `/command`). */
   hint?: string;
   isChild?: boolean;
@@ -105,7 +107,7 @@ function splitNumber(type: SearchResultType, title: string): { mono?: string; ti
 }
 
 /** One search result (or resolved Recent row) as a palette row. */
-export function recordRow(r: Pick<SearchResult, "id" | "type" | "title" | "subtitle" | "href" | "status" | "isChild">): PaletteRow {
+export function recordRow(r: Pick<SearchResult, "id" | "type" | "title" | "subtitle" | "href" | "status" | "isChild" | "dates">): PaletteRow {
   return {
     id: `${r.type}-${r.id}`,
     ...splitNumber(r.type, r.title),
@@ -113,6 +115,7 @@ export function recordRow(r: Pick<SearchResult, "id" | "type" | "title" | "subti
     icon: `type:${r.type}`,
     href: r.href,
     status: r.type === "project" ? r.status : undefined,
+    dates: r.type === "project" ? r.dates : undefined,
     isChild: r.isChild || undefined,
     recent: isRecentType(r.type) ? { type: r.type, id: r.id } : undefined,
   };

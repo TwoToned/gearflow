@@ -15,6 +15,7 @@ import { ROLLUP_SUBTOTAL_LABEL } from "@/lib/category-pricing-display";
 import type { ActionItem, ActionMenuSpec, FactColumn, LineRowData, LineRowSectionData, RowFlag, RowSelection } from "@/lib/primitives/types";
 import { buildCategoryActions } from "@/lib/row-actions/category";
 import { buildAccessoryRowActions } from "@/lib/row-actions/accessory";
+import { buildKitMemberActions, kitMemberHasQuantity } from "@/lib/row-actions/kit-member";
 import { buildGearLineActions, type GearLineActionCtx } from "@/lib/row-actions/gear-line";
 import { buildGroupActions } from "@/lib/row-actions/group";
 import { buildSubHireActions } from "@/lib/row-actions/subhire";
@@ -82,6 +83,9 @@ export interface EquipmentHandlers {
   unsellLine?: (item: LineItemData) => void;
   /** A new-stock sale's `Sell from the rental fleet…` (before it is prepped): absent without `asset:update` + line edit. */
   sellFromFleet?: (item: LineItemData) => void;
+  /** A kit member on THIS job (`kitMemberWrites`, exact Undo): a bulk member's quantity, and taking a member off. Absent without `manage_line_items`. */
+  setKitMemberQuantity?: (member: LineItemData, quantity: number) => Promise<unknown>;
+  removeKitMember?: (member: LineItemData) => void;
   /** `Duplicate` and a kit line's `Sync members from the kit` (BK-E writes); absent without `manage_line_items`. */
   duplicateLine?: (item: LineItemData) => void;
   syncKit?: (item: LineItemData) => void;
@@ -254,10 +258,18 @@ const caseLabelOf = (c: Ctx, item: LineItemData): string | undefined => {
   return id ? c.caseLabels?.get(id) : undefined;
 };
 
-/** A kit member: `in kit`, its serial, no menu (nothing edits a member alone: see the hand-back). */
-function kitChildRow(k: LineItemData, c: Ctx): LineRowData {
+/**
+ * A kit member: `in kit`, its serial, and (per job only, owner decision 2026-12-01) an inline quantity for a bulk
+ * member and a `Remove from this kit on this job` ⋯, both absent once the member has started in the warehouse.
+ */
+function kitChildRow(k: LineItemData, c: Ctx, inKit: boolean): LineRowData {
   const m = equipmentRowModel(k);
+  const h = inKit ? c.handlers : ({} as Partial<EquipmentHandlers>);
+  const editQty = h.setKitMemberQuantity && kitMemberHasQuantity({ ...k, title: m.title });
+  const remove = h.removeKitMember ? () => h.removeKitMember?.(k) : undefined;
   return {
+    cells: editQty ? { qty: <InlineEditableQuantity value={k.quantity} onSave={(next) => h.setKitMemberQuantity!(k, next)} /> } : undefined,
+    menu: buildKitMemberActions({ ...k, title: m.title }, { onRemove: remove }),
     id: k.id,
     kind: "gear",
     // Equipment bulk verbs act on lines, never on a kit/accessory child.
@@ -338,7 +350,7 @@ function removedAccessoryRow(parent: LineItemData, r: { key: string; name: strin
 function childRows(item: LineItemData, c: Ctx): LineRowData[] | undefined {
   const kids = (item.childLineItems ?? []) as LineItemData[];
   const rows = [
-    ...kids.map((k) => (k.childKind === "ACCESSORY" ? accessoryRow(item, k, c) : kitChildRow(k, c))),
+    ...kids.map((k) => (k.childKind === "ACCESSORY" ? accessoryRow(item, k, c) : kitChildRow(k, c, !!item.kitId))),
     ...(item.removedAccessories ?? []).map((r) => removedAccessoryRow(item, r, c)),
   ];
   const footer = accessoriesFooter(item, kids, c);

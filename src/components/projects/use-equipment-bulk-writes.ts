@@ -133,6 +133,41 @@ export function useEquipmentLineCopyWrites({
     }
   };
 
+  /** A kit member on THIS job: ONE write, ONE exact Undo (refused if anything changed since). The catalogue kit is untouched. */
+  const setKitMemberQuantity = async (id: string, quantity: number) => {
+    try {
+      const res = await lineItemWrites.setKitMemberQuantity(id, quantity);
+      invalidate();
+      announceListWrite({
+        title: `Kit member now ×${quantity} on this job`,
+        undoneTitle: "Kit member quantity put back",
+        performUndo: async () => {
+          await lineItemWrites.undoKitMemberChange(id, res.auditId);
+          invalidate();
+        },
+      });
+    } catch (e) {
+      showError(e, { fallbackTitle: "Could not change the kit member" });
+    }
+  };
+
+  const removeKitMember = async (id: string) => {
+    try {
+      const res = await lineItemWrites.removeKitMember(id);
+      invalidate();
+      announceListWrite({
+        title: "Member taken off the kit on this job",
+        undoneTitle: "Member put back on the kit",
+        performUndo: async () => {
+          await lineItemWrites.undoKitMemberChange(id, res.auditId);
+          invalidate();
+        },
+      });
+    } catch (e) {
+      showError(e, { fallbackTitle: "Could not take the member off the kit" });
+    }
+  };
+
   /** A new-stock sale -> the rental fleet (before it is prepped): ONE write, ONE exact Undo (refused if anything changed since). */
   const setSaleSource = async (id: string, choice: { assetId?: string; bulkAssetId?: string }) => {
     try {
@@ -153,5 +188,5 @@ export function useEquipmentLineCopyWrites({
     }
   };
 
-  return { duplicateLine, syncKit, setKitPricing, setSaleSource };
+  return { duplicateLine, syncKit, setKitPricing, setSaleSource, setKitMemberQuantity, removeKitMember };
 }

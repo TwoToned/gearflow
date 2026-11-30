@@ -1369,6 +1369,8 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   const handlers: EquipmentHandlers = {
     commentOn: lineExtras.commentOn,
     sellFromFleet: lineExtras.sellFromFleet,
+    setKitMemberQuantity: canDragEquipment ? (m, q) => lineCopyWrites.setKitMemberQuantity(m.id, q) : undefined,
+    removeKitMember: canDragEquipment ? (m) => void lineCopyWrites.removeKitMember(m.id) : undefined,
     renameLine: canDragEquipment ? lineExtras.renameLine : undefined,
     duplicateLine: canDragEquipment ? (item) => void lineCopyWrites.duplicateLine(item.id) : undefined,
     syncKit: canDragEquipment ? (item) => void lineCopyWrites.syncKit(item.id) : undefined,

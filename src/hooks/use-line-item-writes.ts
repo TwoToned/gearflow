@@ -237,6 +237,9 @@ export function useLineItemWrites() {
   const undoDuplicateM = useMutation(api.lineItemDuplicateWrites.undoDuplicateLineNative);
   const kitPricingM = useMutation(api.kitPricingWrites.setKitPricingModeNative);
   const undoKitPricingM = useMutation(api.kitPricingWrites.undoKitPricingModeNative);
+  const kitMemberQtyM = useMutation(api.kitMemberWrites.setKitMemberQuantityNative);
+  const kitMemberRemoveM = useMutation(api.kitMemberWrites.removeKitMemberNative);
+  const kitMemberUndoM = useMutation(api.kitMemberWrites.undoKitMemberChangeNative);
   const saleSourceM = useMutation(api.saleSourceWrites.setSaleSourceNative);
   const undoSaleSourceM = useMutation(api.saleSourceWrites.undoSaleSourceNative);
 
@@ -610,6 +613,29 @@ export function useLineItemWrites() {
     undoKitPricingMode: async (id: string, forwardAuditId: string): Promise<{ projectId: string }> => {
       try {
         return await undoKitPricingM({ orgId: requireOrg(), id, forwardAuditId, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    /** A kit member on THIS job: a bulk member's quantity, or taking a member off. Each has the one exact Undo below. */
+    setKitMemberQuantity: async (id: string, quantity: number): Promise<{ auditId: string }> => {
+      try {
+        return await kitMemberQtyM({ orgId: requireOrg(), id, quantity, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    removeKitMember: async (id: string): Promise<{ auditId: string }> => {
+      try {
+        return await kitMemberRemoveM({ orgId: requireOrg(), id, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    undoKitMemberChange: async (id: string, forwardAuditId: string): Promise<{ projectId: string }> => {
+      try {
+        return await kitMemberUndoM({ orgId: requireOrg(), id, forwardAuditId, auditId: createId(), actor: actor(), now: Date.now() });
       } catch (e) {
         throw mapNativeWriteError(e);
       }

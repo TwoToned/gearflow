@@ -1654,6 +1654,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
             showPhoneBar={selectedLineItemIds.length === 0}
             invalidate={invalidate}
             onOpenDialog={openAddDialog}
+            targets={typedCategories.map((c) => ({ id: c.id, label: c.name }))}
           />
         }
       />

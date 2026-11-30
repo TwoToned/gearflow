@@ -15,7 +15,7 @@ vi.mock("@/hooks/use-line-item-writes", () => ({
   useLineItemWrites: () => ({ enabled: true, add, addKit: vi.fn(), remove: vi.fn() }),
 }));
 
-import { EquipmentAdd, alreadyHereHint } from "./equipment-add-bar";
+import { EquipmentAdd, alreadyHereHint, pushJustAdded, type JustAdded } from "./equipment-add-bar";
 import { EquipmentToolbar } from "./equipment-toolbar";
 
 const onOpenDialog = vi.fn();
@@ -115,6 +115,29 @@ describe("EquipmentToolbar", () => {
     unmount();
     render(<EquipmentAdd projectId="p1" orgId="o1" showPhoneBar={false} invalidate={vi.fn()} onOpenDialog={onOpenDialog} />);
     expect(screen.queryByRole("button", { name: /Add line/ })).toBeNull();
+  });
+
+  it("`to <category>` sends the category with the add, and Just added lists the line with a Remove", async () => {
+    render(
+      <EquipmentAdd
+        projectId="p1" orgId="o1" showPhoneBar invalidate={vi.fn()} onOpenDialog={onOpenDialog}
+        targets={[{ id: "c1", label: "Lighting" }, { id: "c2", label: "Audio" }]}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Add/ }));
+    await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Add to category" }), "c2");
+    await userEvent.type(screen.getByPlaceholderText(/Model, kit/), "mov");
+    await screen.findByRole("option", { name: /Moving head/ });
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+    expect(add.mock.calls[0][1]).toMatchObject({ modelId: "m1", categoryId: "c2" });
+    expect(await screen.findByRole("button", { name: "Remove Moving head" })).toBeTruthy();
+  });
+
+  it("pushJustAdded keeps the last four, newest first, without duplicates", () => {
+    let list: JustAdded[] = [];
+    for (const n of ["a", "b", "c", "d", "e", "c"]) list = pushJustAdded(list, { lineId: n, title: n });
+    expect(list.map((e) => e.lineId)).toEqual(["c", "e", "d", "b"]);
   });
 
   it("alreadyHereHint names the quantity the server's merge would produce", () => {

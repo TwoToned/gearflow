@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultListState } from "@/lib/list-url-state";
-import { KITS_SPEC, KIT_COLUMNS, kitFlags, kitRowOf, kitSegments, kitStatus, kitsQueryArgs, type KitSource } from "./kits";
+import { KITS_SPEC, KIT_COLUMNS, completeCell, kitFlags, kitRowOf, kitSegments, kitStatus, kitsQueryArgs, type KitSource } from "./kits";
 import { LOCATIONS_SPEC, LOCATION_COLUMNS, capacityText, locationRowOf, locationSegments, locationsQueryArgs, type LocationSource } from "./locations";
 
 const kit = (over: Partial<KitSource> = {}): KitSource => ({
@@ -37,6 +37,14 @@ describe("kits list view", () => {
     expect(kitFlags(kit({ state: { key: "INCOMPLETE", missing: [], booking: null, reportedMissing: true } }))).toEqual([{ label: "Reported missing", tone: "error" }]);
     expect(kitStatus(kit({ state: null }))).toMatchObject({ label: "—" });
     expect(kitStatus(kit({ state: { key: "CHECKED_OUT", missing: [], booking: null, reportedMissing: false } }))).toMatchObject({ label: "Out", intent: "primary" });
+  });
+
+  it("the Complete cell is red with the first missing item named, green when complete, absent when unknown", () => {
+    const inc = kit({ state: { key: "INCOMPLETE", missing: [{ label: "PA805", why: "lost" }, { label: "X", why: "short" }], booking: null, reportedMissing: false } });
+    expect(completeCell(inc.state)).toEqual({ label: "Missing 2", tone: "error", second: "PA805" });
+    expect(completeCell(kit().state)).toEqual({ label: "Complete", tone: "success" });
+    expect(completeCell(null)).toBeUndefined();
+    expect(kitRowOf(kit()).subtitle).toBe("Shure ULXD4Q · 5 items");
   });
 
   it("a blank price stays blank; no job prints a dash", () => {

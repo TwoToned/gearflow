@@ -115,6 +115,17 @@ export function kitStatus(k: Pick<KitSource, "state">): StatusValue {
 
 const DASH: Fact = { kind: "text", label: "—" };
 
+/**
+ * The Complete cell's words: `Missing 1` (red) with the first missing item named under it, or `Complete`
+ * (green); undefined while the state is unknown (a dash, never a guess).
+ */
+export function completeCell(state: KitSource["state"]): { label: string; tone: "error" | "success"; second?: string } | undefined {
+  if (!state) return undefined;
+  if (state.key !== "INCOMPLETE") return { label: "Complete", tone: "success" };
+  const n = state.missing.length;
+  return { label: n > 0 ? `Missing ${n}` : "Missing", tone: "error", second: state.missing[0]?.label };
+}
+
 /** The "Complete" column: unknown (budget ran out) prints a dash, never a guess. */
 function completeFact(state: KitSource["state"]): Fact {
   if (!state) return DASH;
@@ -147,7 +158,7 @@ export function kitRowOf(k: KitSource, menu?: ActionMenuSpec): LineRowData {
     id: k.id,
     kind: "kit",
     title: k.assetTag,
-    subtitle: [k.name, k.category?.name].filter(Boolean).join(" · ") || undefined,
+    subtitle: [k.name, k.itemCount != null ? `${k.itemCount} ${k.itemCount === 1 ? "item" : "items"}` : undefined, k.category?.name].filter(Boolean).join(" · ") || undefined,
     tags: k.tags?.length ? k.tags : undefined,
     flags: kitFlags(k),
     facts,

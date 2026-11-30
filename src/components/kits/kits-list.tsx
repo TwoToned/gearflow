@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { api } from "../../../convex/_generated/api";
 import { MediaThumbnail } from "@/components/media/media-thumbnail";
+import { ToneText, TwoLineCell } from "@/components/ui/list-cells";
 import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import type { ListPrimary } from "@/components/ui/list-page-parts";
@@ -29,6 +30,7 @@ import {
   KIT_ITEM_HEADER,
   KIT_ITEM_SORT_KEY,
   kitFilters,
+  completeCell,
   kitRowOf,
   kitSegments,
   kitsQueryArgs,
@@ -114,8 +116,8 @@ function KitsListInner({ orgId }: { orgId: string | undefined }) {
   const openNew = () => router.push("/kits?new=1");
   useKeyboardShortcut("n", () => canCreate && openNew());
 
-  const rows = items.map((k) =>
-    kitRowOf(
+  const rows = items.map((k) => {
+    const row = kitRowOf(
       k,
       buildKitActions(k.assetTag, {
         onOpen: () => router.push(`/kits/${k.id}`),
@@ -124,8 +126,15 @@ function KitsListInner({ orgId }: { orgId: string | undefined }) {
         onMarkComplete: canUpdate && k.state?.reportedMissing ? () => void markComplete(k.id, k.assetTag) : undefined,
         onForceReturn: canCheckIn && k.state?.key === "CHECKED_OUT" ? () => void forceReturn([k.id]) : undefined,
       }),
-    ),
-  );
+    );
+    const complete = completeCell(k.state);
+    return {
+      ...row,
+      cells: complete
+        ? { complete: <TwoLineCell first={<ToneText tone={complete.tone}>{complete.label}</ToneText>} second={complete.second} /> }
+        : undefined,
+    };
+  });
   const photos = React.useMemo(() => new Map(items.map((k) => [k.id, k.media])), [items]);
   const primary: ListPrimary | undefined = canCreate ? { label: "+ New kit", onSelect: openNew } : undefined;
 

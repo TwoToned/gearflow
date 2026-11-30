@@ -11,6 +11,8 @@ import { ScheduleTestDialog } from "@/components/test-tag/schedule-test-dialog";
 import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import type { ListPrimary } from "@/components/ui/list-page-parts";
+import { ToneText } from "@/components/ui/list-cells";
+import { StatusWord } from "@/components/ui/status-word";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
@@ -30,6 +32,7 @@ import {
   testTagQueryArgs,
   testTagRowOf,
   testTagSegments,
+  overdueDays,
   type TestTagSource,
 } from "@/lib/list-views/test-tag";
 import { announceListWrite } from "@/lib/list-write-toast";
@@ -37,6 +40,7 @@ import { buildTestTagActions, buildTestTagBulkActions, buildTestTagPageMenu } fr
 import { showError } from "@/lib/show-error";
 import type { ScheduleItem } from "@/lib/test-tag-schedule";
 import { itemHistoryReportUrl } from "@/lib/test-tag-reports";
+import type { LineRowData } from "@/lib/primitives/types";
 import { useCanDo } from "@/lib/use-permissions";
 import type { OrgSettings } from "@/lib/org-settings-types";
 
@@ -107,8 +111,8 @@ function TestTagListInner({ orgId }: { orgId: string | undefined }) {
     }
   };
 
-  const rows = items.map((t) =>
-    testTagRowOf(
+  const rows = items.map((t) => {
+    const row = testTagRowOf(
       t,
       buildTestTagActions({
         onOpen: () => router.push(`/test-and-tag/${t.id}`),
@@ -117,8 +121,9 @@ function TestTagListInner({ orgId }: { orgId: string | undefined }) {
         onSchedule: canSchedule && t.state !== "RETIRED" ? () => setScheduling([scheduleItem(t)]) : undefined,
         onExportReport: canReport ? () => void window.open(itemHistoryReportUrl(t.id), "_blank") : undefined,
       }),
-    ),
-  );
+    );
+    return { ...row, cells: testTagCells(row, t, now) };
+  });
   const primary: ListPrimary | undefined = canCreate ? { label: "+ Register item", onSelect: () => router.push("/test-and-tag/new") } : undefined;
 
   return (
@@ -163,4 +168,13 @@ function TestTagListInner({ orgId }: { orgId: string | undefined }) {
       <ScheduleTestDialog items={scheduling} onClose={() => setScheduling(null)} />
     </>
   );
+}
+
+/** Desktop cells: Result is the state's dot-word (Passed green, Failed / Overdue red, Due amber); Next due reads `7d overdue` in red. */
+function testTagCells(row: LineRowData, t: TestTagSource, now: number): Record<string, React.ReactNode> {
+  const days = overdueDays(t, now);
+  return {
+    ...(row.status ? { result: <StatusWord status={row.status} /> } : {}),
+    ...(days !== undefined ? { nextDue: <ToneText tone="error">{`${days}d overdue`}</ToneText> } : {}),
+  };
 }

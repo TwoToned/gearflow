@@ -117,6 +117,11 @@ function nextDueFact(t: TestTagSource): Fact {
   return t.state === "FAILED" && t.nextDueDate == null ? { kind: "text", label: "After repair" } : dateFact(t.nextDueDate);
 }
 
+/** Whole days an OVERDUE item is past its next-due date (never below 1); undefined for any other state. */
+export function overdueDays(t: Pick<TestTagSource, "state" | "nextDueDate">, now: number): number | undefined {
+  return t.state === "OVERDUE" && t.nextDueDate != null ? Math.max(1, Math.floor((now - t.nextDueDate) / 86_400_000)) : undefined;
+}
+
 export function testTagRowOf(t: TestTagSource, menu?: ActionMenuSpec): LineRowData {
   const facts: Record<string, Fact> = {
     lastTest: dateFact(t.lastTestDate),

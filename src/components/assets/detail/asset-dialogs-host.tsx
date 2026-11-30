@@ -71,7 +71,7 @@ export function AssetDialogsHost({
         open={dialog === "force"}
         onOpenChange={close("force")}
         title={`Force return ${tag}?`}
-        description="The line on its job is marked returned and the unit goes back to AVAILABLE at its home location. The return check is skipped and the skip is logged. Use this when scanning isn't possible."
+        description="Its line on the job is marked returned, and the unit goes back to Available at its home location. The return check is skipped and the skip is logged. Use this when scanning is not possible."
         confirmLabel="Force return"
         onConfirm={() => { setDialog(null); void attempt(async () => { await warehouse.forceReturnAsset(id); toast.success(`${tag} force returned to available`); }, "Couldn't force return"); }}
         pending={false}

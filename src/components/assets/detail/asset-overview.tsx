@@ -5,14 +5,13 @@ import Link from "next/link";
 import type { NativeAssetDetail } from "@/lib/asset-detail-reconstruct";
 import type { AssetHealth, HealthFix } from "../../../../convex/lib/assetHealth";
 import type { AssetTabKey } from "@/lib/asset-tabs";
-import { MediaThumbnail } from "@/components/media/media-thumbnail";
 import { ChecklistSection, type ChecklistRow } from "@/components/ui/checklist-section";
 import { CanDo } from "@/components/auth/permission-gate";
 import { CustomFieldsDisplay } from "@/components/custom-fields/custom-fields-display";
 import { AssetAccessoriesManager } from "@/components/assets/asset-accessories-manager";
 import { identityRows, type IdentityRow } from "@/lib/asset-identity";
 import { cn, focusRing } from "@/lib/utils";
-import { Fact, LastScanFact, NowFact, ValueFact } from "./asset-facts";
+import { LastScanFact, NowFact, ValueFact } from "./asset-facts";
 
 type Asset = NativeAssetDetail;
 
@@ -58,7 +57,7 @@ function Identity({ asset }: { asset: Asset }) {
         {identityRows(asset).map((row, i) => (
           <div key={`${row.label}-${i}`} className="flex justify-between gap-3 border-t border-line py-1.5 text-table-cell">
             <dt className="text-muted">{row.label}</dt>
-            <dd className="min-w-0 text-right text-ink"><IdentityValue row={row} /></dd>
+            <dd className="min-w-0 text-left text-ink"><IdentityValue row={row} /></dd>
           </div>
         ))}
       </dl>
@@ -86,13 +85,12 @@ function ReadOnlyAccessories({ asset }: { asset: Asset }) {
  * columns, the identity, and the accessories as rows. It shows no table. Nothing here is
  * stored: health is derived (`assetHealth`), the facts are the shared components.
  */
-export function AssetOverview({ asset, health, photoUrl, actions }: { asset: Asset; health: AssetHealth; photoUrl: string | null; actions: HealthActions }) {
+export function AssetOverview({ asset, health, actions }: { asset: Asset; health: AssetHealth; photoUrl?: string | null; actions: HealthActions }) {
   return (
     <div className="space-y-8">
-      <div className="flex gap-4">
-        <MediaThumbnail url={photoUrl} alt={asset.assetTag} size={72} className="shrink-0" />
+      <div>
         <ChecklistSection
-          className="min-w-0 flex-1"
+          className="min-w-0"
           headline={health.headline}
           tone={TONE[health.headline]}
           summary={`${health.clear} of ${health.total} checks clear`}
@@ -135,9 +133,6 @@ export function AssetRail({ asset }: { asset: Asset }) {
       <NowFact asset={asset} />
       <LastScanFact asset={asset} />
       <ValueFact asset={asset} />
-      <Fact label="Model">
-        <Link href={`/assets/models/${asset.modelId}`} className={cn("font-semibold hover:underline", focusRing)}>{asset.model?.name ?? "Model"}</Link>
-      </Fact>
     </aside>
   );
 }

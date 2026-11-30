@@ -67,10 +67,13 @@ function ParentLine({ parent }: { parent: Asset["parentAsset"] }) {
 
 /** The last time this unit was seen: a scan or a check, from records that already exist (no scan write of its own). */
 export function LastScanFact({ asset }: { asset: Asset }) {
-  const at = asset.facts.lastScanAt;
+  const last = asset.facts.lastScan;
+  const at = last?.at ?? asset.facts.lastScanAt;
   return (
     <Fact label="Last scan">
       {at ? <p>{formatDate(new Date(at))}</p> : <p className="text-muted">No scan on record</p>}
+      {last && (last.by || last.where) ? <p className="text-muted">{[last.by, last.where].filter(Boolean).join(" · ")}</p> : null}
+      {last ? <p className="text-muted">{last.what}</p> : null}
     </Fact>
   );
 }

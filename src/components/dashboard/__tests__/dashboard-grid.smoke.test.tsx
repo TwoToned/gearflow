@@ -147,17 +147,28 @@ describe("DashboardGrid (smoke)", () => {
     expect(screen.getAllByRole("link", { name: "View all ›" }).map((l) => l.getAttribute("href"))).not.toContain("/activity");
   });
 
-  it("hides the Hide button in view mode and shows it in Customise mode", () => {
+  it("hides the widget ⋯ in view mode and shows it in Customise mode", () => {
     const { rerender } = render(grid(false));
-    expect(screen.queryByLabelText("Hide Fixture A")).toBeNull();
+    expect(screen.queryByLabelText("Fixture A options")).toBeNull();
     rerender(grid(true));
-    expect(screen.getByLabelText("Hide Fixture A")).toBeDefined();
+    expect(screen.getByLabelText("Fixture A options")).toBeDefined();
   });
 
-  it("clicking Hide in Customise mode calls onRemove with the widget id", () => {
+  it("the widget ⋯ opens and Hide from Home calls onRemove with the widget id", async () => {
     const onRemove = vi.fn();
     render(grid(true, onRemove));
-    fireEvent.click(screen.getByLabelText("Hide Fixture A"));
+    fireEvent.pointerDown(screen.getByLabelText("Fixture A options"), { button: 0, ctrlKey: false });
+    fireEvent.click(screen.getByLabelText("Fixture A options"));
+    fireEvent.click(await screen.findByText("Hide from Home"));
+    expect(onRemove).toHaveBeenCalledWith("fixtureA");
+  });
+
+  it("Customise: the title is focusable and Delete hides the widget (keyboard handle)", () => {
+    const onRemove = vi.fn();
+    render(grid(true, onRemove));
+    const title = screen.getByRole("heading", { name: /Fixture A/ });
+    expect(title.getAttribute("tabindex")).toBe("0");
+    fireEvent.keyDown(title, { key: "Delete" });
     expect(onRemove).toHaveBeenCalledWith("fixtureA");
   });
 
@@ -165,7 +176,7 @@ describe("DashboardGrid (smoke)", () => {
     state.isMobile = true;
     const { container } = render(grid(true));
     expect(screen.getByText("Fixture B")).toBeDefined();
-    expect(screen.queryByLabelText("Hide Fixture A")).toBeNull();
+    expect(screen.queryByLabelText("Fixture A options")).toBeNull();
     expect(container.querySelector(".react-grid-layout")).toBeNull();
     const stat = screen.getByText("42").closest(".dashboard-widget-card");
     expect(stat?.className).toContain("col-span-1");

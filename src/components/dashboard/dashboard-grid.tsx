@@ -20,6 +20,8 @@ import {
   type DashboardWidgetKind,
 } from "@/lib/dashboard-widgets";
 import { cn } from "@/lib/utils";
+import { buildHomeWidgetActions } from "@/lib/row-actions/home-widget";
+import { canMoveWidget, widthPresetsFor, withWidgetMoved, withWidgetWidth } from "@/lib/dashboard-widget-moves";
 import "./dashboard-grid.module.css";
 
 const ROW_HEIGHT = 32;
@@ -100,6 +102,12 @@ export function DashboardGrid({
     [widgets, onLayoutChange],
   );
 
+  const moveWidget = (id: string, dir: -1 | 1) => {
+    const next = withWidgetMoved(widgets, id, dir);
+    const kind = widgets.find((w) => w.id === id)?.kind;
+    if (next && kind) onLayoutChange(next, { verb: "Moved", kind });
+  };
+
   const card = (w: DashboardLayoutWidget) => {
     const def = DASHBOARD_WIDGET_REGISTRY[w.kind];
     const Component = def.component;
@@ -112,6 +120,20 @@ export function DashboardGrid({
         viewAll={viewAll}
         editMode={editing}
         onRemove={editing ? () => onRemove(w.id) : undefined}
+        onMoveKey={editing ? (dir) => moveWidget(w.id, dir) : undefined}
+        menu={
+          editing
+            ? buildHomeWidgetActions({
+                canMoveUp: canMoveWidget(widgets, w.id, -1),
+                canMoveDown: canMoveWidget(widgets, w.id, 1),
+                widths: widthPresetsFor(w.kind),
+                currentWidth: w.w,
+                onMove: (dir) => moveWidget(w.id, dir),
+                onWidth: (nw) => onLayoutChange(withWidgetWidth(widgets, w.id, nw), { verb: "Resized", kind: w.kind }),
+                onHide: () => onRemove(w.id),
+              })
+            : undefined
+        }
         widget={<Component orgId={orgId} />}
         className={isMobile ? cn(def.stat ? "col-span-1" : "col-span-2") : undefined}
       />

@@ -1,10 +1,12 @@
 "use client";
 
-import { forwardRef, useState } from "react";
+import { forwardRef, useRef, useState } from "react";
 import Link from "next/link";
 import { GripVertical, X } from "lucide-react";
 import { cn, focusRing } from "@/lib/utils";
 import type { DashboardLink } from "@/lib/dashboard-links";
+import type { ActionMenuSpec } from "@/lib/primitives/types";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { HEADER_ACTION_TAP, WidgetEditModeContext, WidgetHeaderContext } from "@/components/dashboard/widget-chrome";
 
 export interface DashboardCardProps {
@@ -15,6 +17,9 @@ export interface DashboardCardProps {
    *  react-grid-layout always mounts that node). */
   editMode: boolean;
   onRemove?: () => void;
+  /** Customise: the title is focusable (Up/Down move it, Enter opens the ⋯, Delete hides it) and the ⋯ holds Move / Width / Hide. */
+  menu?: ActionMenuSpec;
+  onMoveKey?: (dir: -1 | 1) => void;
   /** A stat tile is a number, not a list: no header outside Customise mode. */
   bare?: boolean;
   /** `View all ›` target, already gated by the caller (absent when the role can't open it). */
@@ -40,13 +45,29 @@ function CardHeader({
   title,
   editMode,
   onRemove,
+  menu,
+  onMoveKey,
   viewAll,
   countRef,
   actionRef,
-}: Pick<DashboardCardProps, "title" | "editMode" | "onRemove" | "viewAll"> & {
+}: Pick<DashboardCardProps, "title" | "editMode" | "onRemove" | "viewAll" | "menu" | "onMoveKey"> & {
   countRef: (el: HTMLElement | null) => void;
   actionRef: (el: HTMLElement | null) => void;
 }) {
+  const menuRef = useRef<HTMLSpanElement>(null);
+  const onTitleKey = (e: React.KeyboardEvent) => {
+    if (!editMode) return;
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      onMoveKey?.(e.key === "ArrowUp" ? -1 : 1);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      menuRef.current?.querySelector("button")?.click();
+    } else if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      onRemove?.();
+    }
+  };
   return (
     <div
       className={cn(
@@ -55,7 +76,14 @@ function CardHeader({
       )}
     >
       {editMode && <GripVertical className="h-3.5 w-3.5 shrink-0 text-faint" aria-hidden />}
-      <h2 className="truncate text-[13px] font-semibold text-ink">{title}</h2>
+      <h2
+        className={cn("truncate text-[13px] font-semibold text-ink", editMode && cn("rounded-sm", focusRing))}
+        tabIndex={editMode ? 0 : undefined}
+        onKeyDown={onTitleKey}
+        aria-label={editMode ? `${title}. Arrow up or down moves it, Enter opens its menu, Delete hides it.` : undefined}
+      >
+        {title}
+      </h2>
       {/* Muted, not faint: the count is real text and must pass WCAG AA contrast (harness-a11y). */}
       <span ref={countRef} className="font-mono text-[11.5px] font-medium text-muted tabular-nums" />
       <span className="ml-auto flex items-center gap-3">
@@ -69,7 +97,12 @@ function CardHeader({
             View all ›
           </Link>
         )}
-        {editMode && onRemove && (
+        {editMode && menu && (
+          <span ref={menuRef} onMouseDown={(e) => e.stopPropagation()}>
+            <ActionMenu spec={menu} label={`${title} options`} />
+          </span>
+        )}
+        {editMode && onRemove && !menu && (
           <button
             type="button"
             aria-label={`Hide ${title}`}
@@ -85,7 +118,7 @@ function CardHeader({
 }
 
 export const DashboardCard = forwardRef<HTMLDivElement, DashboardCardProps>(function DashboardCard(
-  { title, editMode, onRemove, bare = false, viewAll, widget, className, style, children, ...rest },
+  { title, editMode, onRemove, menu, onMoveKey, bare = false, viewAll, widget, className, style, children, ...rest },
   ref,
 ) {
   const [countEl, setCountEl] = useState<HTMLElement | null>(null);
@@ -99,7 +132,7 @@ export const DashboardCard = forwardRef<HTMLDivElement, DashboardCardProps>(func
       {...rest}
     >
       {(editMode || !bare) && (
-        <CardHeader title={title} editMode={editMode} onRemove={onRemove} viewAll={viewAll} countRef={setCountEl} actionRef={setActionEl} />
+        <CardHeader title={title} editMode={editMode} onRemove={onRemove} menu={menu} onMoveKey={onMoveKey} viewAll={viewAll} countRef={setCountEl} actionRef={setActionEl} />
       )}
       {/* Scroll stays for a widget whose content genuinely overflows (an open-ended feed);
           only the native scrollbar chrome is hidden, the app's existing convention. */}

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+import { formatClockTime } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useShellFeed, type ShellFeed } from "@/hooks/use-shell-feed";
@@ -22,13 +22,13 @@ function NoticeBody({ notice }: { notice: ShellNotice }) {
     <span className="flex min-w-0 flex-1 items-start gap-2.5">
       <span
         aria-label={notice.unread ? "Unread" : undefined}
-        className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", notice.unread ? "bg-red" : "bg-transparent")}
+        className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", notice.unread ? "bg-ink" : "bg-transparent")}
       />
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className="flex items-baseline justify-between gap-2">
           <span className={cn("truncate text-[13px]", notice.unread ? "font-medium text-ink" : "text-ink-2")}>{notice.title}</span>
           <span className="shrink-0 font-mono text-[11px] text-muted">
-            {formatDistanceToNow(new Date(notice.at), { addSuffix: true })}
+            {formatClockTime(notice.at)}
           </span>
         </span>
         <span className="truncate text-[12px] text-muted">

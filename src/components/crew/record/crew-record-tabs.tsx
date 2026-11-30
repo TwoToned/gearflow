@@ -80,6 +80,7 @@ export function CrewCallsTab({
         {
           onOffer: when(canUpdate && hasEmail, () => done(w.offer([c.id]))),
           onConfirm: when(canUpdate, () => done(w.confirm([c.id]))),
+          onUnconfirm: when(canUpdate, () => done(w.unconfirm([c.id]))),
           onOpenJob: c.project ? () => router.push(`/projects/${c.project!.id}?tab=logistics`) : undefined,
           onCancel: when(canUpdate, () => done(w.cancel([c.id]))),
           onRemove: when(canDelete, () => remove(c.id)),
@@ -197,21 +198,25 @@ export function CrewTimesheetsTab({
 
 // ─── Availability ────────────────────────────────────────────────────────
 
-/** Availability (spec §9m, W6): a row per block with its type word, Remove… in the ⋯ (confirmed), `+ Add block`. */
+/** Availability (spec §9m, W6): a row per block with its type word, Edit… and Remove… in the ⋯ (Remove confirmed), `+ Add block`. */
 export function CrewAvailabilityTab({
   blocks,
   firstName,
   canUpdate,
   onAdd,
+  onEdit,
   onRemove,
 }: {
   blocks: BlockSource[];
   firstName: string;
   canUpdate: boolean;
   onAdd: () => void;
+  onEdit: (id: string) => void;
   onRemove: (id: string) => void;
 }) {
-  const rows = blocks.map((b) => blockRowOf(b, buildAvailabilityBlockActions({ title: utcRange(b.startDate, b.endDate) }, { onRemove: when(canUpdate, () => onRemove(b.id)) })));
+  const rows = blocks.map((b) =>
+    blockRowOf(b, buildAvailabilityBlockActions({ title: utcRange(b.startDate, b.endDate) }, { onEdit: when(canUpdate, () => onEdit(b.id)), onRemove: when(canUpdate, () => onRemove(b.id)) })),
+  );
   return (
     <RecordRows
       noun="block"

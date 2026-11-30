@@ -43,11 +43,13 @@ export function jobDates(j: Pick<ClientJob, "rentalStartDate" | "rentalEndDate">
 /**
  * Jobs (spec §9m, C7): words Open / Completed, a row per job with its dates and status word, the row ⋯ (Open,
  * Equipment, Finance, Copy job number), bulk `Copy n numbers`, `+ New job`. Job money is not on this tab: the
- * jobs read carries no per-job total behind the job-cost line, so none is shown rather than a guess.
+ * job totals come from `clientAccount.jobTotals` (behind the job-cost line): `null` = the caller may not see money, so the
+ * Total column and the footer are absent; a job with no stored total is a blank cell, never $0.
  */
-export function ClientJobsTab({ jobs, canCreateJob, canSeeFinance, newJobHref }: { jobs: ClientJob[]; canCreateJob: boolean; canSeeFinance: boolean; newJobHref: string }) {
+export function ClientJobsTab({ jobs, jobTotals, canCreateJob, canSeeFinance, newJobHref }: { jobs: ClientJob[]; jobTotals?: { projectId: string; total: number }[] | null; canCreateJob: boolean; canSeeFinance: boolean; newJobHref: string }) {
   const router = useRouter();
   const byId = new Map(jobs.map((j) => [j.id, j]));
+  const totals = jobTotals ? new Map(jobTotals.map((t) => [t.projectId, t.total])) : null;
   const rows: RecordRow[] = jobs.map((j) => ({
     id: j.id,
     title: `${j.projectNumber} · ${j.name}`,
@@ -55,6 +57,7 @@ export function ClientJobsTab({ jobs, canCreateJob, canSeeFinance, newJobHref }:
     meta: [jobDates(j)],
     status: { label: projectStatusLabels[j.status ?? ""] ?? j.status ?? "", intent: getStatusIntent("project", j.status ?? "") } satisfies StatusValue,
     words: [CLOSED.has(j.status ?? "") ? (j.status === "CANCELLED" ? "" : "completed") : "open"].filter(Boolean),
+    ...(totals ? { amount: totals.get(j.id) ?? null } : {}),
     menu: buildClientJobActions({
       onOpen: () => router.push(`/projects/${j.id}`),
       onOpenEquipment: () => router.push(`/projects/${j.id}?tab=equipment`),
@@ -72,6 +75,8 @@ export function ClientJobsTab({ jobs, canCreateJob, canSeeFinance, newJobHref }:
       action={canCreateJob ? { label: "+ New job", onSelect: () => router.push(newJobHref) } : undefined}
       bulk={(ids) => buildCopyNumbersBulk(() => void copyText(ids.map((id) => byId.get(id)?.projectNumber).filter(Boolean).join("\n"), "job numbers"))}
       bulkNoun="job"
+      amountHeader="Total"
+      footer={totals ? (shown) => `Totals ${formatCurrency(shown.reduce((sum, r) => sum + (totals.get(r.id) ?? 0), 0))} · ${plural(shown.length, "job")}` : undefined}
     />
   );
 }
@@ -98,6 +103,8 @@ export interface AccountQuote {
   label: string | null;
   status: string;
   validUntil: number | null;
+  /** The total frozen onto the revision at send; `null` = none recorded. */
+  total?: number | null;
 }
 
 const MONEY_WORDS = [
@@ -164,7 +171,7 @@ export function ClientMoneyTab({ invoices, quotes, truncated, now, canSeeFinance
       href: `/projects/${q.projectId}?tab=finance`,
       meta: [q.validUntil ? `valid to ${day(q.validUntil)}` : null],
       status: { label: q.status.charAt(0) + q.status.slice(1).toLowerCase(), intent: q.status === "ACCEPTED" ? "success" : q.status === "EXPIRED" ? "error" : "neutral" } satisfies StatusValue,
-      amount: null,
+      amount: q.total ?? null,
       words: ["quotes"],
       menu: buildClientMoneyActions({
         onOpenFinance: canSeeFinance ? () => router.push(`/projects/${q.projectId}?tab=finance`) : undefined,

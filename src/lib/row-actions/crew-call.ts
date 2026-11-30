@@ -1,4 +1,4 @@
-import { Ban, CalendarCheck, ExternalLink, Send, UserRound, UserPlus, Users } from "lucide-react";
+import { Ban, CalendarCheck, CalendarX, ExternalLink, Send, UserRound, UserPlus, Users } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 import { canCrewCall, TOLD_ON_CANCEL } from "../../../convex/lib/crewCallTransitions";
@@ -24,6 +24,8 @@ export interface CrewCallRow {
 export interface CrewCallCtx {
   onOffer?: () => void;
   onConfirm?: () => void;
+  /** `Mark unconfirmed`: withdraws a confirmation (no mail; its toast carries the exact Undo). */
+  onUnconfirm?: () => void;
   onOpenJob?: () => void;
   onOpenPerson?: () => void;
   onCancel?: () => void;
@@ -65,6 +67,7 @@ export function buildCrewCallActions(row: CrewCallRow, ctx: CrewCallCtx): Action
     items: compact([
       offerItem(status, ctx.onOffer),
       !!ctx.onConfirm && canCrewCall(status, "confirm") && { key: "confirm", label: "Confirm", group: "edit", icon: CalendarCheck, onSelect: ctx.onConfirm },
+      !!ctx.onUnconfirm && canCrewCall(status, "unconfirm") && { key: "unconfirm", label: "Mark unconfirmed", group: "edit", icon: CalendarX, onSelect: ctx.onUnconfirm },
       ctx.onOpenJob && { key: "job", label: "Open job", group: "organise", icon: ExternalLink, onSelect: ctx.onOpenJob },
       ctx.onOpenPerson && { key: "person", label: "Open crew member", group: "organise", icon: UserRound, onSelect: ctx.onOpenPerson },
       !!ctx.onCancel && canCrewCall(status, "cancel") && {

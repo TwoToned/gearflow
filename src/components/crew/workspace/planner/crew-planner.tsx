@@ -185,6 +185,7 @@ function usePlannerMenus(p: BodyProps, all: PlannerMember[], w: Writes) {
       {
         onOffer: when(p.perms.update, () => void w.offer([c.id])),
         onConfirm: when(p.perms.update, () => void w.confirm([c.id])),
+        onUnconfirm: when(p.perms.update, () => void w.unconfirm([c.id])),
         onOpenJob: c.project ? () => router.push(logisticsHref(c.project!.id)) : undefined,
         onOpenPerson: () => router.push(`/crew/${m.id}`),
         onCancel: when(p.perms.update, () => void w.cancel([c.id])),

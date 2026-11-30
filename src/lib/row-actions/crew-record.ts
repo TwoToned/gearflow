@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec } from "@/lib/primitives/types";
 import { buildCrewCallActions, type CrewCallCtx } from "./crew-call";
@@ -33,23 +33,24 @@ export function buildCrewRecordCallActions(row: { status?: string | null; title:
   return { items: [...base.items, ...remove] };
 }
 
-/** An availability block's ⋯: Remove… (there is no edit write; a wrong block is removed and added again). */
-export function buildAvailabilityBlockActions(row: { title: string }, ctx: { onRemove?: () => void }): ActionMenuSpec {
-  return {
-    items: ctx.onRemove
-      ? [{
-          key: "remove",
-          label: "Remove…",
-          group: "danger",
-          icon: Trash2,
-          danger: true,
-          onSelect: ctx.onRemove,
-          confirm: {
-            title: `Remove the block ${row.title}?`,
-            body: "The block leaves the planner. Calls they already hold are not affected.",
-            confirmLabel: "Remove block",
-          },
-        }]
-      : [],
-  };
+/** An availability block's ⋯: Edit… (an exact Undo), then Remove… (red, confirmed). */
+export function buildAvailabilityBlockActions(row: { title: string }, ctx: { onEdit?: () => void; onRemove?: () => void }): ActionMenuSpec {
+  const items: ActionItem[] = [];
+  if (ctx.onEdit) items.push({ key: "edit", label: "Edit…", group: "edit", icon: Pencil, onSelect: ctx.onEdit });
+  if (ctx.onRemove) {
+    items.push({
+      key: "remove",
+      label: "Remove…",
+      group: "danger",
+      icon: Trash2,
+      danger: true,
+      onSelect: ctx.onRemove,
+      confirm: {
+        title: `Remove the block ${row.title}?`,
+        body: "The block leaves the planner. Calls they already hold are not affected.",
+        confirmLabel: "Remove block",
+      },
+    });
+  }
+  return { items };
 }

@@ -1,4 +1,4 @@
-import { Copy, Download, ExternalLink, FileText, Mail, Package, Pencil, Receipt, Star, Trash2 } from "lucide-react";
+import { CalendarPlus, Copy, CopyPlus, Download, PackageCheck, ExternalLink, FileText, Mail, Package, Pencil, Receipt, Star, Trash2 } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 
@@ -62,6 +62,11 @@ export interface SupplierOrderCtx {
   onOpen: () => void;
   /** Opens the order's own edit sheet (`?edit=1`); needs `supplier:update`. */
   onEdit?: () => void;
+  /** Absent unless the order is on hire (a SUBHIRE received and not yet returned) and the caller may update. */
+  onExtendHire?: () => void;
+  onMarkReturned?: () => void;
+  /** Absent without `supplier:create`: a copy is a new order. */
+  onDuplicate?: () => void;
   onCopyNumber: () => void;
 }
 
@@ -70,6 +75,9 @@ export function buildSupplierOrderRowActions(ctx: SupplierOrderCtx): ActionMenuS
     items: compact([
       { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
       ctx.onEdit && { key: "edit", label: "Edit order…", group: "edit", icon: Pencil, onSelect: ctx.onEdit },
+      ctx.onExtendHire && { key: "extend", label: "Extend hire…", group: "edit", icon: CalendarPlus, onSelect: ctx.onExtendHire },
+      ctx.onMarkReturned && { key: "return", label: "Mark returned…", group: "edit", icon: PackageCheck, onSelect: ctx.onMarkReturned },
+      ctx.onDuplicate && { key: "duplicate", label: "Duplicate order", group: "organise", icon: CopyPlus, onSelect: ctx.onDuplicate },
       { key: "copy", label: "Copy order number", group: "reporting", icon: Copy, onSelect: ctx.onCopyNumber },
     ]),
   };

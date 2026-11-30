@@ -3,6 +3,8 @@
 
 import { use, useEffect, useState, useRef } from "react";
 import { Facts, HealthRows, Headline, RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
+import { AvailabilityBlockDialog } from "@/components/crew/record/availability-block-dialog";
+import { MessageCrewDialog } from "@/components/crew/record/message-crew-dialog";
 import { CrewAvailabilityTab, CrewCallsTab, CrewTimesheetsTab } from "@/components/crew/record/crew-record-tabs";
 import type { BlockSource, CallSource, MemberEntrySource } from "@/lib/crew-record-rows";
 import { CrewDocumentsTab, crewDocumentHealthItem, type CrewDocumentRow } from "@/components/crew/record/crew-documents-tab";
@@ -102,6 +104,8 @@ export default function CrewMemberDetailPage({
   const canReadCrew = useCanDo("crew", "read");
 
   const [addAvailOpen, setAddAvailOpen] = useState(false);
+  const [editingBlock, setEditingBlock] = useState<BlockSource | null>(null);
+  const [messageOpen, setMessageOpen] = useState(false);
   const [addTimeOpen, setAddTimeOpen] = useState(false);
   const [editingTimeEntry, setEditingTimeEntry] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -320,8 +324,8 @@ export default function CrewMemberDetailPage({
   const resendCall = (assignments as { id: string; status: string; project: { projectNumber: string } | null }[]).find((a) => a.status === "PENDING" || a.status === "OFFERED");
   const menu: ActionMenuSpec = {
     items: [
-      // Mail is the user's own (a mailto), as on the crew list's Message.
-      ...(displayEmail && !inactive ? [{ key: "message", label: `Message ${member.firstName}…`, group: "edit" as const, icon: Mail, onSelect: () => { window.location.href = `mailto:${displayEmail}`; } }] : []),
+      // An email through the same sender the offers use (confirmed in the dialog; no Undo).
+      ...(canUpdate && member.email && !inactive ? [{ key: "message", label: `Message ${member.firstName}…`, group: "edit" as const, icon: Mail, onSelect: () => setMessageOpen(true) }] : []),
       ...(canUpdate && resendCall && displayEmail ? [{ key: "resend", label: `${resendCall.status === "OFFERED" ? "Resend offer" : "Offer"} · ${resendCall.project?.projectNumber ?? "call"}`, group: "edit" as const, icon: Send, onSelect: () => void resendMutation.mutate(resendCall.id), confirm: { title: resendCall.status === "OFFERED" ? "Resend the offer?" : "Send the offer?", body: "They get an email with Accept and Decline now. It can't be unsent, so there is no Undo.", confirmLabel: resendCall.status === "OFFERED" ? "Resend offer" : "Send offer" } }] : []),
       ...(canCreateCrew && !inactive ? [{ key: "log-time", label: "Log time…", group: "edit" as const, icon: Clock, onSelect: () => { setEditingTimeEntry(null); setAddTimeOpen(true); } }] : []),
       ...(canUpdate && !inactive ? [{ key: "add-block", label: "Add availability block…", group: "edit" as const, icon: CalendarOff, onSelect: () => setAddAvailOpen(true) }] : []),
@@ -437,7 +441,7 @@ export default function CrewMemberDetailPage({
     },
     {
       value: "availability", label: "Availability", count: availabilityRecords?.length ?? 0,
-      panel: <CrewAvailabilityTab blocks={(availabilityRecords ?? []) as BlockSource[]} firstName={member.firstName} canUpdate={canUpdate} onAdd={() => setAddAvailOpen(true)} onRemove={(blockId) => removeAvailMutation.mutate(blockId)} />,
+      panel: <CrewAvailabilityTab blocks={(availabilityRecords ?? []) as BlockSource[]} firstName={member.firstName} canUpdate={canUpdate} onAdd={() => setAddAvailOpen(true)} onEdit={(blockId) => setEditingBlock(((availabilityRecords ?? []) as BlockSource[]).find((b) => b.id === blockId) ?? null)} onRemove={(blockId) => removeAvailMutation.mutate(blockId)} />,
     },
     // Absent (not empty) for a caller the visibility rule refuses: the server returned null.
     ...(documents
@@ -472,12 +476,14 @@ export default function CrewMemberDetailPage({
         tabs={tabs}
         rail={<Facts title="At a glance" facts={[{ label: "Role", value: member.crewRole?.name }, { label: "Next call", value: nextAssignment?.startDate ? formatDate(nextAssignment.startDate) : null }, { label: "Hours this month", value: hasApprovedHours ? `${hoursThisMonth.toFixed(1)}h` : null }]} />}
       />
-      <AddAvailabilityDialog
+      <AvailabilityBlockDialog
         crewMemberId={id}
-        open={addAvailOpen}
-        onOpenChange={setAddAvailOpen}
+        block={editingBlock}
+        open={addAvailOpen || editingBlock !== null}
+        onOpenChange={(o) => { if (!o) { setAddAvailOpen(false); setEditingBlock(null); } }}
         onSaved={refetchAvailability}
       />
+      <MessageCrewDialog open={messageOpen} onOpenChange={setMessageOpen} recipients={[{ id, firstName: member.firstName, email: member.email ?? null }]} />
 
       {/* Add/Edit Time Entry Dialog */}
       <AddTimeEntryDialog
@@ -498,143 +504,6 @@ export default function CrewMemberDetailPage({
         }
       />
     </>
-  );
-}
-
-function AddAvailabilityDialog({
-  crewMemberId,
-  open,
-  onOpenChange,
-  onSaved,
-}: {
-  crewMemberId: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onSaved: () => void;
-}) {
-  const form = useForm<CrewAvailabilityFormValues>({
-    resolver: zodResolver(crewAvailabilitySchema),
-    defaultValues: {
-      crewMemberId,
-      type: "UNAVAILABLE",
-      isAllDay: true,
-      reason: "",
-      startTime: "",
-      endTime: "",
-    },
-  });
-
-  const isAllDay = form.watch("isAllDay");
-  const availWrites = useCrewAvailabilityWrites();
-
-  const mutation = useServerMutation({
-    mutationFn: (data: CrewAvailabilityFormValues) => availWrites.add(data),
-    onSuccess: () => {
-      toast.success("Availability block added");
-      onSaved();
-      onOpenChange(false);
-      form.reset({ crewMemberId, type: "UNAVAILABLE", isAllDay: true, reason: "", startTime: "", endTime: "" });
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Add availability block</DialogTitle>
-        </DialogHeader>
-        <form
-          onSubmit={form.handleSubmit((data) => mutation.mutate(data))}
-          className="space-y-4"
-        >
-          <div className="space-y-1.5">
-            <Label>Type</Label>
-            <Select
-              value={form.watch("type")}
-              onValueChange={(v) =>
-                form.setValue("type", v as CrewAvailabilityFormValues["type"])
-              }
-            >
-              <SelectTrigger>
-                <SelectValue>{({"UNAVAILABLE": "Unavailable", "TENTATIVE": "Tentative", "PREFERRED": "Preferred"} as Record<string, string>)[form.watch("type") ?? ""] ?? form.watch("type")}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="UNAVAILABLE">Unavailable</SelectItem>
-                <SelectItem value="TENTATIVE">Tentative</SelectItem>
-                <SelectItem value="PREFERRED">Preferred</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label>Start date *</Label>
-              <Input type="date" {...form.register("startDate")} aria-invalid={!!form.formState.errors.startDate} />
-              {form.formState.errors.startDate && (
-                <p className="text-caption text-t-out">
-                  {form.formState.errors.startDate.message}
-                </p>
-              )}
-            </div>
-            <div className="space-y-1.5">
-              <Label>End date *</Label>
-              <Input type="date" {...form.register("endDate")} aria-invalid={!!form.formState.errors.endDate} />
-              {form.formState.errors.endDate && (
-                <p className="text-caption text-t-out">
-                  {form.formState.errors.endDate.message}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="isAllDay"
-              checked={isAllDay}
-              onCheckedChange={(v) => form.setValue("isAllDay", v === true)}
-            />
-            <Label htmlFor="isAllDay" className="cursor-pointer">
-              All day
-            </Label>
-          </div>
-
-          {!isAllDay && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Start time</Label>
-                <Input type="time" {...form.register("startTime")} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>End time</Label>
-                <Input type="time" {...form.register("endTime")} />
-              </div>
-            </div>
-          )}
-
-          <div className="space-y-1.5">
-            <Label>Reason</Label>
-            <Input
-              placeholder="e.g. Holiday, Another gig, Personal"
-              {...form.register("reason")}
-            />
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="line"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" loading={mutation.isPending}>
-              Add block
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }
 

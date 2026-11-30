@@ -196,7 +196,7 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
     { value: "overview", label: "Overview", panel: overview },
     {
       value: "jobs", label: "Jobs", count: client.projects.length,
-      panel: <ClientJobsTab jobs={client.projects as ClientJob[]} canCreateJob={canCreateJob && active} canSeeFinance={!!account} newJobHref={newJobForClientHref(id)} />,
+      panel: <ClientJobsTab jobs={client.projects as ClientJob[]} jobTotals={account?.jobTotals ?? null} canCreateJob={canCreateJob && active} canSeeFinance={!!account} newJobHref={newJobForClientHref(id)} />,
     },
     ...(account ? [{
       value: "money", label: "Quotes & invoices", count: account.invoices.length + account.quotes.length,

@@ -1,7 +1,7 @@
 "use client";
 // use-client: reads the route param and drives tab / dialog state (R-8.1.1)
 
-import { use, useMemo } from "react";
+import { use, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useConvex, useConvexAuth, useMutation } from "convex/react";
 import { createId } from "@paralleldrive/cuid2";
@@ -9,7 +9,7 @@ import { Archive, FilePlus, Mail, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { api } from "../../../../../convex/_generated/api";
-import { orderHireState, returnLateDays } from "../../../../../convex/lib/orderHireState";
+import { isOnHire, orderHireState, returnLateDays } from "../../../../../convex/lib/orderHireState";
 
 import { ActivityTimeline } from "@/components/activity/activity-timeline";
 import { RequirePermission } from "@/components/auth/require-permission";
@@ -21,6 +21,8 @@ import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { ContactsTab, DocumentsTab, documentHealthItems, type ContactRow, type DocumentRow } from "@/components/suppliers/record/people-tabs";
 import { useSupplierRecordWrites } from "@/components/suppliers/record/use-supplier-record-writes";
+import { HireDateDialog, type HireMode } from "@/components/suppliers/orders/hire-dialogs";
+import { useDuplicateOrder } from "@/components/suppliers/orders/use-duplicate-order";
 import { buildSupplierOrderRowActions } from "@/lib/row-actions/people-record";
 import { copyText } from "@/lib/copy-text";
 import { useStableNow } from "@/hooks/use-stable-now";
@@ -86,6 +88,8 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
     enabled: !!supplier && !!orgId && isAuthenticated,
   });
   const recordWrites = useSupplierRecordWrites(orgId);
+  const duplicateOrder = useDuplicateOrder(orgId);
+  const [hire, setHire] = useState<{ order: OrderRow; mode: HireMode } | null>(null);
   const contacts = (useAuthedQuery(api.supplierRecord.contacts, orgId && supplier ? { orgId, supplierId: id } : "skip") ?? []) as ContactRow[];
   const documents = (useAuthedQuery(api.supplierRecord.documents, orgId && supplier ? { orgId, supplierId: id } : "skip") ?? []) as DocumentRow[];
   const orders = useMemo(() => (ordersData?.orders ?? []) as unknown as OrderRow[], [ordersData]);
@@ -177,6 +181,9 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
               menu: buildSupplierOrderRowActions({
                 onOpen: () => router.push(`/suppliers/${id}/orders/${o.id}`),
                 onEdit: canUpdate ? () => router.push(`/suppliers/${id}/orders/${o.id}?edit=1`) : undefined,
+                onExtendHire: canUpdate && isOnHire(o) ? () => setHire({ order: o, mode: "extend" }) : undefined,
+                onMarkReturned: canUpdate && isOnHire(o) ? () => setHire({ order: o, mode: "return" }) : undefined,
+                onDuplicate: canCreate ? () => void duplicateOrder(o, (copy) => router.push(`/suppliers/${id}/orders/${copy.id}`)) : undefined,
                 onCopyNumber: () => void copyText(o.orderNumber, "order number"),
               }),
             };
@@ -211,6 +218,7 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
   ];
 
   return (
+    <>
     <RecordShell
       crumb={{ label: "Suppliers", href: "/suppliers" }}
       title={supplier.name}
@@ -223,5 +231,7 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
       tabs={tabs}
       rail={<Facts title="At a glance" facts={[{ label: "Contact", value: supplier.contactName }, { label: "Terms", value: supplier.paymentTerms }, { label: "On hire", value: units > 0 ? String(units) : null }]} />}
     />
+    <HireDateDialog mode={hire?.mode ?? null} onOpenChange={(o) => !o && setHire(null)} orgId={orgId} order={{ id: hire?.order.id ?? "", orderNumber: hire?.order.orderNumber ?? "", returnDueDate: hire?.order.returnDueDate ?? null }} />
+    </>
   );
 }

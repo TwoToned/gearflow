@@ -13,6 +13,7 @@ import { AssignToJobDialog } from "@/components/people/assign-to-job-dialog";
 import { PeopleList, type PeopleListModel } from "@/components/people/people-list";
 import { useCrewListWrites } from "@/components/people/use-people-writes";
 import { useSlashDialog } from "@/components/people/use-slash-dialog";
+import { MessageCrewDialog } from "@/components/crew/record/message-crew-dialog";
 import { ExportDialog } from "@/components/crew/workspace/timesheets/export-dialog";
 import { TagPromptDialog } from "@/components/ui/tag-prompt-dialog";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
@@ -145,6 +146,7 @@ function CrewListInner({ orgId }: { orgId: string | undefined }) {
   const w = useCrewListWrites(orgId, seen);
   const [tagIds, setTagIds] = React.useState<string[] | null>(null);
   const [assignIds, setAssignIds] = React.useState<string[] | null>(null);
+  const [messageIds, setMessageIds] = React.useState<string[] | null>(null);
   const [exportOpen, setExportOpen] = React.useState(false);
   const slash = React.useMemo(() => ({ "export-timesheets": () => setExportOpen(true) }), []);
   useSlashDialog(slash);
@@ -157,7 +159,7 @@ function CrewListInner({ orgId }: { orgId: string | undefined }) {
   const rows = crewRows(d.items, {
     push: router.push,
     canUpdate,
-    message: (id) => w.message([id]),
+    message: (id) => setMessageIds([id]),
     assign: (id) => setAssignIds([id]),
     resend: (callId) => resend.mutate(callId),
     deactivate: (id) => void w.bulkDeactivate([id]),
@@ -183,7 +185,7 @@ function CrewListInner({ orgId }: { orgId: string | undefined }) {
     itemSortKey: CREW_ITEM_SORT_KEY,
     primary,
     pageMenu: crewPageMenu(router.push, toApprove, canUpdate, () => setExportOpen(true)),
-    bulk: canUpdate ? (ids) => crewBulkActions({ onMessage: () => w.message(ids), onAssign: () => setAssignIds(ids), onAddTag: () => setTagIds(ids), onDeactivate: () => void w.bulkDeactivate(ids) }) : undefined,
+    bulk: canUpdate ? (ids) => crewBulkActions({ onMessage: () => setMessageIds(ids), onAssign: () => setAssignIds(ids), onAddTag: () => setTagIds(ids), onDeactivate: () => void w.bulkDeactivate(ids) }) : undefined,
     empty: { title: "No crew yet", description: "Freelancers, employees and contractors on your roster appear here.", action: primary },
     toolbarExtra: <UrlSavedViewsMenu tableId="crew" spec={CREW_SPEC} state={d.state} setState={d.setState} builtIns={crewBuiltInViews()} />,
   };
@@ -199,6 +201,7 @@ function CrewListInner({ orgId }: { orgId: string | undefined }) {
         onPick={(job) => assignIds && void w.assign(assignIds, job)}
       />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
+      <MessageCrewDialog open={messageIds !== null} onOpenChange={(o) => !o && setMessageIds(null)} recipients={messageIds ? w.recipients(messageIds) : []} />
     </PeopleList>
   );
 }

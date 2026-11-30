@@ -18,6 +18,8 @@ export function useCrewAvailabilityWrites() {
   const orgId = activeOrg?.id;
   const addM = useMutation(api.crewAvailabilityWrites.addNative);
   const removeM = useMutation(api.crewAvailabilityWrites.removeNative);
+  const updateM = useMutation(api.crewAvailabilityWrites.updateNative);
+  const undoUpdateM = useMutation(api.crewAvailabilityWrites.undoUpdateNative);
 
   const actor = () => ({ userId: session?.user.id ?? "", userName: session?.user.name ?? "" });
   const requireOrg = (): string => {
@@ -46,6 +48,29 @@ export function useCrewAvailabilityWrites() {
     },
     remove: async (id: string): Promise<void> => {
       await removeM({ id, orgId: requireOrg(), now: Date.now(), actor: actor() });
+    },
+    /** Edit a block (a full-form save). `auditId` is the forward write's id: the Undo takes only it. */
+    update: async (id: string, data: CrewAvailabilityFormValues): Promise<{ id: string; changed: boolean; auditId: string }> => {
+      const p = crewAvailabilitySchema.parse(data);
+      const auditId = createId();
+      const res = await updateM({
+        id,
+        orgId: requireOrg(),
+        startDate: new Date(p.startDate as unknown as string).getTime(),
+        endDate: new Date(p.endDate as unknown as string).getTime(),
+        type: p.type,
+        reason: p.reason || undefined,
+        isAllDay: p.isAllDay,
+        startTime: p.startTime || undefined,
+        endTime: p.endTime || undefined,
+        now: Date.now(),
+        actor: actor(),
+        auditId,
+      });
+      return { ...res, auditId };
+    },
+    undoUpdate: async (id: string, forwardAuditId: string): Promise<void> => {
+      await undoUpdateM({ id, orgId: requireOrg(), forwardAuditId, now: Date.now(), actor: actor() });
     },
   };
 }

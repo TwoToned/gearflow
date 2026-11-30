@@ -5,7 +5,7 @@ import { use, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ChevronRight, FileText, Upload, X, Loader2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ChevronRight, CopyPlus, FileText, Upload, X, Loader2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 
 import { api } from "../../../../../../../convex/_generated/api";
 import { useSupplierOrderDetail } from "@/hooks/use-supplier-orders";
@@ -36,6 +36,7 @@ import { cn, focusRing } from "@/lib/utils";
 import { ActivityTimeline } from "@/components/activity/activity-timeline";
 import { Facts, HealthRows, Headline, RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
 import { HireDateDialog, type HireMode } from "@/components/suppliers/orders/hire-dialogs";
+import { useDuplicateOrder } from "@/components/suppliers/orders/use-duplicate-order";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { OrderFilesPanel, type OrderFileRow } from "@/components/suppliers/record/order-files-panel";
@@ -339,6 +340,8 @@ function OrderRecord({
   const router = useRouter();
   const canUpdate = useCanDo("supplier", "update");
   const canDelete = useCanDo("supplier", "delete");
+  const canCreate = useCanDo("supplier", "create");
+  const duplicateOrder = useDuplicateOrder(orgId);
   const now = useStableNow();
   const recordWrites = useSupplierRecordWrites(orgId);
   const orderFiles = (useAuthedQuery(api.supplierRecord.orderFiles, orgId ? { orgId, orderId } : "skip") ?? []) as OrderFileRow[];
@@ -358,6 +361,7 @@ function OrderRecord({
     items: [
       ...(canUpdate && onHire ? [{ key: "extend", label: "Extend hire…", group: "edit" as const, onSelect: () => setHire("extend") }, { key: "return", label: "Mark returned…", group: "edit" as const, onSelect: () => setHire("return") }] : []),
       ...(canUpdate ? [{ key: "invoice", label: order.invoice ? "Replace supplier invoice…" : "Attach supplier invoice…", group: "edit" as const, onSelect: () => router.replace(`/suppliers/${supplierId}/orders/${orderId}?tab=files`, { scroll: false }) }] : []),
+      ...(canCreate ? [{ key: "duplicate", label: "Duplicate order", group: "organise" as const, icon: CopyPlus, onSelect: () => void duplicateOrder({ id: orderId, orderNumber: order.orderNumber }, (copy) => router.push(`/suppliers/${supplierId}/orders/${copy.id}`)) }] : []),
       ...(order.project ? [{ key: "job", label: `Open job ${order.project.projectNumber}`, group: "organise" as const, onSelect: () => router.push(`/projects/${order.project!.id}`) }, { key: "job-equipment", label: "Job equipment", group: "organise" as const, onSelect: () => router.push(`/projects/${order.project!.id}?tab=equipment`) }] : []),
       ...(canDelete ? [{ key: "delete", label: "Delete…", group: "danger" as const, icon: Trash2, danger: true, onSelect: onDelete, confirm: { title: `Delete ${order.orderNumber}?`, body: "This permanently removes the order and its line items. Orders with linked assets or a linked sub-hire can't be deleted.", confirmLabel: "Delete order" } }] : []),
     ],

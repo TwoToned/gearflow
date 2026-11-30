@@ -43,14 +43,24 @@ function rate(value: number | undefined | null): string {
 /** The unit a role's rates are per: `/day`, `/h`, or nothing for a flat fee. */
 const rateUnit = (rateType: string | undefined | null): string => (rateType === "DAILY" ? "/day" : rateType === "HOURLY" ? "/h" : "");
 
-function RoleRow({ role, showRates, menu }: { role: CrewRoleDoc; showRates: boolean; menu: React.ReactNode }) {
+type PeopleCounts = { counts: Record<string, number>; atLeast: string[] } | undefined;
+
+/** `Department · N people` (the count is absent until its read arrives; a capped one prints `at least`). */
+function roleSubtitle(role: CrewRoleDoc, people: PeopleCounts): string {
+  const dept = role.department || "No department";
+  const n = people?.counts[role.id];
+  if (n == null) return dept;
+  return `${dept} · ${people?.atLeast.includes(role.id) ? "at least " : ""}${n} ${n === 1 ? "person" : "people"}`;
+}
+
+function RoleRow({ role, showRates, menu, people }: { role: CrewRoleDoc; showRates: boolean; menu: React.ReactNode; people: PeopleCounts }) {
   const archived = role.isActive === false;
   return (
     <div className={`flex min-h-12 items-center gap-3 border-t border-line py-2 ${archived ? "opacity-60" : ""}`}>
       <span aria-hidden="true" className="size-2 shrink-0 rounded-full border border-line" style={{ backgroundColor: role.color || "transparent" }} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-ui-text font-medium text-ink">{role.name}</div>
-        <div className="truncate text-caption text-muted">{role.department || "No department"}</div>
+        <div className="truncate text-caption text-muted">{roleSubtitle(role, people)}</div>
       </div>
       <span className="w-14 shrink-0 text-caption text-muted">{role.rateType ? crewRateTypeLabels[role.rateType] : "—"}</span>
       {showRates && (
@@ -116,7 +126,7 @@ function useArchiveTarget(orgId: string | undefined) {
   return { target, open, close: () => setTarget(null) };
 }
 
-function RoleList({ roles, showRates, menuFor }: { roles: CrewRoleDoc[]; showRates: boolean; menuFor: (r: CrewRoleDoc) => React.ReactNode }) {
+function RoleList({ roles, showRates, menuFor, people }: { roles: CrewRoleDoc[]; showRates: boolean; menuFor: (r: CrewRoleDoc) => React.ReactNode; people: PeopleCounts }) {
   const active = roles.filter((r) => r.isActive !== false);
   const archived = roles.filter((r) => r.isActive === false);
   if (roles.length === 0) return <p className="py-6 text-center text-caption text-muted">No crew roles yet. A role carries the cost rate crew are paid and the charge rate the quote bills.</p>;
@@ -136,7 +146,7 @@ function RoleList({ roles, showRates, menuFor }: { roles: CrewRoleDoc[]; showRat
         <span className="w-10 shrink-0" aria-hidden="true" />
       </div>
       {active.map((r) => (
-        <RoleRow key={r.id} role={r} showRates={showRates} menu={menuFor(r)} />
+        <RoleRow key={r.id} role={r} showRates={showRates} menu={menuFor(r)} people={people} />
       ))}
       {archived.length > 0 && (
         <>
@@ -144,7 +154,7 @@ function RoleList({ roles, showRates, menuFor }: { roles: CrewRoleDoc[]; showRat
             Archived <span className="font-mono font-normal">{archived.length}</span>
           </div>
           {archived.map((r) => (
-            <RoleRow key={r.id} role={r} showRates={showRates} menu={menuFor(r)} />
+            <RoleRow key={r.id} role={r} showRates={showRates} menu={menuFor(r)} people={people} />
           ))}
         </>
       )}
@@ -193,6 +203,7 @@ export function CrewRolesSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   const roles = useSortedRoles(open ? orgId : undefined);
   // The SERVER's answer (`crewRoles.ratesVisible` = canSeeCrewPay), never the client's role.
   const showRates = useAuthedQuery(api.crewRoles.ratesVisible, open && orgId ? { orgId } : "skip") === true;
+  const people = useAuthedQuery(api.crewRoles.peopleCounts, open && orgId ? { orgId } : "skip");
   const canCreate = useCanDo("crew", "create");
   const canUpdate = useCanDo("crew", "update");
   const w = useRoleSheetWrites({ ratesShown: showRates });
@@ -215,7 +226,7 @@ export function CrewRolesSheet({ open, onOpenChange }: { open: boolean; onOpenCh
               Roles set the cost rate crew get on a call and the charge rate on the quote.{showRates ? "" : " Cost and charge show for managers only."}
             </SheetDescription>
           </SheetHeader>
-          <RoleList roles={roles} showRates={showRates} menuFor={menuFor} />
+          <RoleList roles={roles} showRates={showRates} menuFor={menuFor} people={people} />
           <SheetFooter>
             {canCreate && (
               <Button type="button" variant="line" onClick={() => setEditing(null)}>

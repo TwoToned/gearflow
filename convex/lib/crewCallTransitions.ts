@@ -6,13 +6,15 @@
  * it, so the menu never offers a verb the write would skip. Plain module: no
  * Convex runtime import, so `src/` can use it.
  */
-export type CrewCallVerb = "offer" | "confirm" | "cancel";
+export type CrewCallVerb = "offer" | "confirm" | "unconfirm" | "cancel";
 
 const FROM: Record<CrewCallVerb, ReadonlySet<string>> = {
   // A call still waiting on an offer, or a resend of one already out.
   offer: new Set(["PENDING", "OFFERED"]),
   // Only a yes the crew member gave can be confirmed.
   confirm: new Set(["ACCEPTED"]),
+  // Withdraw a confirmation (`Mark unconfirmed`): only a CONFIRMED call has one to withdraw.
+  unconfirm: new Set(["CONFIRMED"]),
   // Anything still standing; declined / completed / cancelled calls stay as they are.
   cancel: new Set(["PENDING", "OFFERED", "ACCEPTED", "CONFIRMED"]),
 };

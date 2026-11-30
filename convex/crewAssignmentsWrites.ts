@@ -530,6 +530,83 @@ export const unconfirmManyNative = mutation({
   },
 });
 
+// ─── Mark unconfirmed (BK-P) ───────────────────────────────────────────────────
+//
+// `Mark unconfirmed` on a call's ⋯ (people-records mockup, crew Calls tab): a CONFIRMED call goes back to the last
+// state the CREW MEMBER put it in: ACCEPTED when they said yes (`respondedAt`), OFFERED when the offer went out
+// without an answer, PENDING otherwise. The confirmer stamp is cleared. No mail: nobody is told (the crew member's
+// own yes stands), so it has an exact Undo, `undoMarkUnconfirmedManyNative` (ids + the forward stamp; the prior
+// state is read back from the forward write's own activity rows, never supplied). The transition lives in the ONE
+// table (`canCrewCall(status, "unconfirm")`).
+
+const UNCONFIRM_RECORD_KIND = "crew_assignment_unconfirm";
+
+/** The status a call returns to when its confirmation is withdrawn, from the facts on the row. */
+function statusBeforeConfirm(doc: { respondedAt?: number; offeredAt?: number }): "ACCEPTED" | "OFFERED" | "PENDING" {
+  if (doc.respondedAt != null) return "ACCEPTED";
+  return doc.offeredAt != null ? "OFFERED" : "PENDING";
+}
+
+export const markUnconfirmedManyNative = mutation({
+  returns: v.object({ unconfirmed: v.array(v.string()), skipped: v.array(v.string()) }),
+  args: bulkArgs,
+  handler: async (ctx, a) => {
+    const actor = await guardAssignmentBulk(ctx, a.orgId, a.actor, a.ids.length);
+    const unconfirmed: string[] = [], skipped: string[] = [];
+    for (const id of new Set(a.ids)) {
+      const doc = await findAssignment(ctx, id);
+      if (!doc || doc.organizationId !== a.orgId || !canCrewCall(doc.status, "unconfirm")) { skipped.push(id); continue; }
+      const to = statusBeforeConfirm(doc);
+      await replaceAssignment(ctx, doc, { status: to, updatedAt: a.now }, ["confirmedAt", "confirmedById"]);
+      const { name, pn } = await assignmentLabel(ctx, a.orgId, doc);
+      await logAssignment(ctx, {
+        orgId: a.orgId, actor, auditId: `${a.auditId}:${id}`, now: a.now, action: "STATUS_CHANGE", id, name, projectId: doc.projectId,
+        summary: `Marked ${name}'s call on ${pn} unconfirmed`,
+        metadata: { kind: UNCONFIRM_RECORD_KIND, prevStatus: doc.status, prevConfirmedAt: doc.confirmedAt ?? null, prevConfirmedById: doc.confirmedById ?? null, newStatus: to },
+      });
+      unconfirmed.push(id);
+    }
+    return { unconfirmed, skipped };
+  },
+});
+
+/** The unconfirm write's own activity row for `id` at `stamp` by `userId`. */
+async function unconfirmRecord(ctx: MutationCtx, orgId: string, id: string, stamp: number, userId: string) {
+  const rows = await ctx.db
+    .query("activityLogs")
+    .withIndex("by_organizationId_entityType_entityId", (q) => q.eq("organizationId", orgId).eq("entityType", "crew_assignment").eq("entityId", id))
+    .order("desc")
+    .take(50);
+  const row = rows.find((r) => r.createdAt === stamp && r.userId === userId && (r.metadata as { kind?: string } | undefined)?.kind === UNCONFIRM_RECORD_KIND);
+  return (row?.metadata ?? null) as { prevStatus?: string; prevConfirmedAt?: number | null; prevConfirmedById?: string | null; newStatus?: string } | null;
+}
+
+/** The exact Undo of `markUnconfirmedManyNative`: refuses the whole Undo if any call moved on since. */
+export const undoMarkUnconfirmedManyNative = mutation({
+  returns: v.object({ count: v.number() }),
+  args: { ...bulkArgs, stamp: v.number() },
+  handler: async (ctx, a) => {
+    const actor = await guardAssignmentBulk(ctx, a.orgId, a.actor, a.ids.length);
+    const ids = [...new Set(a.ids)];
+    const plan: { doc: AssignmentDoc; prior: NonNullable<Awaited<ReturnType<typeof unconfirmRecord>>> }[] = [];
+    for (const id of ids) {
+      const doc = await findAssignment(ctx, id);
+      if (!doc || doc.organizationId !== a.orgId) throw new ConvexError("Assignment not found");
+      const prior = await unconfirmRecord(ctx, a.orgId, id, a.stamp, actor.userId);
+      if (!prior || prior.prevStatus !== "CONFIRMED") throw new ConvexError("Nothing to undo for this call");
+      if (doc.status !== prior.newStatus || doc.updatedAt !== a.stamp) throw new ConvexError("This call changed after it was marked unconfirmed, so it can't be undone");
+      plan.push({ doc, prior });
+    }
+    for (const { doc, prior } of plan) {
+      await replaceAssignment(ctx, doc, { status: "CONFIRMED", updatedAt: a.now, confirmedAt: prior.prevConfirmedAt ?? undefined, confirmedById: prior.prevConfirmedById ?? undefined },
+        [prior.prevConfirmedAt == null ? "confirmedAt" : "", prior.prevConfirmedById == null ? "confirmedById" : ""].filter(Boolean));
+      const { name, pn } = await assignmentLabel(ctx, a.orgId, doc);
+      await logAssignment(ctx, { orgId: a.orgId, actor, auditId: `${a.auditId}:${doc.id}`, now: a.now, action: "STATUS_CHANGE", id: doc.id, name, projectId: doc.projectId, summary: `Undid marking ${name}'s call on ${pn} unconfirmed` });
+    }
+    return { count: ids.length };
+  },
+});
+
 /**
  * `Cancel n` (spec §9h.3): PENDING/OFFERED/ACCEPTED/CONFIRMED → CANCELLED. The
  * slot reopens (a CANCELLED call no longer fills `crewCountRequired`), time
@@ -767,6 +844,9 @@ export const agentOps: AgentOpsAnnotations = {
   createNative: { danger: "medium" },
   // The exact Undo of confirmManyNative (same user, same stamp, unchanged since).
   unconfirmManyNative: { danger: "medium" },
+  // CONFIRMED → the crew member's own last state; no mail; exactly reversible.
+  markUnconfirmedManyNative: { danger: "medium" },
+  undoMarkUnconfirmedManyNative: { danger: "medium" },
   deleteNative: { danger: "high" },
   // Deletes existing SCHEDULED shifts and regenerates from the assignment's
   // start/end dates — a derived-data regen, not a delete/archive of the

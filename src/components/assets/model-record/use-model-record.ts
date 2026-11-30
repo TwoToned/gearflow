@@ -26,6 +26,8 @@ export function useReportSelection(count: number) {
 export type ModelDetail = NonNullable<(typeof api.models.detail)["_returnType"]>;
 export type ModelAsset = ModelDetail["assets"][number];
 export type ModelBulk = ModelDetail["bulkAssets"][number];
+/** `scheduleBoard.modelFree`: the strip's cells + who holds the model today. */
+export type ModelFree = (typeof api.scheduleBoard.modelFree)["_returnType"];
 
 /** The per-unit derived columns (next due, the job a unit is out on) for this model's units. Capped server-side at 100. */
 export function useModelExtras(orgId: string | undefined, ids: string[]): Record<string, ModelAssetExtra> {
@@ -76,6 +78,26 @@ export function useModelBookings(orgId: string | undefined, modelId: string, fro
   return useServerQuery({
     queryKey: ["model-bookings-ahead", orgId, modelId, startMs, endMs],
     queryFn: () => convex.query(api.availability.modelBookings, { orgId: orgId!, modelId, startMs, endMs }),
+    enabled: !!orgId && isAuthenticated,
+  });
+}
+
+const DAY_MS = 86_400_000;
+/** Today plus the 14 days the strip shows: the first day is `heldFor`'s "today", the strip starts tomorrow. */
+export const FREE_STRIP_DAYS = 14;
+
+/**
+ * The model's free units per day and who holds it today: `scheduleBoard.modelFree`, the Gear grid's own row
+ * (one availability formula; the cap lives server-side). One-shot, like the bookings read. `from` must be a
+ * stable timestamp (`useStableNow`), never `Date.now()`.
+ */
+export function useModelFree(orgId: string | undefined, modelId: string, from: number) {
+  const convex = useConvex();
+  const { isAuthenticated } = useConvexAuth();
+  const startMs = Math.floor(from / DAY_MS) * DAY_MS;
+  return useServerQuery({
+    queryKey: ["model-free-strip", orgId, modelId, startMs],
+    queryFn: () => convex.query(api.scheduleBoard.modelFree, { orgId: orgId!, modelId, startMs, days: FREE_STRIP_DAYS + 1 }),
     enabled: !!orgId && isAuthenticated,
   });
 }

@@ -164,7 +164,11 @@ export function ModelAssetsTab({ model, orgId, extras, labels, onChanged }: {
   const now = useStableNow();
   const { formatDate } = useFormatters();
   const kind: AssetKind = model.assetType === "SERIALIZED" ? "serialized" : "bulk";
-  const targets = (kind === "serialized" ? model.assets : model.bulkAssets) as (ModelAsset | ModelBulk)[];
+  // Retired units come from their own list (`models.detail.retiredAssets`): they only ever appear in the Retired segment.
+  const targets = React.useMemo(
+    () => (kind === "serialized" ? [...model.assets, ...model.retiredAssets] : model.bulkAssets) as (ModelAsset | ModelBulk)[],
+    [kind, model.assets, model.retiredAssets, model.bulkAssets],
+  );
   const s = useListState();
   const verbs = useModelAssetVerbs({ orgId, kind, targets, modelName: model.name, labels, onChanged });
 

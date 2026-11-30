@@ -8,7 +8,7 @@ import { useConvex, useConvexAuth } from "convex/react";
 
 import { api } from "../../../../convex/_generated/api";
 import { AssetSheet, type AssetSheetState } from "@/components/assets/asset-sheet";
-import { MODEL_SAVED_EVENT } from "@/components/assets/model-sheet-host";
+import { DUPLICATE_MODEL_PARAM, MODEL_SAVED_EVENT } from "@/components/assets/model-sheet-host";
 import { ModelChecksTab } from "@/components/assets/model-checks-tab";
 import { ModelPrintLabelsDialog } from "@/components/assets/model-print-labels-dialog";
 import { ModelRoiTab } from "@/components/assets/model-roi-tab";
@@ -91,32 +91,35 @@ function useModelTab(): [ModelTabKey, (t: ModelTabKey) => void] {
 
 /** The header's verbs and what they are allowed to do: the primary, the ⋯, the keys `e` and `n`. */
 /** `?edit-model=<id>` opens the model sheet hosted in the assets layout; the current `?tab=` is kept. */
-function useOpenModelEdit(modelId: string): (() => void) | undefined {
+function useOpenModelSheet(param: string, modelId: string, allowed: boolean): (() => void) | undefined {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const may = useCanDo("model", "update");
-  return may ? () => {
+  return allowed ? () => {
     const next = new URLSearchParams(params.toString());
-    next.set("edit-model", modelId);
+    next.set(param, modelId);
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   } : undefined;
 }
 
 function usePageActions(model: ModelDetail, refetch: () => void, labelCount: number, openLabels: () => void) {
   const router = useRouter();
-  const verbs = useModelVerbs({ onChanged: refetch, onOpenModel: (to) => router.push(`/assets/models/${to}`) });
+  const verbs = useModelVerbs({ onChanged: refetch });
   const may = { create: useCanDo("model", "create"), update: useCanDo("model", "update"), archive: useCanDo("model", "delete"), asset: useCanDo("asset", "create") };
   const kind = model.assetType === "SERIALIZED" ? "serialized" : "bulk";
-  const openEdit = useOpenModelEdit(model.id);
-  const newAsset = may.asset && model.isActive ? () => router.push(`/assets/registry?new=${kind}&modelId=${model.id}`) : undefined;
+  const openEdit = useOpenModelSheet("edit-model", model.id, may.update);
+  // Duplicate is the create sheet pre-filled from this model (accessories and checks copy with it), not an instant write.
+  const openDuplicate = useOpenModelSheet(DUPLICATE_MODEL_PARAM, model.id, may.create);
+  // A serialised model opens the short sheet over this page (model fixed); bulk stock keeps the full sheet.
+  const openNewAsset = useOpenModelSheet(NEW_ASSET_PARAM, model.id, may.asset && model.isActive);
+  const newAsset = kind === "serialized" ? openNewAsset : may.asset && model.isActive ? () => router.push(`/assets/registry?new=${kind}&modelId=${model.id}`) : undefined;
   const restore = may.update ? () => void verbs.restore(model.id, model.name) : undefined;
   useKeyboardShortcut("e", () => openEdit?.(), !!openEdit);
   useKeyboardShortcut("n", () => newAsset?.(), !!newAsset);
 
   const menu = buildModelPageActions({ name: model.name, isActive: model.isActive, labelCount }, {
     onEdit: openEdit,
-    onDuplicate: may.create ? () => void verbs.duplicate(model.id) : undefined,
+    onDuplicate: openDuplicate,
     onPrintLabels: openLabels,
     onArchive: may.archive ? () => void verbs.archive(model.id, model.name) : undefined,
     onRestore: restore,
@@ -144,6 +147,27 @@ function BulkStockSheet({ model }: { model: ModelDetail }) {
       }
     : null;
   return <AssetSheet state={state} onClose={() => router.replace(`/assets/models/${model.id}?tab=assets`)} />;
+}
+
+const NEW_ASSET_PARAM = "new-asset";
+
+/** `+ New asset` on a serialised model: the SHORT sheet (`?new-asset=<modelId>`), model fixed, `Create and add another`. */
+function NewAssetSheet({ model, refetch }: { model: ModelDetail; refetch: () => void }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const may = useCanDo("asset", "create");
+  const open = may && model.isActive && model.assetType === "SERIALIZED" && params.get(NEW_ASSET_PARAM) === model.id;
+  const close = () => {
+    const next = new URLSearchParams(params.toString());
+    next.delete(NEW_ASSET_PARAM);
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+  const state: AssetSheetState | null = open
+    ? { mode: "create", kind: "serialized", defaults: { modelId: model.id }, short: { modelName: model.name, requiresTestAndTag: model.requiresTestAndTag } }
+    : null;
+  return <AssetSheet state={state} onClose={close} onSaved={refetch} />;
 }
 
 /** The phone's sticky primary above the bottom nav; absent while a bulk bar is up (they would stack). */
@@ -236,6 +260,7 @@ function ModelView({ model, orgId, refetch }: { model: ModelDetail; orgId: strin
         <PhonePrimary primary={isMobile && selected === 0 ? primary : undefined} />
       </div>
       <BulkStockSheet model={model} />
+      <NewAssetSheet model={model} refetch={refetch} />
       <ModelPrintLabelsDialog open={labelsOpen} onOpenChange={setLabelsOpen} modelName={model.name} labels={labels} />
     </SelectionReportContext.Provider>
   );

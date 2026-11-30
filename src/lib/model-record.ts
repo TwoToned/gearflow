@@ -77,9 +77,45 @@ export function stockLine(s: ModelStock, outLabel: string): string {
     .join(" · ");
 }
 
-/** `4 free · 2 reserved`. */
-export function stockLead(s: ModelStock): string {
-  return [`${s.free} free`, s.reserved > 0 ? `${s.reserved} reserved` : null].filter(Boolean).join(" · ");
+/** A job holding units of this model today (`scheduleBoard.modelFree`'s `heldFor`: the availability core's own claims). */
+export interface HeldFor {
+  projectNumber: string;
+  name: string;
+  qty: number;
+}
+
+/** `#2341 Hilton gala` (the first job), plus `and 1 other job` when more than one holds it. */
+function heldForWords(held: HeldFor[]): string {
+  const [first, ...rest] = held;
+  const others = rest.length ? ` and ${rest.length} other ${rest.length === 1 ? "job" : "jobs"}` : "";
+  return `${first.projectNumber} ${first.name}${others}`;
+}
+
+/**
+ * `4 free · 4 held for #2341 Hilton gala`. Held comes from the availability claims (the job that holds the
+ * gear), never from a unit's status; before that read arrives (or when the caller cannot read jobs) the
+ * unit status count stands in as `2 reserved`.
+ */
+export function stockLead(s: ModelStock, held?: HeldFor[]): string {
+  const heldQty = held?.reduce((n, h) => n + h.qty, 0) ?? 0;
+  const tail = held ? (heldQty > 0 ? `${heldQty} held for ${heldForWords(held)}` : null) : s.reserved > 0 ? `${s.reserved} reserved` : null;
+  return [`${s.free} free`, tail].filter(Boolean).join(" · ");
+}
+
+// ─── Free units, next 14 days (Overview) ─────────────────────────────────
+
+/** One day of the strip: the free count off the availability core, or unknown (no number is ever guessed). */
+export type FreeCell = { unknown: true } | { unknown: false; free: number };
+
+/** A day is low at half the fleet or under (the mockup's rule); an unknown day is never low. */
+export const isLowDay = (c: FreeCell, owned: number): boolean => !c.unknown && c.free * 2 <= owned;
+
+/** `Free units never drop below 3 in the next 14 days` / `drop to 1`; blank when a day could not be read. */
+export function freeStripSummary(cells: FreeCell[]): string | null {
+  if (cells.length === 0 || cells.some((c) => c.unknown)) return null;
+  const min = Math.min(...cells.map((c) => (c.unknown ? 0 : c.free)));
+  const days = `in the next ${cells.length} days`;
+  return min >= 3 ? `Free units never drop below ${min} ${days}` : `Free units drop to ${Math.max(min, 0)} ${days}`;
 }
 
 // ─── Header words ────────────────────────────────────────────────────────

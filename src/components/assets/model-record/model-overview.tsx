@@ -11,13 +11,13 @@ import { useModelRoi } from "@/hooks/use-roi";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { resolveModelPhotoUrl } from "@/lib/media-utils";
 import { defaultRoiWindow } from "@/lib/roi";
-import { modelHealth, stockLead, stockLine, type ModelAssetExtra, type ModelStock, type ModelTabKey } from "@/lib/model-record";
+import { freeStripSummary, isLowDay, modelHealth, stockLead, stockLine, type ModelAssetExtra, type ModelStock, type ModelTabKey } from "@/lib/model-record";
 import { getStatusIntent } from "@/lib/status-colors";
 import { formatLabel } from "@/lib/formatters";
 import { OUT_LABEL } from "@/lib/vocabulary";
 import { cn } from "@/lib/utils";
 import { AccessoriesBlock, Block, ComplianceBlock, ModelBlock, RecentBlock, TechnicalBlock, ValueBlock, linkBtn, Overline } from "./model-facts";
-import { useModelBookings, useModelFailures, type ModelDetail } from "./use-model-record";
+import { useModelBookings, useModelFailures, useModelFree, type ModelDetail, type ModelFree } from "./use-model-record";
 
 interface OverviewProps {
   model: ModelDetail;
@@ -87,7 +87,38 @@ function Earning({ model, orgId, stock, openTab }: Pick<OverviewProps, "model" |
   );
 }
 
-function Booked({ model, orgId }: { model: ModelDetail; orgId: string | undefined }) {
+const DOW = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+/**
+ * `Free units · next 14 days`: one cell per day from tomorrow, the free count the Schedule's Gear view
+ * shows (`scheduleBoard.modelFree`); low days (half the fleet or fewer) in the warn colour, a day that
+ * could not be read prints a dash, never a number.
+ */
+export function FreeStrip({ free, owned }: { free: ModelFree | undefined; owned: number }) {
+  const { formatWeekdayDayMonth } = useFormatters();
+  if (!free) return null;
+  const days = free.cells.slice(1).map((cell, i) => ({ cell, day: free.dayStarts[i + 1] }));
+  return (
+    <div>
+      <p className="mt-2 mb-0.5 text-overline font-semibold uppercase text-faint">Free units · next {days.length} days</p>
+      <div className="grid grid-cols-7 gap-0.5 sm:grid-cols-[repeat(14,minmax(0,1fr))]" role="list" aria-label="Free units per day">
+        {days.map(({ cell, day }) => (
+          <div
+            key={day}
+            role="listitem"
+            title={`${formatWeekdayDayMonth(day)} · ${cell.unknown ? "not checked" : `${cell.free} free`}`}
+            className={cn("border-t border-line-2 py-1 text-center t-mono text-caption", isLowDay(cell, owned) ? "text-warn" : "text-ink")}
+          >
+            <i className="mb-0.5 block text-[10.5px] not-italic text-faint">{DOW[new Date(day).getUTCDay()]} {new Date(day).getUTCDate()}</i>
+            {cell.unknown ? "—" : cell.free}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Booked({ model, orgId, free }: { model: ModelDetail; orgId: string | undefined; free: ModelFree | undefined }) {
   const now = useStableNow();
   const { formatDateDayMonth } = useFormatters();
   const { data } = useModelBookings(orgId, model.id, now, 30);
@@ -95,6 +126,7 @@ function Booked({ model, orgId }: { model: ModelDetail; orgId: string | undefine
   return (
     <section aria-label="Booked">
       <SecHead title="Booked" count={rows.length} right={<Link href="/availability" className={linkBtn}>Schedule ›</Link>} />
+      <FreeStrip free={free} owned={free?.owned ?? 0} />
       {rows.length === 0 ? <p className="py-3 text-table-cell text-muted">Not booked in the next 30 days.</p> : (
         <ul className="divide-y divide-line">
           {rows.slice(0, 6).map((b) => (
@@ -125,6 +157,7 @@ export function ModelOverview({ model, orgId, stock, extras, openTab, onEdit, on
   const now = useStableNow();
   const { failures } = useModelFailures(orgId, model.id);
   const health = modelHealth(model.assets, extras, failures, now);
+  const { data: free } = useModelFree(orgId, model.id, now);
   const photo = resolveModelPhotoUrl(model, false);
   return (
     <div className="space-y-8">
@@ -136,8 +169,9 @@ export function ModelOverview({ model, orgId, stock, extras, openTab, onEdit, on
         <div className="min-w-0">
           <Overline>Stock</Overline>
           <h2 className="font-display text-page-title font-extrabold leading-tight text-ink">{stockLine(stock, OUT_LABEL)}</h2>
-          <p className="mt-0.5 text-table-cell text-muted">{stockLead(stock)}</p>
+          <p className="mt-0.5 text-table-cell text-muted">{stockLead(stock, free?.heldFor)}</p>
           <Health rows={health} openTab={openTab} />
+          {free && freeStripSummary(free.cells.slice(1)) ? <p className="mt-2.5 text-caption text-muted">{freeStripSummary(free.cells.slice(1))}</p> : null}
         </div>
       </section>
 
@@ -146,7 +180,7 @@ export function ModelOverview({ model, orgId, stock, extras, openTab, onEdit, on
         <ValueBlock model={model} onEdit={onEdit} />
       </section>
 
-      <Booked model={model} orgId={orgId} />
+      <Booked model={model} orgId={orgId} free={free} />
 
       <AccessoriesBlock model={model} onChanged={onChanged} />
 

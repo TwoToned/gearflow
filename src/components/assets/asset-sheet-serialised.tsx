@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { useActiveOrganization } from "@/lib/auth-client";
@@ -15,6 +15,7 @@ import { SheetMore } from "@/components/ui/sheet-parts";
 import { QuickCreateLocation } from "./quick-create-location";
 import { QuickCreateSupplier } from "./quick-create-supplier";
 import { QuickCreateSupplierOrder } from "./quick-create-supplier-order";
+import { ShortAssetFields } from "./asset-sheet-short-fields";
 import { ConditionFields, IdentityFields, PurchaseFields, type SheetDialogKey } from "./asset-sheet-serialised-fields";
 import { useAssetSheetLookups } from "./use-asset-sheet-lookups";
 import { useSerialisedSave } from "./use-serialised-save";
@@ -29,6 +30,29 @@ export interface SerialisedSheetProps {
   onImportCsv?: () => void;
   /** Create words: `Serialised unit · Bulk stock`. */
   words?: React.ReactNode;
+  /** The model page's SHORT sheet: the model is fixed (its name here), so only the unit's own fields show. */
+  short?: { modelName: string; requiresTestAndTag: boolean };
+}
+
+/** The fields a sheet shows: the short model-fixed form, or the full Identity / Condition / Purchase sections. */
+function SheetFields({ form, lookups, editing, taken, onCheckTag, onTagChange, setDialog, values, supplierId, router, short, words }: {
+  form: UseFormReturn<AssetFormValues>; lookups: ReturnType<typeof useAssetSheetLookups>; editing: boolean; taken: string | null;
+  onCheckTag: (tag: string) => void; onTagChange: () => void; setDialog: (d: SheetDialogKey | null) => void;
+  values: AssetFormValues; supplierId: string | undefined; router: ReturnType<typeof useRouter>; short?: SerialisedSheetProps["short"]; words?: React.ReactNode;
+}) {
+  if (short) {
+    return <ShortAssetFields form={form} lookups={lookups} taken={taken} onCheckTag={onCheckTag} onTagChange={onTagChange} onNewLocation={() => setDialog("location")} requiresTestAndTag={short.requiresTestAndTag} />;
+  }
+  return (
+    <div className="space-y-6">
+      {words}
+      <IdentityFields form={form} lookups={lookups} editing={editing} taken={taken} onCheckTag={onCheckTag} onTagChange={onTagChange} onNewModel={() => router.push("/assets/models/new")} />
+      <ConditionFields form={form} lookups={lookups} onNewLocation={() => setDialog("location")} />
+      <SheetMore defaultOpen={editing} label="Purchase and more details">
+        <PurchaseFields form={form} lookups={lookups} initial={values} supplierId={supplierId} onOpen={setDialog} />
+      </SheetMore>
+    </div>
+  );
 }
 
 /** Create: pre-fill the next tag (a preview; it is reserved on save). */
@@ -44,7 +68,7 @@ function usePrefillTag(editing: boolean, hasTag: boolean, setTag: (tag: string) 
   }, []);
 }
 
-export function SerialisedSheet({ mode, values, onClose, onSaved, onImportCsv, words }: SerialisedSheetProps) {
+export function SerialisedSheet({ mode, values, onClose, onSaved, onImportCsv, words, short }: SerialisedSheetProps) {
   const router = useRouter();
   const editing = mode === "edit";
   const orgId = useActiveOrganization().data?.id;
@@ -70,23 +94,19 @@ export function SerialisedSheet({ mode, values, onClose, onSaved, onImportCsv, w
       <FormSheet
         open
         onOpenChange={(o) => !o && onClose()}
-        title={editing ? `Edit ${values.assetTag || "asset"}` : "New asset"}
-        description={editing ? "Notes live on the Notes tab." : "A serialised unit: tracked by its own tag."}
+        title={editing ? `Edit ${values.assetTag || "asset"}` : short ? `New ${short.modelName}` : "New asset"}
+        description={editing ? "Notes live on the Notes tab." : short ? "One tagged unit. Rates, accessories and checks come from the model." : "A serialised unit: tracked by its own tag."}
         primaryLabel={editing ? "Save" : "Create asset"}
         onSubmit={() => save(false)}
         submitting={saving}
         dirty={form.formState.isDirty}
-        addAnother={editing ? undefined : { label: "Save and add another", onSelect: () => save(true) }}
+        addAnother={editing ? undefined : { label: short ? "Create and add another" : "Save and add another", onSelect: () => save(true) }}
         footerStart={!editing && onImportCsv ? <button type="button" onClick={onImportCsv} className="min-h-11 text-table-cell text-ink-2 underline-offset-4 hover:underline">Import CSV…</button> : undefined}
       >
-        <div className="space-y-6">
-          {words}
-          <IdentityFields form={form} lookups={lookups} editing={editing} taken={taken} onCheckTag={checkTag} onTagChange={() => setTaken(null)} onNewModel={() => router.push("/assets/models/new")} />
-          <ConditionFields form={form} lookups={lookups} onNewLocation={() => setDialog("location")} />
-          <SheetMore defaultOpen={editing} label="Purchase and more details">
-            <PurchaseFields form={form} lookups={lookups} initial={values} supplierId={supplierId} onOpen={setDialog} />
-          </SheetMore>
-        </div>
+        <SheetFields
+          form={form} lookups={lookups} editing={editing} taken={taken} onCheckTag={checkTag} onTagChange={() => setTaken(null)}
+          setDialog={setDialog} values={values} supplierId={supplierId} router={router} short={short} words={words}
+        />
       </FormSheet>
 
       <QuickCreateLocation open={dialog === "location"} onOpenChange={closeDialog} onCreated={(id) => form.setValue("locationId", id, { shouldDirty: true })} />

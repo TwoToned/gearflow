@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   replace: vi.fn(),
   push: vi.fn(),
   model: null as unknown,
+  free: undefined as unknown,
   retireMany: vi.fn(async () => ({ done: [], skipped: [] })),
 }));
 
@@ -23,7 +24,7 @@ vi.mock("convex/react", () => ({ useConvex: () => ({ query: vi.fn() }), useConve
 vi.mock("@/lib/auth-client", () => ({ useActiveOrganization: () => ({ data: { id: "org1" } }) }));
 vi.mock("@/lib/use-permissions", () => ({ useCanDo: () => true }));
 vi.mock("@/hooks/use-server-query", () => ({
-  useServerQuery: (o: { queryKey: unknown[] }) => ({ data: o.queryKey[0] === "model" ? h.model : undefined, isLoading: false, refetch: vi.fn() }),
+  useServerQuery: (o: { queryKey: unknown[] }) => ({ data: o.queryKey[0] === "model" ? h.model : o.queryKey[0] === "model-free-strip" ? h.free : undefined, isLoading: false, refetch: vi.fn() }),
 }));
 vi.mock("@/hooks/use-authed-query", () => ({ useAuthedQuery: () => ({}) }));
 vi.mock("@/hooks/use-keyboard-shortcut", () => ({ useKeyboardShortcut: () => undefined }));
@@ -38,7 +39,7 @@ vi.mock("@/hooks/use-roi", () => ({ useModelRoi: () => ({ data: { revenue: 1000,
 vi.mock("@/server/check-records", () => ({ getModelFailureAnalytics: vi.fn() }));
 vi.mock("@/components/layout/page-meta", () => ({ PageMeta: () => null }));
 vi.mock("@/components/assets/asset-sheet", () => ({ AssetSheet: () => null }));
-vi.mock("@/components/assets/model-sheet-host", () => ({ MODEL_SAVED_EVENT: "model-saved" }));
+vi.mock("@/components/assets/model-sheet-host", () => ({ MODEL_SAVED_EVENT: "model-saved", DUPLICATE_MODEL_PARAM: "duplicate-model" }));
 vi.mock("@/components/assets/model-checks-tab", () => ({ ModelChecksTab: () => <div>checks tab</div> }));
 vi.mock("@/components/assets/model-roi-tab", () => ({ ModelRoiTab: () => <div>roi tab</div> }));
 vi.mock("@/components/assets/model-accessories-manager", () => ({ ModelAccessoriesManager: () => <div>accessories manager</div> }));
@@ -58,8 +59,19 @@ const model = {
   isActive: true, requiresTestAndTag: true, dailyRate: 85, weeklyRate: 340, monthlyRate: 1000, replacementCost: 3400, weight: 6, powerDraw: 300,
   specifications: { Lumens: "9000" }, category: { id: "c1", name: "Lighting" },
   assets: [asset("AURA-1", "AVAILABLE"), asset("AURA-2", "CHECKED_OUT"), asset("AURA-3", "IN_MAINTENANCE")],
+  retiredAssets: [asset("AURA-9", "RETIRED")],
   bulkAssets: [], media: [], bulkAccessories: [], customAccessories: [],
 };
+
+const DAY = 86_400_000;
+const day0 = Math.floor(Date.UTC(2026, 10, 30) / DAY) * DAY;
+/** today + 14 days, as `scheduleBoard.modelFree` returns them (the strip drops today). */
+const freeRead = (frees: number[]) => ({
+  truncated: false, owned: 3, inService: 1, unknown: false,
+  dayStarts: Array.from({ length: frees.length + 1 }, (_, i) => day0 + i * DAY),
+  cells: [{ unknown: false, free: 2, held: 0 }, ...frees.map((free) => ({ unknown: false, free, held: 0 }))],
+  heldFor: [{ projectId: "p1", projectNumber: "#2341", name: "Hilton gala", qty: 1 }],
+});
 
 describe("ModelDetailPage", () => {
   beforeEach(() => {
@@ -68,6 +80,38 @@ describe("ModelDetailPage", () => {
     h.mobile.value = false;
     h.params = new URLSearchParams();
     h.model = model;
+    h.free = undefined;
+  });
+
+  it("Overview: the 14-day free-units strip prints the availability core's counts (low days flagged) and the lead names the job holding units", () => {
+    h.free = freeRead([2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2]);
+    render(<ModelDetailPage id="m1" />);
+    const strip = screen.getByRole("list", { name: "Free units per day" });
+    const cells = within(strip).getAllByRole("listitem");
+    expect(cells).toHaveLength(14);
+    expect(cells[2].textContent).toContain("1");
+    expect(cells[2].className).toContain("text-warn"); // 1 of 3 owned is at or under half
+    expect(cells[0].className).not.toContain("text-warn");
+    expect(screen.getByText(/1 held for #2341 Hilton gala/)).toBeTruthy();
+    expect(screen.getByText("Free units drop to 1 in the next 14 days")).toBeTruthy();
+  });
+
+  it("Overview: a day the read could not cover prints a dash, never a number, and no summary line", () => {
+    const f = freeRead([2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]);
+    f.cells[3] = { unknown: true } as never;
+    h.free = f;
+    render(<ModelDetailPage id="m1" />);
+    const cells = within(screen.getByRole("list", { name: "Free units per day" })).getAllByRole("listitem");
+    expect(cells[2].textContent).toContain("—");
+    expect(screen.queryByText(/Free units (never|drop)/)).toBeNull();
+  });
+
+  it("Assets: retired units come from their own list and show only in the Retired segment", async () => {
+    h.params = new URLSearchParams("tab=assets");
+    render(<ModelDetailPage id="m1" />);
+    expect(screen.queryByText("AURA-9")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Retired/ }));
+    expect(await screen.findByText("AURA-9")).toBeTruthy();
   });
 
   it("opens on Overview: dot-word header, stock line, the one primary, and no rail", () => {

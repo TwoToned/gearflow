@@ -36,6 +36,20 @@ function RowTail({ row, selected, isMobile }: Pick<RowProps, "row" | "selected" 
   );
 }
 
+/** The name block: on a phone the mono id leads it and the sub drops to a second line. */
+function RowLabel({ row, isMobile, child }: Pick<RowProps, "row" | "isMobile"> & { child: boolean }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className={cn("block truncate", child ? "text-xs" : "text-sm font-medium")}>
+        {row.mono && isMobile && <span className="mr-1.5 font-mono text-[12.5px] font-medium">{row.mono}</span>}
+        {row.title}
+        {row.subtitle && !isMobile && <span className="ml-2 text-xs font-normal text-fg-3">{row.subtitle}</span>}
+      </span>
+      {row.subtitle && isMobile && <span className="block truncate text-xs text-fg-3">{row.subtitle}</span>}
+    </span>
+  );
+}
+
 /** One row: mono id, name, muted sub, dot-word status (§6d.3). 58px on a phone (§6d.6). */
 function Row({ row, index, selected, isMobile, nested, onActivate, onHover, register }: RowProps) {
   const child = nested && row.isChild;
@@ -57,14 +71,7 @@ function Row({ row, index, selected, isMobile, nested, onActivate, onHover, regi
       <PaletteIcon icon={row.icon} className={cn("h-3.5 w-3.5 shrink-0", child ? "text-fg-3/50" : "text-fg-3")} />
       {/* §6d.3: one line on desktop (mono id, name, muted sub); the sub drops to a second line on a phone. */}
       {row.mono && !isMobile && <span className="w-[78px] shrink-0 truncate font-mono text-[12.5px] font-medium">{row.mono}</span>}
-      <span className="min-w-0 flex-1">
-        <span className={cn("block truncate", child ? "text-xs" : "text-sm font-medium")}>
-          {row.mono && isMobile && <span className="mr-1.5 font-mono text-[12.5px] font-medium">{row.mono}</span>}
-          {row.title}
-          {row.subtitle && !isMobile && <span className="ml-2 text-xs font-normal text-fg-3">{row.subtitle}</span>}
-        </span>
-        {row.subtitle && isMobile && <span className="block truncate text-xs text-fg-3">{row.subtitle}</span>}
-      </span>
+      <RowLabel row={row} isMobile={isMobile} child={!!child} />
       <RowTail row={row} selected={selected} isMobile={isMobile} />
     </button>
   );

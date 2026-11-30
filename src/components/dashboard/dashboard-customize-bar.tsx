@@ -15,15 +15,19 @@ import { cn, focusRing } from "@/lib/utils";
  * `Done` (`+ New job` steps aside, so there is still one primary).
  */
 export function DashboardCustomizeBar({
+  editing,
   availableToAdd,
   onAddWidget,
   onReset,
 }: {
+  /** The strip exists only while customising. */
+  editing: boolean;
   availableToAdd: DashboardWidgetKind[];
   onAddWidget: (kind: DashboardWidgetKind) => void;
   onReset: () => void;
 }) {
   const [addOpen, setAddOpen] = useState(false);
+  if (!editing) return null;
 
   return (
     <div className="flex flex-wrap items-center gap-x-[18px] gap-y-1 border-y border-line py-1.5" role="region" aria-label="Customising Home">

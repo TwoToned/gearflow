@@ -119,9 +119,7 @@ export default function DashboardPage() {
         />
       </FadeIn>
 
-      {editing && (
-        <DashboardCustomizeBar availableToAdd={layout.availableToAdd} onAddWidget={layout.add} onReset={layout.reset} />
-      )}
+      <DashboardCustomizeBar editing={editing} availableToAdd={layout.availableToAdd} onAddWidget={layout.add} onReset={layout.reset} />
 
       <FadeIn delay={0.04}>
         <DashboardGrid widgets={layout.widgets} editMode={editing} orgId={orgId} onLayoutChange={layout.change} onRemove={layout.hide} />

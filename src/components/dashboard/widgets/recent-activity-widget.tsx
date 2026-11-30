@@ -42,44 +42,50 @@ interface RowParts {
   sub: string;
 }
 
-function rowParts(item: TimelineItem): RowParts {
-  const ago = formatDistanceToNow(item.time, { addSuffix: true });
-  if (item.type === "scan") {
-    const log = item.data;
-    const asset = log.asset as Record<string, unknown> | null;
-    const bulkAsset = log.bulkAsset as Record<string, unknown> | null;
-    const project = log.project as Record<string, unknown> | null;
-    const user = log.scannedBy as Record<string, unknown> | null;
-    const model = asset ? (asset.model as Record<string, unknown>) : bulkAsset ? (bulkAsset.model as Record<string, unknown>) : null;
-    const isCheckOut = log.action === "CHECK_OUT";
-    return {
-      href: project ? `/projects/${project.id}` : asset ? `/assets/registry/${asset.id}` : "/dashboard",
-      title: (
-        <>
-          <b>{(model?.name as string) || "Asset"}</b> {isCheckOut ? "deployed to" : "returned from"}{" "}
-          {project ? <b>{project.name as string}</b> : "unknown job"}
-        </>
-      ),
-      sub: `${(user?.name as string) || "Unknown"} · ${ago}`,
-    };
-  }
-  if (item.type === "test") {
-    const rec = item.data;
-    const ttAsset = rec.testTagAsset as Record<string, unknown> | null;
-    const tester = rec.testedBy as Record<string, unknown> | null;
-    const result = rec.result as string;
-    return {
-      href: ttAsset?.id ? `/test-and-tag/${ttAsset.id}` : "/test-and-tag",
-      title: (
-        <>
-          <b>{(ttAsset?.description as string) || (ttAsset?.testTagId as string) || "Item"}</b> tested &mdash;{" "}
-          <StatusWord status={{ label: result, intent: getStatusIntent("maintenanceResult", result) }} className="font-semibold" />
-        </>
-      ),
-      sub: `${(tester?.name as string) || "Unknown"} · ${ago}`,
-    };
-  }
-  const mr = item.data;
+type Rec = Record<string, unknown>;
+
+/** A scan opens its job, else its asset. */
+function scanHref(project: Rec | null, asset: Rec | null): string {
+  if (project) return `/projects/${project.id}`;
+  return asset ? `/assets/registry/${asset.id}` : "/dashboard";
+}
+
+function scanParts(log: Rec, ago: string): RowParts {
+  const asset = log.asset as Rec | null;
+  const bulkAsset = log.bulkAsset as Rec | null;
+  const project = log.project as Rec | null;
+  const user = log.scannedBy as Rec | null;
+  const model = (asset ?? bulkAsset)?.model as Rec | undefined;
+  const isCheckOut = log.action === "CHECK_OUT";
+  return {
+    href: scanHref(project, asset),
+    title: (
+      <>
+        <b>{(model?.name as string) || "Asset"}</b> {isCheckOut ? "deployed to" : "returned from"}{" "}
+        {project ? <b>{project.name as string}</b> : "unknown job"}
+      </>
+    ),
+    sub: `${(user?.name as string) || "Unknown"} · ${ago}`,
+  };
+}
+
+function testParts(rec: Rec, ago: string): RowParts {
+  const ttAsset = rec.testTagAsset as Rec | null;
+  const tester = rec.testedBy as Rec | null;
+  const result = rec.result as string;
+  return {
+    href: ttAsset?.id ? `/test-and-tag/${ttAsset.id}` : "/test-and-tag",
+    title: (
+      <>
+        <b>{(ttAsset?.description as string) || (ttAsset?.testTagId as string) || "Item"}</b> tested &mdash;{" "}
+        <StatusWord status={{ label: result, intent: getStatusIntent("maintenanceResult", result) }} className="font-semibold" />
+      </>
+    ),
+    sub: `${(tester?.name as string) || "Unknown"} · ${ago}`,
+  };
+}
+
+function maintParts(mr: Rec, ago: string): RowParts {
   const mrAssets = (mr.assets as Record<string, unknown>[]) || [];
   const firstAsset = mrAssets[0]?.asset as Record<string, unknown> | undefined;
   const firstModel = firstAsset?.model as Record<string, unknown> | undefined;
@@ -96,6 +102,13 @@ function rowParts(item: TimelineItem): RowParts {
     ),
     sub: [what, (reporter?.name as string) || "Unknown", ago].filter(Boolean).join(" · "),
   };
+}
+
+function rowParts(item: TimelineItem): RowParts {
+  const ago = formatDistanceToNow(item.time, { addSuffix: true });
+  if (item.type === "scan") return scanParts(item.data, ago);
+  if (item.type === "test") return testParts(item.data, ago);
+  return maintParts(item.data, ago);
 }
 
 function ActivityRow({ item, rule }: { item: TimelineItem; rule: boolean }) {

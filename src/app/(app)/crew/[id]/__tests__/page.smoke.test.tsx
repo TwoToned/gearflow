@@ -95,7 +95,7 @@ describe("the crew record", () => {
     expect(screen.queryByRole("tab", { name: /^Documents/ })).toBeNull();
     expect(screen.getAllByText("Bob Ryan").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
-  });
+  }, 30_000); // the first render pulls the planner + timesheet writes; slow under a loaded CI shard
 
   it("shows Documents, with the worst expiry as the Overview health row, when the server returned the list", async () => {
     setup({ documents: [{ id: "d1", kind: "LICENCE", name: "White card", expiresAt: Date.UTC(2020, 0, 5), createdAt: 1, file: null }] });

@@ -15,9 +15,15 @@ vi.mock("@/server/mira", () => ({
   clearMiraConversation: vi.fn(),
 }));
 
+vi.mock("@/lib/auth-client", async (orig) => ({
+  ...(await orig<typeof import("@/lib/auth-client")>()),
+  useSession: () => ({ data: { user: { id: "u1", name: "Alice Smith" } } }),
+}));
+
 const isMiraConfigured = vi.hoisted(() => vi.fn());
 vi.mock("@/server/mira-settings", () => ({ isMiraConfigured: (...args: unknown[]) => isMiraConfigured(...args) }));
 
+import { confirmMiraPendingAction } from "@/server/mira";
 import MiraContextProvider from "@/components/providers/mira-context-provider";
 import { MiraLauncher, MiraPanelHost } from "@/components/mira/mira-launcher";
 
@@ -68,7 +74,8 @@ describe("MiraLauncher + MiraPanel", () => {
 
     await user.click(await screen.findByRole("button", { name: /ask mira/i }));
 
-    const input = await screen.findByPlaceholderText(/ask a question/i);
+    // The first open pays the dynamic import of the panel (and the auth client it now reads for the transcript's name).
+    const input = await screen.findByPlaceholderText(/ask a question/i, undefined, { timeout: 8000 });
     await user.type(input, "list assets");
     await user.click(screen.getByRole("button", { name: /send/i }));
 
@@ -115,6 +122,28 @@ describe("MiraLauncher + MiraPanel", () => {
 
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("complementary", { name: "Mira" })).toBeNull());
+  });
+
+  it("after Confirm the card says plainly there is no Undo (owner decision 2026-11-30)", async () => {
+    getMiraConversation.mockResolvedValue({
+      conversationId: "c1",
+      messages: [
+        {
+          id: "m9",
+          role: "assistant",
+          content: "Ready to cancel it.",
+          createdAt: 5,
+          pendingConfirmation: { operation: "projects.updateStatus", args: { status: "CANCELLED" }, idempotencyKey: "k", summary: "Cancel" },
+        },
+      ],
+    });
+    vi.mocked(confirmMiraPendingAction).mockResolvedValue({ newMessages: [] } as never);
+    const user = userEvent.setup();
+    renderMira();
+    await user.click(await screen.findByRole("button", { name: /ask mira/i }));
+    await user.click(await screen.findByRole("button", { name: /^confirm$/i }, { timeout: 8000 }));
+    expect(await screen.findByText(/This can.t be undone from here/)).toBeTruthy();
+    expect(screen.getByText(/Confirmed by you/)).toBeTruthy();
   });
 
   it("on a phone it is a full-height sheet that Esc also closes", async () => {

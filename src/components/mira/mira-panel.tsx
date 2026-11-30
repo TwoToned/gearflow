@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { Loader2, Send, X, Trash2, Wrench, Check } from "lucide-react";
-import { formatDateWithTime } from "@/lib/formatters";
+import { Loader2, Send, X, Trash2, Check } from "lucide-react";
+import { formatClockTime, formatDateDayMonth, formatDateWithTime } from "@/lib/formatters";
+import { useSession } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
 import { confirmFacts, operationTitle } from "@/lib/mira/confirm-card";
 import { useMira } from "@/components/providers/mira-context-provider";
 import { useServerMutation } from "@/hooks/use-server-mutation";
@@ -214,6 +216,12 @@ function MiraFrame({ onClose, children }: { onClose: () => void; children: React
   );
 }
 
+/** A date separator goes above the first message of each calendar day. */
+function isNewDay(messages: MiraMessage[], i: number): boolean {
+  if (i === 0) return true;
+  return new Date(messages[i - 1].createdAt).toDateString() !== new Date(messages[i].createdAt).toDateString();
+}
+
 /** The scrollable transcript body — split out from MiraPanel so its several
  *  independent conditional sections (empty state, thinking indicator, error)
  *  score their own (low) complexity instead of stacking onto the panel's. */
@@ -240,8 +248,11 @@ function MiraMessageList({
   return (
     <>
       {isEmpty && <p className="text-xs text-muted">Ask about the project you&apos;re viewing, or say &ldquo;list assets&rdquo;.</p>}
-      {messages.map((m) => (
-        <MiraMessageRow key={m.id} message={m} confirmed={confirmed[m.id]} onConfirm={() => onConfirm(m.id)} onDismiss={() => onDismiss(m.id)} actionPending={actionPending} />
+      {messages.map((m, i) => (
+        <div key={m.id} className="space-y-3">
+          {isNewDay(messages, i) && <p className="text-center font-mono text-[11px] text-muted">{formatDateDayMonth(new Date(m.createdAt))}</p>}
+          <MiraMessageRow message={m} confirmed={confirmed[m.id]} onConfirm={() => onConfirm(m.id)} onDismiss={() => onDismiss(m.id)} actionPending={actionPending} />
+        </div>
       ))}
       {askPending && (
         <div className="flex items-center gap-1.5 text-xs text-muted">
@@ -302,7 +313,30 @@ function ConfirmedLine({ title, at }: { title: string; at: number }) {
   return (
     <p className="border-l-2 border-line-2 pl-2.5 text-[11px] text-muted">
       {title} · Confirmed by you · {formatDateWithTime(new Date(at))}
+      <span className="block">Done. This can&apos;t be undone from here.</span>
     </p>
+  );
+}
+
+/** `[YO] Name  09:14` : the initials avatar, who spoke and the mono clock time. */
+function MessageHead({ who, at, you }: { who: string; at: number; you?: boolean }) {
+  const initials = who
+    .split(/\s+/)
+    .map((w) => w.charAt(0))
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+  return (
+    <div className="flex items-center gap-2">
+      <span
+        aria-hidden="true"
+        className={cn("grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold", you ? "bg-elev text-ink-2" : "bg-ink text-paper")}
+      >
+        {initials}
+      </span>
+      <span className="text-[12px] font-semibold text-ink">{you ? "You" : who}</span>
+      <span className="font-mono text-[11px] text-muted">{formatClockTime(at)}</span>
+    </div>
   );
 }
 
@@ -319,27 +353,36 @@ function MiraMessageRow({
   onDismiss: () => void;
   actionPending: boolean;
 }) {
+  const { data: session } = useSession();
+  const userName = session?.user.name;
   if (message.role === "tool") {
+    // A tool call is a mono dot line (the prototype's `.tool`); the raw result stays one click away.
     return (
-      <details className="rounded-[var(--r)] bg-paper-2 px-2 py-1 text-[11px] text-muted">
-        <summary className="flex cursor-pointer items-center gap-1.5">
-          <Wrench className="h-3 w-3 shrink-0" /> {message.toolName ?? "tool call"}
+      <details className="pl-8 text-[11px] text-muted">
+        <summary className="flex cursor-pointer items-center gap-1.5 font-mono">
+          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-muted" /> {message.toolName ?? "tool call"}
         </summary>
-        <pre className="mt-1 whitespace-pre-wrap break-words text-[10px]">{message.content}</pre>
+        <pre className="mt-1 whitespace-pre-wrap break-words rounded-[var(--r)] bg-paper-2 p-1.5 text-[10px]">{message.content}</pre>
       </details>
     );
   }
 
   if (message.role === "user") {
-    return <p className="text-xs font-medium text-ink">{message.content}</p>;
+    return (
+      <div className="space-y-1">
+        <MessageHead who={userName || "You"} at={message.createdAt} you />
+        <p className="pl-8 text-[13px] text-ink">{message.content}</p>
+      </div>
+    );
   }
 
   // assistant — content can be null when the turn was pure tool-calling with
   // no text yet (the tool trace rows around it tell that story instead).
   return (
     <div className="space-y-2">
+      <MessageHead who="Mira" at={message.createdAt} />
       {message.content && (
-        <div className="prose-mira text-xs text-muted [&_code]:rounded [&_code]:bg-paper-2 [&_code]:px-1 [&_code]:py-0.5 [&_p]:mb-1.5 [&_p:last-child]:mb-0 [&_ul]:mb-1.5 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:mb-1.5 [&_ol]:list-decimal [&_ol]:pl-4">
+        <div className="prose-mira pl-8 text-[13px] text-ink-2 [&_code]:rounded [&_code]:bg-paper-2 [&_code]:px-1 [&_code]:py-0.5 [&_p]:mb-1.5 [&_p:last-child]:mb-0 [&_ul]:mb-1.5 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:mb-1.5 [&_ol]:list-decimal [&_ol]:pl-4">
           <ReactMarkdown>{message.content}</ReactMarkdown>
         </div>
       )}

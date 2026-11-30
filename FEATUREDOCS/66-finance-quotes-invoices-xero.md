@@ -1875,7 +1875,12 @@ Every verb calls an EXISTING write or route; the hub invents none, and a verb th
 - Head ⋯ (`hubPageMenu`): `Export Quotes|Invoices (CSV)` (rows on the page, same `toCsv` guard) and `Xero settings`; Columns joins when a list has optional columns.
   Saved Views (`UrlSavedViewsMenu`, tableId `finance-quotes|invoices`) with two built-ins each. The `Deposit due` rows carry `Raise a deposit invoice…`
   and a draft invoice `Issue on the job…` (both open the job's Finance tab, where the existing writes live). Menu copy: `Chase · copy a follow-up`, `Retry Xero push`.
-- Not built (no backing action/read): `Xero sync…` dialog and `Check payments now`, Contact / PM opt-in columns (no per-row contact/PM in `financeHub`), a `+ New ▾` menu (ListPage's primary is a plain button, `+ New` opens the existing kind-aware job picker), Sent filter `Older` / `Never sent`.
+- Not built (no backing action/read): a `+ New ▾` menu (ListPage's primary is a plain button, `+ New` opens the existing kind-aware job picker), Sent filter `Older` / `Never sent`.
 - Contact is an opt-in column (⋯ › Columns) on both lists: the client's `contactName`, read with the client `financeHub.loadRefs` already loads (`HubProjectRef.clientContact`).
-  The PM column is not built (the project manager is a user id with no name read in `financeHub`). The quotes Sent word is `Last 7 days / Last 30 days / Older / Never sent`
+  The PM column (BK-F) is an opt-in column too: `HubProjectRef.projectManager` is the job's `projectManagerId` resolved to a NAME by
+  `financeHub.loadRefs`, only for a user who is a member of the caller's org (`members.by_org_user`, then `users`), else null; it sits behind
+  the same `invoice:read` gate as every row and is bounded by the read budget. `Xero sync…` (head ⋯, invoices tab, connected + `xero_manage` or
+  `xero_push`) is `XeroSyncDialog`: the organisation, `n synced · n to push · n failed` from `hubCounts.xero` (derived from the rows already read; a
+  floor, `at least`, when `approx.invoices`), `Check payments now` (the SAME `syncXeroPaymentsNow` as Settings › Xero) and a link to Settings.
+  There is no `Push n` in the dialog: pushing stays per row / selected rows (`Sync to Xero n`, paced, cancellable). The quotes Sent word is `Last 7 days / Last 30 days / Older / Never sent`
   (`quotePassesFilters`: older = over 30 days; never = never sent). The `+ New ▾` menu primary needs a `ListPage` change and is left for the Lists lane.

@@ -300,7 +300,8 @@ The old `/crew/settings` page as a sheet: active roles in display order,
 archived ones under a muted head, cost / charge only when the SERVER says the
 caller sees pay (`crewRoles.ratesVisible` = `canSeeCrewPay`, never the client's
 role; `crewRoles.listForSettings` strips the rates otherwise, and an edit then
-sends no rate fields). Row ⋯
+sends no rate fields). Each row's second line is `Department · N people`: `crewRoles.peopleCounts` is one bounded,
+org-checked count per role (cap 500, `atLeast` names a role at the cap; people, not pay, so crew read only). Row ⋯
 (`src/lib/row-actions/crew-role.ts`): Edit… · Move up / Move down (active roles
 only, absent at the ends) · Archive… (usage dialog) · Restore. A move is ONE
 atomic `moveNative`, its Undo the opposite move; archive ↔ restore and an

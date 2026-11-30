@@ -96,6 +96,11 @@ still server actions in `src/server/check-records.ts`. The five `completeCheckAn
   `updatedAtBefore`, exactly the check-record ids this call inserted, and exactly the
   maintenance records it opened (incident report / predictive record — re-read after the
   cores, since PM can dedup-skip). Check-level `notes` go there too (Q8).
+- **Form-level Photos (forms prototype `Photos`).** `checkRecords.photos` is per RECORD (one per check item, a FAIL
+  needs one); the form's own photos are not tied to an item, so `saveAdHocCheck` takes an optional `photos` (max 10)
+  kept on the same audit row's `details.photos` beside `notes`, never on a record. Each is proven exactly like an item
+  photo (`assertOwnedCheckPhotos`: this actor's own `check-photos` upload from the last 6 hours in this org), and the
+  Undo still deletes no stored file: the Scan page puts the photos back on the restored draft.
 - **`undoAdHocCheckNative({ orgId, forwardAuditId, … })`** takes ids only and returns
   `{ ok }`. It refuses as a whole — changing nothing — for anyone but the
   person who saved it, more than 10 minutes after the save on the SERVER clock (the save

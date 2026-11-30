@@ -81,6 +81,15 @@ keep their Undo.
 (`src/lib/roles-grid.ts`), never a copy. A cell reads `All`, `3/6` or `—`; a resource opens to
 per-action ticks; the footer is `Actions granted n/m`. The phone shows the six roles as rows. Editing
 roles is a later, separate schema decision. `PermissionMatrix` (unused) is deleted.
+`Preview as role…` (D58) sits above the grid: pick a role and a status line says how many Settings pages that role
+opens (or `Access denied`), which, and which are not shown. It is a pure read-only computation
+(`src/lib/roles-preview.ts`: the same `hasPermission` fed through the registry's own `settingsGateOpen`), never a
+second table of who may open what, and it changes nothing about the viewer's own access. Xero also needs the
+deployment's Xero app, which is not a role property (the line says so).
+**Form sections** (General, Billing, Xero coding, WooCommerce, Test & tag, Assets, Mira) put their one primary Save in the
+section header's slot (`SettingsHeaderActions`; `SettingsSaveBar` for the dirty-tracked forms: Save is enabled only
+while dirty, Reset appears with the change; an in-page form's button uses the `form` attribute). Branding, SSO,
+Displays, Calendars and the Danger zone have no page-level save (their actions are per row / per dialog).
 
 Known pre-existing gap, not changed here: approving or rejecting a join request or SSO approval gates
 on `orgMembers:create`, an action no role but the owner holds, so an Admin can't approve.

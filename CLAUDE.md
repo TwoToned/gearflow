@@ -720,6 +720,15 @@ schema-walk test fails until it does), or the Undo would delete a record somethi
 `lib/peopleEditFields.ts` (write, audit and Undo all read it; pay only for `canSeeCrewPay`), never from raw `set` keys.
 An order's status moves only along `lib/orderStatusMachine.ts`, the Undo included. `New job for client…` is `newJobForClientHref` (the wizard's
 `?clientId=`). FEATUREDOCS/22 "People create and edit sheets".
+**The client edit sheet's Contacts rows** save as ONE write, `clientContactWrites.applyChangesNative` (add / edit with set + clear /
+remove / the primary), with ONE exact Undo, `undoChangesNative`: its audit row records the added rows (with their text), each edit's
+before / after, the full snapshot of every removed row and the primary before / after; the Undo is ids only and refuses, changing
+nothing, unless it is the author, in the window, once and every contact it touched (and which one is primary) is still as the save
+left it. `src/lib/client-contacts-edit.ts` is the one diff. The per-contact `addNative` / `updateNative` / `removeNative` stay for the
+client page and have no Undo of their own.
+**A kit created with contents** is `kitWrites.createWithContentsNative` (ONE transaction, ONE audit row that records the members it
+added); its Undo is the existing `undoCreateNative` (it takes those members back exactly, or refuses): never a second create write or
+a second Undo for members.
 
 ### Project status advances itself — add a TRIGGER, never a second patch site
 `convex/lib/projectAutoStatus.ts` is the ONE place a job's status moves as a side

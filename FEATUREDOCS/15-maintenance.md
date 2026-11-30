@@ -118,7 +118,13 @@ with a toast once permissions have arrived).
 
 - **No status field.** A job's status moves only through Complete… / Reopen (the Complete
   dialog owns result, completed date, labour, next due and the per-asset dispositions), so
-  the sheet cannot move a hold. Log always creates a Scheduled job.
+  the sheet cannot move a hold. Log always creates a Scheduled job. The mockup's free `Status` select is NOT built
+  (it would let a form move a hold): its words are VERBS in the record's ⋯ instead, over
+  `maintenanceLifecycleWrites.stepNative`: `Start work` (Scheduled to In progress, the assets go on hold), `Send to QA`
+  (In progress to QA) and `Cancel job` (any open job to Cancelled, held assets return to service unless another holding
+  job has them). Each writes one lifecycle audit row and its Undo is the same `undoNative` as Complete and Reopen
+  (record, assets and stamp compare-and-set). `Mark parts arrived` stays a per-part verb on the Parts tab
+  (`markArrivedNative`, which already moves Awaiting parts to In progress when the last part lands).
 - **Fields** are exactly what `maintenanceEditWrites.editNative` sets
   (`MAINTENANCE_EDIT_FIELDS`): assets, title, type, assigned to, reported by, description,
   scheduled date, next due, labour, photos, tags. `partsUsed` text, result and completed

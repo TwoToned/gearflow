@@ -21,6 +21,8 @@ import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { ContactsTab, DocumentsTab, documentHealthItems, type ContactRow, type DocumentRow } from "@/components/suppliers/record/people-tabs";
 import { useSupplierRecordWrites } from "@/components/suppliers/record/use-supplier-record-writes";
+import { buildSupplierOrderRowActions } from "@/lib/row-actions/people-record";
+import { copyText } from "@/lib/copy-text";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { useSupplierWrites } from "@/hooks/use-supplier-writes";
 import { useSupplierOrdersBySupplier } from "@/hooks/use-supplier-orders";
@@ -156,15 +158,31 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
     { value: "overview", label: "Overview", panel: overview },
     {
       value: "orders", label: "Orders", count: orders.length,
-      panel: <RecordRows noun="order" empty="No orders yet. Purchase and sub-hire orders appear here." rows={orders.map((o) => {
-        const lateDays = returnLateDays(o, today);
-        return {
-          id: o.id, title: o.orderNumber, href: `/suppliers/${id}/orders/${o.id}`,
-          meta: [supplierOrderTypeLabels[o.type] ?? o.type, o.project?.projectNumber, `${o._count.items} line${o._count.items === 1 ? "" : "s"}`, lateDays > 0 ? `return ${lateDays}d overdue` : null],
-          status: orderStatus(o),
-          trailing: o.total != null ? <span className="t-data text-ink-2">{formatCurrency(o.total)}</span> : undefined,
-        };
-      })} />,
+      panel: (
+        <RecordRows
+          noun="order"
+          itemHeader="Order"
+          empty="No orders yet. Purchase and sub-hire orders appear here."
+          words={[{ key: "open", label: "Open" }, { key: "overdue", label: "Overdue" }]}
+          action={canCreate && active ? { label: "+ New order", onSelect: () => router.push(`/suppliers/${id}?new-order=1`) } : undefined}
+          footer={supplier.spend ? `Spend ${formatCurrency(supplier.spend.totalSpend)} · ${orders.length} order${orders.length === 1 ? "" : "s"}` : undefined}
+          rows={orders.map((o) => {
+            const lateDays = returnLateDays(o, today);
+            return {
+              id: o.id, title: o.orderNumber, href: `/suppliers/${id}/orders/${o.id}`,
+              meta: [supplierOrderTypeLabels[o.type] ?? o.type, o.project?.projectNumber, `${o._count.items} line${o._count.items === 1 ? "" : "s"}`, lateDays > 0 ? `return ${lateDays}d overdue` : null],
+              status: orderStatus(o),
+              amount: o.total ?? undefined,
+              words: [...(["DRAFT", "ORDERED", "PARTIAL"].includes(o.status) ? ["open"] : []), ...(lateDays > 0 ? ["overdue"] : [])],
+              menu: buildSupplierOrderRowActions({
+                onOpen: () => router.push(`/suppliers/${id}/orders/${o.id}`),
+                onEdit: canUpdate ? () => router.push(`/suppliers/${id}/orders/${o.id}?edit=1`) : undefined,
+                onCopyNumber: () => void copyText(o.orderNumber, "order number"),
+              }),
+            };
+          })}
+        />
+      ),
     },
     {
       value: "subhires", label: "Sub-hires", count: subhires.length,
@@ -200,6 +218,7 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
       meta={[supplier.contactName, `${openOrders.length} open order${openOrders.length === 1 ? "" : "s"}`].filter(Boolean)}
       banner={!active ? <span>Archived. Hidden from pickers; its orders, sub-hires and history stay as they were.</span> : undefined}
       onEdit={canUpdate ? () => router.push(`/suppliers/${id}?edit=1`) : undefined}
+      phonePrimary={canUpdate ? { label: "Edit", onSelect: () => router.push(`/suppliers/${id}?edit=1`) } : undefined}
       menu={menu}
       tabs={tabs}
       rail={<Facts title="At a glance" facts={[{ label: "Contact", value: supplier.contactName }, { label: "Terms", value: supplier.paymentTerms }, { label: "On hire", value: units > 0 ? String(units) : null }]} />}

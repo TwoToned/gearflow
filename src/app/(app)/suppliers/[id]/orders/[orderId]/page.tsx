@@ -336,6 +336,7 @@ function InvoiceFile({
 function OrderRecord({
   order, supplierId, orderId, orgId, onEdit, onDelete,
 }: { order: OrderDetail; supplierId: string; orderId: string; orgId: string | undefined; onEdit: () => void; onDelete: () => void }) {
+  const router = useRouter();
   const canUpdate = useCanDo("supplier", "update");
   const canDelete = useCanDo("supplier", "delete");
   const now = useStableNow();
@@ -351,11 +352,13 @@ function OrderRecord({
 
   const health: HealthItem[] = [
     ...(lateDays > 0 && canUpdate ? [{ key: "late", tone: "error" as const, text: `Return ${lateDays}d overdue · was due ${day(order.returnDueDate)}`, action: { label: "Extend hire", onSelect: () => setHire("extend") } }] : []),
-    ...(!order.invoice && order.status === "RECEIVED" ? [{ key: "invoice", tone: "warning" as const, text: "Supplier invoice not attached" }] : []),
+    ...(!order.invoice && order.status === "RECEIVED" ? [{ key: "invoice", tone: "warning" as const, text: "Supplier invoice not attached", ...(canUpdate ? { action: { label: "Attach", onSelect: () => router.replace(`/suppliers/${supplierId}/orders/${orderId}?tab=files`, { scroll: false }) } } : {}) }] : []),
   ];
   const menu: ActionMenuSpec = {
     items: [
       ...(canUpdate && onHire ? [{ key: "extend", label: "Extend hire…", group: "edit" as const, onSelect: () => setHire("extend") }, { key: "return", label: "Mark returned…", group: "edit" as const, onSelect: () => setHire("return") }] : []),
+      ...(canUpdate ? [{ key: "invoice", label: order.invoice ? "Replace supplier invoice…" : "Attach supplier invoice…", group: "edit" as const, onSelect: () => router.replace(`/suppliers/${supplierId}/orders/${orderId}?tab=files`, { scroll: false }) }] : []),
+      ...(order.project ? [{ key: "job", label: `Open job ${order.project.projectNumber}`, group: "organise" as const, onSelect: () => router.push(`/projects/${order.project!.id}`) }, { key: "job-equipment", label: "Job equipment", group: "organise" as const, onSelect: () => router.push(`/projects/${order.project!.id}?tab=equipment`) }] : []),
       ...(canDelete ? [{ key: "delete", label: "Delete…", group: "danger" as const, icon: Trash2, danger: true, onSelect: onDelete, confirm: { title: `Delete ${order.orderNumber}?`, body: "This permanently removes the order and its line items. Orders with linked assets or a linked sub-hire can't be deleted.", confirmLabel: "Delete order" } }] : []),
     ],
   };
@@ -379,13 +382,14 @@ function OrderRecord({
         <Facts title="Order" facts={[
           { label: "Type", value: supplierOrderTypeLabels[order.type] ?? order.type },
           { label: "Supplier", value: order.supplier ? <Link href={`/suppliers/${supplierId}`} className="hover:underline">{order.supplier.name}</Link> : null },
-          { label: "Job", value: order.project ? <Link href={`/projects/${order.project.id}`} className="hover:underline">{order.project.projectNumber} {order.project.name}</Link> : null },
+          { label: "Job", value: order.project ? <><Link href={`/projects/${order.project.id}`} className="hover:underline">{order.project.projectNumber} {order.project.name}</Link>{" · "}<Link href={`/projects/${order.project.id}?tab=equipment`} className="text-muted hover:underline">Equipment ›</Link></> : null },
           { label: "Status", value: supplierOrderStatusLabels[order.status] ?? formatLabel(order.status) },
         ]} />
         <Facts title="Money" facts={[
           { label: "Subtotal", value: order.subtotal != null ? formatCurrency(Number(order.subtotal)) : null },
           { label: "Tax", value: order.taxAmount != null ? formatCurrency(Number(order.taxAmount)) : null },
           { label: "Total", value: order.total != null ? formatCurrency(Number(order.total)) : null },
+          { label: "Supplier invoice", value: order.invoice ? order.invoice.fileName : null },
         ]} />
       </div>
       {order.notes ? <p className="max-w-prose whitespace-pre-wrap text-table-cell text-ink-2">{order.notes}</p> : null}
@@ -413,8 +417,9 @@ function OrderRecord({
         crumb={{ label: order.supplier?.name ?? "Supplier", href: `/suppliers/${supplierId}` }}
         title={order.orderNumber}
         status={{ label: state.word, intent }}
-        meta={[supplierOrderTypeLabels[order.type] ?? order.type, order.project?.projectNumber, order.supplier?.name].filter(Boolean)}
+        meta={[supplierOrderTypeLabels[order.type] ?? order.type, order.project?.projectNumber, order.supplier?.name, order.total != null ? formatCurrency(Number(order.total)) : null].filter(Boolean)}
         onEdit={canUpdate ? onEdit : undefined}
+        phonePrimary={canUpdate ? { label: "Edit", onSelect: onEdit } : undefined}
         menu={menu}
         tabs={tabs}
         rail={<Facts title="At a glance" facts={[{ label: "Supplier", value: order.supplier?.name }, { label: "Job", value: order.project?.projectNumber }, { label: "Lines", value: String(order.items.length) }]} />}

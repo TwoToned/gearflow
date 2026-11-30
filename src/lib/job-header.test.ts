@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { jobHeaderProps, rentalDatesLabel, type JobHeaderInput } from "./job-header";
+import { jobHeaderProps, jobPhoneMenuSpec, jobPhoneSummary, rentalDatesLabel, type JobHeaderInput } from "./job-header";
 
 function input(over: Partial<JobHeaderInput> = {}): JobHeaderInput {
   const on = Object.fromEntries(
@@ -100,6 +100,39 @@ describe("jobHeaderProps", () => {
   it("disables Advance while a move is in flight; no Advance past Completed", () => {
     expect(jobHeaderProps(input({ advancing: true })).primary?.disabled).toBe(true);
     expect(jobHeaderProps(input({ status: "INVOICED" })).primary).toBeUndefined();
+  });
+});
+
+describe("jobPhoneMenuSpec / jobPhoneSummary (compact phone header)", () => {
+  const spec = (over: Partial<JobHeaderInput> = {}, onSetStatus?: (s: string) => void) => {
+    const props = jobHeaderProps(input(over));
+    return jobPhoneMenuSpec({ props, status: over.status ?? "CONFIRMED", onSetStatus });
+  };
+
+  it("folds Edit, Set status and Documents into the one ⋯, danger last", () => {
+    const s = spec({}, vi.fn());
+    const top = s.items.map((i) => i.key);
+    expect(top.slice(0, 2)).toEqual(["edit", "set-status"]);
+    expect(top).toContain("manifest");
+    expect(top).toContain("runsheet");
+    expect(s.items.at(-1)?.key).toBe("cancel");
+    const children = s.items.find((i) => i.key === "set-status")?.children ?? [];
+    expect(children.length).toBeGreaterThan(5);
+    expect(children.map((c) => c.key)).not.toContain("CONFIRMED");
+  });
+
+  it("absent-not-disabled: no Edit without project:update, no Set status without a handler, only Edit on a template", () => {
+    const s = spec({ can: { update: false, create: true } });
+    expect(s.items.map((i) => i.key)).not.toContain("edit");
+    expect(s.items.map((i) => i.key)).not.toContain("set-status");
+    expect(spec({ isTemplate: true, status: "ENQUIRY" }).items.map((i) => i.key)).toEqual(["edit"]);
+  });
+
+  it("the meta line is number · status · dates · vN live, skipping what is missing", () => {
+    expect(jobPhoneSummary({ projectNumber: "#2341", statusLabel: "Confirmed", start: "2026-11-12T00:00:00", end: "2026-11-14T00:00:00", liveVersionNumber: 3 })).toBe(
+      "#2341 · Confirmed · 12 Nov – 14 Nov · v3 live",
+    );
+    expect(jobPhoneSummary({ projectNumber: "#2341", statusLabel: "Enquiry", start: null, end: null })).toBe("#2341 · Enquiry");
   });
 });
 

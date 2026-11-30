@@ -28,9 +28,10 @@ export function JobTabRow({
   const counts = useJobTabCounts(projectId);
   const Primary = isMobile ? undefined : JOB_TAB_PRIMARY[value];
   return (
-    <div className="flex min-w-0 items-end gap-4 border-b border-line">
+    <div className="flex min-w-0 items-end gap-4 border-b border-line max-md:border-b-0">
       <div className="min-w-0 flex-1">
         <TabStrip
+          phonePills
           idPrefix="job-tab"
           aria-label="Job sections"
           items={jobTabItems(available, counts)}

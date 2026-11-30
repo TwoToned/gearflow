@@ -8,7 +8,7 @@ import type { LabelIndexEntry } from "@/lib/pdfme/container-labels";
 import { getStatusIntent } from "@/lib/status-colors";
 import { formatDateDayMonth } from "@/lib/formatters";
 import { labelGroup } from "@/lib/warehouse-label-items";
-import { nextStage, progressFor, projectStatusLabel } from "@/lib/job-lifecycle";
+import { ALL_PROJECT_STATUSES, nextStage, progressFor, projectStatusLabel } from "@/lib/job-lifecycle";
 
 /**
  * Header props for the job page's `DetailHeader` (spec §6b, D92): title ·
@@ -179,6 +179,52 @@ export function jobHeaderProps(i: JobHeaderInput): Omit<DetailHeaderProps, "meta
     progress: progress ?? undefined,
     phonePrimaryBelowProgress: true,
   };
+}
+
+/** `Set status ▾` entries: every status but the current one. The desktop link and the phone ⋯ both read this (R-3.1). */
+export function setStatusItems(status: string, onPick: (next: string) => void): ActionItem[] {
+  return ALL_PROJECT_STATUSES.filter((s) => s !== status).map((s) => ({
+    key: s,
+    label: projectStatusLabel(s),
+    group: "edit",
+    onSelect: () => onPick(s),
+  }));
+}
+
+/**
+ * The phone header's single ⋯ (mockup `jobmenu`): the buttons the desktop header
+ * shows inline (Edit, Set status ▾, Documents) fold into it so every action stays
+ * reachable. Each is absent when the desktop one is (edit only with `project:update`;
+ * Documents only on a live job). Documents entries sit flat in their own group (the
+ * label lists keep their one sub-level); the danger verb stays last.
+ */
+export function jobPhoneMenuSpec(input: {
+  props: Pick<DetailHeaderProps, "documents" | "menu" | "onEdit">;
+  status: string;
+  /** Present only with `project:update` (a status move needs it). */
+  onSetStatus?: (next: string) => void;
+}): ActionMenuSpec {
+  const { props, status, onSetStatus } = input;
+  const head: ActionItem[] = [];
+  if (props.onEdit) head.push({ key: "edit", label: "Edit job", group: "edit", onSelect: props.onEdit });
+  if (onSetStatus) {
+    head.push({ key: "set-status", label: "Set status", group: "edit", onSelect: () => {}, children: setStatusItems(status, onSetStatus) });
+  }
+  return { items: [...head, ...(props.documents?.items ?? []), ...(props.menu?.items ?? [])] };
+}
+
+/** The phone header's one meta line: `#2341 · Confirmed · 12 Nov – 14 Nov · v3 live`. */
+export function jobPhoneSummary(i: {
+  projectNumber: string;
+  statusLabel: string;
+  start: string | null | undefined;
+  end: string | null | undefined;
+  liveVersionNumber?: number | null;
+}): string {
+  const dates = rentalDatesLabel(i.start, i.end)?.split(" · ")[0];
+  return [i.projectNumber, i.statusLabel, dates, i.liveVersionNumber != null ? `v${i.liveVersionNumber} live` : null]
+    .filter((p): p is string => !!p)
+    .join(" · ");
 }
 
 const DAY_MS = 86_400_000;

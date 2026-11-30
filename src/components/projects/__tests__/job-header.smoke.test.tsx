@@ -301,4 +301,32 @@ describe("JobHeader", () => {
     await userEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(await screen.findByRole("button", { name: "Runsheet" })).toBeTruthy();
   });
+
+  it("on a phone: compact header (back, title, one meta line, ⋯) with Documents, Edit and Set status inside the ⋯", async () => {
+    mockIsMobile = true;
+    setup();
+    expect(screen.getByRole("link", { name: "Back to jobs" }).getAttribute("href")).toBe("/projects");
+    expect(screen.getByRole("heading", { name: "Hilton gala" })).toBeTruthy();
+    expect(document.querySelector('[data-slot="phone-summary"]')?.textContent).toBe("#2341 · Confirmed · 12 Nov – 14 Nov · v3 live");
+    // Nothing inline but the ⋯ and the primary.
+    expect(screen.queryByRole("button", { name: /^Documents/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set status" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Hilton" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("button", { name: "Edit job" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Manifest" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Set status/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Runsheet" })).toBeTruthy();
+  });
+
+  it("on a phone: without project:update, Edit and Set status are absent from the ⋯", async () => {
+    mockIsMobile = true;
+    perms = { "project:update": false };
+    setup();
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("button", { name: "Runsheet" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit job" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Set status/ })).toBeNull();
+  });
 });

@@ -25,8 +25,12 @@ import { useProjectPricingLock } from "@/hooks/use-project-lock";
 import { useCanDo } from "@/lib/use-permissions";
 import { resolveLockCopy } from "@/lib/lock-copy";
 import { fireConfettiFromElement } from "@/lib/confetti";
-import { jobHeaderProps, rentalDatesLabel, type JobHeaderInput, type LabelDocType } from "@/lib/job-header";
-import { ALL_PROJECT_STATUSES, CELEBRATED_STATUSES, projectStatusLabel } from "@/lib/job-lifecycle";
+import {
+  jobHeaderProps, jobPhoneMenuSpec, jobPhoneSummary, rentalDatesLabel, setStatusItems,
+  type JobHeaderInput, type LabelDocType,
+} from "@/lib/job-header";
+import { CELEBRATED_STATUSES, projectStatusLabel } from "@/lib/job-lifecycle";
+import { useIsMobile } from "@/hooks/use-mobile";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
 import type { JobTabKey } from "@/lib/job-tabs";
 import { cn, focusRing } from "@/lib/utils";
@@ -97,14 +101,7 @@ function useStatusConfetti(status: string, root: React.RefObject<HTMLDivElement 
 
 /** `Set status ▾`: every status, through the same gate as Advance. Present only with `project:update`. */
 function SetStatusMenu({ status, onPick }: { status: string; onPick: (next: string) => void }) {
-  const spec: ActionMenuSpec = {
-    items: ALL_PROJECT_STATUSES.filter((s) => s !== status).map((s) => ({
-      key: s,
-      label: projectStatusLabel(s),
-      group: "edit",
-      onSelect: () => onPick(s),
-    })),
-  };
+  const spec: ActionMenuSpec = { items: setStatusItems(status, onPick) };
   return (
     <ActionMenu
       spec={spec}
@@ -139,6 +136,27 @@ function metaParts(project: JobHeaderProject): React.ReactNode[] {
       : []),
     <span key="d">{rentalDatesLabel(project.rentalStartDate, project.rentalEndDate) ?? "No rental dates"}</span>,
   ];
+}
+
+/** The compact phone header's facts: back link, one meta line, and the single ⋯ (every inline action folded in). */
+function phoneHeader(
+  project: JobHeaderProject,
+  props: ReturnType<typeof jobHeaderProps>,
+  liveVersionNumber: number | null,
+  onSetStatus: ((next: string) => void) | undefined,
+) {
+  return {
+    backHref: "/projects",
+    backLabel: "Back to jobs",
+    summary: jobPhoneSummary({
+      projectNumber: project.projectNumber,
+      statusLabel: props.status.label,
+      start: project.rentalStartDate,
+      end: project.rentalEndDate,
+      liveVersionNumber,
+    }),
+    menu: jobPhoneMenuSpec({ props, status: project.status, onSetStatus }),
+  };
 }
 
 function CancelledNotice({ onSetStatus, canUpdate, onDelete, status }: {
@@ -267,7 +285,8 @@ export function JobHeader({
   const now = useStableNow();
 
   const pricingLock = useProjectPricingLock(id, orgId);
-  const { isViewingVersion } = useProjectVersion();
+  const { isViewingVersion, liveVersion } = useProjectVersion();
+  const versionNumber = liveVersion?.number ?? null;
   const blockingCount = useBlockingCount(orgId, id, isTemplate);
 
   const writes = useJobHeaderWrites({ projectId: id, orgId, blockingCount, pricingLock, openComments: onOpenDiscussion });
@@ -308,9 +327,12 @@ export function JobHeader({
     },
   });
 
-  const setStatus = can.update ? <SetStatusMenu status={status} onPick={requestStatus} /> : null;
+  const isMobile = useIsMobile();
+  // Phone: Set status lives in the header ⋯ (`jobPhoneMenuSpec`), not under the progress line.
+  const setStatus = can.update && !isMobile ? <SetStatusMenu status={status} onPick={requestStatus} /> : null;
   const progress = props.progress ? { ...props.progress, action: setStatus } : undefined;
   const live = !isTemplate;
+  const phone = phoneHeader(project, props, live ? versionNumber : null, can.update && live ? requestStatus : undefined);
 
   return (
     <div ref={rootRef} id={JOB_HEADER_ID} className="flex flex-col gap-3">
@@ -318,6 +340,7 @@ export function JobHeader({
         {...props}
         meta={metaParts(project)}
         progress={progress}
+        phone={phone}
         onDocumentsOpenChange={(o) => o && setDocsOpened(true)}
         strip={isViewingVersion && live ? <JobVersionStrip onMakeLive={onMakeLive} /> : undefined}
       />

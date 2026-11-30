@@ -8,7 +8,9 @@ import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { writeActivityLog } from "./lib/audit";
 import { assertStrLen } from "./lib/fieldGuards";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
-import { recordRowOp } from "./lib/rowOpUndo";
+import { recordRowOp, claimRowOpUndo } from "./lib/rowOpUndo";
+import { referenceBlocker } from "./lib/peopleReferences";
+import { recalcOrderTotals } from "./lib/recalcOrderTotals";
 import { isLegalOrderMove, RECEIVED_STATUSES } from "./lib/orderStatusMachine";
 import { deleteStoredFileIfUnreferenced } from "./lib/deleteStoredFile";
 import { MAX_FILES_PER_ORDER, SUPPLIER_INVOICE_FOLDER } from "./lib/supplierRecordCore";
@@ -445,7 +447,114 @@ export const undoHireChangeNative = mutation({
   },
 });
 
+// ─── Duplicate order (BK-P) ────────────────────────────────────────────────────
+//
+// `Duplicate order` copies an order and its lines as a fresh DRAFT: same supplier, type, job link and notes; lines keep
+// description / quantity / price / model / notes but NOT the asset link (a copy has not received any gear). Dates, the
+// invoice, files, hire dates and `coverage` (a sub-hire concept, never on this table) never travel. Its Undo
+// (`undoDuplicateNative`) takes ids only and deletes the copy only while it is exactly as created.
+
+const MAX_DUPLICATE_LINES = 200;
+
+/** A line's copied fields as one string: the Undo's proof a copied line was not edited. */
+function lineFingerprint(it: { id: string; description: string; quantity?: number; unitPrice?: number; lineTotal?: number; modelId?: string; notes?: string; sortOrder?: number; assetId?: string }): string {
+  return JSON.stringify([it.id, it.description, it.quantity ?? null, it.unitPrice ?? null, it.lineTotal ?? null, it.modelId ?? null, it.notes ?? null, it.sortOrder ?? null, it.assetId ?? null]);
+}
+
+/** `<number> (copy)`, then `(copy 2)`… until this org has no order with that number. */
+async function freeCopyNumber(ctx: MutationCtx, orgId: string, source: string): Promise<string> {
+  const base = source.length > 90 ? source.slice(0, 90) : source;
+  for (let n = 1; n <= 50; n++) {
+    const candidate = n === 1 ? `${base} (copy)` : `${base} (copy ${n})`;
+    const hit = await ctx.db.query("supplierOrders").withIndex("by_organizationId_orderNumber", (q) => q.eq("organizationId", orgId).eq("orderNumber", candidate)).first();
+    if (!hit) return candidate;
+  }
+  throw new ConvexError("Too many copies of this order already exist; rename one first.");
+}
+
+export const duplicateNative = mutation({
+  returns: v.object({ id: v.string(), orderNumber: v.string() }),
+  args: { id: v.string(), orgId: v.string(), sourceId: v.string(), now: v.number(), actor: actorValidator, auditId: v.string() },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "supplierOrder");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "supplier", "create");
+    const actor = await resolveActor(ctx, a.actor);
+
+    const dup = await ctx.db.query("supplierOrders").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
+    if (dup) throw new ConvexError("Order already exists");
+    const source = await loadHireOrder(ctx, a.orgId, a.sourceId);
+    const lines = await ctx.db.query("supplierOrderItems").withIndex("by_orderId", (q) => q.eq("orderId", source.id)).take(MAX_DUPLICATE_LINES + 1);
+    if (lines.length > MAX_DUPLICATE_LINES) throw new ConvexError(`An order with more than ${MAX_DUPLICATE_LINES} lines can't be duplicated.`);
+    const orderNumber = await freeCopyNumber(ctx, a.orgId, source.orderNumber);
+
+    await ctx.db.insert("supplierOrders", {
+      id: a.id, organizationId: a.orgId, supplierId: source.supplierId, orderNumber, type: source.type, status: "DRAFT",
+      projectId: source.projectId, notes: source.notes, createdById: actor.userId, createdAt: a.now, updatedAt: a.now,
+    });
+    const copied: string[] = [];
+    let n = 0;
+    for (const it of [...lines].sort((x, y) => (x.sortOrder ?? 0) - (y.sortOrder ?? 0))) {
+      const lineId = `${a.id}-l${n}`;
+      await ctx.db.insert("supplierOrderItems", {
+        id: lineId, orderId: a.id, description: it.description, quantity: it.quantity, unitPrice: it.unitPrice, lineTotal: it.lineTotal,
+        ...(it.modelId ? { modelId: it.modelId } : {}), ...(it.notes ? { notes: it.notes } : {}), sortOrder: n,
+      });
+      copied.push(lineFingerprint({ id: lineId, description: it.description, quantity: it.quantity, unitPrice: it.unitPrice, lineTotal: it.lineTotal, modelId: it.modelId, notes: it.notes, sortOrder: n }));
+      n++;
+    }
+    if (lines.length > 0) await recalcOrderTotals(ctx, a.id, a.orgId, a.now);
+    const created = await ctx.db.query("supplierOrders").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
+
+    await recordRowOp(ctx, {
+      orgId: a.orgId, entityType: "supplierOrder", entityId: a.id, entityName: orderNumber, auditId: a.auditId, actor, now: a.now,
+      action: "CREATE", summary: `Duplicated order ${source.orderNumber} as ${orderNumber}`,
+      op: { op: "add", table: "supplierOrders", rowId: a.id, snapshot: { lines: copied, updatedAt: created?.updatedAt ?? a.now, sourceId: source.id } },
+    });
+    return { id: a.id, orderNumber };
+  },
+});
+
+/**
+ * The exact Undo of `duplicateNative`: ids only (the FORWARD `auditId`). Deletes the copy and its copied lines only while
+ * it is still a bare DRAFT exactly as created: no header edit since (`updatedAt` unchanged), the same lines unedited and
+ * none added, no invoice, no file, nothing linked to it. Any change refuses the whole Undo.
+ */
+export const undoDuplicateNative = mutation({
+  returns: v.object({ id: v.string() }),
+  args: { id: v.string(), orgId: v.string(), forwardAuditId: v.string(), now: v.number(), actor: actorValidator },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "supplierOrder");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "supplier", "create");
+    const actor = await resolveActor(ctx, a.actor);
+    const order = await loadHireOrder(ctx, a.orgId, a.id);
+
+    const changed = (why: string) => new ConvexError({ code: "CHANGED_SINCE", message: `Can't undo: ${why}.` });
+    const forward = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.forwardAuditId)).first();
+    const snap = (forward?.details as { rowOp?: { snapshot?: { lines?: string[]; updatedAt?: number } } } | undefined)?.rowOp?.snapshot;
+    if (!forward || forward.organizationId !== a.orgId || forward.entityId !== a.id || !snap?.lines) throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
+
+    if (order.updatedAt !== snap.updatedAt || (order.status ?? "DRAFT") !== "DRAFT" || order.invoiceFileId) throw changed("the copy was edited");
+    const lines = await ctx.db.query("supplierOrderItems").withIndex("by_orderId", (q) => q.eq("orderId", a.id)).take(MAX_DUPLICATE_LINES + 2);
+    const now = lines.map(lineFingerprint).sort();
+    const was = [...snap.lines].sort();
+    if (now.length !== was.length || now.some((f, i) => f !== was[i])) throw changed("its lines were changed");
+    const blocker = await referenceBlocker(ctx, "supplierOrder", a.orgId, { id: order.id, _creationTime: order._creationTime });
+    // The copied lines are the only references the copy was born with.
+    if (blocker && !blocker.startsWith("a line was added")) throw changed(blocker);
+
+    await claimRowOpUndo(ctx, { orgId: a.orgId, entityType: "supplierOrder", entityId: a.id, entityName: order.orderNumber, auditId: a.forwardAuditId, actor, now: a.now, table: "supplierOrders" });
+    for (const it of lines) await ctx.db.delete(it._id);
+    await ctx.db.delete(order._id);
+    return { id: a.id };
+  },
+});
+
 export const agentOps: AgentOpsAnnotations = {
+  // Creates a DRAFT copy; reversible by undoDuplicateNative while untouched.
+  duplicateNative: { danger: "medium" },
+  undoDuplicateNative: { danger: "medium" },
   markReturnedNative: { danger: "medium" },
   extendHireNative: { danger: "low" },
   undoHireChangeNative: { danger: "medium" },

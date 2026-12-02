@@ -267,10 +267,22 @@ Finance tab's `StalePricingBanner` and is deliberately not a readiness row.
 - The quote line prints `v3 accepted Thu 6 Nov · PO 77812` (the live quote row's `acceptedAt` / `acceptanceRef`) and
   offers `New version` (the Finance rail's own `quoteWrites.newVersion`, absent while a draft is open).
 - `rentalDatesLabel` is `Thu 12 – Sat 14 Nov · 3 days` (month once when shared).
-- Not built (needs backend / owner decision): a Where **access note** (no field exists), the Edit-dates sheet's
-  "move the services and crew calls with the window" toggle (no write retimes them), a paperwork readiness row (which
-  documents a job requires is not defined), `Deposit paid` invoicing wording (Phase 10 derivation merge), and an
-  Overview margin toggle (§6b keeps margin off Overview).
+- **Where access note** (backend lane BK-J): `projects.accessNote` (optional, ≤ 500 chars; also on `projectVersions`
+  and in `PLAN_FIELDS`, so a version carries it), edited in the job edit sheet's Where section and shown under the
+  address in Overview's Where column.
+- **Move the services and crew calls with the dates**: the job edit sheet shows a switch (on by default) when the edit
+  was a WHOLE move (`wholeMoveDays`, the same calendar-day delta `shiftWindowWithRental` uses; a one-sided change such
+  as an extension offers nothing). The move is ONE write, `projectRetimeWrites.retimeNative` (live-version services,
+  every crew call and its per-day shifts, shifted by whole UTC days). It sends NO crew mail, leaves each call's status
+  alone and never moves logged time entries. Its exact Undo (`undoRetimeNative`, ids only) reads the forward audit row
+  (author, server window, once, and every moved row still exactly where the move left it). The sheet's one toast
+  Undo reverses the retime and then the date edit.
+- **Invoicing words** are `invoicingMoneyWords` (`src/lib/project-invoicing-words.ts`), read-only over
+  `deriveInvoicingState` (`Deposit paid` is its `DEPOSIT_PAID` headline; nothing is stored). The strip's
+  `computePaymentProgress` already calls the same derivation: there is ONE.
+- Still not built: a paperwork readiness row (which documents a job requires is not defined: owner question in the
+  hand-back), an Overview margin toggle (§6b keeps margin off Overview), and the dedicated Edit-dates sheet (Edit dates
+  opens the job edit sheet).
 
 - [10 — Projects](./10-projects.md) · [62 — Lifecycle locks](./62-project-lifecycle-locks.md)
 - [64 — Incident reporting](./64-incident-reporting.md) — the incidents the row counts

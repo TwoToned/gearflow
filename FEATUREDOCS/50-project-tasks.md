@@ -109,8 +109,14 @@ Reads in [`convex/projectTasks.ts`](../convex/projectTasks.ts); browser-direct w
   `Also on this job` (`projectFiles.alsoOnJob`) lists, read-only, the files that live on other
   tabs (sent quote and issued invoice documents, sub-hire attachments, incident photos), each
   with its origin and an open link, gated per source by `callerMayRead`.
+- **Task Due menus and the list ⋯** (BK-J): every Due menu (row, add row, bulk) offers Today · Tomorrow · the job's own
+  days · Pick a date… · No date. The job days (`src/lib/task-job-days.ts`) are DERIVED from the project window and
+  rental dates (load in = window start, show day = first rental day, load out = window end; a repeated day is offered
+  once) and tag a due label (`Today · load in`). `Tasks ⋯` has `New task with details…` (the task sheet in create
+  mode, through the one create write), `Select tasks…` and `Show done`. Link kinds include `service`
+  (`Link a file, service or line…`). On a phone the sticky `+ Add task` yields to the BulkBar while tasks are selected.
 - **Task links** (UX Phase 10 Slice E; owner-approved, 2026-11-24): the table
-  `projectTaskLinks` (`id, organizationId, taskId, linkedKind: lineItem | file | discussion,
+  `projectTaskLinks` (`id, organizationId, taskId, linkedKind: lineItem | file | discussion | service,
   linkedId, createdById, createdAt`; indexes `by_cuid`, `by_taskId`, `by_linked`) is a bare
   POINTER from a task to something on its own job. Nothing about the target is copied, so a
   renamed line or file never goes stale. It is NOT the retired `workItemLinks` (no typed

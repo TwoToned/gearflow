@@ -95,6 +95,10 @@ missing operation behind defect 1), `unpackNative` (empty to Loose),
   `versionsPreview.versionRowFacts` (Versions tab: line / planned counts, total, quote state, diff vs
   the previous version; the newest 6 versions, `plannedCount` for the newest 3, all budgeted on TOTAL
   documents read; `truncated` / a `null` count says a cap bit, and the query never throws on a big job).
+  Each row also carries `authorName` (the `users` mirror's name for `createdById`, `null` when absent) and its diff
+  carries `servicesChanged` (any service row added / removed / changed): the fact line is
+  `44 lines · 36 planned · Jayden Cole · never sent` and the diff line `… · services changed · +$1,970`. The Compare
+  sheet's visible title is `What changed`.
 
 ### Versions tab, Compare sheet, Make live (slice 3, UX Phase 8)
 

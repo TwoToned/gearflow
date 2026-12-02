@@ -1037,7 +1037,10 @@ CHANGED fields through `buildProjectUpdate(parsed, { before })`: a full payload
 puts `discountPercent`/`taxRate` in `set`/`clear`, and `updateNative` refuses ANY
 touch of those on a pricing-locked job, so never go back to sending every field.
 Moving the rental dates carries a set project window by the same calendar-day
-offset (`shiftWindowWithRental`); a blank window stays blank.
+offset (`shiftWindowWithRental`); a blank window stays blank. A WHOLE move (`wholeMoveDays`) also offers
+`Move the services and crew calls with the window`: ONE write, `projectRetimeWrites.retimeNative` (live-version
+services + every crew call and its shifts, whole UTC days), with its own ids-only exact Undo; it never sends crew mail,
+never changes a call's status and never moves logged time. Never add a second retime path.
 
 **Templates are a dialog, not a page (UX Phase 9, D23).** `/projects/templates` and
 `/projects/templates/new` only redirect to `?templates=1|new` on `/projects`; `projects/layout.tsx`

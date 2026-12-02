@@ -1,6 +1,7 @@
 "use client";
 // use-client: interactive — React state/effects (client-only) (R-8.1.1)
 
+import { useFormatters } from "@/components/providers/format-provider";
 import { useState, Suspense, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useActivityLogs } from "@/hooks/use-activity-log";
@@ -218,6 +219,7 @@ function useActivityColumns(): ColumnDef<AnyLog>[] {
 }
 
 function ActivityLogContent() {
+  const { formatNumber } = useFormatters();
 
   const searchParams = useSearchParams();
   const urlEntityType = searchParams.get("entityType") || undefined;
@@ -295,9 +297,9 @@ function ActivityLogContent() {
     ? `${entityTypeLabels[urlEntityType ?? ""] ?? urlEntityType ?? "entity"} ${urlEntityId.slice(0, 8)}…`
     : null;
   const description = scopeLabel
-    ? `Filtered to ${scopeLabel} · ${total.toLocaleString()} ${total === 1 ? "event" : "events"}`
+    ? `Filtered to ${scopeLabel} · ${formatNumber(total)} ${total === 1 ? "event" : "events"}`
     : total > 0
-      ? `${total.toLocaleString()} recorded ${total === 1 ? "event" : "events"} across your workspace`
+      ? `${formatNumber(total)} recorded ${total === 1 ? "event" : "events"} across your workspace`
       : "Audit trail of every action taken by your team.";
 
   return (

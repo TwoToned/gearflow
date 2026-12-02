@@ -5,52 +5,61 @@ import { itemizedKitTotal } from "./kitMemberPricing";
 import { isLiveVersionRow } from "./projectLocks";
 
 /**
- * ITEMIZED kit money: ONE rule, ONE home (BK-E3).
+ * ITEMIZED kit money: ONE rule, ONE home.
  *
  * `recalcProjectTotals` never counts an `isKitChild` row (it would double-count a KIT_PRICE kit's
  * contents), so the members of an ITEMIZED kit bill ONLY through the kit's own parent line. The rule
  * that makes that true:
  *
- *   an ITEMIZED kit parent's `lineTotal` = the sum of its members' `lineTotal`s, blank when no member is priced.
+ *   an ITEMIZED kit parent's `lineTotal` = the sum of its non-cancelled members' `lineTotal`s,
+ *   BLANK (absent) when no member is priced, never $0.
  *
- * It is DERIVED, never typed. `itemizedKitTotal` is the pure sum; `syncItemizedKitTotal` /
- * `syncItemizedKitForLine` write it onto the parent and are the ONLY way it gets written, called by
- * kit add (`createKitLineItemCore`), the pricing-mode toggle (`kitPricingWrites`), member resync
- * (`reconcileKitLineChildren`), a patch of the parent or a member (`patchNative`) and the stale-rate
- * recalculation (`recalcAutoPricedLinesNative`). Add a new path that changes a member's price = call this.
+ * It is DERIVED, never typed. `itemizedKitTotal` (kitMemberPricing) is the pure sum;
+ * `syncItemizedKitTotal` / `syncItemizedKitForLine` write it onto the parent and are the ONLY way it gets
+ * written, called by kit add (`createKitLineItemCore`), kit resync (`resyncProjectKitsNative`), a patch of
+ * the parent or a member (`patchNative`, `patchManyNative`), the stale-rate recalculation
+ * (`recalcAutoPricedLinesNative`) and the owner-run backfill. A new path that changes a member's price or
+ * quantity = call this, then `recalcProjectTotals`.
  *
- * Members are priced from their model's day rate (`itemizedMemberPricing`): the same figure FEATUREDOCS/09
- * has always documented for an ITEMIZED member (`defaultRentalPrice`, which a model's `dailyRate` keeps in
- * sync), one day, times the member's quantity. No rate = BLANK, never a price-looking $0.
+ * THE PRICING LOCK holds in here, in the one place the carried total is written (callers need no check of
+ * their own): on a locked LIVE version this is a no-op, so the total stays frozen until the lock is
+ * cleared. A non-live version is exempt, exactly as everywhere else (`isLiveVersionRow`).
  */
 
-/** True when the carried total must not move: the project is missing / foreign, or its pricing is locked on this (live) version. */
-async function totalIsFrozen(ctx: MutationCtx, parent: Doc<"projectLineItems">): Promise<boolean> {
-  const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", parent.projectId)).first();
-  if (!project || project.organizationId !== parent.organizationId) return true;
-  return project.pricingLocked === true && isLiveVersionRow(project, parent.versionId);
+/** An ITEMIZED kit's own parent line (not a member, not a KIT_PRICE kit). */
+export function isItemizedKitParent(line: Pick<Doc<"projectLineItems">, "kitId" | "isKitChild" | "pricingMode">): boolean {
+  return !!line.kitId && !line.isKitChild && line.pricingMode === "ITEMIZED";
 }
 
 /**
- * Write the derived total onto one ITEMIZED kit parent (a no-op for any other line, and when it already holds).
- * `members` may be passed when the caller has just read them; otherwise they are read here, org-checked.
+ * `patchNative` derives `lineTotal` from the row's own unit price; an ITEMIZED parent has none, so that would blank
+ * the carried total (on a locked job too, where nothing may move it). For such a parent the patch's own `lineTotal`
+ * is dropped instead and the carried total is left to `syncItemizedKitTotal`. Returns true when it handled the row.
  */
-async function syncItemizedKitTotal(
-  ctx: MutationCtx,
-  parent: Doc<"projectLineItems">,
-  now: number,
-  members?: readonly { lineTotal?: number | null }[],
-): Promise<boolean> {
-  if (!parent.kitId || parent.isKitChild || parent.pricingMode !== "ITEMIZED") return false;
-  // THE PRICING LOCK holds here, in the one place the carried total is written: on a locked LIVE version a
-  // member's quantity edit is structural (patchNative never gates it) but it must not move the kit's billed
-  // total, so the total stays frozen until the lock is cleared (the same rule `assertPricingUnlocked` states).
-  // A non-live version is exempt, exactly as everywhere else.
-  if (await totalIsFrozen(ctx, parent)) return false;
-  const rows = members ?? (await kitChildrenOf(ctx, parent.organizationId, parent.id));
-  const total = itemizedKitTotal(rows);
+export function leaveCarriedTotalAlone(
+  line: Pick<Doc<"projectLineItems">, "kitId" | "isKitChild" | "pricingMode">,
+  set: Record<string, unknown>,
+  clear: string[],
+): boolean {
+  if (!isItemizedKitParent(line)) return false;
+  delete set.lineTotal;
+  const at = clear.indexOf("lineTotal");
+  if (at !== -1) clear.splice(at, 1);
+  return true;
+}
+
+/**
+ * Write the derived total onto one ITEMIZED kit parent (a no-op for any other line, on a locked live version,
+ * and when it already holds). Members are read here, org-checked.
+ */
+export async function syncItemizedKitTotal(ctx: MutationCtx, parent: Doc<"projectLineItems">, now: number): Promise<boolean> {
+  if (!isItemizedKitParent(parent)) return false;
+  const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", parent.projectId)).first();
+  if (!project || project.organizationId !== parent.organizationId) return false;
+  if (project.pricingLocked === true && isLiveVersionRow(project, parent.versionId)) return false;
+  const total = itemizedKitTotal(await kitChildrenOf(ctx, parent.organizationId, parent.id));
   // An ITEMIZED parent carries no price of its own: its members are the price.
-  const settled = parent.lineTotal === total && parent.unitPrice === undefined && parent.discount === undefined;
+  const settled = parent.lineTotal === total && parent.unitPrice === undefined && parent.discount === undefined && parent.discountMode === undefined;
   if (settled) return false;
   await ctx.db.patch(parent._id, { lineTotal: total, unitPrice: undefined, discount: undefined, discountMode: undefined, updatedAt: now });
   return true;

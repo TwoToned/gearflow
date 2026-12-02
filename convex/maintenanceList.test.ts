@@ -149,9 +149,9 @@ describe("bulk Reschedule and Assign with exact Undo", () => {
 
   test("Undo is the author's and inside the 10-minute window", async () => {
     const t = makeT();
-    await seed(t);
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-25T10:00:00Z"));
+    await seed(t);
     const r = await resched(t, ["late"]);
     await expect(undo(t, r.auditIds, { subject: "user_2", orgId: ORG })).rejects.toThrow(/Only the person/);
     vi.setSystemTime(new Date("2026-11-25T10:11:00Z"));

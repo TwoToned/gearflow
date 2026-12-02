@@ -4,7 +4,8 @@ import { useState } from "react";
 import { History } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { formatDate } from "@/lib/formatters";
+import { formatDate, formatTime, type FormatConfig } from "@/lib/formatters";
+import { useFormatters } from "@/components/providers/format-provider";
 import { getScanLog } from "@/server/warehouse";
 import { OUT_LABEL } from "@/lib/vocabulary";
 
@@ -34,13 +35,14 @@ function scanActionLabel(action: string): string {
   }
 }
 
-function scanWhen(scannedAt: number | string | null | undefined): string {
+function scanWhen(scannedAt: number | string | null | undefined, config: FormatConfig): string {
   if (scannedAt == null) return "";
   const d = new Date(scannedAt);
-  return `${formatDate(d)} · ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  return `${formatDate(d, config)} · ${formatTime(d, config)}`;
 }
 
 export function UnitHistoryPopover({ assetId, assetTag }: { assetId: string; assetTag: string }) {
+  const { config } = useFormatters();
   const [open, setOpen] = useState(false);
   const [logs, setLogs] = useState<ScanLog[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -88,7 +90,7 @@ export function UnitHistoryPopover({ assetId, assetTag }: { assetId: string; ass
                   {l.scannedBy?.name ? ` · ${l.scannedBy.name}` : ""}
                 </p>
               </div>
-              <time className="shrink-0 text-[11px] text-muted">{scanWhen(l.scannedAt)}</time>
+              <time className="shrink-0 text-[11px] text-muted">{scanWhen(l.scannedAt, config)}</time>
             </div>
           ))}
         </div>

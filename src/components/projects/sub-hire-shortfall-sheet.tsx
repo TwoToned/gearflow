@@ -101,7 +101,7 @@ function SupplierChips({
 
 function ShortfallBody({ target, ...p }: Omit<SubHireShortfallSheetProps, "target"> & { target: ShortfallTarget }) {
   const { item, short } = target;
-  const { formatCurrency } = useFormatters();
+  const { formatCurrency, formatDate } = useFormatters();
   const writes = useSubHireWrites();
   const modelName = item.model?.name ?? item.description ?? "Item";
 
@@ -182,7 +182,7 @@ function ShortfallBody({ target, ...p }: Omit<SubHireShortfallSheetProps, "targe
       <SheetHeader>
         <SheetTitle>Sub-hire {short} × {modelName}</SheetTitle>
         <SheetDescription>
-          {short} short on this job{p.hireStart && p.hireEnd ? ` · ${p.hireStart.toLocaleDateString()} – ${p.hireEnd.toLocaleDateString()}` : ""}.
+          {short} short on this job{p.hireStart && p.hireEnd ? ` · ${formatDate(p.hireStart)} – ${formatDate(p.hireEnd)}` : ""}.
         </SheetDescription>
       </SheetHeader>
       <div className="flex-1 space-y-5 overflow-y-auto px-4 pb-4">

@@ -30,6 +30,7 @@ import { LogisticsDialogs } from "./logistics-dialogs";
 import { buildBulk, buildCrewMenu, buildPageMenu, buildServiceMenu, dayTargetsOf, offerRowsFor, type ActionsCtx } from "./logistics-actions";
 import { useLogisticsState } from "./logistics-state";
 import { crewRow } from "./people-view";
+import { useFormatters } from "@/components/providers/format-provider";
 import { PrintRunsheet } from "./print-runsheet";
 import { scheduleFromProject, siteFromProject } from "./schedule-from-project";
 import { logisticsColumns, logisticsCostView, logisticsTotalLines, serviceRow } from "./service-rows";
@@ -157,6 +158,7 @@ function PhoneBar({ m, data }: { m: ReturnType<typeof useBodyModel>; data: Data 
 }
 
 function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
+  const { config } = useFormatters();
   const m = useBodyModel(projectId, data);
   const { ui, actions } = m;
   const serviceMenu = (s: LogisticsService) => buildServiceMenu(s, actions);
@@ -187,7 +189,7 @@ function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
           loadInDay={m.loadInDay}
           loadOutDay={m.loadOutDay}
           serviceRow={(s) => serviceRow(s, { menu: serviceMenu(s), showCost: m.showCost, onOpen: () => ui.setEditId(s.id) })}
-          crewRow={(a) => crewRow(a, { conflict: data.conflicts[a.id], menu: buildCrewMenu(a, actions), onOpen: () => ui.setAssignmentId(a.id) })}
+          crewRow={(a) => crewRow(a, { config, conflict: data.conflicts[a.id], menu: buildCrewMenu(a, actions), onOpen: () => ui.setAssignmentId(a.id) })}
           serviceMenu={serviceMenu}
           onOpenService={(s) => ui.setEditId(s.id)}
           onOpenOrder={ui.setOrderId}

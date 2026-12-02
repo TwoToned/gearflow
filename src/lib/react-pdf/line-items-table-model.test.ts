@@ -143,4 +143,8 @@ describe("an ITEMIZED kit's own money cell", () => {
   it("stays a dash when the members are listed beneath it with their own prices", () => {
     expect(total({ ...QUOTE_TABLE_CONFIG, showKitChildren: true })).toBe("-");
   });
+
+  it("a warehouse doc prints no money at all, carried total or not", () => {
+    expect(total(WAREHOUSE)).toBeNull();
+  });
 });

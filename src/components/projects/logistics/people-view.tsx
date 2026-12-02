@@ -8,6 +8,7 @@
  * headers stay; managers come first.
  */
 import { LineRowList } from "@/components/ui/line-row";
+import { DEFAULT_FORMAT_CONFIG, formatDateDayMonth, type FormatConfig } from "@/lib/formatters";
 import { getStatusIntent } from "@/lib/status-colors";
 import { assignmentStatusLabels, phaseLabels } from "@/lib/status-labels";
 import type { ActionMenuSpec, FactColumn, LineRowData, RowSelection } from "@/lib/primitives/types";
@@ -36,16 +37,16 @@ export const PEOPLE_COLUMNS: FactColumn[] = [
   { id: "status", header: "Status" },
 ];
 
-const shortDay = (v?: string | null) =>
-  v ? new Date(v).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
+/** A stored calendar day (UTC midnight) as the org's day-month label. */
+const shortDay = (v: string | null | undefined, config: FormatConfig) => (v ? formatDateDayMonth(v, config, "UTC") : "");
 
 export const assignmentName = (a: CrewAssignmentRow) => a.crewMember.firstName + " " + a.crewMember.lastName;
 
 const money = (n?: number | null): number | null => (n != null && n > 0 ? n : null);
 
-function whenText(a: CrewAssignmentRow): string {
-  const to = a.endDate && a.endDate !== a.startDate ? shortDay(a.endDate) : "";
-  const days = [shortDay(a.startDate), to].filter(Boolean).join(" – ");
+function whenText(a: CrewAssignmentRow, config: FormatConfig): string {
+  const to = a.endDate && a.endDate !== a.startDate ? shortDay(a.endDate, config) : "";
+  const days = [shortDay(a.startDate, config), to].filter(Boolean).join(" – ");
   const times = [a.startTime, a.endTime].filter(Boolean).join(" – ");
   return [days, times].filter(Boolean).join(" · ") || "—";
 }
@@ -56,7 +57,7 @@ function crewTags(a: CrewAssignmentRow): string[] {
 
 export function crewRow(
   a: CrewAssignmentRow,
-  opts: { conflict?: { severity: "hard" | "soft"; label: string }; menu?: ActionMenuSpec; onOpen?: () => void },
+  opts: { conflict?: { severity: "hard" | "soft"; label: string }; menu?: ActionMenuSpec; onOpen?: () => void; /** The org's format config (`useFormatters().config`); absent = the AU default. */ config?: FormatConfig },
 ): LineRowData {
   const { conflict } = opts;
   return {
@@ -67,7 +68,7 @@ export function crewRow(
     flags: conflict ? [{ label: conflict.label, tone: conflict.severity === "hard" ? "error" : "warning" }] : undefined,
     facts: {
       service: { kind: "text", label: a.service?.title ?? "No service" },
-      when: { kind: "time", at: whenText(a) },
+      when: { kind: "time", at: whenText(a, opts.config ?? DEFAULT_FORMAT_CONFIG) },
       // `projectCrew` strips the cost below the pay line: then the cell is absent too.
       ...(a.estimatedCost !== undefined ? { cost: { kind: "money" as const, amount: money(a.estimatedCost) } } : {}),
     },

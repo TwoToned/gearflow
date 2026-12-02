@@ -191,9 +191,9 @@ describe("Move contents", () => {
 
   test("refuses another person and refuses once the 10-minute window has passed", async () => {
     const t = makeT();
-    await seed(t);
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-24T10:00:00Z"));
+    await seed(t);
     await move(t);
     await expect(undo(t, { subject: "user_2", orgId: ORG })).rejects.toThrow(/Only the person/);
     vi.setSystemTime(new Date("2026-11-24T10:11:00Z"));

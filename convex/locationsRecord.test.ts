@@ -90,9 +90,9 @@ describe("Location edit and its exact Undo", () => {
 
   test("Undo refuses outside the 10-minute server-clock window", async () => {
     const t = makeT();
-    await seed(t);
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-25T10:00:00Z"));
+    await seed(t);
     await edit(t, { capacity: 250 });
     vi.setSystemTime(new Date("2026-11-25T10:11:00Z"));
     await expect(undoEdit(t)).rejects.toThrow(/10 minutes/);
@@ -185,9 +185,9 @@ describe("Location create and its exact Undo", () => {
 
   test("Undo is the author's, windowed, and never for a location that took over the default", async () => {
     const t = makeT();
-    await seed(t);
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-25T10:00:00Z"));
+    await seed(t);
     await create(t);
     await expect(undoCreate(t, { subject: "user_2", orgId: ORG })).rejects.toThrow(/Only the person/);
     vi.setSystemTime(new Date("2026-11-25T10:11:00Z"));

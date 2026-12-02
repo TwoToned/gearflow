@@ -101,9 +101,9 @@ describe("kitWrites.editNative", () => {
     await expect(undoEdit(t2)).rejects.toThrow(/already exists/);
     expect((await kit(t2)).assetTag).toBe("K-9");
     const t3 = makeT();
-    await seed(t3);
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-25T10:00:00Z"));
+    await seed(t3);
     await edit(t3, { name: "Rack 2" });
     vi.setSystemTime(new Date("2026-11-25T10:11:00Z"));
     await expect(undoEdit(t3)).rejects.toThrow(/10 minutes/);

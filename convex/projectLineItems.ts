@@ -11,9 +11,9 @@ import { writeActivityLog } from "./lib/audit";
 import { ensureBulkUnit, ensureSerialisedUnit, expandAccessoryChildLines, syncLineItemRollup } from "./lib/fulfillment";
 import { nextOrdinal } from "./lib/lineItemUnits";
 import * as enums from "./lib/validators";
-import { getKitByCuid } from "./lib/kits";
+import { getKitByCuid, memberPriceFields, memberPricingWindow } from "./lib/kits";
 import { itemizedMemberPricing } from "./lib/kitMemberPricing";
-import { syncItemizedKitForLine } from "./lib/kitItemized";
+import { syncItemizedKitTotal } from "./lib/kitItemized";
 import { getProjectWindow } from "./lib/projectWindow";
 import { pricedUnderLockOnInsert } from "./lib/projectLocks";
 import { deleteCommentsAndMarkersForTarget } from "./lib/commentCleanup";
@@ -616,7 +616,7 @@ export const createCustomLineItem = mutation({
 /**
  * Create a kit line: parent + a child line per serialised/bulk member, read from
  * the kit's Convex member rows. ITEMIZED pricing pulls child prices from the
- * member model's defaultRentalPrice. maxSort in-mutation.
+ * member model's date-blended day/week rate (kitMemberPricing). maxSort in-mutation.
  */
 export const createKitLineItem = mutation({
   args: {
@@ -723,20 +723,20 @@ export async function createKitLineItemCore(
       createdAt: a.now, updatedAt: a.now,
     });
 
-    // ITEMIZED members are priced from their model's rate (kitMemberPricing) and the kit line carries
-    // their sum (syncItemizedKitTotal, below). A kit added while pricing is locked defaults to $0 like every
-    // other new line, so its members are left unpriced too: the lock holds and nothing bills.
-    const itemized = a.pricingMode === "ITEMIZED" && !a.pricedUnderLock;
+    // ITEMIZED members are priced like any gear line (date-blended day/week charge, kitMemberPricing) and the kit
+    // line carries their sum (syncItemizedKitTotal, below). A kit on a pricing-locked LIVE version, or one the
+    // caller already defaulted to $0, leaves its members unpriced too: the lock holds and nothing bills.
+    const window = a.pricedUnderLock ? null : await memberPricingWindow(ctx, { projectId: a.projectId, organizationId: a.organizationId, versionId, pricingMode: a.pricingMode });
     const serialized = await ctx.db.query("kitSerializedItems").withIndex("by_kitId", (q) => q.eq("kitId", a.kitId)).collect();
     for (const si of serialized) {
       const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", si.assetId)).unique();
       const model = asset?.modelId ? await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", asset.modelId!)).unique() : null;
-      const childPrice = itemized ? itemizedMemberPricing(model, 1).lineTotal : undefined;
+      const pricing = window && model?.organizationId === a.organizationId ? itemizedMemberPricing(model, 1, window.days) : {};
       const childId = createId();
       await ctx.db.insert("projectLineItems", {
         id: childId, organizationId: a.organizationId, projectId: a.projectId, versionId, lineageId: childId, type: "EQUIPMENT",
         modelId: asset?.modelId, assetId: si.assetId, description: model?.name ?? asset?.modelId ?? "",
-        quantity: 1, unitPrice: childPrice, pricingType: "PER_DAY", duration: 1, lineTotal: childPrice,
+        quantity: 1, ...memberPriceFields(pricing), pricingType: "PER_DAY", duration: 1,
         sortOrder: sort++, isKitChild: true, parentLineItemId: a.id, status: "CONFIRMED", createdAt: a.now, updatedAt: a.now,
       });
       // Kit per-unit fulfillment (Phase 1): seed the member's unit row at kit-add,
@@ -749,20 +749,23 @@ export async function createKitLineItemCore(
     for (const bi of bulk) {
       const ba = await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", bi.bulkAssetId)).unique();
       const model = ba?.modelId ? await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", ba.modelId!)).unique() : null;
-      const childTotal = itemized ? itemizedMemberPricing(model, bi.quantity).lineTotal : undefined;
+      const pricing = window && model?.organizationId === a.organizationId ? itemizedMemberPricing(model, bi.quantity, window.days) : {};
       const childId = createId();
       await ctx.db.insert("projectLineItems", {
         id: childId, organizationId: a.organizationId, projectId: a.projectId, versionId, lineageId: childId, type: "EQUIPMENT",
         modelId: ba?.modelId, bulkAssetId: bi.bulkAssetId, description: `${bi.quantity}x ${model?.name ?? ba?.modelId ?? ""}`,
-        quantity: bi.quantity, unitPrice: childTotal != null ? childTotal / bi.quantity : undefined, pricingType: "PER_DAY",
-        duration: 1, lineTotal: childTotal, sortOrder: sort++, isKitChild: true, parentLineItemId: a.id,
+        quantity: bi.quantity, ...memberPriceFields(pricing), pricingType: "PER_DAY",
+        duration: 1, sortOrder: sort++, isKitChild: true, parentLineItemId: a.id,
         status: "CONFIRMED", createdAt: a.now, updatedAt: a.now,
       });
       // Kit per-unit fulfillment (Phase 1): seed the bulk member's unit (one row
       // carrying quantity, like a loose bulk line).
       await ensureBulkUnit(ctx, { organizationId: a.organizationId, lineItemId: childId, bulkAssetId: bi.bulkAssetId, quantity: bi.quantity });
     }
-    if (itemized) await syncItemizedKitForLine(ctx, a.id, a.organizationId, a.now);
+    if (a.pricingMode === "ITEMIZED") {
+      const parent = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
+      if (parent) await syncItemizedKitTotal(ctx, parent, a.now);
+    }
     return { id: a.id };
 }
 

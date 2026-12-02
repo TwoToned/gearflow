@@ -297,8 +297,8 @@ describe("testTagRecordsWrites.createNative", () => {
     });
 
     test("rejects a test date in the future (5 minutes of skew allowed)", async () => {
-      const t = makeT(); await seed(t); await seedAsset(t);
       const clock = vi.spyOn(Date, "now").mockReturnValue(NOW);
+      const t = makeT(); await seed(t); await seedAsset(t);
       await expect(create(t, { testDate: NOW + 10 * 60 * 1000 })).rejects.toThrow(/can't be in the future/);
       expect((await create(t, { testDate: NOW + 60 * 1000 })).id).toBe("rec1");
       clock.mockRestore();
@@ -605,8 +605,8 @@ describe("testTagRecordsWrites.undoCreateNative (exact undo)", () => {
   });
 
   test("the 10-minute window is measured on the SERVER clock", async () => {
-    const t = makeT(); await seed(t); await seedAsset(t);
     const clock = vi.spyOn(Date, "now").mockReturnValue(NOW);
+    const t = makeT(); await seed(t); await seedAsset(t);
     await create(t);
     clock.mockReturnValue(NOW + 11 * 60 * 1000);
     // The caller's own `now` says "1 second later" — ignored.

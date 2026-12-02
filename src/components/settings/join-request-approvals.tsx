@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatters } from "@/components/providers/format-provider";
 import { useState } from "react";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { useServerMutation } from "@/hooks/use-server-mutation";
@@ -15,6 +16,7 @@ import { ASSIGNABLE_ROLE_OPTIONS } from "@/lib/role-descriptions";
  *  than a second queue: the design doc calls for these landing beside
  *  approvals in Settings → Team, not a copy of the SSO queue's location. */
 export function JoinRequestApprovals() {
+  const { formatDate } = useFormatters();
   const { data: activeOrg } = useActiveOrganization();
   const orgId = activeOrg?.id;
   const [roleOverrides, setRoleOverrides] = useState<Record<string, string>>({});
@@ -64,7 +66,7 @@ export function JoinRequestApprovals() {
               <p className="text-sm font-medium">{request.name || request.email}</p>
               {request.name && <span className="text-xs text-fg-3">{request.email}</span>}
             </div>
-            <p className="text-xs text-fg-3">{new Date(request.createdAt).toLocaleDateString()}</p>
+            <p className="text-xs text-fg-3">{formatDate(request.createdAt)}</p>
           </div>
 
           <div className="flex items-center gap-2">

@@ -634,8 +634,8 @@ describe("maintenanceWrites.undoCreateNative (exact undo)", () => {
   });
 
   test("the 10-minute window is on the SERVER clock", async () => {
-    const t = makeT(); await seed(t); await seedAsset(t, "as1", "AVAILABLE");
     const clock = vi.spyOn(Date, "now").mockReturnValue(NOW);
+    const t = makeT(); await seed(t); await seedAsset(t, "as1", "AVAILABLE");
     try {
       await create(t);
       clock.mockReturnValue(NOW + 11 * 60 * 1000);

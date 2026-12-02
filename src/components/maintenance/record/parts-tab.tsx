@@ -13,7 +13,8 @@ import { Overline, RecordRows, type RecordRow } from "@/components/people/record
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { announceListWrite } from "@/lib/list-write-toast";
 import { showError } from "@/lib/show-error";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatWeekdayDayMonth, type FormatConfig } from "@/lib/formatters";
+import { useFormatters } from "@/components/providers/format-provider";
 import { fromDateInput, toDateInput } from "@/lib/date-input";
 import { buildMaintenancePartActions } from "@/lib/row-actions/maintenance";
 import { useMaintenanceRecordWrites, type PartInput } from "@/components/maintenance/record/use-maintenance-record-writes";
@@ -30,7 +31,8 @@ export interface PartRow {
   unitPrice?: number | null;
 }
 
-const dayLabel = (ms: number) => new Date(ms).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+/** A stored calendar day (UTC midnight) as the org's weekday-day-month label. */
+const dayLabel = (ms: number, config: FormatConfig) => formatWeekdayDayMonth(ms, config, "UTC");
 
 /** The text of the part form's boxes, kept as typed so a blank price is BLANK (never 0). */
 interface PartDraft {
@@ -145,22 +147,22 @@ type Writes = ReturnType<typeof useMaintenanceRecordWrites>;
 type CostFacts = NonNullable<ReturnType<typeof useAuthedQuery<typeof api.maintenanceParts.listForRecord>>>["cost"];
 
 /** The summary sentence under the Parts overline. */
-function summaryText(s: { count: number; onOrder: number; arrived: number; nextEta: number | null; late: number }): string {
+function summaryText(s: { count: number; onOrder: number; arrived: number; nextEta: number | null; late: number }, config: FormatConfig): string {
   if (s.count === 0) return "No parts on this job";
-  const next = s.nextEta != null ? ` · next ${dayLabel(s.nextEta)}` : "";
+  const next = s.nextEta != null ? ` · next ${dayLabel(s.nextEta, config)}` : "";
   const late = s.late > 0 ? ` · ${s.late} past ETA` : "";
   return `${s.count} part${s.count === 1 ? "" : "s"} · ${s.onOrder} on order · ${s.arrived} arrived${next}${late}`;
 }
 
 /** One part as a row: on order or arrived, with its quantity × price (the price only when the read carried one). */
-function partRow(p: PartRow, canPrice: boolean, trailing: React.ReactNode): RecordRow {
+function partRow(p: PartRow, canPrice: boolean, trailing: React.ReactNode, config: FormatConfig): RecordRow {
   const arrived = p.arrivedAt != null;
   const price = canPrice && p.unitPrice != null ? `${p.quantity} × ${formatCurrency(p.unitPrice)}` : `${p.quantity}×`;
-  const eta = !arrived && p.etaDate != null ? `ETA ${dayLabel(p.etaDate)}` : null;
+  const eta = !arrived && p.etaDate != null ? `ETA ${dayLabel(p.etaDate, config)}` : null;
   return {
     id: p.id,
     title: p.name,
-    meta: [p.supplierName, price, arrived ? `Arrived ${dayLabel(p.arrivedAt!)}` : eta],
+    meta: [p.supplierName, price, arrived ? `Arrived ${dayLabel(p.arrivedAt!, config)}` : eta],
     status: arrived ? { label: "Arrived", intent: "success" } : { label: "On order", intent: "warning" },
     trailing,
   };
@@ -238,6 +240,7 @@ function partCommands(writes: Writes) {
 export function PartsTab({ orgId, recordId, now, canUpdate, partsUsedNote }: { orgId: string | undefined; recordId: string; /** The page's stable now: the page and this tab share ONE subscription (the args are its key). */ now: number; canUpdate: boolean; partsUsedNote?: string | null }) {
   const data = useAuthedQuery(api.maintenanceParts.listForRecord, orgId ? { orgId, recordId, now } : "skip");
   const writes = useMaintenanceRecordWrites(orgId, recordId);
+  const { config } = useFormatters();
   const [editing, setEditing] = React.useState<PartRow | "new" | null>(null);
 
   if (!data) return <p className="py-6 text-table-cell text-muted">Loading parts…</p>;
@@ -256,6 +259,7 @@ export function PartsTab({ orgId, recordId, now, canUpdate, partsUsedNote }: { o
           spec={buildMaintenancePartActions({ name: p.name, arrived: p.arrivedAt != null, onEdit: () => setEditing(p), onMarkArrived: () => void commands.markArrived(p), onRemove: () => void commands.remove(p) })}
         />
       ) : undefined,
+      config,
     ),
   );
 
@@ -264,7 +268,7 @@ export function PartsTab({ orgId, recordId, now, canUpdate, partsUsedNote }: { o
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Overline>Parts</Overline>
-          <p className="text-table-cell text-ink">{summaryText(summary)}</p>
+          <p className="text-table-cell text-ink">{summaryText(summary, config)}</p>
         </div>
         {canUpdate ? (
           <Button variant="line" size="sm" onClick={() => setEditing("new")}>

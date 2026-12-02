@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatters } from "@/components/providers/format-provider";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
@@ -42,6 +43,7 @@ export function LocationsList() {
 }
 
 function LocationsListInner({ orgId }: { orgId: string | undefined }) {
+  const { config } = useFormatters();
   const router = useRouter();
   const { state, setState } = useListUrlState(LOCATIONS_SPEC);
   const canCreate = useCanDo("location", "create");
@@ -114,6 +116,7 @@ function LocationsListInner({ orgId }: { orgId: string | undefined }) {
         onPrintLabel: canUpdate ? () => setLabels(labelsFor([l.id])) : undefined,
         onDelete: canDelete ? () => void remove(l.id, l.name) : undefined,
       }),
+      config,
     ),
   );
   const primary: ListPrimary | undefined = canCreate ? { label: "New location", onSelect: openNew } : undefined;

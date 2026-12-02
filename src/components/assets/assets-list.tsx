@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatters } from "@/components/providers/format-provider";
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AssetSheet, type AssetSheetState } from "@/components/assets/asset-sheet";
@@ -173,6 +174,7 @@ export function AssetsList() {
 }
 
 function AssetsListInner({ orgId }: { orgId: string | undefined }) {
+  const { config } = useFormatters();
   const router = useRouter();
   const searchParams = useSearchParams();
   const opening = React.useRef(false);
@@ -211,7 +213,7 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
         onRetire: perms.update ? () => void retireMany([a.id]) : undefined,
       },
     );
-    const row = assetRowOf(a, kind, extras?.[a.id] ?? {}, menu);
+    const row = assetRowOf(a, kind, extras?.[a.id] ?? {}, menu, config);
     return { ...row, cells: { status: row.status && <StatusWord status={row.status} /> } };
   });
 

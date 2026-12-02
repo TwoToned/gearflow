@@ -19,7 +19,7 @@ import { assertRefInOrg } from "./lib/orgRef";
 import { getProjectWindow } from "./lib/projectWindow";
 import * as enums from "./lib/validators";
 import { getKitByCuid, kitChildrenOf, reconcileKitLineChildren, type KitLineReconcileResult } from "./lib/kits";
-import { syncItemizedKitForLine } from "./lib/kitItemized";
+import { leaveCarriedTotalAlone, syncItemizedKitForLine } from "./lib/kitItemized";
 import { loadKitBookingGate } from "./lib/kitState";
 import { takesFromPool } from "./lib/saleStockFacts";
 import { applyLineageAdd, applyLineageDelete, applyLineagePatch } from "./lib/lineagePool";
@@ -698,7 +698,9 @@ export const patchNative = mutation({
     // `set: {lineTotal: 999999}` with no matching price inputs. Effective values merge
     // this patch's set/clear over the doc's current values (same pattern the quantity-
     // increase availability check above uses).
-    {
+    // An ITEMIZED kit's own line carries its members' total (kitItemized.ts), not a price x quantity: leave it to
+    // syncItemizedKitForLine below (which also holds the pricing lock), never blank it here.
+    if (!leaveCarriedTotalAlone(doc, setObj as Record<string, unknown>, clear)) {
       const clearSetForMoney = new Set(clear.filter((k) => !LINE_NEVER_CLEAR.has(k)));
       const effUnitPrice = clearSetForMoney.has("unitPrice")
         ? undefined
@@ -845,8 +847,7 @@ export const patchNative = mutation({
     }
     // Accessory children ride the parent's quantity (e.g. 6 headsets → 4 headsets).
     if (newQty !== currentQty) await rescaleAccessoriesOnQuantityChange(ctx, doc._id, currentQty);
-    // An ITEMIZED kit's line is its members' total: a patch of the kit line (which would otherwise
-    // recompute it from a price it does not have) or of a member keeps it in step.
+    // A patch of an ITEMIZED kit's line or of one of its members keeps the carried total in step.
     if (doc.kitId || doc.isKitChild) await syncItemizedKitForLine(ctx, id, orgId, now);
 
     await writeActivityLog(ctx, {
@@ -1027,6 +1028,8 @@ export const patchManyNative = mutation({
         }
         await ctx.db.replace(doc._id, merged as typeof rest);
       }
+      // A bulk discount recompute reads the row's own price, which an ITEMIZED kit's line does not have.
+      if (doc.kitId) await syncItemizedKitForLine(ctx, id, orgId, now);
 
       if (!affectedSet.has(doc.projectId)) {
         affectedSet.add(doc.projectId);
@@ -1202,6 +1205,7 @@ export const recalcAutoPricedLinesNative = mutation({
 
     let linesUpdated = 0;
     const touchedGroupIds = new Set<string>();
+    const touchedKitMembers: string[] = [];
     for (const li of lines) {
       const update = await computeAutoPricedLineUpdate(ctx, li, chargeableDays);
       if (!update) continue;
@@ -1215,8 +1219,10 @@ export const recalcAutoPricedLinesNative = mutation({
       });
       linesUpdated++;
       if (li.groupId) touchedGroupIds.add(li.groupId);
-      if (li.isKitChild) await syncItemizedKitForLine(ctx, li.id, orgId, now);
+      if (li.isKitChild) touchedKitMembers.push(li.id);
     }
+    // A re-priced ITEMIZED kit member moves its kit's carried total (the sync is a no-op on a locked live version).
+    for (const memberId of touchedKitMembers) await syncItemizedKitForLine(ctx, memberId, orgId, now);
 
     for (const groupId of touchedGroupIds) {
       await recomputeGroupSuggestedNative(ctx, groupId, orgId, now);
@@ -2009,7 +2015,7 @@ async function resyncOneKitLine(
   if (await kitLineHasDeployedUnit(ctx, organizationId, line)) return null; // deployed — warehouse owns it now
   const kit = await getKitByCuid(ctx, line.kitId!);
   if (!kit || kit.organizationId !== organizationId) return null; // kit deleted/foreign — nothing to reconcile against
-  const result = await reconcileKitLineChildren(ctx, {
+  return reconcileKitLineChildren(ctx, {
     id: line.id,
     kitId: line.kitId!,
     organizationId,
@@ -2019,11 +2025,6 @@ async function resyncOneKitLine(
     categoryId: line.categoryId,
     groupId: line.groupId,
   });
-  // An ITEMIZED kit's line carries its members' total: bring it in step with the members just reconciled.
-  // A kit that never carried one (added before BK-E3) and had no member change is left exactly as it was: a
-  // whole-job resync must not reprice a job nobody touched (the owner's backfill decision, not a side effect).
-  if (line.lineTotal != null || result.added > 0 || result.removed > 0) await syncItemizedKitForLine(ctx, line.id, organizationId, Date.now());
-  return result;
 }
 
 /**
@@ -2087,11 +2088,18 @@ export const resyncProjectKitsNative = mutation({
     let childrenAdded = 0;
     let childrenRemoved = 0;
     let unpricedChildrenAdded = 0;
+    let totalsMoved = false;
 
     for (const line of kitParents) {
       const result = await resyncOneKitLine(ctx, organizationId, line);
       if (!result) continue;
       linesChecked++;
+      // An ITEMIZED kit's line carries its members' total: bring it in step with the members just reconciled. A kit
+      // that never carried one and had no member change is left exactly as it was: a whole-job resync must not
+      // reprice a job nobody touched (the owner-run backfill decides that, not a side effect).
+      if (line.lineTotal != null || result.added > 0 || result.removed > 0) {
+        totalsMoved = (await syncItemizedKitForLine(ctx, line.id, organizationId, now)) || totalsMoved;
+      }
       if (result.added > 0 || result.removed > 0) linesUpdated++;
       childrenAdded += result.added;
       childrenRemoved += result.removed;
@@ -2115,8 +2123,7 @@ export const resyncProjectKitsNative = mutation({
         createdAt: now,
       });
     }
-    // A resync can move an ITEMIZED kit's carried total (a rescaled member) without adding or removing one.
-    if (linesChecked > 0) {
+    if (linesUpdated > 0 || totalsMoved) {
       const orgDefaultTaxRate = await resolveOrgDefaultTaxRate(ctx, organizationId);
       await recalcProjectTotals(ctx, projectId, organizationId, orgDefaultTaxRate, now);
     }

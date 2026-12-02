@@ -122,6 +122,14 @@ describe("pure segment rules", () => {
     expect(matchesJobFilter(p, { segment: "all", includeCancelled: true }, new Set())).toBe(true);
     expect(matchesJobFilter(p, { segment: "all", statusIn: ["CANCELLED"] }, new Set())).toBe(true);
   });
+
+  test("No dates yet keeps only jobs with neither a start nor an end date", () => {
+    const undated = { status: "ENQUIRY", isTemplate: false, id: "u" } as never;
+    const startOnly = { status: "ENQUIRY", isTemplate: false, id: "s", rentalStartDate: NOW } as never;
+    expect(matchesJobFilter(undated, { segment: "all", noDates: true }, new Set())).toBe(true);
+    expect(matchesJobFilter(startOnly, { segment: "all", noDates: true }, new Set())).toBe(false);
+    expect(matchesJobFilter(startOnly, { segment: "all" }, new Set())).toBe(true);
+  });
 });
 
 describe("projects.segmentCounts / needsYouIds", () => {

@@ -75,6 +75,13 @@ describe("jobsQueryArgs", () => {
     expect(args.dateTo! - args.dateFrom!).toBe(7 * 86400000 - 1);
   });
 
+  it("date=none is the No dates yet server filter, not a window", () => {
+    const args = jobsQueryArgs(parse("date=none"), NOW);
+    expect(args.noDates).toBe(true);
+    expect(args.dateFrom).toBeUndefined();
+    expect(jobsQueryArgs(parse("date=next-7"), NOW).noDates).toBeUndefined();
+  });
+
   it("an unknown date preset resolves to no window", () => {
     expect(resolveDatePreset("bogus", NOW)).toEqual({});
     expect(resolveDatePreset(undefined, NOW)).toEqual({});

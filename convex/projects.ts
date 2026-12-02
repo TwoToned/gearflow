@@ -95,6 +95,8 @@ export const listPage = query({
     pmIn: v.optional(v.array(v.string())),
     dateFrom: v.optional(v.number()),
     dateTo: v.optional(v.number()),
+    /** `No dates yet`: only jobs with neither a start nor an end date (additive; absent = off). */
+    noDates: v.optional(v.boolean()),
     /** Stable clock for the derived `needs` segment (a caller snapshot, never a fresh Date.now()). */
     now: v.optional(v.number()),
     /** D86: only overdue returns (`lib/overdueReturns.ts`, the Home tile's definition). Additive; absent = off. */

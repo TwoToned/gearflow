@@ -83,12 +83,16 @@ export function jobStatusLabel(status: string): string {
   return status === "CHECKED_OUT" ? OUT_LABEL : (projectStatusLabels[status] ?? status);
 }
 
+/** The `No dates yet` date word: a server filter (`noDates`), not a window. */
+export const NO_DATES = "none";
+
 const DATE_PRESETS = [
   { value: "this-week", label: "This week" },
   { value: "next-7", label: "Next 7 days" },
   { value: "this-month", label: "This month" },
   { value: "next-30", label: "Next 30 days" },
   { value: "past-30", label: "Past 30 days" },
+  { value: NO_DATES, label: "No dates yet" },
 ] as const;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -195,6 +199,7 @@ export function jobsQueryArgs(state: ListUrlState, now: number) {
     includeCancelled: f.show?.includes("cancelled") ? true : undefined,
     overdue: f.overdue?.includes(OVERDUE_ON) ? true : undefined,
     ...resolveDatePreset(preset, now),
+    noDates: preset === NO_DATES ? true : undefined,
     page: state.page,
     pageSize: LIST_PAGE_SIZE,
     sortBy: state.sortBy,

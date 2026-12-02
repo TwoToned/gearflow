@@ -165,6 +165,8 @@ export interface JobListFilter {
   pmIn?: string[];
   dateFrom?: number;
   dateTo?: number;
+  /** `No dates yet` (list-page date word): only jobs with neither a start nor an end date. */
+  noDates?: boolean;
   segment?: JobSegmentKey;
   includeCancelled?: boolean;
   /** Set only when the `overdue=1` filter is on: the overdue-return ids a row must be in. */
@@ -193,6 +195,7 @@ export function matchesJobFilter(p: Project, f: JobListFilter, needsYou: Readonl
   if (p.isTemplate) return false;
   if (!matchesList(f.statusIn, p.status) || !matchesList(f.typeIn, p.type)) return false;
   if (!matchesList(f.clientIn, p.clientId) || !matchesList(f.pmIn, p.projectManagerId)) return false;
+  if (f.noDates && (p.rentalStartDate != null || p.rentalEndDate != null)) return false;
   if (!overlapsWindow(p, f.dateFrom, f.dateTo)) return false;
   if (f.overdueIds && !f.overdueIds.has(p.id)) return false;
   return matchesSegment(p, f, needsYou);

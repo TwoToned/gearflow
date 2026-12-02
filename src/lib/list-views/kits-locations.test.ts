@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultListState } from "@/lib/list-url-state";
 import { KITS_SPEC, KIT_COLUMNS, completeCell, kitFlags, kitRowOf, kitSegments, kitStatus, kitsQueryArgs, type KitSource } from "./kits";
-import { LOCATIONS_SPEC, LOCATION_COLUMNS, capacityText, locationRowOf, locationSegments, locationsQueryArgs, type LocationSource } from "./locations";
+import { LOCATIONS_SPEC, LOCATION_COLUMNS, capacityText, lastMovementLabel, locationRowOf, locationSegments, locationsQueryArgs, type LocationSource } from "./locations";
 
 const kit = (over: Partial<KitSource> = {}): KitSource => ({
   id: "k1",
@@ -77,6 +77,18 @@ describe("locations list view", () => {
     expect(capacityText(loc({ capacity: null, fill: null }))).toBe("not set");
   });
 
+  it("last movement reads Today with the time, a day-month this year, and the year otherwise", () => {
+    const now = new Date(2026, 10, 30, 15, 0).getTime();
+    expect(lastMovementLabel(new Date(2026, 10, 30, 9, 0).getTime(), now)).toBe("Today 09:00");
+    expect(lastMovementLabel(new Date(2026, 10, 4, 9, 0).getTime(), now)).toBe("4 Nov");
+    expect(lastMovementLabel(new Date(2025, 10, 4, 9, 0).getTime(), now)).toBe("4 Nov 2025");
+    expect(lastMovementLabel(null, now)).toBe("—");
+  });
+
+  it("the Parent word maps to parentIdIn", () => {
+    expect(locationsQueryArgs({ ...defaultListState(LOCATIONS_SPEC), filters: { parent: ["w"] } }).parentIdIn).toEqual(["w"]);
+  });
+
   it("an absent last movement prints a dash, never a guess", () => {
     expect(locationRowOf(loc()).facts.lastMovement).toEqual({ kind: "text", label: "—" });
     expect((locationRowOf(loc({ lastMovement: 1_700_000_000_000 })).facts.lastMovement as { label: string }).label).not.toBe("—");
@@ -95,6 +107,6 @@ describe("locations list view", () => {
   });
 
   it("the subtitle reads type, parent and bins", () => {
-    expect(locationRowOf(loc({ parentName: "Depot" })).subtitle).toBe("Warehouse · Depot · 11 bins");
+    expect(locationRowOf(loc({ parentName: "Depot" })).subtitle).toBe("Warehouse · in Depot · 11 bins");
   });
 });

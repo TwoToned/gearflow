@@ -1,12 +1,14 @@
 "use server";
 
+import type { BinLabel } from "@/components/locations/bin-labels-dialog";
 import { getConvexClient } from "@/lib/convex-client";
-import { parseListState } from "@/lib/list-url-state";
+import { parseListState, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import { requirePermission } from "@/lib/org-context";
 import { walkPages, type Page, type ViewExport } from "@/lib/list-export-walk";
 import { KITS_SPEC, kitsQueryArgs, kitsViewCsv, type KitSource } from "@/lib/list-views/kits";
+import { LOCATIONS_SPEC, locationsQueryArgs, locationsViewCsv, type LocationSource } from "@/lib/list-views/locations";
 import { MODELS_SPEC, modelsQueryArgs, modelsViewCsv, type ModelSource } from "@/lib/list-views/models";
-import { EXPORT_PAGE_SIZE, listViewExportSchema, type ListViewExportInput } from "@/lib/validations/list-export";
+import { LABEL_ROW_CAP, EXPORT_PAGE_SIZE, listViewExportSchema, type ListViewExportInput } from "@/lib/validations/list-export";
 import { api } from "../../convex/_generated/api";
 
 /**
@@ -15,24 +17,48 @@ import { api } from "../../convex/_generated/api";
  * page used, walks the list's own paginated Convex read (its gate and redaction apply), and puts every cell
  * through `toCsv`, the one formula guard. Read-only. Cost never leaves: no export carries a cost column.
  */
-export async function exportModelsView(input: ListViewExportInput): Promise<ViewExport> {
+
+/** Parses the caller's input (R-8.6.2), checks the list's read permission and the view's state, then walks the whole view. */
+async function walkView<T>(
+  input: ListViewExportInput,
+  resource: Parameters<typeof requirePermission>[0],
+  spec: ListUrlSpec,
+  read: (orgId: string, state: ListUrlState, now: number, page: number) => Promise<Page<T>>,
+  cap?: number,
+): Promise<{ rows: T[]; truncated: boolean; now: number }> {
   const { query, now } = listViewExportSchema.parse(input);
-  const { organizationId } = await requirePermission("model", "read");
-  const args = modelsQueryArgs(parseListState(new URLSearchParams(query), MODELS_SPEC), now);
-  const convex = await getConvexClient();
-  const { rows, truncated } = await walkPages<ModelSource>(
-    async (page) => (await convex.query(api.modelsList.listPage, { orgId: organizationId, ...args, page, pageSize: EXPORT_PAGE_SIZE })) as unknown as Page<ModelSource>,
+  const { organizationId } = await requirePermission(resource, "read");
+  const state = parseListState(new URLSearchParams(query), spec);
+  const out = await walkPages<T>((page) => read(organizationId, state, now, page), cap);
+  return { ...out, now };
+}
+
+const asPage = <T>(r: unknown) => r as Page<T>;
+
+export async function exportModelsView(input: ListViewExportInput): Promise<ViewExport> {
+  const { rows, truncated } = await walkView<ModelSource>(input, "model", MODELS_SPEC, async (orgId, state, now, page) =>
+    asPage(await (await getConvexClient()).query(api.modelsList.listPage, { orgId, ...modelsQueryArgs(state, now), page, pageSize: EXPORT_PAGE_SIZE })),
   );
   return { csv: modelsViewCsv(rows), count: rows.length, truncated };
 }
 
 export async function exportKitsView(input: ListViewExportInput): Promise<ViewExport> {
-  const { query, now } = listViewExportSchema.parse(input);
-  const { organizationId } = await requirePermission("kit", "read");
-  const args = kitsQueryArgs(parseListState(new URLSearchParams(query), KITS_SPEC), now);
-  const convex = await getConvexClient();
-  const { rows, truncated } = await walkPages<KitSource>(
-    async (page) => (await convex.query(api.kitsList.listPage, { orgId: organizationId, ...args, page, pageSize: EXPORT_PAGE_SIZE })) as unknown as Page<KitSource>,
+  const { rows, truncated } = await walkView<KitSource>(input, "kit", KITS_SPEC, async (orgId, state, now, page) =>
+    asPage(await (await getConvexClient()).query(api.kitsList.listPage, { orgId, ...kitsQueryArgs(state, now), page, pageSize: EXPORT_PAGE_SIZE })),
   );
   return { csv: kitsViewCsv(rows), count: rows.length, truncated };
+}
+
+const readLocations = async (orgId: string, state: ListUrlState, _now: number, page: number) =>
+  asPage<LocationSource>(await (await getConvexClient()).query(api.locationsList.listPage, { orgId, ...locationsQueryArgs(state), page, pageSize: EXPORT_PAGE_SIZE }));
+
+export async function exportLocationsView(input: ListViewExportInput): Promise<ViewExport> {
+  const { rows, truncated, now } = await walkView<LocationSource>(input, "location", LOCATIONS_SPEC, readLocations);
+  return { csv: locationsViewCsv(rows, now), count: rows.length, truncated };
+}
+
+/** `Print bin labels for this view`: every location in the view, as the bin-label dialog takes them (capped at one sheet). */
+export async function labelsLocationsView(input: ListViewExportInput): Promise<{ labels: BinLabel[]; truncated: boolean }> {
+  const { rows, truncated } = await walkView<LocationSource>(input, "location", LOCATIONS_SPEC, readLocations, LABEL_ROW_CAP);
+  return { labels: rows.map((l) => ({ id: l.id, name: l.name, printed: l.labelState === "printed" })), truncated };
 }

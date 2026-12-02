@@ -63,3 +63,23 @@ export function JobLink({ id, number, name }: { id: string; number: string; name
     </Link>
   );
 }
+
+/** The share of a thing used, past which the bar turns amber (the prototype's `.bar.hi`). */
+export const FILL_WARN_PCT = 85;
+
+/**
+ * `412 / 600` in mono over a 56px fill bar (amber past 85%): the Locations capacity cell. A null (or zero)
+ * capacity prints a dash. The phone folds the row's text fact instead.
+ */
+export function FillBar({ used, capacity }: { used: number; capacity: number | null }) {
+  if (capacity == null || capacity <= 0) return <span className="text-table-cell text-muted">—</span>;
+  const pct = Math.min(100, Math.round((100 * used) / capacity));
+  return (
+    <span className="inline-flex items-center justify-end gap-2" data-testid="fill-bar">
+      <span className="font-mono text-table-cell tabular-nums text-ink-2">{used} / {capacity}</span>
+      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-line-2" role="presentation">
+        <span className={cn("block h-full rounded-full", pct > FILL_WARN_PCT ? "bg-amber" : "bg-ink-2")} style={{ width: `${pct}%` }} />
+      </span>
+    </span>
+  );
+}

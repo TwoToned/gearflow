@@ -4,13 +4,14 @@ import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { SubHireShortfallDialog } from "@/components/overbookings/sub-hire-shortfall-dialog";
+import { SubHireShortDialog } from "@/components/schedule/sub-hire-short-dialog";
+import type { PeakShort } from "@/lib/schedule-gear-short";
 import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
 import { JobLink } from "@/components/ui/list-cells";
-import { setFilter } from "@/lib/list-url-state";
 import { useListUrlState } from "@/hooks/use-list-url-state";
-import { useNativeOverbookingBoard } from "@/hooks/use-native-overbooking-board";
+import { useNativeOverbookingBoard, useOverbookingWindowCounts } from "@/hooks/use-native-overbooking-board";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { useCanDo } from "@/lib/use-permissions";
 import {
@@ -26,10 +27,11 @@ import {
   pageRows,
   rowsForState,
   segFromDays,
+  shortModelsOf,
   uncoveredGearRows,
   type OverbookingRowSource,
 } from "@/lib/list-views/overbookings";
-import { buildOverbookingActions } from "@/lib/row-actions/overbooking";
+import { buildOverbookingActions, buildOverbookingBulkActions } from "@/lib/row-actions/overbooking";
 
 /** Keyed by org: an org switch never leaves the previous org's open dialog behind. */
 export function OverbookingsList() {
@@ -59,7 +61,10 @@ function OverbookingsListInner({ orgId }: { orgId: string | undefined }) {
   const { state, setState } = useListUrlState(OVERBOOKINGS_SPEC);
   useDaysAlias(params.get("seg") != null, (seg) => setState({ ...state, seg, page: 1 }, "replace"));
   const { data, isLoading } = useNativeOverbookingBoard(orgId, daysForSegment(state.seg));
+  const windowCounts = useOverbookingWindowCounts(orgId);
   const [subHire, setSubHire] = React.useState<OverbookingRowSource["subHire"] | null>(null);
+  // `Sub-hire n short` (primary: every uncovered hard row; bulk: the selected ones): the shared batch dialog.
+  const [batch, setBatch] = React.useState<PeakShort[] | null>(null);
   // A verb the caller cannot use is ABSENT, never disabled: each follows what its target page asks for
   // (Sub-hire writes a sub-hire order; Open model and Reorder land on pages gated by `model:read`).
   const canSubHire = useCanDo("subHire", "create");
@@ -68,11 +73,22 @@ function OverbookingsListInner({ orgId }: { orgId: string | undefined }) {
   const all = React.useMemo(() => (data ? flattenBoard(data) : []), [data]);
   const shown = React.useMemo(() => rowsForState(all, state), [all, state]);
   const shortRows = uncoveredGearRows(all);
-  // `Sub-hire n short`: narrow the list to the hard gear rows, each of which offers Sub-hire… (the dialog opens one job's
-  // Equipment tab, so there is no batch write to run from here).
+  // `Sub-hire n short`: ONE all-or-nothing write over the uncovered hard rows (`coverShortfallManyNative`, one Undo).
   const primary = canSubHire && shortRows.length > 0
-    ? { label: `Sub-hire ${shortRows.length} short`, onSelect: () => setState(setFilter({ ...state, page: 1 }, "kind", ["overbooked"])) }
+    ? { label: `Sub-hire ${shortRows.length} short`, onSelect: () => setBatch(shortModelsOf(shortRows)) }
     : undefined;
+  const byId = React.useMemo(() => new Map(all.map((r) => [r.id, r])), [all]);
+  const bulk = (ids: string[]) => {
+    const picked = ids.flatMap((id) => byId.get(id) ?? []);
+    const short = uncoveredGearRows(picked);
+    const jobIds = [...new Set(picked.flatMap((r) => r.jobs.map((j) => j.id)))];
+    return buildOverbookingBulkActions({
+      shortCount: short.length,
+      onSubHire: canSubHire ? () => setBatch(shortModelsOf(short)) : undefined,
+      jobCount: jobIds.length,
+      onOpenJobs: () => jobIds.forEach((id) => window.open(`/projects/${id}`, "_blank", "noopener")),
+    });
+  };
   const rows = pageRows(shown, state.page).map((r) => ({
     ...overbookingRowOf(
       r,
@@ -99,10 +115,11 @@ function OverbookingsListInner({ orgId }: { orgId: string | undefined }) {
         noun="issues"
         bulkNoun="issue"
         searchPlaceholder="Search gear, job or crew"
-        segments={overbookingSegments(state.seg, data ? all.length : undefined)}
+        segments={overbookingSegments(state.seg, data ? all.length : undefined, windowCounts)}
         filters={overbookingFilters()}
         columns={OVERBOOKING_COLUMNS}
         primary={primary}
+        bulk={bulk}
         segmentEmpty={{ week: { title: "Nothing short this week", description: "No overbookings, crew gaps or pencilled clashes in the next 7 days." } }}
         rows={rows}
         total={shown.length}
@@ -112,6 +129,7 @@ function OverbookingsListInner({ orgId }: { orgId: string | undefined }) {
         empty={{ title: "All clear", description: "No overbookings, no crew gaps, nothing pencilled that would collide in this window." }}
         toolbarExtra={<UrlSavedViewsMenu tableId="overbookings" spec={OVERBOOKINGS_SPEC} state={state} setState={setState} />}
       />
+      <SubHireShortDialog models={batch} onClose={() => setBatch(null)} />
       {subHire && (
         <SubHireShortfallDialog
           open

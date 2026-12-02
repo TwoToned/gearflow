@@ -36,7 +36,7 @@ vi.mock("@/components/ui/url-saved-views", () => ({ UrlSavedViewsMenu: () => <bu
 const board = vi.hoisted(() => ({ days: 0 }));
 const BOARD_DATA = {
   range: { start: 0, end: 30 * 86_400_000 },
-  gearHard: [{ modelId: "m1", modelName: "SM58", qty: 2, spanStart: Date.UTC(2026, 10, 16), spanEnd: Date.UTC(2026, 10, 18), projects: [{ id: "p1", name: "Big Show", projectNumber: "PRJ-1" }] }],
+  gearHard: [{ modelId: "m1", modelName: "SM58", qty: 2, spanStart: Date.UTC(2026, 10, 16), spanEnd: Date.UTC(2026, 10, 18), projects: [{ id: "p1", name: "Big Show", projectNumber: "PRJ-1" }], jobShorts: [{ projectId: "p1", qty: 2 }] }],
   gearPencilled: [{ modelId: "m3", modelName: "Hazer", qty: 1, spanStart: Date.UTC(2026, 10, 20), spanEnd: Date.UTC(2026, 10, 21), projects: [{ id: "p2", name: "Gala", projectNumber: "PRJ-2" }] }],
   saleStockToProcure: [{ modelId: "m2", modelName: "Gaffer Tape", shortfallQty: 3, contributingSaleLines: [{ lineItemId: "l1", projectId: "p1", projectName: "Big Show", projectNumber: "PRJ-1", quantity: 3 }] }],
   servicesMissingCrew: [
@@ -49,7 +49,13 @@ const BOARD_DATA = {
   unconfirmedCrew: [],
   crewDoubleBookings: [],
 };
+// The batch dialog is the Schedule lane's component (its own smoke test renders it); here only that it opens with the models.
+vi.mock("@/components/schedule/sub-hire-short-dialog", () => ({
+  SubHireShortDialog: ({ models }: { models: { name: string; jobs: { qty: number }[] }[] | null }) =>
+    models ? <div role="dialog">Batch {models.map((m) => `${m.name}:${m.jobs.map((j) => j.qty).join("+")}`).join(",")}</div> : null,
+}));
 vi.mock("@/hooks/use-native-overbooking-board", () => ({
+  useOverbookingWindowCounts: () => ({ "7": 4, "30": 6, "90": 9 }),
   useNativeOverbookingBoard: (_org: string | undefined, days: number) => {
     board.days = days;
     return { data: BOARD_DATA, isLoading: false };
@@ -86,6 +92,15 @@ describe("OverbookingsList (smoke)", () => {
     nav.search = "seg=month";
     render(<OverbookingsList />);
     expect(board.days).toBe(30);
+  });
+
+  it("the strip prints a count on every window, and Sub-hire n short opens the batch dialog with each job's own shortfall", async () => {
+    const user = userEvent.setup();
+    render(<OverbookingsList />);
+    expect(screen.getByRole("tab", { name: /This week.*4/ })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /All.*9/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Sub-hire 1 short" }));
+    expect(screen.getByRole("dialog").textContent).toBe("Batch SM58:2");
   });
 
   it("Kind is a filter word from the URL: Sale stock leaves only the sale-stock row", () => {

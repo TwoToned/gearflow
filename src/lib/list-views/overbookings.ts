@@ -12,7 +12,8 @@ import { shortDaysText } from "@/lib/crew-short-days";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, StatusValue } from "@/lib/primitives/types";
-import type { OverbookingBoardData } from "@/hooks/use-native-overbooking-board";
+import type { PeakShort } from "@/lib/schedule-gear-short";
+import type { OverbookingBoardData, OverbookingCover } from "@/hooks/use-native-overbooking-board";
 
 const SEGMENT_DEFS = [
   { key: "week", label: "This week", days: 7 },
@@ -42,9 +43,14 @@ export function segFromDays(raw: string | null): OverbookingSegment | null {
   return n <= 30 ? "month" : "all";
 }
 
-export function overbookingSegments(activeSeg: string, total: number | undefined): ListSegment[] {
-  // Only the open window is loaded (one bundle per window), so only it can carry a count.
-  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: s.key === activeSeg ? total : undefined, alert: s.key === "week" }));
+/** `counts` is `overbookingBoard.windowCounts` by day count; before it arrives the open window still prints its own total. */
+export function overbookingSegments(activeSeg: string, total: number | undefined, counts?: Record<string, number>): ListSegment[] {
+  return SEGMENT_DEFS.map((s) => ({
+    key: s.key,
+    label: s.label,
+    count: counts?.[String(s.days)] ?? (s.key === activeSeg ? total : undefined),
+    alert: s.key === "week",
+  }));
 }
 
 const KIND_OPTIONS = [
@@ -71,16 +77,46 @@ export const OVERBOOKING_COLUMNS: FactColumn[] = [
 ];
 
 /**
- * The Sub-hire cell's words. Only what the board already knows: a sale row is covered by `reorder`, a
- * crew row has no sub-hire (`n/a`); a gear row's cover status (`Requested · <supplier>`) is not on the board.
+ * The Sub-hire cell's words: a sale row is covered by `reorder`, a crew row has no sub-hire (`n/a`); a hard
+ * gear row that already has a requested sub-hire reads `Requested · <supplier>` (several suppliers: the first and
+ * `+n`), one that has none reads a dash (it is what `Sub-hire n short` counts).
  */
-export function subHireText(r: Pick<OverbookingRowSource, "group">): string {
-  return r.group === "sale" ? "reorder instead" : r.group === "crew" ? "n/a" : "—";
+export function subHireText(r: Pick<OverbookingRowSource, "group" | "cover">): string {
+  if (r.group === "sale") return "reorder instead";
+  if (r.group === "crew") return "n/a";
+  const suppliers = [...new Set((r.cover ?? []).map((c) => c.supplierName ?? c.orderNumber))];
+  if (suppliers.length === 0) return "—";
+  return `Requested · ${suppliers[0]}${suppliers.length > 1 ? ` +${suppliers.length - 1}` : ""}`;
 }
 
-/** Hard gear rows: the ones `Sub-hire n short` counts (the same rows that offer `Sub-hire…`). */
+/** Hard gear rows with no sub-hire requested yet: the ones `Sub-hire n short` counts (the same rows that offer `Sub-hire…`). */
 export function uncoveredGearRows(rows: OverbookingRowSource[]): OverbookingRowSource[] {
-  return rows.filter((r) => r.subHire);
+  return rows.filter((r) => r.subHire && !(r.cover && r.cover.length > 0));
+}
+
+/**
+ * The `Sub-hire n short` dialog's models: one per short model, its jobs each carrying that job's OWN shortfall
+ * (the board's per-job figure, summed when a model is short in two windows), never the model's total. A row with
+ * no per-job figure contributes nothing, so the batch can never ask for more than a job is short.
+ */
+export function shortModelsOf(rows: OverbookingRowSource[]): PeakShort[] {
+  const byModel = new Map<string, PeakShort>();
+  for (const r of rows) {
+    if (!r.subHire || !r.modelId) continue;
+    const jobs = (r.jobShorts ?? []).flatMap((j) => {
+      const p = r.subHire!.projects.find((x) => x.id === j.projectId);
+      return p && j.qty > 0 ? [{ id: p.id, name: p.name, projectNumber: p.projectNumber, qty: j.qty }] : [];
+    });
+    const into = byModel.get(r.modelId) ?? { modelId: r.modelId, name: r.subHire.modelName, qty: 0, dayStart: r.spanStart ?? 0, jobs: [] };
+    into.qty += r.subHire.qty;
+    for (const j of jobs) {
+      const have = into.jobs.find((x) => x.id === j.id);
+      if (have) have.qty = Math.max(have.qty, j.qty);
+      else into.jobs.push(j);
+    }
+    byModel.set(r.modelId, into);
+  }
+  return [...byModel.values()].filter((m) => m.jobs.length > 0);
 }
 
 export interface OverbookingRowSource {
@@ -102,6 +138,11 @@ export interface OverbookingRowSource {
   modelId?: string;
   /** Present only for a hard gear row: the existing prefilled sub-hire dialog's input. */
   subHire?: { modelName: string; qty: number; projects: { id: string; name: string; projectNumber: string }[] };
+  /** Hard gear rows: sub-hire already requested for this model in this window. */
+  cover?: OverbookingCover[];
+  /** Hard gear rows: the board's own per-job shortfalls (the batch write's per-job quantity). */
+  jobShorts?: { projectId: string; qty: number }[];
+  spanStart?: number;
 }
 
 const span = (a: number | null, b: number | null): string => {
@@ -124,7 +165,7 @@ function gearRow(r: Gear, hard: boolean): OverbookingRowSource {
     jobs: r.projects,
     href: r.projects[0] ? `/projects/${r.projects[0].id}` : `/assets/models/${r.modelId}`,
     modelId: r.modelId,
-    ...(hard ? { subHire: { modelName: r.modelName, qty: r.qty, projects: r.projects } } : {}),
+    ...(hard ? { subHire: { modelName: r.modelName, qty: r.qty, projects: r.projects }, cover: r.cover ?? [], jobShorts: r.jobShorts ?? [], spanStart: r.spanStart } : {}),
   };
 }
 

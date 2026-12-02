@@ -1,6 +1,6 @@
 import { Boxes, ExternalLink, Handshake, PackagePlus } from "lucide-react";
 
-import type { ActionItem, ActionMenuSpec } from "@/lib/primitives/types";
+import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 
 /**
  * Overbookings list verbs (UX Phase 14, 14a-4). An omitted handler means the caller cannot (or the row cannot),
@@ -37,4 +37,27 @@ export function buildOverbookingActions(ctx: OverbookingActionCtx): ActionMenuSp
     ctx.onReorder && { key: "reorder", label: "Reorder", group: "organise", icon: PackagePlus, onSelect: ctx.onReorder },
   ];
   return { items: entries.filter((e): e is ActionItem => !!e) };
+}
+
+/**
+ * Bulk verbs over the selected issues. `Sub-hire n short` is the ONE all-or-nothing batch write
+ * (`subHireShortfallManyWrites.coverShortfallManyNative`, the shared core in `convex/lib/subHireCoverBatch.ts`) over the
+ * selected hard gear rows that have no sub-hire yet; `Open n jobs` opens each distinct job in its own tab. A handler
+ * is passed only when the caller can use it, and a verb with nothing to act on is absent.
+ */
+export interface OverbookingBulkCtx {
+  /** Selected hard gear rows with no sub-hire requested yet. */
+  shortCount: number;
+  onSubHire?: () => void;
+  /** Distinct jobs across the selection. */
+  jobCount: number;
+  onOpenJobs?: () => void;
+}
+
+export function buildOverbookingBulkActions(ctx: OverbookingBulkCtx): BulkAction[] {
+  const actions: (BulkAction | false | undefined)[] = [
+    ctx.onSubHire && ctx.shortCount > 0 && { key: "sub-hire", label: () => `Sub-hire ${ctx.shortCount} short`, group: "organise", icon: Handshake, onSelect: ctx.onSubHire },
+    ctx.onOpenJobs && ctx.jobCount > 0 && { key: "open-jobs", label: () => `Open ${ctx.jobCount} ${ctx.jobCount === 1 ? "job" : "jobs"}`, group: "edit", icon: ExternalLink, onSelect: ctx.onOpenJobs },
+  ];
+  return actions.filter((a): a is BulkAction => !!a);
 }

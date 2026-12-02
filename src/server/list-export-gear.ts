@@ -9,6 +9,7 @@ import { KITS_SPEC, kitsQueryArgs, kitsViewCsv, type KitSource } from "@/lib/lis
 import { LOCATIONS_SPEC, locationsQueryArgs, locationsViewCsv, type LocationSource } from "@/lib/list-views/locations";
 import { MAINTENANCE_SPEC, maintenanceQueryArgs, maintenanceViewCsv, type MaintenanceSource } from "@/lib/list-views/maintenance";
 import { TEST_TAG_SPEC, testTagQueryArgs, testTagViewCsv, type TestTagSource } from "@/lib/list-views/test-tag";
+import { SALES_STOCK_SPEC, salesStockQueryArgs, salesStockViewCsv, type SaleStockSource } from "@/lib/list-views/sales-stock";
 import { MODELS_SPEC, modelsQueryArgs, modelsViewCsv, type ModelSource } from "@/lib/list-views/models";
 import { LABEL_ROW_CAP, EXPORT_PAGE_SIZE, listViewExportSchema, type ListViewExportInput } from "@/lib/validations/list-export";
 import { api } from "../../convex/_generated/api";
@@ -78,4 +79,11 @@ export async function exportTestTagView(input: ListViewExportInput): Promise<Vie
     asPage(await (await getConvexClient()).query(api.testTagList.listPage, { orgId, ...testTagQueryArgs(state, now, undefined), page, pageSize: EXPORT_PAGE_SIZE })),
   );
   return { csv: testTagViewCsv(rows), count: rows.length, truncated };
+}
+
+export async function exportSalesStockView(input: ListViewExportInput): Promise<ViewExport> {
+  const { rows, truncated } = await walkView<SaleStockSource>(input, "model", SALES_STOCK_SPEC, async (orgId, state, _now, page) =>
+    asPage(await (await getConvexClient()).query(api.modelsList.saleStockPage, { orgId, ...salesStockQueryArgs(state), page, pageSize: EXPORT_PAGE_SIZE })),
+  );
+  return { csv: salesStockViewCsv(rows), count: rows.length, truncated };
 }

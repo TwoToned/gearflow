@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultListState } from "@/lib/list-url-state";
-import { MODELS_SPEC, MODEL_COLUMNS, modelRowOf, modelsQueryArgs, modelSegments, pricingState, roiLabel } from "./models";
-import { SALES_STOCK_SPEC, saleStockFlags, saleStockRowOf, salesStockQueryArgs } from "./sales-stock";
+import { MODELS_SPEC, MODEL_COLUMNS, modelRowOf, modelsQueryArgs, modelsViewCsv, modelSegments, pricingState, roiLabel } from "./models";
+import { SALES_STOCK_SPEC, saleStockFlags, saleStockRowOf, salesStockQueryArgs, salesStockViewCsv } from "./sales-stock";
 
 const base = defaultListState(MODELS_SPEC);
 
@@ -76,5 +76,13 @@ describe("sales stock list view", () => {
     const row = saleStockRowOf({ id: "m", name: "Tape", onHand: 5, reserved: 0, available: 5, state: "OK" });
     expect(row.facts.reorderAt).toEqual({ kind: "text", label: "—" });
     expect(row.facts.price).toEqual({ kind: "money", amount: null });
+  });
+
+  it("the view CSVs carry no cost, and a figure the read could not cover prints blank", () => {
+    const csv = salesStockViewCsv([{ id: "m", name: "Tape", onHand: null, reserved: null, available: 0, state: "OUT", salePrice: 12 }]);
+    expect(csv.split("\n")[1]).toBe("Tape,,,,,0,,12");
+    const models = modelsViewCsv([{ id: "m", name: "Aura", owned: 2, available: 1, dailyRate: 85, replacementCost: 9999 }]);
+    expect(models).not.toContain("9999");
+    expect(models.split("\n")[1].startsWith("Aura,")).toBe(true);
   });
 });

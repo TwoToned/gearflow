@@ -16,6 +16,11 @@ import { useListUrlState } from "@/hooks/use-list-url-state";
 import { useModelWrites } from "@/hooks/use-model-writes";
 import { usePaginatedTableResult } from "@/hooks/use-paginated-table-result";
 import { useActiveOrganization } from "@/lib/auth-client";
+import { Download } from "lucide-react";
+import { downloadCsv as downloadViewCsv } from "@/lib/download-csv";
+import { exportSalesStockView } from "@/server/list-export-gear";
+import { useStableNow } from "@/hooks/use-stable-now";
+import type { ActionMenuSpec } from "@/lib/primitives/types";
 import { toCsv } from "@/lib/csv";
 import { withPatch } from "@/lib/list-url-state";
 import { announceListWrite, plural } from "@/lib/list-write-toast";
@@ -52,6 +57,7 @@ export function SalesStockList() {
 
 function SalesStockListInner({ orgId }: { orgId: string | undefined }) {
   const router = useRouter();
+  const now = useStableNow();
   const { state, setState } = useListUrlState(SALES_STOCK_SPEC);
   const canUpdate = useCanDo("model", "update");
   const writes = useModelWrites();
@@ -137,6 +143,24 @@ function SalesStockListInner({ orgId }: { orgId: string | undefined }) {
     ),
   );
 
+  /** `Export this view (CSV)`: every item matching the current filters (the server rebuilds them from the URL). */
+  const exportThisView = async () => {
+    try {
+      const r = await exportSalesStockView({ query: window.location.search.replace(/^\?/, ""), now });
+      downloadViewCsv(r.csv, "sales-stock-view.csv");
+      toast.success(r.truncated ? `Exported the first ${plural(r.count, "item")} of this view` : `Exported ${plural(r.count, "item")}`);
+    } catch (e) {
+      showError(e, { fallbackTitle: "Could not export" });
+    }
+  };
+  // Models is a link anyone who reads sale stock may follow; Columns is merged in by ListPage.
+  const pageMenu: ActionMenuSpec = {
+    items: [
+      { key: "models", label: "Models", group: "edit", onSelect: () => router.push("/assets/models") },
+      { key: "export", label: "Export this view (CSV)", group: "reporting", icon: Download, onSelect: () => void exportThisView() },
+    ],
+  };
+
   // `Reorder n low` only filters the list to the low-stock items; it is not a write (owner ruling 2026-11-24).
   const lowCount = (counts as Record<string, number> | undefined)?.low ?? 0;
   const primary: ListPrimary | undefined = lowCount > 0 ? { label: `Reorder ${lowCount} low`, onSelect: () => setState(withPatch(state, { seg: "low", page: 1 })) } : undefined;
@@ -161,6 +185,7 @@ function SalesStockListInner({ orgId }: { orgId: string | undefined }) {
         itemHeader={SALES_STOCK_ITEM_HEADER}
         itemSortKey={SALES_STOCK_ITEM_SORT_KEY}
         primary={primary}
+        pageMenu={pageMenu}
         bulk={(ids) =>
           buildSaleStockBulkActions({
             onAdjust: canUpdate ? () => setTargets(targetsFor(ids)) : undefined,

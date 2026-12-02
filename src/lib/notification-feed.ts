@@ -6,6 +6,7 @@
  * different set (R-3.1).
  */
 import type { AppNotification } from "@/server/notifications";
+import type { ColorIntent } from "@/lib/status-colors";
 
 /** Display words for the derived feed's types (shared by the bell and `/notifications`). */
 export const DERIVED_TYPE_LABELS: Record<string, string> = {
@@ -19,6 +20,20 @@ export const DERIVED_TYPE_LABELS: Record<string, string> = {
   incident_report: "Incident",
   pending_join_requests: "Join request",
   quote_expiring: "Quote",
+};
+
+/** The dot-word colour of each derived type in the bell (a problem is red, something to answer is amber). */
+export const DERIVED_TYPE_INTENT: Record<string, ColorIntent> = {
+  overdue_maintenance: "error",
+  overdue_return: "error",
+  upcoming_project: "info",
+  pending_invitation: "neutral",
+  pending_offers: "warning",
+  pending_timesheets: "warning",
+  flagged_asset: "warning",
+  incident_report: "error",
+  pending_join_requests: "neutral",
+  quote_expiring: "warning",
 };
 
 /** A derived (org-wide scan) notification the user has not dismissed. */
@@ -52,6 +67,8 @@ export interface ShellNotice {
   /** Epoch ms, for the dated row. */
   at: number;
   typeLabel: string;
+  /** The type's dot colour. */
+  typeIntent: ColorIntent;
   unread: boolean;
 }
 
@@ -69,6 +86,7 @@ export function mergeShellFeed(
     href: n.href,
     at: new Date(n.timestamp).getTime(),
     typeLabel: DERIVED_TYPE_LABELS[n.type] ?? "Notice",
+    typeIntent: DERIVED_TYPE_INTENT[n.type] ?? "neutral",
     unread: true,
   }));
   const fromMentions: ShellNotice[] = (mentions ?? []).map((m) => ({
@@ -80,6 +98,7 @@ export function mergeShellFeed(
     href: m.href,
     at: m.createdAt,
     typeLabel: "Mention",
+    typeIntent: "info",
     unread: !m.readAt,
   }));
   const items = [...fromDerived, ...fromMentions].sort((a, b) => b.at - a.at);

@@ -69,7 +69,7 @@ const LOADERS: Record<RecentType, Loader> = {
     const a = await inOrg(one(ctx, "assets", id), orgId);
     if (!a || a.isActive === false) return null;
     const model = a.modelId ? await inOrg(one(ctx, "models", a.modelId), orgId) : null;
-    return { title: a.assetTag + (a.customName ? ` — ${a.customName}` : ""), subtitle: model?.name ?? null, href: `/assets/registry/${a.id}` };
+    return { title: a.assetTag + (a.customName ? ` — ${a.customName}` : ""), subtitle: model?.name ?? null, href: `/assets/registry/${a.id}`, status: a.status };
   },
   kit: async (ctx, orgId, id) => {
     const k = await inOrg(one(ctx, "kits", id), orgId);

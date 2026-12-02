@@ -5,6 +5,7 @@ import { StatusWord } from "@/components/ui/status-word";
 import { useFormatters } from "@/components/providers/format-provider";
 import { jobStatusLabel } from "@/lib/list-views/jobs";
 import { getStatusIntent } from "@/lib/status-colors";
+import { assetStatusLabels } from "@/lib/status-labels";
 import type { PaletteRow, PaletteSection } from "@/lib/palette/model";
 import { cn } from "@/lib/utils";
 import { PaletteIcon } from "./palette-icons";
@@ -32,12 +33,16 @@ function DatesWord({ dates }: { dates: NonNullable<PaletteRow["dates"]> }) {
   return <span className="shrink-0 font-mono text-[11.5px] text-fg-3">{from === to ? from : `${from} – ${to}`}</span>;
 }
 
+/** A job status or an asset status as a dot-word: the words and intents come from their one owners. */
+function statusValue(status: string, kind: PaletteRow["statusKind"]) {
+  if (kind === "asset") return { label: assetStatusLabels[status] ?? status, intent: getStatusIntent("asset", status) };
+  return { label: jobStatusLabel(status), intent: getStatusIntent("project", status) };
+}
+
 function RowTail({ row, selected, isMobile }: Pick<RowProps, "row" | "selected" | "isMobile">) {
   return (
     <>
-      {row.status && (
-        <StatusWord status={{ label: jobStatusLabel(row.status), intent: getStatusIntent("project", row.status) }} className="shrink-0 text-[12px]" />
-      )}
+      {row.status && <StatusWord status={statusValue(row.status, row.statusKind)} className="shrink-0 text-[12px]" />}
       {row.dates && <DatesWord dates={row.dates} />}
       {row.hint && <span className={row.hint.startsWith("/") ? KBD : "shrink-0 text-xs text-fg-3/70"}>{row.hint}</span>}
       {row.hasChildren && selected && !isMobile && <kbd className={KBD}>Tab →</kbd>}

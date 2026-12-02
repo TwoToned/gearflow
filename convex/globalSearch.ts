@@ -554,7 +554,8 @@ export const search = query({
         results.push({
           id: str(a.id), type: "asset", isChild: true,
           title: str(a.assetTag) + (a.customName ? ` — ${str(a.customName)}` : ""),
-          subtitle: str(a.status) + (a.serialNumber ? ` · SN: ${str(a.serialNumber)}` : ""),
+          // The status is its own dot-word on the palette row, so the sub keeps only the serial.
+          subtitle: a.serialNumber ? `SN: ${str(a.serialNumber)}` : null, status: str(a.status),
           href: `/assets/registry/${str(a.id)}`, relevance: 0,
         });
       }
@@ -590,7 +591,7 @@ export const search = query({
       results.push({
         id: a.id, type: "asset",
         title: a.assetTag + (a.customName ? ` — ${a.customName}` : ""),
-        subtitle: a.modelName + (a.serialNumber ? ` · SN: ${a.serialNumber}` : ""),
+        subtitle: a.modelName + (a.serialNumber ? ` · SN: ${a.serialNumber}` : ""), status: a.status,
         href: `/assets/registry/${a.id}`, relevance: a.q,
       });
     }
@@ -657,7 +658,7 @@ export const search = query({
         results.push({
           id: str(a.id), type: "asset", isChild: true,
           title: str(a.assetTag) + (a.customName ? ` — ${str(a.customName)}` : ""),
-          subtitle: a.modelId ? modelById.get(str(a.modelId))?.name ?? "" : "",
+          subtitle: a.modelId ? modelById.get(str(a.modelId))?.name ?? "" : "", status: str(a.status),
           href: `/assets/registry/${str(a.id)}`, relevance: 0,
         });
       }

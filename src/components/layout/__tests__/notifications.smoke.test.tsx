@@ -70,6 +70,18 @@ async function openBell() {
   return bell;
 }
 
+describe("Bell: head and day headers", () => {
+  it("says how many are unread and opens each day with a header, the type as a dot-word", async () => {
+    render(<Notifications />);
+    await openBell();
+    const menu = within(await screen.findByRole("menu"));
+    expect(menu.getByText("2 unread")).toBeTruthy();
+    expect(menu.getByRole("group", { name: "Today" })).toBeTruthy();
+    expect(menu.getByRole("group", { name: "Yesterday" })).toBeTruthy();
+    expect(menu.getByText("Overdue return").closest("[data-intent]")?.getAttribute("data-intent")).toBe("error");
+  });
+});
+
 describe("Bell", () => {
   it("counts the merged feed: visible derived rows + unread mentions (dismissed and read excluded)", () => {
     render(<Notifications />);

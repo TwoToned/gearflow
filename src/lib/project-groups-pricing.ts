@@ -51,7 +51,7 @@ export async function calculateSuggestedPrice(groupId: string): Promise<number> 
   // Custom items intentionally excluded: the suggested price covers the
   // *equipment bundle* only.
   for (const item of lineItems) {
-    if (item.isCustomItem) continue;
+    if (item.isCustomItem || item.chargeAsExtra) continue;
     const model = item.modelId ? modelMap.get(item.modelId) ?? null : null;
     // A custom-priced (no model) line has no weekly/daily rate to derive from —
     // fall back to its own manual unitPrice as a flat daily-equivalent rate,

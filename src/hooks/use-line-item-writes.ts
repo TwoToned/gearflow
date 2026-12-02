@@ -233,6 +233,8 @@ export function useLineItemWrites() {
   const unsellM = useMutation(api.lineItemWrites.unsellLineItemNative);
   const roiManyM = useMutation(api.lineItemRoiWrites.setRoiExclusionManyNative);
   const undoRoiManyM = useMutation(api.lineItemRoiWrites.undoRoiExclusionManyNative);
+  const chargeAsExtraM = useMutation(api.lineItemGroupExtraWrites.setChargeAsExtraNative);
+  const undoChargeAsExtraM = useMutation(api.lineItemGroupExtraWrites.undoChargeAsExtraNative);
   const duplicateM = useMutation(api.lineItemDuplicateWrites.duplicateLineNative);
   const undoDuplicateM = useMutation(api.lineItemDuplicateWrites.undoDuplicateLineNative);
   const kitPricingM = useMutation(api.kitPricingWrites.setKitPricingModeNative);
@@ -579,6 +581,23 @@ export function useLineItemWrites() {
     ): Promise<{ restored: string[]; kept: { id: string; reason: string }[] }> => {
       try {
         return await undoRoiManyM({ items, orgId: requireOrg(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    /** `Charge as extra` / `Include in bundle` on a Project Group member: ONE dedicated write (money: refused on a
+     *  pricing-locked live version) with an exact server-side Undo (ids only). See convex/lineItemGroupExtraWrites.ts. */
+    setChargeAsExtra: async (id: string, extra: boolean): Promise<{ auditId: string; changed: boolean }> => {
+      try {
+        return await chargeAsExtraM({ orgId: requireOrg(), id, extra, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    undoChargeAsExtra: async (id: string, forwardAuditId: string): Promise<{ id: string }> => {
+      try {
+        return await undoChargeAsExtraM({ orgId: requireOrg(), id, forwardAuditId, actor: actor(), now: Date.now() });
       } catch (e) {
         throw mapNativeWriteError(e);
       }

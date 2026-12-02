@@ -109,6 +109,7 @@ export type MappedLineItem = Omit<
   | "taxRate"
   | "revealPriceInRollup"
   | "showInGroupOnDocs"
+  | "chargeAsExtra"
   | "excludeFromRoi"
   | "lineTotal"
   | "priceBreakdown"
@@ -186,6 +187,9 @@ export type MappedLineItem = Omit<
    *  quantity, never a price). Absent on the row = false.
    *  See src/lib/group-child-disclosure.ts. */
   showInGroupOnDocs: boolean;
+  /** BK-E4 — "Charge as extra": this Project Group member bills its own line total BESIDE the group's bundle
+   *  (convex/lib/groupExtra.ts). Absent on the row = included in the bundle. */
+  chargeAsExtra: boolean;
   /** #1249 — the operator has excluded this line from revenue allocation: it
    *  takes no share of its group/kit pool and never counts toward model ROI.
    *  Absent on the row = included (the default). Internal only — it changes
@@ -268,6 +272,7 @@ export function mapLineItemDoc(d: LineItemDoc): MappedLineItem {
     taxRate: d.taxRate ?? null,
     revealPriceInRollup: d.revealPriceInRollup ?? false,
     showInGroupOnDocs: d.showInGroupOnDocs ?? false,
+    chargeAsExtra: d.chargeAsExtra ?? false,
     excludeFromRoi: d.excludeFromRoi ?? false,
     lineTotal: d.lineTotal ?? null,
     priceBreakdown: d.priceBreakdown ?? null,

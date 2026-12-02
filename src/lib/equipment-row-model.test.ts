@@ -60,6 +60,8 @@ describe("equipmentRowModel", () => {
     // The reveal flag is only consulted inside a rollup: a stale `true` outside changes nothing.
     expect(labels({ revealPriceInRollup: true })).toEqual([]);
     expect(labels({ isOptional: true, excludeFromRoi: true })).toEqual(["Optional", "ROI excluded"]);
+    expect(labels({ chargeAsExtra: true }, { inProjectGroup: true })).toEqual(["Charged as extra"]);
+    expect(labels({ chargeAsExtra: true })).toEqual([]); // a stale flag outside a group says nothing
     expect(labels({}, { marker: "follow_up" })).toEqual(["Follow up"]);
     expect(labels({}, { marker: "needs_review" })).toEqual(["Needs review"]);
     expect(labels({ pricedUnderLock: true, unitPrice: 0, lineTotal: 0 })).toEqual(["Added after lock"]);

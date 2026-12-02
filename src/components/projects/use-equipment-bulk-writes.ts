@@ -100,6 +100,28 @@ export function useEquipmentLineCopyWrites({
     }
   };
 
+  /** `Charge as extra` / `Include in bundle` on a group member: ONE write, ONE exact Undo (refused if anything changed since). */
+  const setChargeAsExtra = async (id: string, extra: boolean) => {
+    try {
+      const res = await lineItemWrites.setChargeAsExtra(id, extra);
+      invalidate();
+      if (!res.changed) {
+        toast.message(extra ? "Already charged as an extra" : "Already inside the bundle");
+        return;
+      }
+      announceListWrite({
+        title: extra ? "Charged as an extra beside the group's price" : "Back inside the group's price",
+        undoneTitle: extra ? "Put back inside the group's price" : "Charged as an extra again",
+        performUndo: async () => {
+          await lineItemWrites.undoChargeAsExtra(id, res.auditId);
+          invalidate();
+        },
+      });
+    } catch (e) {
+      showError(e, { fallbackTitle: "Could not change how this item is charged" });
+    }
+  };
+
   const syncKit = async (lineItemId: string) => {
     try {
       const r = await lineItemWrites.resyncProjectKits(projectId, lineItemId);
@@ -188,5 +210,5 @@ export function useEquipmentLineCopyWrites({
     }
   };
 
-  return { duplicateLine, syncKit, setKitPricing, setSaleSource, setKitMemberQuantity, removeKitMember };
+  return { duplicateLine, setChargeAsExtra, syncKit, setKitPricing, setSaleSource, setKitMemberQuantity, removeKitMember };
 }

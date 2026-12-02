@@ -176,6 +176,8 @@ function pricingFlags(item: LineItemData, ctx: EquipmentRowCtx): RowFlag[] {
   if (!item.isContainerLineItem && ctx.inRollupCategory) {
     out.push(item.revealPriceInRollup ? { label: "Price shown", tone: "info" } : { label: "Price hidden", tone: "neutral" });
   }
+  // Inside a priced group the bundle is the charge; an extra bills its own price BESIDE it (a word, never a colour alone).
+  if (item.chargeAsExtra && ctx.inProjectGroup) out.push({ label: "Charged as extra", tone: "info" });
   if (item.excludeFromRoi) out.push({ label: "ROI excluded", tone: "neutral" });
   return out;
 }

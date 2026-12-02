@@ -5,6 +5,7 @@ import {
   Boxes,
   CircleCheck,
   CircleDashed,
+  CirclePlus,
   Copy,
   Eye,
   EyeOff,
@@ -28,6 +29,7 @@ import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primiti
 import { canDuplicateLine } from "@/lib/line-duplicate";
 import { canExcludeFromRoi } from "@/lib/roi";
 import { saleLineHasPrepProgress } from "../../../convex/lib/saleSource";
+import { canChargeAsExtra } from "../../../convex/lib/groupExtra";
 
 /** The facts about a gear line the menu depends on (all already on the row). */
 export interface GearLineActionRow {
@@ -54,6 +56,8 @@ export interface GearLineActionRow {
   supplierOrderId?: string | null;
   revealPriceInRollup?: boolean | null;
   showInGroupOnDocs?: boolean | null;
+  /** "Charge as extra": a group member billed BESIDE the group's bundle (convex/lib/groupExtra.ts). */
+  chargeAsExtra?: boolean | null;
   excludeFromRoi?: boolean | null;
   /** An open (not resolved) needs-review / follow-up marker exists. */
   hasOpenMarker?: boolean;
@@ -88,6 +92,8 @@ export interface GearLineActionCtx {
   onReportIssue?: () => void;
   onTogglePriceReveal?: () => void;
   onToggleGroupDisclosure?: () => void;
+  /** `Charge as extra` / `Include in bundle` on a group member (`setChargeAsExtraNative`, exact Undo). Absent when the caller cannot edit lines or the job's pricing is locked (the server refuses it too). */
+  onToggleChargeAsExtra?: () => void;
   onToggleRoiExclusion?: () => void;
   /** `Duplicate` (`duplicateLineNative`, exact Undo): absent when the member cannot edit lines. */
   onDuplicate?: () => void;
@@ -220,6 +226,16 @@ function discloseItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
   );
 }
 
+function chargeAsExtraItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
+  const ok = ctx.inProjectGroup && ctx.onToggleChargeAsExtra && canChargeAsExtra({ ...row, groupId: "in-group" });
+  return (
+    ok && {
+      key: "charge-as-extra", label: row.chargeAsExtra ? "Include in bundle" : "Charge as extra", group: "documents",
+      icon: row.chargeAsExtra ? Layers : CirclePlus, onSelect: ctx.onToggleChargeAsExtra!,
+    }
+  );
+}
+
 function optionalItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
   const ok = ctx.onToggleOptional && !row.isKitChild && !row.isContainerLineItem;
   return (
@@ -231,7 +247,7 @@ function optionalItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
 }
 
 function documentItems(row: GearLineActionRow, ctx: GearLineActionCtx): Entry[] {
-  return [revealItem(row, ctx), discloseItem(row, ctx), optionalItem(row, ctx)];
+  return [revealItem(row, ctx), discloseItem(row, ctx), chargeAsExtraItem(row, ctx), optionalItem(row, ctx)];
 }
 
 function markerItems(row: GearLineActionRow, ctx: GearLineActionCtx): Entry[] {

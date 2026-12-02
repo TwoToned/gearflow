@@ -88,6 +88,8 @@ export interface EquipmentHandlers {
   removeKitMember?: (member: LineItemData) => void;
   /** `Duplicate` and a kit line's `Sync members from the kit` (BK-E writes); absent without `manage_line_items`. */
   duplicateLine?: (item: LineItemData) => void;
+  /** A group member's `Charge as extra` / `Include in bundle` (the dedicated write, exact Undo); absent when the caller cannot edit lines or the job's pricing is locked. */
+  setChargeAsExtra?: (item: LineItemData, extra: boolean) => void;
   syncKit?: (item: LineItemData) => void;
   /** A kit line's `Price by members` / `Price as one kit price` (the dedicated write, exact Undo). */
   setKitPricing?: (item: LineItemData, to: "ITEMIZED" | "KIT_PRICE") => void;
@@ -402,8 +404,9 @@ interface LineWhere {
 }
 
 /** `Duplicate` and `Sync members from the kit`: each absent unless the caller can edit lines. */
-function copyVerbs(h: EquipmentHandlers, item: LineItemData): Pick<GearLineActionCtx, "onDuplicate" | "onSyncKit" | "onSetKitPricing"> {
+function copyVerbs(h: EquipmentHandlers, item: LineItemData): Pick<GearLineActionCtx, "onDuplicate" | "onSyncKit" | "onSetKitPricing" | "onToggleChargeAsExtra"> {
   return {
+    onToggleChargeAsExtra: h.setChargeAsExtra ? () => h.setChargeAsExtra?.(item, !item.chargeAsExtra) : undefined,
     onDuplicate: h.duplicateLine ? () => h.duplicateLine?.(item) : undefined,
     onSyncKit: h.syncKit ? () => h.syncKit?.(item) : undefined,
     onSetKitPricing: h.setKitPricing ? (to) => h.setKitPricing?.(item, to) : undefined,

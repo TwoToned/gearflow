@@ -28,6 +28,15 @@ describe("summarizeBucket (the category head's and footer's derived figures)", (
     expect(summarizeBucket([], [group("g", { price: null }, [line("m1")])], [], {}).amount).toBeNull();
   });
 
+  it("a member charged as an extra bills its own total beside a priced bundle; a stale flag outside a group changes nothing", () => {
+    const extra = line("x", { chargeAsExtra: true, lineTotal: 40 });
+    expect(summarizeBucket([], [group("g", { price: 100 }, [line("m1"), extra])], [], {}).amount).toBe(140);
+    expect(summarizeBucket([extra], [], [], {}).amount).toBe(40);
+    // an unpriced group's custom item bills once, flagged or not
+    const custom = line("c", { isCustomItem: true, chargeAsExtra: true, lineTotal: 25 });
+    expect(summarizeBucket([], [group("g", { price: null }, [custom])], [], {}).amount).toBe(25);
+  });
+
   it("nothing priced is BLANK, not $0", () => {
     expect(summarizeBucket([line("u", { unitPrice: null, lineTotal: null })], [], [], {}).amount).toBeNull();
   });

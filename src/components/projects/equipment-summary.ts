@@ -5,14 +5,16 @@
  *
  * The subtotal is the same arithmetic `computeTotals` (convex/lib/recalc.ts,
  * steps 1-2b) bills: a priced Project Group is its bundle (`price x qty - discount`,
- * floored at 0, members NOT added again; an unpriced group bills only its
- * non-optional custom extras), a standalone line is its stored `lineTotal`
+ * floored at 0, members NOT added again, except a member "Charged as extra",
+ * which bills its own total beside the bundle; an unpriced group bills only its
+ * custom extras: `convex/lib/groupExtra.ts` is that one rule), a standalone line is its stored `lineTotal`
  * unless optional, and a sub-hire group is its `charge`. A line with no price
  * contributes nothing and a category with nothing priced is BLANK, never $0
  * (CLAUDE.md "$0 is a PRICE"). Cost is only ever read from a sub-hire group,
  * and is `null` whenever the server did not send it.
  */
 import { isUnpricedLine } from "@/lib/equipment-row-model";
+import { billsAsGroupExtra } from "../../../convex/lib/groupExtra";
 import type { OverbookedInfo } from "@/lib/overbooking-core";
 import type { CategoryData, GroupData, LineItemData, SubHireGroupData } from "./equipment-row-types";
 import { isHiddenFromList } from "./equipment-rows";
@@ -56,8 +58,8 @@ const shortOf = (map: OverbookedMap, item: LineItemData): number => {
 export function groupAmount(g: GroupData): number | null {
   const price = num(g.price);
   const bundle = Math.max(0, (price ?? 0) * (g.quantity ?? 0) - (num(g.discount) ?? 0));
-  const extras =
-    price != null && price > 0 ? [] : (g.lineItems ?? []).filter((i) => i.isCustomItem === true && !i.isOptional && !i.isKitChild);
+  // The ONE rule for what bills beside (or, in an unpriced group, instead of) the bundle: convex/lib/groupExtra.ts.
+  const extras = (g.lineItems ?? []).filter((i) => billsAsGroupExtra({ ...i, groupId: g.id }, price != null && price > 0));
   if (price == null && !extras.some((i) => num(i.lineTotal) != null)) return null;
   return bundle + extras.reduce((s, i) => s + (num(i.lineTotal) ?? 0), 0);
 }

@@ -81,6 +81,18 @@ describe("buildGearLineActions", () => {
     expect(keys(row, all)).toContain("roi");
   });
 
+  it("offers Charge as extra / Include in bundle only for a group member the server would accept", () => {
+    const doc = { ...all, onToggleChargeAsExtra: vi.fn() };
+    const label = (r: GearLineActionRow, c: GearLineActionCtx) => buildGearLineActions(r, c).items.find((i) => i.key === "charge-as-extra")?.label;
+    expect(keys(row, doc)).not.toContain("charge-as-extra"); // not in a group
+    expect(label(row, { ...doc, inProjectGroup: true })).toBe("Charge as extra");
+    expect(label({ ...row, chargeAsExtra: true }, { ...doc, inProjectGroup: true })).toBe("Include in bundle");
+    expect(keys(row, { ...all, inProjectGroup: true })).not.toContain("charge-as-extra"); // no handler (locked job / no permission)
+    for (const r of [{ ...row, kitId: "k" }, { ...row, isKitChild: true }, { ...row, subHireId: "s" }, { ...row, isContainerLineItem: true }]) {
+      expect(keys(r, { ...doc, inProjectGroup: true })).not.toContain("charge-as-extra");
+    }
+  });
+
   it("flips labels from the row's current state", () => {
     const ctx = { ...all, inRollupCategory: true, onTogglePriceReveal: vi.fn() };
     const label = (r: GearLineActionRow) => buildGearLineActions(r, ctx).items.find((i) => i.key === "price-reveal")!.label;

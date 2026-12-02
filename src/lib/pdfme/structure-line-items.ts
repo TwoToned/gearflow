@@ -50,6 +50,7 @@ import {
   isRollupCategory,
 } from "@/lib/category-pricing-display";
 import { disclosedGroupChildren } from "@/lib/group-child-disclosure";
+import { isChargeAsExtraFlag } from "../../../convex/lib/groupExtra";
 import { structureLineItemsByContainer, type ContainerForStructuring } from "./structure-line-items-by-container";
 
 export type { ContainerForStructuring } from "./structure-line-items-by-container";
@@ -366,6 +367,15 @@ export function structureLineItems(
         // shape this row had before the feature existed.
         childLineItems: expand ? maybeSort(groupInlineMembers) : disclosedGroupChildren(groupChildren),
       }, group.revealPriceInRollup));
+
+      // "Charge as extra" members bill BESIDE the bundle (convex/lib/groupExtra.ts), so a client-facing
+      // document prints each as its own priced row right under the group's row. Warehouse docs (expand) already
+      // list every member under the group and print no money.
+      if (!expand) {
+        for (const extra of maybeSort(groupChildren.filter(c => isChargeAsExtraFlag(c.chargeAsExtra)))) {
+          structured.push(withRollup({ ...extra, groupName: bucketLabel }));
+        }
+      }
 
       // Kit parents that lived inside this group still get their own
       // `[Kit] <name>` section per the kit-boundary contract.

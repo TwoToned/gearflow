@@ -74,6 +74,22 @@ describe("useEquipmentLineCopyWrites", () => {
     expect(lw.undoDuplicate).toHaveBeenCalledWith("copy", "au");
   });
 
+  it("charges a group member as an extra with an Undo that passes only ids, and says so when nothing changed", async () => {
+    const lw = { ...lineWrites(), setChargeAsExtra: vi.fn(), undoChargeAsExtra: vi.fn() };
+    lw.setChargeAsExtra.mockResolvedValueOnce({ auditId: "au", changed: true }).mockResolvedValueOnce({ auditId: "au2", changed: false });
+    lw.undoChargeAsExtra.mockResolvedValue({ id: "m" });
+    const invalidate = vi.fn();
+    const { result } = renderHook(() => useEquipmentLineCopyWrites({ lineItemWrites: lw as unknown as Writes, invalidate, projectId: "p1" }));
+    await result.current.setChargeAsExtra("m", true);
+    expect(lw.setChargeAsExtra).toHaveBeenCalledWith("m", true);
+    const [title, opts] = toast.success.mock.calls[0];
+    expect(title).toBe("Charged as an extra beside the group's price");
+    await opts.action.onClick();
+    expect(lw.undoChargeAsExtra).toHaveBeenCalledWith("m", "au");
+    await result.current.setChargeAsExtra("m", true);
+    expect(toast.message).toHaveBeenCalledWith("Already charged as an extra");
+  });
+
   it("syncs ONE kit line and offers no Undo", async () => {
     const lw = lineWrites();
     lw.resyncProjectKits.mockResolvedValue({ linesChecked: 1, linesUpdated: 1, childrenAdded: 2, childrenRemoved: 0, unpricedChildrenAdded: 1 });

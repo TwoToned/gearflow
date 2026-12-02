@@ -1386,6 +1386,8 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     removeKitMember: canDragEquipment ? (m) => void lineCopyWrites.removeKitMember(m.id) : undefined,
     renameLine: canDragEquipment ? lineExtras.renameLine : undefined,
     duplicateLine: canDragEquipment ? (item) => void lineCopyWrites.duplicateLine(item.id) : undefined,
+    // Money: absent on a locked job (the server refuses it too).
+    setChargeAsExtra: canDragEquipment && !moneyLocked ? (item, extra) => void lineCopyWrites.setChargeAsExtra(item.id, extra) : undefined,
     syncKit: canDragEquipment ? (item) => void lineCopyWrites.syncKit(item.id) : undefined,
     // Pricing is locked on a locked job: the verb is absent then (the server refuses it too).
     setKitPricing: canDragEquipment && !moneyLocked ? (item, to) => void lineCopyWrites.setKitPricing(item.id, to) : undefined,

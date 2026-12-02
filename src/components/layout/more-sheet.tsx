@@ -25,12 +25,17 @@ function useUserFace() {
   const user = session?.user;
   const { data: profile } = useProfile(user?.id);
   const role = orgs.find((o) => o.id === activeOrgId)?.role;
-  const where = activeOrgName ?? user?.email;
-  return {
-    name: user?.name || "Account",
-    image: profile?.image || user?.image,
-    sub: [role && role.charAt(0).toUpperCase() + role.slice(1), where].filter(Boolean).join(" · "),
-  };
+  return faceOf(user, profile?.image, roleLine(role, activeOrgName ?? user?.email));
+}
+
+function faceOf(user: { name?: string | null; image?: string | null } | undefined, profileImage: string | null | undefined, sub: string) {
+  return { name: user?.name || "Account", image: profileImage || user?.image, sub };
+}
+
+/** `Owner · Two Toned`: the role word capitalised, then where. */
+function roleLine(role: string | undefined, where: string | undefined): string {
+  const word = role ? role.charAt(0).toUpperCase() + role.slice(1) : undefined;
+  return [word, where].filter(Boolean).join(" · ");
 }
 
 /** The head (shell prototype `.mu`): avatar, name, `Role · Org ▾`; one tap drills into the account menu. */

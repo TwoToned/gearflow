@@ -48,7 +48,7 @@ export function useRecordTab(tabs: { value: string }[]): [string, (next: string)
 }
 
 /** The phone identity line from the meta words (`Retail · Priya Shah · 3 jobs`): the text entries only, never a link or an address. */
-export function identityOf(meta: React.ReactNode[]): string {
+function identityOf(meta: React.ReactNode[]): string {
   return meta.filter((m): m is string => typeof m === "string" && m.length > 0).join(" · ");
 }
 

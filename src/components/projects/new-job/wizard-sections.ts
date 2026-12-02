@@ -8,7 +8,7 @@ export interface WizardSection {
   groups: GroupData[];
 }
 
-export const UNCATEGORISED_SECTION = "uncategorised";
+const UNCATEGORISED_SECTION = "uncategorised";
 
 /** A category's loose lines are top-level gear: a kit's members and accessories ride on their parent line. */
 const topLevel = (lines: LineItemData[] | undefined): LineItemData[] => (lines ?? []).filter((l) => !l.isKitChild);

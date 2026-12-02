@@ -23,7 +23,7 @@ export const DERIVED_TYPE_LABELS: Record<string, string> = {
 };
 
 /** The dot-word colour of each derived type in the bell (a problem is red, something to answer is amber). */
-export const DERIVED_TYPE_INTENT: Record<string, ColorIntent> = {
+const DERIVED_TYPE_INTENT: Record<string, ColorIntent> = {
   overdue_maintenance: "error",
   overdue_return: "error",
   upcoming_project: "info",

@@ -42,10 +42,11 @@ interface FilterArgs {
   typeIn?: string[];
   statusIn?: string[];
   resultIn?: string[];
+  assignedToIdIn?: string[];
 }
 
 function matchesFilters(r: Doc<"maintenanceRecords">, f: FilterArgs): boolean {
-  return inList(f.typeIn, r.type) && inList(f.statusIn, r.status ?? "SCHEDULED") && inList(f.resultIn, r.result ?? undefined);
+  return inList(f.typeIn, r.type) && inList(f.statusIn, r.status ?? "SCHEDULED") && inList(f.resultIn, r.result ?? undefined) && inList(f.assignedToIdIn, r.assignedToId ?? undefined);
 }
 
 const STATUS_RANK: Record<string, number> = { SCHEDULED: 0, AWAITING_PARTS: 1, IN_PROGRESS: 2, QA: 3, COMPLETED: 4, CANCELLED: 5 };
@@ -81,6 +82,8 @@ export const listPage = query({
     typeIn: v.optional(v.array(v.string())),
     statusIn: v.optional(v.array(v.string())),
     resultIn: v.optional(v.array(v.string())),
+    /** The `Assigned` filter word: the user ids a job is assigned to (`Mine` is the caller's own id). */
+    assignedToIdIn: v.optional(v.array(v.string())),
     segment: v.optional(v.string()),
     now: v.optional(v.number()),
     page: v.optional(v.number()),

@@ -7,6 +7,7 @@ import { requirePermission } from "@/lib/org-context";
 import { walkPages, type Page, type ViewExport } from "@/lib/list-export-walk";
 import { KITS_SPEC, kitsQueryArgs, kitsViewCsv, type KitSource } from "@/lib/list-views/kits";
 import { LOCATIONS_SPEC, locationsQueryArgs, locationsViewCsv, type LocationSource } from "@/lib/list-views/locations";
+import { MAINTENANCE_SPEC, maintenanceQueryArgs, maintenanceViewCsv, type MaintenanceSource } from "@/lib/list-views/maintenance";
 import { MODELS_SPEC, modelsQueryArgs, modelsViewCsv, type ModelSource } from "@/lib/list-views/models";
 import { LABEL_ROW_CAP, EXPORT_PAGE_SIZE, listViewExportSchema, type ListViewExportInput } from "@/lib/validations/list-export";
 import { api } from "../../convex/_generated/api";
@@ -61,4 +62,11 @@ export async function exportLocationsView(input: ListViewExportInput): Promise<V
 export async function labelsLocationsView(input: ListViewExportInput): Promise<{ labels: BinLabel[]; truncated: boolean }> {
   const { rows, truncated } = await walkView<LocationSource>(input, "location", LOCATIONS_SPEC, readLocations, LABEL_ROW_CAP);
   return { labels: rows.map((l) => ({ id: l.id, name: l.name, printed: l.labelState === "printed" })), truncated };
+}
+
+export async function exportMaintenanceView(input: ListViewExportInput): Promise<ViewExport> {
+  const { rows, truncated } = await walkView<MaintenanceSource>(input, "maintenance", MAINTENANCE_SPEC, async (orgId, state, now, page) =>
+    asPage(await (await getConvexClient()).query(api.maintenanceList.listPage, { orgId, ...maintenanceQueryArgs(state, now), page, pageSize: EXPORT_PAGE_SIZE })),
+  );
+  return { csv: maintenanceViewCsv(rows), count: rows.length, truncated };
 }

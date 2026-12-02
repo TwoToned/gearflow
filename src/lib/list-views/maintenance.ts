@@ -7,6 +7,9 @@ import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts
 import { formatDate } from "@/lib/formatters";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, RowFlag, StatusValue } from "@/lib/primitives/types";
+import { viewQuery, type UrlBuiltInView } from "@/lib/list-views/saved-view-url";
+import { toCsv } from "@/lib/csv";
+import type { ColorIntent } from "@/lib/status-colors";
 import { maintenanceResultLabels, maintenanceStatusLabels, maintenanceTypeLabels } from "@/lib/status-labels";
 
 const SEGMENT_DEFS = [
@@ -23,7 +26,7 @@ const RESULTS = ["PASS", "FAIL", "CONDITIONAL"] as const;
 
 export const MAINTENANCE_SPEC: ListUrlSpec = {
   segments: SEGMENT_DEFS.map((s) => s.key),
-  filters: ["type", "status", "result"],
+  filters: ["type", "assigned", "status", "result"],
   sorts: ["title", "type", "status", "scheduledDate", "completedDate", "cost"],
   defaultSort: "scheduledDate:asc",
 };
@@ -32,10 +35,11 @@ export function maintenanceSegments(counts: Record<string, number | boolean> | u
   return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, alert: s.key === "overdue", count: typeof counts?.[s.key] === "number" ? (counts[s.key] as number) : undefined }));
 }
 
-export function maintenanceFilters(): ListFilterDef[] {
+export function maintenanceFilters(members: { id: string; name: string }[] = []): ListFilterDef[] {
   const opt = (values: readonly string[], labels: Record<string, string>) => values.map((v) => ({ value: v, label: labels[v] ?? v }));
   return [
     { key: "type", label: "Type", options: opt(TYPES, maintenanceTypeLabels) },
+    { key: "assigned", label: "Assigned", options: members.map((m) => ({ value: m.id, label: m.name })) },
     { key: "status", label: "Status", options: opt(STATUSES, maintenanceStatusLabels) },
     { key: "result", label: "Result", options: opt(RESULTS, maintenanceResultLabels) },
   ];
@@ -43,6 +47,12 @@ export function maintenanceFilters(): ListFilterDef[] {
 
 export const MAINTENANCE_ITEM_HEADER = "Job";
 export const MAINTENANCE_ITEM_SORT_KEY = "title";
+
+/** Shipped views: `Mine` needs the signed-in user's id (absent without one), `Awaiting parts` is a status word. */
+export function maintenanceBuiltInViews(userId: string | undefined): UrlBuiltInView[] {
+  const mine = userId ? [{ id: "builtin:mine", name: "Mine", query: `assigned=${encodeURIComponent(userId)}` }] : [];
+  return [...mine, { id: "builtin:awaiting-parts", name: "Awaiting parts", query: "status=AWAITING_PARTS" }].map((b) => ({ ...b, query: viewQuery({ query: b.query }, MAINTENANCE_SPEC) }));
+}
 
 /** Asset / Status / Due / Assigned by default; Cost, Reported by, Completed and Tags are opt-in (D43). */
 export const MAINTENANCE_COLUMNS: FactColumn[] = [
@@ -68,6 +78,7 @@ export function maintenanceQueryArgs(state: ListUrlState, now: number) {
     typeIn: known(TYPES, f.type),
     statusIn: known(STATUSES, f.status),
     resultIn: known(RESULTS, f.result),
+    assignedToIdIn: f.assigned?.length ? f.assigned : undefined,
     segment: state.seg,
     // Overdue reads the clock: a mount-time snapshot, never a fresh Date.now() (it would re-key the subscription).
     now,
@@ -107,8 +118,8 @@ const STATUS_INTENT: Record<string, StatusValue["intent"]> = {
 const day = (ms: number) => formatDate(new Date(ms));
 const DASH: Fact = { kind: "text", label: "—" };
 
-function maintenanceStatus(m: Pick<MaintenanceSource, "status" | "overdue">): StatusValue {
-  if (m.overdue) return { label: "Overdue", intent: "error" };
+/** The status dot-word is the record's own status (the overdue state is the Due cell's red word, not a replacement for it). */
+function maintenanceStatus(m: Pick<MaintenanceSource, "status">): StatusValue {
   return { label: maintenanceStatusLabels[m.status] ?? m.status, intent: STATUS_INTENT[m.status] ?? "neutral", outline: m.status === "CANCELLED" };
 }
 
@@ -129,15 +140,35 @@ function optionalFacts(m: MaintenanceSource): Record<string, Fact> {
   return out;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const startOfDay = (ms: number) => new Date(new Date(ms).setHours(0, 0, 0, 0)).getTime();
+
+/**
+ * The Due cell's word: `Done 4 Nov` muted once completed, `7d overdue` red while open past its date, `Today`
+ * bold on the day, else the date. A record with no date prints a dash. Pure: `now` is the page's stable clock.
+ */
+export function dueView(m: Pick<MaintenanceSource, "scheduledDate" | "completedDate" | "status" | "overdue">, now: number): { label: string; tone: ColorIntent; bold?: boolean } {
+  if (m.status === "COMPLETED") return { label: m.completedDate != null ? `Done ${day(m.completedDate)}` : "Done", tone: "neutral" };
+  if (m.scheduledDate == null) return { label: "—", tone: "neutral" };
+  const days = Math.round((startOfDay(now) - startOfDay(m.scheduledDate)) / DAY_MS);
+  if (m.overdue && days > 0) return { label: `${days}d overdue`, tone: "error" };
+  if (days === 0) return { label: "Today", tone: "neutral", bold: true };
+  return { label: day(m.scheduledDate), tone: "neutral" };
+}
+
+/** The result under the status word: `pass`, `fail`, `conditional` (muted), absent while there is none. */
+export const resultSuffix = (m: Pick<MaintenanceSource, "result">): string | undefined =>
+  m.result ? (maintenanceResultLabels[m.result] ?? m.result).toLowerCase() : undefined;
+
 function maintenanceFlags(m: Pick<MaintenanceSource, "result">): RowFlag[] {
   return m.result === "FAIL" ? [{ label: "Failed", tone: "error" }] : [];
 }
 
-export function maintenanceRowOf(m: MaintenanceSource, menu?: ActionMenuSpec): LineRowData {
+export function maintenanceRowOf(m: MaintenanceSource, menu?: ActionMenuSpec, now: number = 0): LineRowData {
   const facts: Record<string, Fact> = {
     asset: assetText(m.assets),
     status: { kind: "text", label: maintenanceStatusLabels[m.status] ?? m.status },
-    due: m.scheduledDate != null ? { kind: "text", label: day(m.scheduledDate) } : DASH,
+    due: now ? { kind: "text", label: dueView(m, now).label } : m.scheduledDate != null ? { kind: "text", label: day(m.scheduledDate) } : DASH,
     assigned: m.assignedTo ? { kind: "text", label: m.assignedTo } : DASH,
     ...optionalFacts(m),
   };
@@ -153,4 +184,28 @@ export function maintenanceRowOf(m: MaintenanceSource, menu?: ActionMenuSpec): L
     menu,
     href: `/maintenance/${m.id}`,
   };
+}
+
+// ─── Export ──────────────────────────────────────────────────────────────
+
+/** The CSV of `Export this view` (every record matching the filters). Cost is included only when the server sent it (job-cost line). */
+export function maintenanceViewCsv(rows: MaintenanceSource[]): string {
+  const seesCost = rows.some((m) => "cost" in m);
+  const head = ["Job", "Type", "Status", "Result", "Due", "Completed", "Assets", "Assigned", "Reported by", "Tags", ...(seesCost ? ["Cost"] : [])];
+  return toCsv(
+    head,
+    rows.map((m) => [
+      m.title,
+      maintenanceTypeLabels[m.type] ?? m.type,
+      maintenanceStatusLabels[m.status] ?? m.status,
+      m.result ? (maintenanceResultLabels[m.result] ?? m.result) : "",
+      m.scheduledDate != null ? day(m.scheduledDate) : "",
+      m.completedDate != null ? day(m.completedDate) : "",
+      m.assets.map((a) => a.assetTag).join("; "),
+      m.assignedTo ?? "",
+      m.reportedBy ?? "",
+      m.tags.join("; "),
+      ...(seesCost ? [m.cost != null ? String(m.cost) : ""] : []),
+    ]),
+  );
 }

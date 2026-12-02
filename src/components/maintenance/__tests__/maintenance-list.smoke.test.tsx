@@ -55,6 +55,9 @@ vi.mock("@/lib/list-write-toast", () => ({
     toasts.last = { title: o.title, undo: o.performUndo ? () => void o.performUndo!() : undefined };
   },
 }));
+const exp = vi.hoisted(() => ({ exportMaintenanceView: vi.fn(), downloadCsv: vi.fn() }));
+vi.mock("@/server/list-export-gear", () => ({ exportMaintenanceView: exp.exportMaintenanceView }));
+vi.mock("@/lib/download-csv", () => ({ downloadCsv: exp.downloadCsv }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 const NOW = Date.now();
@@ -213,5 +216,25 @@ describe("MaintenanceList (smoke)", () => {
     expect(screen.queryByText("Check off cycle…")).toBeNull(); // a REPAIR
     await user.click(screen.getByText("Mark done…"));
     expect(screen.getByTestId("complete").textContent).toBe("complete:m1");
+  });
+
+  it("the Due cell reads 1d overdue in red while the row keeps its status; Asset HZ-1 opens the asset; the Assigned word reaches the read", async () => {
+    nav.search = "assigned=u2";
+    const user = userEvent.setup();
+    render(<MaintenanceList />);
+    expect(screen.getByText("1d overdue")).toBeTruthy();
+    expect(lastArgs).toMatchObject({ assignedToIdIn: ["u2"] });
+    await user.click(screen.getByRole("button", { name: "Replace lamp actions" }));
+    await user.click(await screen.findByText("Asset HZ-1"));
+    expect(nav.push).toHaveBeenCalledWith("/assets/registry/a1");
+  });
+
+  it("Export this view (CSV) asks the server for the whole view from the URL and downloads it", async () => {
+    exp.exportMaintenanceView.mockResolvedValueOnce({ csv: "Job\nX", count: 9, truncated: false });
+    const user = userEvent.setup();
+    render(<MaintenanceList />);
+    await user.click(screen.getByRole("button", { name: "Maintenance options" }));
+    await user.click(await screen.findByText("Export this view (CSV)"));
+    await vi.waitFor(() => expect(exp.downloadCsv).toHaveBeenCalledWith("Job\nX", "maintenance-view.csv"));
   });
 });

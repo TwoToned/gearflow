@@ -1276,5 +1276,7 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
 - **Accessory `Packs into…`** plans ONE accessory line through the packing tab's `planInto` (open cases only).
 - **Shortfall sheet**: explicit `Add to draft order SH-n` / `New order`. Not built: a `Lands in <category>` note (the new line's
   placement is the order group's, not the short line's).
-- **Not built, by finding:** group `Charge as extra` (the mockup bills an extra ON TOP of a priced bundle; `recalc` deliberately folds
-  custom items INTO a priced bundle, so it needs a money-rule decision) and group `+ common items` (not in the prototype; only in the audit text).
+- **Group `Charge as extra`** (BK-E4, owner decision 2026-12-01) is built: one optional per-line flag, one derived rule
+  (`convex/lib/groupExtra.ts`), one dedicated write with an exact Undo, refused on a pricing-locked live version. See
+  [74](./74-category-price-rollup-group-disclosure.md#charge-as-extra-a-member-that-bills-beside-the-bundle).
+- **Not built, by finding:** group `+ common items` (not in the prototype; only in the audit text).

@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (777 agent-reachable)
+## Operations (779 agent-reachable)
 
 ### (uncategorised)
 - `categorySlotsWrites.moveSubHireGroupToCategory` (mutation, scope: project:manage_line_items,subHire:update)
@@ -492,6 +492,8 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `kitPricingWrites.undoKitPricingModeNative` (mutation, scope: project:manage_line_items)
 - `lineItemDuplicateWrites.duplicateLineNative` (mutation, scope: project:manage_line_items)
 - `lineItemDuplicateWrites.undoDuplicateLineNative` (mutation, scope: project:manage_line_items)
+- `lineItemGroupExtraWrites.setChargeAsExtraNative` (mutation, scope: project:manage_line_items)
+- `lineItemGroupExtraWrites.undoChargeAsExtraNative` (mutation, scope: project:manage_line_items)
 - `lineItemMergeMaps.getById` (query, scope: project:read)
 - `lineItemMergeMaps.list` (query, scope: project:read)
 - `lineItemRoiWrites.setRoiExclusionManyNative` (mutation, scope: project:manage_line_items)

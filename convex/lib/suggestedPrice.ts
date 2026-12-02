@@ -61,7 +61,8 @@ export async function computeGroupSuggestedPrice(
 
   let total = 0;
   for (const li of lines) {
-    if (li.isCustomItem) continue;
+    // An extra ("Charge as extra") bills beside the bundle, so the bundle's suggested price never includes it.
+    if (li.isCustomItem || li.chargeAsExtra === true) continue;
     const model = li.modelId ? await getModel(li.modelId) : null;
     // A custom-priced (no model) line has no weekly/daily rate to derive from —
     // fall back to its own manual unitPrice as a flat daily-equivalent rate,

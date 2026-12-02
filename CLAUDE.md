@@ -690,6 +690,20 @@ on one document — which is also why `buildFinanceLines` needs no counterpart
 (the group still bills as one line). Kit parents are excluded, and expand
 (warehouse) mode ignores the flag entirely — packers need the full list.
 
+**The one exception that bills beside a bundle — `projectLineItems.chargeAsExtra` ("Charge as extra", BK-E4).** A
+priced group's bundle is the whole charge, so a member's own `lineTotal` never reaches revenue; this optional per-line
+flag (absent = inside the bundle, off is an ABSENT field, no backfill) is the ONE way a member bills ON TOP of it. It
+is a flag only: the extra's amount is the line's own `lineTotal`, never stored twice. ONE derived rule,
+`convex/lib/groupExtra.ts` (`billsAsGroupExtra` / `canChargeAsExtra`, pure so `src/` imports it), is read by `recalc`
+(group revenue + tax contributions), `allocation.ts`, `buildFinanceLines`, `suggestedPrice` and the Equipment
+subtotal — never write a second copy of "does this member bill on its own". Documents (collapse mode) print each extra
+as its OWN PRICED row under the group's row and `disclosedGroupChildren` skips it; a disclosed member still never
+prints a price. A custom item in an UNPRICED group still bills without the flag (no double count); a grouped sub-hire
+line bills through its own bucket and a kit parent / member or container can't carry it. It is MONEY: written only by
+`lineItemGroupExtraWrites.setChargeAsExtraNative` (it is in `LINE_IMMUTABLE_ON_PATCH`), refused on a pricing-locked
+LIVE version, with an exact Undo (`undoChargeAsExtraNative`, ids only, re-runs the lock + member gate, restores only
+that field). A copy (duplicate job / template) keeps it. FEATUREDOCS/74.
+
 ### People lists and records (UX Phase 13) — one renderer, derived facts, server-side exact Undos
 `/crew`, `/clients`, `/suppliers` are three configs (`src/lib/list-views/people.ts`) of ONE `PeopleList`
 (`src/components/people/`) over `ListPage`; the crew manager dashboard and the client / supplier stat tiles

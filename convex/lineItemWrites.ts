@@ -526,6 +526,9 @@ const LINE_IMMUTABLE_ON_PATCH = [
   // Server-owned: written only by warehouseOps.convertUnit*OffInventory* (it moves with a
   // generic unit row, so a client patch would desync stock demand from fulfilment).
   "offInventoryQuantity",
+  // Server-owned: money (it makes a member bill beside its group's bundle), so only the dedicated
+  // lineItemGroupExtraWrites path may set it (lock-gated, exact Undo).
+  "chargeAsExtra",
   "checkedOutAt", "checkedOutById", "returnedAt", "returnedById",
   "allocatedRevenue", "allocationBasis",
   "subHireId", "subHireItemId", "subHireGroupId", "supplierOrderId",

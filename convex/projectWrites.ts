@@ -1359,6 +1359,8 @@ type SrcLine = {
   saleMode?: string;
   /** #1249 — the ROI opt-out, carried through duplicate/save-as-template. */
   excludeFromRoi?: boolean;
+  /** BK-E4 — billed beside its group's bundle, carried through duplicate/save-as-template. */
+  chargeAsExtra?: boolean;
 };
 
 /**
@@ -1573,6 +1575,8 @@ export async function duplicateCore(
         // start counting gear its source had excluded. Only `true` is copied,
         // matching the absent-means-included representation everywhere else.
         ...(li.excludeFromRoi === true ? { excludeFromRoi: true } : {}),
+        // BK-E4 — "Charge as extra" (billed beside its group's bundle) is part of what the line IS, so a copy keeps it.
+        ...(li.chargeAsExtra === true ? { chargeAsExtra: true } : {}),
         isKitChild: false,
         status: "QUOTED",
         createdAt: now,
@@ -1821,6 +1825,8 @@ export const saveAsTemplateNative = mutation({
         // start counting gear its source had excluded. Only `true` is copied,
         // matching the absent-means-included representation everywhere else.
         ...(li.excludeFromRoi === true ? { excludeFromRoi: true } : {}),
+        // BK-E4 — "Charge as extra" (billed beside its group's bundle) is part of what the line IS, so a copy keeps it.
+        ...(li.chargeAsExtra === true ? { chargeAsExtra: true } : {}),
         isKitChild: false,
         status: "QUOTED",
         createdAt: now,

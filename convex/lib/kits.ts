@@ -33,7 +33,7 @@ export type KitLineReconcileResult = {
   removed: number;
   /** Added with no price of its own — a KIT_PRICE kit's bundle price never
    *  changes for a new member (nothing to assign), and an ITEMIZED member
-   *  whose model has no `defaultRentalPrice` configured lands unpriced too,
+   *  whose model has no day/week rate configured lands unpriced too,
    *  same as at add-time via `createKitLineItemCore`. Surfaced separately so
    *  the caller can flag "N added — review pricing" rather than imply a new
    *  member always shows up priced. */

@@ -1,0 +1,63 @@
+/**
+ * `Export this view (CSV)` (list-export.ts): every page of the list's own read, filters rebuilt from the URL
+ * query through the page's spec, every cell through `toCsv`'s formula guard, behind the list's read gate.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const query = vi.fn();
+const requirePermission = vi.fn(async () => ({ organizationId: "org_1", userId: "u", userName: "U" }));
+vi.mock("@/lib/convex-client", () => ({ getConvexClient: async () => ({ query }) }));
+vi.mock("@/lib/org-context", () => ({ requirePermission: (...a: unknown[]) => (requirePermission as (...x: unknown[]) => unknown)(...a) }));
+vi.mock("@/lib/crew-pay-caller", () => ({ callerSeesJobCost: async () => true, jobCostSortAllowed: () => true }));
+
+import { exportAssetsView, exportJobsView } from "./list-export";
+
+const NOW = Date.UTC(2026, 10, 30);
+const job = (n: number, name = `Job ${n}`) => ({ id: `j${n}`, projectNumber: `P-${n}`, name, status: "CONFIRMED", total: 100 * n, client: { name: "Acme" } });
+
+beforeEach(() => {
+  query.mockReset();
+  requirePermission.mockClear();
+});
+
+describe("exportJobsView", () => {
+  it("walks every page of the filtered list and guards formula cells", async () => {
+    query
+      .mockResolvedValueOnce({ items: [job(1, "=HYPERLINK(1)")], total: 2 })
+      .mockResolvedValueOnce({ items: [job(2)], total: 2 });
+    const r = await exportJobsView({ query: "seg=booked&status=CONFIRMED&date=none", now: NOW });
+    expect(r).toMatchObject({ count: 2, truncated: false });
+    expect(r.csv.split("\n")[1]).toContain("'=HYPERLINK(1)");
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[0][1]).toMatchObject({ orgId: "org_1", segment: "booked", statusIn: ["CONFIRMED"], noDates: true, page: 1 });
+    expect(query.mock.calls[1][1]).toMatchObject({ page: 2 });
+    expect(requirePermission).toHaveBeenCalledWith("project", "read");
+  });
+
+  it("refuses a caller without the read gate and a malformed input, reading nothing", async () => {
+    requirePermission.mockRejectedValueOnce(new Error("Forbidden"));
+    await expect(exportJobsView({ query: "", now: NOW })).rejects.toThrow("Forbidden");
+    await expect(exportJobsView({ query: "x".repeat(3000), now: NOW })).rejects.toThrow();
+    expect(query).not.toHaveBeenCalled();
+  });
+});
+
+describe("exportAssetsView", () => {
+  it("exports the serial view with the shelf split from its parent place", async () => {
+    query.mockResolvedValueOnce({
+      assets: [{ id: "a1", assetTag: "A-1", modelId: "m", status: "AVAILABLE", condition: "GOOD", model: { name: "Par", category: { name: "Lighting" } }, location: { name: "Shelf B3" }, locationParentName: "Warehouse A", tags: ["led"] }],
+      total: 1,
+    });
+    const r = await exportAssetsView({ query: "loc=wh", now: NOW });
+    const [head, row] = r.csv.split("\n");
+    expect(head).toBe("Tag,Model,Category,Serial,Status,Condition,Location,Shelf,Tags");
+    expect(row).toBe("A-1,Par,Lighting,,Available,Good,Warehouse A,Shelf B3,led");
+    expect(requirePermission).toHaveBeenCalledWith("asset", "read");
+  });
+
+  it("kind=bulk reads the bulk list", async () => {
+    query.mockResolvedValueOnce({ bulkAssets: [{ id: "b1", assetTag: "B-1", modelId: "m", status: "ACTIVE", totalQuantity: 48, availableQuantity: 37, model: { name: "Gaffer" } }], total: 1 });
+    const r = await exportAssetsView({ query: "kind=bulk", now: NOW });
+    expect(r.csv.split("\n")[1]).toBe("B-1,Gaffer,,37,48,Active,,");
+  });
+});

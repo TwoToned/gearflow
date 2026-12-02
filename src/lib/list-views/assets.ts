@@ -5,6 +5,7 @@
  * the page supplies the queries and handlers.
  */
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
+import { toCsv } from "@/lib/csv";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData } from "@/lib/primitives/types";
 import { getStatusIntent, type ColorIntent } from "@/lib/status-colors";
@@ -209,6 +210,8 @@ export interface AssetSource {
   purchasePrice?: number | null;
   model?: { name?: string | null; category?: { name?: string | null } | null } | null;
   location?: { name?: string | null } | null;
+  /** The enclosing place when `location` is a shelf inside another (derived server-side from `locationId`). */
+  locationParentName?: string | null;
 }
 
 /** The page-scoped derived columns (`assets.rowExtras`). */
@@ -286,4 +289,32 @@ export function modelSecondLine(a: AssetSource): string | undefined {
 
 // ─── Export ──────────────────────────────────────────────────────────────
 
+/** The shelf line: the unit's own place when it sits inside another place (that parent prints as the Location). */
+export function shelfOf(a: AssetSource): string | undefined {
+  return a.locationParentName && a.location?.name ? a.location.name : undefined;
+}
+
 export const exportFilename = (kind: AssetKind) => (kind === "bulk" ? "bulk-assets.csv" : "assets.csv");
+
+/**
+ * The CSV of an `Export this view` (every row matching the filters, not just the page): the columns the table
+ * prints that are not cost, every cell through `toCsv`'s formula guard. Cost never leaves: a `noFinancials` key
+ * could not see it and the table shows it only when opted in.
+ */
+export function assetsViewCsv(rows: AssetSource[], kind: AssetKind): string {
+  const place = (a: AssetSource) => a.location?.name ?? "";
+  if (kind === "bulk") {
+    return toCsv(
+      ["Tag", "Model", "Category", "Available", "Total", "Status", "Location", "Tags"],
+      rows.map((a) => [a.assetTag, a.model?.name ?? "", a.model?.category?.name ?? "", String(a.availableQuantity ?? 0), String(a.totalQuantity ?? 0), assetStatusLabel("bulk", a.status ?? "ACTIVE"), place(a), (a.tags ?? []).join("; ")]),
+    );
+  }
+  return toCsv(
+    ["Tag", "Model", "Category", "Serial", "Status", "Condition", "Location", "Shelf", "Tags"],
+    rows.map((a) => {
+      const shelf = shelfOf(a) ?? "";
+      const where = a.locationParentName ?? place(a);
+      return [a.assetTag, a.model?.name ?? "", a.model?.category?.name ?? "", a.serialNumber ?? "", assetStatusLabel("serialized", a.status ?? "AVAILABLE"), conditionLabels[a.condition ?? "GOOD"] ?? "", where, shelf, (a.tags ?? []).join("; ")];
+    }),
+  );
+}

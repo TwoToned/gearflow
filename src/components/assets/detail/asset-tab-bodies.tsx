@@ -1,13 +1,17 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { FileText } from "lucide-react";
 
 import type { NativeAssetDetail } from "@/lib/asset-detail-reconstruct";
 import { useAssetWrites } from "@/hooks/use-asset-writes";
 import { useOptimisticAssetNotes } from "@/hooks/use-native-asset-writes";
-import { useMediaWrites } from "@/hooks/use-media-writes";
 import { CommentThreadBody } from "@/components/collaboration/comment-thread-panel";
-import { MediaUploader, type MediaItem } from "@/components/media/media-uploader";
+import { ActionMenu } from "@/components/ui/action-menu";
+import type { MediaItem } from "@/components/media/media-uploader";
+import { useCanDo } from "@/lib/use-permissions";
+import { buildModelDocActions } from "@/lib/row-actions/asset-photo";
+import { AssetPhotos } from "./asset-photos";
 import { NotesEditor } from "@/components/ui/notes-editor";
 import { isAssetPhotoCustom } from "@/lib/media-utils";
 import { mediaTypeLabels, formatLabel } from "@/lib/status-labels";
@@ -15,9 +19,10 @@ import { cn, focusRing } from "@/lib/utils";
 
 type Asset = NativeAssetDetail;
 
-/** Files: this unit's photos (add, remove, set primary, as before) and the model's documents. */
+/** Files: this unit's photos (a grid with select, ⋯ and a bulk bar) and the model's documents (rows with ⋯). */
 export function FilesTab({ asset, photoUrl }: { asset: Asset; photoUrl: string | null }) {
-  const media = useMediaWrites("asset");
+  const router = useRouter();
+  const canEdit = useCanDo("asset", "update");
   const photos = ((asset.media || []) as MediaItem[]).filter((m) => m.type === "PHOTO");
   const docs = ((asset.model?.media || []) as MediaItem[]).filter((m) => m.type !== "PHOTO");
   const custom = isAssetPhotoCustom(asset);
@@ -28,15 +33,7 @@ export function FilesTab({ asset, photoUrl }: { asset: Asset; photoUrl: string |
         <p className="mb-3 text-caption text-muted">
           {custom ? "Custom photo: remove it to go back to the model photo." : photoUrl ? "Showing the model photo. Upload one to override it." : "No photo yet."}
         </p>
-        <MediaUploader
-          entityType="asset"
-          entityId={asset.id}
-          accept="image/*"
-          existingMedia={photos}
-          onUploadComplete={async (f) => { await media.add({ parentId: asset.id, fileId: f.id, type: "PHOTO" }); }}
-          onRemove={async (id) => { await media.remove(id); }}
-          onSetPrimary={async (id) => { await media.setPrimary(asset.id, id); }}
-        />
+        <AssetPhotos assetId={asset.id} photos={photos} canEdit={canEdit} />
       </section>
       <section aria-label="Model documents">
         <h3 className="text-card-title font-bold text-ink">Model documents</h3>
@@ -44,12 +41,20 @@ export function FilesTab({ asset, photoUrl }: { asset: Asset; photoUrl: string |
         {docs.length === 0 ? <p className="text-table-cell text-muted">No documents attached to this model.</p> : (
           <ul>
             {docs.map((d) => (
-              <li key={d.id} className="border-t border-line">
-                <a href={d.file.url} target="_blank" rel="noopener noreferrer" className={cn("flex min-h-11 items-center gap-3 py-2 hover:bg-paper-2", focusRing)}>
+              <li key={d.id} className="flex items-center gap-1 border-t border-line">
+                <a href={d.file.url} target="_blank" rel="noopener noreferrer" className={cn("flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 hover:bg-paper-2", focusRing)}>
                   <FileText className="size-4 text-muted" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate text-table-cell text-ink">{d.displayName || d.file.fileName}</span>
                   <span className="text-caption text-muted">{mediaTypeLabels[d.type] ?? formatLabel(d.type)} · {(d.file.fileSize / 1024).toFixed(0)} KB</span>
                 </a>
+                <ActionMenu
+                  label={`Actions for ${d.displayName || d.file.fileName}`}
+                  spec={buildModelDocActions({
+                    onOpen: () => window.open(d.file.url, "_blank", "noopener,noreferrer"),
+                    onDownload: () => { const a = document.createElement("a"); a.href = d.file.url; a.download = d.file.fileName; a.rel = "noopener"; a.click(); },
+                    onManage: asset.modelId ? () => router.push(`/assets/models/${asset.modelId}?tab=documents`) : undefined,
+                  })}
+                />
               </li>
             ))}
           </ul>

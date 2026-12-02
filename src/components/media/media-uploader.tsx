@@ -15,6 +15,7 @@ import { MediaLightbox, useLightbox } from "@/components/media/media-lightbox";
 import { useServerMutation } from "@/hooks/use-server-mutation";
 import { useIsViewer } from "@/lib/use-permissions";
 import { AppImage } from "@/components/ui/app-image";
+import { uploadMediaFile } from "@/lib/upload-media";
 
 export interface MediaItem {
   id: string;
@@ -150,24 +151,7 @@ export function MediaUploader({
   const [removingId, setRemovingId] = useState<string | null>(null);
 
   const uploadMutation = useServerMutation({
-    mutationFn: async (file: File) => {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("folder", entityType === "model" ? "models" : entityType === "asset" ? "assets" : entityType === "kit" ? "kits" : entityType === "client" ? "clients" : entityType === "location" ? "locations" : entityType === "subHire" ? "sub-hires" : "projects");
-      formData.append("entityId", entityId);
-
-      const res = await fetch("/api/uploads", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Upload failed");
-      }
-
-      return res.json();
-    },
+    mutationFn: (file: File) => uploadMediaFile(file, entityType, entityId),
     onSuccess: async (fileUpload) => {
       await onUploadComplete(fileUpload);
       onChanged?.();

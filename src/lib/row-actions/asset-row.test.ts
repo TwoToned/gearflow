@@ -40,8 +40,9 @@ describe("buildAssetActions (registry row)", () => {
     expect(k).not.toContain("force");
   });
 
-  it("a bulk row offers Open, Edit and Print label only; an omitted handler is absent", () => {
-    expect(keys(buildAssetActions({ id: "a", title: "XLR", kind: "bulk", status: "ACTIVE" }, all))).toEqual(["open", "edit", "print"]);
+  it("a bulk row offers Open, Edit, Print label and Retire (Reinstate once retired); an omitted handler is absent", () => {
+    expect(keys(buildAssetActions({ id: "a", title: "XLR", kind: "bulk", status: "ACTIVE" }, all))).toEqual(["open", "edit", "print", "retire"]);
+    expect(keys(buildAssetActions({ id: "a", title: "XLR", kind: "bulk", status: "RETIRED" }, all))).toEqual(["open", "edit", "reinstate", "print"]);
     expect(keys(buildAssetActions({ id: "a", title: "AV-1", kind: "serialized", status: "AVAILABLE" }, { onOpen: vi.fn() }))).toEqual(["open"]);
   });
 });

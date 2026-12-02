@@ -3727,11 +3727,8 @@ export const OPENAPI_DOCUMENT = {
       "post": {
         "operationId": "assetsMixed.listPage",
         "summary": "assetsMixed.listPage (query)",
-        "description": "Requires scope: asset:read. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
+        "description": "Requires scope: asset:read or bulkAsset:read. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
         "x-stability": "tracks-app",
-        "tags": [
-          "asset"
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3748,6 +3745,7 @@ export const OPENAPI_DOCUMENT = {
                       "conditionIn": {
                         "type": "array"
                       },
+                      "kind": {},
                       "locationIdIn": {
                         "type": "array"
                       },

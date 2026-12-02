@@ -54,7 +54,8 @@ const ROW_ITEMS: [RowVerb, RowItem, ((status: string) => boolean)?][] = [
 
 function retireItem(row: AssetActionRow, ctx: AssetActionCtx): ActionItem | undefined {
   const out = row.status === "CHECKED_OUT" || row.status === "RETIRED";
-  if (!ctx.onRetire || row.kind !== "serialized" || out) return undefined;
+  if (!ctx.onRetire || out) return undefined;
+  const bulk = row.kind === "bulk";
   return {
     key: "retire",
     label: "Retire…",
@@ -64,14 +65,19 @@ function retireItem(row: AssetActionRow, ctx: AssetActionCtx): ActionItem | unde
     onSelect: ctx.onRetire,
     confirm: {
       title: `Retire ${row.title}?`,
-      body: "The asset leaves the active registry and its test-and-tag schedule is retired. Its history is kept.",
+      body: bulk
+        ? "The stock line leaves the active registry. Its history is kept."
+        : "The asset leaves the active registry and its test-and-tag schedule is retired. Its history is kept.",
       confirmLabel: "Retire",
     },
   };
 }
 
 function serialisedItems(row: AssetActionRow, ctx: AssetActionCtx): ActionItem[] {
-  if (row.kind !== "serialized") return [];
+  // A bulk line has only Reinstate of the unit verbs (its Move / Service / Duplicate live on the model page).
+  if (row.kind !== "serialized") {
+    return ctx.onReinstate && row.status === "RETIRED" ? [{ key: "reinstate", label: "Reinstate…", group: "organise", icon: RotateCcw, onSelect: ctx.onReinstate }] : [];
+  }
   const job: Entry = ctx.job && { key: "job", label: `Job #${ctx.job.number}`, group: "edit", icon: ExternalLink, onSelect: ctx.job.onOpen };
   const verbs = ROW_ITEMS.flatMap(([verb, item, applies]) => {
     const onSelect = ctx[verb];

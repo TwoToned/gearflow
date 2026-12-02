@@ -3912,11 +3912,15 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "fn": "listPage",
     "kind": "query",
     "guard": "orgReadFor",
-    "resource": "asset",
-    "action": "read",
+    "resource": null,
+    "action": null,
     "scopePairs": [
       {
         "resource": "asset",
+        "action": "read"
+      },
+      {
+        "resource": "bulkAsset",
         "action": "read"
       }
     ],
@@ -3931,6 +3935,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "name": "conditionIn",
         "optional": true,
         "type": "array"
+      },
+      {
+        "name": "kind",
+        "optional": true,
+        "type": "union"
       },
       {
         "name": "locationIdIn",
@@ -3994,7 +4003,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "27ad8c6de4a1bbd4",
+    "argsSha": "e5af88fb4829d857",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "The Assets registry as one table: serial units and bulk stock lines together, filtered, sorted and paginated.",

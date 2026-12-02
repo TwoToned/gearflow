@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AssetSheet, type AssetSheetState } from "@/components/assets/asset-sheet";
 import { useConvex, useConvexAuth } from "convex/react";
 import { toast } from "sonner";
-import { Download, ScanLine, Upload } from "lucide-react";
+import { Download, Printer, ScanLine, Upload } from "lucide-react";
 
 import { api } from "../../../convex/_generated/api";
 import { AssetCard } from "@/components/assets/asset-card";
@@ -40,22 +40,20 @@ import {
   ASSET_ITEM_HEADER,
   ASSET_ITEM_SORT_KEY,
   ASSETS_SPEC,
-  BULK_COLUMNS,
-  SERIALIZED_COLUMNS,
+  ASSET_COLUMNS,
   assetFilters,
   assetRowOf,
   assetSegments,
   assetsQueryArgs,
-  bulkQueryArgs,
   conditionTone,
   exportFilename,
   groupOf,
   kindOf,
+  rowKindOf,
   modelSecondLine,
   shelfOf,
   nearestDue,
   groupKeyOf,
-  serializedQueryArgs,
   type AssetExtras,
   type AssetKind,
   type AssetSource,
@@ -68,7 +66,9 @@ import { buildAssetActions, buildAssetBulkActions } from "@/lib/row-actions/asse
 import { showError } from "@/lib/show-error";
 import { useCanDo } from "@/lib/use-permissions";
 import { downloadCsv } from "@/lib/download-csv";
-import { exportAssetsView } from "@/server/list-export";
+import { exportAssetsView, labelsAssetsView } from "@/server/list-export";
+import { ModelPrintLabelsDialog } from "@/components/assets/model-print-labels-dialog";
+import type { ModelLabel } from "@/lib/model-labels";
 
 const VIEW_STORAGE_KEY = "assets-view-mode";
 
@@ -111,42 +111,18 @@ function usePhotos(orgId: string | undefined) {
   return data as { assetPhotos?: Record<string, Thumb>; modelPhotos?: Record<string, Thumb> } | undefined;
 }
 
-/** One page of either kind, plus the serialised-only derived columns for that page. */
-function useAssetsPage(orgId: string | undefined, state: ListUrlState, now: number, kind: AssetKind) {
-  const common = assetsQueryArgs(state);
-  const serialized = useAuthedQuery(
-    api.assets.listPage,
-    orgId && kind === "serialized" ? { orgId, ...common, ...serializedQueryArgs(state, now) } : "skip",
-  );
-  const bulk = useAuthedQuery(
-    api.bulkAssets.listPage,
-    orgId && kind === "bulk" ? { orgId, ...common, ...bulkQueryArgs(state), statusIn: common.statusIn } : "skip",
-  );
-  const { data, total, isLoading } = usePaginatedTableResult(sharedPage(kind, serialized, bulk));
-  const items = data as AssetSource[];
-  const ids = React.useMemo(() => items.map((a) => a.id), [items]);
-  const extras = useAuthedQuery(api.assets.rowExtras, orgId && kind === "serialized" && ids.length > 0 ? { orgId, ids } : "skip") as
+/** One page of the MIXED table (serial units and bulk lines together), plus the serial-only derived columns for that page. */
+function useAssetsPage(orgId: string | undefined, state: ListUrlState, now: number) {
+  const page = useAuthedQuery(api.assetsMixed.listPage, orgId ? { orgId, ...assetsQueryArgs(state, now) } : "skip");
+  const shaped = page && { items: page.rows, total: page.total, totalPages: page.totalPages };
+  const { data, total, isLoading } = usePaginatedTableResult(shaped);
+  const items = data as unknown as AssetSource[];
+  // Only a serial unit has a next-due / job (`assets.rowExtras`); a bulk line is never asked.
+  const serialIds = React.useMemo(() => items.filter((a) => rowKindOf(a) === "serialized").map((a) => a.id), [items]);
+  const extras = useAuthedQuery(api.assets.rowExtras, orgId && serialIds.length > 0 ? { orgId, ids: serialIds } : "skip") as
     | Record<string, AssetExtras>
     | undefined;
-  return { items, total, isLoading, extras, ...serialOnly(kind, serialized) };
-}
-
-interface PageShape {
-  items: unknown[];
-  total: number;
-  totalPages: number;
-}
-
-/** The two queries name their rows differently (`assets` / `bulkAssets`); give the shared hook one shape. */
-function sharedPage(kind: AssetKind, serialized?: { assets: unknown[]; total: number; totalPages: number }, bulk?: { bulkAssets: unknown[]; total: number; totalPages: number }): PageShape | undefined {
-  if (kind === "serialized") return serialized && { items: serialized.assets, total: serialized.total, totalPages: serialized.totalPages };
-  return bulk && { items: bulk.bulkAssets, total: bulk.total, totalPages: bulk.totalPages };
-}
-
-/** The strip counts and the due-cap note exist for serial units only. */
-function serialOnly(kind: AssetKind, serialized?: { dueCap?: number | null; segmentCounts?: unknown }) {
-  if (kind !== "serialized") return { dueCap: null, counts: undefined };
-  return { dueCap: serialized?.dueCap ?? null, counts: serialized?.segmentCounts as Record<string, number> | undefined };
+  return { items, total, isLoading, extras, counts: page?.segmentCounts as Record<string, number> | undefined };
 }
 
 type Dialog = { kind: "edit" | "tags" | "force" | "retire" | "labels" | "service"; ids: string[] } | null;
@@ -159,7 +135,7 @@ interface Perms {
 }
 
 /** `Export this view (CSV)`: every unit matching the current filters (the server rebuilds them from the URL), not the page on screen. */
-async function exportThisView(kind: AssetKind, now: number) {
+async function exportThisView(kind: AssetKind | undefined, now: number) {
   try {
     const r = await exportAssetsView({ query: window.location.search.replace(/^\?/, ""), now });
     downloadCsv(r.csv, exportFilename(kind));
@@ -169,24 +145,36 @@ async function exportThisView(kind: AssetKind, now: number) {
   }
 }
 
-/** Sibling lists and the view export (everyone who can read), then the CSV import (`asset:create`). Columns is merged in by ListPage. */
-function assetsPageMenu(kind: AssetKind, perms: Perms, openImport: () => void, push: (href: string) => void, now: number): ActionMenuSpec {
+interface MenuHandlers {
+  openImport: () => void;
+  push: (href: string) => void;
+  printLabels: () => void;
+  showRetired: () => void;
+}
+
+/** Sibling lists, the view export and labels (everyone who can read), then the CSV import (`asset:create`). Columns is merged in by ListPage. */
+function assetsPageMenu(kind: AssetKind | undefined, perms: Perms, h: MenuHandlers, now: number): ActionMenuSpec {
   return {
     items: [
-      { key: "models", label: "Models", group: "edit", onSelect: () => push("/assets/models") },
-      { key: "kits", label: "Kits", group: "edit", onSelect: () => push("/kits") },
-      { key: "locations", label: "Locations", group: "edit", onSelect: () => push("/locations") },
-      ...(perms.create ? [{ key: "import", label: "Import CSV…", group: "organise" as const, icon: Upload, onSelect: openImport }] : []),
+      { key: "models", label: "Models", group: "edit", onSelect: () => h.push("/assets/models") },
+      { key: "kits", label: "Kits", group: "edit", onSelect: () => h.push("/kits") },
+      { key: "locations", label: "Locations", group: "edit", onSelect: () => h.push("/locations") },
+      ...(perms.create ? [{ key: "import", label: "Import CSV…", group: "organise" as const, icon: Upload, onSelect: h.openImport }] : []),
       { key: "export", label: "Export this view (CSV)", group: "reporting", icon: Download, onSelect: () => void exportThisView(kind, now) },
+      { key: "labels", label: "Print labels for this view", group: "reporting", icon: Printer, onSelect: h.printLabels },
+      { key: "retired", label: "Show retired", group: "reporting", onSelect: h.showRetired },
     ],
   };
 }
 
-/** Retires the rows through the shared closure (`useRetireAssets`): each write audited, ONE exact Undo for the selection. */
-function useRetire(seen: React.MutableRefObject<Map<string, AssetSource>>, kind: AssetKind) {
+/** Retires the rows through the shared closure (`useRetireAssets`): each write audited, ONE exact Undo for the selection. Each row routes to its own kind's write. */
+function useRetire(seen: React.MutableRefObject<Map<string, AssetSource>>) {
   const { retireMany: retire, reinstateMany: reinstate } = useRetireAssets();
   const toRows = (ids: string[]) =>
-    ids.map((id) => ({ id, tag: seen.current.get(id)?.assetTag ?? id, kind, status: seen.current.get(id)?.status }));
+    ids.map((id) => {
+      const a = seen.current.get(id);
+      return { id, tag: a?.assetTag ?? id, kind: a ? rowKindOf(a) : ("serialized" as const), status: a?.status };
+    });
   async function retireMany(ids: string[]) {
     await retire(toRows(ids));
   }
@@ -194,6 +182,40 @@ function useRetire(seen: React.MutableRefObject<Map<string, AssetSource>>, kind:
     await reinstate(toRows(ids));
   }
   return { retireMany, reinstateIds };
+}
+
+interface RowHandlers {
+  perms: Perms;
+  push: (href: string) => void;
+  retireMany: (ids: string[]) => Promise<void>;
+  reinstateIds: (ids: string[]) => Promise<void>;
+  setLabelFor: (l: { tag: string; name: string }) => void;
+  setDialog: (d: Dialog) => void;
+}
+
+/** The row's ⋯, routed by the row's OWN kind: href, Edit target and Retire all differ for a bulk stock line. */
+function assetMenu(a: AssetSource, job: AssetExtras["job"], h: RowHandlers): ActionMenuSpec {
+  const kind = rowKindOf(a);
+  const href = kind === "bulk" ? `/assets/registry/${a.id}?type=bulk` : `/assets/registry/${a.id}`;
+  // Move / Schedule service are the unit page's own dialogs: `?do=` opens them there (one dialog host, no second copy).
+  const toUnit = (dialogKey: string) => () => h.push(`/assets/registry/${a.id}?do=${dialogKey}`);
+  const { perms } = h;
+  return buildAssetActions(
+    { id: a.id, title: a.assetTag, kind, status: a.status },
+    {
+      onOpen: () => h.push(href),
+      // Edit is a sheet over the record: the unit's own page, or its model's page for bulk stock (D31, D62).
+      onEdit: perms.update ? () => h.push(kind === "serialized" ? `/assets/registry/${a.id}?edit=1` : `/assets/models/${a.modelId}?tab=assets&edit-asset=${a.id}`) : undefined,
+      job: job ? { number: job.number, onOpen: () => h.push(`/projects/${job.id}`) } : undefined,
+      onMove: perms.update ? toUnit("move") : undefined,
+      onScheduleService: perms.maint ? toUnit("service") : undefined,
+      onPrintLabel: () => h.setLabelFor({ tag: a.assetTag, name: a.customName || a.model?.name || a.assetTag }),
+      onDuplicate: perms.create ? () => h.push(`/assets/registry?new=serialized&modelId=${a.modelId}`) : undefined,
+      onForceReturn: perms.checkIn ? () => h.setDialog({ kind: "force", ids: [a.id] }) : undefined,
+      onRetire: perms.update ? () => void h.retireMany([a.id]) : undefined,
+      onReinstate: perms.update ? () => void h.reinstateIds([a.id]) : undefined,
+    },
+  );
 }
 
 export function AssetsList() {
@@ -218,7 +240,7 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
     maint: useCanDo("maintenance", "create"),
   };
 
-  const { items, total, isLoading, extras, dueCap, counts } = useAssetsPage(orgId, state, now, kind);
+  const { items, total, isLoading, extras, counts } = useAssetsPage(orgId, state, now);
   const photos = usePhotos(orgId);
   const seen = React.useRef(new Map<string, AssetSource>());
   React.useEffect(() => {
@@ -228,36 +250,18 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
   const [dialog, setDialog] = React.useState<Dialog>(null);
   const [importOpen, setImportOpen] = React.useState(false);
   const [modelSearch, setModelSearch] = React.useState("");
-  const { retireMany, reinstateIds } = useRetire(seen, kind);
+  const { retireMany, reinstateIds } = useRetire(seen);
   const lookups = useLookups(orgId);
   const [labelFor, setLabelFor] = React.useState<{ tag: string; name: string } | null>(null);
   const [scanOpen, setScanOpen] = React.useState(false);
+  const [viewLabels, setViewLabels] = React.useState<ModelLabel[] | null>(null);
   const group = groupOf(state);
   const { nameOf } = useMemberRoster(orgId);
 
+  const rowHandlers: RowHandlers = { perms, push: router.push, retireMany, reinstateIds, setLabelFor, setDialog };
   const rows = items.map((a) => {
-    const href = kind === "bulk" ? `/assets/registry/${a.id}?type=bulk` : `/assets/registry/${a.id}`;
-    const job = extras?.[a.id]?.job;
-    // Move / Schedule service are the unit page's own dialogs: `?do=` opens them there (one dialog host, no second copy).
-    const toUnit = (dialogKey: string) => () => router.push(`/assets/registry/${a.id}?do=${dialogKey}`);
-    const menu = buildAssetActions(
-      { id: a.id, title: a.assetTag, kind, status: a.status },
-      {
-        onOpen: () => router.push(href),
-        // Edit is a sheet over the record: the unit's own page, or its model's page for bulk stock (D31, D62).
-        onEdit: perms.update ? () => router.push(kind === "serialized" ? `/assets/registry/${a.id}?edit=1` : `/assets/models/${a.modelId}?tab=assets&edit-asset=${a.id}`) : undefined,
-        job: job ? { number: job.number, onOpen: () => router.push(`/projects/${job.id}`) } : undefined,
-        onMove: perms.update ? toUnit("move") : undefined,
-        onScheduleService: perms.maint ? toUnit("service") : undefined,
-        onPrintLabel: () => setLabelFor({ tag: a.assetTag, name: a.customName || a.model?.name || a.assetTag }),
-        onDuplicate: perms.create ? () => router.push(`/assets/registry?new=serialized&modelId=${a.modelId}`) : undefined,
-        onForceReturn: perms.checkIn ? () => setDialog({ kind: "force", ids: [a.id] }) : undefined,
-        onRetire: perms.update ? () => void retireMany([a.id]) : undefined,
-        onReinstate: perms.update ? () => void reinstateIds([a.id]) : undefined,
-      },
-    );
     const extra = { ...extras?.[a.id], owner: ownerText(a, nameOf) };
-    const row = assetRowOf(a, kind, extra, menu, now);
+    const row = assetRowOf(a, rowKindOf(a), extra, assetMenu(a, extra.job, rowHandlers), now);
     return { ...row, cells: registryCells(row, a, extra, now) };
   });
   const groupKeys = new Map(items.map((a) => [a.id, groupKeyOf(a, group)]));
@@ -275,6 +279,12 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
     label: "Scan to find",
     icon: ScanLine,
     onSelect: () => (window.matchMedia("(min-width: 860px)").matches ? document.querySelector<HTMLInputElement>('input[type="search"][aria-label="Search"]')?.focus() : setScanOpen(true)),
+  };
+  const menuHandlers: MenuHandlers = {
+    openImport: () => setImportOpen(true),
+    push: router.push,
+    printLabels: () => void openViewLabels(now, setViewLabels),
+    showRetired: () => setState(withPatch(state, { seg: "retired", page: 1 })),
   };
   const filters: ListFilterDef[] = assetFilters(kind, { ...lookups, modelSearch: { value: modelSearch, onChange: setModelSearch } });
 
@@ -301,9 +311,8 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
           { key: "table", label: "Table" },
           { key: "grid", label: "Grid" },
         ]}
-        columns={kind === "bulk" ? BULK_COLUMNS : SERIALIZED_COLUMNS}
-        columnsKey={`assets-${kind}`}
-        notice={dueCap ? `Showing the first ${dueCap} test-and-tag schedules due; more are due than can be listed.` : undefined}
+        columns={ASSET_COLUMNS}
+        columnsKey="assets"
         rows={rows}
         total={total}
         loading={isLoading}
@@ -311,8 +320,8 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
         itemSortKey={ASSET_ITEM_SORT_KEY}
         leading={(row) => <RowThumb row={row} items={items} photos={photos} />}
         primary={primary}
-        pageMenu={assetsPageMenu(kind, perms, () => setImportOpen(true), router.push, now)}
-        bulk={(ids) => assetsBulk(ids, kind, perms, seen, setDialog)}
+        pageMenu={assetsPageMenu(kind, perms, menuHandlers, now)}
+        bulk={(ids) => assetsBulk(ids, perms, seen, setDialog)}
         empty={{
           title: "No assets yet",
           description: "Every piece of gear your organisation owns, tracked individually.",
@@ -320,6 +329,7 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
         }}
         toolbarExtra={<AssetsSavedViews state={state} setState={setState} />}
       />
+      <ModelPrintLabelsDialog open={viewLabels !== null} onOpenChange={(o) => !o && setViewLabels(null)} modelName="this view" labels={viewLabels ?? []} />
       <PrintLabelDialog open={!!labelFor} onOpenChange={(o) => !o && setLabelFor(null)} tag={labelFor?.tag ?? ""} name={labelFor?.name ?? ""} />
       <CameraScannerDialog
         open={scanOpen}
@@ -424,17 +434,21 @@ function RowThumb({ row, items, photos }: { row: LineRowData; items: AssetSource
   return <MediaThumbnail url={thumb?.url} thumbnailUrl={thumb?.thumbnailUrl} alt={row.title} size={32} />;
 }
 
-/** Bulk verbs (serialised only): each reuses an existing dialog or mutation. A bulk-stock row has none yet. */
+/**
+ * Bulk verbs: each reuses an existing dialog or mutation. The unit verbs (Edit, Move, tags, Service, labels, Force
+ * return) apply to the serial units in the selection; Retire routes each selected row to its own kind's write.
+ */
 function assetsBulk(
   ids: string[],
-  kind: AssetKind,
   perms: Perms,
   seen: React.MutableRefObject<Map<string, AssetSource>>,
   setDialog: (d: Dialog) => void,
 ) {
-  if (kind !== "serialized") return [];
-  const deployed = ids.filter((id) => ["CHECKED_OUT", "RESERVED"].includes(seen.current.get(id)?.status ?? ""));
-  const open = (k: NonNullable<Dialog>["kind"], list = ids) => () => setDialog({ kind: k, ids: list });
+  const serialIds = ids.filter((id) => rowKindOf(seen.current.get(id) ?? { kind: "serialized" }) === "serialized");
+  if (serialIds.length === 0) return buildAssetBulkActions({ onRetire: perms.update ? () => setDialog({ kind: "retire", ids }) : undefined });
+  const deployed = serialIds.filter((id) => ["CHECKED_OUT", "RESERVED"].includes(seen.current.get(id)?.status ?? ""));
+  // The unit dialogs act on the serial units only; Retire alone takes the whole selection (each row to its own write).
+  const open = (k: NonNullable<Dialog>["kind"], list = serialIds) => () => setDialog({ kind: k, ids: list });
   return buildAssetBulkActions({
     onEdit: perms.update ? open("edit") : undefined,
     onMove: perms.update ? open("edit") : undefined,
@@ -444,8 +458,19 @@ function assetsBulk(
     onPrintLabels: window.matchMedia("(min-width: 860px)").matches ? open("labels") : undefined,
     forceReturnCount: deployed.length,
     onForceReturn: perms.checkIn ? open("force", deployed) : undefined,
-    onRetire: perms.update ? open("retire") : undefined,
+    onRetire: perms.update ? open("retire", ids) : undefined,
   });
+}
+
+/** `Print labels for this view`: the server walks the view (a capped sheet) and the labels dialog prints it. */
+async function openViewLabels(now: number, set: (l: ModelLabel[]) => void) {
+  try {
+    const r = await labelsAssetsView({ query: window.location.search.replace(/^\?/, ""), now });
+    if (r.truncated) toast.message(`Showing the first ${r.labels.length} labels of this view`);
+    set(r.labels);
+  } catch (e) {
+    showError(e, { fallbackTitle: "Could not load the labels" });
+  }
 }
 
 function AssetsDialogs({

@@ -15,3 +15,6 @@ export type ListViewExportInput = z.input<typeof listViewExportSchema>;
 /** Rows an export will walk at most; past it the file says so rather than silently stopping. */
 export const EXPORT_ROW_CAP = 5000;
 export const EXPORT_PAGE_SIZE = 250;
+
+/** Labels one `Print labels for this view` sheet will hold at most (a browser-print grid, not a file). */
+export const LABEL_ROW_CAP = 500;

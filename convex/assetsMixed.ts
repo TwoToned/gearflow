@@ -43,11 +43,11 @@ async function canReadBulk(ctx: QueryCtx, orgId: string): Promise<boolean> {
   return callerMayRead(ctx, orgId, "bulkAsset");
 }
 
-/** Do bulk lines belong in this view? Only All / Retired apply to them, a condition filter excludes them, and the caller must read them. */
-async function bulkInView(ctx: QueryCtx, orgId: string, key: string, conditionIn: string[] | undefined): Promise<boolean> {
+/** Do bulk lines belong in this view? Only All / Retired apply to them, a condition filter or `kind: serialized` excludes them. */
+function bulkInView(key: string, conditionIn: string[] | undefined, kind: string | undefined): boolean {
   if (key !== "all" && key !== "retired") return false;
   if (conditionIn && conditionIn.length > 0) return false;
-  return canReadBulk(ctx, orgId);
+  return kind !== "serialized";
 }
 
 type Guards = { asset: Awaited<ReturnType<typeof assetCostGuard>>; bulk: Awaited<ReturnType<typeof bulkAssetCostGuard>> };
@@ -90,6 +90,8 @@ export const listPage = query({
     tagsHasSome: v.optional(v.array(v.string())),
     modelIdIn: v.optional(v.array(v.string())),
     segment: v.optional(v.string()),
+    /** The `Kind` filter word: only serial units, only bulk lines, or (absent) both. */
+    kind: v.optional(v.union(v.literal("serialized"), v.literal("bulk"))),
     now: v.optional(v.number()),
     page: v.optional(v.number()),
     pageSize: v.optional(v.number()),
@@ -102,26 +104,30 @@ export const listPage = query({
     const now = resolveNow(a.now);
     const due = (await dueAssetMap(ctx, a.orgId, now)).due;
     const active = key !== "retired";
-    const bulkApplies = await bulkInView(ctx, a.orgId, key, a.conditionIn);
+    const canBulk = await canReadBulk(ctx, a.orgId);
+    const bulkApplies = canBulk && bulkInView(key, a.conditionIn, a.kind);
+    const serialApplies = a.kind !== "bulk";
     const page = a.page ?? 1;
     const pageSize = a.pageSize ?? 25;
     const cat = await loadCatalog(ctx, a.orgId);
     const [assets, bulks] = await Promise.all([
       ctx.db.query("assets").withIndex("by_organizationId", (q) => q.eq("organizationId", a.orgId)).collect(), // r9.8-ok: server-side filter/sort/paginate over the org set, as assets.listPage — see docs/exceptions.md R-8.3.3
-      bulkApplies ? ctx.db.query("bulkAssets").withIndex("by_organizationId", (q) => q.eq("organizationId", a.orgId)).collect() : Promise.resolve([]), // r9.8-ok: same
+      canBulk ? ctx.db.query("bulkAssets").withIndex("by_organizationId", (q) => q.eq("organizationId", a.orgId)).collect() : Promise.resolve([]), // r9.8-ok: same (also feeds the strip's All / Retired counts)
     ]);
     const f: MixedFilter = a;
     const rows: MixedRow[] = [
-      ...assets.filter((r) => (r.isActive ?? true) === active && serialMatches(r, f, cat, { key, due, now })).map((doc): MixedRow => ({ kind: "serialized", doc })),
-      ...bulks.filter((b) => (b.isActive ?? true) === active && bulkMatches(b, f, cat)).map((doc): MixedRow => ({ kind: "bulk", doc })),
+      ...(serialApplies ? assets : []).filter((r) => (r.isActive ?? true) === active && serialMatches(r, f, cat, { key, due, now })).map((doc): MixedRow => ({ kind: "serialized", doc })),
+      ...(bulkApplies ? bulks : []).filter((b) => (b.isActive ?? true) === active && bulkMatches(b, f, cat)).map((doc): MixedRow => ({ kind: "bulk", doc })),
     ];
     const sorted = sortMixed(rows, mixedSortKey(a.sortBy), a.sortOrder === "desc" ? -1 : 1, cat);
     const { items, total, totalPages } = paginateItems(sorted, page, pageSize);
 
     const guards: Guards = { asset: await assetCostGuard(ctx), bulk: await bulkAssetCostGuard(ctx) };
     const out = items.map((r) => printRow(r, cat, guards));
-    // The strip's counts: serial units only (the same `assetSegmentCounts` the serial list prints).
-    return { rows: out, total, page, pageSize, totalPages, segmentCounts: assetSegmentCounts(assets, due, now) };
+    // The strip's counts: the serial segments are the serial list's own `assetSegmentCounts`; a bulk line joins only All / Retired.
+    const counts = assetSegmentCounts(assets, due, now);
+    for (const b of bulks) counts[(b.isActive ?? true) ? "all" : "retired"] += 1;
+    return { rows: out, total, page, pageSize, totalPages, segmentCounts: counts };
   },
 });
 

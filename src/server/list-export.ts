@@ -4,9 +4,10 @@ import { getConvexClient } from "@/lib/convex-client";
 import { callerSeesJobCost, jobCostSortAllowed } from "@/lib/crew-pay-caller";
 import { parseListState } from "@/lib/list-url-state";
 import { requirePermission } from "@/lib/org-context";
-import { assetsQueryArgs, assetsViewCsv, bulkQueryArgs, serializedQueryArgs, ASSETS_SPEC, kindOf, type AssetSource } from "@/lib/list-views/assets";
+import { assetLabels, assetsQueryArgs, assetsViewCsv, ASSETS_SPEC, type AssetSource } from "@/lib/list-views/assets";
 import { JOBS_SPEC, jobsCsv, jobsQueryArgs, type JobSource } from "@/lib/list-views/jobs";
-import { EXPORT_PAGE_SIZE, EXPORT_ROW_CAP, listViewExportSchema, type ListViewExportInput } from "@/lib/validations/list-export";
+import type { ModelLabel } from "@/lib/model-labels";
+import { EXPORT_PAGE_SIZE, EXPORT_ROW_CAP, LABEL_ROW_CAP, listViewExportSchema, type ListViewExportInput } from "@/lib/validations/list-export";
 import { api } from "../../convex/_generated/api";
 
 /**
@@ -22,6 +23,12 @@ import { api } from "../../convex/_generated/api";
 export interface ViewExport {
   csv: string;
   count: number;
+  truncated: boolean;
+}
+
+/** A `Print labels for this view` result: the labels to print, and whether the view held more than the sheet cap. */
+export interface ViewLabels {
+  labels: ModelLabel[];
   truncated: boolean;
 }
 
@@ -55,23 +62,27 @@ export async function exportJobsView(input: ListViewExportInput): Promise<ViewEx
   return { csv: jobsCsv(rows), count: rows.length, truncated };
 }
 
-export async function exportAssetsView(input: ListViewExportInput): Promise<ViewExport> {
+/** Every row of the Assets table's current view (the mixed read, walked page by page). */
+async function walkAssetsView(input: ListViewExportInput, cap = EXPORT_ROW_CAP) {
   const { query, now } = listViewExportSchema.parse(input);
   const { organizationId } = await requirePermission("asset", "read");
   const state = parseListState(new URLSearchParams(query), ASSETS_SPEC);
-  const kind = kindOf(state);
-  const common = assetsQueryArgs(state);
+  const args = assetsQueryArgs(state, now);
   const convex = await getConvexClient();
-  if (kind === "bulk") {
-    const { rows, truncated } = await walk<AssetSource>(async (page) => {
-      const r = await convex.query(api.bulkAssets.listPage, { orgId: organizationId, ...common, ...bulkQueryArgs(state), page, pageSize: EXPORT_PAGE_SIZE });
-      return { items: r.bulkAssets as unknown as AssetSource[], total: r.total };
-    });
-    return { csv: assetsViewCsv(rows, kind), count: rows.length, truncated };
-  }
-  const { rows, truncated } = await walk<AssetSource>(async (page) => {
-    const r = await convex.query(api.assets.listPage, { orgId: organizationId, ...common, ...serializedQueryArgs(state, now), page, pageSize: EXPORT_PAGE_SIZE });
-    return { items: r.assets as unknown as AssetSource[], total: r.total };
+  const out = await walk<AssetSource>(async (page) => {
+    const r = await convex.query(api.assetsMixed.listPage, { orgId: organizationId, ...args, page, pageSize: EXPORT_PAGE_SIZE });
+    return { items: r.rows as unknown as AssetSource[], total: r.total };
   });
-  return { csv: assetsViewCsv(rows, kind), count: rows.length, truncated };
+  return { rows: out.rows.slice(0, cap), truncated: out.truncated || out.rows.length > cap };
+}
+
+export async function exportAssetsView(input: ListViewExportInput): Promise<ViewExport> {
+  const { rows, truncated } = await walkAssetsView(input);
+  return { csv: assetsViewCsv(rows), count: rows.length, truncated };
+}
+
+/** `Print labels for this view`: the tag and caption of every row in the view (capped at LABEL_ROW_CAP). */
+export async function labelsAssetsView(input: ListViewExportInput): Promise<ViewLabels> {
+  const { rows, truncated } = await walkAssetsView(input, LABEL_ROW_CAP);
+  return { labels: assetLabels(rows), truncated };
 }

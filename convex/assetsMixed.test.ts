@@ -55,6 +55,16 @@ describe("assetsMixed.listPage", () => {
     expect(junk.rows[0].assetTag).toBe("A-1"); // not on the allow-list: the default order
   });
 
+  test("the Kind filter picks one kind, and the strip's All count includes bulk lines", async () => {
+    const t = makeT();
+    await seed(t);
+    const q = t.withIdentity(asUser);
+    expect((await q.query(api.assetsMixed.listPage, { orgId: ORG, kind: "bulk" })).rows.map((x) => x.assetTag)).toEqual(["B-2"]);
+    expect((await q.query(api.assetsMixed.listPage, { orgId: ORG, kind: "serialized" })).rows.every((x) => x.kind === "serialized")).toBe(true);
+    const all = await q.query(api.assetsMixed.listPage, { orgId: ORG });
+    expect(all.segmentCounts.all).toBe(3);
+  });
+
   test("a key without bulkAsset scope gets serial units only; another org's caller is refused", async () => {
     const t = makeT();
     await seed(t);

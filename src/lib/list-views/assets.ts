@@ -31,7 +31,7 @@ export const ASSETS_SPEC: ListUrlSpec = {
   segments: SEGMENT_DEFS.map((s) => s.key),
   // `group` carries the table's `Group ▾` (model | location); it is a view option, not a row filter.
   filters: ["kind", "status", "condition", "loc", "cat", "tag", "model", "group"],
-  sorts: ["assetTag", "model", "category", "serialNumber", "status", "condition", "location", "totalQuantity", "availableQuantity"],
+  sorts: ["assetTag", "model", "category", "serialNumber", "status", "condition", "location"],
   defaultSort: "assetTag:asc",
   views: ["table", "grid"],
 };
@@ -39,12 +39,12 @@ export const ASSETS_SPEC: ListUrlSpec = {
 /** Bulk stock has no per-unit status, deployment or test-tag schedule: only All and Retired apply. */
 const SERIALIZED_ONLY_SEGMENTS: readonly string[] = ["available", "on-jobs", "maintenance", "due", "attention"];
 
-/** The strip; counts come from `assets.listPage`'s `segmentCounts` (serialised only; absent while loading). */
-export function assetSegments(kind: AssetKind, counts?: Record<string, number>): ListSegment[] {
-  return SEGMENT_DEFS.filter((s) => kind === "serialized" || !SERIALIZED_ONLY_SEGMENTS.includes(s.key)).map((s) => ({
+/** The strip; counts come from `assetsMixed.listPage`'s `segmentCounts` (absent while loading). `Kind: Bulk` keeps only the two segments that apply to stock. */
+export function assetSegments(kind: AssetKind | undefined, counts?: Record<string, number>): ListSegment[] {
+  return SEGMENT_DEFS.filter((s) => kind !== "bulk" || !SERIALIZED_ONLY_SEGMENTS.includes(s.key)).map((s) => ({
     key: s.key,
     label: s.label,
-    count: kind === "serialized" ? counts?.[s.key] : undefined,
+    count: counts?.[s.key],
     alert: s.key === "attention",
   }));
 }
@@ -69,9 +69,14 @@ export function groupKeyOf(a: AssetSource, group: AssetGroup | undefined): strin
   return key || "None";
 }
 
-export function kindOf(state: ListUrlState): AssetKind {
-  return state.filters.kind?.[0] === "bulk" ? "bulk" : "serialized";
+/** The `Kind` filter word: one kind, or undefined for the mixed table (serial units and bulk lines together). */
+export function kindOf(state: ListUrlState): AssetKind | undefined {
+  const k = state.filters.kind?.[0];
+  return k === "bulk" || k === "serialized" ? k : undefined;
 }
+
+/** A row's own kind (the mixed read stamps `kind`). */
+export const rowKindOf = (a: Pick<AssetSource, "kind">): AssetKind => a.kind ?? "serialized";
 
 // ─── Filter words ────────────────────────────────────────────────────────
 
@@ -82,6 +87,17 @@ const CONDITIONS = ["NEW", "GOOD", "FAIR", "POOR", "DAMAGED"] as const;
 function assetStatusLabel(kind: AssetKind, status: string): string {
   if (kind === "serialized" && status === "CHECKED_OUT") return OUT_LABEL;
   return (kind === "bulk" ? bulkAssetStatusLabels : assetStatusLabels)[status] ?? status;
+}
+
+/** The Status words for the table: a serial unit's, plus a bulk line's own (Retired is shared). */
+const MIXED_STATUS_OPTIONS: Array<{ value: string; kind: AssetKind }> = [
+  ...SERIALIZED_STATUSES.map((value) => ({ value: value as string, kind: "serialized" as const })),
+  ...BULK_STATUSES.filter((s) => s !== "RETIRED").map((value) => ({ value: value as string, kind: "bulk" as const })),
+];
+
+function statusOptions(kind: AssetKind | undefined) {
+  const list = kind === "bulk" ? BULK_STATUSES.map((value) => ({ value: value as string, kind: "bulk" as const })) : kind === "serialized" ? SERIALIZED_STATUSES.map((value) => ({ value: value as string, kind: "serialized" as const })) : MIXED_STATUS_OPTIONS;
+  return list.map((s) => ({ value: s.value, label: assetStatusLabel(s.kind, s.value) }));
 }
 
 interface Named {
@@ -97,8 +113,7 @@ export interface AssetFilterSources {
   modelSearch: { value: string; onChange: (v: string) => void };
 }
 
-export function assetFilters(kind: AssetKind, src: AssetFilterSources): ListFilterDef[] {
-  const statuses = kind === "bulk" ? BULK_STATUSES : SERIALIZED_STATUSES;
+export function assetFilters(kind: AssetKind | undefined, src: AssetFilterSources): ListFilterDef[] {
   const needle = src.modelSearch.value.trim().toLowerCase();
   const models = needle ? src.models.filter((m) => m.name.toLowerCase().includes(needle)) : src.models;
   const words: ListFilterDef[] = [
@@ -107,13 +122,13 @@ export function assetFilters(kind: AssetKind, src: AssetFilterSources): ListFilt
       label: "Kind",
       single: true,
       options: [
-        { value: "serialized", label: "Serialized" },
+        { value: "serialized", label: "Serialised" },
         { value: "bulk", label: "Bulk" },
       ],
     },
-    { key: "status", label: "Status", options: statuses.map((s) => ({ value: s, label: assetStatusLabel(kind, s) })) },
+    { key: "status", label: "Status", options: statusOptions(kind) },
   ];
-  if (kind === "serialized") {
+  if (kind !== "bulk") {
     words.push({ key: "condition", label: "Condition", options: CONDITIONS.map((c) => ({ value: c, label: conditionLabels[c] ?? c })) });
   }
   words.push(
@@ -136,7 +151,8 @@ export function assetFilters(kind: AssetKind, src: AssetFilterSources): ListFilt
 export const ASSET_ITEM_HEADER = "Tag";
 export const ASSET_ITEM_SORT_KEY = "assetTag";
 
-export const SERIALIZED_COLUMNS: FactColumn[] = [
+/** One column set for the mixed table: a bulk line prints `bulk` as its Serial and `37 of 48 in` under its model. */
+export const ASSET_COLUMNS: FactColumn[] = [
   { id: "model", header: "Model", sortKey: "model" },
   { id: "serial", header: "Serial", sortKey: "serialNumber" },
   { id: "status", header: "Status", sortKey: "status" },
@@ -150,15 +166,6 @@ export const SERIALIZED_COLUMNS: FactColumn[] = [
   { id: "owner", header: "Owner", optional: true },
 ];
 
-export const BULK_COLUMNS: FactColumn[] = [
-  { id: "model", header: "Model", sortKey: "model" },
-  { id: "available", header: "Available", align: "end", sortKey: "availableQuantity" },
-  { id: "total", header: "Total", align: "end", sortKey: "totalQuantity" },
-  { id: "status", header: "Status", sortKey: "status" },
-  { id: "location", header: "Location", sortKey: "location" },
-  { id: "tags", header: "Tags", optional: true },
-];
-
 // ─── Query ───────────────────────────────────────────────────────────────
 
 /** The URL contract drops unknown values: keep only those in `allowed` (none left = no filter). */
@@ -167,13 +174,17 @@ function known(values: string[] | undefined, allowed?: readonly string[]): strin
   return kept && kept.length > 0 ? kept : undefined;
 }
 
-/** Args shared by `assets.listPage` and `bulkAssets.listPage`. */
-export function assetsQueryArgs(state: ListUrlState) {
+/** The args of `assetsMixed.listPage`: the whole table's filters, one segment, `Kind`, the page and the sort. `now` is only read for the T&T segments. */
+export function assetsQueryArgs(state: ListUrlState, now: number) {
   const f = state.filters;
-  const kind = kindOf(state);
+  const segment = state.seg === "all" ? undefined : state.seg;
   return {
+    kind: kindOf(state),
+    conditionIn: known(f.condition, CONDITIONS),
+    segment,
+    now: segment === "due" || segment === "attention" ? now : undefined,
     search: state.q.trim() || undefined,
-    statusIn: known(f.status, kind === "bulk" ? BULK_STATUSES : SERIALIZED_STATUSES),
+    statusIn: known(f.status, [...SERIALIZED_STATUSES, ...BULK_STATUSES]),
     locationIdIn: known(f.loc),
     categoryIdIn: known(f.cat),
     tagsHasSome: known(f.tag),
@@ -186,27 +197,13 @@ export function assetsQueryArgs(state: ListUrlState) {
   };
 }
 
-/** Extra args only `assets.listPage` takes. */
-export function serializedQueryArgs(state: ListUrlState, now: number) {
-  const segment = state.seg === "all" ? undefined : state.seg;
-  return {
-    conditionIn: known(state.filters.condition, CONDITIONS),
-    segment,
-    // `now` is only read for the T&T segments; keep it out of other queries' keys.
-    now: segment === "due" || segment === "attention" ? now : undefined,
-  };
-}
-
-/** `bulkAssets.listPage` has no derived segments: Available/On jobs/Due map to nothing. */
-export function bulkQueryArgs(state: ListUrlState) {
-  return { isActive: state.seg === "retired" ? false : undefined };
-}
-
 // ─── Rows ────────────────────────────────────────────────────────────────
 
 /** The fields of a listPage item the list reads (both kinds). */
 export interface AssetSource {
   id: string;
+  /** Stamped by `assetsMixed.listPage`; an absent kind is a serial unit. */
+  kind?: AssetKind;
   assetTag: string;
   modelId: string;
   serialNumber?: string | null;
@@ -285,12 +282,11 @@ function serializedFacts(a: AssetSource, extras: AssetExtras, now: number): Reco
 }
 
 function bulkFacts(a: AssetSource): Record<string, Fact> {
-  const facts: Record<string, Fact> = {
-    available: { kind: "qty", value: a.availableQuantity ?? 0 },
-    total: { kind: "qty", value: a.totalQuantity ?? 0 },
-  };
+  // A bulk line is the same row: Serial reads `bulk`, and the count sits under the model (`modelSecondLine`).
+  const facts: Record<string, Fact> = { serial: { kind: "text", label: "bulk" } };
   if (a.model?.name) facts.model = { kind: "text", label: a.model.name };
-  if (a.location?.name) facts.location = { kind: "place", label: a.location.name };
+  const place = a.locationParentName ?? a.location?.name;
+  if (place) facts.location = { kind: "place", label: place };
   return facts;
 }
 
@@ -324,8 +320,9 @@ export function assetRowOf(a: AssetSource, kind: AssetKind, extras: AssetExtras,
   };
 }
 
-/** The Model cell's second line: `Audio · lead, cable`. */
+/** The Model cell's second line: `Audio · lead, cable` for a unit, `37 of 48 in` for a bulk line. */
 export function modelSecondLine(a: AssetSource): string | undefined {
+  if (rowKindOf(a) === "bulk") return `${a.availableQuantity ?? 0} of ${a.totalQuantity ?? 0} in`;
   return [a.model?.category?.name, a.tags?.length ? a.tags.join(", ") : undefined].filter(Boolean).join(" · ") || undefined;
 }
 
@@ -336,39 +333,39 @@ export function shelfOf(a: AssetSource): string | undefined {
   return a.locationParentName && a.location?.name ? a.location.name : undefined;
 }
 
-export const exportFilename = (kind: AssetKind) => (kind === "bulk" ? "bulk-assets.csv" : "assets.csv");
+export const exportFilename = (kind: AssetKind | undefined) => (kind === "bulk" ? "bulk-assets.csv" : "assets.csv");
 
 /**
  * The CSV of an `Export this view` (every row matching the filters, not just the page): the columns the table
  * prints that are not cost, every cell through `toCsv`'s formula guard. Cost never leaves: a `noFinancials` key
  * could not see it and the table shows it only when opted in.
  */
-function serialCsvRow(a: AssetSource): string[] {
-  const where = a.locationParentName ?? a.location?.name ?? "";
+function csvRow(a: AssetSource): string[] {
+  const kind = rowKindOf(a);
+  const bulk = kind === "bulk";
   const cells = [
     a.assetTag,
     a.model?.name,
     a.model?.category?.name,
-    a.serialNumber,
-    assetStatusLabel("serialized", a.status ?? "AVAILABLE"),
-    conditionLabels[a.condition ?? "GOOD"],
-    where,
+    bulk ? "bulk" : a.serialNumber,
+    bulk ? String(a.availableQuantity ?? 0) : "",
+    bulk ? String(a.totalQuantity ?? 0) : "",
+    assetStatusLabel(kind, a.status ?? (bulk ? "ACTIVE" : "AVAILABLE")),
+    bulk ? "" : conditionLabels[a.condition ?? "GOOD"],
+    a.locationParentName ?? a.location?.name,
     shelfOf(a),
     (a.tags ?? []).join("; "),
   ];
   return cells.map((c) => c ?? "");
 }
 
-export function assetsViewCsv(rows: AssetSource[], kind: AssetKind): string {
-  const place = (a: AssetSource) => a.location?.name ?? "";
-  if (kind === "bulk") {
-    return toCsv(
-      ["Tag", "Model", "Category", "Available", "Total", "Status", "Location", "Tags"],
-      rows.map((a) => [a.assetTag, a.model?.name ?? "", a.model?.category?.name ?? "", String(a.availableQuantity ?? 0), String(a.totalQuantity ?? 0), assetStatusLabel("bulk", a.status ?? "ACTIVE"), place(a), (a.tags ?? []).join("; ")]),
-    );
-  }
-  return toCsv(
-    ["Tag", "Model", "Category", "Serial", "Status", "Condition", "Location", "Shelf", "Tags"],
-    rows.map(serialCsvRow),
-  );
+export function assetsViewCsv(rows: AssetSource[]): string {
+  return toCsv(["Tag", "Model", "Category", "Serial", "Available", "Total", "Status", "Condition", "Location", "Shelf", "Tags"], rows.map(csvRow));
+}
+
+/** The label sheet for a view: one QR per row (bulk stock prints its tag too), in tag order. */
+export function assetLabels(rows: AssetSource[]): Array<{ kind: AssetKind; tag: string; caption: string }> {
+  return rows
+    .map((a) => ({ kind: rowKindOf(a), tag: a.assetTag, caption: a.customName || a.model?.name || a.assetTag }))
+    .sort((x, y) => x.tag.localeCompare(y.tag, undefined, { numeric: true }));
 }

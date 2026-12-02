@@ -144,8 +144,14 @@ export function buildAssetPageActions(row: { status?: string | null }, ctx: Asse
 export interface AssetBulkCtx {
   /** Opens the existing Bulk edit dialog (status, condition, location). */
   onEdit?: () => void;
+  /** Opens the existing Bulk edit dialog (it holds the location field): `Move to…`. */
+  onMove?: () => void;
   /** Opens the existing Add tags dialog. */
   onAddTag?: () => void;
+  /** Desktop only: the browser-print label sheet for the selection. */
+  onPrintLabels?: () => void;
+  /** Opens the Schedule service dialog for the whole selection (one maintenance job linking every unit). */
+  onScheduleService?: () => void;
   /** Present only when any selected asset is deployed. */
   forceReturnCount?: number;
   onForceReturn?: () => void;
@@ -156,7 +162,10 @@ export interface AssetBulkCtx {
 export function buildAssetBulkActions(ctx: AssetBulkCtx): BulkAction[] {
   const actions: (BulkAction | false | undefined)[] = [
     ctx.onEdit && { key: "edit", label: (n) => `Edit ${n}`, group: "edit", icon: Pencil, onSelect: ctx.onEdit },
+    ctx.onMove && { key: "move", label: (n) => `Move ${n} to…`, group: "organise", icon: MapPin, onSelect: ctx.onMove },
     ctx.onAddTag && { key: "add-tag", label: (n) => `Add tag ${n}`, group: "organise", icon: Tag, onSelect: ctx.onAddTag },
+    ctx.onScheduleService && { key: "schedule", label: (n) => `Schedule service ${n}`, group: "organise", icon: CalendarClock, onSelect: ctx.onScheduleService },
+    ctx.onPrintLabels && { key: "print", label: (n) => `Print labels ${n}`, group: "documents", icon: Printer, onSelect: ctx.onPrintLabels },
     ctx.onForceReturn &&
       !!ctx.forceReturnCount && {
         key: "force-return",

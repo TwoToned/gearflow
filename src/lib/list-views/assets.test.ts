@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultListState, parseListState } from "@/lib/list-url-state";
-import { ASSETS_SPEC, assetRowOf, assetSegments, assetsQueryArgs, conditionTone, groupOf, kindOf, nextDueView, serializedQueryArgs } from "./assets";
+import { ASSETS_SPEC, assetRowOf, assetSegments, assetsQueryArgs, conditionTone, groupKeyOf, groupOf, kindOf, nearestDue, nextDueView, serializedQueryArgs, shelfOf } from "./assets";
 
 const parse = (qs: string) => parseListState(new URLSearchParams(qs), ASSETS_SPEC);
 const NOW = 1_700_000_000_000;
@@ -67,5 +67,31 @@ describe("assets list config", () => {
     const bulk = assetRowOf({ ...a, totalQuantity: 10, availableQuantity: 4, status: "ACTIVE" }, "bulk", {});
     expect(bulk.facts.available).toEqual({ kind: "qty", value: 4 });
     expect(bulk.href).toBe("/assets/registry/a?type=bulk");
+  });
+});
+
+describe("Next due, shelf and Group", () => {
+  const day = 86_400_000;
+  it("prints the NEARER of T&T and Service, with its own word and the overdue red", () => {
+    expect(nearestDue({ nextDue: NOW + 40 * day, nextService: { date: NOW + 10 * day, name: "Annual" } }, NOW)).toMatchObject({ label: expect.stringMatching(/^Service /), tone: "warning" });
+    expect(nearestDue({ nextDue: NOW + 10 * day, nextService: { date: NOW + 40 * day, name: "Annual" } }, NOW)?.label).toMatch(/^T&T /);
+    expect(nearestDue({ nextService: { date: NOW - 5 * day, name: "Annual" } }, NOW)).toEqual({ label: "Service 5d overdue", tone: "error" });
+    expect(nearestDue({ nextDue: null, nextService: null }, NOW)).toBeUndefined();
+  });
+
+  it("a unit on a shelf prints the enclosing place as its Location and the shelf as the second line", () => {
+    const a = { id: "a", assetTag: "A-1", modelId: "m", location: { name: "Shelf B3" }, locationParentName: "Warehouse A" };
+    expect(shelfOf(a)).toBe("Shelf B3");
+    expect(shelfOf({ ...a, locationParentName: null })).toBeUndefined();
+    expect(assetRowOf(a, "serialized", {}).facts.location).toEqual({ kind: "place", label: "Warehouse A" });
+  });
+
+  it("Group offers Category, and the group head falls back to None", () => {
+    expect(groupOf(parse("group=category"))).toBe("category");
+    expect(assetsQueryArgs(parse("group=category"))).toMatchObject({ sortBy: "category", sortOrder: "asc" });
+    const a = { id: "a", assetTag: "A-1", modelId: "m", model: { name: "Par", category: { name: "Lighting" } } };
+    expect(groupKeyOf(a, "category")).toBe("Lighting");
+    expect(groupKeyOf({ ...a, model: { name: "Par" } }, "category")).toBe("None");
+    expect(groupKeyOf(a, undefined)).toBe("Par");
   });
 });

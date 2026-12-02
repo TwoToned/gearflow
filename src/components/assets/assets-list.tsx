@@ -9,6 +9,7 @@ import { Download, ScanLine, Upload } from "lucide-react";
 
 import { api } from "../../../convex/_generated/api";
 import { AssetCard } from "@/components/assets/asset-card";
+import { BulkLabelsDialog, BulkServiceDialog } from "@/components/assets/assets-bulk-dialogs";
 import { PrintLabelDialog } from "@/components/assets/detail/asset-dialogs";
 import { CameraScannerDialog } from "@/components/scanner/camera-scanner-dialog";
 import { JobLink, ToneText, TwoLineCell } from "@/components/ui/list-cells";
@@ -49,7 +50,9 @@ import {
   groupOf,
   kindOf,
   modelSecondLine,
-  nextDueView,
+  shelfOf,
+  nearestDue,
+  groupKeyOf,
   serializedQueryArgs,
   type AssetExtras,
   type AssetKind,
@@ -62,7 +65,8 @@ import type { ActionMenuSpec, LineRowData } from "@/lib/primitives/types";
 import { buildAssetActions, buildAssetBulkActions } from "@/lib/row-actions/asset";
 import { showError } from "@/lib/show-error";
 import { useCanDo } from "@/lib/use-permissions";
-import { exportAssetsCSV, exportBulkAssetsCSV } from "@/server/csv";
+import { downloadCsv } from "@/lib/download-csv";
+import { exportAssetsView } from "@/server/list-export";
 
 const VIEW_STORAGE_KEY = "assets-view-mode";
 
@@ -136,7 +140,7 @@ function useAssetsPage(orgId: string | undefined, state: ListUrlState, now: numb
   };
 }
 
-type Dialog = { kind: "edit" | "tags" | "force" | "retire"; ids: string[] } | null;
+type Dialog = { kind: "edit" | "tags" | "force" | "retire" | "labels" | "service"; ids: string[] } | null;
 
 interface Perms {
   update: boolean;
@@ -145,36 +149,26 @@ interface Perms {
   maint: boolean;
 }
 
-function downloadCsv(csv: string, filename: string) {
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-async function exportRegistry(kind: AssetKind) {
+/** `Export this view (CSV)`: every unit matching the current filters (the server rebuilds them from the URL), not the page on screen. */
+async function exportThisView(kind: AssetKind, now: number) {
   try {
-    downloadCsv(kind === "serialized" ? await exportAssetsCSV() : await exportBulkAssetsCSV(), exportFilename(kind));
+    const r = await exportAssetsView({ query: window.location.search.replace(/^\?/, ""), now });
+    downloadCsv(r.csv, exportFilename(kind));
+    toast.success(r.truncated ? `Exported the first ${plural(r.count, "asset")} of this view` : `Exported ${plural(r.count, "asset")}`);
   } catch (e) {
     showError(e, { fallbackTitle: "Could not export" });
   }
 }
 
-/** Sibling lists first (everyone), then the CSV verbs (`asset:create`). Columns is merged in by ListPage. */
-function assetsPageMenu(kind: AssetKind, perms: Perms, openImport: () => void, push: (href: string) => void): ActionMenuSpec {
-  const links: ActionMenuSpec["items"] = [
-    { key: "models", label: "Models", group: "edit", onSelect: () => push("/assets/models") },
-    { key: "kits", label: "Kits", group: "edit", onSelect: () => push("/kits") },
-    { key: "locations", label: "Locations", group: "edit", onSelect: () => push("/locations") },
-  ];
-  if (!perms.create) return { items: links };
+/** Sibling lists and the view export (everyone who can read), then the CSV import (`asset:create`). Columns is merged in by ListPage. */
+function assetsPageMenu(kind: AssetKind, perms: Perms, openImport: () => void, push: (href: string) => void, now: number): ActionMenuSpec {
   return {
     items: [
-      ...links,
-      { key: "import", label: "Import CSV…", group: "organise", icon: Upload, onSelect: openImport },
-      { key: "export", label: "Export CSV", group: "reporting", icon: Download, onSelect: () => void exportRegistry(kind) },
+      { key: "models", label: "Models", group: "edit", onSelect: () => push("/assets/models") },
+      { key: "kits", label: "Kits", group: "edit", onSelect: () => push("/kits") },
+      { key: "locations", label: "Locations", group: "edit", onSelect: () => push("/locations") },
+      ...(perms.create ? [{ key: "import", label: "Import CSV…", group: "organise" as const, icon: Upload, onSelect: openImport }] : []),
+      { key: "export", label: "Export this view (CSV)", group: "reporting", icon: Download, onSelect: () => void exportThisView(kind, now) },
     ],
   };
 }
@@ -255,7 +249,7 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
     const row = assetRowOf(a, kind, extras?.[a.id] ?? {}, menu, now);
     return { ...row, cells: registryCells(row, a, extras?.[a.id], now) };
   });
-  const groupKeys = new Map(items.map((a) => [a.id, (group === "location" ? a.location?.name : a.model?.name) || "None"]));
+  const groupKeys = new Map(items.map((a) => [a.id, groupKeyOf(a, group)]));
 
   // Create is a sheet over this list: `?new=serialized|bulk` (+ `modelId`), also what `/assets/registry/new` redirects to.
   const goNew = () => router.push(`/assets/registry?new=${kind}`);
@@ -306,7 +300,7 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
         itemSortKey={ASSET_ITEM_SORT_KEY}
         leading={(row) => <RowThumb row={row} items={items} photos={photos} />}
         primary={primary}
-        pageMenu={assetsPageMenu(kind, perms, () => setImportOpen(true), router.push)}
+        pageMenu={assetsPageMenu(kind, perms, () => setImportOpen(true), router.push, now)}
         bulk={(ids) => assetsBulk(ids, kind, perms, seen, setDialog)}
         empty={{
           title: "No assets yet",
@@ -333,6 +327,7 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
         importOpen={importOpen}
         setImportOpen={setImportOpen}
         retireMany={retireMany}
+        seen={seen}
       />
       <AssetSheet
         state={sheet}
@@ -396,10 +391,11 @@ function registryCells(row: LineRowData, a: AssetSource, extra: AssetExtras | un
   if (row.facts.condition && tone !== "neutral") {
     cells.condition = <StatusWord status={{ label: factText(row.facts.condition), intent: tone }} />;
   }
-  if (extra?.nextDue != null) {
-    const v = nextDueView(extra.nextDue, now);
-    cells.nextDue = <ToneText tone={v.tone}>{v.label}</ToneText>;
-  }
+  const due = extra ? nearestDue(extra, now) : undefined;
+  if (due) cells.nextDue = <ToneText tone={due.tone}>{due.label}</ToneText>;
+  // A unit on a shelf prints the enclosing place, with the shelf itself as the second line.
+  const shelf = shelfOf(a);
+  if (shelf && row.facts.location) cells.location = <TwoLineCell first={factText(row.facts.location)} second={shelf} />;
   if (extra?.job) cells.onJob = <JobLink id={extra.job.id} number={extra.job.number} name={extra.job.name} />;
   return cells;
 }
@@ -423,7 +419,11 @@ function assetsBulk(
   const open = (k: NonNullable<Dialog>["kind"], list = ids) => () => setDialog({ kind: k, ids: list });
   return buildAssetBulkActions({
     onEdit: perms.update ? open("edit") : undefined,
+    onMove: perms.update ? open("edit") : undefined,
     onAddTag: perms.update ? open("tags") : undefined,
+    onScheduleService: perms.maint ? open("service") : undefined,
+    // Browser print is a desktop job: the phone has no label sheet.
+    onPrintLabels: window.matchMedia("(min-width: 860px)").matches ? open("labels") : undefined,
     forceReturnCount: deployed.length,
     onForceReturn: perms.checkIn ? open("force", deployed) : undefined,
     onRetire: perms.update ? open("retire") : undefined,
@@ -438,7 +438,9 @@ function AssetsDialogs({
   importOpen,
   setImportOpen,
   retireMany,
+  seen,
 }: {
+  seen: React.MutableRefObject<Map<string, AssetSource>>;
   orgId: string | undefined;
   dialog: Dialog;
   setDialog: (d: Dialog) => void;
@@ -474,6 +476,8 @@ function AssetsDialogs({
         onConfirm={() => void forceReturn()}
         pending={false}
       />
+      <BulkLabelsDialog ids={dialog?.kind === "labels" ? dialog.ids : null} seen={seen} onClose={close} />
+      <BulkServiceDialog ids={dialog?.kind === "service" ? dialog.ids : null} onClose={close} />
       {dialog?.kind === "retire" && <RetireRun ids={dialog.ids} retireMany={retireMany} done={close} />}
     </>
   );

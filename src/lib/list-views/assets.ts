@@ -31,7 +31,7 @@ export const ASSETS_SPEC: ListUrlSpec = {
   segments: SEGMENT_DEFS.map((s) => s.key),
   // `group` carries the table's `Group ▾` (model | location); it is a view option, not a row filter.
   filters: ["kind", "status", "condition", "loc", "cat", "tag", "model", "group"],
-  sorts: ["assetTag", "model", "serialNumber", "status", "condition", "location", "totalQuantity", "availableQuantity"],
+  sorts: ["assetTag", "model", "category", "serialNumber", "status", "condition", "location", "totalQuantity", "availableQuantity"],
   defaultSort: "assetTag:asc",
   views: ["table", "grid"],
 };
@@ -53,11 +53,20 @@ export function assetSegments(kind: AssetKind, counts?: Record<string, number>):
 export const GROUP_OPTIONS = [
   { value: "model", label: "Model" },
   { value: "location", label: "Location" },
+  { value: "category", label: "Category" },
 ] as const;
 
-export function groupOf(state: ListUrlState): "model" | "location" | undefined {
+export type AssetGroup = (typeof GROUP_OPTIONS)[number]["value"];
+
+export function groupOf(state: ListUrlState): AssetGroup | undefined {
   const g = state.filters.group?.[0];
-  return g === "model" || g === "location" ? g : undefined;
+  return GROUP_OPTIONS.find((o) => o.value === g)?.value;
+}
+
+/** The head a row sits under for the chosen `Group ▾` (None when the row has no value for it). */
+export function groupKeyOf(a: AssetSource, group: AssetGroup | undefined): string {
+  const key = group === "location" ? a.location?.name : group === "category" ? a.model?.category?.name : a.model?.name;
+  return key || "None";
 }
 
 export function kindOf(state: ListUrlState): AssetKind {
@@ -217,16 +226,29 @@ export interface AssetSource {
 /** The page-scoped derived columns (`assets.rowExtras`). */
 export interface AssetExtras {
   nextDue?: number | null;
+  /** The model's next service for this unit (`assets.rowExtras`, maintenance:read). */
+  nextService?: { date: number; name: string } | null;
   job?: { id: string; name: string; number: string; overdue?: boolean } | null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const dayMonth = (ms: number) => new Date(ms).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
 
-/** `T&T 14 Aug`: muted; amber inside 30 days; red `T&T 5d overdue` once past (§9b.4). Only T&T is read today. */
-export function nextDueView(ms: number, now: number): { label: string; tone: ColorIntent } {
-  if (ms < now) return { label: `T&T ${Math.max(1, Math.floor((now - ms) / DAY_MS))}d overdue`, tone: "error" };
-  return { label: `T&T ${dayMonth(ms)}`, tone: ms - now <= 30 * DAY_MS ? "warning" : "neutral" };
+/** The two kinds of due date a unit has: its test-and-tag, and its service (the model's schedule). */
+export type DueKind = "T&T" | "Service";
+
+/** `T&T 14 Aug` / `Service 14 Aug`: muted; amber inside 30 days; red `Service 5d overdue` once past (§9b.4). */
+export function nextDueView(ms: number, now: number, kind: DueKind = "T&T"): { label: string; tone: ColorIntent } {
+  if (ms < now) return { label: `${kind} ${Math.max(1, Math.floor((now - ms) / DAY_MS))}d overdue`, tone: "error" };
+  return { label: `${kind} ${dayMonth(ms)}`, tone: ms - now <= 30 * DAY_MS ? "warning" : "neutral" };
+}
+
+/** The NEARER of the unit's T&T and Service dates (absent when neither is known): what the Next due column prints. */
+export function nearestDue(extras: Pick<AssetExtras, "nextDue" | "nextService">, now: number): { label: string; tone: ColorIntent } | undefined {
+  const tt = extras.nextDue != null ? { ms: extras.nextDue, kind: "T&T" as DueKind } : undefined;
+  const svc = extras.nextService ? { ms: extras.nextService.date, kind: "Service" as DueKind } : undefined;
+  const pick = tt && svc ? (svc.ms < tt.ms ? svc : tt) : (tt ?? svc);
+  return pick ? nextDueView(pick.ms, now, pick.kind) : undefined;
 }
 
 /** Poor and Damaged are the words that need a look; the rest print muted. */
@@ -237,7 +259,8 @@ export function conditionTone(condition: string | null | undefined): ColorIntent
 /** The columns that come from `assets.rowExtras` (and cost): present only when the server sent them. */
 function derivedFacts(a: AssetSource, extras: AssetExtras, now: number): Record<string, Fact> {
   const facts: Record<string, Fact> = {};
-  if (extras.nextDue != null) facts.nextDue = { kind: "text", label: nextDueView(extras.nextDue, now).label };
+  const due = nearestDue(extras, now);
+  if (due) facts.nextDue = { kind: "text", label: due.label };
   if (extras.job) facts.onJob = { kind: "text", label: `#${extras.job.number} ${extras.job.name}` };
   const value = a.replacementCost ?? a.purchasePrice;
   if (value != null) facts.value = { kind: "money", amount: value };
@@ -249,7 +272,9 @@ function serializedFacts(a: AssetSource, extras: AssetExtras, now: number): Reco
   if (a.model?.name) facts.model = { kind: "text", label: a.model.name };
   if (a.serialNumber) facts.serial = { kind: "text", label: a.serialNumber };
   facts.condition = { kind: "text", label: conditionLabels[a.condition ?? "GOOD"] ?? "" };
-  if (a.location?.name) facts.location = { kind: "place", label: a.location.name };
+  // A shelf prints its enclosing place as the Location (the shelf itself is the cell's second line).
+  const place = a.locationParentName ?? a.location?.name;
+  if (place) facts.location = { kind: "place", label: place };
   return { ...facts, ...derivedFacts(a, extras, now) };
 }
 

@@ -43,7 +43,14 @@ vi.mock("convex/react", () => ({
   useConvexAuth: () => ({ isAuthenticated: true }),
   useMutation: () => vi.fn(async () => undefined),
 }));
-vi.mock("@/server/csv", () => ({ exportAssetsCSV: vi.fn(async () => ""), exportBulkAssetsCSV: vi.fn(async () => "") }));
+const exp = vi.hoisted(() => ({ exportAssetsView: vi.fn(), downloadCsv: vi.fn() }));
+vi.mock("@/server/list-export", () => ({ exportAssetsView: exp.exportAssetsView }));
+vi.mock("@/lib/download-csv", () => ({ downloadCsv: exp.downloadCsv }));
+// The two bulk dialogs reuse the unit page's own dialogs (their own smoke tests render them); here only that they open for the selection.
+vi.mock("@/components/assets/assets-bulk-dialogs", () => ({
+  BulkLabelsDialog: ({ ids }: { ids: string[] | null }) => (ids ? <div role="dialog">Labels {ids.length}</div> : null),
+  BulkServiceDialog: ({ ids }: { ids: string[] | null }) => (ids ? <div role="dialog">Service {ids.length}</div> : null),
+}));
 vi.mock("@/components/assets/csv-import-dialog", () => ({ CSVImportDialog: () => null }));
 vi.mock("@/components/assets/bulk-asset-dialogs", () => ({
   BulkEditDialog: () => null,
@@ -171,11 +178,21 @@ describe("AssetsList (smoke)", () => {
     expect(screen.queryByText("Retire…")).toBeNull();
   });
 
+  it("Export this view (CSV) asks the server for the whole view from the URL and downloads it", async () => {
+    exp.exportAssetsView.mockResolvedValueOnce({ csv: "Tag\nA-1", count: 60, truncated: false });
+    const user = userEvent.setup();
+    render(<AssetsList />);
+    await user.click(screen.getByRole("button", { name: "Assets options" }));
+    await user.click(await screen.findByText("Export this view (CSV)"));
+    await vi.waitFor(() => expect(exp.downloadCsv).toHaveBeenCalledWith("Tag\nA-1", "assets.csv"));
+    expect(exp.exportAssetsView).toHaveBeenCalledWith({ query: expect.any(String), now: expect.any(Number) });
+  });
+
   it("the page menu holds Export and Import; Columns holds the opt-in Tags", async () => {
     const user = userEvent.setup();
     render(<AssetsList />);
     await user.click(screen.getByRole("button", { name: "Assets options" }));
-    expect(await screen.findByText("Export CSV")).toBeTruthy();
+    expect(await screen.findByText("Export this view (CSV)")).toBeTruthy();
     expect(screen.getByText("Import CSV…")).toBeTruthy();
     expect(screen.getByText("Models")).toBeTruthy();
     expect(screen.getByText("Columns")).toBeTruthy();
@@ -190,6 +207,10 @@ describe("AssetsList (smoke)", () => {
     expect(screen.getByRole("button", { name: /Add tag 1/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Force return 1/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Retire 1/ })).toBeTruthy();
+    // Move to…, Schedule service and Print labels (desktop) reuse existing dialogs and writes.
+    expect(screen.getByRole("button", { name: /Move 1 to/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Schedule service 1/ }));
+    expect((await screen.findByRole("dialog")).textContent).toBe("Service 1");
   });
 
   it("switching org clears the bulk selection", async () => {

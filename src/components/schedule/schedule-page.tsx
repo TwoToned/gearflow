@@ -175,6 +175,21 @@ function clashCellKey(url: ScheduleUrl, modelId: string, startMs: number): strin
   return `${modelId}:${day < days[0] ? days[0] : day > days[days.length - 1] ? days[days.length - 1] : day}`;
 }
 
+/** The day sheet (Jobs, desktop), with the models short that day read from the Gear grid. */
+function DaySheetHost({ url, read }: { url: ScheduleUrl; read: Read }) {
+  const day = url.view.day;
+  return (
+    <DaySheet
+      day={day}
+      jobs={read.jobs.shown}
+      shortModels={day && read.gear.data ? shortModelsOnDay(read.gear.data, day) : undefined}
+      onOpenJob={url.openJob}
+      onOpenModel={(modelId, d) => url.openCell(`${modelId}:${d}`)}
+      onClose={() => url.openDay(null)}
+    />
+  );
+}
+
 function Sheets({ url, read, phone, nameOf, bulk }: { url: ScheduleUrl; read: Read; phone: boolean; nameOf: Map<string, string>; bulk: Bulk }) {
   const open = read.jobs.data?.jobs.find((j) => j.id === url.view.job) ?? null;
   const pm = open?.projectManagerId ?? null;
@@ -187,16 +202,7 @@ function Sheets({ url, read, phone, nameOf, bulk }: { url: ScheduleUrl; read: Re
         verbs={open ? bulk.sheetVerbsFor(open) : undefined}
         onOpenClash={(modelId, startMs) => url.openCell(clashCellKey(url, modelId, startMs))}
       />
-      {!phone && url.mode === "jobs" && (
-        <DaySheet
-          day={url.view.day}
-          jobs={read.jobs.shown}
-          shortModels={url.view.day && read.gear.data ? shortModelsOnDay(read.gear.data, url.view.day) : undefined}
-          onOpenJob={url.openJob}
-          onOpenModel={(modelId, day) => url.openCell(`${modelId}:${day}`)}
-          onClose={() => url.openDay(null)}
-        />
-      )}
+      {!phone && url.mode === "jobs" && <DaySheetHost url={url} read={read} />}
       <GearSheet url={url} read={read} />
     </>
   );

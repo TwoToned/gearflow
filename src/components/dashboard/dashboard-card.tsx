@@ -33,6 +33,67 @@ export interface DashboardCardProps {
   children?: React.ReactNode;
 }
 
+type TitleKeyCtx = Pick<DashboardCardProps, "editMode" | "onRemove" | "onMoveKey"> & { menuRef: React.RefObject<HTMLSpanElement | null> };
+
+/** Customise: Up/Down move the widget, Enter opens its ⋯, Delete hides it. */
+function handleTitleKey(e: React.KeyboardEvent, { editMode, onMoveKey, onRemove, menuRef }: TitleKeyCtx) {
+  if (!editMode) return;
+  const act: Record<string, () => void> = {
+    ArrowUp: () => onMoveKey?.(-1),
+    ArrowDown: () => onMoveKey?.(1),
+    Enter: () => menuRef.current?.querySelector("button")?.click(),
+    Delete: () => onRemove?.(),
+    Backspace: () => onRemove?.(),
+  };
+  if (!Object.hasOwn(act, e.key)) return;
+  e.preventDefault();
+  act[e.key]();
+}
+
+/** The header's right side: the widget's own action slot, `View all ›`, and in Customise the ⋯ (or a bare Hide). */
+function HeaderActions({
+  title,
+  editMode,
+  onRemove,
+  menu,
+  viewAll,
+  actionRef,
+  menuRef,
+}: Pick<DashboardCardProps, "title" | "editMode" | "onRemove" | "viewAll" | "menu"> & {
+  actionRef: (el: HTMLElement | null) => void;
+  menuRef: React.RefObject<HTMLSpanElement | null>;
+}) {
+  return (
+    <span className="ml-auto flex items-center gap-3">
+      <span ref={actionRef} className="flex items-center" />
+      {viewAll && !editMode && (
+        <Link
+          href={viewAll.href}
+          title={viewAll.tip}
+          className={cn(HEADER_ACTION_TAP, "whitespace-nowrap rounded-sm text-[12.5px] font-semibold text-muted hover:text-ink", focusRing)}
+        >
+          View all ›
+        </Link>
+      )}
+      {editMode && menu && (
+        <span ref={menuRef} onMouseDown={(e) => e.stopPropagation()}>
+          <ActionMenu spec={menu} label={`${title} options`} />
+        </span>
+      )}
+      {editMode && onRemove && !menu && (
+        <button
+          type="button"
+          aria-label={`Hide ${title}`}
+          onClick={onRemove}
+          className={cn("touch-target flex items-center justify-center rounded-full p-1 text-muted hover:text-t-out", focusRing)}
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </span>
+  );
+}
+
 /**
  * The one shell every Home widget renders in (UX Phase 11, §6c.2): a hairline
  * top rule, a 13 px/600 title, a muted mono count and a quiet `View all ›`. No
@@ -55,19 +116,7 @@ function CardHeader({
   actionRef: (el: HTMLElement | null) => void;
 }) {
   const menuRef = useRef<HTMLSpanElement>(null);
-  const onTitleKey = (e: React.KeyboardEvent) => {
-    if (!editMode) return;
-    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-      e.preventDefault();
-      onMoveKey?.(e.key === "ArrowUp" ? -1 : 1);
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      menuRef.current?.querySelector("button")?.click();
-    } else if (e.key === "Delete" || e.key === "Backspace") {
-      e.preventDefault();
-      onRemove?.();
-    }
-  };
+  const onTitleKey = (e: React.KeyboardEvent) => handleTitleKey(e, { editMode, onMoveKey, onRemove, menuRef });
   return (
     <div
       className={cn(
@@ -86,33 +135,7 @@ function CardHeader({
       </h2>
       {/* Muted, not faint: the count is real text and must pass WCAG AA contrast (harness-a11y). */}
       <span ref={countRef} className="font-mono text-[11.5px] font-medium text-muted tabular-nums" />
-      <span className="ml-auto flex items-center gap-3">
-        <span ref={actionRef} className="flex items-center" />
-        {viewAll && !editMode && (
-          <Link
-            href={viewAll.href}
-            title={viewAll.tip}
-            className={cn(HEADER_ACTION_TAP, "whitespace-nowrap rounded-sm text-[12.5px] font-semibold text-muted hover:text-ink", focusRing)}
-          >
-            View all ›
-          </Link>
-        )}
-        {editMode && menu && (
-          <span ref={menuRef} onMouseDown={(e) => e.stopPropagation()}>
-            <ActionMenu spec={menu} label={`${title} options`} />
-          </span>
-        )}
-        {editMode && onRemove && !menu && (
-          <button
-            type="button"
-            aria-label={`Hide ${title}`}
-            onClick={onRemove}
-            className={cn("touch-target flex items-center justify-center rounded-full p-1 text-muted hover:text-t-out", focusRing)}
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        )}
-      </span>
+      <HeaderActions title={title} editMode={editMode} onRemove={onRemove} menu={menu} viewAll={viewAll} actionRef={actionRef} menuRef={menuRef} />
     </div>
   );
 }

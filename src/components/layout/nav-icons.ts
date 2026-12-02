@@ -44,14 +44,6 @@ export const hueText: Record<NavHue, string> = {
   blue: "text-blue", amber: "text-amber", green: "text-green",
   purple: "text-purple", coral: "text-coral", teal: "text-teal",
 };
-export const hueSoftBg: Record<NavHue, string> = {
-  blue: "bg-blue-soft", amber: "bg-amber-soft", green: "bg-green-soft",
-  purple: "bg-purple-soft", coral: "bg-coral-soft", teal: "bg-teal-soft",
-};
-export const hueHoverText: Record<NavHue, string> = {
-  blue: "hover:text-blue", amber: "hover:text-amber", green: "hover:text-green",
-  purple: "hover:text-purple", coral: "hover:text-coral", teal: "hover:text-teal",
-};
 export const hueHoverBg: Record<NavHue, string> = {
   blue: "hover:bg-blue-soft", amber: "hover:bg-amber-soft", green: "hover:bg-green-soft",
   purple: "hover:bg-purple-soft", coral: "hover:bg-coral-soft", teal: "hover:bg-teal-soft",

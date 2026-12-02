@@ -50,6 +50,28 @@ export function useWizardLines(draftId: string | undefined, orgId: string | unde
 const COLUMNS = EQUIPMENT_COLUMNS.filter((c) => c.id === "qty" || c.id === "unit" || c.id === "total");
 const num = (v: unknown): number | null => (v == null || v === "" ? null : Number(v));
 
+type LinePatch = Exclude<InlineLineItemPatch, { field: "discountPercent" }>;
+
+/** One inline edit; an out-of-stock refusal is the quantity cell's own prompt, so only other errors toast. */
+function editLine(writes: ReturnType<typeof useLineItemWrites>, item: LineItemData, patch: LinePatch) {
+  const allowOverbook = patch.field === "quantity" ? patch.allowOverbook : false;
+  return updateLineItemFromPayload(writes, item.id, computeInlineLineItemPayload(item, patch) as unknown as Record<string, unknown>, allowOverbook).catch((e: Error) => {
+    if (!/INSUFFICIENT_STOCK/.test(e.message)) toast.error(e.message);
+    throw e;
+  });
+}
+
+/** Remove lines through the one bulk write; one toast names what was removed and skipped, an error toasts instead. */
+async function removeLines(writes: ReturnType<typeof useLineItemWrites>, ids: string[], onDone: () => void) {
+  try {
+    const r = await writes.removeMany(ids);
+    onDone();
+    toast.success(`Removed ${r.removed} line${r.removed === 1 ? "" : "s"}${r.skipped ? `, ${r.skipped} skipped` : ""}`);
+  } catch (e) {
+    toast.error((e as Error).message);
+  }
+}
+
 export function StepWhat({ draftId, orgId, data }: { draftId: string | undefined; orgId: string | undefined; data: WizardLines }) {
   const writes = useLineItemWrites();
   const { formatCurrency } = useFormatters();
@@ -60,9 +82,7 @@ export function StepWhat({ draftId, orgId, data }: { draftId: string | undefined
   const [subHireId, setSubHireId] = useState<string | null>(null);
   const { lines, overbooked } = data;
 
-  const edit = (item: LineItemData, patch: Exclude<InlineLineItemPatch, { field: "discountPercent" }>) =>
-    updateLineItemFromPayload(writes, item.id, computeInlineLineItemPayload(item, patch) as unknown as Record<string, unknown>, patch.field === "quantity" ? patch.allowOverbook : false)
-      .catch((e: Error) => { if (!/INSUFFICIENT_STOCK/.test(e.message)) toast.error(e.message); throw e; });
+  const edit = (item: LineItemData, patch: LinePatch) => editLine(writes, item, patch);
 
   const rows: LineRowData[] = lines.map((item) => {
     const model = equipmentRowModel(item, { overbooked: overbooked[item.id] });
@@ -84,11 +104,7 @@ export function StepWhat({ draftId, orgId, data }: { draftId: string | undefined
   const remove = async (ids: string[]) => {
     setRemoving(true);
     try {
-      const r = await writes.removeMany(ids);
-      selection.clear();
-      toast.success(`Removed ${r.removed} line${r.removed === 1 ? "" : "s"}${r.skipped ? `, ${r.skipped} skipped` : ""}`);
-    } catch (e) {
-      toast.error((e as Error).message);
+      await removeLines(writes, ids, selection.clear);
     } finally {
       setRemoving(false);
       setConfirmIds(null);

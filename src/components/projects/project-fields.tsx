@@ -531,6 +531,7 @@ function ScheduleFields({ form, extras }: { form: UseFormReturn<ProjectFormValue
   const lenLabel = rangeLengthLabel(range);
   const summary = rangeSummary(range, "Pick the rental dates", formatWeekdayDayMonth);
   const softWarning = windowWarning(range, { start: fromDateStr(v.projectStartDate), end: fromDateStr(v.projectEndDate) });
+  const toggleOpen = () => setOpen((o) => !o);
 
   return (
     <div className="mt-5 space-y-3">
@@ -540,7 +541,7 @@ function ScheduleFields({ form, extras }: { form: UseFormReturn<ProjectFormValue
           type="button"
           aria-expanded={open}
           aria-label="Rental dates"
-          onClick={() => setOpen((o) => !o)}
+          onClick={toggleOpen}
           className={cn(
             "flex min-h-11 w-full items-center justify-between gap-3 rounded-[var(--r)] border border-line bg-card px-3 text-left text-table-cell md:min-h-9",
             focusRing,
@@ -570,29 +571,34 @@ function ScheduleFields({ form, extras }: { form: UseFormReturn<ProjectFormValue
           {windowOpen ? "Hide" : "Change"}
         </button>
       </p>
-      {windowOpen && (
-        <div className="space-y-3 rounded-[var(--r-lg)] border border-line bg-paper-2/40 p-4">
-          <p className="t-micro text-muted">
-            When the gear is actually committed. Set this only if load-in or load-out fall outside the rental dates (an earlier bump-in, a later strike).
-          </p>
-          <div className="space-y-3">
-            <MomentRow icon={Truck} label="Job starts" dateName="projectStartDate" timeName="projectStartTime" form={form} />
-            <MomentRow icon={Truck} label="Job ends" dateName="projectEndDate" timeName="projectEndTime" form={form} />
-          </div>
-          {hasWindow && (
-            <button
-              type="button"
-              onClick={() => {
-                for (const k of ["projectStartDate", "projectEndDate", "projectStartTime", "projectEndTime"] as const) form.setValue(k, "", { shouldDirty: true });
-              }}
-              className={cn("text-[12px] font-medium text-muted transition-colors hover:text-t-out", focusRing)}
-            >
-              Reset to rental
-            </button>
-          )}
-          {softWarning && <p className="t-micro text-red-text" role="status">{softWarning}</p>}
-        </div>
+      {windowOpen && <WindowFields form={form} hasWindow={hasWindow} softWarning={softWarning} />}
+    </div>
+  );
+}
+
+/** The job window's own start/end rows, the Reset to rental word and the soft warning. */
+function WindowFields({ form, hasWindow, softWarning }: { form: UseFormReturn<ProjectFormValues>; hasWindow: boolean; softWarning: ReturnType<typeof windowWarning> }) {
+  return (
+    <div className="space-y-3 rounded-[var(--r-lg)] border border-line bg-paper-2/40 p-4">
+      <p className="t-micro text-muted">
+        When the gear is actually committed. Set this only if load-in or load-out fall outside the rental dates (an earlier bump-in, a later strike).
+      </p>
+      <div className="space-y-3">
+        <MomentRow icon={Truck} label="Job starts" dateName="projectStartDate" timeName="projectStartTime" form={form} />
+        <MomentRow icon={Truck} label="Job ends" dateName="projectEndDate" timeName="projectEndTime" form={form} />
+      </div>
+      {hasWindow && (
+        <button
+          type="button"
+          onClick={() => {
+            for (const k of ["projectStartDate", "projectEndDate", "projectStartTime", "projectEndTime"] as const) form.setValue(k, "", { shouldDirty: true });
+          }}
+          className={cn("text-[12px] font-medium text-muted transition-colors hover:text-t-out", focusRing)}
+        >
+          Reset to rental
+        </button>
       )}
+      {softWarning && <p className="t-micro text-red-text" role="status">{softWarning}</p>}
     </div>
   );
 }

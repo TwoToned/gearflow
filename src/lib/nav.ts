@@ -233,6 +233,8 @@ export interface MoreRow {
   label: string;
   url: string;
   icon: NavIconKey;
+  /** The module's hue: the row's icon wears it (the prototype's `.moresheet .mi .ic`). */
+  hue: NavHue | null;
   /** Drill-down targets (`Open X ›` + these). Empty = a plain link. */
   subs: readonly NavSub[];
   /** The trailing count, from the NAV row. */
@@ -254,10 +256,10 @@ export function moreSheetGroups(items: readonly NavItem[]): { group: MoreGroup; 
       for (const s of item.subs ?? []) {
         // Scan is the raised bottom-bar circle already: no second row for it in More (§6d.6).
         if (s.key === "warehouse-scan") continue;
-        rows.push({ key: s.key, label: s.moreLabel ?? s.label, url: s.url, icon: s.icon, subs: [], count: s.count });
+        rows.push({ key: s.key, label: s.moreLabel ?? s.label, url: s.url, icon: s.icon, hue: item.hue, subs: [], count: s.count });
       }
     } else {
-      rows.push({ key: item.key, label: item.label, url: item.url, icon: item.icon, subs: item.subs ?? [], count: item.count });
+      rows.push({ key: item.key, label: item.label, url: item.url, icon: item.icon, hue: item.hue, subs: item.subs ?? [], count: item.count });
     }
   }
   for (const [group, rows] of byGroup) {

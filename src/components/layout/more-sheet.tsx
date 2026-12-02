@@ -13,6 +13,7 @@ import { useNavCount } from "@/hooks/use-nav-counts";
 import { StatusWord } from "@/components/ui/status-word";
 import { moreSheetGroups, type MoreRow } from "@/lib/nav";
 import { NAV_ICONS } from "@/components/layout/nav-icons";
+import { navHueText } from "@/components/layout/nav-tone";
 import { ThemeWords } from "@/components/layout/theme-words";
 
 type Drill = { kind: "row"; row: MoreRow } | { kind: "org" } | null;
@@ -85,7 +86,7 @@ function RowItem({ row, orgId, onDrill }: { row: MoreRow; orgId: string | undefi
   return (
     <BottomSheetItem
       keepOpen={drillable}
-      icon={<Icon />}
+      icon={<Icon className={navHueText(row.hue)} />}
       trailing={
         <span className="flex items-center gap-2">
           {row.count && <RowCount source={row.count} orgId={orgId} />}

@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { ChevronLeft } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { usePublishedPhoneHeader } from "@/components/layout/shell-header";
 import { CommandSearch } from "./command-search";
 import { Notifications } from "./notifications";
 import { MiraLauncher } from "@/components/mira/mira-launcher";
@@ -29,6 +31,7 @@ export function TopBar() {
   const title = trail[trail.length - 1].label;
   const parentHref = trail.length > 1 ? trail[trail.length - 2].href : undefined;
   useDocumentTitle(title);
+  const published = usePublishedPhoneHeader();
 
   return (
     <header
@@ -42,13 +45,23 @@ export function TopBar() {
           <ChevronLeft className="size-5" />
         </NavLink>
       )}
-      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink md:hidden">{title}</span>
+      {/* Phone: the title and, under it, the identity line the page published (`Equipment · Confirmed · 12 – 14 Nov`). */}
+      <span className="grid min-w-0 flex-1 leading-tight md:hidden">
+        <span className="truncate text-[15px] font-semibold text-ink">{title}</span>
+        {published.identity && (
+          <span className="truncate text-[11.5px] text-muted" data-testid="phone-identity">
+            {published.identity}
+          </span>
+        )}
+      </span>
       <Breadcrumbs trail={trail} className="hidden flex-1 md:block" />
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
         <CommandSearch />
         <ShortcutsDialog />
         <MiraLauncher />
         <Notifications />
+        {/* Phone only: the page's own ⋯ (desktop pages carry theirs in the page header). */}
+        {published.menu && <ActionMenu spec={published.menu} label="Page actions" className="md:hidden" />}
       </div>
     </header>
   );

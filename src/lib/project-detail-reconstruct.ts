@@ -66,6 +66,7 @@ export function mapProject(d: ProjectDoc): ProjectRow {
     siteContactName: orNull(d.siteContactName),
     siteContactPhone: orNull(d.siteContactPhone),
     siteContactEmail: orNull(d.siteContactEmail),
+    accessNote: orNull(d.accessNote),
     loadInDate: toDate(d.loadInDate),
     loadInTime: orNull(d.loadInTime),
     eventStartDate: toDate(d.eventStartDate),

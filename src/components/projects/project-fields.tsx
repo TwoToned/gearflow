@@ -66,6 +66,7 @@ export interface EditableProject {
   siteContactName?: string | null;
   siteContactPhone?: string | null;
   siteContactEmail?: string | null;
+  accessNote?: string | null;
   loadInDate?: unknown;
   loadInTime?: string | null;
   eventStartDate?: unknown;
@@ -95,7 +96,7 @@ export function projectFormDefaults(project?: EditableProject): ProjectFormValue
   if (!project) {
     return {
       projectNumber: "", name: "", clientId: "", clientContactId: "", status: "ENQUIRY", type: "OTHER",
-      description: "", locationId: "", siteContactName: "", siteContactPhone: "", siteContactEmail: "",
+      description: "", locationId: "", siteContactName: "", siteContactPhone: "", siteContactEmail: "", accessNote: "",
       loadInDate: undefined, loadInTime: "", eventStartDate: undefined, eventStartTime: "",
       eventEndDate: undefined, eventEndTime: "", loadOutDate: undefined, loadOutTime: "",
       projectStartDate: undefined, projectStartTime: "", projectEndDate: undefined, projectEndTime: "",
@@ -115,7 +116,7 @@ function storedProjectDefaults(p: EditableProject): ProjectFormValues {
     status: p.status ?? "ENQUIRY", type: p.type ?? "OTHER",
     description: text(p.description), locationId: text(p.locationId),
     siteContactName: text(p.siteContactName), siteContactPhone: text(p.siteContactPhone),
-    siteContactEmail: text(p.siteContactEmail),
+    siteContactEmail: text(p.siteContactEmail), accessNote: text(p.accessNote),
     // loadIn/loadOut/eventStart/eventEnd are DEPRECATED — read for a pre-WS2
     // project (so an old value isn't silently dropped) but never written by the UI;
     // project*/rental* are the two windows now.
@@ -404,6 +405,11 @@ function WhereFields({ form, state }: { form: UseFormReturn<ProjectFormValues>; 
               placeholder="Select location…" searchPlaceholder="Search locations…" allowClear
               onCreateNew={() => setQuickLocation(true)} createNewLabel="New location" emptyMessage="No locations found." />
           )} />
+        </Field>
+      </div>
+      <div className="sm:col-span-2">
+        <Field label="Access note" error={form.formState.errors.accessNote?.message}>
+          <Input {...form.register("accessNote")} maxLength={500} placeholder="Dock 3 · load-in via Clarence St · lift key from security" />
         </Field>
       </div>
       <Field label="Contact name"><Input {...form.register("siteContactName")} placeholder="Contact person on site" /></Field>

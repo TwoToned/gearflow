@@ -106,6 +106,7 @@ function assertProjectFields(f: {
   siteContactName?: string | null;
   siteContactPhone?: string | null;
   siteContactEmail?: string | null;
+  accessNote?: string | null;
   crewNotes?: string | null;
   internalNotes?: string | null;
   clientNotes?: string | null;
@@ -115,6 +116,7 @@ function assertProjectFields(f: {
   assertStrLen(f.description, "description", { max: 2000 });
   assertStrLen(f.siteContactName, "siteContactName", { max: 200 });
   assertStrLen(f.siteContactPhone, "siteContactPhone", { max: 50 });
+  assertStrLen(f.accessNote, "accessNote", { max: 500 });
   // No shared email-format primitive in fieldGuards.ts — small local inline check
   // (mirrors projectSchema's `.email().max(200)`, empty string allowed — the schema's
   // `.or(z.literal(""))` escape hatch for "no contact email set").
@@ -601,6 +603,7 @@ export const updateNative = mutation({
       siteContactName: typeof setObj.siteContactName === "string" ? setObj.siteContactName : undefined,
       siteContactPhone: typeof setObj.siteContactPhone === "string" ? setObj.siteContactPhone : undefined,
       siteContactEmail: typeof setObj.siteContactEmail === "string" ? setObj.siteContactEmail : undefined,
+      accessNote: typeof setObj.accessNote === "string" ? setObj.accessNote : undefined,
       crewNotes: typeof setObj.crewNotes === "string" ? setObj.crewNotes : undefined,
       internalNotes: typeof setObj.internalNotes === "string" ? setObj.internalNotes : undefined,
       clientNotes: typeof setObj.clientNotes === "string" ? setObj.clientNotes : undefined,
@@ -879,6 +882,7 @@ export const createNative = mutation({
       siteContactName: fields.siteContactName,
       siteContactPhone: fields.siteContactPhone,
       siteContactEmail: fields.siteContactEmail,
+      accessNote: fields.accessNote,
       crewNotes: fields.crewNotes,
       internalNotes: fields.internalNotes,
       clientNotes: fields.clientNotes,
@@ -1320,7 +1324,7 @@ const finiteOrNull = (n: number | null): number | null => (n != null && Number.i
  *  invoicedTotal / notes-money are deliberately NOT copied. */
 function duplicateProjectScalars(source: {
   type?: string; clientId?: string; description?: string; locationId?: string;
-  siteContactName?: string; siteContactPhone?: string; siteContactEmail?: string;
+  siteContactName?: string; siteContactPhone?: string; siteContactEmail?: string; accessNote?: string;
   crewNotes?: string; internalNotes?: string; clientNotes?: string;
   discountPercent?: number;
   taxRate?: number;
@@ -1334,6 +1338,7 @@ function duplicateProjectScalars(source: {
     ...(source.siteContactName ? { siteContactName: source.siteContactName } : {}),
     ...(source.siteContactPhone ? { siteContactPhone: source.siteContactPhone } : {}),
     ...(source.siteContactEmail ? { siteContactEmail: source.siteContactEmail } : {}),
+    ...(source.accessNote ? { accessNote: source.accessNote } : {}),
     ...(source.crewNotes ? { crewNotes: source.crewNotes } : {}),
     ...(source.internalNotes ? { internalNotes: source.internalNotes } : {}),
     ...(source.clientNotes ? { clientNotes: source.clientNotes } : {}),
@@ -1758,6 +1763,7 @@ export const saveAsTemplateNative = mutation({
       ...(source.siteContactName ? { siteContactName: source.siteContactName } : {}),
       ...(source.siteContactPhone ? { siteContactPhone: source.siteContactPhone } : {}),
       ...(source.siteContactEmail ? { siteContactEmail: source.siteContactEmail } : {}),
+      ...(source.accessNote ? { accessNote: source.accessNote } : {}),
       ...(source.crewNotes ? { crewNotes: source.crewNotes } : {}),
       ...(source.internalNotes ? { internalNotes: source.internalNotes } : {}),
       ...(source.clientNotes ? { clientNotes: source.clientNotes } : {}),

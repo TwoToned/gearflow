@@ -80,6 +80,7 @@ export function OverviewWhere({ project }: { project: ProjectContextProject }) {
               ) : null}
             </OverviewLine>
           ) : null}
+          {project.accessNote ? <OverviewLine muted>{project.accessNote}</OverviewLine> : null}
         </>
       ) : (
         <OverviewLine muted>No location set</OverviewLine>

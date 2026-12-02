@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { FileText, MessageSquare, Package, X } from "lucide-react";
+import { FileText, MessageSquare, Package, Truck, X } from "lucide-react";
 
 import { TASK_LINK_KIND_LABEL, linkChipText, type TaskLink, type TaskLinkKind } from "@/lib/task-links";
 import { cn, focusRing } from "@/lib/utils";
@@ -10,6 +10,7 @@ const ICONS: Record<TaskLinkKind, React.ComponentType<{ className?: string; "ari
   lineItem: Package,
   file: FileText,
   discussion: MessageSquare,
+  service: Truck,
 };
 
 const MAX_SHOWN = 3;

@@ -327,7 +327,8 @@ describe("Overview › When · Where · Who · Recent", () => {
     // Both open the edit sheet in place (?edit=1), keeping the current tab.
     await user.click(within(facts).getByRole("button", { name: "Edit dates" }));
     expect(push).toHaveBeenLastCalledWith("/projects/p1?tab=overview&edit=1");
-    await user.click(within(facts).getByRole("button", { name: "Edit" }));
+    // Where has an Edit and so does Who (the mockup's Who column ends with its own `Edit`).
+    await user.click(within(facts).getAllByRole("button", { name: "Edit" })[0]);
     expect(push).toHaveBeenLastCalledWith("/projects/p1?tab=overview&edit=1");
     expect(within(facts).getByRole("link", { name: "directions" }).getAttribute("href")).toContain("google.com/maps");
     expect(within(facts).getByRole("link", { name: "priya@hilton.example" }).getAttribute("href")).toBe("mailto:priya@hilton.example");

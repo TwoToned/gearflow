@@ -181,14 +181,24 @@ export function jobHeaderProps(i: JobHeaderInput): Omit<DetailHeaderProps, "meta
   };
 }
 
-/** `Set status ▾` entries: every status but the current one. The desktop link and the phone ⋯ both read this (R-3.1). */
+/**
+ * `Set status ▾` entries (mockup `statusmenu`): every live status with a tick on the current one
+ * (choosing it does nothing), then `Cancel job…` in red with its confirm. A cancelled job shows no
+ * tick and no Cancel (its way back is any status above). The desktop link and the phone ⋯ both
+ * read this (R-3.1).
+ */
 export function setStatusItems(status: string, onPick: (next: string) => void): ActionItem[] {
-  return ALL_PROJECT_STATUSES.filter((s) => s !== status).map((s) => ({
+  const live: ActionItem[] = ALL_PROJECT_STATUSES.filter((s) => s !== "CANCELLED").map((s) => ({
     key: s,
     label: projectStatusLabel(s),
     group: "edit",
-    onSelect: () => onPick(s),
+    current: s === status,
+    onSelect: () => {
+      if (s !== status) onPick(s);
+    },
   }));
+  if (status === "CANCELLED") return live;
+  return [...live, { key: "CANCELLED", label: "Cancel job…", group: "danger", danger: true, onSelect: () => onPick("CANCELLED"), confirm: CANCEL_CONFIRM }];
 }
 
 /**

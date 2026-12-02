@@ -34,7 +34,7 @@ describe("buildPackingCaseActions", () => {
       "Move into",
       "Unpack · lines go unplanned",
       "Print case label",
-      "Seal · lock the plan, print label",
+      "Seal case",
       "Delete case…",
     ]);
     spec.items[1].children?.[0].onSelect();
@@ -59,7 +59,7 @@ describe("buildPackingCaseActions", () => {
       row({ sealed: true, plannedOnlyCount: 3, parent: { id: "c2", label: "LX-02" }, hiddenLineCount: 4 }),
       { moveTargets: [{ id: "c3", label: "VID-04" }], ...h },
     );
-    expect(labels(spec)).toEqual(["Print case label", "Unseal", "Show every line"]);
+    expect(labels(spec)).toEqual(["Print case label", "Unseal case", "Show every line"]);
     spec.items.find((i) => i.key === "unseal")!.onSelect();
     expect(h.onUnseal).toHaveBeenCalled();
   });
@@ -74,6 +74,21 @@ describe("buildPackingCaseActions", () => {
   it("the delete confirm says why a case with packed lines will be refused", () => {
     const spec = buildPackingCaseActions(row({ packedCount: 2 }), { moveTargets: [], onDelete: vi.fn() });
     expect(spec.items[0].confirm?.body).toMatch(/2 packed lines/);
+  });
+
+  it("with gear packed in it, Delete case… opens the `can't be deleted yet` dialog instead of a confirm (no write, no confirm)", () => {
+    const onDelete = vi.fn();
+    const onDeleteBlocked = vi.fn();
+    const spec = buildPackingCaseActions(row({ packedCount: 2 }), { moveTargets: [], onDelete, onDeleteBlocked });
+    const del = spec.items[0];
+    expect(del).toMatchObject({ key: "delete", danger: true, group: "danger" });
+    expect(del.confirm).toBeUndefined();
+    del.onSelect();
+    expect(onDeleteBlocked).toHaveBeenCalled();
+    expect(onDelete).not.toHaveBeenCalled();
+    // Nothing packed: the ordinary confirm. A case holding another case keeps its own confirm sentence.
+    expect(buildPackingCaseActions(row({ plannedOnlyCount: 1 }), { moveTargets: [], onDelete, onDeleteBlocked }).items[0].confirm).toBeDefined();
+    expect(buildPackingCaseActions(row({ hasNestedCase: true, packedCount: 2 }), { moveTargets: [], onDelete, onDeleteBlocked }).items[0].confirm).toBeDefined();
   });
 
   it("offers no 'Take out of X' when X is sealed (the server refuses it), but does for an open parent", () => {

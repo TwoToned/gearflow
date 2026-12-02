@@ -149,7 +149,7 @@ function QuoteDriftLine({
   return (
     <OverviewLine muted>
       <span aria-hidden="true" className="mr-1.5 inline-block size-1.5 rounded-full bg-warn align-middle" />
-      No longer matches v{version} · {describeDrift(summary)} ·{" "}
+      {describeDrift(summary)} since v{version} ·{" "}
       <OverviewTextButton onClick={onSeeWhatChanged}>see what changed ›</OverviewTextButton>
     </OverviewLine>
   );

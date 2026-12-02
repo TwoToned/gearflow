@@ -526,7 +526,10 @@ core layer (`PointerSensor`, 6 px activation; grips are desktop-only).
   (`UNPLANNED_LABEL`): a PLAN state. Loose stays the physical word (gear not in a
   case). Empty copy: `Every line has a case` (nothing unplanned) vs
   `No lines match that` (filters).
-- **Seal (D21).** Case ⋯ `Seal · lock the plan, print label` / `Unseal`. Sealing
+- **Delete with gear packed in the case** (fidelity run 2) opens `CaseDeleteBlockedDialog`
+  (`<case> can't be deleted yet`, a link to the warehouse page, no write, no Undo) instead of the confirm
+  the server would then refuse (`NOT_EMPTY`); a case holding another case keeps its confirm sentence.
+- **Seal (D21).** Case ⋯ `Seal case` / `Unseal case`. Sealing
   opens the existing container-label document for that case. A sealed card shows a
   `Sealed` word, offers only Print / Unseal / Show every line (Rename, Move into,
   Take out, Unpack, Delete are absent; the server refuses them with `CASE_SEALED`),

@@ -98,21 +98,38 @@ function useCrewCounts(projectId: string, orgId: string | undefined, enabled: bo
   return readiness ? { total: readiness.crew.activeCount, unconfirmed: readiness.crew.unconfirmedCount } : null;
 }
 
+/** `Priya Shah · Hilton Sydney · 0412 345 678` on ONE line (mockup), the email muted beneath. */
 function SiteContactLine({ project }: { project: ProjectContextProject }) {
-  if (!project.siteContactName) return <OverviewLine muted>No site contact</OverviewLine>;
+  const { siteContactName: name, siteContactPhone: phone, siteContactEmail: email, client } = project;
+  if (!name && !client) return <OverviewLine muted>No site contact</OverviewLine>;
+  const parts: React.ReactNode[] = [];
+  if (client) {
+    parts.push(
+      <Link key="client" href={`/clients/${client.id}`} className="hover:underline">
+        {client.name}
+      </Link>,
+    );
+  }
+  if (phone) {
+    parts.push(
+      <a key="phone" className="tap-area font-mono tabular-nums hover:underline" href={`tel:${phone}`}>
+        {phone}
+      </a>,
+    );
+  }
   return (
     <>
       <OverviewLine>
-        <b className="font-semibold">{project.siteContactName}</b>
-        {project.siteContactPhone ? (
-          <span className="text-muted">
-            {" "}· <a className="tap-area font-mono tabular-nums hover:underline" href={`tel:${project.siteContactPhone}`}>{project.siteContactPhone}</a>
+        {name ? <b className="font-semibold">{name}</b> : <span className="text-muted">No site contact</span>}
+        {parts.map((p, i) => (
+          <span key={i} className="text-muted">
+            {" "}· {p}
           </span>
-        ) : null}
+        ))}
       </OverviewLine>
-      {project.siteContactEmail ? (
+      {email ? (
         <OverviewLine muted className="truncate">
-          <a className="tap-area hover:underline" href={`mailto:${project.siteContactEmail}`}>{project.siteContactEmail}</a>
+          <a className="tap-area hover:underline" href={`mailto:${email}`}>{email}</a>
         </OverviewLine>
       ) : null}
     </>
@@ -144,21 +161,13 @@ export function OverviewWho({
   onOpenLogistics: () => void;
 }) {
   const [editingPms, setEditingPms] = React.useState(false);
+  const openEdit = useOpenJobEdit();
   const crew = useCrewCounts(projectId, orgId, !project.isTemplate);
   const pms = (project.projectManagers ?? []).map((pm) => pm.user.name ?? pm.user.email);
   return (
     <div className="min-w-0">
       <OverviewLabel>Who</OverviewLabel>
       <SiteContactLine project={project} />
-      <OverviewLine muted>
-        {project.client ? (
-          <Link href={`/clients/${project.client.id}`} className="text-ink-2 hover:underline">
-            {project.client.name}
-          </Link>
-        ) : (
-          "No client"
-        )}
-      </OverviewLine>
       <OverviewLine muted>
         PM {pms.length ? pms.join(", ") : "none"}{" "}
         <OverviewTextButton aria-expanded={editingPms} onClick={() => setEditingPms((e) => !e)} aria-label="Edit job managers">
@@ -171,6 +180,9 @@ export function OverviewWho({
         </div>
       ) : null}
       <CrewLine crew={crew} onOpenLogistics={onOpenLogistics} />
+      <OverviewLine>
+        <OverviewTextButton onClick={openEdit}>Edit</OverviewTextButton>
+      </OverviewLine>
     </div>
   );
 }

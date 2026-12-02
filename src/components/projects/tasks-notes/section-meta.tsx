@@ -19,12 +19,12 @@ import { api } from "../../../../convex/_generated/api";
  * absent, and until a read has arrived nothing prints (never a guess). Red is the
  * `error` token and only the overdue / blocking part carries it.
  */
-function Meta({ parts }: { parts: { text: string; alert?: boolean }[] }) {
+function Meta({ parts }: { parts: { text: string; alert?: boolean; warn?: boolean }[] }) {
   if (parts.length === 0) return null;
   const out: ReactNode[] = [];
   parts.forEach((p, i) => {
     out.push(
-      <span key={i} className={p.alert ? "text-error" : undefined}>
+      <span key={i} className={p.alert ? "text-error" : p.warn ? "text-warn" : undefined}>
         {" · "}
         {p.text}
       </span>,
@@ -49,7 +49,7 @@ export function FilesHeadingMeta({ projectId, orgId }: { projectId: string; orgI
   if (!data) return null;
   const files = data.files as JobFile[];
   const uncategorised = files.filter((f) => f.type === "OTHER").length;
-  return <Meta parts={[...(files.length > 0 ? [{ text: String(files.length) }] : []), ...(uncategorised > 0 ? [{ text: `${uncategorised} without a category` }] : [])]} />;
+  return <Meta parts={[...(files.length > 0 ? [{ text: String(files.length) }] : []), ...(uncategorised > 0 ? [{ text: `${uncategorised} without a category`, warn: true }] : [])]} />;
 }
 
 export function DiscussionHeadingMeta({ projectId, orgId }: { projectId: string; orgId: string | undefined }) {

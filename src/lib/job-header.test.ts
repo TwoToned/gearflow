@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { jobHeaderProps, jobPhoneMenuSpec, jobPhoneSummary, rentalDatesLabel, type JobHeaderInput } from "./job-header";
+import { jobHeaderProps, jobPhoneMenuSpec, jobPhoneSummary, rentalDatesLabel, setStatusItems, type JobHeaderInput } from "./job-header";
 
 function input(over: Partial<JobHeaderInput> = {}): JobHeaderInput {
   const on = Object.fromEntries(
@@ -118,7 +118,21 @@ describe("jobPhoneMenuSpec / jobPhoneSummary (compact phone header)", () => {
     expect(s.items.at(-1)?.key).toBe("cancel");
     const children = s.items.find((i) => i.key === "set-status")?.children ?? [];
     expect(children.length).toBeGreaterThan(5);
-    expect(children.map((c) => c.key)).not.toContain("CONFIRMED");
+    // Every live status is listed, the current one ticked; Cancel job… is the red last row.
+    expect(children.filter((c) => c.current).map((c) => c.key)).toEqual(["CONFIRMED"]);
+    expect(children.at(-1)).toMatchObject({ key: "CANCELLED", danger: true });
+  });
+
+  it("Set status: choosing the current status does nothing; a cancelled job has no tick and no Cancel row", () => {
+    const pick = vi.fn();
+    const items = setStatusItems("CONFIRMED", pick);
+    items.find((i) => i.key === "CONFIRMED")?.onSelect();
+    expect(pick).not.toHaveBeenCalled();
+    items.find((i) => i.key === "PREPPING")?.onSelect();
+    expect(pick).toHaveBeenCalledWith("PREPPING");
+    const cancelled = setStatusItems("CANCELLED", pick);
+    expect(cancelled.some((i) => i.current)).toBe(false);
+    expect(cancelled.some((i) => i.key === "CANCELLED")).toBe(false);
   });
 
   it("absent-not-disabled: no Edit without project:update, no Set status without a handler, only Edit on a template", () => {

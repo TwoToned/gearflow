@@ -33,6 +33,7 @@ import { PackingDndProvider, type DropTarget } from "./packing/packing-dnd";
 import { PackingLineRow } from "./packing/packing-line-row";
 import { PackingToolbar } from "./packing/packing-toolbar";
 import { RenameCaseDialog } from "./rename-case-dialog";
+import { CaseDeleteBlockedDialog, type BlockedCaseDelete } from "./packing/case-delete-blocked-dialog";
 import { UNPLANNED_LABEL } from "@/lib/vocabulary";
 
 export interface PackingTabProps {
@@ -81,6 +82,7 @@ function PackingBody({ projectId, versionId, data }: { projectId: string; versio
   const [expandAll, setExpandAll] = useState(false);
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
   const [renaming, setRenaming] = useState<CaseRef | null>(null);
+  const [deleteBlocked, setDeleteBlocked] = useState<BlockedCaseDelete | null>(null);
   const [newCaseOpen, setNewCaseOpen] = useState(false);
 
   const labelById = useMemo(() => new Map(containers.map((c) => [c.id, c.label])), [containers]);
@@ -142,7 +144,7 @@ function PackingBody({ projectId, versionId, data }: { projectId: string; versio
   };
 
   const caseMenu = (bucket: CaseBucket, expanded: boolean, setExpanded: (on: boolean) => void): ActionMenuSpec | undefined =>
-    canManage ? buildCaseMenu({ bucket, expanded, setExpanded, containers, caseWrites, planInto, onRename: setRenaming }) : undefined;
+    canManage ? buildCaseMenu({ bucket, expanded, setExpanded, containers, caseWrites, planInto, onRename: setRenaming, onDeleteBlocked: setDeleteBlocked }) : undefined;
 
   const tabMenu: ActionMenuSpec = {
     items: [
@@ -231,6 +233,7 @@ function PackingBody({ projectId, versionId, data }: { projectId: string; versio
         </PinnedAboveBottomNav>
       )}
 
+      <CaseDeleteBlockedDialog target={deleteBlocked} projectId={projectId} onClose={() => setDeleteBlocked(null)} />
       <RenameCaseDialog
         target={renaming}
         onClose={() => setRenaming(null)}

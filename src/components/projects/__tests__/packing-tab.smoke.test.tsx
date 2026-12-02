@@ -262,8 +262,8 @@ describe("Case ⋯, seal, delete", () => {
     expect(within(screen.getByRole("region", { name: "Case SEAL-01" })).getByText("Sealed")).toBeTruthy();
     const items = await openMenu(user, "SEAL-01 actions");
     const names = items.map((i) => i.textContent);
-    expect([...names].sort()).toEqual(["Print case label", "Unseal"]);
-    await user.click(screen.getByRole("menuitem", { name: "Unseal" }));
+    expect([...names].sort()).toEqual(["Print case label", "Unseal case"]);
+    await user.click(screen.getByRole("menuitem", { name: "Unseal case" }));
     await waitFor(() => expect(writes.unseal).toHaveBeenCalledWith("sl"));
   });
 

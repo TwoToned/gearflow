@@ -59,6 +59,7 @@ export function PaymentProgressStrip({
       {progress.steps.map((step) => (
         <PaymentProgressItem key={step.key} step={step} />
       ))}
+      <span className="t-micro text-muted sm:ml-auto">Payment is the confirmation.</span>
     </div>
   );
 }

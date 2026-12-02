@@ -1125,6 +1125,14 @@ async function recomputeGroupSuggestedNative(
   await ctx.db.patch(group._id, { suggestedPrice: suggested, updatedAt: now });
 }
 
+/** The line's model when it is this org's AND carries a rate (with neither rate there is nothing to derive a price from), else `null`. */
+async function ratedModelOf(ctx: MutationCtx | QueryCtx, li: { modelId?: string; organizationId: string }): Promise<Doc<"models"> | null> {
+  if (!li.modelId) return null;
+  const model = await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", li.modelId!)).first();
+  if (!model || model.organizationId !== li.organizationId) return null;
+  return model.dailyRate == null && model.weeklyRate == null ? null : model;
+}
+
 /**
  * One auto-priced line's fresh-vs-stored comparison (#943 stale-price flow).
  * A line is ELIGIBLE when it's model-backed, carries a stored priceBreakdown
@@ -1137,12 +1145,10 @@ async function computeAutoPricedLineUpdate(
   li: { modelId?: string; organizationId: string; priceBreakdown?: string; priceOverridden?: boolean; unitPrice?: number; quantity?: number; discount?: number },
   chargeableDays: number,
 ): Promise<{ stale: boolean; unitPrice: number; breakdown: PriceBreakdown } | null> {
-  if (!li.modelId || !li.priceBreakdown || li.priceOverridden === true) return null;
+  if (!li.priceBreakdown || li.priceOverridden === true) return null;
   const stored = parsePriceBreakdown(li.priceBreakdown);
-  if (!stored) return null;
-  const model = await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", li.modelId!)).first();
-  if (!model || model.organizationId !== li.organizationId) return null;
-  if (model.dailyRate == null && model.weeklyRate == null) return null;
+  const model = stored ? await ratedModelOf(ctx, li) : null;
+  if (!stored || !model) return null;
   const { perUnitCharge, breakdown } = computeBlendedCharge({
     chargeableDays,
     dailyRate: model.dailyRate ?? null,

@@ -291,6 +291,7 @@ import type * as projectMedia from "../projectMedia.js";
 import type * as projectNumberSequences from "../projectNumberSequences.js";
 import type * as projectPricingLockWrites from "../projectPricingLockWrites.js";
 import type * as projectReadiness from "../projectReadiness.js";
+import type * as projectRetimeWrites from "../projectRetimeWrites.js";
 import type * as projectServices from "../projectServices.js";
 import type * as projectServicesWrites from "../projectServicesWrites.js";
 import type * as projectTaskLinks from "../projectTaskLinks.js";
@@ -661,6 +662,7 @@ declare const fullApi: ApiFromModules<{
   projectNumberSequences: typeof projectNumberSequences;
   projectPricingLockWrites: typeof projectPricingLockWrites;
   projectReadiness: typeof projectReadiness;
+  projectRetimeWrites: typeof projectRetimeWrites;
   projectServices: typeof projectServices;
   projectServicesWrites: typeof projectServicesWrites;
   projectTaskLinks: typeof projectTaskLinks;

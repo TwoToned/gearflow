@@ -1704,8 +1704,8 @@ describe("lineItemWrites.resyncProjectKitsNative", () => {
     await t.run(async (ctx) => {
       await ctx.db.insert("projects", { liveVersionId: "v-p1", id: "p1", organizationId: ORG, projectNumber: "P1", name: "Gig", status: "CONFIRMED", isTemplate: false });
       await ctx.db.insert("projectVersions", { id: "v-p1", organizationId: ORG, projectId: "p1", number: 1, contentState: "ready", createdAt: NOW, createdById: "u1" });
-      await ctx.db.insert("models", { id: "m1", organizationId: ORG, name: "Mic", assetType: "SERIALIZED", defaultRentalPrice: 20 });
-      await ctx.db.insert("models", { id: "m2", organizationId: ORG, name: "Cable", assetType: "BULK", defaultRentalPrice: 5 });
+      await ctx.db.insert("models", { id: "m1", organizationId: ORG, name: "Mic", assetType: "SERIALIZED", defaultRentalPrice: 20, dailyRate: 20 });
+      await ctx.db.insert("models", { id: "m2", organizationId: ORG, name: "Cable", assetType: "BULK", defaultRentalPrice: 5, dailyRate: 5 });
       await ctx.db.insert("assets", { id: "a-def", organizationId: ORG, modelId: "m1", assetTag: "A-DEF", status: "AVAILABLE" });
       await ctx.db.insert("bulkAssets", { id: "ba-def", organizationId: ORG, modelId: "m2", assetTag: "BA-DEF", isActive: true });
       await ctx.db.insert("kits", { id: "kit1", organizationId: ORG, assetTag: "KIT-1", name: "Rack" });
@@ -1745,7 +1745,7 @@ describe("lineItemWrites.resyncProjectKitsNative", () => {
     const t = makeT();
     await seedKit(t, { pricingMode: "ITEMIZED" });
     await t.run(async (ctx) => {
-      await ctx.db.insert("models", { id: "m3", organizationId: ORG, name: "Stand", assetType: "SERIALIZED", defaultRentalPrice: 8 });
+      await ctx.db.insert("models", { id: "m3", organizationId: ORG, name: "Stand", assetType: "SERIALIZED", defaultRentalPrice: 8, dailyRate: 8 });
       await ctx.db.insert("assets", { id: "a-new", organizationId: ORG, modelId: "m3", assetTag: "A-NEW", status: "AVAILABLE" });
       await ctx.db.insert("kitSerializedItems", { id: "ks-new", organizationId: ORG, kitId: "kit1", assetId: "a-new", addedById: USER });
     });
@@ -1762,7 +1762,7 @@ describe("lineItemWrites.resyncProjectKitsNative", () => {
     const t = makeT();
     await seedKit(t, { pricingMode: "KIT_PRICE", lineExtra: { unitPrice: 100, lineTotal: 100 } });
     await t.run(async (ctx) => {
-      await ctx.db.insert("models", { id: "m3", organizationId: ORG, name: "Stand", assetType: "SERIALIZED", defaultRentalPrice: 8 });
+      await ctx.db.insert("models", { id: "m3", organizationId: ORG, name: "Stand", assetType: "SERIALIZED", defaultRentalPrice: 8, dailyRate: 8 });
       await ctx.db.insert("assets", { id: "a-new", organizationId: ORG, modelId: "m3", assetTag: "A-NEW", status: "AVAILABLE" });
       await ctx.db.insert("kitSerializedItems", { id: "ks-new", organizationId: ORG, kitId: "kit1", assetId: "a-new", addedById: USER });
     });

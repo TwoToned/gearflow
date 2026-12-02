@@ -63,10 +63,28 @@ async function reviewReasons(ctx: MutationCtx, project: Doc<"projects">, lines: 
   if (project.isTemplate) reasons.push("TEMPLATE");
   const quotes = await listProjectQuotes(ctx, project.organizationId, project.id);
   if (quotes.some((q) => ["SENT", "ACCEPTED", "EXPIRED"].includes(effectiveQuoteStatus(q, now)))) reasons.push("QUOTE_SENT");
-  const invoices = await ctx.db.query("invoices").withIndex("by_projectId", (q) => q.eq("projectId", project.id)).collect();
+  const invoices = await ctx.db.query("invoices").withIndex("by_projectId", (q) => q.eq("projectId", project.id)).take(200);
   if (invoices.some((i) => i.organizationId === project.organizationId && i.status === "ISSUED")) reasons.push("INVOICE_ISSUED");
   if (project.pricingLocked === true && lines.some((l) => isLiveVersionRow(project, l.versionId))) reasons.push("PRICING_LOCKED");
   return reasons;
+}
+
+async function candidatesByProject(ctx: MutationCtx, page: Doc<"projectLineItems">[]): Promise<Map<string, Candidate[]>> {
+  const byProject = new Map<string, Candidate[]>();
+  for (const line of page) {
+    const c = await candidateOf(ctx, line);
+    if (c) byProject.set(line.projectId, [...(byProject.get(line.projectId) ?? []), c]);
+  }
+  return byProject;
+}
+
+async function classify(ctx: MutationCtx, project: Doc<"projects">, candidates: Candidate[], now: number): Promise<Entry> {
+  const lines = candidates.map((c) => c.line);
+  return {
+    projectId: project.id, projectNumber: project.projectNumber ?? "", name: project.name ?? "", status: project.status ?? "",
+    kitLineIds: lines.map((l) => l.id), delta: roundCurrency(candidates.reduce((s, c) => s + c.total, 0)),
+    reasons: await reviewReasons(ctx, project, lines, now),
+  };
 }
 
 async function fixProject(ctx: MutationCtx, project: Doc<"projects">, lines: Doc<"projectLineItems">[], now: number): Promise<string[]> {
@@ -125,30 +143,17 @@ export const backfillItemizedKitTotalsPage = internalMutation({
       .withIndex("by_organizationId", (q) => q.eq("organizationId", orgId))
       .paginate({ cursor, numItems: Math.min(Math.max(Math.floor(numItems ?? 200), 1), 500) });
 
-    const byProject = new Map<string, Candidate[]>();
-    for (const line of res.page) {
-      const c = await candidateOf(ctx, line);
-      if (c) byProject.set(line.projectId, [...(byProject.get(line.projectId) ?? []), c]);
-    }
-
     const unquoted: Entry[] = [];
     const review: Entry[] = [];
     let fixedKitLines = 0;
-    for (const [projectId, candidates] of byProject) {
+    for (const [projectId, candidates] of await candidatesByProject(ctx, res.page)) {
       const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", projectId)).first();
       if (!project || project.organizationId !== orgId) continue;
       const lines = candidates.map((c) => c.line);
-      const reasons = await reviewReasons(ctx, project, lines, now);
-      const entry: Entry = {
-        projectId, projectNumber: project.projectNumber ?? "", name: project.name ?? "", status: project.status ?? "",
-        kitLineIds: lines.map((l) => l.id), delta: roundCurrency(candidates.reduce((s, c) => s + c.total, 0)), reasons,
-      };
-      if (reasons.length > 0) {
-        review.push(entry);
-        continue;
-      }
-      unquoted.push(entry);
-      if (apply) fixedKitLines += (await fixProject(ctx, project, lines, now)).length;
+      const entry = await classify(ctx, project, candidates, now);
+      if (entry.reasons.length > 0) review.push(entry);
+      else unquoted.push(entry);
+      if (apply && entry.reasons.length === 0) fixedKitLines += (await fixProject(ctx, project, lines, now)).length;
     }
     return { dryRun: !apply, scanned: res.page.length, fixedKitLines, unquoted, review, cursor: res.continueCursor, isDone: res.isDone };
   },

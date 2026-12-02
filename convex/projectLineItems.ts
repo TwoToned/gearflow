@@ -616,7 +616,7 @@ export const createCustomLineItem = mutation({
 /**
  * Create a kit line: parent + a child line per serialised/bulk member, read from
  * the kit's Convex member rows. ITEMIZED pricing pulls child prices from the
- * member model's defaultRentalPrice. maxSort in-mutation.
+ * member model's date-blended day/week rate (kitMemberPricing). maxSort in-mutation.
  */
 export const createKitLineItem = mutation({
   args: {

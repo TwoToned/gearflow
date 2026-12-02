@@ -59,7 +59,6 @@ vi.mock("@/hooks/use-org-tags", () => ({ useOrgTags: () => [] }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/server/org-members", () => ({ getOrgMembers: vi.fn(async () => ({ members: [] })) }));
 vi.mock("@/server/projects", () => ({ peekNextProjectNumber: vi.fn(async () => "P-9") }));
-vi.mock("@/components/clients/quick-create-client", () => ({ QuickCreateClient: () => null }));
 vi.mock("@/components/assets/quick-create-location", () => ({ QuickCreateLocation: () => null }));
 vi.mock("convex/react", () => ({
   useConvex: () => ({ query: vi.fn(async () => ({ rows: impactRows })) }),

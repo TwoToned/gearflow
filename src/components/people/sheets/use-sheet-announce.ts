@@ -25,12 +25,14 @@ export function useSheetAnnounce(kind: PeopleKind) {
   const actor = () => ({ userId: session?.user.id ?? "", userName: session?.user.name ?? "" });
 
   return {
-    created(noun: string, name: string, saved: SavedRecord) {
+    /** `onUndone` runs only after the server's exact reverse succeeded (a surface that pointed at the record lets go of it). */
+    created(noun: string, name: string, saved: SavedRecord, opts?: { onUndone?: () => void }) {
       return announceListWrite({
         title: `Created ${noun} ${name}`,
         undoneTitle: `Undone · ${name} removed`,
         performUndo: async () => {
           await undoCreate({ orgId: orgId!, kind, id: saved.id, forwardAuditId: saved.auditId, now: Date.now(), actor: actor() });
+          opts?.onUndone?.();
         },
       });
     },

@@ -28,8 +28,7 @@ import { TagInput } from "@/components/ui/tag-input";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { QuickCreateClient } from "@/components/clients/quick-create-client";
-import { QuickCreateLocation } from "@/components/assets/quick-create-location";
+import { InlineNewClient, InlineNewLocation } from "./inline-create";
 import { PROJECT_TYPE_OPTIONS } from "@/lib/project-type-labels";
 import { fromDateStr, normalizeDate, shiftWindowWithRental, toDateStr } from "@/lib/project-form-dates";
 
@@ -311,14 +310,24 @@ function JobFields({ form, state }: { form: UseFormReturn<ProjectFormValues>; st
         )}
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Client">
-          <Controller control={form.control} name="clientId" render={({ field }) => (
-            <ComboboxPicker value={field.value || ""} onChange={field.onChange} options={state.clientOptions}
-              onSearchChange={state.setClientQuery} loading={state.clients === undefined} selectedLabel={state.selectedClientName}
-              placeholder="Select client…" searchPlaceholder="Search clients…" allowClear
-              onCreateNew={() => setQuickClient(true)} createNewLabel="New client" emptyMessage="No clients found." />
-          )} />
-        </Field>
+        <div>
+          <Field label="Client">
+            <Controller control={form.control} name="clientId" render={({ field }) => (
+              <ComboboxPicker value={field.value || ""} onChange={field.onChange} options={state.clientOptions}
+                onSearchChange={state.setClientQuery} loading={state.clients === undefined} selectedLabel={state.selectedClientName}
+                placeholder="Select client…" searchPlaceholder="Search clients…" allowClear
+                onCreateNew={() => setQuickClient(true)} createNewLabel="New client" emptyMessage="No clients found." />
+            )} />
+          </Field>
+          {/* Inline under the field (prototype newClientHtml), not a dialog: same People create write + exact Undo. */}
+          {quickClient && (
+            <InlineNewClient
+              onCancel={() => setQuickClient(false)}
+              onCreated={(id) => { form.setValue("clientId", id, { shouldDirty: true }); setQuickClient(false); }}
+              onUndone={(id) => { if (form.getValues("clientId") === id) form.setValue("clientId", "", { shouldDirty: true }); }}
+            />
+          )}
+        </div>
         {clientId && (
           <Field label="Contact" hint="Who this job's documents address.">
             <Controller control={form.control} name="clientContactId" render={({ field }) => (
@@ -329,7 +338,6 @@ function JobFields({ form, state }: { form: UseFormReturn<ProjectFormValues>; st
           </Field>
         )}
       </div>
-      <QuickCreateClient open={quickClient} onOpenChange={setQuickClient} onCreated={(id) => form.setValue("clientId", id)} />
     </div>
   );
 }
@@ -425,6 +433,14 @@ function WhereFields({ form, state }: { form: UseFormReturn<ProjectFormValues>; 
               onCreateNew={() => setQuickLocation(true)} createNewLabel="New location" emptyMessage="No locations found." />
           )} />
         </Field>
+        {/* Inline under the field (prototype newLocHtml), not a dialog: the Locations create write + its exact Undo. */}
+        {quickLocation && (
+          <InlineNewLocation
+            onCancel={() => setQuickLocation(false)}
+            onCreated={(id) => { form.setValue("locationId", id, { shouldDirty: true }); setQuickLocation(false); }}
+            onUndone={(id) => { if (form.getValues("locationId") === id) form.setValue("locationId", "", { shouldDirty: true }); }}
+          />
+        )}
       </div>
       <Field label="Contact name"><Input {...form.register("siteContactName")} placeholder="Contact person on site" /></Field>
       <Field label="Contact phone"><Input {...form.register("siteContactPhone")} placeholder="+61 400 000 000" /></Field>
@@ -433,7 +449,6 @@ function WhereFields({ form, state }: { form: UseFormReturn<ProjectFormValues>; 
           <Input type="email" {...form.register("siteContactEmail")} placeholder="contact@example.com" />
         </Field>
       </div>
-      <QuickCreateLocation open={quickLocation} onOpenChange={setQuickLocation} onCreated={(id) => form.setValue("locationId", id)} />
     </div>
   );
 }

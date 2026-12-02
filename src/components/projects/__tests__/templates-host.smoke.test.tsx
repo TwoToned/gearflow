@@ -42,7 +42,6 @@ vi.mock("@/hooks/use-locations", () => ({ useLocations: () => [] }));
 vi.mock("@/hooks/use-org-tags", () => ({ useOrgTags: () => [] }));
 vi.mock("@/server/org-members", () => ({ getOrgMembers: vi.fn(async () => ({ members: [] })) }));
 vi.mock("@/server/projects", () => ({ peekNextProjectNumber: vi.fn(async () => "P-1") }));
-vi.mock("@/components/clients/quick-create-client", () => ({ QuickCreateClient: () => null }));
 vi.mock("@/hooks/use-templates", () => ({
   useTemplates: () => ({ templates: [], total: 0, truncated: false }),
   useTemplateWrites: () => ({ archive: vi.fn(), unarchive: vi.fn(), deleteForever: vi.fn(), apply: vi.fn(), undoApply: vi.fn() }),

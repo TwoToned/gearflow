@@ -213,6 +213,7 @@ import type * as lib_xeroGate from "../lib/xeroGate.js";
 import type * as lineItemMergeMaps from "../lineItemMergeMaps.js";
 import type * as lineItemWrites from "../lineItemWrites.js";
 import type * as locationMedia from "../locationMedia.js";
+import type * as locationCount from "../locationCount.js";
 import type * as locations from "../locations.js";
 import type * as locationsList from "../locationsList.js";
 import type * as locationsWrites from "../locationsWrites.js";
@@ -585,6 +586,7 @@ declare const fullApi: ApiFromModules<{
   lineItemMergeMaps: typeof lineItemMergeMaps;
   lineItemWrites: typeof lineItemWrites;
   locationMedia: typeof locationMedia;
+  locationCount: typeof locationCount;
   locations: typeof locations;
   locationsList: typeof locationsList;
   locationsWrites: typeof locationsWrites;

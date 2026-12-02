@@ -4,6 +4,7 @@ import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { assertStrLen } from "./lib/fieldGuards";
+import { assertAuditIdFree } from "./lib/audit";
 import { claimRowOpUndo, recordRowOp } from "./lib/rowOpUndo";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 
@@ -44,6 +45,7 @@ export const confirmNative = mutation({
     if (!asset || asset.organizationId !== a.orgId) throw new ConvexError({ code: "NOT_FOUND", message: "Asset not found." });
     const dup = await ctx.db.query("assetScanLogs").withIndex("by_cuid", (q) => q.eq("id", a.scanId)).first();
     if (dup) throw new ConvexError({ code: "DUPLICATE", message: "That scan was already recorded." });
+    await assertAuditIdFree(ctx, a.auditId); // the Undo finds its forward row by this id
     await ctx.db.insert("assetScanLogs", {
       id: a.scanId,
       organizationId: a.orgId,

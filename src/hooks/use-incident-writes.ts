@@ -18,6 +18,7 @@ export function useIncidentWrites() {
   const orgId = activeOrg?.id;
 
   const reportIssueM = useMutation(api.incidentWrites.reportIssueNative);
+  const undoReportM = useMutation(api.incidentWrites.undoReportNative);
 
   const actor = () => ({ userId: session?.user.id ?? "", userName: session?.user.name ?? "" });
   const requireOrg = (): string => {
@@ -26,8 +27,10 @@ export function useIncidentWrites() {
   };
 
   return {
-    reportIssue: async (data: IncidentReportFormValues): Promise<{ id: string }> => {
-      return reportIssueM({
+    /** `auditId` is the handle `undoReport` takes (a stocktake's `Report missing` offers it). */
+    reportIssue: async (data: IncidentReportFormValues): Promise<{ id: string; auditId: string }> => {
+      const auditId = createId();
+      const r = await reportIssueM({
         orgId: requireOrg(),
         recordId: createId(),
         linkId: createId(),
@@ -40,8 +43,13 @@ export function useIncidentWrites() {
         photos: data.photos,
         now: Date.now(),
         actor: actor(),
-        auditId: createId(),
+        auditId,
       });
+      return { ...r, auditId };
+    },
+    /** The exact reverse of ONE report, from its own audit row (ids only). */
+    undoReport: async (assetId: string, forwardAuditId: string): Promise<void> => {
+      await undoReportM({ orgId: requireOrg(), assetId, forwardAuditId, now: Date.now(), actor: actor() });
     },
   };
 }

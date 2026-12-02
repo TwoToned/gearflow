@@ -13,7 +13,12 @@ export const incidentReportSchema = z.object({
   incidentType: z.enum(["BROKEN_DAMAGED", "LOST_MISSING", "NEEDS_SERVICE"]),
   incidentSeverity: z.enum(["MINOR", "MAJOR"]),
   description: z.string().min(1, "Describe what happened").max(5000),
-  photos: z.array(z.string()).min(1, "At least one photo is required"),
+  photos: z.array(z.string()),
+}).superRefine((v, ctx) => {
+  // A lost unit has nothing to photograph (a stocktake reports it from a bare shelf); damage and service need one.
+  if (v.photos.length === 0 && v.incidentType !== "LOST_MISSING") {
+    ctx.addIssue({ code: "custom", path: ["photos"], message: "At least one photo is required" });
+  }
 });
 
 export type IncidentReportFormValues = z.input<typeof incidentReportSchema>;

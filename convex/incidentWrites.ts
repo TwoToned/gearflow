@@ -5,7 +5,8 @@ import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
-import { writeActivityLog } from "./lib/audit";
+import { assertAuditIdFree, writeActivityLog } from "./lib/audit";
+import { assertWithinUndoWindow } from "./lib/undoWindow";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { assertStrLen, assertArrayMax } from "./lib/fieldGuards";
 import * as enums from "./lib/validators";
@@ -123,7 +124,9 @@ export const reportIssueNative = mutation({
 
     assertStrLen(a.description, "description", { min: 1, max: 5000 });
     assertArrayMax(a.photos, "photos", 20);
-    if (a.photos.length === 0) {
+    // A lost unit has nothing to photograph (a stocktake reports it missing from a bare shelf), so only
+    // the damage / service reports need a photo.
+    if (a.photos.length === 0 && a.incidentType !== "LOST_MISSING") {
       throw new ConvexError("At least one photo is required to report an issue");
     }
 
@@ -135,6 +138,8 @@ export const reportIssueNative = mutation({
     if (dup && dup.organizationId !== a.orgId) throw new ConvexError("Maintenance record id already exists");
     if (dup) return { id: a.recordId };
 
+    // The Undo finds its forward row by this id: a taken id would let it act on a row the caller did not write.
+    await assertAuditIdFree(ctx, a.auditId);
     const title = `${INCIDENT_TYPE_LABEL[a.incidentType]} — ${asset.assetTag}`;
 
     await ctx.db.insert("maintenanceRecords", {
@@ -159,7 +164,13 @@ export const reportIssueNative = mutation({
     // Flip the asset's status immediately — product decision: no triage delay.
     // Unconditional aside from the RETIRED guard in resolveReportedAsset (unlike
     // maintenanceWrites' holdAssets, which only transitions FROM AVAILABLE).
-    await ctx.db.patch(asset._id, { status: targetAssetStatus(a.incidentType), updatedAt: a.now });
+    const statusAfter = targetAssetStatus(a.incidentType);
+    await ctx.db.patch(asset._id, { status: statusAfter, updatedAt: a.now });
+    // The exact Undo's snapshot (`undoReportNative`): read back from THIS row, never supplied by the caller.
+    const snapshot: IncidentReportDetails = {
+      kind: "incidentReport", serverSavedAt: Date.now(), recordId: a.recordId, linkId: a.linkId,
+      statusBefore: asset.status ?? null, updatedAtBefore: asset.updatedAt ?? null, statusAfter,
+    };
 
     await writeActivityLog(ctx, {
       id: a.auditId,
@@ -171,12 +182,79 @@ export const reportIssueNative = mutation({
       userId: actor.userId,
       userName: actor.userName,
       summary: `Reported issue: ${title}`,
+      details: snapshot,
       ...(a.projectId ? { projectId: a.projectId } : {}),
       assetId: asset.id,
       createdAt: a.now,
     });
 
     return { id: a.recordId };
+  },
+});
+
+/** What `reportIssueNative` writes into its own audit row (server-written): everything the exact Undo restores. */
+interface IncidentReportDetails {
+  kind: "incidentReport";
+  serverSavedAt: number;
+  recordId: string;
+  linkId: string;
+  /** The asset's status and `updatedAt` before the flip (`null` = absent: restored as absent). */
+  statusBefore: string | null;
+  updatedAtBefore: number | null;
+  statusAfter: string;
+}
+
+const isReportDetails = (d: unknown): d is IncidentReportDetails => {
+  const x = d as Partial<IncidentReportDetails> | null;
+  return !!x && x.kind === "incidentReport" && typeof x.serverSavedAt === "number" && typeof x.recordId === "string" && typeof x.linkId === "string" && typeof x.statusAfter === "string";
+};
+
+/**
+ * undoReportNative — the EXACT reverse of ONE `reportIssueNative`, addressed by its forward `auditId` (a stocktake's
+ * `Report missing` offers it). Ids only: the prior status and `updatedAt` come from the forward audit row. It refuses
+ * as a whole, changing nothing and spending no marker, unless: the caller is the person who reported it, it is inside the
+ * server-clock window, it is the first undo, the record is exactly as created (untouched, still `SCHEDULED`, one link row:
+ * the one the report inserted) and the asset still carries the status the report gave it, untouched since. Then it deletes
+ * the record and link and puts the asset back exactly (an absent status restored as absent).
+ */
+export const undoReportNative = mutation({
+  returns: v.object({ ok: v.boolean() }),
+  args: { orgId: v.string(), assetId: v.string(), forwardAuditId: v.string(), now: v.number(), actor: actorValidator },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "maintenance");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "maintenance", "create");
+    const actor = await resolveActor(ctx, a.actor);
+    const gone = new ConvexError({ code: "CHANGED_SINCE", message: "Can't undo: that report was changed since." });
+
+    const forward = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.forwardAuditId)).first();
+    if (!forward || forward.organizationId !== a.orgId || forward.entityType !== "asset" || forward.entityId !== a.assetId || forward.action !== "REPORT_ISSUE" || !isReportDetails(forward.details)) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "That report was not found, so it can't be undone." });
+    }
+    const d = forward.details;
+    const markerId = `undo:${a.forwardAuditId}`;
+    const marker = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", markerId)).first();
+    if (marker && marker.organizationId === a.orgId) throw new ConvexError({ code: "ALREADY_UNDONE", message: "That report was already undone." });
+    if (forward.userId !== actor.userId) throw new ConvexError({ code: "NOT_AUTHOR", message: "Only the person who reported it can undo it." });
+    assertWithinUndoWindow(d.serverSavedAt, Date.now(), "change");
+
+    const record = await ctx.db.query("maintenanceRecords").withIndex("by_cuid", (q) => q.eq("id", d.recordId)).unique();
+    if (!record || record.organizationId !== a.orgId) throw gone;
+    if (record.updatedAt !== forward.createdAt || record.createdAt !== forward.createdAt || (record.status ?? "SCHEDULED") !== "SCHEDULED") throw gone;
+    const links = await ctx.db.query("maintenanceRecordAssets").withIndex("by_maintenanceRecordId", (q) => q.eq("maintenanceRecordId", d.recordId)).take(3);
+    if (links.length !== 1 || links[0].id !== d.linkId || links[0].assetId !== a.assetId) throw gone;
+    const asset = await requireAssetInOrg(ctx, a.assetId, a.orgId);
+    if (asset.status !== d.statusAfter || asset.updatedAt !== forward.createdAt) throw gone;
+
+    await ctx.db.delete(links[0]._id);
+    await ctx.db.delete(record._id);
+    await ctx.db.patch(asset._id, { status: d.statusBefore ?? undefined, updatedAt: d.updatedAtBefore ?? undefined } as never);
+    await writeActivityLog(ctx, {
+      id: markerId, organizationId: a.orgId, action: "UNDO", entityType: "asset", entityId: asset.id, entityName: asset.assetTag,
+      userId: actor.userId, userName: actor.userName, summary: `Undid the issue report for ${asset.assetTag}`,
+      details: { undoOf: a.forwardAuditId }, assetId: asset.id, createdAt: a.now,
+    });
+    return { ok: true };
   },
 });
 
@@ -188,4 +266,6 @@ export const reportIssueNative = mutation({
  */
 export const agentOps: AgentOpsAnnotations = {
   reportIssueNative: { danger: "medium" },
+  // An exact reverse of one report: deletes the record and puts the asset's status back; confirm like a delete.
+  undoReportNative: { danger: "high" },
 };

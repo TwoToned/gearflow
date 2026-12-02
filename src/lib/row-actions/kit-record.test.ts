@@ -15,6 +15,10 @@ describe("kit page menu", () => {
     expect(spec.items.find((i) => i.key === "retire")?.confirm).toBeTruthy();
     expect(spec.items.at(-1)?.key).toBe("delete");
   });
+  it("Book a repair sits after Print label and is absent without its handler", () => {
+    expect(keys(page({ onBookRepair: noop }))).toEqual(["print", "book-repair", "duplicate", "retire", "delete"]);
+    expect(keys(page())).not.toContain("book-repair");
+  });
   it("Mark complete shows only for the reported-missing marker", () => {
     expect(keys(page({ reportedMissing: true }))[0]).toBe("complete");
   });

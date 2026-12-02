@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { ModelPrintLabelsDialog } from "@/components/assets/model-print-labels-dialog";
 import { DeleteKitDialog } from "@/components/kits/delete-kit-dialog";
+import { KitRepairPicker } from "@/components/kits/record/kit-repair-picker";
 import { DeleteDialog } from "@/components/ui/delete-dialog";
 import { ReportIssueDialog } from "@/components/warehouse/report-issue-dialog";
 import { scanHref } from "@/lib/scan-page";
@@ -20,7 +21,7 @@ import { buildKitMemberActions, buildKitMemberBulkActions, buildKitPageActions }
 import { showError } from "@/lib/show-error";
 import { useCanDo } from "@/lib/use-permissions";
 
-type Dialog = "force" | "labels" | "delete" | "add" | "addBulk" | { repair: { assetId: string; tag: string } } | null;
+type Dialog = "force" | "labels" | "delete" | "add" | "addBulk" | "repairPick" | { repair: { assetId: string; tag: string } } | null;
 
 /** Run a kit write, toast its outcome, refresh nothing by hand (the page subscribes live). */
 async function attempt(fn: () => Promise<unknown>, ok: string, fallback: string) {
@@ -110,6 +111,12 @@ function KitDialogs({ kit, dialog, setDialog, onForceReturn }: { kit: NativeKitD
         pending={false}
       />
       <DeleteKitDialog kitId={kit.id} kitLabel={label} open={dialog === "delete"} onOpenChange={toggle("delete")} onDeleted={() => router.push("/kits")} />
+      <KitRepairPicker
+        open={dialog === "repairPick"}
+        onOpenChange={toggle("repairPick")}
+        units={kit.serializedItems.map((si) => ({ assetId: si.assetId, tag: si.asset.assetTag, name: si.asset.model?.name ?? "" }))}
+        onPick={(u) => setDialog({ repair: { assetId: u.assetId, tag: u.tag } })}
+      />
       <ReportIssueDialog
         open={typeof dialog === "object" && dialog != null}
         onOpenChange={(o) => { if (!o) setDialog(null); }}
@@ -142,6 +149,7 @@ export function useKitVerbs(kit: NativeKitDetail, retired: boolean, reportedMiss
     onMarkComplete: may.update ? () => void actions.markComplete() : undefined,
     onCheckByScanning: checkByScanning,
     onPrintLabel: () => setDialog("labels"),
+    onBookRepair: may.repair && kit.serializedItems.length > 0 ? () => setDialog("repairPick") : undefined,
     onDuplicate: may.create ? () => router.replace(`/kits/${kit.id}?copy=1`) : undefined,
     onForceReturn: may.update ? () => setDialog("force") : undefined,
     onRetire: may.update ? () => void actions.retire() : undefined,

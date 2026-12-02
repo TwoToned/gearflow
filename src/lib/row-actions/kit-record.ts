@@ -20,6 +20,8 @@ export interface KitPageCtx {
   /** Opens the Scan page's check form on this kit (the one scan pipeline); never a second camera. */
   onCheckByScanning?: () => void;
   onPrintLabel?: () => void;
+  /** Opens the unit picker, then the existing Report issue / maintenance dialog for the chosen unit. */
+  onBookRepair?: () => void;
   onMarkComplete?: () => void;
   onDuplicate?: () => void;
   onForceReturn?: () => void;
@@ -29,7 +31,7 @@ export interface KitPageCtx {
   onDelete?: () => void;
 }
 
-type PageVerb = keyof Pick<KitPageCtx, "onMarkComplete" | "onCheckByScanning" | "onPrintLabel" | "onDuplicate" | "onForceReturn" | "onReinstate" | "onRetire" | "onDelete">;
+type PageVerb = keyof Pick<KitPageCtx, "onMarkComplete" | "onCheckByScanning" | "onPrintLabel" | "onBookRepair" | "onDuplicate" | "onForceReturn" | "onReinstate" | "onRetire" | "onDelete">;
 type MenuItem = Omit<ActionItem, "onSelect">;
 
 /** The page ⋯ in order; a verb shows when the caller has its handler AND `applies` says this kit can take it. */
@@ -37,6 +39,8 @@ const PAGE_ITEMS: [PageVerb, MenuItem, ((c: KitPageCtx) => boolean)?][] = [
   ["onMarkComplete", { key: "complete", label: "Mark complete", group: "edit", icon: CheckCircle2 }, (c) => c.reportedMissing],
   ["onCheckByScanning", { key: "scan-check", label: "Check by scanning…", group: "edit", icon: ScanLine }],
   ["onPrintLabel", { key: "print", label: "Print label…", group: "documents", icon: Printer }],
+  // Only a kit with a tagged unit in it has something to repair (a bulk member has no maintenance record).
+  ["onBookRepair", { key: "book-repair", label: "Book a repair…", group: "organise", icon: Wrench }],
   ["onDuplicate", { key: "duplicate", label: "New kit like this…", group: "organise", icon: Copy }],
   ["onForceReturn", { key: "force", label: "Force return…", group: "organise", icon: RotateCcw }, (c) => c.isOut],
   ["onReinstate", { key: "reinstate", label: "Reinstate", group: "organise", icon: Undo2 }, (c) => c.retired],
@@ -44,7 +48,7 @@ const PAGE_ITEMS: [PageVerb, MenuItem, ((c: KitPageCtx) => boolean)?][] = [
   ["onDelete", { key: "delete", label: "Delete kit…", group: "danger", icon: Trash2, danger: true }],
 ];
 
-/** `Mark complete · Check by scanning… · Print label… · New kit like this… · Force return… · ─ · Retire kit… / Reinstate · Delete kit…`. */
+/** `Mark complete · Check by scanning… · Print label… · Book a repair… · New kit like this… · Force return… · ─ · Retire kit… / Reinstate · Delete kit…`. */
 export function buildKitPageActions(ctx: KitPageCtx): ActionMenuSpec {
   return {
     items: PAGE_ITEMS.flatMap(([verb, item, applies]) => {

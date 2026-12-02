@@ -94,7 +94,7 @@ describe("Versions tab", () => {
     expect(within(rows[0]).getByText("44 lines · 36 planned · quote sent")).toBeTruthy();
     expect(within(rows[0]).getByText("vs v2: +2 lines · −1 line · 3 lines changed · +$1,970")).toBeTruthy();
     expect(within(rows[0]).getByText("$23,880")).toBeTruthy();
-    expect(within(rows[1]).getByText("42 lines")).toBeTruthy(); // plannedCount null: not claimed
+    expect(within(rows[1]).getByText("42 lines · never sent")).toBeTruthy(); // plannedCount null: not claimed
     expect(within(rows[2]).getByText("v1")).toBeTruthy(); // no facts: title and date only
   });
 

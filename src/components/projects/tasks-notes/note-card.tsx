@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { toast } from "sonner";
 
 import { formatDate } from "@/lib/formatters";
 import { parseRichText } from "@/lib/pdfme/plugins/helpers";
@@ -42,10 +41,13 @@ export function NoteCard({
   editable,
   saved,
   previewable,
+  placeholder = "Add notes…",
   onSave,
 }: {
   title: string;
   audience: string;
+  /** What this note is for (the prototype's per-note help text). */
+  placeholder?: string;
   value: string;
   editable: boolean;
   saved: { by: string; at: number } | undefined;
@@ -66,8 +68,8 @@ export function NoteCard({
     if (!editable || draft === value || saving) return;
     setSaving(true);
     try {
+      // No toast: the `Saved · name · date` line under the note is the feedback (prototype).
       await onSave(draft);
-      toast.success(`${title} saved`);
     } catch (e) {
       showError(e, { fallbackTitle: `Couldn't save the ${title.toLowerCase()}` });
     } finally {
@@ -103,7 +105,7 @@ export function NoteCard({
           rows={4}
           aria-label={`${title} · ${audience}`}
           className="w-full resize-y border-0 border-l-2 border-transparent bg-transparent px-2 py-1 text-base text-ink outline-none placeholder:text-muted focus:border-l-ink md:text-ui-text"
-          placeholder="Add notes…"
+          placeholder={placeholder}
         />
       ) : (
         <p className="whitespace-pre-wrap px-2 text-ui-text text-ink-2">{value || "—"}</p>

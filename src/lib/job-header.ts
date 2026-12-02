@@ -148,7 +148,7 @@ const UNLOCK_CONFIRM = {
 function jobLockProps(i: JobHeaderInput): DetailHeaderProps["lock"] {
   if (!i.lock || i.isTemplate) return undefined;
   const items: ActionItem[] = [
-    { key: "lock-finance", label: "Quotes and invoices", group: "organise", icon: Lock, onSelect: i.on.openFinance },
+    { key: "lock-finance", label: "Why is it locked?", group: "organise", icon: Lock, onSelect: i.on.openFinance },
   ];
   if (i.can.update && i.lock.canUnlockPricing) {
     items.unshift({ key: "unlock", label: "Unlock pricing", group: "edit", icon: LockOpen, onSelect: i.on.unlock, confirm: UNLOCK_CONFIRM });

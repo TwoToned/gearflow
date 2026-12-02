@@ -17,10 +17,10 @@ describe("readinessVerdict — before the gear leaves", () => {
     );
     expect(v.headline).toBe("Prep is held");
     expect(v.tone).toBe("held");
-    expect(v.lead).toBe("discussions blocks. Prep and dispatch are held.");
+    // Every blocker is named in the lead; the rows are what is left, unknown outranking a warning.
+    expect(v.lead).toBe("discussions blocks. Prep and dispatch are held. gear blocks.");
     expect(v.leadCheck?.id).toBe("discussions");
-    // The lead's blocker is not repeated; another blocker outranks unknown, which outranks a warning.
-    expect(v.rows.map((r) => `${r.id}:${r.severity}`)).toEqual(["gear:blocking", "conflicts:unknown", "crew:warning"]);
+    expect(v.rows.map((r) => `${r.id}:${r.severity}`)).toEqual(["conflicts:unknown", "crew:warning"]);
     expect(v.clear.map((c) => c.id)).toEqual(["gear"]);
   });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 
 import { ActionMenu } from "@/components/ui/action-menu";
 import { BulkBar } from "@/components/ui/bulk-bar";
@@ -276,6 +277,14 @@ export function TasksSection({
             </section>
           );
         })
+      )}
+
+      {tasks.length > 0 && (
+        <p>
+          <Link href="/my-tasks" className={cn("rounded-sm text-caption text-muted hover:text-ink hover:underline", focusRing)}>
+            My tasks across every job ›
+          </Link>
+        </p>
       )}
 
       {selectMode && selected.size > 0 && <BulkBar selection={{ count: selected.size, clear: clearSelection }} actions={bulkActions} noun="task" />}

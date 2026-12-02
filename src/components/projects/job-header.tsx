@@ -34,8 +34,6 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
 import type { JobTabKey } from "@/lib/job-tabs";
 import { cn, focusRing } from "@/lib/utils";
-import { formatLabel } from "@/lib/formatters";
-import { PROJECT_TYPE_LABELS } from "@/lib/project-type-labels";
 import { api } from "../../../convex/_generated/api";
 
 export interface JobHeaderProject {
@@ -130,7 +128,6 @@ function useHeaderLabels(projectId: string, enabled: boolean): JobHeaderInput["l
 function metaParts(project: JobHeaderProject): React.ReactNode[] {
   return [
     <span key="n" className="t-mono text-ink-2">{project.projectNumber}</span>,
-    ...(project.type ? [<span key="t">{PROJECT_TYPE_LABELS[project.type] ?? formatLabel(project.type)}</span>] : []),
     ...(project.client
       ? [<Link key="c" href={`/clients/${project.client.id}`} className={linkClass}>{project.client.name}</Link>]
       : []),

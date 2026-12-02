@@ -232,7 +232,7 @@ describe("JobHeader", () => {
     lock = { ...lock, pricingLocked: true, canUnlockPricing: false };
     setup();
     await userEvent.click(screen.getByRole("button", { name: "Pricing locked" }));
-    expect(await screen.findByRole("menuitem", { name: "Quotes and invoices" })).toBeTruthy();
+    expect(await screen.findByRole("menuitem", { name: "Why is it locked?" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "Unlock pricing" })).toBeNull();
   });
 

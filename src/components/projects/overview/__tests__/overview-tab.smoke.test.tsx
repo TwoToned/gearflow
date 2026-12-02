@@ -264,16 +264,16 @@ describe("Overview › money lines", () => {
     setReads({ "invoices:listForProject": [{ ...ISSUED, total: 23880, amountPaid: 23880 }] });
     setup();
     const money = screen.getByRole("region", { name: "Money" }).textContent;
-    expect(money).toContain("Paid in full · $0.00 outstanding");
+    expect(money).toContain("Paid in full · $23,880.00 of $23,880.00");
     expect(money).toContain("Fully invoiced");
   });
 
-  it("nothing raised says so with the client's partial default, as the card did", () => {
+  it("nothing raised says so with the client's up-front share and the balance to raise", () => {
     setReads({ "invoices:listForProject": [] });
     setup();
-    expect(screen.getByRole("region", { name: "Money" }).textContent).toContain(
-      "Not started · Hilton's partial invoices default to 25%. Nothing raised yet.",
-    );
+    const text = screen.getByRole("region", { name: "Money" }).textContent;
+    expect(text).toContain("Nothing invoiced yet · Hilton pays 25% up front");
+    expect(text).toContain("Balance $23,880.00 to raise");
   });
 
   it("a never-sent quote offers Send quote", async () => {
@@ -290,13 +290,16 @@ describe("Overview › money lines", () => {
     const user = userEvent.setup();
     setup();
     const money = screen.getByRole("region", { name: "Money" });
-    expect(money.textContent).toContain(
-      "Awaiting payment · $5,000.00 outstanding · $5,000.00 invoiced to date · $18,880.00 not yet raised",
-    );
-    expect(money.textContent).toContain("Last: INV-0041 deposit issued");
+    expect(money.textContent).toContain("$5,000.00 outstanding · INV-0041");
+    expect(money.textContent).toContain("Balance $18,880.00 to raise");
 
     await user.click(within(money).getByRole("button", { name: "+ Invoice ▾" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Partial balance…" }));
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual([
+      "Partial balance…25% default",
+      "Remaining balance$18,880.00",
+      "Issue & send on Finance",
+    ]);
+    await user.click(screen.getByRole("menuitem", { name: /Partial balance…/ }));
     expect(screen.getByTestId("partial-invoice")).toBeTruthy();
 
     await user.click(within(money).getByRole("button", { name: "Record payment" }));

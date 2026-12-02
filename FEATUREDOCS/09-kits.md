@@ -240,3 +240,13 @@ rate changes after the fact — the same "office decides" boundary
 `resyncProjectAccessoriesNative` draws around a kept accessory. Repricing an
 already-quoted child from a catalog-rate change is a distinct, un-designed
 feature, not part of membership resync.
+
+## Kits list, run 3
+- Row ⋯: `Job #n` (the booking's job, `state.booking.projectId`), `Print list`, `Archive…` (red, confirmed; offered only for a
+  kit the server would retire: Available or Incomplete) and `Reinstate` on a retired kit. Archive is the kit RETIRE
+  (`kitWrites.archiveNative` / `kitUndoWrites.undoArchiveNative`: the Undo puts the kit and every released member back and
+  refuses naming why if any moved on); Reinstate is `reinstateNative` (the kit comes back empty).
+- Bulk `Archive n` runs the same write per kit through `runBulk` (a kit that is out is skipped and named) with ONE Undo for
+  the batch. There is no bulk `Duplicate` (a copy needs a tag reserved per kit and a decision on members).
+- `Condition` is a filter word (`kitsList.listPage` `conditionIn`; absent reads GOOD). Page ⋯: `Export this view (CSV)`
+  (`exportKitsView`, no cost) and `Show retired kits`.

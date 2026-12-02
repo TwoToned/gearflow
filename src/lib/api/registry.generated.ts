@@ -26860,6 +26860,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "array"
       },
       {
+        "name": "conditionIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
         "name": "locationIdIn",
         "optional": true,
         "type": "array"
@@ -26911,7 +26916,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "9d48bad50f73878d",
+    "argsSha": "946563380bfd89ff",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "One page of the Kits list with derived state (Incomplete / Reserved / Available), item count and filters.",
@@ -30155,6 +30160,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "number"
       },
       {
+        "name": "parentIdIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
         "name": "search",
         "optional": true,
         "type": "string"
@@ -30186,7 +30196,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "cdb195d9c34f1b54",
+    "argsSha": "204dc8866c4a0cf1",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "One page of the Locations list with stored count, capacity and fill, bin-label state and last movement.",
@@ -31525,6 +31535,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "agentReachable": true,
     "args": [
       {
+        "name": "assignedToIdIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
         "name": "now",
         "optional": true,
         "type": "number"
@@ -31581,7 +31596,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "fe6e51b3e06d6610",
+    "argsSha": "3ca853f1355594a4",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "One page of the Maintenance list with derived Open / Overdue / Scheduled / Done segments, linked assets and assignee. Cost only for callers who can see job cost.",

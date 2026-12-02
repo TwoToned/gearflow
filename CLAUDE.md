@@ -358,6 +358,16 @@ this reason — don't revert them to `@base-ui/react/popover`. See FEATUREDOCS/0
 - **There is ONE batch sub-hire core**, `convex/lib/subHireCoverBatch.ts` (`coverShortfallManyNative` /
   `undoShortfallManyNative`), shared by the Schedule and Overbookings. Never write a second.
 
+### List pages run 3 — one mixed Assets table, cost-gated ROI, one view-export walk
+- **The Assets registry is ONE table** (`assetsMixed.listPage`): `Kind` is a filter word, never a dataset swap. A row's menu,
+  href and Retire/Reinstate route by the ROW'S kind (`rowKindOf`); never branch on a page-level kind again. Bulk rows have
+  no `rowExtras` (only serial ids are asked for next-due / job).
+- **The Models `ROI` column is DERIVED and cost-gated** (`roi.modelRoiPercents`: absent rows for a `noFinancials` key or a
+  caller who cannot read reports; never a stored figure; asked for only once the column is on screen). Models / Kits bulk
+  `Archive` reuse the existing exact-Undo writes (`modelWrites.archiveNative`, `kitWrites.archiveNative`): never a second.
+- **Every `Export this view` is a server walk** (`src/server/list-export.ts`, `list-export-gear.ts`, `walkView`): the
+  filters come from the URL through the list's own spec, the read's own gate and redaction apply, no cost column ever.
+
 ### ⚠️ Never regenerate `convex/schema.ts` over itself
 `scripts/generate-convex-schema.cjs` is a **scaffolding** tool, not a source of truth.
 The checked-in schema has diverged on purpose: hand-added `searchIndex`/composite

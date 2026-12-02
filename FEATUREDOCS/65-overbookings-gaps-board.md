@@ -308,3 +308,8 @@ pattern discoverable as "the two outliers," not a guess.
   the all-or-nothing core in `convex/lib/subHireCoverBatch.ts` (one core, never a second), through the Schedule's
   `SubHireShortDialog`. Per-job quantity is the board's own `jobShorts`. One toast, one exact Undo. Bulk `Open n jobs`
   opens each distinct job in its own tab.
+
+## List run 3: Job filter and page menu
+- `Job` is a filter word over the board's own rows (`jobOptions`, `filterByJob`, in-memory like `Kind`). The page ⋯ holds
+  `Schedule` (`/availability`), `Crew planner` (`/crew/planner`), `Export this view (CSV)` (the filtered rows through `toCsv`)
+  and `Print sheet` (the browser's print). Bulk `Open n jobs` still opens up to n tabs (owner question pending).

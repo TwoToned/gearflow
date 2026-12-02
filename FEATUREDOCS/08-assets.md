@@ -604,11 +604,44 @@ line-item design.
 - **Category** is a sort key (allow-list in `gearCostFields.ts`) and a `Group ▾` word (`groupKeyOf`).
 - **Mixed serial + bulk table** (`convex/assetsMixed.ts` `listPage`): one filtered / sorted / paginated list of both kinds
   (bulk lines only for a caller who also passes `bulkAsset` read; serial-only segments and a condition filter list serial
-  units only; no cost sort key). The read exists and is tested; the Assets page still shows one kind at a time (see the
-  hand-back "Not done").
+  units only; no cost sort key). **The Assets page now reads it** (run 3): ONE table, `Kind` (Serialised / Bulk) is a filter
+  word, not a dataset swap. A bulk line prints `bulk` as its Serial and `n of m in` under its model; its menu, href and
+  Retire route by the ROW'S OWN kind (`rowKindOf`, `assetMenu`), the bulk bar's unit verbs act on the serial units in the
+  selection and Retire takes every selected row (each to its own write, one Undo).
 - **Bulk** `Move n to…` (the Bulk edit dialog's location), `Schedule service n` (the unit page's Schedule service dialog,
   ONE preventative maintenance job linking every selected unit, Undo = the existing `undoCreate`), `Print labels n`
   (desktop; the model page's label sheet).
 - **`Export this view (CSV)`** replaces the full-registry export in the page ⋯: `exportAssetsView` (same shape as the
   Jobs one; no cost column) behind `asset:read`, for every reader.
-- **Owner column**: not built; there is no asset owner field yet (another lane adds it).
+- **Owner column** (opt-in, ⋯ › Columns): `ownerText` (`src/lib/asset-owner.ts`, the same one the asset page prints) over the
+  asset's `ownerUserId` / `ownerName`; a unit with neither is `Owned`.
+
+## Assets registry, run 3 (lists)
+- `assetsMixed.listPage` takes `kind` (`serialized` | `bulk`) and its `segmentCounts` add a bulk line to `All` / `Retired`
+  (so the strip's count matches the rows). Sorting keeps the allow-list (no quantity key: a bulk line has no per-unit status).
+- **`Print labels for this view`** (`labelsAssetsView`, a capped sheet of `LABEL_ROW_CAP` labels, the same
+  `ModelPrintLabelsDialog`) and `Show retired` join the page ⋯; `Export this view` now walks the mixed read.
+
+## Models list, run 3
+- **Manufacturer** is a filter word (`modelsList.listPage` `manufacturerIn`; options are `segmentCounts.manufacturers`, derived).
+- **ROI** is an opt-in column: `roi.modelRoiPercents` (allocated revenue over fleet capital, the same snapshot rollups and
+  counted statuses `getModelRoi` reads, computed on read, never stored). It is asked for ONLY once its column is on screen
+  (the cells call `want`), is ABSENT for a `noFinancials` key or a caller who cannot read reports, prints `—` with no
+  capital signal and `at least n%` when a model's rollups were cut at the per-model cap.
+- **Bulk `Archive n`** is `useModelVerbs.archiveMany`: the SAME soft `archiveNative` per model (its own audit row and
+  `fieldEditUndo` snapshot), skipped rows named, ONE Undo that reverses exactly the models that call archived.
+- `Export this view (CSV)` (`exportModelsView`, no cost column) for every reader; the whole-registry CSV stays for `model:create`.
+
+## Locations, Maintenance, Test & tag, Sales stock, Overbookings: lists run 3
+- Every `Export this view (CSV)` is a server action (`src/server/list-export-gear.ts`, one `walkView` helper over the list's
+  own paginated read and its own spec, `src/lib/list-export-walk.ts`); never a client-built CSV of "the page".
+- Locations: capacity is a `FillBar` (amber past 85%; the phone folds the text fact), Last movement reads `Today 09:00` /
+  `4 Nov`, `Parent` is a filter word (`parentIdIn`), `Print bin labels for this view`. Locations have no archived state, so
+  there is no Archive (Delete stays a confirmed row verb).
+- Maintenance: the Due cell reads `7d overdue` (red) / `Today` / `Done 4 Nov`; the status word is the record's OWN status
+  (Overdue no longer replaces it) with `· pass` / `· fail` after it; `Assigned` is a filter word (`assignedToIdIn`) with
+  `Mine` and `Awaiting parts` shipped views; `Asset <tag>` is a row verb.
+- Test & tag: `Print tag` row verb and `Export registry (CSV)` (server default due-soon horizon).
+- Sales stock: page ⋯ `Models` and `Export this view (CSV)`.
+- Overbookings: `Job` filter word (the board's distinct jobs), page ⋯ `Schedule`, `Crew planner`, `Export this view`, `Print sheet`.
+- Clients and Suppliers: `Export this view (CSV)` (money only when the list's read sent it).

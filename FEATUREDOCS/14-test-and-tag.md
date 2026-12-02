@@ -377,3 +377,7 @@ Models can set:
   ≈ 08:00 AEST). Executor stays in Next because it reads org/member/user (Postgres/
   Better Auth). **Dormant until `ENABLE_CONVEX_CRONS=true`** on the Convex deployment
   (+ `CONVEX_CRON_TARGET_URL` + `CRON_SECRET`); until then the external cron triggers it.
+
+## List run 3
+- Row ⋯ `Print tag` opens the same print dialog the bulk `Print tags` does; page ⋯ `Export registry (CSV)` is
+  `exportTestTagView` (the list's own read and spec, the server's default due-soon horizon).

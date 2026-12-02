@@ -23633,6 +23633,9 @@ export const OPENAPI_DOCUMENT = {
                       "categoryIdIn": {
                         "type": "array"
                       },
+                      "conditionIn": {
+                        "type": "array"
+                      },
                       "locationIdIn": {
                         "type": "array"
                       },
@@ -25868,6 +25871,9 @@ export const OPENAPI_DOCUMENT = {
                       "pageSize": {
                         "type": "number"
                       },
+                      "parentIdIn": {
+                        "type": "array"
+                      },
                       "search": {
                         "type": "string"
                       },
@@ -27719,6 +27725,9 @@ export const OPENAPI_DOCUMENT = {
                   "args": {
                     "type": "object",
                     "properties": {
+                      "assignedToIdIn": {
+                        "type": "array"
+                      },
                       "page": {
                         "type": "number"
                       },

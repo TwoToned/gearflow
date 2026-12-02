@@ -5,6 +5,7 @@
  */
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
 import { formatDate } from "@/lib/formatters";
+import { toCsv } from "@/lib/csv";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, StatusValue } from "@/lib/primitives/types";
 import { applianceTypeLabels, equipmentClassLabels } from "@/lib/status-labels";
@@ -134,4 +135,26 @@ export function testTagRowOf(t: TestTagSource, menu?: ActionMenuSpec): LineRowDa
     asset: textFact(t.linkedAsset?.assetTag),
   };
   return { id: t.id, kind: "asset", title: t.description, subtitle: t.testTagId, facts, status: testTagStatus(t), menu, href: `/test-and-tag/${t.id}` };
+}
+
+// ─── Export ──────────────────────────────────────────────────────────────
+
+/** The CSV of `Export registry (CSV)` (every item matching the filters): the table's columns, the state as its word. */
+export function testTagViewCsv(rows: TestTagSource[]): string {
+  const day = (ms: number | null) => (ms == null ? "" : formatDate(new Date(ms)));
+  return toCsv(
+    ["Tag ID", "Description", "Class", "Appliance type", "Profile", "Result", "Last test", "Next due", "Tester", "Linked asset"],
+    rows.map((t) => [
+      t.testTagId,
+      t.description,
+      t.equipmentClass ? (equipmentClassLabels[t.equipmentClass] ?? t.equipmentClass) : "",
+      t.applianceType ? (applianceTypeLabels[t.applianceType] ?? t.applianceType) : "",
+      t.profile ?? "",
+      STATE_STATUS[t.state].label,
+      day(t.lastTestDate),
+      day(t.nextDueDate),
+      t.tester ?? "",
+      t.linkedAsset?.assetTag ?? "",
+    ]),
+  );
 }

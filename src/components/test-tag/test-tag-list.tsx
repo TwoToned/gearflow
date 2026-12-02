@@ -23,6 +23,9 @@ import { useStableNow } from "@/hooks/use-stable-now";
 import { useTestProfiles } from "@/hooks/use-test-profiles";
 import { useTestTagWrites } from "@/hooks/use-test-tag-writes";
 import { useActiveOrganization } from "@/lib/auth-client";
+import { downloadCsv } from "@/lib/download-csv";
+import { exportTestTagView } from "@/server/list-export-gear";
+import { plural } from "@/lib/list-write-toast";
 import {
   TEST_TAG_COLUMNS,
   TEST_TAG_ITEM_HEADER,
@@ -111,6 +114,17 @@ function TestTagListInner({ orgId }: { orgId: string | undefined }) {
     }
   };
 
+  /** `Export registry (CSV)`: every item matching the current filters (the server rebuilds them from the URL). */
+  const exportRegistry = async () => {
+    try {
+      const r = await exportTestTagView({ query: window.location.search.replace(/^\?/, ""), now });
+      downloadCsv(r.csv, "test-and-tag.csv");
+      toast.success(r.truncated ? `Exported the first ${plural(r.count, "item")} of this view` : `Exported ${plural(r.count, "item")}`);
+    } catch (e) {
+      showError(e, { fallbackTitle: "Could not export" });
+    }
+  };
+
   const rows = items.map((t) => {
     const row = testTagRowOf(
       t,
@@ -119,6 +133,7 @@ function TestTagListInner({ orgId }: { orgId: string | undefined }) {
         onQuickTest: canCreate ? () => router.push("/scan?mode=tt") : undefined,
         onReactivate: canUpdate && t.state === "RETIRED" ? () => void reactivate(t.id, t.testTagId) : undefined,
         onSchedule: canSchedule && t.state !== "RETIRED" ? () => setScheduling([scheduleItem(t)]) : undefined,
+        onPrintTag: () => setPrinting([t.id]),
         onExportReport: canReport ? () => void window.open(itemHistoryReportUrl(t.id), "_blank") : undefined,
       }),
     );
@@ -150,6 +165,7 @@ function TestTagListInner({ orgId }: { orgId: string | undefined }) {
         onSync: canCreate ? () => void sync() : undefined,
         onQuickTest: canCreate ? () => router.push("/scan?mode=tt") : undefined,
         onReports: canReport ? () => setReportsOpen(true) : undefined,
+        onExport: () => void exportRegistry(),
       })}
       bulk={(ids) =>
         buildTestTagBulkActions({

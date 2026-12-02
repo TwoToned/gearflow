@@ -8,6 +8,7 @@ import { walkPages, type Page, type ViewExport } from "@/lib/list-export-walk";
 import { KITS_SPEC, kitsQueryArgs, kitsViewCsv, type KitSource } from "@/lib/list-views/kits";
 import { LOCATIONS_SPEC, locationsQueryArgs, locationsViewCsv, type LocationSource } from "@/lib/list-views/locations";
 import { MAINTENANCE_SPEC, maintenanceQueryArgs, maintenanceViewCsv, type MaintenanceSource } from "@/lib/list-views/maintenance";
+import { TEST_TAG_SPEC, testTagQueryArgs, testTagViewCsv, type TestTagSource } from "@/lib/list-views/test-tag";
 import { MODELS_SPEC, modelsQueryArgs, modelsViewCsv, type ModelSource } from "@/lib/list-views/models";
 import { LABEL_ROW_CAP, EXPORT_PAGE_SIZE, listViewExportSchema, type ListViewExportInput } from "@/lib/validations/list-export";
 import { api } from "../../convex/_generated/api";
@@ -69,4 +70,12 @@ export async function exportMaintenanceView(input: ListViewExportInput): Promise
     asPage(await (await getConvexClient()).query(api.maintenanceList.listPage, { orgId, ...maintenanceQueryArgs(state, now), page, pageSize: EXPORT_PAGE_SIZE })),
   );
   return { csv: maintenanceViewCsv(rows), count: rows.length, truncated };
+}
+
+/** The export uses the server's default due-soon horizon (the org's own setting is a page-side read). */
+export async function exportTestTagView(input: ListViewExportInput): Promise<ViewExport> {
+  const { rows, truncated } = await walkView<TestTagSource>(input, "testTag", TEST_TAG_SPEC, async (orgId, state, now, page) =>
+    asPage(await (await getConvexClient()).query(api.testTagList.listPage, { orgId, ...testTagQueryArgs(state, now, undefined), page, pageSize: EXPORT_PAGE_SIZE })),
+  );
+  return { csv: testTagViewCsv(rows), count: rows.length, truncated };
 }

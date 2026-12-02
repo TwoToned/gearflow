@@ -1,4 +1,4 @@
-import { Archive, CalendarPlus, ExternalLink, FileDown, FileText, Printer, RefreshCw, RotateCcw, Trash2, Zap } from "lucide-react";
+import { Archive, CalendarPlus, Download, ExternalLink, FileDown, FileText, Printer, RefreshCw, RotateCcw, Trash2, Zap } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 
@@ -18,6 +18,8 @@ export interface TestTagActionCtx {
   onSchedule?: () => void;
   /** Absent without `reports:view`: that item's history as a PDF. */
   onExportReport?: () => void;
+  /** `Print tag`: the label for this item (the same dialog the bulk `Print tags` opens). */
+  onPrintTag?: () => void;
 }
 
 type Entry = ActionItem | false | undefined | null;
@@ -28,6 +30,7 @@ export function buildTestTagActions(ctx: TestTagActionCtx): ActionMenuSpec {
     ctx.onQuickTest && { key: "quick-test", label: "Quick test", group: "organise", icon: Zap, onSelect: ctx.onQuickTest },
     ctx.onReactivate && { key: "reactivate", label: "Reactivate", group: "organise", icon: RotateCcw, onSelect: ctx.onReactivate },
     ctx.onSchedule && { key: "schedule", label: "Schedule…", group: "organise", icon: CalendarPlus, onSelect: ctx.onSchedule },
+    ctx.onPrintTag && { key: "print-tag", label: "Print tag", group: "documents", icon: Printer, onSelect: ctx.onPrintTag },
     ctx.onExportReport && { key: "export-report", label: "Export report", group: "documents", icon: FileDown, onSelect: ctx.onExportReport },
   ];
   return { items: entries.filter((e): e is ActionItem => !!e) };
@@ -43,11 +46,12 @@ export function buildTestTagBulkActions(ctx: { onPrintTags?: () => void; onSched
 }
 
 /** The page ⋯ words: Sync from assets, Quick test, Reports… (the dialog; absent without `reports:view`). */
-export function buildTestTagPageMenu(ctx: { onSync?: () => void; onQuickTest?: () => void; onReports?: () => void }): ActionMenuSpec {
+export function buildTestTagPageMenu(ctx: { onSync?: () => void; onQuickTest?: () => void; onReports?: () => void; onExport?: () => void }): ActionMenuSpec {
   const entries: Entry[] = [
     ctx.onSync && { key: "sync", label: "Sync from assets", group: "organise", icon: RefreshCw, onSelect: ctx.onSync },
     ctx.onQuickTest && { key: "quick-test", label: "Quick test", group: "organise", icon: Zap, onSelect: ctx.onQuickTest },
     ctx.onReports && { key: "reports", label: "Reports…", group: "documents", icon: FileText, onSelect: ctx.onReports },
+    ctx.onExport && { key: "export", label: "Export registry (CSV)", group: "reporting", icon: Download, onSelect: ctx.onExport },
   ];
   return { items: entries.filter((e): e is ActionItem => !!e) };
 }

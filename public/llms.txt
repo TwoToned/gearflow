@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (763 agent-reachable)
+## Operations (766 agent-reachable)
 
 ### (uncategorised)
 - `categorySlotsWrites.moveSubHireGroupToCategory` (mutation, scope: project:manage_line_items,subHire:update)
@@ -431,6 +431,9 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `customFieldDefinitionsWrites.createNative` (mutation, scope: orgSettings:update)
 - `customFieldDefinitionsWrites.removeNative` (mutation, scope: orgSettings:update)
 - `customFieldDefinitionsWrites.updateNative` (mutation, scope: orgSettings:update)
+- `jobTypePaperwork.list` (query, scope: orgSettings:read)
+- `jobTypePaperwork.setNative` (mutation, scope: orgSettings:update)
+- `jobTypePaperwork.undoSetNative` (mutation, scope: orgSettings:update)
 - `notificationEmailLogs.getById` (query, scope: orgSettings:read)
 - `notificationEmailLogs.list` (query, scope: orgSettings:read)
 - `projectServicesWrites.createServiceTemplateNative` (mutation, scope: orgSettings:update)

@@ -2346,6 +2346,20 @@ export default defineSchema({
     .index("by_fileId", ["fileId"])
     .index("by_projectId_fileId", ["projectId", "fileId"]),
 
+  // JobTypePaperwork — the file categories a job TYPE requires before it is
+  // paperwork-ready (owner decision 2026-12-02). One row per (org, type) that
+  // has a list; an absent row = no requirement. The readiness row on the job's
+  // Overview is DERIVED from this list against the job's Files (never stored).
+  jobTypePaperwork: defineTable({
+    organizationId: v.string(),
+    projectType: enums.ProjectType,
+    categories: v.array(enums.ProjectMediaType),
+    createdAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_organizationId", ["organizationId"])
+    .index("by_organizationId_projectType", ["organizationId", "projectType"]),
+
   // ClientMedia
   clientMedia: defineTable({
     id: v.string(),

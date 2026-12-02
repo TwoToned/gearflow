@@ -23875,6 +23875,147 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "jobTypePaperwork.list",
+    "module": "jobTypePaperwork",
+    "fn": "list",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "orgSettings",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "orgSettings",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "549a746c6908f6ab",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "List the file categories each job type requires on file before a job reads as paperwork-ready.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "jobTypePaperwork.setNative",
+    "module": "jobTypePaperwork",
+    "fn": "setNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "orgSettings",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "orgSettings",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "categories",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectType",
+        "optional": false,
+        "type": "union"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "17eb1a0836415d20",
+    "returnsSha": "ae89cc02a403f0b7",
+    "stability": "tracks-app",
+    "summary": "Set the file categories one job type requires on file (replaces that type's list). Exactly undoable by its audit id.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "jobTypePaperwork.undoSetNative",
+    "module": "jobTypePaperwork",
+    "fn": "undoSetNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "orgSettings",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "orgSettings",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectType",
+        "optional": false,
+        "type": "union"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "f0d259cff5be2042",
+    "returnsSha": "2b7a1612c9b5a7f9",
+    "stability": "tracks-app",
+    "summary": "Exactly undo a recent job-paperwork change by its audit id (refuses if the list changed since).",
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "kitAllocations.getKitAllocation",
     "module": "kitAllocations",
     "fn": "getKitAllocation",
@@ -46275,7 +46416,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "argsSha": "ac20f94bd020f7de",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
-    "summary": "Readiness checks for one project: gear shortage, unconfirmed crew, understaffed services, unpriced lines, unplanned packing, open incidents, overdue tasks (when `now` is given).",
+    "summary": "Readiness checks for one project: gear shortage, unconfirmed crew, understaffed services, unpriced lines, unplanned packing, open incidents, overdue tasks (when `now` is given), and the paperwork the job's type requires against its Files.",
     "danger": "low",
     "mcpTier": 1,
     "agentAccess": null,
@@ -73177,10 +73318,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1410,
-  agentReachable: 763,
-  queries: 495,
-  mutations: 915,
-  agentReachableQueries: 357,
-  agentReachableMutations: 406,
+  total: 1413,
+  agentReachable: 766,
+  queries: 496,
+  mutations: 917,
+  agentReachableQueries: 358,
+  agentReachableMutations: 408,
 } as const;

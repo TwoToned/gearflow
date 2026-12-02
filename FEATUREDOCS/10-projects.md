@@ -1274,8 +1274,9 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
 - **Templates chip** in the add popover lists saved group templates (empty-query `browse` chip) and applies one through the existing
   `groupTemplatesWrites.applyNative` (no exact reverse: the toast says to delete the group).
 - **Accessory `Packs into…`** plans ONE accessory line through the packing tab's `planInto` (open cases only).
-- **Shortfall sheet**: explicit `Add to draft order SH-n` / `New order`. Not built: a `Lands in <category>` note (the new line's
-  placement is the order group's, not the short line's).
+- **Shortfall sheet**: explicit `Add to draft order SH-n` / `New order`, and (BK-E4) a `Lands in <category>, next to this line` note:
+  `coverShortfallNative` now sends the covered item's `targetCategoryId` (the short line's own category unless the caller names
+  another; the nested add re-checks it is on the job).
 - **Group `Charge as extra`** (BK-E4, owner decision 2026-12-01) is built: one optional per-line flag, one derived rule
   (`convex/lib/groupExtra.ts`), one dedicated write with an exact Undo, refused on a pricing-locked live version. See
   [74](./74-category-price-rollup-group-disclosure.md#charge-as-extra-a-member-that-bills-beside-the-bundle).

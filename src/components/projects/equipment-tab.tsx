@@ -79,7 +79,7 @@ import { AccessoryRemovalDialog } from "./accessory-removal-dialog";
 import { planAfterPuttingBack, planAfterRemoving, planInputOf, removalNeedsReason } from "@/lib/accessory-plan-row";
 import type { AccessoryPlanInput } from "@/hooks/use-line-item-writes";
 import { SubHireOrderDialog } from "./sub-hire-order-dialog";
-import { SubHireShortfallSheet, type ShortfallTarget } from "./sub-hire-shortfall-sheet";
+import { SubHireShortfallSheet, shortfallWithCategory, type ShortfallTarget } from "./sub-hire-shortfall-sheet";
 import {
   type LineItemData,
   type GroupData,
@@ -1864,6 +1864,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
             .then(() => invalidate())
             .catch((e: Error) => toast.error(e.message));
         }}
+        onToggleRoi={(line) => toggleRoiExclusionMut.mutate({ item: line })}
         onEditAccessories={(line) => {
           // The ONE accessory editor (spec §7.2): swap this dialog for it.
           setEditLineItem(null);
@@ -1930,7 +1931,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
 
       {/* Shortfall → sub-hire sheet (row ⋯ › "Sub-hire shortfall") */}
       <SubHireShortfallSheet
-        target={shortfall ?? shortfallQueue[0] ?? null}
+        target={shortfallWithCategory(shortfall ?? shortfallQueue[0] ?? null, typedCategories)}
         projectId={projectId}
         orgId={orgId}
         hireStart={rentalStartDate}

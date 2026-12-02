@@ -35,6 +35,20 @@ import type { LineItemData } from "./equipment-row-types";
 export interface ShortfallTarget {
   item: LineItemData;
   short: number;
+  /** The short line's category name, for the `Lands in <category>` note (the new line is placed there). */
+  categoryName?: string;
+}
+
+/** Attach the short line's category name. A line does not carry its category: the tree position is the placement,
+ *  so the category is the one whose loose lines or groups hold it (the server places by the stored `categoryId`). */
+export function shortfallWithCategory(
+  target: ShortfallTarget | null,
+  categories: { name: string; lineItems?: { id: string }[]; groups?: { lineItems?: { id: string }[] }[] }[],
+): ShortfallTarget | null {
+  if (!target) return target;
+  const id = target.item.id;
+  const cat = categories.find((c) => c.lineItems?.some((i) => i.id === id) || c.groups?.some((g) => g.lineItems?.some((i) => i.id === id)));
+  return cat ? { ...target, categoryName: cat.name } : target;
 }
 
 interface DraftOrderRef {
@@ -241,6 +255,9 @@ function ShortfallBody({ target, ...p }: Omit<SubHireShortfallSheetProps, "targe
               New order
             </label>
           </div>
+        )}
+        {target.categoryName && (
+          <p className="text-caption text-muted">Lands in {target.categoryName}, next to this line.</p>
         )}
         <p className="text-caption text-muted">
           {supplierId ? (draft ? `Adds to draft order ${draft.orderNumber}.` : "Creates a new draft order.") : "Pick a supplier."}

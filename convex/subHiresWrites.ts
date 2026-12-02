@@ -1453,9 +1453,13 @@ export const coverShortfallNative = mutation({
       });
     }
     const { modelId, description, quantity, unitCost, unitCharge, pricingType, duration, discount, showOnQuote, showOnDocs, notes } = a;
+    // The covered units land beside the short line: in ITS category unless the caller names another placement
+    // (BK-E4, the sheet's `Lands in <category>` note). The nested add re-checks the category is on this job.
+    const targetCategoryId = a.targetCategoryId ?? line.categoryId;
     await ctx.runMutation(api.subHiresWrites.addSubHireItemNative, {
       id: a.itemId, orgId: a.orgId, subHireId: orderId, modelId, description, quantity, unitCost, unitCharge, pricingType, duration, discount,
-      showOnQuote, showOnDocs, notes, now: a.now, actor, auditId: `${a.auditId}:item`,
+      showOnQuote, showOnDocs, notes, ...(targetCategoryId ? { targetCategoryId } : {}), ...(a.targetGroupId ? { targetGroupId: a.targetGroupId } : {}),
+      now: a.now, actor, auditId: `${a.auditId}:item`,
     });
     if (a.trimLine) await patchLineQuantity(ctx, { orgId: a.orgId, line, qty: after, allowOverbook: false, now: a.now, actor, auditId: `${a.auditId}:line` });
     // The undo's ONLY source of truth: what this cover did, stored on the item it created.

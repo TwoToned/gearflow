@@ -65,6 +65,39 @@ describe("coverShortfallNative documents flags", () => {
   });
 });
 
+describe("coverShortfallNative placement (`Lands in <category>`)", () => {
+  async function seedCategory(t: T, onLine: boolean) {
+    await t.run(async (ctx) => {
+      await ctx.db.insert("projectCategories", { id: "cat1", organizationId: ORG, projectId: "p1", name: "Lighting", sortOrder: 0, versionId: VERSION, lineageId: "cat1" } as never);
+      if (onLine) {
+        const l = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", "line1")).first();
+        await ctx.db.patch(l!._id, { categoryId: "cat1" });
+      }
+    });
+  }
+
+  test("the covered units land in the short line's own category", async () => {
+    const t = makeT();
+    await seed(t);
+    await seedCategory(t, true);
+    await t.withIdentity(asUser(ORG)).mutation(api.subHiresWrites.coverShortfallNative, cover());
+    expect((await items(t))[0]).toMatchObject({ targetCategoryId: "cat1" });
+  });
+
+  test("a line with no category adds no placement, and a foreign category is refused", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.withIdentity(asUser(ORG)).mutation(api.subHiresWrites.coverShortfallNative, cover({ trimLine: false }));
+    expect((await items(t))[0].targetCategoryId).toBeUndefined();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("projectCategories", { id: "catx", organizationId: OTHER, projectId: "px", name: "Other", sortOrder: 0 } as never);
+    });
+    await expect(
+      t.withIdentity(asUser(ORG)).mutation(api.subHiresWrites.coverShortfallNative, cover({ itemId: "it9", newOrderId: "ord9", auditId: "a9", trimLine: false, targetCategoryId: "catx" })),
+    ).rejects.toThrow();
+  });
+});
+
 describe("coverShortfallNative", () => {
   test("creates a draft order, adds the item and trims the line in one go", async () => {
     const t = makeT();

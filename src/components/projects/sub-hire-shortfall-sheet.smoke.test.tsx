@@ -40,7 +40,7 @@ vi.mock("@/hooks/use-server-mutation", () => ({
 }));
 vi.mock("@/server/sub-hires", () => ({ getSupplierRateHistory: vi.fn() }));
 
-import { SubHireShortfallSheet } from "./sub-hire-shortfall-sheet";
+import { SubHireShortfallSheet, shortfallWithCategory } from "./sub-hire-shortfall-sheet";
 
 const ITEM = {
   id: "li1",
@@ -104,6 +104,15 @@ describe("SubHireShortfallSheet", () => {
     await waitFor(() => expect(writes.coverShortfall).toHaveBeenCalledTimes(1));
     expect(writes.coverShortfall.mock.calls[0][0]).toMatchObject({ item: { showOnQuote: false, showOnDocs: true } });
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it("says where the covered units land: the short line's own category", () => {
+    const target = shortfallWithCategory({ item: ITEM, short: 2 }, [{ name: "Audio", lineItems: [{ id: "li1" }] }]);
+    expect(target?.categoryName).toBe("Audio");
+    expect(shortfallWithCategory({ item: ITEM, short: 2 }, [{ name: "Audio", groups: [{ lineItems: [{ id: "li1" }] }] }])?.categoryName).toBe("Audio");
+    expect(shortfallWithCategory({ item: ITEM, short: 2 }, [{ name: "Audio", lineItems: [{ id: "other" }] }])?.categoryName).toBeUndefined();
+    render(<SubHireShortfallSheet target={target} projectId="p1" draftOrders={[]} onClose={vi.fn()} />);
+    expect(screen.getByText(/Lands in Audio, next to this line/)).toBeTruthy();
   });
 
   it("appends to the supplier's existing draft order instead of creating one", () => {

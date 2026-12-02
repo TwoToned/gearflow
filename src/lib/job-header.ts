@@ -192,11 +192,27 @@ function inclusiveDays(start: Date, end: Date): number {
 
 /** The meta line's dates: `12 Oct – 14 Oct · 3 days`, `12 Oct · 1 day`, or null with no rental dates. */
 export function rentalDatesLabel(start: string | null | undefined, end: string | null | undefined): string | null {
+  const span = rentalRangeLabel(start, end);
+  const days = rentalDayCount(start, end);
+  return span && days ? `${span} · ${days} ${days === 1 ? "day" : "days"}` : null;
+}
+
+/** The dates alone: `12 Oct – 14 Oct`, `12 Oct`, or null with no rental dates (the phone identity line, the Review's window). */
+export function rentalRangeLabel(start: string | null | undefined, end: string | null | undefined): string | null {
+  const range = parseRange(start, end);
+  if (!range) return null;
+  return range.days === 1 ? formatDateDayMonth(range.s) : `${formatDateDayMonth(range.s)} – ${formatDateDayMonth(range.e)}`;
+}
+
+/** The hire's calendar days (start and end inclusive), or null with no usable dates. */
+export function rentalDayCount(start: string | null | undefined, end: string | null | undefined): number | null {
+  return parseRange(start, end)?.days ?? null;
+}
+
+function parseRange(start: string | null | undefined, end: string | null | undefined) {
   if (!start) return null;
   const s = new Date(start);
   const e = end ? new Date(end) : s;
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return null;
-  const days = inclusiveDays(s, e);
-  const span = days === 1 ? formatDateDayMonth(s) : `${formatDateDayMonth(s)} – ${formatDateDayMonth(e)}`;
-  return `${span} · ${days} ${days === 1 ? "day" : "days"}`;
+  return { s, e, days: inclusiveDays(s, e) };
 }

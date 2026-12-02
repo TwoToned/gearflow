@@ -50,7 +50,15 @@ export function JobEditSheet({ projectId }: { projectId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refused]);
   if (!requested || !allowed) return null;
-  return <LoadedSheet projectId={projectId} />;
+  return <LoadedSheet projectId={projectId} close={close} />;
+}
+
+/**
+ * The same edit sheet, opened by the caller instead of `?edit=1` (the Manage templates dialog opens it OVER
+ * itself, so the list is still there when it closes). The caller has already checked `project:update`.
+ */
+export function JobEditSheetOpen({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+  return <LoadedSheet projectId={projectId} close={onClose} />;
 }
 
 function useCloseSheet() {
@@ -60,8 +68,7 @@ function useCloseSheet() {
   return () => router.replace(jobEditCloseHref(pathname, searchParams));
 }
 
-function LoadedSheet({ projectId }: { projectId: string }) {
-  const close = useCloseSheet();
+function LoadedSheet({ projectId, close }: { projectId: string; close: () => void }) {
   const { data: project, isLoading } = useProjectDetail(projectId);
   if (project) return <EditForm key={projectId} project={project as unknown as EditableProject} close={close} />;
   return (

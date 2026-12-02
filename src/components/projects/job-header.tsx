@@ -25,7 +25,7 @@ import { useProjectPricingLock } from "@/hooks/use-project-lock";
 import { useCanDo } from "@/lib/use-permissions";
 import { resolveLockCopy } from "@/lib/lock-copy";
 import { fireConfettiFromElement } from "@/lib/confetti";
-import { jobHeaderProps, rentalDatesLabel, type JobHeaderInput, type LabelDocType } from "@/lib/job-header";
+import { jobHeaderProps, rentalDatesLabel, rentalRangeLabel, type JobHeaderInput, type LabelDocType } from "@/lib/job-header";
 import { ALL_PROJECT_STATUSES, CELEBRATED_STATUSES, projectStatusLabel } from "@/lib/job-lifecycle";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
 import { jobTabLabel, type JobTabKey } from "@/lib/job-tabs";
@@ -145,7 +145,8 @@ function metaParts(project: JobHeaderProject): React.ReactNode[] {
 
 /** The top bar's phone identity line (`Equipment · Confirmed · 12 – 14 Nov`) and the job's ⋯. */
 function useJobPhoneHeader(project: JobHeaderProject, activeTab: JobTabKey | undefined, menu: ActionMenuSpec | undefined) {
-  const dates = rentalDatesLabel(project.rentalStartDate, project.rentalEndDate);
+  // The prototype's identity line carries the range only (`12 – 14 Nov`): the day count is the page header's.
+  const dates = rentalRangeLabel(project.rentalStartDate, project.rentalEndDate);
   const identity = activeTab ? jobIdentityLine({ tab: jobTabLabel(activeTab), status: projectStatusLabel(project.status), dates }) : undefined;
   usePhoneHeader({ identity, menu });
 }

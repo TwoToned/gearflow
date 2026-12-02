@@ -90,16 +90,21 @@ export function OwnerFact({ asset, orgId }: { asset: Asset; orgId: string | unde
   return <Fact label="Owner"><p>{useOwnerText(asset, orgId)}</p></Fact>;
 }
 
-/** What it is worth and cost. Cost is ABSENT (null) for a caller who may not see it, and is then not printed.
- *  On Overview (`withOwner`) the column is `Value & owner` and ends with the owner line. */
-export function ValueFact({ asset, orgId, withOwner }: { asset: Asset; orgId?: string; withOwner?: boolean }) {
-  const owner = useOwnerText(asset, orgId);
+function valueRows(asset: Asset): [string, string][] {
   const rows: [string, string][] = [];
   if (asset.model?.replacementCost != null) rows.push(["Replacement", formatCurrency(asset.model.replacementCost)]);
   if (asset.purchasePrice != null) rows.push(["Cost", formatCurrency(asset.purchasePrice)]);
   const supplier = asset.supplier?.name || asset.purchaseSupplier;
   if (supplier) rows.push(["Supplier", supplier]);
   if (asset.warrantyExpiry) rows.push(["Warranty", `to ${formatDate(asset.warrantyExpiry)}`]);
+  return rows;
+}
+
+/** What it is worth and cost. Cost is ABSENT (null) for a caller who may not see it, and is then not printed.
+ *  On Overview (`withOwner`) the column is `Value & owner` and ends with the owner line. */
+export function ValueFact({ asset, orgId, withOwner }: { asset: Asset; orgId?: string; withOwner?: boolean }) {
+  const owner = useOwnerText(asset, orgId);
+  const rows = valueRows(asset);
   return (
     <Fact label={withOwner ? "Value & owner" : "Value"}>
       {rows.length === 0 ? <p className="text-muted">Nothing recorded</p> : rows.map(([k, v]) => (

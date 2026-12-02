@@ -23,6 +23,9 @@ import { useCanDo } from "@/lib/use-permissions";
 
 type Dialog = "force" | "labels" | "delete" | "add" | "addBulk" | "repairPick" | { repair: { assetId: string; tag: string } } | null;
 
+/** Page-level `Book a repair…` exists only for a caller who may create maintenance AND a kit with a tagged unit to repair. */
+const repairPickerHandler = (may: boolean, units: number, open: () => void) => (may && units > 0 ? open : undefined);
+
 /** Run a kit write, toast its outcome, refresh nothing by hand (the page subscribes live). */
 async function attempt(fn: () => Promise<unknown>, ok: string, fallback: string) {
   try {
@@ -144,12 +147,13 @@ export function useKitVerbs(kit: NativeKitDetail, retired: boolean, reportedMiss
 
   // Check by scanning is the Scan page's check form loaded on this kit (the one scan pipeline), not a second camera.
   const checkByScanning = may.scan ? () => router.push(scanHref({ mode: "check", tag: kit.assetTag })) : undefined;
+  const repairPicker = repairPickerHandler(may.repair, kit.serializedItems.length, () => setDialog("repairPick"));
   const pageMenu: ActionMenuSpec = buildKitPageActions({
     label: kit.assetTag, retired, isOut: kit.status === "CHECKED_OUT", reportedMissing,
     onMarkComplete: may.update ? () => void actions.markComplete() : undefined,
     onCheckByScanning: checkByScanning,
     onPrintLabel: () => setDialog("labels"),
-    onBookRepair: may.repair && kit.serializedItems.length > 0 ? () => setDialog("repairPick") : undefined,
+    onBookRepair: repairPicker,
     onDuplicate: may.create ? () => router.replace(`/kits/${kit.id}?copy=1`) : undefined,
     onForceReturn: may.update ? () => setDialog("force") : undefined,
     onRetire: may.update ? () => void actions.retire() : undefined,

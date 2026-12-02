@@ -159,14 +159,47 @@ is no archived state; no Undo). Bulk: `Move contents n` and `Print bin labels n`
   here` (units out on that job now). `+ Add bin…` is the Location sheet given the parent (`?new=1&parent=<id>`, stays on the
   page). `Scan to put away…` (and the phone's sticky `Scan`, via the ScanTarget registry; no second camera) resolves the tag with
   `scanLookup.resolve` and moves a serialised unit in with the unit's own audited Move (its exact `undoUpdate`); a kit member,
-  accessory, bulk bin or kit is refused with the reason (`src/lib/put-away.ts`). **Still not built: `Start a count…`**: Flow has no
-  stocktake record (a product decision: what a count writes and how it reconciles).
+  accessory, bulk bin or kit is refused with the reason (`src/lib/put-away.ts`).
+  **`Start a count…` (BK-A2, a SIMPLE count, owner decision 2026-12-01)** (⋯ and the Contents tab's `Start a count ›`): a dialog,
+  `location-count-dialog.tsx` over `use-location-count.tsx` and the pure `src/lib/location-count.ts`. The count is CLIENT STATE: no
+  count record exists, the activity log (each resolved line is its own audited write) is the record, and closing the dialog discards
+  the session. What it compares against is `locationCount.expected` (the place's and its bins' active tagged units that should be ON
+  THE SHELF: `expectedOnShelf` = available or reserved, so a unit out on a job, in maintenance, lost, sold or retired is never
+  `missing`; capped at `COUNT_UNIT_CAP`, and a place over the cap refuses to count instead of claiming things are missing) and
+  `locationCount.unit` (a scanned unit's recorded home). Scan (through `scanLookup.resolve`, the ONE lookup, and the ScanTarget
+  registry so the phone's Scan lands here while it is open and falls back to put-away when it is not; never a second camera) or
+  tick; `Finish count` lists **Missing** (expected, not seen) and **Unexpected** (seen, recorded elsewhere). Each resolves with an
+  EXISTING write and its exact Undo: `Move here` is the unit's audited Move (`assets.move`, Undo `undoUpdate`, into the place or the
+  chosen bin: bins are respected), `Report missing` is Report issue as `Lost / missing` (`incidentWrites.reportIssueNative`, a lost
+  unit needs no photo; Undo `undoReportNative`, below) with `Report all n missing…` as ONE confirmed batch and ONE Undo. A verb the
+  caller may not do is absent. Bulk stock and kits are not counted here.
+- **Asset owner (BK-A2, A10):** `assets.ownerUserId` (an org member, checked with `assertMemberInOrg`) OR `assets.ownerName` (free
+  text, <= 200); neither = `Owned`, a member wins. Both are in `assetWrites` create / createMany / update (bounds server-side),
+  `EDIT_TRACKED_FIELDS` (so the exact edit Undo covers them) and `assetSchema`. ONE wording function, `src/lib/asset-owner.ts`
+  (`ownerText`), prints the Overview's `Value & owner` column, the rail's `Owner` fact and the Assets list's opt-in `Owner`
+  column (`assets.listPage` rows already carry the fields). The edit sheet's `Owner` (a team picker) and `Or someone else` sit in
+  `Purchase and more details`. The sheet now also holds `purchaseOrderNumber` / `supplierOrderId` (an edit used to clear them).
 - **Asset page (BK-A):** `assetDetail.bundle` `facts.lastScan` = `{ at, by, where, what }` of the newest scan or check
   (`convex/lib/lastScan.ts`, derived on read, org-checked); the Checks tab has `Run an ad hoc check ›` (the Scan page's check form
   on this tag); the Maintenance tab's bulk `Mark done n` is `maintenanceLifecycleWrites.bulkCompleteNative` (the same
   `completeRecord` as the one-record verb, default dispositions, a Pass done today; jobs not open are skipped and named) with ONE
-  whole-batch Undo (`undoBulkCompleteNative`: each job's exact Undo, all or nothing). The rail drops `Model`; there is still no
-  `Owner` (Flow stores no owner: needs a field).
+  whole-batch Undo (`undoBulkCompleteNative`: each job's exact Undo, all or nothing). The rail is `Now · Last scan · Value · Owner`
+  (no `Model`).
+- **Asset page (BK-A2):** **Scan confirms the unit** (A16): the page's own tag read writes ONE `assetScanLogs` row (`SCAN_VERIFY`) through
+  `assetScanWrites.confirmNative` (`warehouse:check_in`, server clock, audited as a `rowOp`); the toast's Undo is
+  `undoConfirmNative` (ids only: author, 10-minute server window, once, and the row must still be this org's scan of this asset). A
+  caller without `warehouse:check_in` just gets `That's AURA-01`. **Retire** lists the jobs that hold the unit (`retireEffects`, from the
+  bounded `availability.assetBookings` read, only while the dialog is open: `#2341 Hilton 11 Nov to 14 Nov will show short by 1`),
+  then only what the write really does (it does not cancel services or detach accessories). **Header:** a 46px photo beside the tag,
+  the identity line carries the bin path (`placePath`), and on a phone `Edit…` leads the ⋯ instead of a header button. The ⋯ order is
+  Scan · Edit (phone) · Move · Schedule service · Report issue · Print label · New asset like this · Force return · Retire.
+  The health list shows the first 3 not-clear rows then `and n more` (`ChecklistSection maxOpen`). **Files** is a photo grid
+  (`asset-photos.tsx`): checkbox + ⋯ per photo (`buildAssetPhotoActions`: Open · Set as photo · Download · Remove), a bulk bar
+  (`Set as photo` for one, `Download n`, `Remove n`), `Upload` · `Photo` (phone camera) · drop; Remove deletes stored bytes, so it is
+  confirmed with NO Undo; model documents have a ⋯ (Open · Download · Manage on the model). **The sheet:** `Location` and `Bin` are two
+  selects over the ONE stored `locationId` (`src/lib/location-bin.ts`: the bin when picked), the edit title is `Edit asset` with
+  `AURA-01 · model` under it, and the model picker prints the next tag on each result (a non-searchable badge: the counter is
+  org-wide) with Enter picking the top result (`ComboboxPicker enterPicksFirst`, opt-in).
 
 ### Models list (UX Phase 14, `/assets/models`)
 A `ListPage` (`src/components/assets/models-list.tsx`, config in `src/lib/list-views/models.ts`) over
@@ -239,8 +272,8 @@ in localStorage `assets-view-mode`. The URL is the state: `seg`, `q`, `kind=bulk
   see "Retire, Reinstate and Delete" below). Page ⋯: Export / Import CSV (formula-safe). Primary
   `New asset` (`?type=` follows the kind), `n` kept.
 - **Saved views:** URL mode; old rows' `locationId/categoryId/tags` keys map to `loc/cat/tag`.
-- **Deferred:** Group control, mixed serialized/bulk list, dashboard tiles, Value/Owner columns
-  (no gate / no stored field), bulk Assign PM / bulk Print labels / Schedule service (no
+- **Owner column:** opt-in on the serialised list (`assets.owner`, BK-A2). **Deferred:** Group control, mixed serialized/bulk list, dashboard tiles, Value column
+  (no gate), bulk Assign PM / bulk Print labels / Schedule service (no
   mutation), bulk-kind bulk verbs.
 
 The sections below describe the pre-6b implementation and its data sources (still accurate for
@@ -306,8 +339,8 @@ UX Phase 12 (§9d, D30-D34): a record page in the calm language of the job page.
   rail prints on every other tab, so nothing shows twice), the identity, and the
   accessories as rows (`AssetAccessoriesManager`, read-only for callers without
   `asset:update`). `Last scan` is read from records that already exist (scan logs and
-  check records); there is no scan-write. Cost is printed only when the server sent
-  it (absent for a `noFinancials` key). Flow stores no owner, so there is none.
+  check records; the page's own tag scan now writes one, see BK-A2 above). Cost is printed only when the server sent
+  it (absent for a `noFinancials` key). The third column is `Value & owner` (an owner, or `Owned`).
 - **Where is it now** (`src/lib/asset-whereabouts.ts`): deployed (job link) /
   maintenance / available / **sold on job** (WS11) / status + home. ONE function.
 - **Bookings** feed the double-booked row: `availability.assetBookings` over the next
@@ -320,7 +353,7 @@ UX Phase 12 (§9d, D30-D34): a record page in the calm language of the job page.
 - **Edit and create** are `AssetSheet` (see below). `/assets/registry/[id]/edit`
   redirects to `?edit=1` (bulk: to the model page's `?edit-asset=`), and
   `/assets/registry/new` redirects to the Assets list's `?new=serialized|bulk`.
-- **Scan** is the page's `ScanTarget`: the same tag just confirms (a toast, no write),
+- **Scan** is the page's `ScanTarget`: the same tag CONFIRMS the unit (a `SCAN_VERIFY` log row with an Undo toast; no write without `warehouse:check_in`),
   a different tag opens that asset, an unknown tag says so. The camera is the shell's
   (`CameraScannerDialog`, opened from the tap).
 - **Move to…** is one field through `updateNative` (so it has the exact edit Undo);

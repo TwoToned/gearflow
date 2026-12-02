@@ -75,18 +75,9 @@ function Counting({ v, onFinish }: { v: LocationCountView; onFinish: () => void 
   );
 }
 
-function Results({ v, bins, onBack }: { v: LocationCountView; bins: { id: string; name: string }[]; onBack: () => void }) {
-  const r = v.result!;
+function MissingSection({ v, r }: { v: LocationCountView; r: CountResult }) {
   const [confirmAll, setConfirmAll] = useState(false);
-  const clean = r.missing.length === 0 && r.unexpected.length === 0;
   return (
-    <div className="space-y-4">
-      <p className="text-section-title font-bold text-ink">
-        {clean ? "Everything is accounted for" : `${plural(r.missing.length, "unit")} missing · ${r.unexpected.length} unexpected`}
-      </p>
-      <p className="text-caption text-muted">{r.seen} of {plural(r.total, "unit")} seen{r.reported > 0 ? ` · ${r.reported} reported missing` : ""}</p>
-
-      {r.missing.length > 0 ? (
         <section aria-label="Missing">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="text-caption font-semibold uppercase tracking-wide text-muted">Missing</h3>
@@ -109,9 +100,11 @@ function Results({ v, bins, onBack }: { v: LocationCountView; bins: { id: string
             ))}
           </ul>
         </section>
-      ) : null}
+  );
+}
 
-      {r.unexpected.length > 0 ? (
+function UnexpectedSection({ v, r, bins }: { v: LocationCountView; r: CountResult; bins: { id: string; name: string }[] }) {
+  return (
         <section aria-label="Unexpected">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="text-caption font-semibold uppercase tracking-wide text-muted">Unexpected</h3>
@@ -135,7 +128,20 @@ function Results({ v, bins, onBack }: { v: LocationCountView; bins: { id: string
             ))}
           </ul>
         </section>
-      ) : null}
+  );
+}
+
+function Results({ v, bins, onBack }: { v: LocationCountView; bins: { id: string; name: string }[]; onBack: () => void }) {
+  const r = v.result!;
+  const clean = r.missing.length === 0 && r.unexpected.length === 0;
+  return (
+    <div className="space-y-4">
+      <p className="text-section-title font-bold text-ink">
+        {clean ? "Everything is accounted for" : `${plural(r.missing.length, "unit")} missing · ${r.unexpected.length} unexpected`}
+      </p>
+      <p className="text-caption text-muted">{r.seen} of {plural(r.total, "unit")} seen{r.reported > 0 ? ` · ${r.reported} reported missing` : ""}</p>
+      {r.missing.length > 0 ? <MissingSection v={v} r={r} /> : null}
+      {r.unexpected.length > 0 ? <UnexpectedSection v={v} r={r} bins={bins} /> : null}
 
       <div className="flex justify-between">
         <button type="button" className={cn("min-h-11 text-table-cell text-link hover:underline md:min-h-0", focusRing)} onClick={onBack}>Back to counting</button>

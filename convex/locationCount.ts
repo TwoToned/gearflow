@@ -28,26 +28,36 @@ export const expected = query({
     const place = await ctx.db.query("locations").withIndex("by_cuid", (q) => q.eq("id", id)).first();
     if (!place || place.organizationId !== orgId) return null;
     const children = (await ctx.db.query("locations").withIndex("by_parentId", (q) => q.eq("parentId", id)).take(200)).filter((c) => c.organizationId === orgId);
-    const binName = new Map(children.map((c) => [c.id, c.name]));
-    const units: { id: string; assetTag: string; name: string; binId: string | null; binName: string | null }[] = [];
+    const units: CountUnitRow[] = [];
     let truncated = false;
     for (const loc of [place, ...children]) {
-      const rows = await ctx.db.query("assets").withIndex("by_locationId", (q) => q.eq("locationId", loc.id)).take(COUNT_UNIT_CAP + 1);
-      if (rows.length > COUNT_UNIT_CAP) truncated = true;
-      for (const a of rows.slice(0, COUNT_UNIT_CAP)) {
-        if (a.organizationId !== orgId || a.isActive === false || !expectedOnShelf(a.status)) continue;
-        const model = a.modelId ? await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", a.modelId)).first() : null;
-        units.push({
-          id: a.id, assetTag: a.assetTag, name: model && model.organizationId === orgId ? model.name : "",
-          binId: loc.id === id ? null : loc.id, binName: loc.id === id ? null : (binName.get(loc.id) ?? null),
-        });
-      }
+      const here = await unitsAt(ctx, orgId, loc, loc.id === id ? null : loc);
+      units.push(...here.units);
+      truncated = truncated || here.truncated;
     }
-    if (units.length > COUNT_UNIT_CAP) truncated = true;
     units.sort((x, y) => (x.assetTag < y.assetTag ? -1 : x.assetTag > y.assetTag ? 1 : 0));
-    return { units: units.slice(0, COUNT_UNIT_CAP), truncated, cap: COUNT_UNIT_CAP };
+    return { units: units.slice(0, COUNT_UNIT_CAP), truncated: truncated || units.length > COUNT_UNIT_CAP, cap: COUNT_UNIT_CAP };
   },
 });
+
+interface CountUnitRow { id: string; assetTag: string; name: string; binId: string | null; binName: string | null }
+
+/** The on-shelf units stored at ONE place (`bin` = that place when it is a bin, so each row names it). Org-checked. */
+async function unitsAt(ctx: QueryCtx, orgId: string, loc: Doc<"locations">, bin: Doc<"locations"> | null): Promise<{ units: CountUnitRow[]; truncated: boolean }> {
+  const rows = await ctx.db.query("assets").withIndex("by_locationId", (q) => q.eq("locationId", loc.id)).take(COUNT_UNIT_CAP + 1);
+  const units: CountUnitRow[] = [];
+  for (const a of rows.slice(0, COUNT_UNIT_CAP).filter((r) => isCountable(r, orgId))) {
+    units.push({ id: a.id, assetTag: a.assetTag, name: await modelNameOf(ctx, orgId, a.modelId), binId: bin?.id ?? null, binName: bin?.name ?? null });
+  }
+  return { units, truncated: rows.length > COUNT_UNIT_CAP };
+}
+
+const isCountable = (a: Doc<"assets">, orgId: string) => a.organizationId === orgId && a.isActive !== false && expectedOnShelf(a.status);
+
+async function modelNameOf(ctx: QueryCtx, orgId: string, modelId: string | undefined): Promise<string> {
+  const m = modelId ? await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", modelId)).first() : null;
+  return m && m.organizationId === orgId ? m.name : "";
+}
 
 /** One scanned unit's recorded home, for the count's `Unexpected` list (`recorded in Warehouse B / C3`). */
 export const unit = query({

@@ -4,7 +4,7 @@
  * wins over the text. ONE function: the asset page, its rail and the Assets list's Owner
  * column all print this, so they cannot disagree.
  */
-export const OWNED_LABEL = "Owned";
+const OWNED_LABEL = "Owned";
 
 export function ownerText(
   asset: { ownerUserId?: string | null; ownerName?: string | null },

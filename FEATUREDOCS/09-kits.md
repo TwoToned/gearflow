@@ -24,7 +24,9 @@ Contents rows have a ⋯ (Open, Remove from kit…) and a bulk `Remove n from ki
 item…` reuse the existing dialogs. The Notes section is gone (D79): notes are a sheet field and show in
 Identity. The booking calendar left the page (the booking shows in `Now`).
 **BK-A:** `Check by scanning…` / `Check by scanning ›` and the phone's sticky `Scan` open the Scan page's check form on this kit
-(the one scan pipeline). A member row's `Book a repair…` is the existing Report issue dialog. **Retire, Reinstate and Remove from
+(the one scan pipeline). A member row's `Book a repair…` is the existing Report issue dialog, and the page ⋯ has `Book a repair…` too (BK-A2): a small
+unit picker (`kit-repair-picker.tsx`, tagged members only: a bulk item has no maintenance record) that hands the chosen unit to
+the same dialog; it writes nothing itself and is absent without `maintenance:create` or with no tagged unit. **Retire, Reinstate and Remove from
 kit each have an exact server Undo** (`convex/kitUndoWrites.ts`, ids only): Retire and Remove record what they released in their
 own audit row (`details.kitUndo`, `lib/kitMemberUndo.ts`) and the Undo restores a member only while its asset is exactly as the
 release left it (no kit, the released status, the release's `updatedAt` stamp; bulk stock is re-taken with the guarded

@@ -72,6 +72,16 @@ required `PhotoGridInput` (submit disabled until ≥1 photo finishes uploading).
 Backed by `src/hooks/use-incident-writes.ts` (`useIncidentWrites().reportIssue`) →
 `convex/incidentWrites.ts::reportIssueNative`.
 
+**Lost / missing needs no photo, and a report has an exact Undo (BK-A2).** A lost unit has nothing to photograph (a location
+count reports it from a bare shelf), so the server and `incidentReportSchema` require a photo only for Broken / damaged and Needs
+service (the dialog still asks for one). `reportIssueNative` writes a server snapshot into its own `REPORT_ISSUE` audit row
+(`details.kind: "incidentReport"`: the asset's status and `updatedAt` before the flip, the record and link ids) and refuses a
+taken audit id. `undoReportNative({ orgId, assetId, forwardAuditId })` (ids only; `useIncidentWrites().undoReport`) deletes that
+record and link and restores the asset exactly, and refuses as a whole, spending no marker, unless: the caller is the reporter,
+it is within the 10-minute server window, it is the first undo, the record is untouched (`updatedAt`, `SCHEDULED`, one link) and the
+asset still carries the status the report gave it, untouched since. Its first consumer is a location count's `Report missing`
+(FEATUREDOCS/08).
+
 ## Checks that actually do something
 
 A check-item FAIL now does two things (previously only the first):

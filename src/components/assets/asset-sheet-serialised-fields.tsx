@@ -24,7 +24,14 @@ export type SheetDialogKey = "location" | "supplier" | "order";
 const STATUS_ORDER = ["AVAILABLE", "CHECKED_OUT", "IN_MAINTENANCE", "RESERVED", "LOST"] as const;
 const CONDITION_ORDER = ["NEW", "GOOD", "FAIR", "POOR", "DAMAGED"] as const;
 
-const modelOption = (m: Lookups["models"][number]) => ({ value: m.id, label: `${m.manufacturer ? `${m.manufacturer} ` : ""}${m.name}`, description: m.modelNumber || undefined });
+/** `nextTag` (create only): every result prints the tag the new unit would get. The tag counter is org-wide, so it is the same for each model. */
+const modelOption = (nextTag?: string) => (m: Lookups["models"][number]) => ({
+  value: m.id,
+  label: `${m.manufacturer ? `${m.manufacturer} ` : ""}${m.name}`,
+  description: m.modelNumber || undefined,
+  // A badge, not the description: the description is searchable, and every model would match its own next tag.
+  badge: nextTag ? <span className="t-mono text-caption text-muted">{nextTag}</span> : undefined,
+});
 const locationOption = (l: Lookups["locations"][number]) => ({ value: l.id, label: l.parent ? `${l.parent.name} → ${l.name}` : l.name, description: l.type });
 
 const dateText =(d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : (d as string | undefined));
@@ -39,9 +46,9 @@ export function IdentityFields({ form, lookups, editing, taken, onCheckTag, onTa
       <div data-tour-anchor="tour-asset-model-field">
         <SheetField label="Equipment model" required error={errors.modelId?.message}>
           <Controller control={form.control} name="modelId" render={({ field }) => (
-            <ComboboxPicker value={field.value || ""} onChange={field.onChange} options={lookups.models.map(modelOption)}
-              placeholder="Select a model…" searchPlaceholder="Search models…" emptyMessage="No models found."
-              onCreateNew={onNewModel} createNewLabel="New model" />
+            <ComboboxPicker value={field.value || ""} onChange={field.onChange} options={lookups.models.map(modelOption(editing ? undefined : form.watch("assetTag") || undefined))}
+              placeholder="Select a model…" searchPlaceholder="Type a model, Enter picks the top result" emptyMessage="No models found."
+              enterPicksFirst onCreateNew={onNewModel} createNewLabel="New model" />
           )} />
         </SheetField>
       </div>

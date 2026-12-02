@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (768 agent-reachable)
+## Operations (773 agent-reachable)
 
 ### (uncategorised)
 - `categorySlotsWrites.moveSubHireGroupToCategory` (mutation, scope: project:manage_line_items,subHire:update)
@@ -89,6 +89,8 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `assetWrites.undoUpdateNative` (mutation, scope: asset:update)
 - `assetWrites.updateNative` (mutation, scope: asset:update)
 - `assetWrites.updateNotesNative` (mutation, scope: asset:update)
+- `locationCount.expected` (query, scope: asset:read)
+- `locationCount.unit` (query, scope: asset:read)
 
 ### bulkAsset
 - `assetBulkChildren.listByParentAssetId` (query, scope: bulkAsset:read)
@@ -334,6 +336,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 
 ### maintenance
 - `incidentWrites.reportIssueNative` (mutation, scope: maintenance:create)
+- `incidentWrites.undoReportNative` (mutation, scope: maintenance:create)
 - `maintenanceBulkWrites.bulkAssignNative` (mutation, scope: maintenance:update)
 - `maintenanceBulkWrites.bulkRescheduleNative` (mutation, scope: maintenance:update)
 - `maintenanceBulkWrites.undoBulkEditNative` (mutation, scope: maintenance:update)
@@ -769,6 +772,8 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 
 ### warehouse
 - `agentRevert.revertAgentWindow` (mutation, scope: warehouse:check_in)
+- `assetScanWrites.confirmNative` (mutation, scope: warehouse:check_in)
+- `assetScanWrites.undoConfirmNative` (mutation, scope: warehouse:check_in)
 - `checkRecordWrites.completeCheckAndDeprep` (mutation, scope: warehouse:check_out)
 - `checkRecordWrites.completeCheckAndFlag` (mutation, scope: warehouse:check_out)
 - `checkRecordWrites.completeCheckAndPack` (mutation, scope: warehouse:check_out)

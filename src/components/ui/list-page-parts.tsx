@@ -196,6 +196,12 @@ function HeadActions({
   );
 }
 
+/** The head's `Table · Board · Grid` words, only when there are at least two and the page can switch. */
+function viewWordsOf(views: ViewWord[] | undefined, view: string | undefined, onView: ((key: string) => void) | undefined) {
+  if (!views || views.length < 2 || !onView) return null;
+  return <ViewWords views={views} value={view ?? ""} onChange={onView} />;
+}
+
 export function ListHead({
   title,
   primary,
@@ -228,18 +234,22 @@ export function ListHead({
   onView?: (key: string) => void;
 }) {
   const isMobile = useIsMobile();
-  const viewWords = views && views.length > 1 && onView ? <ViewWords views={views} value={view ?? ""} onChange={onView} /> : null;
+  const viewWords = viewWordsOf(views, view, onView);
+  const words = (
+    <>
+      {headWords && <HeadWordLinks headWords={headWords} />}
+      {viewWords}
+    </>
+  );
   return (
     <div className="flex flex-col gap-1">
       <div className="flex min-h-11 items-center gap-2">
         <HeadTitle title={title} switcher={isMobile ? titleMenu : undefined} count={count} />
-        {headWords && !isMobile && <HeadWordLinks headWords={headWords} />}
-        {viewWords && !isMobile && viewWords}
+        {!isMobile && words}
         <HeadActions title={title} pageMenu={pageMenu} primary={isMobile ? undefined : primary} secondary={isMobile ? undefined : secondary} />
       </div>
       {subline && <p className="text-caption text-muted">{subline}</p>}
-      {headWords && isMobile && <HeadWordLinks headWords={headWords} />}
-      {viewWords && isMobile && viewWords}
+      {isMobile && words}
     </div>
   );
 }

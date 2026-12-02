@@ -17,7 +17,6 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 ## Operations (769 agent-reachable)
 
 ### (uncategorised)
-- `assetsMixed.listPage` (query, scope: asset:read,bulkAsset:read)
 - `categorySlotsWrites.moveSubHireGroupToCategory` (mutation, scope: project:manage_line_items,subHire:update)
 - `categorySlotsWrites.reorderMixedGroupsInCategory` (mutation, scope: project:manage_line_items,subHire:update)
 - `clientMergeWrites.mergeClientsNative` (mutation, scope: client:update,invoice:update)
@@ -81,6 +80,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `assetScanLogs.listByKitId` (query, scope: asset:read)
 - `assetScanLogs.listByOrgAndAsset` (query, scope: asset:read)
 - `assetScanLogs.listByProject` (query, scope: asset:read)
+- `assetsMixed.listPage` (query, scope: asset:read)
 - `assetWrites.archiveNative` (mutation, scope: asset:update)
 - `assetWrites.bulkTagNative` (mutation, scope: asset:update)
 - `assetWrites.bulkUpdateNative` (mutation, scope: asset:update)

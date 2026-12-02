@@ -120,24 +120,31 @@ function useAssetsPage(orgId: string | undefined, state: ListUrlState, now: numb
     api.bulkAssets.listPage,
     orgId && kind === "bulk" ? { orgId, ...common, ...bulkQueryArgs(state), statusIn: common.statusIn } : "skip",
   );
-  // The two queries name their rows differently (`assets` / `bulkAssets`); give the shared hook one shape.
-  const page = kind === "serialized"
-    ? serialized && { items: serialized.assets, total: serialized.total, totalPages: serialized.totalPages }
-    : bulk && { items: bulk.bulkAssets, total: bulk.total, totalPages: bulk.totalPages };
-  const { data, total, isLoading } = usePaginatedTableResult(page as { items: unknown[]; total: number; totalPages: number } | undefined);
+  const { data, total, isLoading } = usePaginatedTableResult(sharedPage(kind, serialized, bulk));
   const items = data as AssetSource[];
   const ids = React.useMemo(() => items.map((a) => a.id), [items]);
   const extras = useAuthedQuery(api.assets.rowExtras, orgId && kind === "serialized" && ids.length > 0 ? { orgId, ids } : "skip") as
     | Record<string, AssetExtras>
     | undefined;
-  return {
-    items,
-    total,
-    isLoading,
-    extras,
-    dueCap: kind === "serialized" ? (serialized?.dueCap ?? null) : null,
-    counts: kind === "serialized" ? (serialized?.segmentCounts as Record<string, number> | undefined) : undefined,
-  };
+  return { items, total, isLoading, extras, ...serialOnly(kind, serialized) };
+}
+
+interface PageShape {
+  items: unknown[];
+  total: number;
+  totalPages: number;
+}
+
+/** The two queries name their rows differently (`assets` / `bulkAssets`); give the shared hook one shape. */
+function sharedPage(kind: AssetKind, serialized?: { assets: unknown[]; total: number; totalPages: number }, bulk?: { bulkAssets: unknown[]; total: number; totalPages: number }): PageShape | undefined {
+  if (kind === "serialized") return serialized && { items: serialized.assets, total: serialized.total, totalPages: serialized.totalPages };
+  return bulk && { items: bulk.bulkAssets, total: bulk.total, totalPages: bulk.totalPages };
+}
+
+/** The strip counts and the due-cap note exist for serial units only. */
+function serialOnly(kind: AssetKind, serialized?: { dueCap?: number | null; segmentCounts?: unknown }) {
+  if (kind !== "serialized") return { dueCap: null, counts: undefined };
+  return { dueCap: serialized?.dueCap ?? null, counts: serialized?.segmentCounts as Record<string, number> | undefined };
 }
 
 type Dialog = { kind: "edit" | "tags" | "force" | "retire" | "labels" | "service"; ids: string[] } | null;
@@ -383,6 +390,17 @@ function photoFor(row: LineRowData, items: AssetSource[], photos: ReturnType<typ
   return photos?.assetPhotos?.[row.id] ?? (a ? photos?.modelPhotos?.[a.modelId] : undefined);
 }
 
+/** The Next due word (nearer of T&T / Service, toned) and the Location cell's shelf line. */
+function dueAndShelfCells(row: LineRowData, a: AssetSource, extra: AssetExtras | undefined, now: number): Record<string, React.ReactNode> {
+  const cells: Record<string, React.ReactNode> = {};
+  const due = extra ? nearestDue(extra, now) : undefined;
+  if (due) cells.nextDue = <ToneText tone={due.tone}>{due.label}</ToneText>;
+  // A unit on a shelf prints the enclosing place, with the shelf itself as the second line.
+  const shelf = shelfOf(a);
+  if (shelf && row.facts.location) cells.location = <TwoLineCell first={factText(row.facts.location)} second={shelf} />;
+  return cells;
+}
+
 /** Desktop cell bodies the plain facts cannot print: bold model + category line, tone words, a job link. */
 function registryCells(row: LineRowData, a: AssetSource, extra: AssetExtras | undefined, now: number): Record<string, React.ReactNode> {
   const cells: Record<string, React.ReactNode> = { status: row.status && <StatusWord status={row.status} /> };
@@ -391,11 +409,7 @@ function registryCells(row: LineRowData, a: AssetSource, extra: AssetExtras | un
   if (row.facts.condition && tone !== "neutral") {
     cells.condition = <StatusWord status={{ label: factText(row.facts.condition), intent: tone }} />;
   }
-  const due = extra ? nearestDue(extra, now) : undefined;
-  if (due) cells.nextDue = <ToneText tone={due.tone}>{due.label}</ToneText>;
-  // A unit on a shelf prints the enclosing place, with the shelf itself as the second line.
-  const shelf = shelfOf(a);
-  if (shelf && row.facts.location) cells.location = <TwoLineCell first={factText(row.facts.location)} second={shelf} />;
+  Object.assign(cells, dueAndShelfCells(row, a, extra, now));
   if (extra?.job) cells.onJob = <JobLink id={extra.job.id} number={extra.job.number} name={extra.job.name} />;
   return cells;
 }

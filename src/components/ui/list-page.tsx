@@ -224,6 +224,25 @@ function useListController(props: ListPageProps) {
 
 type Controller = ReturnType<typeof useListController>;
 
+/** The rows: the card view when its word is chosen, else the line-row list (sectioned under a Group on desktop). */
+function RowsArea({ props, c }: { props: ListPageProps; c: Controller }) {
+  const { rows } = c;
+  if (rows.length === 0) return null;
+  if (props.cardView && c.state.view === props.cardView.view) return <CardGrid rows={rows} c={c} cardView={props.cardView} />;
+  return (
+    <LineRowList
+      {...(props.grouping && !c.isMobile ? { sections: groupSections(rows, props.grouping) } : { rows })}
+      columns={props.columns}
+      selection={c.selection}
+      itemHeader={props.itemHeader}
+      itemSortKey={props.itemSortKey}
+      sort={c.sort}
+      onSort={c.onSort}
+      leading={props.leading}
+    />
+  );
+}
+
 function ListBody({ props, c }: { props: ListPageProps; c: Controller }) {
   const { rows } = c;
   return (
@@ -238,19 +257,7 @@ function ListBody({ props, c }: { props: ListPageProps; c: Controller }) {
           segmentCopy={props.segmentEmpty?.[c.state.seg]}
         />
       )}
-      {rows.length > 0 && props.cardView && c.state.view === props.cardView.view && <CardGrid rows={rows} c={c} cardView={props.cardView} />}
-      {rows.length > 0 && !(props.cardView && c.state.view === props.cardView.view) && (
-        <LineRowList
-          {...(props.grouping && !c.isMobile ? { sections: groupSections(rows, props.grouping) } : { rows })}
-          columns={props.columns}
-          selection={c.selection}
-          itemHeader={props.itemHeader}
-          itemSortKey={props.itemSortKey}
-          sort={c.sort}
-          onSort={c.onSort}
-          leading={props.leading}
-        />
-      )}
+      <RowsArea props={props} c={c} />
       {props.footer && (
         <div data-slot="list-footer-line" className="flex flex-wrap items-center gap-x-4 border-t border-line py-2 text-caption text-muted">
           {props.footer}

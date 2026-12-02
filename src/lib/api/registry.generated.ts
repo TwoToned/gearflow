@@ -3798,15 +3798,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "fn": "listPage",
     "kind": "query",
     "guard": "orgReadFor",
-    "resource": null,
-    "action": null,
+    "resource": "asset",
+    "action": "read",
     "scopePairs": [
       {
         "resource": "asset",
-        "action": "read"
-      },
-      {
-        "resource": "bulkAsset",
         "action": "read"
       }
     ],

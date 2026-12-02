@@ -60,7 +60,7 @@ function model(over: { readOnly?: boolean; pay?: boolean } = {}): PeopleListMode
 describe("PeopleList (crew config)", () => {
   it("renders the strip with counts, the rows and the one primary", () => {
     render(<PeopleList model={model()} />);
-    expect(screen.getByRole("heading", { name: "Crew" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Crew/ })).toBeTruthy();
     expect(screen.getByRole("tab", { name: /Unconfirmed/ }).textContent).toContain("1");
     expect(screen.getByRole("tab", { name: /Available this week/ })).toBeTruthy();
     expect(screen.getByText("sam Crew")).toBeTruthy();

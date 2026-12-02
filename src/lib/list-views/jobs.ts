@@ -84,7 +84,7 @@ export function jobStatusLabel(status: string): string {
 }
 
 /** The `No dates yet` date word: a server filter (`noDates`), not a window. */
-export const NO_DATES = "none";
+const NO_DATES = "none";
 
 const DATE_PRESETS = [
   { value: "this-week", label: "This week" },

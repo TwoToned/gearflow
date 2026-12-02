@@ -50,7 +50,7 @@ export function assetSegments(kind: AssetKind, counts?: Record<string, number>):
 }
 
 /** `Group ▾`: rows sit under a head per model or location. The page is sorted by the same key. */
-export const GROUP_OPTIONS = [
+const GROUP_OPTIONS = [
   { value: "model", label: "Model" },
   { value: "location", label: "Location" },
   { value: "category", label: "Category" },
@@ -288,20 +288,31 @@ function bulkFacts(a: AssetSource): Record<string, Fact> {
   return facts;
 }
 
-export function assetRowOf(a: AssetSource, kind: AssetKind, extras: AssetExtras, menu?: ActionMenuSpec, now: number = 0): LineRowData {
+/** `job overdue` (red) after the tag for a unit still out on a job past its end date. */
+function overdueFlags(extras: AssetExtras): LineRowData["flags"] {
+  return extras.job?.overdue ? [{ label: "job overdue", tone: "error" }] : undefined;
+}
+
+/** The status dot-word: the stored status through the kind's own labels and intent. */
+function statusValueOf(a: AssetSource, kind: AssetKind) {
   const status = a.status ?? (kind === "bulk" ? "ACTIVE" : "AVAILABLE");
+  return { label: assetStatusLabel(kind, status), intent: getStatusIntent(kind === "bulk" ? "bulkAsset" : "asset", status) };
+}
+
+export function assetRowOf(a: AssetSource, kind: AssetKind, extras: AssetExtras, menu?: ActionMenuSpec, now: number = 0): LineRowData {
   const facts = kind === "bulk" ? bulkFacts(a) : serializedFacts(a, extras, now);
-  if (a.tags?.length) facts.tags = { kind: "text", label: a.tags.join(", ") };
+  const tags = a.tags?.length ? a.tags : undefined;
+  if (tags) facts.tags = { kind: "text", label: tags.join(", ") };
   return {
     id: a.id,
     kind: "gear",
     title: a.assetTag,
     // The model's category and tags sit under the Model cell (`modelSecondLine`), so the sub line is the unit's own name.
     subtitle: a.customName || undefined,
-    tags: a.tags?.length ? a.tags : undefined,
-    flags: extras.job?.overdue ? [{ label: "job overdue", tone: "error" }] : undefined,
+    tags,
+    flags: overdueFlags(extras),
     facts,
-    status: { label: assetStatusLabel(kind, status), intent: getStatusIntent(kind === "bulk" ? "bulkAsset" : "asset", status) },
+    status: statusValueOf(a, kind),
     menu,
     href: kind === "bulk" ? `/assets/registry/${a.id}?type=bulk` : `/assets/registry/${a.id}`,
   };
@@ -326,6 +337,22 @@ export const exportFilename = (kind: AssetKind) => (kind === "bulk" ? "bulk-asse
  * prints that are not cost, every cell through `toCsv`'s formula guard. Cost never leaves: a `noFinancials` key
  * could not see it and the table shows it only when opted in.
  */
+function serialCsvRow(a: AssetSource): string[] {
+  const where = a.locationParentName ?? a.location?.name ?? "";
+  const cells = [
+    a.assetTag,
+    a.model?.name,
+    a.model?.category?.name,
+    a.serialNumber,
+    assetStatusLabel("serialized", a.status ?? "AVAILABLE"),
+    conditionLabels[a.condition ?? "GOOD"],
+    where,
+    shelfOf(a),
+    (a.tags ?? []).join("; "),
+  ];
+  return cells.map((c) => c ?? "");
+}
+
 export function assetsViewCsv(rows: AssetSource[], kind: AssetKind): string {
   const place = (a: AssetSource) => a.location?.name ?? "";
   if (kind === "bulk") {
@@ -336,10 +363,6 @@ export function assetsViewCsv(rows: AssetSource[], kind: AssetKind): string {
   }
   return toCsv(
     ["Tag", "Model", "Category", "Serial", "Status", "Condition", "Location", "Shelf", "Tags"],
-    rows.map((a) => {
-      const shelf = shelfOf(a) ?? "";
-      const where = a.locationParentName ?? place(a);
-      return [a.assetTag, a.model?.name ?? "", a.model?.category?.name ?? "", a.serialNumber ?? "", assetStatusLabel("serialized", a.status ?? "AVAILABLE"), conditionLabels[a.condition ?? "GOOD"] ?? "", where, shelf, (a.tags ?? []).join("; ")];
-    }),
+    rows.map(serialCsvRow),
   );
 }

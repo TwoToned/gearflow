@@ -1,6 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
-import { requireOrgPermission } from "./lib/auth";
+import { callerMayRead, requireOrgPermission } from "./lib/auth";
+import { loadSubHireRequests, type SubHireRequest } from "./lib/scheduleSubHireRequests";
 import { getProjectWindow } from "./lib/projectWindow";
 import type { Doc } from "./_generated/dataModel";
 import {
@@ -192,15 +193,51 @@ export const bundle = query({
       rangeStart,
       rangeEnd,
     );
+    // The existing sub-hire cover on each hard row (`Requested · supplier`): requested orders for that model
+    // whose window overlaps the row's span. Carried only for a caller who may read sub-hire orders.
+    const requests = (await callerMayRead(ctx, orgId, "subHire"))
+      ? (await loadSubHireRequests(ctx, orgId, { startMs: rangeStart, endMs: rangeEnd })).rows
+      : [];
     return {
       range,
-      gearHard: gear.hard,
+      gearHard: gear.hard.map((r) => ({ ...r, cover: coverFor(r, requests) })),
       gearPencilled: gear.pencilled,
       saleStockToProcure,
       servicesMissingCrew,
       unconfirmedCrew,
       crewDoubleBookings,
     };
+  },
+});
+
+/** The requested sub-hire items that cover a hard gear row: same model, window overlapping the row's span. */
+export function coverFor(row: { modelId: string; spanStart: number; spanEnd: number }, requests: SubHireRequest[]) {
+  return requests
+    .filter((q) => q.modelId === row.modelId && q.startMs <= row.spanEnd && q.endMs >= row.spanStart)
+    .map((q) => ({ orderId: q.orderId, orderNumber: q.orderNumber, status: q.status, supplierName: q.supplierName, quantity: q.quantity }));
+}
+
+/** The Overbookings strip windows (days), matching the list's `This week · Next 30 days · All`. */
+const STRIP_WINDOW_DAYS = [7, 30, 90] as const;
+
+/**
+ * The strip's count per window (`This week 2 · Next 30 days 5 · All 9`): the SAME board computation run
+ * for each window, so a count can never disagree with the list it opens (one row per gear, sale, service,
+ * unconfirmed-crew and double-booking entry, exactly what the list flattens).
+ */
+export const windowCounts = query({
+  args: { orgId: v.string(), rangeStart: v.number() },
+  handler: async (ctx, { orgId, rangeStart }) => {
+    await requireOrgPermission(ctx, orgId, "project", "read");
+    const out: Record<string, number> = {};
+    for (const days of STRIP_WINDOW_DAYS) {
+      const end = rangeStart + days * 86_400_000;
+      validateRange(rangeStart, end);
+      const b = await computeBoardBundle(ctx, orgId, rangeStart, end);
+      out[String(days)] =
+        b.gear.hard.length + b.gear.pencilled.length + b.saleStockToProcure.length + b.servicesMissingCrew.length + b.unconfirmedCrew.length + b.crewDoubleBookings.length;
+    }
+    return out;
   },
 });
 
@@ -339,6 +376,11 @@ export const dateMoveImpact = query({
 });
 
 export const agentOps: AgentOpsAnnotations = {
+  windowCounts: {
+    summary: "How many issues the Overbookings board holds for the next 7, 30 and 90 days (the list's strip counts).",
+    danger: "low",
+    mcpTier: 3,
+  },
   dateMoveImpact: {
     summary: "Preview whether moving a project's dates would strand another job's gear, before the write (#1227).",
     danger: "low",

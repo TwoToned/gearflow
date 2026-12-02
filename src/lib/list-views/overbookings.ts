@@ -7,6 +7,7 @@
  * The window is the strip (`This week · Next 30 days · All`), carried in the URL like every list (D11); the old
  * `?days=` link is kept as an alias (`segFromDays`) and the localStorage range key is gone.
  */
+import { toCsv } from "@/lib/csv";
 import { formatDate } from "@/lib/formatters";
 import { shortDaysText } from "@/lib/crew-short-days";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
@@ -25,7 +26,7 @@ export type OverbookingSegment = (typeof SEGMENT_DEFS)[number]["key"];
 
 export const OVERBOOKINGS_SPEC: ListUrlSpec = {
   segments: SEGMENT_DEFS.map((s) => s.key),
-  filters: ["kind"],
+  filters: ["kind", "job"],
   sorts: ["severity", "what", "when"],
   defaultSort: "severity:asc",
 };
@@ -61,8 +62,18 @@ const KIND_OPTIONS = [
 ] as const;
 type KindGroup = (typeof KIND_OPTIONS)[number]["value"];
 
-export function overbookingFilters(): ListFilterDef[] {
-  return [{ key: "kind", label: "Kind", options: KIND_OPTIONS.map((k) => ({ value: k.value, label: k.label })) }];
+/** The Job word's options: every distinct job the board's rows name, `#2341 Hilton gala`, by number. */
+export function jobOptions(rows: Pick<OverbookingRowSource, "jobs">[]): { value: string; label: string }[] {
+  const byId = new Map<string, { projectNumber: string; name: string }>();
+  for (const r of rows) for (const j of r.jobs) byId.set(j.id, j);
+  return [...byId].sort((a, b) => a[1].projectNumber.localeCompare(b[1].projectNumber, undefined, { numeric: true })).map(([id, j]) => ({ value: id, label: `#${j.projectNumber} ${j.name}` }));
+}
+
+export function overbookingFilters(jobs: { value: string; label: string }[] = []): ListFilterDef[] {
+  return [
+    { key: "kind", label: "Kind", options: KIND_OPTIONS.map((k) => ({ value: k.value, label: k.label })) },
+    { key: "job", label: "Job", options: jobs },
+  ];
 }
 
 export const OVERBOOKING_ITEM_HEADER = "Issue";
@@ -235,6 +246,11 @@ export function filterByKind(rows: OverbookingRowSource[], kinds: string[] | und
   return kinds?.length ? rows.filter((r) => kinds.includes(r.group)) : rows;
 }
 
+/** Pure: keep the rows that involve a chosen job (no choice = all). */
+export function filterByJob(rows: OverbookingRowSource[], jobIds: string[] | undefined): OverbookingRowSource[] {
+  return jobIds?.length ? rows.filter((r) => r.jobs.some((j) => jobIds.includes(j.id))) : rows;
+}
+
 /** Pure: order the rows. Severity puts hard before soft (then by Kind, then date); What is A to Z; When is soonest first, undated last. */
 export function sortRows(rows: OverbookingRowSource[], sortBy: string, order: "asc" | "desc"): OverbookingRowSource[] {
   const dir = order === "desc" ? -1 : 1;
@@ -254,7 +270,7 @@ export function pageRows<T>(rows: T[], page: number): T[] {
 export function rowsForState(all: OverbookingRowSource[], state: ListUrlState): OverbookingRowSource[] {
   const q = state.q.trim().toLowerCase();
   const searched = q ? all.filter((r) => [r.title, r.kindLabel, ...r.jobs.map((j) => `${j.projectNumber} ${j.name}`)].some((t) => t.toLowerCase().includes(q))) : all;
-  return sortRows(filterByKind(searched, state.filters.kind), state.sortBy, state.sortOrder);
+  return sortRows(filterByJob(filterByKind(searched, state.filters.kind), state.filters.job), state.sortBy, state.sortOrder);
 }
 
 const STATUS: Record<OverbookingRowSource["severity"], StatusValue["intent"]> = { hard: "error", soft: "warning" };
@@ -277,4 +293,12 @@ export function overbookingRowOf(r: OverbookingRowSource, menu?: ActionMenuSpec)
     menu,
     href: r.href,
   };
+}
+
+/** The CSV of `Export this view` (the rows the board shows, after the filters): issue, kind, short, jobs, dates, sub-hire. */
+export function overbookingsCsv(rows: OverbookingRowSource[]): string {
+  return toCsv(
+    ["Issue", "Kind", "Short by", "Jobs", "Dates", "Sub-hire"],
+    rows.map((r) => [r.title, r.kindLabel, r.shortText, r.jobs.map((j) => `#${j.projectNumber} ${j.name}`).join("; "), r.whenText, subHireText(r)]),
+  );
 }

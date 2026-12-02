@@ -1,4 +1,4 @@
-import { Boxes, ExternalLink, Handshake, PackagePlus } from "lucide-react";
+import { Boxes, CalendarDays, Download, ExternalLink, Handshake, PackagePlus, Printer, Users } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 
@@ -60,4 +60,19 @@ export function buildOverbookingBulkActions(ctx: OverbookingBulkCtx): BulkAction
     ctx.onOpenJobs && ctx.jobCount > 0 && { key: "open-jobs", label: () => `Open ${ctx.jobCount} ${ctx.jobCount === 1 ? "job" : "jobs"}`, group: "edit", icon: ExternalLink, onSelect: ctx.onOpenJobs },
   ];
   return actions.filter((a): a is BulkAction => !!a);
+}
+
+/**
+ * The page ⋯ (`Schedule · Crew planner · Export this view · Print sheet`): two links to the boards that fix what is
+ * short, the board's own rows as a CSV, and the browser's print of the page. A verb the caller cannot use is ABSENT:
+ * each link follows what its target page asks for.
+ */
+export function buildOverbookingPageMenu(ctx: { onSchedule?: () => void; onPlanner?: () => void; onExport: () => void; onPrint: () => void }): ActionMenuSpec {
+  const entries: Entry[] = [
+    ctx.onSchedule && { key: "schedule", label: "Schedule", group: "edit", icon: CalendarDays, onSelect: ctx.onSchedule },
+    ctx.onPlanner && { key: "planner", label: "Crew planner", group: "edit", icon: Users, onSelect: ctx.onPlanner },
+    { key: "export", label: "Export this view (CSV)", group: "reporting", icon: Download, onSelect: ctx.onExport },
+    { key: "print", label: "Print sheet", group: "reporting", icon: Printer, onSelect: ctx.onPrint },
+  ];
+  return { items: entries.filter((e): e is ActionItem => !!e) };
 }

@@ -31,6 +31,8 @@ vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 const perms = vi.hoisted(() => ({ allowed: new Set<string>() }));
 vi.mock("@/lib/use-permissions", () => ({ useCanDo: (resource: string, action: string) => perms.allowed.has(`${resource}:${action}`) }));
 vi.mock("@/lib/auth-client", () => ({ useActiveOrganization: () => ({ data: { id: "org1" } }) }));
+const csv = vi.hoisted(() => ({ downloadCsv: vi.fn() }));
+vi.mock("@/lib/download-csv", () => ({ downloadCsv: csv.downloadCsv }));
 vi.mock("@/components/ui/url-saved-views", () => ({ UrlSavedViewsMenu: () => <button type="button">Views</button> }));
 
 const board = vi.hoisted(() => ({ days: 0 }));
@@ -168,5 +170,33 @@ describe("OverbookingsList (smoke)", () => {
     nav.search = "days=30";
     render(<OverbookingsList />);
     expect(nav.replace).toHaveBeenCalledWith("/overbookings?seg=month");
+  });
+
+  it("Job is a filter word: choosing PRJ-2 leaves only the rows that involve it", () => {
+    nav.search = "job=p2";
+    render(<OverbookingsList />);
+    expect(screen.getByText("Hazer")).toBeTruthy();
+    expect(screen.queryByText("SM58")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /Job/ }).length).toBeGreaterThan(0);
+  });
+
+  it("the page menu: Schedule and Crew planner follow the caller's rights, Export this view downloads the filtered rows, Print sheet prints", async () => {
+    perms.allowed = new Set(["subHire:create", "model:read", "asset:read", "crew:read"]);
+    const print = vi.spyOn(window, "print").mockImplementation(() => {});
+    const user = userEvent.setup();
+    render(<OverbookingsList />);
+    await user.click(screen.getByRole("button", { name: "Overbookings options" }));
+    await user.click(await screen.findByText("Schedule"));
+    expect(nav.push).toHaveBeenCalledWith("/availability");
+    await user.click(screen.getByRole("button", { name: "Overbookings options" }));
+    await user.click(await screen.findByText("Crew planner"));
+    expect(nav.push).toHaveBeenCalledWith("/crew/planner");
+    await user.click(screen.getByRole("button", { name: "Overbookings options" }));
+    await user.click(await screen.findByText("Export this view (CSV)"));
+    expect(csv.downloadCsv).toHaveBeenCalledWith(expect.stringContaining("SM58"), "overbookings-view.csv");
+    await user.click(screen.getByRole("button", { name: "Overbookings options" }));
+    await user.click(await screen.findByText("Print sheet"));
+    expect(print).toHaveBeenCalled();
+    print.mockRestore();
   });
 });

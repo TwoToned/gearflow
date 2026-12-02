@@ -14,6 +14,7 @@ import { useListUrlState } from "@/hooks/use-list-url-state";
 import { useNativeOverbookingBoard, useOverbookingWindowCounts } from "@/hooks/use-native-overbooking-board";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { useCanDo } from "@/lib/use-permissions";
+import { downloadCsv } from "@/lib/download-csv";
 import {
   OVERBOOKINGS_SPEC,
   OVERBOOKING_COLUMNS,
@@ -21,7 +22,9 @@ import {
   OVERBOOKING_ITEM_SORT_KEY,
   daysForSegment,
   flattenBoard,
+  jobOptions,
   overbookingFilters,
+  overbookingsCsv,
   overbookingRowOf,
   overbookingSegments,
   pageRows,
@@ -31,7 +34,7 @@ import {
   uncoveredGearRows,
   type OverbookingRowSource,
 } from "@/lib/list-views/overbookings";
-import { buildOverbookingActions, buildOverbookingBulkActions } from "@/lib/row-actions/overbooking";
+import { buildOverbookingActions, buildOverbookingBulkActions, buildOverbookingPageMenu } from "@/lib/row-actions/overbooking";
 
 /** Keyed by org: an org switch never leaves the previous org's open dialog behind. */
 export function OverbookingsList() {
@@ -69,10 +72,13 @@ function OverbookingsListInner({ orgId }: { orgId: string | undefined }) {
   // (Sub-hire writes a sub-hire order; Open model and Reorder land on pages gated by `model:read`).
   const canSubHire = useCanDo("subHire", "create");
   const canReadModels = useCanDo("model", "read");
+  const canSchedule = useCanDo("asset", "read");
+  const canPlanner = useCanDo("crew", "read");
 
   const all = React.useMemo(() => (data ? flattenBoard(data) : []), [data]);
   const shown = React.useMemo(() => rowsForState(all, state), [all, state]);
   const shortRows = uncoveredGearRows(all);
+  const jobs = React.useMemo(() => jobOptions(all), [all]);
   // `Sub-hire n short`: ONE all-or-nothing write over the uncovered hard rows (`coverShortfallManyNative`, one Undo).
   const primary = canSubHire && shortRows.length > 0
     ? { label: `Sub-hire ${shortRows.length} short`, onSelect: () => setBatch(shortModelsOf(shortRows)) }
@@ -116,9 +122,15 @@ function OverbookingsListInner({ orgId }: { orgId: string | undefined }) {
         bulkNoun="issue"
         searchPlaceholder="Search gear, job or crew"
         segments={overbookingSegments(state.seg, data ? all.length : undefined, windowCounts)}
-        filters={overbookingFilters()}
+        filters={overbookingFilters(jobs)}
         columns={OVERBOOKING_COLUMNS}
         primary={primary}
+        pageMenu={buildOverbookingPageMenu({
+          onSchedule: canSchedule ? () => router.push("/availability") : undefined,
+          onPlanner: canPlanner ? () => router.push("/crew/planner") : undefined,
+          onExport: () => downloadCsv(overbookingsCsv(shown), "overbookings-view.csv"),
+          onPrint: () => window.print(),
+        })}
         bulk={bulk}
         segmentEmpty={{ week: { title: "Nothing short this week", description: "No overbookings, crew gaps or pencilled clashes in the next 7 days." } }}
         rows={rows}

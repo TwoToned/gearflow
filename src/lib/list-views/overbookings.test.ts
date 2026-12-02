@@ -4,9 +4,12 @@ import { defaultListState } from "@/lib/list-url-state";
 import {
   OVERBOOKINGS_SPEC,
   daysForSegment,
+  filterByJob,
   filterByKind,
   flattenBoard,
+  jobOptions,
   overbookingSegments,
+  overbookingsCsv,
   pageRows,
   rowsForState,
   segFromDays,
@@ -115,5 +118,26 @@ describe("sub-hire cover", () => {
 
   it("a row without per-job figures offers the batch nothing", () => {
     expect(shortModelsOf(flattenBoard(BOARD).filter((r) => r.subHire))).toEqual([]);
+  });
+});
+
+describe("Job filter, page menu data and export", () => {
+  it("Job lists every distinct job on the board by number, and filtering keeps the rows that involve it", () => {
+    const rows = flattenBoard(BOARD as never);
+    expect(jobOptions(rows)).toEqual([
+      { value: "p1", label: "#PRJ-1 Job 1" },
+      { value: "p2", label: "#PRJ-2 Job 2" },
+    ]);
+    const onlyP2 = filterByJob(rows, ["p2"]);
+    expect(onlyP2.every((r) => r.jobs.some((j) => j.id === "p2"))).toBe(true);
+    expect(onlyP2.length).toBeLessThan(rows.length);
+    expect(filterByJob(rows, undefined)).toBe(rows);
+    expect(rowsForState(rows, { ...defaultListState(OVERBOOKINGS_SPEC), filters: { job: ["p2"] } }).length).toBe(onlyP2.length);
+  });
+
+  it("the CSV carries issue, kind, short, jobs, dates and the sub-hire word", () => {
+    const csv = overbookingsCsv(flattenBoard(BOARD as never));
+    expect(csv.split("\n")[0]).toBe("Issue,Kind,Short by,Jobs,Dates,Sub-hire");
+    expect(csv).toContain("SM58,Overbooked,2 short");
   });
 });

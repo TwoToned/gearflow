@@ -31,7 +31,7 @@ const HeaderValueContext = createContext<HeaderValue>({ identity: undefined, get
 const PublishContext = createContext<Publish | null>(null);
 
 /** A menu's identity for change detection: its item keys, labels and shortcuts, one level of children. */
-export function menuSignature(menu: ActionMenuSpec | undefined): string {
+function menuSignature(menu: ActionMenuSpec | undefined): string {
   if (!menu) return "";
   const one = (i: ActionMenuSpec["items"][number]): string => `${i.key}:${i.label}:${i.group}:${i.danger ? "!" : ""}${i.children ? `[${i.children.map(one).join(",")}]` : ""}`;
   return menu.items.map(one).join("|");

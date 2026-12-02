@@ -143,6 +143,13 @@ function metaParts(project: JobHeaderProject): React.ReactNode[] {
   ];
 }
 
+/** The top bar's phone identity line (`Equipment · Confirmed · 12 – 14 Nov`) and the job's ⋯. */
+function useJobPhoneHeader(project: JobHeaderProject, activeTab: JobTabKey | undefined, menu: ActionMenuSpec | undefined) {
+  const dates = rentalDatesLabel(project.rentalStartDate, project.rentalEndDate);
+  const identity = activeTab ? jobIdentityLine({ tab: jobTabLabel(activeTab), status: projectStatusLabel(project.status), dates }) : undefined;
+  usePhoneHeader({ identity, menu });
+}
+
 function CancelledNotice({ onSetStatus, canUpdate, onDelete, status }: {
   onSetStatus: (next: string) => void;
   canUpdate: boolean;
@@ -314,10 +321,7 @@ export function JobHeader({
   });
 
   // The phone header (top bar) carries the job's identity line and its ⋯; the row's own ⋯ hides on a phone (one ⋯, not two).
-  usePhoneHeader({
-    identity: activeTab ? jobIdentityLine({ tab: jobTabLabel(activeTab), status: projectStatusLabel(status), dates: rentalDatesLabel(project.rentalStartDate, project.rentalEndDate) }) : undefined,
-    menu: props.menu,
-  });
+  useJobPhoneHeader(project, activeTab, props.menu);
 
   const setStatus = can.update ? <SetStatusMenu status={status} onPick={requestStatus} /> : null;
   const progress = props.progress ? { ...props.progress, action: setStatus } : undefined;

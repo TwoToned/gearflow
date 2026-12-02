@@ -122,41 +122,55 @@ export async function coverShortfallBatch(ctx: MutationCtx, a: CoverArgs): Promi
     assertIntMin1(m.duration, "Duration");
     const model = await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", m.modelId)).first();
     if (!model || model.organizationId !== a.orgId) throw new ConvexError("Model not found");
-    for (const j of m.jobs) {
-      assertIntMin1(j.quantity, "Quantity");
-      const project = await requireProjectInOrg(ctx, j.projectId, a.orgId);
-      const line = await shortStockLine(ctx, project, m.modelId);
-      if (!line) throw new ConvexError(`${project.projectNumber} has no ${model.name} line to cover`);
-      const lineQty = line.quantity ?? 1;
-      if (j.quantity > lineQty) throw new ConvexError(`${project.projectNumber} only holds ${lineQty} × ${model.name}`);
-      const draftOrderId = await draftOrderFor(ctx, a.orgId, j.projectId, m.supplierId);
-      const r = await ctx.runMutation(api.subHiresWrites.coverShortfallNative, {
-        orgId: a.orgId,
-        lineItemId: line.id,
-        supplierId: m.supplierId,
-        draftOrderId,
-        newOrderId: j.newOrderId,
-        itemId: j.itemId,
-        hireStart: project.rentalStartDate,
-        hireEnd: project.rentalEndDate,
-        modelId: m.modelId,
-        description: model.name,
-        quantity: j.quantity,
-        unitCost: m.unitCost,
-        unitCharge: line.unitPrice ?? 0,
-        pricingType: m.pricingType,
-        duration: m.duration,
-        discount: 0,
-        // Trim only when units remain on the stock line: a fully-short line stays as it is.
-        trimLine: lineQty > j.quantity,
-        now: a.now,
-        actor,
-        auditId: `${a.auditId}:${n++}`,
-      });
-      out.push({ projectId: j.projectId, modelId: m.modelId, orderId: r.orderId, itemId: r.itemId, createdOrder: r.createdOrder, quantity: j.quantity });
-    }
+    for (const j of m.jobs) out.push(await coverOneJob(ctx, { orgId: a.orgId, m, j, model, now: a.now, actor, auditId: `${a.auditId}:${n++}` }));
   }
   return { covers: out };
+}
+
+type OneJob = {
+  orgId: string;
+  m: (typeof modelCover.type);
+  j: (typeof modelCover.type)["jobs"][number];
+  model: Doc<"models">;
+  now: number;
+  actor: { userId: string; userName: string };
+  auditId: string;
+};
+
+/** One job's cover: resolve its short stock line and the supplier's draft order, then the existing cover write. */
+async function coverOneJob(ctx: MutationCtx, a: OneJob): Promise<Cover> {
+  const { m, j, model } = a;
+  assertIntMin1(j.quantity, "Quantity");
+  const project = await requireProjectInOrg(ctx, j.projectId, a.orgId);
+  const line = await shortStockLine(ctx, project, m.modelId);
+  if (!line) throw new ConvexError(`${project.projectNumber} has no ${model.name} line to cover`);
+  const lineQty = line.quantity ?? 1;
+  if (j.quantity > lineQty) throw new ConvexError(`${project.projectNumber} only holds ${lineQty} × ${model.name}`);
+  const draftOrderId = await draftOrderFor(ctx, a.orgId, j.projectId, m.supplierId);
+  const r = await ctx.runMutation(api.subHiresWrites.coverShortfallNative, {
+    orgId: a.orgId,
+    lineItemId: line.id,
+    supplierId: m.supplierId,
+    draftOrderId,
+    newOrderId: j.newOrderId,
+    itemId: j.itemId,
+    hireStart: project.rentalStartDate,
+    hireEnd: project.rentalEndDate,
+    modelId: m.modelId,
+    description: model.name,
+    quantity: j.quantity,
+    unitCost: m.unitCost,
+    unitCharge: line.unitPrice ?? 0,
+    pricingType: m.pricingType,
+    duration: m.duration,
+    discount: 0,
+    // Trim only when units remain on the stock line: a fully-short line stays as it is.
+    trimLine: lineQty > j.quantity,
+    now: a.now,
+    actor: a.actor,
+    auditId: a.auditId,
+  });
+  return { projectId: j.projectId, modelId: m.modelId, orderId: r.orderId, itemId: r.itemId, createdOrder: r.createdOrder, quantity: j.quantity };
 }
 
 /**

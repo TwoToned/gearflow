@@ -47,6 +47,32 @@ type MiraMessage = MiraConversationView["messages"][number];
  * model to retry — see tool-defs.ts for why the model has no `confirm`
  * parameter to begin with.
  */
+/** The header ⋯ and the org's write-access state (read for any member, flipped by `orgSettings:update` only). */
+function useMiraMenu(open: boolean, hasMessages: boolean, newChat: () => void) {
+  const router = useRouter();
+  const canSettings = useCanDo("orgSettings", "read");
+  const { data: access, refetch } = useServerQuery({ queryKey: ["mira-access"], queryFn: () => getMiraAccess(), enabled: open });
+  const setAccess = useServerMutation({
+    mutationFn: (enabled: boolean) => setMiraWriteAccess(enabled),
+    onSuccess: (res) => {
+      void refetch();
+      toast.success(res.writeAccessEnabled ? "Mira can now make changes (each high-risk one still needs a click)" : "Mira is read-only again; every member's cached key is revoked");
+    },
+  });
+  // Unknown (still loading) reads as ON so a real card never flashes "off"; the server refuses a Confirm it cannot honour anyway.
+  const writeAccessEnabled = access?.writeAccessEnabled ?? true;
+  const menu = buildMiraMenuActions({
+    hasMessages,
+    canSettings,
+    canManage: access?.canManage ?? false,
+    writeAccessEnabled,
+    newChat,
+    openSettings: () => router.push("/settings/mira"),
+    setWriteAccess: (enabled) => setAccess.mutate(enabled),
+  });
+  return { menu, writeAccessEnabled };
+}
+
 export function MiraPanel() {
   const mira = useMira();
   const [question, setQuestion] = useState("");
@@ -108,31 +134,7 @@ export function MiraPanel() {
   });
 
   const pageName = useMiraPageName();
-  const router = useRouter();
-  const canSettings = useCanDo("orgSettings", "read");
-  const { data: access, refetch: refetchAccess } = useServerQuery({
-    queryKey: ["mira-access"],
-    queryFn: () => getMiraAccess(),
-    enabled: !!mira?.open,
-  });
-  const setAccess = useServerMutation({
-    mutationFn: (enabled: boolean) => setMiraWriteAccess(enabled),
-    onSuccess: (res) => {
-      void refetchAccess();
-      toast.success(res.writeAccessEnabled ? "Mira can now make changes (each high-risk one still needs a click)" : "Mira is read-only again; every member's cached key is revoked");
-    },
-  });
-  // Unknown (still loading) reads as ON so a real card never flashes "off"; the server refuses a Confirm it cannot honour anyway.
-  const writeAccessEnabled = access?.writeAccessEnabled ?? true;
-  const menu = buildMiraMenuActions({
-    hasMessages: messages.length > 0,
-    canSettings,
-    canManage: access?.canManage ?? false,
-    writeAccessEnabled,
-    newChat: () => clear.mutate(undefined),
-    openSettings: () => router.push("/settings/mira"),
-    setWriteAccess: (enabled) => setAccess.mutate(enabled),
-  });
+  const { menu, writeAccessEnabled } = useMiraMenu(!!mira?.open, messages.length > 0, () => clear.mutate(undefined));
 
   if (!mira?.open) return null;
 

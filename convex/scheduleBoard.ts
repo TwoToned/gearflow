@@ -99,6 +99,22 @@ export const subHireRequests = query({
   },
 });
 
+/** The vehicle on the job's Delivery / Pickup service (first one that names one), or null. */
+async function truckOf(ctx: QueryCtx, p: Doc<"projects">): Promise<string | null> {
+  const services = p.liveVersionId ? await liveRows(ctx, p, "projectServices") : [];
+  return services.find((s) => (s.type === "DELIVERY" || s.type === "PICKUP") && s.vehicleDescription)?.vehicleDescription ?? null;
+}
+
+/** The contact the job names, else the client's primary one (org-checked), or null. */
+async function contactOf(ctx: QueryCtx, orgId: string, p: Doc<"projects">): Promise<string | null> {
+  const clientId = p.clientId;
+  if (!clientId) return null;
+  const rows = await ctx.db.query("clientContacts").withIndex("by_clientId", (q) => q.eq("clientId", clientId)).take(50);
+  const mine = rows.filter((c) => c.organizationId === orgId);
+  const picked = (p.clientContactId ? mine.find((c) => c.id === p.clientContactId) : undefined) ?? mine.find((c) => c.isPrimary);
+  return picked?.name ?? null;
+}
+
 /**
  * The facts the Schedule's JOB SHEET adds to the board row (spec §9o.5 `jobSheet()`): the truck
  * (the vehicle on a DELIVERY / PICKUP service, if one is booked), the client contact the job names (else the
@@ -117,16 +133,8 @@ export const jobSheetFacts = query({
     const p = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", projectId)).first();
     if (!p || p.organizationId !== orgId) throw new ConvexError({ code: "NOT_FOUND", message: "Project not found." });
 
-    const services = p.liveVersionId ? await liveRows(ctx, p, "projectServices") : [];
-    const truck = services.filter((s) => (s.type === "DELIVERY" || s.type === "PICKUP") && s.vehicleDescription).map((s) => s.vehicleDescription as string)[0] ?? null;
-
-    let contact: string | null = null;
-    if (p.clientId) {
-      const rows = await ctx.db.query("clientContacts").withIndex("by_clientId", (q) => q.eq("clientId", p.clientId!)).take(50);
-      const mine = rows.filter((c) => c.organizationId === orgId);
-      const picked = (p.clientContactId ? mine.find((c) => c.id === p.clientContactId) : undefined) ?? mine.find((c) => c.isPrimary) ?? null;
-      contact = picked?.name ?? null;
-    }
+    const truck = await truckOf(ctx, p);
+    const contact = await contactOf(ctx, orgId, p);
     const value = (await canSeeJobCost(ctx, orgId)) && p.total != null ? { total: p.total } : null;
     return { truck, contact, ...(value ? { value } : {}) };
   },

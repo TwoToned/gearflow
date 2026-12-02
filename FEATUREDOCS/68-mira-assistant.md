@@ -281,3 +281,6 @@ Server Actions rules).
 - `docs/designs/api-mcp-reimplementation.md` §12 — the curated MCP tool set
   `buildMiraTools` draws from.
 - `docs/budgets.md` T-P10 — the agent-loop iteration/timeout bound.
+
+## Header menu and write-access card (BK-S, 2026-12)
+The panel's header ⋯ is `buildMiraMenuActions` (`src/lib/row-actions/mira-menu.ts`, through `ActionMenu`): New chat (only with a conversation), Mira settings (`orgSettings:read`) and `Turn write access on… / off…` (`orgSettings:update`, always confirmed). The write-access item is the EXISTING `miraOrgSettings.writeAccessEnabled` through `setMiraWriteAccess` (the same `patch` the settings form uses, so every member's cached key is revoked; audited). `getMiraAccess` gives ANY member `{ writeAccessEnabled, canManage }` (booleans only). While write access is off a pending Confirm card reads `Write access is off`, offers Dismiss and a Settings link, and no Confirm. Owner decision: no Undo after Confirm, said in words on the card.

@@ -310,5 +310,6 @@ desktop.
   - `src/lib/row-actions/home-page.test.ts`.
 
 ## Fidelity pass 2 (2026-12)
+- Needs attention lines carry a muted detail (BK-S): the blocker's `#number name` (already on `dashboardLists.blocking`), the longest-overdue sub-hire `SH-0012 Supplier` (`dashboardSubHire.bundle.firstOverdue`) and the first pencilled pair `#2350 vs #2341` (`overbookingBoard.counts.firstPencilledJobs`). Absent data prints no detail.
 - Customise is a hairline strip under the header (`DashboardCustomizeBar`: "Customising Home", the gesture hint, `Add widget`, `Reset layout`); `Done` stays the header primary.
 - A widget lays its rows out by its own board width (`WidgetColumnsContext`, `src/lib/dashboard-widget-layout.ts`): Recent activity is 1 / 2 / 3 columns at < 6 / 6-8 / 9+, Needs attention is two columns from 6. Recent activity rows are full-width hairline links with dot-word status; test rows link to the test-and-tag record (`dashboardActivity.bundle` now returns the test asset `id`).

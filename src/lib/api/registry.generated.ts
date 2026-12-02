@@ -54128,6 +54128,43 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "scheduleBoard.jobSheetFacts",
+    "module": "scheduleBoard",
+    "fn": "jobSheetFacts",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "project",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "f75cf9c7cfef7f2e",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "One job's truck (transport vehicle), client contact and quoted value (value only with the job-cost line).",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "scheduleBoard.subHireRequests",
     "module": "scheduleBoard",
     "fn": "subHireRequests",
@@ -73198,10 +73235,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1411,
-  agentReachable: 764,
-  queries: 496,
+  total: 1412,
+  agentReachable: 765,
+  queries: 497,
   mutations: 915,
-  agentReachableQueries: 358,
+  agentReachableQueries: 359,
   agentReachableMutations: 406,
 } as const;

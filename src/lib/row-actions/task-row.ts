@@ -42,7 +42,7 @@ export function buildTaskRowActions(task: Pick<ProjectTaskRow, "status" | "dueDa
   const open = isOpenTask(task);
   const items: ActionItem[] = [
     { key: "edit", label: "Edit…", group: "edit", icon: Pencil, kbd: "E", onSelect: h.onEdit },
-    { key: "link", label: "Link a file or line…", group: "edit", icon: Link2, onSelect: h.onLink },
+    { key: "link", label: "Link a file, service or line…", group: "edit", icon: Link2, onSelect: h.onLink },
     { key: "duplicate", label: "Duplicate", group: "edit", icon: Copy, onSelect: h.onDuplicate },
   ];
   if (h.onMoveToTop) items.push({ key: "move-top", label: "Move to top", group: "organise", icon: MoveUp, onSelect: h.onMoveToTop });

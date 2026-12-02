@@ -25,7 +25,7 @@ import { assertLinkTarget, linkTargetLabel, MAX_LINKS_PER_TASK, type LinkKind } 
  */
 
 const actorValidator = v.object({ userId: v.string(), userName: v.string() });
-const LinkKindV = v.union(v.literal("lineItem"), v.literal("file"), v.literal("discussion"));
+const LinkKindV = v.union(v.literal("lineItem"), v.literal("file"), v.literal("discussion"), v.literal("service"));
 
 async function requireWorkOrProjectOrgUpdate(ctx: MutationCtx, orgId: string): Promise<void> {
   try {
@@ -234,7 +234,7 @@ export const undoUnlinkNative = mutation({
 });
 
 export const agentOps: AgentOpsAnnotations = {
-  linkNative: { summary: "Link a task to a line item, file or discussion thread on its own job. Idempotent.", danger: "low", mcpTier: 3 },
+  linkNative: { summary: "Link a task to a line item, service, file or discussion thread on its own job. Idempotent.", danger: "low", mcpTier: 3 },
   unlinkNative: { summary: "Remove one task link.", danger: "medium", mcpTier: 3 },
   undoLinkNative: { summary: "Undo a task link by its audit id: deletes only that link. Once, by its author, within the undo window.", danger: "medium", mcpTier: 3 },
   undoUnlinkNative: { summary: "Undo a task unlink by its audit id: re-creates the link from the snapshot the unlink stored. Once.", danger: "medium", mcpTier: 3 },

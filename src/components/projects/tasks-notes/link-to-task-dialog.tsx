@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { fileName, type JobFile } from "@/components/projects/tasks-notes/file-row";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { usePackingTab } from "@/hooks/use-packing-tab";
+import { useProjectServices } from "@/hooks/use-projects";
 import { useTaskLinkActions, useTaskLinks } from "@/hooks/use-task-links";
 import { lineDisplayName } from "@/lib/packing-tab";
 import { linkTargetKey, type TaskLinkKind } from "@/lib/task-links";
@@ -21,12 +22,11 @@ export interface LinkCandidate {
 }
 
 /**
- * `Link a file or line…` from the TASK side (spec §8c): the mirror of `Attach to a
+ * `Link a file, service or line…` from the TASK side (spec §8c): the mirror of `Attach to a
  * task`, through the same ONE link write (`useTaskLinkActions().link`, its toast
- * carries the exact Undo). Lists this job's files and equipment lines; a target the
- * task already points at is shown as `Linked` and not offered again. Service links
- * do not exist (`projectTaskLinks` kinds are lineItem / file / discussion). Mounted
- * only while open, since it reads the files and the equipment tab.
+ * carries the exact Undo). Lists this job's files, services and equipment lines; a
+ * target the task already points at is shown as `Linked` and not offered again.
+ * Mounted only while open, since it reads the files, services and the equipment tab.
  */
 export function LinkToTaskDialog({
   projectId,
@@ -41,13 +41,15 @@ export function LinkToTaskDialog({
 }) {
   const files = useAuthedQuery(api.projectFiles.listForProject, orgId ? { orgId, projectId } : "skip");
   const packing = usePackingTab(projectId, orgId);
+  const services = useProjectServices(projectId, orgId);
   const { byTask } = useTaskLinks(projectId);
   const actions = useTaskLinkActions();
 
   const linked = new Set((byTask.get(task.id) ?? []).map((l) => linkTargetKey(l.kind, l.linkedId)));
   const fileItems: LinkCandidate[] = ((files?.files ?? []) as JobFile[]).map((f) => ({ kind: "file", id: f.id, label: fileName(f) }));
   const lineItems: LinkCandidate[] = packing.lines.map((l) => ({ kind: "lineItem", id: l.item.id, label: lineDisplayName(l.item) }));
-  const loading = files === undefined || packing.isLoading;
+  const serviceItems: LinkCandidate[] = (services ?? []).map((s) => ({ kind: "service", id: s.id, label: s.title }));
+  const loading = files === undefined || packing.isLoading || services === undefined;
 
   const section = (title: string, items: LinkCandidate[]) =>
     items.length === 0 ? null : (
@@ -84,16 +86,17 @@ export function LinkToTaskDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Link a file or line</DialogTitle>
+          <DialogTitle>Link a file, service or line</DialogTitle>
           <DialogDescription>To “{task.title}”</DialogDescription>
         </DialogHeader>
         {loading ? (
           <p className="t-micro text-muted">Loading…</p>
-        ) : fileItems.length === 0 && lineItems.length === 0 ? (
-          <p className="t-micro text-muted">Nothing on this job to link yet. Upload a file or add equipment first.</p>
+        ) : fileItems.length === 0 && lineItems.length === 0 && serviceItems.length === 0 ? (
+          <p className="t-micro text-muted">Nothing on this job to link yet. Upload a file, add a service or add equipment first.</p>
         ) : (
           <div className="max-h-80 overflow-y-auto">
             {section("Files", fileItems)}
+            {section("Services", serviceItems)}
             {section("Equipment lines", lineItems)}
           </div>
         )}

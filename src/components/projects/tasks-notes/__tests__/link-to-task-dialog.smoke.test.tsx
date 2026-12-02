@@ -28,6 +28,7 @@ vi.mock("@/hooks/use-authed-query", () => ({
     ],
   }),
 }));
+vi.mock("@/hooks/use-projects", () => ({ useProjectServices: () => [{ id: "sv1", title: "Truck, Thu am" }] }));
 vi.mock("@/hooks/use-packing-tab", () => ({
   usePackingTab: () => ({ isLoading: false, lines: [{ item: { id: "li1", description: "Moving head", quantity: 4 }, categoryName: "Lighting" }] }),
 }));
@@ -39,11 +40,18 @@ describe("LinkToTaskDialog", () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     render(<LinkToTaskDialog projectId="p1" orgId="org1" task={{ id: "t1", title: "Book truck" }} onClose={onClose} />);
-    expect(screen.getByRole("dialog", { name: "Link a file or line" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Link a file, service or line" })).toBeTruthy();
     expect((screen.getByRole("button", { name: /Site map\.pdf/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Linked")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Moving head" }));
     expect(link).toHaveBeenCalledWith({ id: "t1", title: "Book truck" }, { kind: "lineItem", id: "li1", label: "Moving head" });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("offers this job's services and links one as the service kind", async () => {
+    const user = userEvent.setup();
+    render(<LinkToTaskDialog projectId="p1" orgId="org1" task={{ id: "t1", title: "Book truck" }} onClose={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Truck, Thu am" }));
+    expect(link).toHaveBeenLastCalledWith({ id: "t1", title: "Book truck" }, { kind: "service", id: "sv1", label: "Truck, Thu am" });
   });
 });

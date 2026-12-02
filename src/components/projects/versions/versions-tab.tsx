@@ -138,12 +138,7 @@ export function VersionsTab({ projectId, orgId }: { projectId: string; orgId: st
           />
         ))}
       </ul>
-      {liveVersion ? (
-        <p className="pt-3 text-caption text-muted">
-          v{liveVersion.number} is live — the warehouse, availability and invoices follow it. Every other version is a draft you can open, edit and make live.
-        </p>
-      ) : null}
-      {factsRead?.truncated ? <p className="pt-3 text-caption text-muted">Line, planned and money facts are shown for the newest versions only.</p> : null}
+      <VersionsNotes liveNumber={liveVersion?.number} truncated={!!factsRead?.truncated} />
       {isMobile ? <VersionsTabPrimary projectId={projectId} sticky /> : null}
 
       <RenameVersionDialog target={renameTarget} projectId={projectId} onClose={() => setRenameTarget(null)} />
@@ -156,6 +151,24 @@ export function VersionsTab({ projectId, orgId }: { projectId: string; orgId: st
       />
     </div>
   );
+}
+
+function VersionsNotes({ liveNumber, truncated }: { liveNumber: number | undefined; truncated: boolean }) {
+  return (
+    <>
+      {liveNumber !== undefined && (
+        <p className="pt-3 text-caption text-muted">
+          v{liveNumber} is live — the warehouse, availability and invoices follow it. Every other version is a draft you can open, edit and make live.
+        </p>
+      )}
+      {truncated && <p className="pt-3 text-caption text-muted">Line, planned and money facts are shown for the newest versions only.</p>}
+    </>
+  );
+}
+
+function VersionWord({ isLive, viewing }: { isLive: boolean; viewing: boolean }) {
+  if (isLive) return <StatusWord status={{ label: "Live", intent: "success" }} className="text-caption" />;
+  return viewing ? <StatusWord status={{ label: "Viewing", intent: "info" }} className="text-caption" /> : null;
 }
 
 function VersionRow({
@@ -186,8 +199,7 @@ function VersionRow({
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2">
             <span className={cn("truncate text-ui-text text-ink", v.isLive && "font-semibold")}>{versionHeading(v)}</span>
-            {v.isLive ? <StatusWord status={{ label: "Live", intent: "success" }} className="text-caption" /> : null}
-            {viewing && !v.isLive ? <StatusWord status={{ label: "Viewing", intent: "info" }} className="text-caption" /> : null}
+            <VersionWord isLive={v.isLive} viewing={viewing} />
           </span>
           <span className="block truncate text-caption text-muted">
             <span className="md:hidden">{versionDate(v.createdAt)}{factLine ? " · " : ""}</span>

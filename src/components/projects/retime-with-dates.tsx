@@ -15,7 +15,7 @@ import type { ProjectFormValues } from "@/lib/validations/project";
  * appears when the edit was a whole move. The move itself is ONE server write
  * (`projectRetimeWrites.retimeNative`) with its own exact Undo; crew mail is never sent.
  */
-export function retimeOffset(before: ProjectFormValues, now: ProjectFormValues): number {
+function retimeOffset(before: ProjectFormValues, now: ProjectFormValues): number {
   const sides = (v: ProjectFormValues) => ({
     rentalStartDate: normalizeDate(v.rentalStartDate),
     rentalEndDate: normalizeDate(v.rentalEndDate),

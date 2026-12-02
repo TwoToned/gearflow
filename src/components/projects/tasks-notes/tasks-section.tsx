@@ -26,7 +26,8 @@ import {
   reorderWithinGroup,
   type TaskFilter,
 } from "@/lib/project-task-groups";
-import type { ProjectTaskRow, ProjectTaskStatus } from "@/lib/project-tasks";
+import type { TaskGroup as TaskGroupData } from "@/lib/project-task-groups";
+import type { ProjectTaskRow,ProjectTaskStatus } from "@/lib/project-tasks";
 import type { TaskLink } from "@/lib/task-links";
 import { useTaskLinkActions, useTaskLinks } from "@/hooks/use-task-links";
 import { assignLabel, assignPatch, buildTaskBulkActions, type AssignTarget } from "@/lib/row-actions/task-bulk";
@@ -105,6 +106,127 @@ function Toolbar(p: {
   );
 }
 
+function withMember(set: ReadonlySet<string>, id: string, present: boolean): ReadonlySet<string> {
+  const next = new Set(set);
+  if (present) next.add(id);
+  else next.delete(id);
+  return next;
+}
+
+function dayKeysFor(now: number, timezone: string | undefined) {
+  return { today: dueShortcutDate("today", now, timezone), tomorrow: dueShortcutDate("tomorrow", now, timezone) };
+}
+
+function taskIsOverdue(t: ProjectTaskRow | undefined, now: number, timezone: string | undefined): boolean {
+  if (!t) return false;
+  return isTaskOverdue({ status: t.status, dueDate: t.dueDate ? new Date(t.dueDate).getTime() : null }, now, timezone);
+}
+
+function buildListMenu(o: { canSelect: boolean; selectMode: boolean; filter: TaskFilter; onNew: () => void; onToggleSelect: () => void; onFilter: (f: TaskFilter) => void }): ActionMenuSpec {
+  const showDone = o.filter === "done";
+  return {
+    items: [
+      { key: "new-detailed", label: "New task with details…", group: "edit", onSelect: o.onNew },
+      ...(o.canSelect ? [{ key: "select", label: o.selectMode ? "Done selecting" : "Select tasks…", group: "edit" as const, onSelect: o.onToggleSelect }] : []),
+      { key: "show-done", label: showDone ? "Show open tasks" : "Show done", group: "edit", onSelect: () => o.onFilter(showDone ? "open" : "done") },
+    ],
+  };
+}
+
+function MyTasksLink({ show }: { show: boolean }) {
+  if (!show) return null;
+  return (
+    <p>
+      <Link href="/my-tasks" className={cn("rounded-sm text-caption text-muted hover:text-ink hover:underline", focusRing)}>
+        My tasks across every job ›
+      </Link>
+    </p>
+  );
+}
+
+function GroupHeading(p: { group: TaskGroupData; collapsed: boolean; onToggleDone: () => void }) {
+  const { group, collapsed } = p;
+  const tone = group.key === "OVERDUE" ? "text-error" : group.key === "TODAY" ? "text-warn" : "text-muted";
+  return (
+    <h3 className="mb-1 flex items-center gap-2 text-overline uppercase tracking-wide">
+      {group.key === "DONE" ? (
+        <button type="button" aria-expanded={!collapsed} onClick={p.onToggleDone} className={cn("text-muted hover:text-ink", focusRing)}>
+          {doneGroupLabel(group.tasks)}
+        </button>
+      ) : (
+        <span className={tone}>
+          {group.label} <span className="text-muted">{group.tasks.length}</span>
+        </span>
+      )}
+    </h3>
+  );
+}
+
+/** The overlays a task row can open: pick a date, the new/edit sheets, link to a task. */
+function TasksOverlays(p: {
+  projectId: string;
+  orgId?: string;
+  picking: { task: ProjectTaskRow } | { bulk: true } | null;
+  creating: boolean;
+  linking: ProjectTaskRow | null;
+  editing: ProjectTaskRow | null;
+  selected: ReadonlySet<string>;
+  assignees: React.ComponentProps<typeof TaskSheet>["assignees"];
+  links: TaskLink[] | undefined;
+  onOpenLink?: (link: TaskLink) => void;
+  actions: ReturnType<typeof useTaskActions>;
+  linkActions: ReturnType<typeof useTaskLinkActions>;
+  bulk: (run: () => Promise<void>) => Promise<void>;
+  close: { picking: () => void; creating: () => void; linking: () => void; editing: () => void };
+}) {
+  const { picking, editing, actions } = p;
+  return (
+    <>
+      {picking && (
+        <PickDueDateDialog
+          subject={"task" in picking ? `“${picking.task.title}”` : `${p.selected.size} tasks`}
+          onClose={p.close.picking}
+          onPick={(day) => {
+            p.close.picking();
+            if ("task" in picking) void actions.patch(picking.task, { dueDate: day }, `Date set · “${picking.task.title}”`, `Put the date back on “${picking.task.title}”`);
+            else void p.bulk(() => actions.bulkPatch([...p.selected], { dueDate: day }, "Date set"));
+          }}
+        />
+      )}
+      {p.creating && (
+        <TaskSheet
+          assignees={p.assignees}
+          onClose={p.close.creating}
+          onSave={(data) => {
+            p.close.creating();
+            const { title, ...extra } = data;
+            void actions.create(title ?? "", { ...extra, status: undefined });
+          }}
+        />
+      )}
+      {p.linking && <LinkToTaskDialog projectId={p.projectId} orgId={p.orgId} task={p.linking} onClose={p.close.linking} />}
+      {editing && (
+        <TaskSheet
+          task={editing}
+          assignees={p.assignees}
+          links={p.links}
+          onOpenLink={p.onOpenLink}
+          onUnlink={(l) => void p.linkActions.unlink(l, editing.title)}
+          onClose={p.close.editing}
+          onSave={(data) => {
+            p.close.editing();
+            void actions.patch(editing, data, `Saved “${data.title ?? editing.title}”`, `Put “${editing.title}” back`);
+          }}
+          onDelete={() => {
+            p.close.editing();
+            void actions.remove(editing);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 export function TasksSection({
   projectId,
   orgId,
@@ -142,30 +264,29 @@ export function TasksSection({
   const byId = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
   const allOrdered = React.useMemo(() => tasks.map((t) => t.id), [tasks]); // the read is already in sortOrder
 
-  const overdue = (id: string) => {
-    const t = byId.get(id);
-    return ready && !!t && isTaskOverdue({ status: t.status, dueDate: t.dueDate ? new Date(t.dueDate).getTime() : null }, now, timezone);
-  };
+  const overdue = (id: string) => ready && taskIsOverdue(byId.get(id), now, timezone);
   const clearSelection = () => setSelected(new Set());
   const exitSelect = () => {
     setSelectMode(false);
     clearSelection();
   };
 
-  const dayKeys = ready ? { today: dueShortcutDate("today", now, timezone), tomorrow: dueShortcutDate("tomorrow", now, timezone) } : undefined;
+  const dayKeys = ready ? dayKeysFor(now, timezone) : undefined;
   const assigneesForMenus = assignees ? { users: assignees.users, crew: assignees.crew } : undefined;
   const setDue = (task: ProjectTaskRow, when: DueShortcut) => {
     const date = dueChoiceDate(when, { now, timezone, jobDays });
     if (date === undefined) return setPicking({ task });
     return actions.patch(task, { dueDate: date }, `${dueLabel[when]} · “${task.title}”`, `Put the date back on “${task.title}”`);
   };
-  const listMenu: ActionMenuSpec = {
-    items: [
-      { key: "new-detailed", label: "New task with details…", group: "edit", onSelect: () => setCreating(true) },
-      ...(tasks.length > 0 ? [{ key: "select", label: selectMode ? "Done selecting" : "Select tasks…", group: "edit" as const, onSelect: () => (selectMode ? exitSelect() : setSelectMode(true)) }] : []),
-      { key: "show-done", label: filter === "done" ? "Show open tasks" : "Show done", group: "edit", onSelect: () => setFilter(filter === "done" ? "open" : "done") },
-    ],
-  };
+  const toggleSelect = () => (selectMode ? exitSelect() : setSelectMode(true));
+  const listMenu = buildListMenu({
+    canSelect: tasks.length > 0,
+    selectMode,
+    filter,
+    onNew: () => setCreating(true),
+    onToggleSelect: toggleSelect,
+    onFilter: setFilter,
+  });
   const assign = (task: ProjectTaskRow, target: AssignTarget) =>
     actions.patch(task, assignPatch(target), `${assignLabel(target, assigneesForMenus)} · “${task.title}”`, `Put the assignee back on “${task.title}”`);
   const setStatus = (task: ProjectTaskRow, status: ProjectTaskStatus) => {
@@ -180,6 +301,14 @@ export function TasksSection({
       assigneeUserId: task.assigneeUserId,
       assigneeCrewId: task.assigneeCrewId,
     });
+  const reorderIn = (groupIds: string[], activeId: string, overId: string) => {
+    const next = reorderWithinGroup(allOrdered, groupIds, activeId, overId);
+    if (next) void actions.reorder(next);
+  };
+  const moveToTop = (group: TaskGroupData, taskId: string) => {
+    const ids = group.tasks.map((t) => t.id);
+    reorderIn(ids, taskId, ids[0]);
+  };
   const bulk = async (run: () => Promise<void>) => {
     await run();
     clearSelection();
@@ -207,7 +336,7 @@ export function TasksSection({
         search={search}
         onSearch={setSearch}
         selectMode={selectMode}
-        onToggleSelect={() => (selectMode ? exitSelect() : setSelectMode(true))}
+        onToggleSelect={toggleSelect}
         canSelect={tasks.length > 0}
         listMenu={listMenu}
       />
@@ -219,51 +348,24 @@ export function TasksSection({
         <p className="t-micro text-muted">Nothing matches.</p>
       ) : (
         groups.map((group) => {
-          const isDone = group.key === "DONE";
-          const collapsed = isDone && !doneOpen && filter !== "done";
+          const collapsed = group.key === "DONE" && !doneOpen && filter !== "done";
           return (
             <section key={group.key} aria-label={group.label}>
-              <h3 className="mb-1 flex items-center gap-2 text-overline uppercase tracking-wide">
-                {isDone ? (
-                  <button type="button" aria-expanded={!collapsed} onClick={() => setDoneOpen((o) => !o)} className={cn("text-muted hover:text-ink", focusRing)}>
-                    {doneGroupLabel(group.tasks)}
-                  </button>
-                ) : (
-                  <span className={group.key === "OVERDUE" ? "text-error" : group.key === "TODAY" ? "text-warn" : "text-muted"}>
-                    {group.label} <span className="text-muted">{group.tasks.length}</span>
-                  </span>
-                )}
-              </h3>
+              <GroupHeading group={group} collapsed={collapsed} onToggleDone={() => setDoneOpen((o) => !o)} />
               {!collapsed && (
                 <TaskGroupList
                   group={group}
                   reorderable={!selectMode}
-                  onReorder={(activeId, overId, groupIds) => {
-                    const next = reorderWithinGroup(allOrdered, groupIds, activeId, overId);
-                    if (next) void actions.reorder(next);
-                  }}
+                  onReorder={(activeId, overId, groupIds) => reorderIn(groupIds, activeId, overId)}
                   isOverdue={overdue}
                   isSelected={(id) => selected.has(id)}
                   rowProps={{ assignees: assigneesForMenus, selectMode, dayKeys, jobDays }}
                   rowHandlers={(task) => ({
                     onLink: () => setLinking(task),
                     onDuplicate: () => void duplicate(task),
-                    onMoveToTop:
-                      selectMode || group.tasks[0]?.id === task.id
-                        ? undefined
-                        : () => {
-                            const ids = group.tasks.map((t) => t.id);
-                            const next = reorderWithinGroup(allOrdered, ids, task.id, ids[0]);
-                            if (next) void actions.reorder(next);
-                          },
+                    onMoveToTop: selectMode || group.tasks[0]?.id === task.id ? undefined : () => moveToTop(group, task.id),
                     onSetStatus: (status) => void setStatus(task, status),
-                    onSelectedChange: (checked) =>
-                      setSelected((prev) => {
-                        const next = new Set(prev);
-                        if (checked) next.add(task.id);
-                        else next.delete(task.id);
-                        return next;
-                      }),
+                    onSelectedChange: (checked) => setSelected((prev) => withMember(prev, task.id, checked)),
                     onEdit: () => setEditing(task),
                     onToggleDone: () => void actions.toggleDone(task),
                     onSetDue: (when) => void setDue(task, when),
@@ -279,63 +381,27 @@ export function TasksSection({
         })
       )}
 
-      {tasks.length > 0 && (
-        <p>
-          <Link href="/my-tasks" className={cn("rounded-sm text-caption text-muted hover:text-ink hover:underline", focusRing)}>
-            My tasks across every job ›
-          </Link>
-        </p>
-      )}
+      <MyTasksLink show={tasks.length > 0} />
 
-      {selectMode && selected.size > 0 && <BulkBar selection={{ count: selected.size, clear: clearSelection }} actions={bulkActions} noun="task" />}
+      <BulkBar selection={{ count: selectMode ? selected.size : 0, clear: clearSelection }} actions={bulkActions} noun="task" />
 
-      {picking && (
-        <PickDueDateDialog
-          subject={"task" in picking ? `“${picking.task.title}”` : `${selected.size} tasks`}
-          onClose={() => setPicking(null)}
-          onPick={(day) => {
-            const target = picking;
-            setPicking(null);
-            if ("task" in target) void actions.patch(target.task, { dueDate: day }, `Date set · “${target.task.title}”`, `Put the date back on “${target.task.title}”`);
-            else void bulk(() => actions.bulkPatch([...selected], { dueDate: day }, "Date set"));
-          }}
-        />
-      )}
 
-      {creating && (
-        <TaskSheet
-          assignees={assigneesForMenus}
-          onClose={() => setCreating(false)}
-          onSave={(data) => {
-            setCreating(false);
-            const { title, ...extra } = data;
-            void actions.create(title ?? "", { ...extra, status: undefined });
-          }}
-        />
-      )}
-
-      {linking && <LinkToTaskDialog projectId={projectId} orgId={orgId} task={linking} onClose={() => setLinking(null)} />}
-
-      {editing && (
-        <TaskSheet
-          task={editing}
-          assignees={assigneesForMenus}
-          links={linksByTask.get(editing.id)}
-          onOpenLink={onOpenLink}
-          onUnlink={(l) => void linkActions.unlink(l, editing.title)}
-          onClose={() => setEditing(null)}
-          onSave={(data) => {
-            const task = editing;
-            setEditing(null);
-            void actions.patch(task, data, `Saved “${data.title ?? task.title}”`, `Put “${task.title}” back`);
-          }}
-          onDelete={() => {
-            const task = editing;
-            setEditing(null);
-            void actions.remove(task);
-          }}
-        />
-      )}
+      <TasksOverlays
+        projectId={projectId}
+        orgId={orgId}
+        picking={picking}
+        creating={creating}
+        linking={linking}
+        editing={editing}
+        selected={selected}
+        assignees={assigneesForMenus}
+        links={editing ? linksByTask.get(editing.id) : undefined}
+        onOpenLink={onOpenLink}
+        actions={actions}
+        linkActions={linkActions}
+        bulk={bulk}
+        close={{ picking: () => setPicking(null), creating: () => setCreating(false), linking: () => setLinking(null), editing: () => setEditing(null) }}
+      />
     </div>
   );
 }

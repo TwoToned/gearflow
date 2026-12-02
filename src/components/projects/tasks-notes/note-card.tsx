@@ -27,6 +27,22 @@ function NotesPreview({ text }: { text: string }) {
   );
 }
 
+function noteStatusLine(dirty: boolean, saved: { by: string; at: number } | undefined): string | null {
+  if (dirty) return "Unsaved";
+  return saved ? `Saved · ${saved.by} · ${formatDate(new Date(saved.at))}` : null;
+}
+
+function NoteFooter({ statusLine, length }: { statusLine: string | null; length: number }) {
+  return (
+    <div className="flex justify-between text-caption text-muted">
+      <span>{statusLine}</span>
+      <span className="tabular-nums">
+        {length.toLocaleString("en-AU")} / {NOTE_MAX.toLocaleString("en-AU")}
+      </span>
+    </div>
+  );
+}
+
 /**
  * One note field (UX Phase 10, spec §8c): the audience is on the LABEL, not a
  * placeholder. Borderless text that gains a left rule on focus; saves on blur or ⌘↵
@@ -77,8 +93,6 @@ export function NoteCard({
     }
   };
 
-  const statusLine = dirty ? "Unsaved" : saved ? `Saved · ${saved.by} · ${formatDate(new Date(saved.at))}` : null;
-
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -110,14 +124,7 @@ export function NoteCard({
       ) : (
         <p className="whitespace-pre-wrap px-2 text-ui-text text-ink-2">{value || "—"}</p>
       )}
-      <div className="flex justify-between text-caption text-muted">
-        <span>{editable ? statusLine : null}</span>
-        {editable && (
-          <span className="tabular-nums">
-            {draft.length.toLocaleString("en-AU")} / {NOTE_MAX.toLocaleString("en-AU")}
-          </span>
-        )}
-      </div>
+      {editable && <NoteFooter statusLine={noteStatusLine(dirty, saved)} length={draft.length} />}
     </div>
   );
 }

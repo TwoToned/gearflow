@@ -46,6 +46,19 @@ function Reply({ c }: { c: Comment }) {
   );
 }
 
+/** What a thread row prints, from the thread and its comments (the first comment is the post). */
+function threadFacts(thread: Thread, comments: Comment[] | undefined) {
+  const [first, ...replies] = comments ?? [];
+  const n = replies.length;
+  return {
+    first,
+    replies,
+    author: first?.authorName ?? thread.createdByName,
+    mentionIds: thread.mentionUserIds ?? first?.mentionUserIds ?? [],
+    replyLabel: n === 0 ? "Reply" : `${n} ${n === 1 ? "reply" : "replies"}`,
+  };
+}
+
 function ThreadRow({ orgId, thread, members, allowBlocking }: { orgId: string; thread: Thread; members: Member[]; allowBlocking: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [reply, setReply] = useState("");
@@ -58,11 +71,7 @@ function ThreadRow({ orgId, thread, members, allowBlocking }: { orgId: string; t
   const blockMut = useServerMutation({ mutationFn: () => setThreadBlocking(thread._id, !thread.isBlocking), onError });
 
   const resolved = thread.status === "resolved";
-  const blocking = !!thread.isBlocking && !resolved;
-  const [first, ...replies] = comments ?? [];
-  const author = first?.authorName ?? thread.createdByName;
-  const mentionIds = thread.mentionUserIds ?? first?.mentionUserIds ?? [];
-  const replyLabel = replies.length === 0 ? "Reply" : `${replies.length} ${replies.length === 1 ? "reply" : "replies"}`;
+  const { first, replies, author, mentionIds, replyLabel } = threadFacts(thread, comments);
 
   return (
     <div data-testid={`thread-${thread._id}`} className={cn("flex gap-2 border-t border-line py-3 first:border-t-0", resolved && "opacity-70")}>
@@ -72,7 +81,7 @@ function ThreadRow({ orgId, thread, members, allowBlocking }: { orgId: string; t
           <b className="text-ink">{author}</b>
           <span className="text-faint">{timeAgo(thread.createdAt)}</span>
           {mentionIds.length > 0 && <MentionChips ids={mentionIds} members={members} />}
-          {blocking && <span className="font-medium text-error">● Blocking · holds prep</span>}
+          {!!thread.isBlocking && !resolved && <span className="font-medium text-error">● Blocking · holds prep</span>}
           {resolved && <span className="text-faint">Resolved</span>}
         </div>
         {first && <p className="whitespace-pre-wrap break-words text-ui-text">{first.body}</p>}
@@ -80,44 +89,55 @@ function ThreadRow({ orgId, thread, members, allowBlocking }: { orgId: string; t
           <button type="button" aria-expanded={expanded} onClick={() => setExpanded((e) => !e)} className={cn(bit, "text-ink-2 hover:text-ink")}>
             {replyLabel} {expanded ? "▾" : "›"}
           </button>
-          {resolved ? (
-            <button type="button" onClick={() => reopenMut.mutate()} disabled={reopenMut.isPending} className={cn(bit, "text-muted hover:text-ink")}>
-              Reopen
-            </button>
-          ) : (
-            <>
-              <button type="button" onClick={() => resolveMut.mutate()} disabled={resolveMut.isPending} className={cn(bit, "text-muted hover:text-ink")}>
-                Resolve
-              </button>
-              {allowBlocking && (
-                <button type="button" onClick={() => blockMut.mutate()} disabled={blockMut.isPending} className={cn(bit, "text-muted hover:text-ink")}>
-                  {thread.isBlocking ? "Unblock" : "Block prep"}
-                </button>
-              )}
-            </>
-          )}
+          <ThreadActions
+            resolved={resolved}
+            isBlocking={!!thread.isBlocking}
+            allowBlocking={allowBlocking}
+            mut={{ reopen: reopenMut, resolve: resolveMut, block: blockMut }}
+          />
         </div>
-        {expanded && (
-          <>
-            {replies.map((c) => (
-              <Reply key={c._id} c={c} />
-            ))}
-            {!resolved && (
-              <input
-                value={reply}
-                onChange={(e) => setReply(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && reply.trim()) addMut.mutate(reply.trim());
-                }}
-                placeholder="Reply… ↵ to send"
-                aria-label="Reply"
-                className="mt-2 w-full bg-transparent py-1 text-base text-ink outline-none placeholder:text-muted md:text-ui-text"
-              />
-            )}
-          </>
-        )}
+        {expanded && <ThreadReplies replies={replies} resolved={resolved} reply={reply} onReply={setReply} onSend={(body) => addMut.mutate(body)} />}
       </div>
     </div>
+  );
+}
+
+type Mut = { mutate: () => void; isPending: boolean };
+
+function ThreadActions(p: { resolved: boolean; isBlocking: boolean; allowBlocking: boolean; mut: { reopen: Mut; resolve: Mut; block: Mut } }) {
+  const btn = (label: string, m: Mut) => (
+    <button type="button" onClick={() => m.mutate()} disabled={m.isPending} className={cn(bit, "text-muted hover:text-ink")}>
+      {label}
+    </button>
+  );
+  if (p.resolved) return btn("Reopen", p.mut.reopen);
+  return (
+    <>
+      {btn("Resolve", p.mut.resolve)}
+      {p.allowBlocking && btn(p.isBlocking ? "Unblock" : "Block prep", p.mut.block)}
+    </>
+  );
+}
+
+function ThreadReplies(p: { replies: Comment[]; resolved: boolean; reply: string; onReply: (v: string) => void; onSend: (body: string) => void }) {
+  return (
+    <>
+      {p.replies.map((c) => (
+        <Reply key={c._id} c={c} />
+      ))}
+      {!p.resolved && (
+        <input
+          value={p.reply}
+          onChange={(e) => p.onReply(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && p.reply.trim()) p.onSend(p.reply.trim());
+          }}
+          placeholder="Reply… ↵ to send"
+          aria-label="Reply"
+          className="mt-2 w-full bg-transparent py-1 text-base text-ink outline-none placeholder:text-muted md:text-ui-text"
+        />
+      )}
+    </>
   );
 }
 

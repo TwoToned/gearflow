@@ -1319,6 +1319,12 @@ export const deleteTemplateNative = mutation({
  *  back to null (the org-default path). */
 const finiteOrNull = (n: number | null): number | null => (n != null && Number.isFinite(n) ? n : null);
 
+const DUPLICATED_TEXT_SCALARS = [
+  "type", "clientId", "description", "locationId", "siteContactName", "siteContactPhone", "siteContactEmail",
+  "accessNote", "crewNotes", "internalNotes", "clientNotes",
+] as const;
+const DUPLICATED_NUMBER_SCALARS = ["discountPercent", "taxRate"] as const;
+
 /** Copy the project SCALARS a duplicate carries forward (parity with the server
  *  createWithUniqueNumber call in duplicateProject). Dates / depositPaid /
  *  invoicedTotal / notes-money are deliberately NOT copied. */
@@ -1330,20 +1336,11 @@ function duplicateProjectScalars(source: {
   taxRate?: number;
   tags?: string[];
 }): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of DUPLICATED_TEXT_SCALARS) if (source[k]) out[k] = source[k];
+  for (const k of DUPLICATED_NUMBER_SCALARS) if (source[k] != null) out[k] = source[k];
   return {
-    ...(source.type ? { type: source.type } : {}),
-    ...(source.clientId ? { clientId: source.clientId } : {}),
-    ...(source.description ? { description: source.description } : {}),
-    ...(source.locationId ? { locationId: source.locationId } : {}),
-    ...(source.siteContactName ? { siteContactName: source.siteContactName } : {}),
-    ...(source.siteContactPhone ? { siteContactPhone: source.siteContactPhone } : {}),
-    ...(source.siteContactEmail ? { siteContactEmail: source.siteContactEmail } : {}),
-    ...(source.accessNote ? { accessNote: source.accessNote } : {}),
-    ...(source.crewNotes ? { crewNotes: source.crewNotes } : {}),
-    ...(source.internalNotes ? { internalNotes: source.internalNotes } : {}),
-    ...(source.clientNotes ? { clientNotes: source.clientNotes } : {}),
-    ...(source.discountPercent != null ? { discountPercent: source.discountPercent } : {}),
-    ...(source.taxRate != null ? { taxRate: source.taxRate } : {}),
+    ...out,
     tags: source.tags ?? [],
     // billingWeeksOverride/billingDaysOverride deliberately NOT copied — a
     // duplicated project starts with fresh (unset) dates, so a copied override

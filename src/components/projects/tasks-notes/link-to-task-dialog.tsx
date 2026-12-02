@@ -21,6 +21,52 @@ export interface LinkCandidate {
   label: string;
 }
 
+/** Every file, service and equipment line the job has, plus the keys this task already points at. */
+function useLinkCandidates(projectId: string, orgId: string | undefined, taskId: string) {
+  const files = useAuthedQuery(api.projectFiles.listForProject, orgId ? { orgId, projectId } : "skip");
+  const packing = usePackingTab(projectId, orgId);
+  const services = useProjectServices(projectId, orgId);
+  const { byTask } = useTaskLinks(projectId);
+
+  const linked = new Set((byTask.get(taskId) ?? []).map((l) => linkTargetKey(l.kind, l.linkedId)));
+  const fileItems: LinkCandidate[] = ((files?.files ?? []) as JobFile[]).map((f) => ({ kind: "file", id: f.id, label: fileName(f) }));
+  const lineItems: LinkCandidate[] = packing.lines.map((l) => ({ kind: "lineItem", id: l.item.id, label: lineDisplayName(l.item) }));
+  const serviceItems: LinkCandidate[] = (services ?? []).map((s) => ({ kind: "service", id: s.id, label: s.title }));
+  const loading = [files, services].includes(undefined) || packing.isLoading;
+  const empty = fileItems.length + lineItems.length + serviceItems.length === 0;
+  return { loading, fileItems, lineItems, serviceItems, empty, linked };
+}
+
+function CandidateSection({ title, items, linked, onPick }: { title: string; items: LinkCandidate[]; linked: ReadonlySet<string>; onPick: (c: LinkCandidate) => void }) {
+  if (items.length === 0) return null;
+  return (
+    <section aria-label={title}>
+      <h3 className="pb-1 pt-3 text-overline uppercase tracking-wide text-muted">{title}</h3>
+      <ul>
+        {items.map((c) => {
+          const done = linked.has(linkTargetKey(c.kind, c.id));
+          return (
+            <li key={`${c.kind}:${c.id}`}>
+              <button
+                type="button"
+                disabled={done}
+                onClick={() => onPick(c)}
+                className={cn(
+                  "flex w-full items-center justify-between gap-3 border-b border-line py-2 text-left text-ui-text hover:bg-paper-2 disabled:text-muted disabled:hover:bg-transparent",
+                  focusRing,
+                )}
+              >
+                <span className="min-w-0 truncate">{c.label}</span>
+                {done && <span className="shrink-0 text-caption">Linked</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /**
  * `Link a file, service or line…` from the TASK side (spec §8c): the mirror of `Attach to a
  * task`, through the same ONE link write (`useTaskLinkActions().link`, its toast
@@ -39,48 +85,20 @@ export function LinkToTaskDialog({
   task: { id: string; title: string };
   onClose: () => void;
 }) {
-  const files = useAuthedQuery(api.projectFiles.listForProject, orgId ? { orgId, projectId } : "skip");
-  const packing = usePackingTab(projectId, orgId);
-  const services = useProjectServices(projectId, orgId);
-  const { byTask } = useTaskLinks(projectId);
   const actions = useTaskLinkActions();
+  const { loading, fileItems, lineItems, serviceItems, empty, linked } = useLinkCandidates(projectId, orgId, task.id);
 
-  const linked = new Set((byTask.get(task.id) ?? []).map((l) => linkTargetKey(l.kind, l.linkedId)));
-  const fileItems: LinkCandidate[] = ((files?.files ?? []) as JobFile[]).map((f) => ({ kind: "file", id: f.id, label: fileName(f) }));
-  const lineItems: LinkCandidate[] = packing.lines.map((l) => ({ kind: "lineItem", id: l.item.id, label: lineDisplayName(l.item) }));
-  const serviceItems: LinkCandidate[] = (services ?? []).map((s) => ({ kind: "service", id: s.id, label: s.title }));
-  const loading = files === undefined || packing.isLoading || services === undefined;
-
-  const section = (title: string, items: LinkCandidate[]) =>
-    items.length === 0 ? null : (
-      <section aria-label={title}>
-        <h3 className="pb-1 pt-3 text-overline uppercase tracking-wide text-muted">{title}</h3>
-        <ul>
-          {items.map((c) => {
-            const done = linked.has(linkTargetKey(c.kind, c.id));
-            return (
-              <li key={`${c.kind}:${c.id}`}>
-                <button
-                  type="button"
-                  disabled={done}
-                  onClick={() => {
-                    void actions.link(task, c);
-                    onClose();
-                  }}
-                  className={cn(
-                    "flex w-full items-center justify-between gap-3 border-b border-line py-2 text-left text-ui-text hover:bg-paper-2 disabled:text-muted disabled:hover:bg-transparent",
-                    focusRing,
-                  )}
-                >
-                  <span className="min-w-0 truncate">{c.label}</span>
-                  {done && <span className="shrink-0 text-caption">Linked</span>}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-    );
+  const section = (title: string, items: LinkCandidate[]) => (
+    <CandidateSection
+      title={title}
+      items={items}
+      linked={linked}
+      onPick={(c) => {
+        void actions.link(task, c);
+        onClose();
+      }}
+    />
+  );
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -91,7 +109,7 @@ export function LinkToTaskDialog({
         </DialogHeader>
         {loading ? (
           <p className="t-micro text-muted">Loading…</p>
-        ) : fileItems.length === 0 && lineItems.length === 0 && serviceItems.length === 0 ? (
+        ) : empty ? (
           <p className="t-micro text-muted">Nothing on this job to link yet. Upload a file, add a service or add equipment first.</p>
         ) : (
           <div className="max-h-80 overflow-y-auto">

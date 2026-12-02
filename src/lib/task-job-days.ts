@@ -17,7 +17,7 @@ export interface JobDays {
 
 export type JobDayKey = keyof JobDays;
 
-export const JOB_DAY_LABEL: Record<JobDayKey, string> = { loadIn: "Load in", show: "Show day", loadOut: "Load out" };
+const JOB_DAY_LABEL: Record<JobDayKey, string> = { loadIn: "Load in", show: "Show day", loadOut: "Load out" };
 
 interface JobDaySource {
   projectStartDate?: unknown;

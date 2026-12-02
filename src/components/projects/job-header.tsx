@@ -253,6 +253,46 @@ function JobHeaderDialogs({ project, writes, state }: {
   );
 }
 
+/** The progress line (with Set status on desktop) and the phone head. Phone: Set status lives in the header ⋯ (`jobPhoneMenuSpec`), not under the progress line. */
+function headerChrome(a: {
+  project: JobHeaderProject;
+  props: ReturnType<typeof jobHeaderProps>;
+  live: boolean;
+  isMobile: boolean;
+  canUpdate: boolean;
+  versionNumber: number | null;
+  requestStatus: (next: string) => void;
+  phoneTabs: React.ReactNode;
+  activeTab: JobTabKey | undefined;
+}) {
+  const setStatus = a.canUpdate && !a.isMobile ? <SetStatusMenu status={a.project.status} onPick={a.requestStatus} /> : null;
+  const progress = a.props.progress ? { ...a.props.progress, action: setStatus } : undefined;
+  const head = phoneHeader(a.project, a.props, a.live ? a.versionNumber : null, a.canUpdate && a.live ? a.requestStatus : undefined);
+  return { progress, phone: { ...head, tabs: a.phoneTabs, showProgress: showsPhoneProgress(a.activeTab) } };
+}
+
+const showsPhoneProgress =(tab: JobTabKey | undefined) => tab === undefined || tab === "overview";
+
+/** Under the header, live (non-template) jobs only: the cancelled notice, the payment strip and the discussion badge. */
+function LiveNotices(p: {
+  projectId: string;
+  orgId: string | undefined;
+  status: string;
+  now: number;
+  canUpdate: boolean;
+  onSetStatus: (next: string) => void;
+  onDelete: () => void;
+  onOpenDiscussion: () => void;
+}) {
+  return (
+    <>
+      {p.status === "CANCELLED" && <CancelledNotice status={p.status} canUpdate={p.canUpdate} onSetStatus={p.onSetStatus} onDelete={p.onDelete} />}
+      <PaymentProgressStrip projectId={p.projectId} orgId={p.orgId} status={p.status} now={p.now} />
+      <DiscussionBadge projectId={p.projectId} orgId={p.orgId} onOpen={p.onOpenDiscussion} />
+    </>
+  );
+}
+
 export function JobHeader({
   project,
   orgId,
@@ -331,11 +371,8 @@ export function JobHeader({
   });
 
   const isMobile = useIsMobile();
-  // Phone: Set status lives in the header ⋯ (`jobPhoneMenuSpec`), not under the progress line.
-  const setStatus = can.update && !isMobile ? <SetStatusMenu status={status} onPick={requestStatus} /> : null;
-  const progress = props.progress ? { ...props.progress, action: setStatus } : undefined;
   const live = !isTemplate;
-  const phone = { ...phoneHeader(project, props, live ? versionNumber : null, can.update && live ? requestStatus : undefined), tabs: phoneTabs, showProgress: activeTab === undefined || activeTab === "overview" };
+  const { progress, phone } = headerChrome({ project, props, live, isMobile, canUpdate: can.update, versionNumber, requestStatus, phoneTabs, activeTab });
 
   return (
     <div ref={rootRef} id={JOB_HEADER_ID} className="flex flex-col gap-3">
@@ -347,11 +384,18 @@ export function JobHeader({
         onDocumentsOpenChange={(o) => o && setDocsOpened(true)}
         strip={isViewingVersion && live ? <JobVersionStrip onMakeLive={onMakeLive} /> : undefined}
       />
-      {status === "CANCELLED" && live ? (
-        <CancelledNotice status={status} canUpdate={can.update} onSetStatus={requestStatus} onDelete={() => setDeleteOpen(true)} />
-      ) : null}
-      {live ? <PaymentProgressStrip projectId={id} orgId={orgId} status={status} now={now} /> : null}
-      {live ? <DiscussionBadge projectId={id} orgId={orgId} onOpen={onOpenDiscussion} /> : null}
+      {live && (
+        <LiveNotices
+          projectId={id}
+          orgId={orgId}
+          status={status}
+          now={now}
+          canUpdate={can.update}
+          onSetStatus={requestStatus}
+          onDelete={() => setDeleteOpen(true)}
+          onOpenDiscussion={onOpenDiscussion}
+        />
+      )}
       <JobHeaderDialogs
         project={project}
         writes={writes}

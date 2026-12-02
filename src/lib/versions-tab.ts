@@ -131,8 +131,3 @@ export function makeLivePreviewRows(p: MakeLivePreview): { label: string; text: 
     { label: "Invoices", text: `${invoices}Quote total ${moneyShift(p.total)}. Balance to raise ${moneyShift(p.balance)}.` },
   ];
 }
-
-/** The right-aligned mono total, whole dollars (lists, playbook §3.7). */
-export function versionTotalText(facts: VersionRowFacts | undefined): string {
-  return facts ? formatCurrency(facts.total, undefined, { cents: false }) : "";
-}

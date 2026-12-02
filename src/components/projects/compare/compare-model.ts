@@ -8,7 +8,7 @@ import type { CompareSide, ProjectVersionSummary } from "@/components/projects/p
  * `convex/lib/versionCompare.ts`); nothing re-derives a diff (R-3.1).
  */
 
-export type RowSnapshot = {
+type RowSnapshot = {
   id: string;
   label: string;
   quantity: number | null;
@@ -29,7 +29,7 @@ export type CompareRow = {
   b: RowSnapshot | null;
 };
 
-export type BridgeSegment = { key: string; state: string; label: string; detail?: string; amount: number; rowKeys: string[] };
+type BridgeSegment ={ key: string; state: string; label: string; detail?: string; amount: number; rowKeys: string[] };
 
 export type CompareData = {
   a: { label: string; totals: { total: number } };
@@ -85,7 +85,7 @@ export function sideDisplayLabel(side: CompareSide, versions: ProjectVersionSumm
   return `v${target.number}${target.isLive ? " · Live" : ""}${target.label ? ` · ${target.label}` : ""}`;
 }
 
-export type ChangeEntry = { key: string; title: string; detail: string; amount: number };
+type ChangeEntry ={ key: string; title: string; detail: string; amount: number };
 export type ChangeSection = { key: "added" | "removed" | "changed" | "services"; title: string; entries: ChangeEntry[] };
 
 function priceDetail(s: RowSnapshot): string {

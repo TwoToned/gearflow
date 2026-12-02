@@ -3,6 +3,7 @@
  * (`convex/lib/kitState.ts`, D75); this module only names and prints it.
  */
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
+import { toCsv } from "@/lib/csv";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, RowFlag, StatusValue } from "@/lib/primitives/types";
 import { conditionLabels } from "@/lib/status-labels";
@@ -19,7 +20,7 @@ const SEGMENT_DEFS = [
 
 export const KITS_SPEC: ListUrlSpec = {
   segments: SEGMENT_DEFS.map((s) => s.key),
-  filters: ["cat", "loc", "tag"],
+  filters: ["cat", "loc", "tag", "cond"],
   sorts: ["assetTag", "name", "category", "location", "state", "condition", "purchasePrice"],
   defaultSort: "assetTag:asc",
 };
@@ -28,9 +29,12 @@ export function kitSegments(counts: Record<string, number> | undefined): ListSeg
   return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key], alert: s.key === "missing" }));
 }
 
+const CONDITIONS = ["NEW", "GOOD", "FAIR", "POOR", "DAMAGED"] as const;
+
 export function kitFilters(categories: { id: string; name: string }[], locations: { id: string; name: string }[], tags: string[]): ListFilterDef[] {
   return [
     { key: "cat", label: "Category", options: categories.map((c) => ({ value: c.id, label: c.name })) },
+    { key: "cond", label: "Condition", options: CONDITIONS.map((c) => ({ value: c, label: conditionLabels[c] ?? c })) },
     { key: "loc", label: "Location", options: locations.map((l) => ({ value: l.id, label: l.name })) },
     { key: "tag", label: "Tags", options: tags.map((t) => ({ value: t, label: t })) },
   ];
@@ -58,6 +62,7 @@ export function kitsQueryArgs(state: ListUrlState, now: number) {
     categoryIdIn: f.cat?.length ? f.cat : undefined,
     locationIdIn: f.loc?.length ? f.loc : undefined,
     tagsHasSome: f.tag?.length ? f.tag : undefined,
+    conditionIn: f.cond?.filter((c) => (CONDITIONS as readonly string[]).includes(c)).length ? f.cond!.filter((c) => (CONDITIONS as readonly string[]).includes(c)) : undefined,
     segment,
     // Every row's state can be Reserved, which reads the clock, so a mount-time snapshot is always passed.
     now,
@@ -84,7 +89,7 @@ export interface KitSource {
   state: {
     key: string;
     missing: { label: string; why: string }[];
-    booking: { projectNumber: string; projectName: string } | null;
+    booking: { projectId?: string; projectNumber: string; projectName: string } | null;
     /** The stored INCOMPLETE marker: cleared only by Mark complete. */
     reportedMissing: boolean;
   } | null;
@@ -166,4 +171,24 @@ export function kitRowOf(k: KitSource, menu?: ActionMenuSpec): LineRowData {
     menu,
     href: `/kits/${k.id}`,
   };
+}
+
+// ─── Export ──────────────────────────────────────────────────────────────
+
+/** The CSV of `Export this view` (every kit matching the filters): tag, name, state, items, job, location, condition, tags. Cost never leaves. */
+export function kitsViewCsv(rows: KitSource[]): string {
+  return toCsv(
+    ["Tag", "Name", "State", "Items", "On job", "Location", "Category", "Condition", "Tags"],
+    rows.map((k) => [
+      k.assetTag,
+      k.name,
+      kitStatus(k).label,
+      k.itemCount == null ? "" : String(k.itemCount),
+      k.state?.booking ? `${k.state.booking.projectNumber} ${k.state.booking.projectName}` : "",
+      k.location?.name ?? "",
+      k.category?.name ?? "",
+      conditionLabels[k.condition ?? "GOOD"] ?? "",
+      (k.tags ?? []).join("; "),
+    ]),
+  );
 }

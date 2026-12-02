@@ -42,7 +42,11 @@ vi.mock("@/hooks/use-keyboard-shortcut", () => ({ useKeyboardShortcut: () => und
 vi.mock("@/components/ui/url-saved-views", () => ({ UrlSavedViewsMenu: () => <button type="button">Views</button> }));
 const wh = vi.hoisted(() => ({ forceReturnKits: vi.fn(async (ids: string[]) => ({ count: ids.length, succeeded: ids, errors: [] })) }));
 vi.mock("@/hooks/use-warehouse-writes", () => ({ useWarehouseWrites: () => wh }));
-vi.mock("@/hooks/use-kit-writes", () => ({ useKitWrites: () => ({ markComplete: vi.fn(), undoMarkComplete: vi.fn() }) }));
+const kw = vi.hoisted(() => ({ archive: vi.fn(async () => ({ id: "k1", auditId: "a1" })), undoArchive: vi.fn(), reinstate: vi.fn() }));
+vi.mock("@/hooks/use-kit-writes", () => ({ useKitWrites: () => ({ markComplete: vi.fn(), undoMarkComplete: vi.fn(), ...kw }) }));
+const exp = vi.hoisted(() => ({ exportKitsView: vi.fn(), downloadCsv: vi.fn() }));
+vi.mock("@/server/list-export-gear", () => ({ exportKitsView: exp.exportKitsView }));
+vi.mock("@/lib/download-csv", () => ({ downloadCsv: exp.downloadCsv }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const kit = (over: Record<string, unknown>) => ({
@@ -61,7 +65,7 @@ const kit = (over: Record<string, unknown>) => ({
 const PAGE = {
   items: [
     kit({ state: { key: "INCOMPLETE", missing: [{ label: "PA805", why: "lost" }], booking: null } }),
-    kit({ id: "k2", assetTag: "K-0043", name: "Drum Kit", state: { key: "CHECKED_OUT", missing: [], booking: { projectNumber: "#2341", projectName: "Gig" } } }),
+    kit({ id: "k2", assetTag: "K-0043", name: "Drum Kit", state: { key: "CHECKED_OUT", missing: [], booking: { projectId: "p1", projectNumber: "#2341", projectName: "Gig" } } }),
   ],
   total: 2,
   page: 1,
@@ -121,6 +125,47 @@ describe("KitsList (smoke)", () => {
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "K-0043 actions" }));
     expect(await screen.findByText("Force return…")).toBeTruthy();
+  });
+
+  it("the row menu: Job #n opens the job, Print list is a row verb, Archive… is absent for a kit that is out and offered (red, last) otherwise", async () => {
+    const user = userEvent.setup();
+    render(<KitsList />);
+    await user.click(screen.getByRole("button", { name: "K-0043 actions" }));
+    await user.click(await screen.findByText("Job ##2341"));
+    expect(nav.push).toHaveBeenCalledWith("/projects/p1");
+    await user.click(screen.getByRole("button", { name: "K-0043 actions" }));
+    expect(await screen.findByText("Print list")).toBeTruthy();
+    expect(screen.queryByText("Archive…")).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "K-0042 actions" }));
+    expect(await screen.findByText("Archive…")).toBeTruthy();
+  });
+
+  it("bulk Archive confirms, then retires only the kits the server accepts (a kit that is out is skipped)", async () => {
+    const user = userEvent.setup();
+    render(<KitsList />);
+    await user.click(screen.getByRole("checkbox", { name: "Select K-0042" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select K-0043" }));
+    await user.click(await screen.findByRole("button", { name: /Archive 2/ }));
+    await user.click(await screen.findByRole("button", { name: "Archive kits" }));
+    await vi.waitFor(() => expect(kw.archive).toHaveBeenCalledTimes(1));
+    expect(kw.archive).toHaveBeenCalledWith("k1");
+  });
+
+  it("the page menu holds Export this view and Show retired kits", async () => {
+    exp.exportKitsView.mockResolvedValueOnce({ csv: "Tag\nK-1", count: 2, truncated: false });
+    const user = userEvent.setup();
+    render(<KitsList />);
+    await user.click(screen.getByRole("button", { name: "Kits options" }));
+    expect(await screen.findByText("Show retired kits")).toBeTruthy();
+    await user.click(screen.getByText("Export this view (CSV)"));
+    await vi.waitFor(() => expect(exp.downloadCsv).toHaveBeenCalledWith("Tag\nK-1", "kits-view.csv"));
+  });
+
+  it("the Condition word maps to the read", () => {
+    nav.search = "cond=POOR,BOGUS";
+    render(<KitsList />);
+    expect(lastArgs).toMatchObject({ conditionIn: ["POOR"] });
   });
 
   it("the bulk bar: Print list always, Force return n only when a selected kit is out, with a confirm", async () => {

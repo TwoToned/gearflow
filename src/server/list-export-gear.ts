@@ -4,6 +4,7 @@ import { getConvexClient } from "@/lib/convex-client";
 import { parseListState } from "@/lib/list-url-state";
 import { requirePermission } from "@/lib/org-context";
 import { walkPages, type Page, type ViewExport } from "@/lib/list-export-walk";
+import { KITS_SPEC, kitsQueryArgs, kitsViewCsv, type KitSource } from "@/lib/list-views/kits";
 import { MODELS_SPEC, modelsQueryArgs, modelsViewCsv, type ModelSource } from "@/lib/list-views/models";
 import { EXPORT_PAGE_SIZE, listViewExportSchema, type ListViewExportInput } from "@/lib/validations/list-export";
 import { api } from "../../convex/_generated/api";
@@ -23,4 +24,15 @@ export async function exportModelsView(input: ListViewExportInput): Promise<View
     async (page) => (await convex.query(api.modelsList.listPage, { orgId: organizationId, ...args, page, pageSize: EXPORT_PAGE_SIZE })) as unknown as Page<ModelSource>,
   );
   return { csv: modelsViewCsv(rows), count: rows.length, truncated };
+}
+
+export async function exportKitsView(input: ListViewExportInput): Promise<ViewExport> {
+  const { query, now } = listViewExportSchema.parse(input);
+  const { organizationId } = await requirePermission("kit", "read");
+  const args = kitsQueryArgs(parseListState(new URLSearchParams(query), KITS_SPEC), now);
+  const convex = await getConvexClient();
+  const { rows, truncated } = await walkPages<KitSource>(
+    async (page) => (await convex.query(api.kitsList.listPage, { orgId: organizationId, ...args, page, pageSize: EXPORT_PAGE_SIZE })) as unknown as Page<KitSource>,
+  );
+  return { csv: kitsViewCsv(rows), count: rows.length, truncated };
 }

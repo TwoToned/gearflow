@@ -55,3 +55,15 @@ describe("buildModelActions (list row)", () => {
     expect(buildModelActions({ onOpen: vi.fn() }).items.map((i) => i.key)).toEqual(["open"]);
   });
 });
+
+describe("buildModelBulkActions", () => {
+  it("Edit rates, Assign checks, then Archive last (red, confirmed); an omitted handler is absent", () => {
+    const actions = buildModelBulkActions({ onEditRates: vi.fn(), onAssignChecks: vi.fn(), onArchive: vi.fn() });
+    expect(actions.map((a) => a.key)).toEqual(["edit-rates", "assign-checks", "archive"]);
+    const archive = actions.at(-1)!;
+    expect(archive.danger).toBe(true);
+    expect(archive.confirm?.confirmLabel).toBe("Archive models");
+    expect(archive.label(3)).toBe("Archive 3");
+    expect(buildModelBulkActions({}).length).toBe(0);
+  });
+});

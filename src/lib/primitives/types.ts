@@ -33,6 +33,8 @@ export interface ActionItem {
   icon?: LucideIcon;
   /** Single-key shortcut shown in the menu; E / M / D stay (§5.2). */
   kbd?: string;
+  /** A trailing muted figure (`Templates 3`, `Overbookings 2`): a count or short state word, never a verb. Absent = none. */
+  meta?: string;
   /** Red and last. Must carry `confirm` (playbook §3.4). */
   danger?: boolean;
   confirm?: ActionConfirm;

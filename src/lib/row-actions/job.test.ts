@@ -49,6 +49,12 @@ describe("buildJobBulkActions", () => {
     expect(buildJobBulkActions({})).toEqual([]);
   });
 
+  it("Assign PM… sits after Set status and is absent without a handler", () => {
+    const acts = buildJobBulkActions({ onSetStatus: vi.fn(), onAssignPm: vi.fn(), onAddTag: vi.fn() });
+    expect(acts.map((a) => a.label(2))).toEqual(["Set status 2", "Assign PM…", "Add tag 2"]);
+    expect(buildJobBulkActions({ onAddTag: vi.fn() }).some((a) => a.key === "assign-pm")).toBe(false);
+  });
+
   it("bulk Set status leaves Confirmed and Cancelled to the per-job flows", () => {
     expect(bulkStatusTargets()).not.toContain("CONFIRMED");
     expect(bulkStatusTargets()).not.toContain("CANCELLED");

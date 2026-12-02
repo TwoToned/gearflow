@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, FileStack, Tag, Download, Trash2, Warehouse, XCircle } from "lucide-react";
+import { Copy, ExternalLink, FileStack, Tag, Download, Trash2, UserRound, Warehouse, XCircle } from "lucide-react";
 
 import { JOB_STATUS_ORDER, jobStatusLabel } from "@/lib/list-views/jobs";
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
@@ -99,6 +99,8 @@ export function buildJobActions(row: JobActionRow, ctx: JobActionCtx): ActionMen
 /** A bulk verb receives the selection; the page's handler applies per-row gates and names what it skipped. */
 export interface JobBulkCtx {
   onSetStatus?: (status: string) => void;
+  /** Opens the PM picker (`Assign PM…`); the one write is `projectPmBulkWrites.assignManagerManyNative`. */
+  onAssignPm?: () => void;
   onAddTag?: () => void;
   onExport?: () => void;
   onCancel?: () => void;
@@ -128,6 +130,7 @@ export function buildJobBulkActions(ctx: JobBulkCtx): BulkAction[] {
         onSelect: () => setStatus(s),
       })),
     },
+    ctx.onAssignPm && { key: "assign-pm", label: () => "Assign PM…", group: "edit", icon: UserRound, onSelect: ctx.onAssignPm },
     ctx.onAddTag && { key: "add-tag", label: (n) => `Add tag ${n}`, group: "organise", icon: Tag, onSelect: ctx.onAddTag },
     ctx.onExport && { key: "export", label: (n) => `Export ${n}`, group: "reporting", icon: Download, onSelect: ctx.onExport },
     ctx.onCancel && {

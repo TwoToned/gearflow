@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, FileStack, TriangleAlert } from "lucide-react";
+import { Download, Eye, EyeOff, FileStack, TriangleAlert } from "lucide-react";
+import { toast } from "sonner";
 
 import { api } from "../../../convex/_generated/api";
 import { ConfirmStatusImpactDialog } from "@/components/projects/confirm-status-impact-dialog";
@@ -10,6 +11,7 @@ import { DuplicateProjectDialog } from "@/components/projects/duplicate-project-
 import { ProjectBoard } from "@/components/projects/project-board";
 import { ProjectLockGlyph } from "@/components/projects/project-lock-glyph";
 import { useJobListWrites } from "@/components/projects/use-job-list-writes";
+import { PackerDialog } from "@/components/warehouse/floor/packer-dialog";
 import { ListPage } from "@/components/ui/list-page";
 import { ToneText } from "@/components/ui/list-cells";
 import { factText } from "@/lib/primitives/facts";
@@ -43,7 +45,11 @@ import { setFilter, type ListUrlState } from "@/lib/list-url-state";
 import type { ActionItem, ActionMenuSpec, LineRowData } from "@/lib/primitives/types";
 import { buildJobActions, buildJobBulkActions, type JobActionCtx } from "@/lib/row-actions/job";
 import { useCanDo } from "@/lib/use-permissions";
+import { downloadCsv } from "@/lib/download-csv";
+import { plural } from "@/lib/list-write-toast";
+import { showError } from "@/lib/show-error";
 import { getProjectIssueFlags } from "@/server/projects";
+import { exportJobsView } from "@/server/list-export";
 
 type Dialog = { mode: "duplicate" | "template"; project: JobSource } | null;
 
@@ -67,6 +73,15 @@ function useJobsPage(orgId: string | undefined, now: number, args: ReturnType<ty
   const counts = useAuthedQuery(api.projects.segmentCounts, orgId ? { orgId, now } : "skip");
   const { data, total, isLoading } = usePaginatedTableResult(page);
   return { items: data as JobSource[], total, isLoading, counts };
+}
+
+/** The page ⋯'s two counts: templates (`projects.listTemplates`) and overbookings (`overbookingBoard.counts`, the board's 30-day horizon). */
+function usePageMenuCounts(orgId: string | undefined, now: number) {
+  const templates = useAuthedQuery(api.projects.listTemplates, orgId ? { orgId } : "skip") as { total: number } | undefined;
+  const board = useAuthedQuery(api.overbookingBoard.counts, orgId ? { orgId, rangeStart: now, rangeEnd: now + 30 * 86_400_000 } : "skip") as
+    | { hardCount: number; pencilledCount: number }
+    | undefined;
+  return { templates: templates?.total, overbookings: board ? board.hardCount + board.pencilledCount : undefined };
 }
 
 /** Project managers by user id, from the org roster the members page already reads (no new query). */
@@ -152,6 +167,8 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
   const w = useJobListWrites(orgId, seen);
   const [dialog, setDialog] = React.useState<Dialog>(null);
   const [tagIds, setTagIds] = React.useState<string[] | null>(null);
+  const [pmIds, setPmIds] = React.useState<string[] | null>(null);
+  const menuCounts = usePageMenuCounts(orgId, now);
 
   const pms = usePmRoster(orgId);
   const { data: session } = useSession();
@@ -168,7 +185,7 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
 
   // The board honours search only: in board view every segment, filter word and saved view is hidden.
   const board = state.view === "board";
-  const pageMenu = jobsPageMenu(state, setState, router.push, board);
+  const pageMenu = jobsPageMenu({ state, setState, push: router.push, board, counts: menuCounts, now });
 
   const goNew = () => router.push("/projects/new");
   const primary: ListPrimary | undefined = perms.create ? { label: "+ New job", onSelect: goNew } : undefined;
@@ -205,7 +222,7 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
         itemSortKey={JOB_ITEM_SORT_KEY}
         primary={primary}
         pageMenu={pageMenu}
-        bulk={(ids) => jobsBulk(ids, perms, w, setTagIds)}
+        bulk={(ids) => jobsBulk(ids, perms, w, setTagIds, setPmIds)}
         empty={{
           title: "No jobs yet",
           description: "Gigs, shows and events appear here from enquiry to invoice.",
@@ -219,6 +236,14 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
         renderView={(view) => (view === "board" ? <ProjectBoard search={state.q} /> : null)}
       />
       <JobsDialogs w={w} dialog={dialog} setDialog={setDialog} tagIds={tagIds} setTagIds={setTagIds} />
+      <PackerDialog
+        role="PM"
+        jobIds={pmIds}
+        members={pms.options}
+        current={null}
+        onClose={() => setPmIds(null)}
+        onPick={(userId) => pmIds && void w.bulkAssignPm(pmIds, userId, userId ? (pms.nameOf.get(userId) ?? "the PM") : "")}
+      />
     </>
   );
 }
@@ -265,13 +290,28 @@ function JobsDialogs({
   );
 }
 
-/** The page ⋯: Show/Hide cancelled (the `show=cancelled` URL param), Templates, Overbookings. */
-function jobsPageMenu(
-  state: ListUrlState,
-  setState: (s: ListUrlState) => void,
-  push: (href: string) => void,
-  board: boolean,
-): ActionMenuSpec {
+/** `Export this view (CSV)`: every job matching the current filters (the server rebuilds them from the URL), not the page on screen. */
+async function exportThisView(now: number) {
+  try {
+    const r = await exportJobsView({ query: window.location.search.replace(/^\?/, ""), now });
+    downloadCsv(r.csv, "jobs.csv");
+    toast.success(r.truncated ? `Exported the first ${plural(r.count, "job")} of this view` : `Exported ${plural(r.count, "job")}`);
+  } catch (e) {
+    showError(e, { fallbackTitle: "Could not export" });
+  }
+}
+
+interface JobsPageMenuArgs {
+  state: ListUrlState;
+  setState: (s: ListUrlState) => void;
+  push: (href: string) => void;
+  board: boolean;
+  counts: { templates?: number; overbookings?: number };
+  now: number;
+}
+
+/** The page ⋯: Templates n · Overbookings n, Show/Hide cancelled (the `show=cancelled` URL param), Columns, Export this view. */
+function jobsPageMenu({ state, setState, push, board, counts, now }: JobsPageMenuArgs): ActionMenuSpec {
   const showCancelled = !!state.filters.show?.includes("cancelled");
   const toggleCancelled: ActionItem = {
     key: "show-cancelled",
@@ -280,18 +320,21 @@ function jobsPageMenu(
     icon: showCancelled ? EyeOff : Eye,
     onSelect: () => setState(setFilter(state, "show", showCancelled ? [] : ["cancelled"])),
   };
+  const meta = (n: number | undefined) => (n == null ? undefined : String(n));
   return {
     items: [
-      { key: "templates", label: "Templates", group: "edit", icon: FileStack, onSelect: () => push("/projects/templates") },
-      { key: "overbookings", label: "Overbookings", group: "edit", icon: TriangleAlert, onSelect: () => push("/overbookings") },
+      { key: "templates", label: "Templates", group: "edit", icon: FileStack, meta: meta(counts.templates), onSelect: () => push("/projects/templates") },
+      { key: "overbookings", label: "Overbookings", group: "edit", icon: TriangleAlert, meta: meta(counts.overbookings), onSelect: () => push("/overbookings") },
       ...(board ? [] : [toggleCancelled]),
+      ...(board ? [] : [{ key: "export-view", label: "Export this view (CSV)", group: "reporting" as const, icon: Download, onSelect: () => exportThisView(now) }]),
     ],
   };
 }
 
-function jobsBulk(ids: string[], perms: Perms, w: ReturnType<typeof useJobListWrites>, setTagIds: (ids: string[]) => void) {
+function jobsBulk(ids: string[], perms: Perms, w: ReturnType<typeof useJobListWrites>, setTagIds: (ids: string[]) => void, setPmIds: (ids: string[]) => void) {
   return buildJobBulkActions({
     onSetStatus: perms.update ? (s) => void w.bulkStatus(ids, s) : undefined,
+    onAssignPm: perms.update ? () => setPmIds(ids) : undefined,
     onAddTag: perms.update ? () => setTagIds(ids) : undefined,
     onExport: () => w.bulkExport(ids),
     onCancel: perms.update ? () => void w.bulkCancel(ids) : undefined,

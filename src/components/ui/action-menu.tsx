@@ -187,6 +187,7 @@ function DesktopItem({ item, onRun }: { item: ActionItem; onRun: (i: ActionItem)
     <DropdownMenuItem onSelect={() => onRun(item)} className={cn(item.danger && dangerClass)}>
       <ItemIcon item={item} />
       <span className="flex-1">{item.label}</span>
+      {item.meta && <span className="t-mono text-caption tabular-nums text-muted">{item.meta}</span>}
       {item.kbd && <Kbd>{item.kbd}</Kbd>}
     </DropdownMenuItem>
   );
@@ -293,7 +294,13 @@ function PhoneItem({
       keepOpen={hasSub}
       danger={item.danger}
       icon={<ItemIcon item={item} />}
-      trailing={hasSub ? <ChevronRight className="size-4 text-muted" aria-hidden="true" /> : undefined}
+      trailing={
+        hasSub ? (
+          <ChevronRight className="size-4 text-muted" aria-hidden="true" />
+        ) : item.meta ? (
+          <span className="t-mono text-caption tabular-nums text-muted">{item.meta}</span>
+        ) : undefined
+      }
       onSelect={() => (hasSub ? onOpenSub(item) : onRun(item))}
     >
       {item.label}

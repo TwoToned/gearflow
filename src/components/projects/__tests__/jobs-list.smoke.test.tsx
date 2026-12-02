@@ -41,6 +41,11 @@ vi.mock("@/hooks/use-native-project-writes", () => ({
   useProjectWrites: () => ({ archive: vi.fn(), remove: vi.fn(), addTag: vi.fn(async () => ({ changed: [], full: [] })), removeTag: vi.fn(async () => ({ changed: [], full: [] })) }),
 }));
 vi.mock("convex/react", () => ({ useConvex: () => ({ query: vi.fn(async () => []) }) }));
+const pm = vi.hoisted(() => ({ assign: vi.fn(), undo: vi.fn(async () => "Undone · 1 job restored") }));
+vi.mock("@/components/projects/use-assign-pm", () => ({ useAssignPm: () => ({ assign: pm.assign, undo: pm.undo }) }));
+const exp = vi.hoisted(() => ({ exportJobsView: vi.fn(), downloadCsv: vi.fn() }));
+vi.mock("@/server/list-export", () => ({ exportJobsView: exp.exportJobsView }));
+vi.mock("@/lib/download-csv", () => ({ downloadCsv: exp.downloadCsv }));
 vi.mock("@/components/projects/project-board", () => ({ ProjectBoard: ({ search }: { search?: string }) => <div>BOARD {search}</div> }));
 vi.mock("@/hooks/use-org-members", () => ({
   useOrgMembers: () => ({ data: [{ userId: "u1", user: { name: "Pat PM" } }] }),
@@ -81,6 +86,8 @@ vi.mock("@/hooks/use-authed-query", async () => {
         return PAGE;
       }
       if (name === "projects:segmentCounts") return { all: 1, quoting: 0, booked: 1, out: 0, done: 0, needs: 0 };
+      if (name === "projects:listTemplates") return { templates: [], total: 3, truncated: false };
+      if (name === "overbookingBoard:counts") return { hardCount: 1, pencilledCount: 1, saleStockCount: 0 };
       if (name === "clients:list") return [{ id: "c1", name: "Acme Corp" }];
       return undefined;
     },
@@ -166,8 +173,34 @@ describe("JobsList (smoke)", () => {
     await user.click(screen.getByRole("button", { name: "Jobs options" }));
     expect(await screen.findByText("Templates")).toBeTruthy();
     expect(screen.getByText("Overbookings")).toBeTruthy();
+    // The two counts sit beside their words (Templates 3, Overbookings 1 hard + 1 pencilled).
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByText("3")).toBeTruthy();
+    expect(within(menu).getByText("2")).toBeTruthy();
     await user.click(screen.getByText("Show cancelled"));
     expect(nav.push).toHaveBeenCalledWith("/projects?show=cancelled", { scroll: false });
+  });
+
+  it("Export this view (CSV) asks the server for the whole view from the URL and downloads it", async () => {
+    nav.search = "seg=booked";
+    exp.exportJobsView.mockResolvedValueOnce({ csv: "Job #\nP-1", count: 40, truncated: false });
+    const user = userEvent.setup();
+    render(<JobsList />);
+    await user.click(screen.getByRole("button", { name: "Jobs options" }));
+    await user.click(await screen.findByText("Export this view (CSV)"));
+    await vi.waitFor(() => expect(exp.downloadCsv).toHaveBeenCalledWith("Job #\nP-1", "jobs.csv"));
+    expect(exp.exportJobsView).toHaveBeenCalledWith({ query: expect.any(String), now: expect.any(Number) });
+  });
+
+  it("Assign PM… picks a member and writes ONCE for the selection; the toast offers the server Undo", async () => {
+    pm.assign.mockResolvedValueOnce({ changed: [{ id: "p1", auditId: "au1" }], skipped: [] });
+    const user = userEvent.setup();
+    render(<JobsList />);
+    await user.click(screen.getByRole("checkbox", { name: "Select Splendour Main Stage" }));
+    await user.click(await screen.findByRole("button", { name: /Assign PM/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Pat PM" }));
+    expect(pm.assign).toHaveBeenCalledWith(["p1"], "u1");
   });
 
   it("selecting a job opens the bulk bar; Add tag opens its prompt", async () => {

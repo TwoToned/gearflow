@@ -113,15 +113,18 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
     setDialog(kind);
   };
   const primary: ListPrimary | undefined = canCreate ? { label: "+ New model", onSelect: () => router.push("/assets/models?new-model=1") } : undefined;
+  // Categories is a link anyone who reads models may follow (the menu is no longer absent for a viewer); the CSV verbs need model:create.
+  const categoriesLink = { key: "categories", label: "Categories", group: "edit" as const, onSelect: () => router.push("/assets/categories") };
   const pageMenu: ActionMenuSpec = canCreate
     ? {
         items: [
+          categoriesLink,
           { key: "export", label: "Export CSV", group: "reporting", icon: Download, onSelect: () => void exportModels() },
           { key: "import", label: "Import CSV", group: "organise", icon: Upload, onSelect: () => setDialog("import") },
           ...(canUpdate ? [{ key: "import-rates", label: "Import rates…", group: "organise" as const, icon: DollarSign, onSelect: () => setDialog("rates-import") }] : []),
         ],
       }
-    : { items: [] };
+    : { items: [categoriesLink] };
 
   return (
     <>

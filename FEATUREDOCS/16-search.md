@@ -160,3 +160,5 @@ A project search result and a project Recent row carry `dates: { startMs, endMs 
 4. Add `searchType: ["type"]` to `ENTITY_TYPES` in `src/components/layout/palette/use-at-mode.ts`
 5. Add the type to a family in `PALETTE_FAMILIES` (`src/lib/palette/model.ts`) and its icon to `TYPE_ICONS` (`palette-icons.tsx`)
 6. For Recent, add it to `RECENT_TYPES` (`convex/lib/paletteRecentRefs.ts`) with a loader in `convex/paletteRecents.ts`
+
+**Asset status in ⌘K.** An asset result (and a Recent asset) carries its `status`, printed as the same dot-word the Assets list uses (`statusKind: "asset"` on the palette row; the sub keeps only the serial). A job keeps its status and mono date range.

@@ -893,14 +893,22 @@ names its record via `<PageMeta title>`/`useBreadcrumbs`, never a raw id.
 them with `usePhoneHeader({ identity, menu })` or the same two props on `<PageMeta>`; the top bar renders them
 (`md:hidden`). The menu rides a ref (the page republishes each render, handlers delegate to the latest), only a
 signature is state. A page with nothing to say publishes nothing; the job page (`JobHeader`) publishes
-`Equipment · Confirmed · 12 – 14 Nov` and its ⋯ and hides the row's own ⋯ on a phone (`menuInShellOnPhone`). Never
-render a second ⋯ per page or keep a per-page copy.
+`Equipment · Confirmed · 12 – 14 Nov` (the range only, `rentalRangeLabel`: the day count is the header's) and its ⋯ and
+hides the row's own ⋯ on a phone (`menuInShellOnPhone`). Every record page publishes too: `DetailHeader`'s
+`phoneIdentity` (RecordShell derives it from its text meta words: client, supplier, order, crew, maintenance, category,
+test & tag; the asset page passes its own) publishes the identity AND the header's ⋯, and the model, kit and location
+pages pass `identity` + `menu` to `<PageMeta>` and hide their own ⋯ with `max-md:hidden`; the new-job wizard publishes
+`Draft #2360 saved · What`. Never render a second ⋯ per page or keep a per-page copy.
 
 **Bulk sub-hire is ONE shared core** (`convex/lib/subHireCoverBatch.ts`): the Schedule's `Sub-hire n short`
 (`subHireShortfallManyWrites`) and any later Overbookings batch call `coverShortfallBatch` / `undoShortfallBatch`,
 which only compose `coverShortfallNative` / `undoShortfallNative` sub-transactions (all-or-nothing, ids-only Undo,
 newest first). Never write a second batch cover. The wizard's New client / New location are inline panels
-(`projects/inline-create.tsx`) over the People create writes and their exact Undo, not dialogs.
+(`projects/inline-create.tsx`) over the People create writes and their exact Undo, not dialogs. The wizard's What
+step reuses the Schedule's `SubHireShortDialog` for its `Sub-hire n short` (the draft is the one "job" each short model sits
+on, `new-job/wizard-sections.ts` `shortModels`), and its `Groups` kind adds a saved group template through
+`groupTemplatesWrites.applyNative` (no category, no Undo: the toast says to remove it from the group's ⋯) or a typed
+name through `createGroupNative` (exact Undo).
 
 **ScanTarget registry:** the bottom-nav Scan is global chrome; what a scan MEANS is the
 page's call. A page registers `useScanTarget(handler)` (`components/scanner/scan-target.tsx`)

@@ -222,10 +222,15 @@ window overlaps, plus busy-day dots on the calendar via `RangeCalendar`'s option
   then deletes it (delete needs `project:delete`; without it the draft is only
   cancelled); its Undo exists only for a draft with no lines.
 - **What** is the Equipment tab's own `EquipmentAddBar` and write path pointed at the
-  draft, plus the draft's lines (qty inline, price, `short n` / `unpriced`, ⋯, bulk
-  `Remove n`, a `n lines · Totals $X` footer). Sub-hire, custom and sale add in place through the Equipment tab's own
+  draft (plus a `Groups` kind: a saved group template applies through `groupTemplatesWrites.applyNative`, a typed name
+  creates an empty group with an exact Undo), and the draft's lines under their category heads with counts and groups as
+  nested heads (`wizard-sections.ts`; qty inline, price, `short n` / `unpriced`, ⋯, bulk `Sub-hire n short` (the Schedule's
+  batch cover dialog on the draft) and `Remove n`, a `n lines · Totals $X · priced for n days` footer, the total being
+  the server's own subtotal). Sub-hire, custom and sale add in place through the Equipment tab's own
   `UnifiedAddDialog` / `SubHireOrderDialog` pointed at the draft (the same writes). Review prints the managers by name, the job
-  window formatted, a `Creates` line and the status note.
+  window formatted, the contact in the Job row, the site contact with its phone, an `n unpriced` word, `Starts as ● Quoting ▾`
+  (a dot-word menu), a `Creates` line and the status note. The page ⋯ is there from the first paint (`Manage templates…`,
+  `New template…`, then `Discard draft…` once a draft exists).
 - `?clientId=` pre-picks the client; an org switch resets the wizard (the draft is left).
 - The e2e harness drives it with Next, Next, Create job.
 
@@ -237,7 +242,7 @@ There is no templates page and no separate template wizard. `/projects/templates
 the wizard's own menu).
 - **`Manage templates…`** (`templates/manage-templates-dialog.tsx`): always-on checkboxes with shift
   range, a row ⋯ built by `buildTemplateRowActions` (`Use for a new job` → `/projects/new?template=<id>`,
-  `Edit template…` → the job edit sheet on the template, `Delete…` red), a bulk `Delete n`. Each
+  `Edit template…` → the job edit sheet opened over the dialog (`JobEditSheetOpen`), `Delete…` red), a bulk `Delete n`. Each
   action is absent without its permission (`project:create` / `update` / `delete`). Data:
   `projects.listTemplates` (newest updated first, capped AFTER the filter with `truncated`, gear line
   counts, sell-side only). Usage isn't stored, so the picker is "recently updated".

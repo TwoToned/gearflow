@@ -59,8 +59,11 @@ vi.mock("@/hooks/use-templates", () => ({
   useTemplateWrites: () => ({ apply: applyT, undoApply: undoApplyT, archive: vi.fn(), unarchive: vi.fn(), deleteForever: vi.fn() }),
 }));
 vi.mock("@/hooks/use-native-equipment-tab", () => ({
-  useNativeEquipmentTab: () => ({ uncategorizedItems: lines, categories: [], overbookedMap: {}, isLoading: false }),
+  useNativeEquipmentTab: () => ({ uncategorizedItems: lines, uncategorizedProjectGroups: [], categories: [], overbookedMap: {}, isLoading: false }),
 }));
+vi.mock("@/components/projects/new-job/use-wizard-groups", () => ({ useWizardGroups: () => ({ templates: [], add: vi.fn() }) }));
+vi.mock("@/hooks/use-project-groups-writes", () => ({ useProjectGroupWrites: () => ({ create: vi.fn(), remove: vi.fn() }) }));
+vi.mock("@/components/schedule/sub-hire-short-dialog", () => ({ SubHireShortDialog: () => null }));
 vi.mock("@/hooks/use-line-item-writes", () => ({ useLineItemWrites: () => ({ removeMany: vi.fn(), update: vi.fn() }) }));
 vi.mock("@/server/org-members", () => ({ getOrgMembers: vi.fn(async () => ({ members: [] })) }));
 vi.mock("@/server/projects", () => ({ peekNextProjectNumber: vi.fn(async () => "P-9") }));
@@ -113,13 +116,20 @@ describe("NewJobWizard", () => {
     expect(screen.getByRole("checkbox", { name: /Barco UDX/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText(/Hire \$1,000 · Discount \$0 · Total ex GST \$1,000/)).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Starts as" })).toBeTruthy();
+    // `Starts as ● Enquiry ▾`: a dot-word whose menu offers the two statuses a new job can start as.
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Starts as/ }));
+    expect(await screen.findByRole("menuitem", { name: "Quoting" })).toBeTruthy();
+    expect(screen.getByText(/1 line in 1 category/)).toBeTruthy();
   });
 
-  it("there is no page ⋯ until a draft exists; then Discard draft… asks first and calls the ONE server verb", async () => {
+  it("the page ⋯ is there from the start (templates); Discard draft… joins it once a draft exists, asks first and calls the ONE server verb", async () => {
     const user = userEvent.setup();
     render(<NewJobWizard />);
-    expect(screen.queryByRole("button", { name: "Wizard actions" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Wizard actions" }));
+    expect(await screen.findByText("Manage templates…")).toBeTruthy();
+    expect(screen.queryByText("Discard draft…")).toBeNull();
+    await user.keyboard("{Escape}");
     fireEvent.change(screen.getByPlaceholderText(NAME), { target: { value: "Gala" } });
     fireEvent.change(document.querySelector('input[name="projectNumber"]') as HTMLInputElement, { target: { value: "P-79" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));

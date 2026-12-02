@@ -37,6 +37,8 @@ import { ComboboxPicker } from "@/components/ui/combobox-picker";
 import { DetailPageSkeleton } from "@/components/ui/skeleton";
 import { DeleteDialog } from "@/components/ui/delete-dialog";
 import { CanDo } from "@/components/auth/permission-gate";
+import { useCanDo } from "@/lib/use-permissions";
+import { buildKitActions } from "@/lib/row-actions/kit";
 import { RequirePermission } from "@/components/auth/require-permission";
 import { BookingCalendar } from "@/components/bookings/booking-calendar";
 import { useActiveOrganization } from "@/lib/auth-client";
@@ -106,6 +108,9 @@ function KitDetailContent({ params }: { params: Promise<{ id: string }> }) {
   const { data: activeOrg } = useActiveOrganization();
   const orgId = activeOrg?.id;
   const warehouseWrites = useWarehouseWrites();
+  const mayUpdate = useCanDo("kit", "update");
+  const mayCreate = useCanDo("kit", "create");
+  const mayDelete = useCanDo("kit", "delete");
 
   // Native kit-detail read (Phase 4 — the version-vector server-action path is
   // retired). ONE live `kitDetail.bundle` subscription reconstructs the getKit
@@ -248,6 +253,15 @@ function KitDetailContent({ params }: { params: Promise<{ id: string }> }) {
   if (!kit) return <div className="py-20 text-center text-muted">Kit not found.</div>;
   /** The DERIVED state this page prints everywhere; the stored `status` is only the physical lifecycle. */
   const stateKey = kit.state?.key ?? kit.status;
+  // The phone header carries this ⋯ and the identity line (`Available · KIT-04`); the buttons row below hides on a phone.
+  const pageMenu = buildKitActions(kit.name || kit.assetTag, {
+    onEdit: mayUpdate ? () => router.push(`/kits/${id}?edit=1`) : undefined,
+    onDuplicate: mayCreate ? () => router.push(`/kits/${id}?copy=1`) : undefined,
+    onMarkComplete: mayUpdate && kit.state?.reportedMissing ? () => void markComplete() : undefined,
+    onForceReturn: mayUpdate && kit.status === "CHECKED_OUT" ? () => forceReturnMutation.mutate(undefined) : undefined, // the menu's own confirm replaces the page dialog
+    onDelete: mayDelete ? () => setShowDeleteDialog(true) : undefined,
+  });
+  const identity = [kitStatusLabels[stateKey] || formatLabel(stateKey), kit.assetTag].join(" · ");
   /** The kit's own fields as the Kit sheet edits (or duplicates) them. */
   const kitSheetInitial = kitSheetInitialOf(kit as unknown as KitSheetSource);
 
@@ -435,7 +449,7 @@ function KitDetailContent({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <RequirePermission resource="kit" action="read">
-    <PageMeta title={kit ? `${kit.assetTag}${kit.name ? ` \u2014 ${kit.name}` : ""}` : undefined} />
+    <PageMeta title={kit ? `${kit.assetTag}${kit.name ? ` \u2014 ${kit.name}` : ""}` : undefined} identity={identity} menu={pageMenu} />
     <FadeIn>
     <div className="space-y-6">
       {/* ── Header (full width) ────────────────────────────────── */}
@@ -473,7 +487,7 @@ function KitDetailContent({ params }: { params: Promise<{ id: string }> }) {
 
           {/* Action buttons */}
           <CanDo resource="kit" action="update">
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 max-md:hidden">
               {kit.state?.reportedMissing && (
                 <Button variant="line" size="sm" onClick={() => void markComplete()}>
                   <CheckCircle2 className="h-4 w-4" />

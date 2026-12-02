@@ -6,6 +6,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { StatusWord } from "@/components/ui/status-word";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { usePhoneHeader } from "@/components/layout/shell-header";
 import type { ActionMenuSpec, StatusValue } from "@/lib/primitives/types";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +55,11 @@ export interface DetailHeaderProps {
   phonePrimaryBelowProgress?: boolean;
   onEdit?: () => void;
   menu?: ActionMenuSpec;
+  /**
+   * The record's phone identity line (`Reserved · Martin MAC Aura XB · LX-02`). Giving one publishes it AND this
+   * header's ⋯ to the shell's phone header (`usePhoneHeader`), and the row's own ⋯ hides on a phone: one ⋯, not two.
+   */
+  phoneIdentity?: string;
   /** The page publishes this ⋯ to the phone header (`usePhoneHeader`), so the row's own ⋯ is hidden on a phone: one ⋯, not two. */
   menuInShellOnPhone?: boolean;
   /** Thin progress line: done = ink, current = red, upcoming = hairline. */
@@ -218,14 +224,15 @@ function ActionRow({
   );
 }
 
-export function DetailHeader({ progress, strip, className, variant = "job", phonePrimaryBelowProgress, ...rest }: DetailHeaderProps) {
+export function DetailHeader({ progress, strip, className, variant = "job", phonePrimaryBelowProgress, phoneIdentity, ...rest }: DetailHeaderProps) {
   const isMobile = useIsMobile();
+  usePhoneHeader({ identity: phoneIdentity, menu: phoneIdentity === undefined ? undefined : rest.menu });
   const primaryBelow = !!(phonePrimaryBelowProgress && isMobile && rest.primary);
   return (
     <header className={cn("flex flex-col gap-3", className)}>
       <div className="flex flex-wrap items-start gap-4">
         <TitleBlock {...rest} variant={variant} />
-        <ActionRow {...rest} primary={primaryBelow ? undefined : rest.primary} />
+        <ActionRow {...rest} menuInShellOnPhone={rest.menuInShellOnPhone || phoneIdentity !== undefined} primary={primaryBelow ? undefined : rest.primary} />
       </div>
       {progress ? <Progress progress={progress} /> : null}
       {primaryBelow ? <PrimaryButton primary={rest.primary!} className="h-11 w-full" /> : null}

@@ -47,6 +47,11 @@ export function useRecordTab(tabs: { value: string }[]): [string, (next: string)
   return [value, set];
 }
 
+/** The phone identity line from the meta words (`Retail · Priya Shah · 3 jobs`): the text entries only, never a link or an address. */
+export function identityOf(meta: React.ReactNode[]): string {
+  return meta.filter((m): m is string => typeof m === "string" && m.length > 0).join(" · ");
+}
+
 export function RecordShell({
   crumb,
   title,
@@ -56,6 +61,7 @@ export function RecordShell({
   onEdit,
   primary,
   menu,
+  phoneIdentity,
   tabs,
   rail,
 }: {
@@ -70,6 +76,8 @@ export function RecordShell({
   /** The one primary action beside Edit (`Record test`), when the record has one. */
   primary?: DetailHeaderProps["primary"];
   menu?: DetailHeaderProps["menu"];
+  /** The phone header's second line; absent = the meta words (`Retail · Priya Shah · 3 jobs`). It also takes this record's ⋯ into the top bar. */
+  phoneIdentity?: string;
   tabs: RecordTab[];
   rail?: React.ReactNode;
 }) {
@@ -86,7 +94,7 @@ export function RecordShell({
         <span aria-hidden="true"> › </span>
         <span className="text-ink-2">{title}</span>
       </nav>
-      <DetailHeader title={title} status={status} meta={meta} onEdit={onEdit} primary={primary} menu={menu} strip={banner} />
+      <DetailHeader title={title} status={status} meta={meta} onEdit={onEdit} primary={primary} menu={menu} phoneIdentity={phoneIdentity ?? identityOf(meta)} strip={banner} />
       <TabStrip items={tabs.map(({ panel: _panel, ...item }) => item)} value={active.value} onValueChange={setTab} idPrefix="rec" />
       <div className={cn("grid gap-8", showRail && "lg:grid-cols-[minmax(0,1fr)_260px]")} role="tabpanel" aria-labelledby={`rec-${active.value}`}>
         <div className="min-w-0">{active.panel}</div>

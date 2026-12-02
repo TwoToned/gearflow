@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { PinnedAboveBottomNav } from "@/components/ui/bulk-bar";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { usePhoneHeader } from "@/components/layout/shell-header";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { useProject } from "@/hooks/use-projects";
 import { useProjectWrites, useNativeProjectStatus } from "@/hooks/use-native-project-writes";
@@ -152,6 +153,7 @@ function WizardBody({ orgId }: { orgId: string | undefined }) {
     discard: draft.draftId ? () => discardDraft(ctx) : undefined, lineCount: data.lines.length,
     openTemplates: (mode) => router.push(templatesHref(pathname, search, mode)),
   });
+  usePhoneHeader({ identity: draftIdentity(draft.number, step), menu });
   const actions = (
     <WizardActions
       step={step} creating={creating} named={named}
@@ -184,7 +186,7 @@ function WizardBody({ orgId }: { orgId: string | undefined }) {
           <p className="t-micro text-muted" role="status">{draftStatusLine(draft.phase, draft.number, named)}</p>
         </div>
         {!isMobile && actions}
-        <ActionMenu spec={menu} label="Wizard actions" />
+        <ActionMenu spec={menu} label="Wizard actions" className="max-md:hidden" />
       </header>
 
       <StepNav step={step} unlocked={unlocked} whatCount={data.lines.length} onPick={setStep} />
@@ -299,6 +301,11 @@ function TextButton({ children, ...rest }: React.ComponentProps<"button">) {
       {children}
     </button>
   );
+}
+
+/** The phone header's second line (`Draft #2360 saved · What`). */
+function draftIdentity(number: string | undefined, step: StepKey): string {
+  return `${number ? `Draft ${number} saved` : "Draft"} · ${STEP_TITLES[step]}`;
 }
 
 function draftStatusLine(phase: string, number: string | undefined, named: boolean): string {

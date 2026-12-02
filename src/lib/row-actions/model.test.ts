@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { buildModelActions, buildModelPageActions, type ModelPageCtx } from "./model";
+import { buildModelActions, buildModelBulkActions, buildModelPageActions, type ModelPageCtx } from "./model";
 import { modelLabels } from "../model-labels";
 
 const all: ModelPageCtx = { onEdit: () => {}, onDuplicate: () => {}, onPrintLabels: () => {}, onArchive: () => {}, onRestore: () => {} };

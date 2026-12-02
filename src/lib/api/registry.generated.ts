@@ -36475,6 +36475,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "array"
       },
       {
+        "name": "manufacturerIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
         "name": "now",
         "optional": true,
         "type": "number"
@@ -36521,7 +36526,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "0c4063a4d1ca861c",
+    "argsSha": "c1f61102082fd7ea",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "One page of the Models list with owned/available counts, derived segment and filters.",
@@ -54013,6 +54018,43 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "summary": "ROI (revenue vs fleet capital) for one model.",
     "danger": "low",
     "mcpTier": 2,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "roi.modelRoiPercents",
+    "module": "roi",
+    "fn": "modelRoiPercents",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "reports",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "reports",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "modelIds",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "0a315903684b83e9",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "ROI percentage (allocated revenue over fleet capital) for a page of models; absent for a key without financials.",
+    "danger": "low",
+    "mcpTier": 3,
     "agentAccess": null,
     "deniedReason": null
   },
@@ -74106,10 +74148,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1428,
-  agentReachable: 781,
-  queries: 502,
+  total: 1429,
+  agentReachable: 782,
+  queries: 503,
   mutations: 926,
-  agentReachableQueries: 364,
+  agentReachableQueries: 365,
   agentReachableMutations: 417,
 } as const;

@@ -6,6 +6,7 @@ import { parseListState } from "@/lib/list-url-state";
 import { requirePermission } from "@/lib/org-context";
 import { assetLabels, assetsQueryArgs, assetsViewCsv, ASSETS_SPEC, type AssetSource } from "@/lib/list-views/assets";
 import { JOBS_SPEC, jobsCsv, jobsQueryArgs, type JobSource } from "@/lib/list-views/jobs";
+import { walkPages, type Page, type ViewExport } from "@/lib/list-export-walk";
 import type { ModelLabel } from "@/lib/model-labels";
 import { EXPORT_PAGE_SIZE, EXPORT_ROW_CAP, LABEL_ROW_CAP, listViewExportSchema, type ListViewExportInput } from "@/lib/validations/list-export";
 import { api } from "../../convex/_generated/api";
@@ -20,32 +21,13 @@ import { api } from "../../convex/_generated/api";
  * `truncated` is set when the view holds more than EXPORT_ROW_CAP rows; the file then holds the first
  * EXPORT_ROW_CAP and the caller says so, never a silently short file.
  */
-export interface ViewExport {
-  csv: string;
-  count: number;
-  truncated: boolean;
-}
-
 /** A `Print labels for this view` result: the labels to print, and whether the view held more than the sheet cap. */
 export interface ViewLabels {
   labels: ModelLabel[];
   truncated: boolean;
 }
 
-interface Page<T> {
-  items: T[];
-  total: number;
-}
-
-async function walk<T>(fetchPage: (page: number) => Promise<Page<T>>): Promise<{ rows: T[]; truncated: boolean }> {
-  const rows: T[] = [];
-  for (let page = 1; rows.length < EXPORT_ROW_CAP; page++) {
-    const r = await fetchPage(page);
-    rows.push(...r.items);
-    if (r.items.length === 0 || rows.length >= r.total) return { rows, truncated: false };
-  }
-  return { rows: rows.slice(0, EXPORT_ROW_CAP), truncated: true };
-}
+const walk = walkPages;
 
 export async function exportJobsView(input: ListViewExportInput): Promise<ViewExport> {
   const { query, now } = listViewExportSchema.parse(input);

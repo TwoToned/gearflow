@@ -33,6 +33,7 @@ import {
   modelRowOf,
   modelSegments,
   modelsQueryArgs,
+  roiLabel,
   type ModelSource,
 } from "@/lib/list-views/models";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
@@ -40,17 +41,12 @@ import { buildModelActions, buildModelBulkActions } from "@/lib/row-actions/mode
 import { showError } from "@/lib/show-error";
 import { useCanDo } from "@/lib/use-permissions";
 import { exportModelsCSV } from "@/server/csv";
+import { exportModelsView } from "@/server/list-export-gear";
+import { downloadCsv } from "@/lib/download-csv";
+import { plural } from "@/lib/list-write-toast";
+import { toast } from "sonner";
 
 type Dialog = "import" | "rates-import" | "edit-rates" | "assign-checks" | null;
-
-function downloadCsv(csv: string, filename: string) {
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 async function exportModels() {
   try {
@@ -58,6 +54,28 @@ async function exportModels() {
   } catch (e) {
     showError(e, { fallbackTitle: "Could not export" });
   }
+}
+
+/** `Export this view (CSV)`: every model matching the current filters (the server rebuilds them from the URL), not the page on screen. */
+async function exportThisView(now: number) {
+  try {
+    const r = await exportModelsView({ query: window.location.search.replace(/^\?/, ""), now });
+    downloadCsv(r.csv, "models-view.csv");
+    toast.success(r.truncated ? `Exported the first ${plural(r.count, "model")} of this view` : `Exported ${plural(r.count, "model")}`);
+  } catch (e) {
+    showError(e, { fallbackTitle: "Could not export" });
+  }
+}
+
+type RoiRows = Record<string, { roiPct: number | null; truncated: boolean }>;
+
+/** The ROI column asks for its figures only once it is on screen: its cells call `want` when they mount. */
+const RoiContext = React.createContext<{ rows: RoiRows | undefined; want: () => void }>({ rows: undefined, want: () => {} });
+
+function RoiCell({ id }: { id: string }) {
+  const { rows, want } = React.useContext(RoiContext);
+  React.useEffect(want, [want]);
+  return <span className="t-mono">{roiLabel(rows?.[id])}</span>;
 }
 
 /** Keyed by org: switching org remounts, so the selection and the bulk-dialog ids never leak across orgs. */
@@ -88,6 +106,18 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
   useKeyboardShortcut("n", () => canCreate && router.push("/assets/models?new-model=1")); // the model sheet (ModelSheetHost, in the assets layout)
 
   const verbs = useModelVerbs({ onChanged: () => {} });
+  const seen = React.useRef(new Map<string, ModelSource>());
+  React.useEffect(() => {
+    for (const m of items) seen.current.set(m.id, m);
+  }, [items]);
+  // ROI is derived server-side from revenue over fleet capital, cost-gated (absent rows print a dash); asked for only once its column is on.
+  const [roiWanted, setRoiWanted] = React.useState(false);
+  const want = React.useCallback(() => setRoiWanted(true), []);
+  const roiIds = React.useMemo(() => items.map((m) => m.id), [items]);
+  const roi = useAuthedQuery(api.roi.modelRoiPercents, orgId && roiWanted && roiIds.length > 0 ? { orgId, modelIds: roiIds } : "skip");
+  const roiContext = React.useMemo(() => ({ rows: roi?.rows as RoiRows | undefined, want }), [roi, want]);
+  const archiveSelected = (ids: string[]) =>
+    void verbs.archiveMany(ids.flatMap((id) => (seen.current.get(id) ? [{ id, name: seen.current.get(id)!.name, isActive: seen.current.get(id)!.isActive }] : [])));
   const rows = items.map((m) => {
     const row = modelRowOf(
       m,
@@ -104,8 +134,8 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
         { name: m.name, isActive: m.isActive },
       ),
     );
-    // Available reads red at 0 (desktop cell; the phone folds the same number into its sub line).
-    return { ...row, cells: isOutOfStock(m) ? { available: <ToneText tone="error" mono>{factText(row.facts.available)}</ToneText> } : undefined };
+    // Available reads red at 0 (desktop cell; the phone folds the same number into its sub line); ROI is a lazy cell.
+    return { ...row, cells: { roi: <RoiCell id={m.id} />, ...(isOutOfStock(m) ? { available: <ToneText tone="error" mono>{factText(row.facts.available)}</ToneText> } : {}) } };
   });
 
   const openBulk = (kind: "edit-rates" | "assign-checks", ids: string[]) => {
@@ -115,19 +145,22 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
   const primary: ListPrimary | undefined = canCreate ? { label: "+ New model", onSelect: () => router.push("/assets/models?new-model=1") } : undefined;
   // Categories is a link anyone who reads models may follow (the menu is no longer absent for a viewer); the CSV verbs need model:create.
   const categoriesLink = { key: "categories", label: "Categories", group: "edit" as const, onSelect: () => router.push("/assets/categories") };
+  // `Export this view` is for anyone who reads models; the whole-registry CSV and the imports need model:create.
+  const viewExport = { key: "export-view", label: "Export this view (CSV)", group: "reporting" as const, icon: Download, onSelect: () => void exportThisView(now) };
   const pageMenu: ActionMenuSpec = canCreate
     ? {
         items: [
           categoriesLink,
-          { key: "export", label: "Export CSV", group: "reporting", icon: Download, onSelect: () => void exportModels() },
+          viewExport,
+          { key: "export", label: "Export all models (CSV)", group: "reporting", icon: Download, onSelect: () => void exportModels() },
           { key: "import", label: "Import CSV", group: "organise", icon: Upload, onSelect: () => setDialog("import") },
           ...(canUpdate ? [{ key: "import-rates", label: "Import rates…", group: "organise" as const, icon: DollarSign, onSelect: () => setDialog("rates-import") }] : []),
         ],
       }
-    : { items: [categoriesLink] };
+    : { items: [categoriesLink, viewExport] };
 
   return (
-    <>
+    <RoiContext.Provider value={roiContext}>
       <ListPage
         spec={MODELS_SPEC}
         title="Models"
@@ -140,6 +173,7 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
         filters={modelFilters(
           (categories ?? []).map((c) => ({ id: c.id, name: c.name, parentName: c.parent?.name ?? null })),
           tags,
+          (counts as { manufacturers?: string[] } | undefined)?.manufacturers,
         )}
         columns={MODEL_COLUMNS}
         columnsKey="models"
@@ -155,6 +189,7 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
           buildModelBulkActions({
             onEditRates: canUpdate ? () => openBulk("edit-rates", ids) : undefined,
             onAssignChecks: canChecks ? () => openBulk("assign-checks", ids) : undefined,
+            onArchive: canArchive ? () => archiveSelected(ids) : undefined,
           })
         }
         empty={{
@@ -168,6 +203,6 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
       <CSVImportDialog type="rates" open={dialog === "rates-import"} onOpenChange={(o) => !o && setDialog(null)} />
       <BulkRateUpdateDialog open={dialog === "edit-rates"} onOpenChange={(o) => !o && setDialog(null)} selectedModelIds={bulkIds} onSuccess={() => setDialog(null)} />
       <BulkAssignChecksDialog open={dialog === "assign-checks"} onOpenChange={(o) => !o && setDialog(null)} selectedModelIds={bulkIds} onSuccess={() => setDialog(null)} />
-    </>
+    </RoiContext.Provider>
   );
 }

@@ -32156,6 +32156,9 @@ export const OPENAPI_DOCUMENT = {
                       "categoryIdIn": {
                         "type": "array"
                       },
+                      "manufacturerIn": {
+                        "type": "array"
+                      },
                       "page": {
                         "type": "number"
                       },
@@ -46699,6 +46702,76 @@ export const OPENAPI_DOCUMENT = {
                     "required": [
                       "modelId",
                       "statuses"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "args"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success (read, or a replayed write).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessEnvelope"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success (a write took effect).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ops/roi.modelRoiPercents": {
+      "post": {
+        "operationId": "roi.modelRoiPercents",
+        "summary": "roi.modelRoiPercents (query)",
+        "description": "Requires scope: reports:read. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
+        "x-stability": "tracks-app",
+        "tags": [
+          "reports"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "args": {
+                    "type": "object",
+                    "properties": {
+                      "modelIds": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "modelIds"
                     ],
                     "additionalProperties": false
                   }

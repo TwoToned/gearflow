@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultListState } from "@/lib/list-url-state";
-import { MODELS_SPEC, MODEL_COLUMNS, modelRowOf, modelsQueryArgs, modelSegments, pricingState } from "./models";
+import { MODELS_SPEC, MODEL_COLUMNS, modelRowOf, modelsQueryArgs, modelSegments, pricingState, roiLabel } from "./models";
 import { SALES_STOCK_SPEC, saleStockFlags, saleStockRowOf, salesStockQueryArgs } from "./sales-stock";
 
 const base = defaultListState(MODELS_SPEC);
@@ -27,8 +27,16 @@ describe("models list view", () => {
 
   it("cost columns are opt-in; the client-facing Day rate is not", () => {
     const optional = MODEL_COLUMNS.filter((c) => c.optional).map((c) => c.id);
-    expect(optional).toEqual(["value", "type", "tags"]);
+    expect(optional).toEqual(["value", "roi", "type", "tags"]);
     expect(MODEL_COLUMNS.find((c) => c.id === "dayRate")?.optional).toBeUndefined();
+  });
+
+  it("the Manufacturer word maps to manufacturerIn; the ROI cell is derived, dashed without capital, at least when cut", () => {
+    expect(modelsQueryArgs({ ...base, filters: { mfr: ["Martin"] } }, 1).manufacturerIn).toEqual(["Martin"]);
+    expect(roiLabel({ roiPct: 214, truncated: false })).toBe("214%");
+    expect(roiLabel({ roiPct: 214, truncated: true })).toBe("at least 214%");
+    expect(roiLabel({ roiPct: null, truncated: false })).toBe("—");
+    expect(roiLabel(undefined)).toBe("—");
   });
 
   it("a blank rate stays blank (null), never 0", () => {

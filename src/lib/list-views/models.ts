@@ -4,6 +4,7 @@
  * (`models-list.tsx`) supplies the query and the handlers.
  */
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
+import { toCsv } from "@/lib/csv";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData } from "@/lib/primitives/types";
 
@@ -17,7 +18,7 @@ const SEGMENT_DEFS = [
 
 export const MODELS_SPEC: ListUrlSpec = {
   segments: SEGMENT_DEFS.map((s) => s.key),
-  filters: ["cat", "type", "tag"],
+  filters: ["cat", "type", "tag", "mfr"],
   sorts: ["name", "category", "assetType", "owned", "available", "dailyRate", "replacementCost"],
   defaultSort: "name:asc",
 };
@@ -32,10 +33,11 @@ const TYPES = [
   { value: "BULK", label: "Bulk" },
 ] as const;
 
-export function modelFilters(categories: { id: string; name: string; parentName?: string | null }[], tags: string[]): ListFilterDef[] {
+export function modelFilters(categories: { id: string; name: string; parentName?: string | null }[], tags: string[], manufacturers: string[] = []): ListFilterDef[] {
   return [
     { key: "cat", label: "Category", options: categories.map((c) => ({ value: c.id, label: c.parentName ? `${c.parentName} → ${c.name}` : c.name })) },
     { key: "type", label: "Type", options: TYPES.map((t) => ({ value: t.value, label: t.label })) },
+    { key: "mfr", label: "Manufacturer", options: manufacturers.map((m) => ({ value: m, label: m })) },
     { key: "tag", label: "Tags", options: tags.map((t) => ({ value: t, label: t })) },
   ];
 }
@@ -52,6 +54,8 @@ export const MODEL_COLUMNS: FactColumn[] = [
   { id: "available", header: "Available", align: "end", sortKey: "available" },
   { id: "dayRate", header: "Day rate", align: "end", sortKey: "dailyRate" },
   { id: "value", header: "Value", align: "end", sortKey: "replacementCost", optional: true },
+  // Derived on read from the revenue allocation over fleet capital (`roi.modelRoiPercents`); absent for a key without financials.
+  { id: "roi", header: "ROI", align: "end", optional: true },
   { id: "type", header: "Type", sortKey: "assetType", optional: true },
   { id: "tags", header: "Tags", optional: true },
 ];
@@ -70,6 +74,7 @@ export function modelsQueryArgs(state: ListUrlState, now: number) {
     categoryIdIn: known(f.cat),
     assetTypeIn: known(f.type, TYPES.map((t) => t.value)),
     tagsHasSome: known(f.tag),
+    manufacturerIn: known(f.mfr),
     segment: state.seg === "all" ? undefined : state.seg,
     // `now` is only read for the Due segment; keep it out of every other query's key.
     now: due ? now : undefined,
@@ -105,6 +110,12 @@ export function pricingState(m: Pick<ModelSource, "dailyRate" | "weeklyRate" | "
   return n === 3 ? "complete" : n > 0 ? "incomplete" : "none";
 }
 
+/** The ROI cell: `214%`, `at least 214%` when the read cut the model's rollups, a dash when there is no capital to measure against. */
+export function roiLabel(r: { roiPct: number | null; truncated: boolean } | undefined): string {
+  if (!r || r.roiPct == null) return "—";
+  return `${r.truncated ? "at least " : ""}${r.roiPct}%`;
+}
+
 /** Available prints red at 0 (nothing left to hire out), as the prototype does. */
 export const isOutOfStock = (m: Pick<ModelSource, "available">) => m.available <= 0;
 
@@ -129,4 +140,19 @@ export function modelRowOf(m: ModelSource, menu?: ActionMenuSpec): LineRowData {
     menu,
     href: `/assets/models/${m.id}`,
   };
+}
+
+// ─── Export ──────────────────────────────────────────────────────────────
+
+/**
+ * The CSV of `Export this view` (every model matching the filters): the columns the table prints that are not
+ * cost (rates are what the client pays), each cell through `toCsv`'s formula guard. Cost never leaves.
+ */
+export function modelsViewCsv(rows: ModelSource[]): string {
+  const category = (m: ModelSource) => (m.category ? (m.category.parentName ? `${m.category.parentName} → ${m.category.name}` : m.category.name) : "");
+  const money = (n: number | null | undefined) => (n == null ? "" : String(n));
+  return toCsv(
+    ["Name", "Category", "Manufacturer", "Model number", "Type", "Owned", "Available", "Day rate", "Week rate", "Month rate", "Tags", "Archived"],
+    rows.map((m) => [m.name, category(m), m.manufacturer ?? "", m.modelNumber ?? "", m.assetType === "BULK" ? "Bulk" : "Serialised", String(m.owned), String(m.available), money(m.dailyRate), money(m.weeklyRate), money(m.monthlyRate), (m.tags ?? []).join("; "), m.isActive === false ? "yes" : ""]),
+  );
 }

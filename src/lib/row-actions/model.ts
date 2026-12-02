@@ -80,12 +80,27 @@ export function buildModelActions(ctx: ModelActionCtx, row: ModelRowFacts = { na
 export interface ModelBulkCtx {
   onEditRates?: () => void;
   onAssignChecks?: () => void;
+  /** `model:delete`: the soft archive, once per selected model, ONE Undo for the batch. */
+  onArchive?: () => void;
 }
 
 export function buildModelBulkActions(ctx: ModelBulkCtx): BulkAction[] {
   const actions: (BulkAction | false | undefined)[] = [
     ctx.onEditRates && { key: "edit-rates", label: (n) => `Edit rates ${n}`, group: "edit", icon: DollarSign, onSelect: ctx.onEditRates },
     ctx.onAssignChecks && { key: "assign-checks", label: (n) => `Assign checks ${n}`, group: "organise", icon: ClipboardCheck, onSelect: ctx.onAssignChecks },
+    ctx.onArchive && {
+      key: "archive",
+      label: (n) => `Archive ${n}`,
+      group: "danger",
+      icon: Archive,
+      danger: true,
+      onSelect: ctx.onArchive,
+      confirm: {
+        title: "Archive the selected models?",
+        body: "Each model is hidden from new quotes and pickers, and no new job lines can use it. Assets, existing lines, reservations and availability are not touched. Models already archived are skipped. You can undo this right after, or restore each model from its page.",
+        confirmLabel: "Archive models",
+      },
+    },
   ];
   return actions.filter((a): a is BulkAction => !!a);
 }

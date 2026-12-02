@@ -47,3 +47,16 @@ export function binOptionsFor(places: readonly PlaceNode[], rootId: string): { i
 
 /** The id to store: the bin if one is picked, else the location (or none). */
 export const joinPlace = (locationId: string, binId: string): string => binId || locationId;
+
+/** `Warehouse A / B2`: the place's name path from its root (A19's identity line includes the bin). Falls back to the one name. */
+export function placePath(places: readonly PlaceNode[], id: string | null | undefined, fallbackName?: string | null): string | null {
+  if (!id) return fallbackName ?? null;
+  const byId = new Map(places.map((p) => [p.id, p]));
+  const names: string[] = [];
+  let cur = byId.get(id);
+  for (let i = 0; i < MAX_DEPTH && cur; i++) {
+    names.unshift(cur.name);
+    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+  }
+  return names.length > 0 ? names.join(" / ") : (fallbackName ?? null);
+}

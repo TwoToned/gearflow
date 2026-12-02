@@ -27,6 +27,7 @@ vi.mock("@/components/assets/use-asset-sheet-lookups", () => ({
     suppliers: [],
     orgTags: [],
     supplierOrders: [],
+    members: [{ id: "u2", name: "Sam Okafor" }],
   }),
 }));
 vi.mock("@/lib/list-write-toast", () => ({
@@ -69,7 +70,10 @@ describe("AssetSheet", () => {
 
   it("opens in edit with the record's values; Save writes one update and the toast's Undo reverses exactly it", async () => {
     const { onClose } = open(editState);
-    expect(screen.getByRole("dialog", { name: "Edit AURA-01" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Edit asset" })).toBeTruthy();
+    expect(screen.getByText(/AURA-01 · MAC Aura XB\. Notes live on the Notes tab/)).toBeTruthy();
+    // Location and Bin are separate fields; Owner is in More details
+    expect(screen.getByText("Bin")).toBeTruthy();
     expect((screen.getByPlaceholderText("Serial number") as HTMLInputElement).value).toBe("S1");
     await userEvent.type(screen.getByPlaceholderText("Serial number"), "9");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));

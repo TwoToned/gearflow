@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { binOptionsFor, joinPlace, rootPlaceId, splitPlace } from "./location-bin";
+import { binOptionsFor, joinPlace, placePath, rootPlaceId, splitPlace } from "./location-bin";
 
 const places = [
   { id: "wa", name: "Warehouse A" },
@@ -32,5 +32,16 @@ describe("location and bin", () => {
   it("survives a cycle", () => {
     const loop = [{ id: "x", name: "X", parentId: "y" }, { id: "y", name: "Y", parentId: "x" }];
     expect(() => rootPlaceId(loop, "x")).not.toThrow();
+  });
+});
+
+describe("placePath", () => {
+  it("prints the path from the root, bin included", () => {
+    expect(placePath(places, "b2")).toBe("Warehouse A / B2");
+    expect(placePath(places, "wb")).toBe("Warehouse B");
+  });
+  it("falls back to the given name while the places load, and null when there is none", () => {
+    expect(placePath([], "b2", "B2")).toBe("B2");
+    expect(placePath(places, null)).toBeNull();
   });
 });

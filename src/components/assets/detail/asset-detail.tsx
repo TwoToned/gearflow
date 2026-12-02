@@ -25,6 +25,9 @@ import { buildAssetPageActions } from "@/lib/row-actions/asset";
 import { getStatusIntent } from "@/lib/status-colors";
 import { assetStatusLabels, formatLabel } from "@/lib/status-labels";
 import { resolveAssetPhotoUrl } from "@/lib/media-utils";
+import { placePath } from "@/lib/location-bin";
+import { useLocations } from "@/hooks/use-locations";
+import { AppImage } from "@/components/ui/app-image";
 import type { NativeAssetDetail } from "@/lib/asset-detail-reconstruct";
 import type { AssetHealth } from "../../../../convex/lib/assetHealth";
 import { AssetOverview, AssetRail } from "./asset-overview";
@@ -99,6 +102,7 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
   const tag = asset.assetTag;
   const { scan } = useAssetScan(tag);
   const counts = useAssetTabCounts(orgId, asset.id);
+  const places = useLocations(orgId);
 
   // The URL is the state: `?tab=` and `?edit=1` (the old /edit route redirects here).
   const setParam = useCallback((key: string, value: string | null) => {
@@ -119,6 +123,8 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
   const open = (d: Exclude<AssetDialog, null>) => () => setDialog(d);
   const menu = buildAssetPageActions(asset, {
     onScan: open("scan"),
+    // Phone: the Edit button leaves the header and `Edit…` leads the menu (A13).
+    onEdit: isMobile && may.update ? openEdit : undefined,
     onMove: may.update ? open("move") : undefined,
     onScheduleService: may.maint ? open("service") : undefined,
     onReportIssue: may.maint ? open("report") : undefined,
@@ -133,7 +139,7 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
     asset.customName,
     asset.model ? <Link key="m" href={`/assets/models/${asset.modelId}`} className="hover:text-ink hover:underline">{asset.model.name}</Link> : null,
     asset.model?.category?.name,
-    asset.location?.name,
+    placePath(places ?? [], asset.locationId, asset.location?.name), // the bin is part of the path (A19)
   ].filter(Boolean) as React.ReactNode[];
 
   return (
@@ -143,7 +149,8 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
         title={tag}
         status={{ label: assetStatusLabels[asset.status] ?? formatLabel(asset.status), intent: getStatusIntent("asset", asset.status) }}
         meta={meta}
-        primary={may.update ? { label: "Edit", onSelect: openEdit } : undefined}
+        leading={photoUrl ? <AppImage src={photoUrl} alt="" width={46} height={46} className="size-[46px] shrink-0 rounded-md border border-line object-cover" /> : undefined}
+        primary={may.update && !isMobile ? { label: "Edit", onSelect: openEdit } : undefined}
         menu={menu}
       />
       <TabStrip

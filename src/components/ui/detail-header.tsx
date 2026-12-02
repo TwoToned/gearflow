@@ -65,6 +65,8 @@ export interface DetailHeaderProps {
   };
   /** The one quiet strip, only when it matters (a viewed non-live version). */
   strip?: React.ReactNode;
+  /** A small picture left of the title (the asset page's 46px thumbnail). */
+  leading?: React.ReactNode;
   className?: string;
 }
 
@@ -215,12 +217,13 @@ function ActionRow({
   );
 }
 
-export function DetailHeader({ progress, strip, className, variant = "job", phonePrimaryBelowProgress, ...rest }: DetailHeaderProps) {
+export function DetailHeader({ progress, strip, className, variant = "job", phonePrimaryBelowProgress, leading, ...rest }: DetailHeaderProps) {
   const isMobile = useIsMobile();
   const primaryBelow = !!(phonePrimaryBelowProgress && isMobile && rest.primary);
   return (
     <header className={cn("flex flex-col gap-3", className)}>
       <div className="flex flex-wrap items-start gap-4">
+        {leading}
         <TitleBlock {...rest} variant={variant} />
         <ActionRow {...rest} primary={primaryBelow ? undefined : rest.primary} />
       </div>

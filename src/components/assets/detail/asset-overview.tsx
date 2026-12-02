@@ -94,6 +94,7 @@ export function AssetOverview({ asset, health, actions, orgId }: { asset: Asset;
           headline={health.headline}
           tone={TONE[health.headline]}
           summary={`${health.clear} of ${health.total} checks clear`}
+          maxOpen={3}
           rows={healthRows(health, actions)}
         />
       </div>

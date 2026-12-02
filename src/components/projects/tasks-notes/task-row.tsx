@@ -98,8 +98,8 @@ function AssigneeMenu({ task, assignees, onAssign }: Pick<TaskRowProps, "task" |
       label={`Assignee of ${task.title}`}
       trigger={
         <button type="button" className={cn("rounded-sm text-caption text-muted hover:text-ink hover:underline", focusRing)} aria-label={`Assignee: ${name ?? "unassigned"}`}>
-          {name ?? "Assign"}
-          {task.assigneeCrew ? <span className="ml-1 text-fg-4">crew</span> : null}
+          {name ? name.split(" ")[0] : "assign"}
+          {task.assigneeCrew ? <span className="ml-1 text-fg-4">(crew)</span> : null}
         </button>
       }
     />

@@ -1075,6 +1075,14 @@ A readiness check covering the WORK (services: still `PLANNED`, or below
 `crewCountRequired`) is separate from one covering the PEOPLE (crew assignments
 awaiting a yes) — don't merge them back into one row.
 
+**Paperwork readiness is a stored LIST and a derived verdict** (owner 2026-12-02): `jobTypePaperwork`
+(one row per org + job type, `convex/jobTypePaperwork.ts`, Settings → Job paperwork) holds the file
+categories a type requires; `projectReadiness.forProject`'s `paperwork` section derives `required` /
+`onFile` from the job's Files (`convex/lib/jobPaperwork.ts`), and the row is `unknown` when it is not
+read or the scan was cut with something missing. Never store a per-job "complete" flag; the settings
+write's exact Undo is `undoSetNative` (ids only), and its categories are allow-listed (no `OTHER`,
+`QUOTE`, `INVOICE`).
+
 A readiness check that can't run reports `unknown`, never a pass — a dateless
 project's gear check says "not checked" rather than a false all-clear, and
 `unknown` never counts toward "all clear".

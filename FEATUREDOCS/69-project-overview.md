@@ -107,6 +107,18 @@ sentence (`Out — the gear has left the warehouse.`), with only a failing
 | Lines not planned (no container) | `forProject` | `warning` | Packing | no plannable equipment |
 | Open incidents on this job's gear | `forProject` (`incidents`, bounded) | `warning` | the job's warehouse page | never |
 | Overdue tasks (UX Phase 10) | `forProject` (`tasks`, bounded, needs the caller's clock: `useReadinessArgs`) | `warning`; `unknown` with no clock or a truncated scan with none | the `Tasks & notes` tab | never |
+| Paperwork (owner decision 2026-12-02) | `forProject` (`paperwork`: `{ required, onFile, truncated }`, bounded) | `warning` (`Missing: Risk assessment`); `unknown` when not read yet or the scan was cut with something missing; `pass` reads `Risk assessment and Contract · PO on file` | the Files section of `Tasks & notes` (`ReadinessFix` `{ kind: "files" }`) | the job's TYPE has no required categories, or the job has no type |
+
+**Paperwork is a per-job-type checklist, stored as the LIST and derived as the verdict.** Settings →
+Operations → **Job paperwork** (`/settings/job-paperwork`, one row in `settings-registry.ts`) lists, per
+existing job type, the existing FILE categories (`ProjectMediaType`: floor plan, site map, client brief,
+risk assessment, contract · PO, CAD, photo; never `OTHER`, and never `QUOTE`/`INVOICE`, which Finance stores
+itself) that type needs on file. The list lives in the small `jobTypePaperwork` table (one row per org and
+type; `convex/lib/jobPaperwork.ts` owns the allow-list, the canonical order and `readPaperwork`). The write,
+`jobTypePaperwork.setNative`, is `orgSettings:update`, records one `recordFieldEdit` audit row, and its exact
+Undo `undoSetNative` takes ids only (author, server window, once, compare-and-set on `categories`, and the
+restored list re-passes the allow-list). A file only counts when its stored file still exists, as in the Files
+list. Never store a per-job "paperwork complete" flag.
 
 **Phase 10 must not build the blocking-discussions row again** — it moved into
 Phase 7 (overseer ruling Q4).

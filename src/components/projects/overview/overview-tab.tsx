@@ -3,7 +3,7 @@
 
 import { useReadinessFix } from "@/components/projects/use-readiness-fix";
 import type { ProjectContextProject } from "@/lib/project-context";
-import type { JobTabKey } from "@/lib/job-tabs";
+import type { JobTabTarget } from "@/lib/job-tabs";
 import { ReadinessSection } from "./readiness-section";
 import { QuoteMoneyLine } from "./quote-card";
 import { InvoicingMoneyLine } from "./invoicing-card";
@@ -40,7 +40,7 @@ export function OverviewTab({
   orgId: string | undefined;
   project: OverviewTabProject;
   isTemplate: boolean;
-  onOpenTab: (tab: JobTabKey) => void;
+  onOpenTab: (tab: JobTabTarget) => void;
   onOpenDiscussion: () => void;
 }) {
   const onFix = useReadinessFix(projectId, onOpenTab, onOpenDiscussion);

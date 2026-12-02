@@ -124,6 +124,11 @@ export const SETTINGS: readonly SettingsEntry[] = [
     parts: ["service templates", "default price", "pricing type", "crew count", "vehicle", "show on documents", "auto-add"],
   },
   {
+    key: "job-paperwork", title: "Job paperwork", href: "/settings/job-paperwork", group: "operations", gate: "orgSettings",
+    description: "The files each job type needs on file (risk assessment, contract, site map…) before a job reads as ready.",
+    parts: ["paperwork", "required files", "documents", "risk assessment", "contract", "purchase order", "readiness", "checklist", "job type"],
+  },
+  {
     key: "calendars", title: "Calendars", href: "/settings/calendars", group: "operations", gate: "orgSettings",
     description: "The iCal feeds your team subscribes to from Google, Apple or Outlook, and the token behind them.",
     parts: ["ical", "calendar feeds", "subscribe", "google calendar", "outlook", "token", "regenerate"],

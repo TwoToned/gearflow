@@ -15,7 +15,7 @@ import {
 } from "@/components/projects/project-context-rail";
 import { ReadinessRow } from "@/components/projects/overview/readiness-section";
 import { useReadinessFix } from "@/components/projects/use-readiness-fix";
-import type { JobTabKey } from "@/lib/job-tabs";
+import type { JobTabTarget } from "@/lib/job-tabs";
 import { useProjectReadiness } from "@/hooks/use-project-readiness";
 import { readinessVerdict } from "@/lib/job-readiness-verdict";
 import { RAIL_LABELS, railPanelsFor, readinessDot, type RailPanel } from "@/lib/job-rail";
@@ -160,7 +160,7 @@ export function JobContextRail({
   project: ProjectContextRailProject;
   status: string;
   activeTab: string;
-  onOpenTab: (tab: JobTabKey) => void;
+  onOpenTab: (tab: JobTabTarget) => void;
   onOpenDiscussion: () => void;
 }) {
   const onFix = useReadinessFix(projectId, onOpenTab, onOpenDiscussion);

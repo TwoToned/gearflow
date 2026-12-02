@@ -10,6 +10,7 @@ import { LOCATIONS_SPEC, locationsQueryArgs, locationsViewCsv, type LocationSour
 import { MAINTENANCE_SPEC, maintenanceQueryArgs, maintenanceViewCsv, type MaintenanceSource } from "@/lib/list-views/maintenance";
 import { TEST_TAG_SPEC, testTagQueryArgs, testTagViewCsv, type TestTagSource } from "@/lib/list-views/test-tag";
 import { SALES_STOCK_SPEC, salesStockQueryArgs, salesStockViewCsv, type SaleStockSource } from "@/lib/list-views/sales-stock";
+import { CLIENTS_SPEC, SUPPLIERS_SPEC, clientQueryArgs, clientsCsv, supplierQueryArgs, suppliersCsv, type ClientSource, type SupplierSource } from "@/lib/list-views/people";
 import { MODELS_SPEC, modelsQueryArgs, modelsViewCsv, type ModelSource } from "@/lib/list-views/models";
 import { LABEL_ROW_CAP, EXPORT_PAGE_SIZE, listViewExportSchema, type ListViewExportInput } from "@/lib/validations/list-export";
 import { api } from "../../convex/_generated/api";
@@ -86,4 +87,18 @@ export async function exportSalesStockView(input: ListViewExportInput): Promise<
     asPage(await (await getConvexClient()).query(api.modelsList.saleStockPage, { orgId, ...salesStockQueryArgs(state), page, pageSize: EXPORT_PAGE_SIZE })),
   );
   return { csv: salesStockViewCsv(rows), count: rows.length, truncated };
+}
+
+export async function exportClientsView(input: ListViewExportInput): Promise<ViewExport> {
+  const { rows, truncated } = await walkView<ClientSource>(input, "client", CLIENTS_SPEC, async (orgId, state, now, page) =>
+    asPage(await (await getConvexClient()).query(api.peopleLists.clientPage, { orgId, ...clientQueryArgs(state, now), page, pageSize: EXPORT_PAGE_SIZE })),
+  );
+  return { csv: clientsCsv(rows), count: rows.length, truncated };
+}
+
+export async function exportSuppliersView(input: ListViewExportInput): Promise<ViewExport> {
+  const { rows, truncated } = await walkView<SupplierSource>(input, "supplier", SUPPLIERS_SPEC, async (orgId, state, now, page) =>
+    asPage(await (await getConvexClient()).query(api.peopleLists.supplierPage, { orgId, ...supplierQueryArgs(state, now), page, pageSize: EXPORT_PAGE_SIZE })),
+  );
+  return { csv: suppliersCsv(rows), count: rows.length, truncated };
 }

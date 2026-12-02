@@ -21,6 +21,7 @@ import type * as assetBulkChildren from "../assetBulkChildren.js";
 import type * as assetDetail from "../assetDetail.js";
 import type * as assetMedia from "../assetMedia.js";
 import type * as assetScanLogs from "../assetScanLogs.js";
+import type * as assetScanWrites from "../assetScanWrites.js";
 import type * as assetWrites from "../assetWrites.js";
 import type * as assets from "../assets.js";
 import type * as availability from "../availability.js";
@@ -392,6 +393,7 @@ declare const fullApi: ApiFromModules<{
   assetDetail: typeof assetDetail;
   assetMedia: typeof assetMedia;
   assetScanLogs: typeof assetScanLogs;
+  assetScanWrites: typeof assetScanWrites;
   assetWrites: typeof assetWrites;
   assets: typeof assets;
   availability: typeof availability;

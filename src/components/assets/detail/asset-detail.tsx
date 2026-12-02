@@ -100,9 +100,9 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
   const [dialog, setDialog] = useState<AssetDialog>(null);
   const [newLike, setNewLike] = useState<AssetSheetState | null>(null);
   const tag = asset.assetTag;
-  const { scan } = useAssetScan(tag);
-  const counts = useAssetTabCounts(orgId, asset.id);
   const places = useLocations(orgId);
+  const { scan } = useAssetScan(tag, { orgId, assetId: asset.id, where: placePath(places ?? [], asset.locationId, asset.location?.name), canConfirm: may.checkIn });
+  const counts = useAssetTabCounts(orgId, asset.id);
 
   // The URL is the state: `?tab=` and `?edit=1` (the old /edit route redirects here).
   const setParam = useCallback((key: string, value: string | null) => {

@@ -49,7 +49,16 @@ describe("buildTaskRowActions", () => {
 
   test("the Due submenu offers No date only when a date is set", () => {
     const sub = (due: string | null) => buildTaskRowActions({ ...T, status: "TODO", dueDate: due }, h()).items.find((i) => i.key === "due")!.children!.map((i) => i.key);
-    expect(sub(null)).toEqual(["due-today", "due-tomorrow", "due-next-week"]);
-    expect(sub("2026-11-24T00:00:00.000Z")).toEqual(["due-today", "due-tomorrow", "due-next-week", "due-clear"]);
+    expect(sub(null)).toEqual(["due-today", "due-tomorrow", "due-pick"]);
+    expect(sub("2026-11-24T00:00:00.000Z")).toEqual(["due-today", "due-tomorrow", "due-pick", "due-clear"]);
+  });
+
+  test("the Due submenu offers the job's own days between Tomorrow and Pick a date", () => {
+    const jobDays = { loadIn: "2026-11-11", show: "2026-11-12", loadOut: "2026-11-16" };
+    const onSetDue = vi.fn();
+    const sub = buildTaskRowActions({ ...T, status: "TODO", dueDate: null }, { ...h(), onSetDue, jobDays }).items.find((i) => i.key === "due")!.children!;
+    expect(sub.map((i) => i.label)).toEqual(["Today", "Tomorrow", "Load in", "Show day", "Load out", "Pick a date…"]);
+    sub[3].onSelect();
+    expect(onSetDue).toHaveBeenCalledWith("show");
   });
 });

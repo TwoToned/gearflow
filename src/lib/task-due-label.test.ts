@@ -12,6 +12,9 @@ describe("taskDueLabel", () => {
   });
   test("overdue follows the day, and an unknown clock never says Today", () => {
     expect(taskDueLabel("2026-11-07T00:00:00.000Z", true, keys)).toBe("Today · overdue");
+    // A job day is tagged (`Today · load in`), but overdue wins the tag slot.
+    expect(taskDueLabel("2026-11-07T00:00:00.000Z", false, keys, { loadIn: "2026-11-07" })).toBe("Today · load in");
+    expect(taskDueLabel("2026-11-07T00:00:00.000Z", true, keys, { loadIn: "2026-11-07" })).toBe("Today · overdue");
     expect(taskDueLabel("2026-11-07T00:00:00.000Z", true)).toMatch(/^Sat,? 7 Nov · overdue$/);
   });
 });

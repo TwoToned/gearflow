@@ -70,26 +70,27 @@ export function TaskSheet({
   onOpenLink,
   onUnlink,
 }: {
-  task: ProjectTaskRow;
+  /** The task to edit; absent = a NEW task with details (the list ⋯ `New task with details…`): `Add task`, no Delete. */
+  task?: ProjectTaskRow;
   assignees: Assignable | undefined;
   onClose: () => void;
   onSave: (data: ProjectTaskInput) => void;
-  onDelete: () => void;
+  onDelete?: () => void;
   /** This task's links (Slice E), each openable and removable. Absent = no Linked section. */
   links?: readonly TaskLink[];
   onOpenLink?: (link: TaskLink) => void;
   onUnlink?: (link: TaskLink) => void;
 }) {
   const isMobile = useIsMobile();
-  const [title, setTitle] = React.useState(task.title);
-  const [description, setDescription] = React.useState(task.description ?? "");
-  const [status, setStatus] = React.useState<ProjectTaskStatus>(task.status);
-  const [priority, setPriority] = React.useState<ProjectTaskPriority>(task.priority);
-  const [dueDate, setDueDate] = React.useState(task.dueDate ? task.dueDate.slice(0, 10) : "");
+  const [title, setTitle] = React.useState(task?.title ?? "");
+  const [description, setDescription] = React.useState(task?.description ?? "");
+  const [status, setStatus] = React.useState<ProjectTaskStatus>(task?.status ?? "TODO");
+  const [priority, setPriority] = React.useState<ProjectTaskPriority>(task?.priority ?? "NORMAL");
+  const [dueDate, setDueDate] = React.useState(task?.dueDate ? task.dueDate.slice(0, 10) : "");
   const [assignee, setAssignee] = React.useState(
-    task.assigneeUserId ? `u:${task.assigneeUserId}` : task.assigneeCrewId ? `c:${task.assigneeCrewId}` : NO_ASSIGNEE,
+    task?.assigneeUserId ? `u:${task.assigneeUserId}` : task?.assigneeCrewId ? `c:${task.assigneeCrewId}` : NO_ASSIGNEE,
   );
-  const history = historyLine(task);
+  const history = task ? historyLine(task) : null;
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
 
   const save = () =>
@@ -107,8 +108,8 @@ export function TaskSheet({
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent side={isMobile ? "bottom" : "right"} className="sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>Task</SheetTitle>
-          <SheetDescription>{history ?? "Edit this task."}</SheetDescription>
+          <SheetTitle>{task ? "Task" : "New task"}</SheetTitle>
+          <SheetDescription>{task ? (history ?? "Edit this task.") : "Add a task with its details."}</SheetDescription>
         </SheetHeader>
         <div className="space-y-3">
           <Input value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Title" maxLength={200} className="text-base" />
@@ -135,18 +136,22 @@ export function TaskSheet({
           <LinkedList links={links} onOpen={onOpenLink} onRemove={onUnlink} />
         </div>
         <SheetFooter className="mt-2 flex-row justify-between gap-2 sm:justify-between">
-          <Button type="button" variant="ghost" onClick={() => setConfirmingDelete(true)}>
-            <Trash2 className="h-4 w-4" /> Delete
-          </Button>
+          {task && onDelete ? (
+            <Button type="button" variant="ghost" onClick={() => setConfirmingDelete(true)}>
+              <Trash2 className="h-4 w-4" /> Delete
+            </Button>
+          ) : (
+            <span />
+          )}
           <Button type="button" disabled={!title.trim()} onClick={save}>
-            Save
+            {task ? "Save" : "Add task"}
           </Button>
         </SheetFooter>
         {/* Delete always confirms (the ActionMenu rule has no exception); the toast then offers an exact Undo. */}
-        <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
+        <Dialog open={confirmingDelete && !!task} onOpenChange={setConfirmingDelete}>
           <DialogContent className="max-w-sm">
             <DialogHeader>
-              <DialogTitle>Delete “{task.title}”?</DialogTitle>
+              <DialogTitle>Delete “{task?.title}”?</DialogTitle>
               <DialogDescription>The task is removed from this job. You can undo it from the toast for a few minutes.</DialogDescription>
             </DialogHeader>
             <DialogFooter>

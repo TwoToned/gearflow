@@ -49,7 +49,7 @@ const retime = (t: T, over: Record<string, unknown> = {}, identity: Record<strin
 const undo = (t: T, over: Record<string, unknown> = {}) =>
   t.withIdentity(asUser).mutation(W.undoRetimeNative, { orgId: ORG, projectId: "P1", auditId: "a1", now: NOW, actor, ...over } as never);
 const doc = (t: T, table: "projectServices" | "crewAssignments" | "crewShifts", id: string) =>
-  t.run(async (ctx) => ctx.db.query(table).withIndex("by_cuid", (q) => q.eq("id", id)).first());
+  t.run(async (ctx) => (await ctx.db.query(table).withIndex("by_cuid", (q) => q.eq("id", id)).first()) as unknown as Record<string, unknown> | null);
 
 describe("retimeNative", () => {
   test("shifts the live services, the crew calls and their shifts by the same offset, leaving status alone", async () => {

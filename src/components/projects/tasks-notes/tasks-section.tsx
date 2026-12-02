@@ -2,7 +2,12 @@
 
 import * as React from "react";
 
+import { ActionMenu } from "@/components/ui/action-menu";
 import { BulkBar } from "@/components/ui/bulk-bar";
+import { PickDueDateDialog } from "@/components/projects/tasks-notes/pick-due-date-dialog";
+import { useJobDays } from "@/hooks/use-job-days";
+import type { ActionMenuSpec } from "@/lib/primitives/types";
+import { dueChoiceDate } from "@/lib/task-job-days";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TaskAddRow } from "@/components/projects/tasks-notes/task-add-row";
 import { TaskGroupList } from "@/components/projects/tasks-notes/task-group";
@@ -45,7 +50,16 @@ const STATUS_TOASTS: Record<ProjectTaskStatus, (title: string) => [string, strin
   CANCELLED: (t) => [`Cancelled · “${t}”`, `“${t}” is open again`],
 };
 
-const dueLabel: Record<DueShortcut, string> = { today: "Due today", tomorrow: "Due tomorrow", nextWeek: "Due next week", clear: "Cleared the date" };
+const dueLabel: Record<DueShortcut, string> = {
+  today: "Due today",
+  tomorrow: "Due tomorrow",
+  nextWeek: "Due next week",
+  clear: "Cleared the date",
+  loadIn: "Due load in",
+  show: "Due show day",
+  loadOut: "Due load out",
+  pick: "Date set",
+};
 
 function Toolbar(p: {
   filter: TaskFilter;
@@ -55,6 +69,8 @@ function Toolbar(p: {
   selectMode: boolean;
   onToggleSelect: () => void;
   canSelect: boolean;
+  /** The list-level ⋯ (`Tasks ⋯`). */
+  listMenu: ActionMenuSpec;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -83,11 +99,23 @@ function Toolbar(p: {
           {p.selectMode ? "Done selecting" : "Select"}
         </button>
       )}
+      <ActionMenu spec={p.listMenu} label="Tasks actions" />
     </div>
   );
 }
 
-export function TasksSection({ projectId, orgId, onOpenLink }: { projectId: string; orgId?: string; onOpenLink?: (link: TaskLink) => void }) {
+export function TasksSection({
+  projectId,
+  orgId,
+  onOpenLink,
+  onSelectionChange,
+}: {
+  projectId: string;
+  orgId?: string;
+  onOpenLink?: (link: TaskLink) => void;
+  /** The number of selected tasks, so the phone's sticky `+ Add task` can yield to the BulkBar. */
+  onSelectionChange?: (count: number) => void;
+}) {
   const { tasks, isLoading, refetch, assignees } = useProjectTaskList(projectId);
   const actions = useTaskActions(projectId, refetch);
   const { byTask: linksByTask } = useTaskLinks(projectId);
@@ -103,6 +131,11 @@ export function TasksSection({ projectId, orgId, onOpenLink }: { projectId: stri
   const [editing, setEditing] = React.useState<ProjectTaskRow | null>(null);
   const [doneOpen, setDoneOpen] = React.useState(false);
   const [linking, setLinking] = React.useState<ProjectTaskRow | null>(null);
+  const [creating, setCreating] = React.useState(false);
+  // `Pick a date…`: one task, or the whole selection.
+  const [picking, setPicking] = React.useState<{ task: ProjectTaskRow } | { bulk: true } | null>(null);
+  const jobDays = useJobDays(projectId);
+  React.useEffect(() => onSelectionChange?.(selected.size), [selected.size, onSelectionChange]);
 
   const groups = React.useMemo(() => groupTasks(tasks, { filter, search, userId, now, timezone }), [tasks, filter, search, userId, now, timezone]);
   const byId = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
@@ -120,8 +153,18 @@ export function TasksSection({ projectId, orgId, onOpenLink }: { projectId: stri
 
   const dayKeys = ready ? { today: dueShortcutDate("today", now, timezone), tomorrow: dueShortcutDate("tomorrow", now, timezone) } : undefined;
   const assigneesForMenus = assignees ? { users: assignees.users, crew: assignees.crew } : undefined;
-  const setDue = (task: ProjectTaskRow, when: DueShortcut) =>
-    actions.patch(task, { dueDate: dueShortcutDate(when, now, timezone) }, `${dueLabel[when]} · “${task.title}”`, `Put the date back on “${task.title}”`);
+  const setDue = (task: ProjectTaskRow, when: DueShortcut) => {
+    const date = dueChoiceDate(when, { now, timezone, jobDays });
+    if (date === undefined) return setPicking({ task });
+    return actions.patch(task, { dueDate: date }, `${dueLabel[when]} · “${task.title}”`, `Put the date back on “${task.title}”`);
+  };
+  const listMenu: ActionMenuSpec = {
+    items: [
+      { key: "new-detailed", label: "New task with details…", group: "edit", onSelect: () => setCreating(true) },
+      ...(tasks.length > 0 ? [{ key: "select", label: selectMode ? "Done selecting" : "Select tasks…", group: "edit" as const, onSelect: () => (selectMode ? exitSelect() : setSelectMode(true)) }] : []),
+      { key: "show-done", label: filter === "done" ? "Show open tasks" : "Show done", group: "edit", onSelect: () => setFilter(filter === "done" ? "open" : "done") },
+    ],
+  };
   const assign = (task: ProjectTaskRow, target: AssignTarget) =>
     actions.patch(task, assignPatch(target), `${assignLabel(target, assigneesForMenus)} · “${task.title}”`, `Put the assignee back on “${task.title}”`);
   const setStatus = (task: ProjectTaskRow, status: ProjectTaskStatus) => {
@@ -143,7 +186,12 @@ export function TasksSection({ projectId, orgId, onOpenLink }: { projectId: stri
 
   const bulkActions = buildTaskBulkActions(assigneesForMenus, {
     onAssign: (t) => bulk(() => actions.bulkPatch([...selected], assignPatch(t), `Assigned ${assignLabel(t, assigneesForMenus)}`)),
-    onDue: (when) => bulk(() => actions.bulkPatch([...selected], { dueDate: dueShortcutDate(when, now, timezone) }, dueLabel[when])),
+    jobDays,
+    onDue: (when) => {
+      const date = dueChoiceDate(when, { now, timezone, jobDays });
+      if (date === undefined) return setPicking({ bulk: true });
+      return bulk(() => actions.bulkPatch([...selected], { dueDate: date }, dueLabel[when]));
+    },
     onDone: () => bulk(() => actions.bulkPatch([...selected], { status: "DONE" }, "Done")),
     onDelete: () => bulk(() => actions.bulkRemove([...selected])),
   });
@@ -160,8 +208,9 @@ export function TasksSection({ projectId, orgId, onOpenLink }: { projectId: stri
         selectMode={selectMode}
         onToggleSelect={() => (selectMode ? exitSelect() : setSelectMode(true))}
         canSelect={tasks.length > 0}
+        listMenu={listMenu}
       />
-      <TaskAddRow assignees={assigneesForMenus} now={now} timezone={timezone} onAdd={(title, extra) => void actions.create(title, extra)} />
+      <TaskAddRow assignees={assigneesForMenus} now={now} timezone={timezone} jobDays={jobDays} onAdd={(title, extra) => void actions.create(title, extra)} />
 
       {tasks.length === 0 ? (
         <p className="t-micro text-muted">No tasks yet.</p>
@@ -194,7 +243,7 @@ export function TasksSection({ projectId, orgId, onOpenLink }: { projectId: stri
                   }}
                   isOverdue={overdue}
                   isSelected={(id) => selected.has(id)}
-                  rowProps={{ assignees: assigneesForMenus, selectMode, dayKeys }}
+                  rowProps={{ assignees: assigneesForMenus, selectMode, dayKeys, jobDays }}
                   rowHandlers={(task) => ({
                     onLink: () => setLinking(task),
                     onDuplicate: () => void duplicate(task),
@@ -230,6 +279,31 @@ export function TasksSection({ projectId, orgId, onOpenLink }: { projectId: stri
       )}
 
       {selectMode && selected.size > 0 && <BulkBar selection={{ count: selected.size, clear: clearSelection }} actions={bulkActions} noun="task" />}
+
+      {picking && (
+        <PickDueDateDialog
+          subject={"task" in picking ? `“${picking.task.title}”` : `${selected.size} tasks`}
+          onClose={() => setPicking(null)}
+          onPick={(day) => {
+            const target = picking;
+            setPicking(null);
+            if ("task" in target) void actions.patch(target.task, { dueDate: day }, `Date set · “${target.task.title}”`, `Put the date back on “${target.task.title}”`);
+            else void bulk(() => actions.bulkPatch([...selected], { dueDate: day }, "Date set"));
+          }}
+        />
+      )}
+
+      {creating && (
+        <TaskSheet
+          assignees={assigneesForMenus}
+          onClose={() => setCreating(false)}
+          onSave={(data) => {
+            setCreating(false);
+            const { title, ...extra } = data;
+            void actions.create(title ?? "", { ...extra, status: undefined });
+          }}
+        />
+      )}
 
       {linking && <LinkToTaskDialog projectId={projectId} orgId={orgId} task={linking} onClose={() => setLinking(null)} />}
 

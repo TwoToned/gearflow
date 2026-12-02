@@ -9,6 +9,7 @@ import { TaskLinkChips } from "@/components/projects/tasks-notes/task-link-chips
 import type { TaskLink } from "@/lib/task-links";
 import { formatWeekdayDayMonth } from "@/lib/formatters";
 import { taskDueLabel } from "@/lib/task-due-label";
+import type { JobDays } from "@/lib/task-job-days";
 import type { ActionItem } from "@/lib/primitives/types";
 import { isOpenTask } from "@/lib/project-task-groups";
 import { TASK_PRIORITY_LABELS, type ProjectTaskRow, type ProjectTaskStatus } from "@/lib/project-tasks";
@@ -45,6 +46,8 @@ export interface TaskRowProps {
   onSetStatus: (status: ProjectTaskStatus) => void;
   /** The org's today / tomorrow (`dueShortcutDate`); absent until its clock is ready, so nothing reads as Today. */
   dayKeys?: { today: string | null; tomorrow: string | null };
+  /** The job's own days: tags a due date that is one (`Today · load in`) and adds them to the Due menus. */
+  jobDays?: JobDays;
   /** This task's links (Slice E): chips under the assignee / due line. Absent = none shown. */
   links?: readonly TaskLink[];
   onOpenLink?: (link: TaskLink) => void;
@@ -103,12 +106,12 @@ function AssigneeMenu({ task, assignees, onAssign }: Pick<TaskRowProps, "task" |
   );
 }
 
-function DueMenu({ task, overdue, onSetDue, dayKeys }: Pick<TaskRowProps, "task" | "overdue" | "onSetDue" | "dayKeys">) {
-  // `dueDate` is stored as UTC midnight of the typed day: `Today`, `Tomorrow` or `Fri 7 Nov`, then `· overdue`.
-  const label = task.dueDate ? taskDueLabel(task.dueDate, overdue, dayKeys) : null;
+function DueMenu({ task, overdue, onSetDue, dayKeys, jobDays }: Pick<TaskRowProps, "task" | "overdue" | "onSetDue" | "dayKeys" | "jobDays">) {
+  // `dueDate` is stored as UTC midnight of the typed day: `Today`, `Tomorrow` or `Fri 7 Nov`, then `· overdue` or the job day.
+  const label = task.dueDate ? taskDueLabel(task.dueDate, overdue, dayKeys, jobDays) : null;
   return (
     <ActionMenu
-      spec={{ items: dueShortcutItems(task.dueDate != null, onSetDue) }}
+      spec={{ items: dueShortcutItems(task.dueDate != null, onSetDue, jobDays) }}
       label={`Due date of ${task.title}`}
       trigger={
         <button
@@ -155,7 +158,7 @@ export function TaskRow(p: TaskRowProps) {
           {open ? (
             <>
               <AssigneeMenu task={task} assignees={p.assignees} onAssign={p.onAssign} />
-              <DueMenu task={task} overdue={p.overdue} onSetDue={p.onSetDue} dayKeys={p.dayKeys} />
+              <DueMenu task={task} overdue={p.overdue} onSetDue={p.onSetDue} dayKeys={p.dayKeys} jobDays={p.jobDays} />
             </>
           ) : (
             <span className="text-caption text-faint">{closedNote(task)}</span>
@@ -175,6 +178,7 @@ export function TaskRow(p: TaskRowProps) {
           onDuplicate: p.onDuplicate,
           onMoveToTop: p.onMoveToTop,
           onSetStatus: p.onSetStatus,
+          jobDays: p.jobDays,
         })}
         label={`${task.title} actions`}
       />

@@ -8,7 +8,15 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-vi.mock("@/components/projects/tasks-notes/tasks-section", () => ({ TasksSection: () => <p>tasks body</p> }));
+vi.mock("@/components/projects/tasks-notes/tasks-section", () => ({
+  TasksSection: ({ onSelectionChange }: { onSelectionChange?: (n: number) => void }) => (
+    <div>
+      <p>tasks body</p>
+      <button type="button" onClick={() => onSelectionChange?.(2)}>stub select two</button>
+      <button type="button" onClick={() => onSelectionChange?.(0)}>stub clear selection</button>
+    </div>
+  ),
+}));
 vi.mock("@/components/projects/tasks-notes/files-section", () => ({ FilesSection: () => <p>files body</p> }));
 vi.mock("@/components/projects/tasks-notes/notes-section", () => ({ NotesSection: () => <p>notes body</p> }));
 vi.mock("@/components/projects/tasks-notes/discussion-section", () => ({ DiscussionSection: () => <p>discussion body</p> }));
@@ -76,5 +84,16 @@ describe("TasksNotesTab", () => {
     );
     await user.click(screen.getByRole("button", { name: "Add task" }));
     expect(document.activeElement?.getAttribute("aria-label")).toBe("New task title");
+  });
+
+  it("phone: the sticky + Add task yields to the BulkBar while tasks are selected, and returns after", async () => {
+    mobile.value = true;
+    const user = userEvent.setup();
+    render(tab(null));
+    expect(screen.getByRole("button", { name: "Add task" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "stub select two" }));
+    expect(screen.queryByRole("button", { name: "Add task" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "stub clear selection" }));
+    expect(screen.getByRole("button", { name: "Add task" })).toBeTruthy();
   });
 });

@@ -83,6 +83,7 @@ export function TasksNotesTab({
   const refs = useRef<Partial<Record<TasksNotesSection, HTMLElement | null>>>({});
   const isMobile = useIsMobile();
   const [active, setActive] = useState<TasksNotesSection>(section ?? "tasks");
+  const [selectedTasks, setSelectedTasks] = useState(0);
   const jump = (key: TasksNotesSection) => {
     setActive(key);
     refs.current[key]?.scrollIntoView?.({ block: "start", behavior: "smooth" });
@@ -112,7 +113,7 @@ export function TasksNotesTab({
             </Heading>
             <VersionNotTrackedNote what="Tasks" />
             {/* Keyed by org: switching organisation must drop the selection and any open sheet. */}
-            <TasksSection key={orgId} projectId={projectId} orgId={orgId} onOpenLink={openLink} />
+            <TasksSection key={orgId} projectId={projectId} orgId={orgId} onOpenLink={openLink} onSelectionChange={setSelectedTasks} />
           </section>
           <section ref={slot("files")}>
             <Heading id="tn-files" meta={<FilesHeadingMeta projectId={projectId} orgId={orgId} />}>
@@ -135,7 +136,8 @@ export function TasksNotesTab({
           </section>
         </div>
       </div>
-      {isMobile && (
+      {/* The BulkBar takes this slot while tasks are selected (one pinned bar above the bottom nav, never two). */}
+      {isMobile && selectedTasks === 0 && (
         <PinnedAboveBottomNav>
           <button
             type="button"

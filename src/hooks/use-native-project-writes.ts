@@ -226,6 +226,8 @@ export function useProjectWrites(orgId: string | undefined) {
   const deleteM = useMutation(api.projectWrites.deleteNative);
   const discardDraftM = useMutation(api.projectDraftWrites.discardDraftNative);
   const undoUpdateM = useMutation(api.projectEditUndo.undoUpdateNative);
+  const retimeM = useMutation(api.projectRetimeWrites.retimeNative);
+  const undoRetimeM = useMutation(api.projectRetimeWrites.undoRetimeNative);
 
   const locations = useLocations(orgId);
 
@@ -317,6 +319,7 @@ export function useProjectWrites(orgId: string | undefined) {
       siteContactName: parsed.siteContactName || undefined,
       siteContactPhone: parsed.siteContactPhone || undefined,
       siteContactEmail: parsed.siteContactEmail || undefined,
+      accessNote: parsed.accessNote || undefined,
       loadInDate: parsed.loadInDate?.getTime(),
       loadInTime: parsed.loadInTime || undefined,
       eventStartDate: parsed.eventStartDate?.getTime(),
@@ -616,5 +619,33 @@ export function useProjectWrites(orgId: string | undefined) {
     }
   };
 
-  return { enabled, archive, deleteTemplate, create, update, undoUpdate, updateSchedule, addTag, removeTag, duplicate, saveAsTemplate, remove, discardDraft };
+  /**
+   * Move the live services and every crew call by `dayOffset` whole days (Edit dates ›
+   * `Move the services and crew calls with the window`). ONE write; sends no crew mail.
+   * Its Undo takes ids only (`undoRetime`).
+   */
+  const retime = async (projectId: string, dayOffset: number): Promise<{ auditId: string; services: number; calls: number }> => {
+    if (!orgId || !session?.user) throw new Error("Not ready");
+    const auditId = createId();
+    try {
+      const moved = await retimeM({
+        orgId, projectId, dayOffset, auditId, now: Date.now(),
+        actor: { userId: session.user.id, userName: session.user.name ?? "" },
+      });
+      return { auditId, services: moved.services, calls: moved.calls };
+    } catch (e) {
+      throw mapProjectWriteError(e, false);
+    }
+  };
+
+  const undoRetime = async (projectId: string, auditId: string): Promise<void> => {
+    if (!orgId || !session?.user) throw new Error("Not ready");
+    try {
+      await undoRetimeM({ orgId, projectId, auditId, now: Date.now(), actor: { userId: session.user.id, userName: session.user.name ?? "" } });
+    } catch (e) {
+      throw mapProjectWriteError(e, false);
+    }
+  };
+
+  return { enabled, archive, deleteTemplate, create, update, undoUpdate, retime, undoRetime, updateSchedule, addTag, removeTag, duplicate, saveAsTemplate, remove, discardDraft };
 }

@@ -44,6 +44,26 @@ interface RentalWindowStrings {
   projectEndDate?: string;
 }
 
+const daysBetween = (from: string | undefined, to: string | undefined): number | null => {
+  const a = fromDateStr(from);
+  const b = fromDateStr(to);
+  return a && b ? differenceInCalendarDays(b, a) : null;
+};
+
+/**
+ * The whole-day offset an Edit-dates change moved the job by, or 0 when it was not a
+ * whole move. The SAME calendar-day delta `shiftWindowWithRental` uses, read from the
+ * rental sides (the job window when no rental dates are set): both sides moved by the
+ * same number of days. A one-sided change (the end only: an extension) is 0, because
+ * nothing about a service or crew call says it should follow it.
+ */
+export function wholeMoveDays(before: RentalWindowStrings, after: RentalWindowStrings): number {
+  const rental = [daysBetween(before.rentalStartDate, after.rentalStartDate), daysBetween(before.rentalEndDate, after.rentalEndDate)];
+  const window = [daysBetween(before.projectStartDate, after.projectStartDate), daysBetween(before.projectEndDate, after.projectEndDate)];
+  const [start, end] = rental[0] != null && rental[1] != null ? rental : window;
+  return start != null && start === end ? start : 0;
+}
+
 /**
  * D25: moving the rental dates carries a SET project window by the same offset.
  * Each side moves by the calendar-day delta of its own rental side, so a whole

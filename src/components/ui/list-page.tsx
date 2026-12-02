@@ -15,6 +15,7 @@ import {
   type HeadWords,
   type ListEmptyCopy,
   type ListFilterDef,
+  PrimaryButton,
   type ListPrimary,
   type ListSecondary,
   type ListSegment,
@@ -71,6 +72,11 @@ export interface ListPageProps {
   itemSortKey?: string;
   leading?: (row: LineRowData) => React.ReactNode;
   primary?: ListPrimary;
+  /**
+   * One line under the rows, above the pager, for a figure the list owns that is not a row count (the Finance hub's
+   * `Total outstanding`, Timesheets' hours). Plain content: it is the surface's own derived text, never a second pager.
+   */
+  footer?: React.ReactNode;
   pageMenu?: ActionMenuSpec;
   /** Built from the selected ids (visible rows only). */
   bulk?: (ids: string[]) => BulkAction[];
@@ -158,9 +164,7 @@ function StickyPrimary({ primary, secondary }: { primary: ListPrimary; secondary
             <Icon className="size-5" aria-hidden="true" />
           </Button>
         )}
-        <Button className="flex-1" onClick={primary.onSelect}>
-          {primary.label}
-        </Button>
+        <PrimaryButton primary={primary} className="flex-1" />
       </div>
     </PinnedAboveBottomNav>
   );
@@ -246,6 +250,11 @@ function ListBody({ props, c }: { props: ListPageProps; c: Controller }) {
           onSort={c.onSort}
           leading={props.leading}
         />
+      )}
+      {props.footer && (
+        <div data-slot="list-footer-line" className="flex flex-wrap items-center gap-x-4 border-t border-line py-2 text-caption text-muted">
+          {props.footer}
+        </div>
       )}
       <ListFooter
         total={props.total}

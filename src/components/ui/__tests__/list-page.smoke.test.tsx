@@ -196,4 +196,37 @@ describe("ListPage", () => {
     expect(screen.queryByRole("button", { name: "New job" })).toBeNull();
     expect(screen.getByRole("toolbar", { name: "Bulk actions" })).toBeTruthy();
   });
+
+  it("a menu primary (+ New ▾) opens its menu on desktop and runs the chosen verb; no onSelect needed", async () => {
+    const user = userEvent.setup();
+    const pick = vi.fn();
+    render(<Page primary={{ label: "+ New", menu: { items: [{ key: "model", label: "New model", group: "edit", onSelect: pick }, { key: "kit", label: "New kit", group: "edit", onSelect: vi.fn() }] } }} />);
+    await user.click(screen.getByRole("button", { name: /^\+ New/ }));
+    expect(await screen.findByRole("menuitem", { name: "New kit" })).toBeTruthy();
+    await user.click(screen.getByRole("menuitem", { name: "New model" }));
+    expect(pick).toHaveBeenCalledOnce();
+  });
+
+  it("a menu primary with no items renders no button at all (absent, never disabled)", () => {
+    render(<Page primary={{ label: "+ New", menu: { items: [] } }} />);
+    expect(screen.queryByRole("button", { name: /^\+ New/ })).toBeNull();
+  });
+
+  it("phone: the menu primary is the sticky bar's button and opens the bottom sheet", async () => {
+    mobile.value = true;
+    const user = userEvent.setup();
+    render(<Page primary={{ label: "+ New", menu: { items: [{ key: "model", label: "New model", group: "edit", onSelect: vi.fn() }] } }} />);
+    await user.click(screen.getByRole("button", { name: /^\+ New/ }));
+    expect(await screen.findByText("New model")).toBeTruthy();
+  });
+
+  it("the footer slot prints one custom line above the pager, and is absent when not given", () => {
+    const { rerender, container } = render(<Page footer={<span>Total outstanding $1,200</span>} />);
+    expect(screen.getByText("Total outstanding $1,200")).toBeTruthy();
+    expect(container.querySelector('[data-slot="list-footer-line"]')).toBeTruthy();
+    rerender(<Page />);
+    expect(container.querySelector('[data-slot="list-footer-line"]')).toBeNull();
+    // The standard count and pager still show beside the slot.
+    expect(screen.getByText(/38 jobs · 1–25/)).toBeTruthy();
+  });
 });

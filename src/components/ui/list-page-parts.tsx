@@ -49,7 +49,41 @@ export interface ListFilterDef {
 
 export interface ListPrimary {
   label: string;
-  onSelect: () => void;
+  /** What a click does. Absent when `menu` is given (the primary then opens the menu). */
+  onSelect?: () => void;
+  /**
+   * A menu primary (`+ New ▾`): the one red button opens this menu instead of running a verb. Desktop is a
+   * dropdown, phone the 48px bottom sheet (`ActionMenu`); items follow the same absent-not-disabled rule.
+   */
+  menu?: ActionMenuSpec;
+}
+
+/**
+ * The one primary button, everywhere a `ListPrimary` shows (head, phone sticky bar, empty state): a plain red
+ * button, or, with `menu`, the same button with a ▾ that opens the menu. A menu with no items renders nothing.
+ */
+export function PrimaryButton({ primary, size, className }: { primary: ListPrimary; size?: "sm"; className?: string }) {
+  if (primary.menu) {
+    if (primary.menu.items.length === 0) return null;
+    return (
+      <ActionMenu
+        spec={primary.menu}
+        label={primary.label}
+        className={className ? "flex flex-1" : undefined}
+        trigger={
+          <Button size={size} className={className}>
+            {primary.label}
+            <ChevronDown className="size-3.5" aria-hidden="true" />
+          </Button>
+        }
+      />
+    );
+  }
+  return (
+    <Button size={size} className={className} onClick={primary.onSelect}>
+      {primary.label}
+    </Button>
+  );
 }
 
 /** A quiet button beside the primary (`Scan to find`): a labelled button on desktop, an icon button left of the primary on a phone. */
@@ -157,11 +191,7 @@ function HeadActions({
           {secondary.label}
         </Button>
       )}
-      {primary && (
-        <Button size="sm" onClick={primary.onSelect}>
-          {primary.label}
-        </Button>
-      )}
+      {primary && <PrimaryButton primary={primary} size="sm" />}
     </>
   );
 }
@@ -539,11 +569,7 @@ export function ListEmpty({
       title={none.title}
       description={none.description}
       action={
-        none.action ? (
-          <Button size="sm" onClick={none.action.onSelect}>
-            {none.action.label}
-          </Button>
-        ) : undefined
+        none.action ? <PrimaryButton primary={none.action} size="sm" /> : undefined
       }
     />
   );

@@ -63,8 +63,14 @@ async function reviewReasons(ctx: MutationCtx, project: Doc<"projects">, lines: 
   if (project.isTemplate) reasons.push("TEMPLATE");
   const quotes = await listProjectQuotes(ctx, project.organizationId, project.id);
   if (quotes.some((q) => ["SENT", "ACCEPTED", "EXPIRED"].includes(effectiveQuoteStatus(q, now)))) reasons.push("QUOTE_SENT");
-  const invoices = await ctx.db.query("invoices").withIndex("by_projectId", (q) => q.eq("projectId", project.id)).take(200);
-  if (invoices.some((i) => i.organizationId === project.organizationId && i.status === "ISSUED")) reasons.push("INVOICE_ISSUED");
+  // An EXISTENCE query over the whole index range (never a bounded page): an issued invoice past any page limit must
+  // still send the job to REVIEW. Every classification read fails closed.
+  const issued = await ctx.db
+    .query("invoices")
+    .withIndex("by_projectId", (q) => q.eq("projectId", project.id))
+    .filter((q) => q.and(q.eq(q.field("organizationId"), project.organizationId), q.eq(q.field("status"), "ISSUED")))
+    .first();
+  if (issued) reasons.push("INVOICE_ISSUED");
   if (project.pricingLocked === true && lines.some((l) => isLiveVersionRow(project, l.versionId))) reasons.push("PRICING_LOCKED");
   return reasons;
 }

@@ -102,6 +102,22 @@ describe("backfillItemizedKitTotalsPage", () => {
     expect(await t.run(async (ctx) => ctx.db.query("activityLogs").collect())).toHaveLength(3);
   });
 
+  test("an issued invoice buried under hundreds of other invoices still sends the job to REVIEW, never to a fix", async () => {
+    const t = convexTest(schema, modules);
+    await addJob(t, "busy");
+    await t.run(async (ctx) => {
+      for (let n = 0; n < 230; n++) {
+        await ctx.db.insert("invoices", { id: `iv-${n}`, organizationId: ORG, projectId: "busy", status: "VOID", clientId: "c1", kind: "FULL", subtotal: 0, taxAmount: 0, total: 0, createdAt: NOW, updatedAt: NOW } as never);
+      }
+      await ctx.db.insert("invoices", { id: "iv-issued", organizationId: ORG, projectId: "busy", status: "ISSUED", clientId: "c1", kind: "FULL", subtotal: 0, taxAmount: 0, total: 0, createdAt: NOW, updatedAt: NOW } as never);
+    });
+    const r = await run(t, { dryRun: false });
+    expect(r.unquoted).toEqual([]);
+    expect(r.review.map((e) => [e.projectId, e.reasons])).toEqual([["busy", ["INVOICE_ISSUED"]]]);
+    expect(r.fixedKitLines).toBe(0);
+    expect((await kit(t, "busy"))?.lineTotal).toBeUndefined();
+  });
+
   test("it is idempotent: a second apply finds nothing left to fix", async () => {
     const t = convexTest(schema, modules);
     await seedAll(t);

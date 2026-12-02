@@ -77,10 +77,11 @@ beforeEach(() => {
 });
 
 describe("CompareSheet", () => {
-  it("renders the server's rows, bridge and plan-field note inside a dialog titled Compare versions", () => {
+  it("renders the server's rows, bridge and plan-field note inside a dialog titled What changed", () => {
     render(<CompareSheet {...props()} />);
-    const sheet = screen.getByRole("dialog", { name: "Compare versions" });
-    expect(within(sheet).getByText("Read-only. Nothing here changes the job.")).toBeTruthy();
+    const sheet = screen.getByRole("dialog", { name: "What changed" });
+    expect(within(sheet).getByText("Compare · read only")).toBeTruthy();
+    expect(within(sheet).getByText("Nothing here changes the job.")).toBeTruthy();
     expect(within(sheet).getByText("LED panel")).toBeTruthy();
     expect(within(sheet).getByText(/Other plan changes \(no money effect\): crewNotes/)).toBeTruthy();
     expect(data.args).toEqual({ organizationId: "o1", projectId: "p1", a: { kind: "version", versionId: "v3" }, b: { kind: "version", versionId: "v2" } });

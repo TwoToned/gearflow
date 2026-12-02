@@ -4,7 +4,7 @@ import { makeLivePreviewRows, versionDiffLine, versionFactLine, versionTitle, ty
 import { buildVersionRowActions } from "./row-actions/version-row";
 
 const facts = (over: Partial<VersionRowFacts> = {}): VersionRowFacts => ({
-  versionId: "v1", lineCount: 44, plannedCount: 36, total: 1, quoteStatus: null, diff: null, ...over,
+  versionId: "v1", lineCount: 44, plannedCount: 36, total: 1, quoteStatus: null, diff: null, authorName: null, ...over,
 });
 
 describe("version row words", () => {
@@ -14,14 +14,17 @@ describe("version row words", () => {
   });
   test("fact line: lines, planned (only when counted) and the derived quote word", () => {
     expect(versionFactLine({ contentState: "ready" }, facts({ quoteStatus: "SENT" }))).toBe("44 lines · 36 planned · quote sent");
-    expect(versionFactLine({ contentState: "ready" }, facts({ plannedCount: null, lineCount: 1 }))).toBe("1 line");
+    expect(versionFactLine({ contentState: "ready" }, facts({ plannedCount: null, lineCount: 1 }))).toBe("1 line · never sent");
+    expect(versionFactLine({ contentState: "ready" }, facts({ authorName: "Jayden Cole" }))).toBe("44 lines · 36 planned · Jayden Cole · never sent");
     expect(versionFactLine({ contentState: "ready" }, undefined)).toBeNull();
     expect(versionFactLine({ contentState: "missing" }, facts())).toBe("no captured content");
   });
   test("diff line: signed parts, nothing for zero, 'no change' when nothing differs", () => {
-    expect(versionDiffLine({ vsNumber: 2, added: 2, removed: 1, changed: 3, totalDelta: 1970 })).toBe("vs v2: +2 lines · −1 line · 3 lines changed · +$1,970");
-    expect(versionDiffLine({ vsNumber: 2, added: 0, removed: 0, changed: 0, totalDelta: -50 })).toBe("vs v2: −$50");
-    expect(versionDiffLine({ vsNumber: 2, added: 0, removed: 0, changed: 0, totalDelta: 0 })).toBe("vs v2: no change");
+    expect(versionDiffLine({ vsNumber: 2, added: 2, removed: 1, changed: 3, totalDelta: 1970, servicesChanged: true })).toBe(
+      "vs v2: +2 lines · −1 line · 3 lines changed · services changed · +$1,970",
+    );
+    expect(versionDiffLine({ vsNumber: 2, added: 0, removed: 0, changed: 0, totalDelta: -50, servicesChanged: false })).toBe("vs v2: −$50");
+    expect(versionDiffLine({ vsNumber: 2, added: 0, removed: 0, changed: 0, totalDelta: 0, servicesChanged: false })).toBe("vs v2: no change");
     expect(versionDiffLine(null)).toBeNull();
   });
 });

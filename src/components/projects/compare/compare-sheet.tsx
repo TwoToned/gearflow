@@ -65,7 +65,7 @@ export function CompareSheet(props: CompareSheetProps) {
 
   if (isMobile) {
     return (
-      <BottomSheet open={open} onOpenChange={onOpenChange} title="Compare versions" className="max-h-[92dvh] gap-3 p-4">
+      <BottomSheet open={open} onOpenChange={onOpenChange} title="What changed" className="max-h-[92dvh] gap-3 p-4">
         <div data-compare-sheet className="contents">
           {body}
         </div>
@@ -76,8 +76,9 @@ export function CompareSheet(props: CompareSheetProps) {
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent data-compare-sheet className="w-full max-w-3xl sm:max-w-3xl">
         <SheetHeader>
-          <SheetTitle>Compare versions</SheetTitle>
-          <SheetDescription>Read-only. Nothing here changes the job.</SheetDescription>
+          <p className="t-overline text-muted">Compare · read only</p>
+          <SheetTitle>What changed</SheetTitle>
+          <SheetDescription>Nothing here changes the job.</SheetDescription>
         </SheetHeader>
         {body}
       </SheetContent>

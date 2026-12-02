@@ -30,6 +30,7 @@ import type * as backfillInvoiceSourceRevision from "../backfillInvoiceSourceRev
 import type * as backfillKitUnits from "../backfillKitUnits.js";
 import type * as backfillMaintenanceSchedules from "../backfillMaintenanceSchedules.js";
 import type * as backfillOrphanedLineItemComments from "../backfillOrphanedLineItemComments.js";
+import type * as backfillItemizedKitTotals from "../backfillItemizedKitTotals.js";
 import type * as backfillProjectMargin from "../backfillProjectMargin.js";
 import type * as backfillProjectContainers from "../backfillProjectContainers.js";
 import type * as backfillProjectLiveRevision from "../backfillProjectLiveRevision.js";
@@ -148,6 +149,8 @@ import type * as lib_invoiceDates from "../lib/invoiceDates.js";
 import type * as lib_financeHubFacts from "../lib/financeHubFacts.js";
 import type * as lib_invoiceOverdue from "../lib/invoiceOverdue.js";
 import type * as lib_jobStatusGroups from "../lib/jobStatusGroups.js";
+import type * as lib_kitItemized from "../lib/kitItemized.js";
+import type * as lib_kitMemberPricing from "../lib/kitMemberPricing.js";
 import type * as lib_kits from "../lib/kits.js";
 import type * as lib_lineItemUnits from "../lib/lineItemUnits.js";
 import type * as lib_lineTotal from "../lib/lineTotal.js";
@@ -400,6 +403,7 @@ declare const fullApi: ApiFromModules<{
   backfillKitUnits: typeof backfillKitUnits;
   backfillMaintenanceSchedules: typeof backfillMaintenanceSchedules;
   backfillOrphanedLineItemComments: typeof backfillOrphanedLineItemComments;
+  backfillItemizedKitTotals: typeof backfillItemizedKitTotals;
   backfillProjectMargin: typeof backfillProjectMargin;
   backfillProjectContainers: typeof backfillProjectContainers;
   backfillProjectLiveRevision: typeof backfillProjectLiveRevision;
@@ -518,6 +522,8 @@ declare const fullApi: ApiFromModules<{
   "lib/financeHubFacts": typeof lib_financeHubFacts;
   "lib/invoiceOverdue": typeof lib_invoiceOverdue;
   "lib/jobStatusGroups": typeof lib_jobStatusGroups;
+  "lib/kitItemized": typeof lib_kitItemized;
+  "lib/kitMemberPricing": typeof lib_kitMemberPricing;
   "lib/kits": typeof lib_kits;
   "lib/lineItemUnits": typeof lib_lineItemUnits;
   "lib/lineTotal": typeof lib_lineTotal;

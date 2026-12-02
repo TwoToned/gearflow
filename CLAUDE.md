@@ -527,6 +527,17 @@ price-looking $0 plus a `priceBreakdown` that makes it look auto-priced. See
 `addLineItemSmartNative` and `groupTemplatesWrites.applyNative`.
 
 
+### ⚠️ An ITEMIZED kit's parent line CARRIES its members' total — one helper writes it
+`recalcProjectTotals` excludes every `isKitChild` row, so an ITEMIZED kit's members bill ONLY through the kit's
+parent line, whose `lineTotal` = the sum of its non-cancelled members' `lineTotal`s (blank when none is priced, never
+$0; a kit add that forgot it billed $0). It is derived, never typed: `convex/lib/kitItemized.ts`
+(`syncItemizedKitTotal` / `syncItemizedKitForLine`, with the pure sum in `kitMemberPricing.ts`) is the ONLY writer, and
+it holds the pricing lock itself (no-op on a locked LIVE version, so totals stay frozen; non-live versions exempt). A
+new path that changes a member's price or quantity MUST call it and then `recalcProjectTotals`
+(`convex/kitItemizedMoney.test.ts`). Members are priced "like any gear line" (date-blended `computeBlendedCharge`,
+guarded on the model having a rate, never `defaultRentalPrice`). The owner-run, dry-run-by-default
+`backfillItemizedKitTotals` fixes unquoted jobs only. FEATUREDOCS/09.
+
 ### Timesheets: crew pay is DERIVED and manager-gated; Query… is not `notes`
 Timesheet rate/total (D49) are derived in `convex/lib/timeEntryMoney.ts` from the
 pay cascade `resolveRate` — a day rate once per person per day, a flat rate once per

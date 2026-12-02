@@ -114,8 +114,41 @@ rail + live preview, single clean page, "More details" accordion.
 - UI renders nested kits with chevron expand, Container icon, Kit badge, and indented grandchildren
 
 ## Pricing Modes
-- **KIT_PRICE**: Single price on parent row, children have `unitPrice: 0`
-- **ITEMIZED**: Individual prices on each child row, parent has `unitPrice: 0`
+- **KIT_PRICE**: Single price on parent row, children carry no price
+- **ITEMIZED**: Individual prices on each child row; the parent has no price of its own but CARRIES the members'
+  total (below)
+
+### ITEMIZED kit money: the parent line carries the members' total
+`recalcProjectTotals` never counts an `isKitChild` row (it would double-count a KIT_PRICE kit's contents), so the
+members of an ITEMIZED kit bill ONLY through the kit's parent line. One rule, one home
+(`convex/lib/kitItemized.ts` + the pure `kitMemberPricing.ts`): **an ITEMIZED parent's `lineTotal` = the sum of its
+non-cancelled members' `lineTotal`s, blank (absent) when no member is priced, never $0.** It is derived, never typed;
+`syncItemizedKitTotal` / `syncItemizedKitForLine` are the only writers, called by kit add (`createKitLineItemCore`, so
+`addKitNative` and a group-template apply), `patchNative` / `patchManyNative` (a patch of the kit line or a member),
+`resyncProjectKitsNative` and `recalcAutoPricedLinesNative`, each followed by `recalcProjectTotals`. A new path that
+changes a member's price or quantity calls it too. (This was a billing bug: kit add never set the parent's total, so an
+ITEMIZED kit added $0 to the job.)
+
+- **Members are priced like any gear line** (owner decision 2026-12-01): the date-blended day/week charge over the job's
+  dates (`computeBlendedCharge`, billed at duration 1, with its `priceBreakdown`, so the stale-rate recalculation
+  re-prices a member too), times the member's quantity (a bulk member scales like a bulk line). Guarded on the model
+  having a rate (`dailyRate != null || weeklyRate != null`): with neither, a member is unpriced, never a price-looking
+  $0 and never a fake breakdown. `defaultRentalPrice` is no longer read here.
+- **The pricing lock lives inside the helper.** On a pricing-locked LIVE version the sync is a no-op, so the carried
+  total stays frozen (a member quantity edit and a resync land structurally but never move money); `patchNative` also
+  leaves the kit line's `lineTotal` alone instead of recomputing it from a price it does not have. A kit ADDED on a
+  locked live version defaults to $0 like every new line, members unpriced; a non-live version is exempt.
+- **Documents:** a client document (members hidden, `showKitChildren: false`) prints the kit row with the carried
+  total; with members listed beneath (the warehouse docs print no money) the kit row stays `-` so a figure never prints
+  twice.
+- **Existing data — owner-run backfill, unquoted jobs only.** Kits added before this fix carry no total. The
+  `internalMutation` `convex/backfillItemizedKitTotals.ts` (`backfillItemizedKitTotalsPage`, args `orgId`, `cursor`,
+  `numItems`, `dryRun` — defaults to true) lists the ITEMIZED kit parents with no `lineTotal` and at least one priced
+  member per project, classified UNQUOTED (no SENT / ACCEPTED / EXPIRED quote by `effectiveQuoteStatus`, no ISSUED
+  invoice, not a template, not pricing-locked) or REVIEW (with reasons). A dry run changes nothing and returns both
+  lists (project id / number / name / status, kit line ids, the delta); `dryRun: false` fixes only the UNQUOTED
+  projects through the helper + `recalcProjectTotals` (one audit row each) and returns the REVIEW list untouched.
+  Nothing runs it automatically. A whole-job resync deliberately does not reprice a kit that never carried a total.
 
 ### Discount (issue #883)
 `KIT_PRICE` kits support a flat `$` discount off the parent row's
@@ -201,11 +234,13 @@ current children against the kit's CURRENT membership:
   same shape `createKitLineItemCore` would create for it.
 - A kept bulk member whose kit-configured `quantity` changed: the child's
   `quantity` (and, in `ITEMIZED` mode, its price) is rescaled to match.
+- After reconciling, an ITEMIZED kit's carried total is re-synced (see "ITEMIZED kit money") and the job recalculated.
 
 **Pricing a newly-added member** mirrors `createKitLineItemCore` exactly, which
 is what answers the "needs its own design pass" question this section used to
-raise: `ITEMIZED` pulls the member's model `defaultRentalPrice`, same as at
-add-time; `KIT_PRICE` leaves it unpriced, because the bundle price is a
+raise: `ITEMIZED` prices the member by the shared member rule (date-blended
+rate, see "ITEMIZED kit money"), same as at add-time; on a pricing-locked live
+version a new member lands unpriced; `KIT_PRICE` leaves it unpriced, because the bundle price is a
 hand-set number on the PARENT row and a new member can't assign itself a share
 of it — resync never touches the parent's own price. The mutation returns
 `unpricedChildrenAdded` for exactly this case (a `KIT_PRICE` addition, or an

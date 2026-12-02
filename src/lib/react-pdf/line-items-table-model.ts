@@ -314,7 +314,10 @@ export function priceGatedCellText(
     case "discount":
       return display.isItemized ? "-" : discountCellText(item);
     case "total":
-      return display.isItemized ? "-" : formatCurrency(item.lineTotal);
+      // An ITEMIZED kit's own line carries its members' total (convex/lib/kitItemized.ts). With the members
+      // listed beneath, THEY print the money and this row stays "-" (never a figure twice); with the members
+      // hidden (the quote / invoice) this row is the only place that money can print, so it prints.
+      return display.isItemized && config.showKitChildren ? "-" : formatCurrency(item.lineTotal);
     default:
       return null;
   }

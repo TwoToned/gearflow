@@ -23,6 +23,7 @@ import type * as assetMedia from "../assetMedia.js";
 import type * as assetScanLogs from "../assetScanLogs.js";
 import type * as assetWrites from "../assetWrites.js";
 import type * as assets from "../assets.js";
+import type * as assetsMixed from "../assetsMixed.js";
 import type * as availability from "../availability.js";
 import type * as availabilityCheck from "../availabilityCheck.js";
 import type * as backfillClientContacts from "../backfillClientContacts.js";
@@ -395,6 +396,7 @@ declare const fullApi: ApiFromModules<{
   assetScanLogs: typeof assetScanLogs;
   assetWrites: typeof assetWrites;
   assets: typeof assets;
+  assetsMixed: typeof assetsMixed;
   availability: typeof availability;
   availabilityCheck: typeof availabilityCheck;
   backfillClientContacts: typeof backfillClientContacts;

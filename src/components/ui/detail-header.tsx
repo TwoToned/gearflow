@@ -54,6 +54,8 @@ export interface DetailHeaderProps {
   phonePrimaryBelowProgress?: boolean;
   onEdit?: () => void;
   menu?: ActionMenuSpec;
+  /** The page publishes this ⋯ to the phone header (`usePhoneHeader`), so the row's own ⋯ is hidden on a phone: one ⋯, not two. */
+  menuInShellOnPhone?: boolean;
   /** Thin progress line: done = ink, current = red, upcoming = hairline. */
   progress?: {
     steps: DetailHeaderStep[];
@@ -188,7 +190,8 @@ function ActionRow({
   onDocumentsOpenChange,
   onEdit,
   menu,
-}: Pick<DetailHeaderProps, "primary" | "documents" | "onDocumentsOpenChange" | "onEdit" | "menu">) {
+  menuInShellOnPhone,
+}: Pick<DetailHeaderProps, "primary" | "documents" | "onDocumentsOpenChange" | "onEdit" | "menu" | "menuInShellOnPhone">) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {primary ? <PrimaryButton primary={primary} /> : null}
@@ -210,7 +213,7 @@ function ActionRow({
           Edit
         </Button>
       ) : null}
-      {menu ? <ActionMenu spec={menu} label="More actions" /> : null}
+      {menu ? <ActionMenu spec={menu} label="More actions" className={menuInShellOnPhone ? "max-md:hidden" : undefined} /> : null}
     </div>
   );
 }

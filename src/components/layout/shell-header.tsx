@@ -66,6 +66,8 @@ export function usePhoneHeader(header: PublishedHeader): void {
   const publish = useContext(PublishContext);
   // Every render: the menu's closures must be the page's latest. Cheap: the provider only re-renders on a signature change.
   useEffect(() => {
+    // A page that has nothing to say (`<PageMeta title>` alone) leaves what another publisher on the page set.
+    if (header.identity === undefined && header.menu === undefined) return;
     publish?.({ identity: header.identity, menu: header.menu });
   });
   useEffect(() => () => publish?.(null), [publish]);

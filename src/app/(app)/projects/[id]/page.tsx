@@ -281,6 +281,7 @@ export default function ProjectDetailPage({
               shell's breadcrumb trail (`PageMeta`) replaces the hero's own. */}
           <JobHeader
             project={headerProject}
+            activeTab={activeTab}
             orgId={orgId}
             onOpenTab={setRequestedTab}
             onOpenVersions={openVersions}

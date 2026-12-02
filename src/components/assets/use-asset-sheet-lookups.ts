@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 
 import { useLocations } from "@/hooks/use-locations";
+import { useMemberRoster } from "@/hooks/use-member-roster";
 import { useModels } from "@/hooks/use-models";
 import { useOrgTags } from "@/hooks/use-org-tags";
 import { useSuppliers } from "@/hooks/use-suppliers";
@@ -29,5 +30,6 @@ export function useAssetSheetLookups(orgId: string | undefined, kind: "serialize
   const suppliers = (useSuppliers(orgId) ?? []).filter((s) => s.isActive ?? true);
   const orgTags = useOrgTags(orgId);
   const supplierOrders = useSupplierOrdersBySupplier(orgId, supplierId || undefined)?.orders ?? [];
-  return { models, locations, suppliers, orgTags, supplierOrders };
+  const members = useMemberRoster(orgId).options;
+  return { models, locations, suppliers, orgTags, supplierOrders, members };
 }

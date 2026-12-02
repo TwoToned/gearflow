@@ -11,7 +11,7 @@ import { CustomFieldsDisplay } from "@/components/custom-fields/custom-fields-di
 import { AssetAccessoriesManager } from "@/components/assets/asset-accessories-manager";
 import { identityRows, type IdentityRow } from "@/lib/asset-identity";
 import { cn, focusRing } from "@/lib/utils";
-import { LastScanFact, NowFact, ValueFact } from "./asset-facts";
+import { LastScanFact, NowFact, OwnerFact, ValueFact } from "./asset-facts";
 
 type Asset = NativeAssetDetail;
 
@@ -85,7 +85,7 @@ function ReadOnlyAccessories({ asset }: { asset: Asset }) {
  * columns, the identity, and the accessories as rows. It shows no table. Nothing here is
  * stored: health is derived (`assetHealth`), the facts are the shared components.
  */
-export function AssetOverview({ asset, health, actions }: { asset: Asset; health: AssetHealth; photoUrl?: string | null; actions: HealthActions }) {
+export function AssetOverview({ asset, health, actions, orgId }: { asset: Asset; health: AssetHealth; photoUrl?: string | null; actions: HealthActions; orgId?: string }) {
   return (
     <div className="space-y-8">
       <div>
@@ -101,7 +101,7 @@ export function AssetOverview({ asset, health, actions }: { asset: Asset; health
       <div className="grid gap-6 sm:grid-cols-3">
         <NowFact asset={asset} />
         <LastScanFact asset={asset} />
-        <ValueFact asset={asset} />
+        <ValueFact asset={asset} orgId={orgId} withOwner />
       </div>
 
       <Identity asset={asset} />
@@ -126,13 +126,14 @@ export function AssetOverview({ asset, health, actions }: { asset: Asset; health
   );
 }
 
-/** Used by the rail: the same four facts, `Now · Last scan · Value`, stacked. Not shown on Overview or on a phone. */
-export function AssetRail({ asset }: { asset: Asset }) {
+/** Used by the rail: the same four facts, `Now · Last scan · Value · Owner`, stacked. Not shown on Overview or on a phone. */
+export function AssetRail({ asset, orgId }: { asset: Asset; orgId?: string }) {
   return (
     <aside aria-label="Asset facts" className="hidden w-60 shrink-0 space-y-5 lg:block">
       <NowFact asset={asset} />
       <LastScanFact asset={asset} />
       <ValueFact asset={asset} />
+      <OwnerFact asset={asset} orgId={orgId} />
     </aside>
   );
 }

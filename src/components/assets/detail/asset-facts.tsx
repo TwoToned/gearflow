@@ -7,12 +7,14 @@ import { whereaboutsOf, whereaboutsText, type Whereabouts } from "@/lib/asset-wh
 import { assetStatusLabels, formatLabel } from "@/lib/status-labels";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { cn, focusRing } from "@/lib/utils";
+import { useMemberRoster } from "@/hooks/use-member-roster";
+import { ownerText } from "@/lib/asset-owner";
 
 /**
  * The four facts the asset page shows, each defined ONCE (spec §9d.2): Overview composes
  * Now · Last scan · Value into three columns and the context rail on every other tab
  * prints the same components, so a fact never shows twice on one screen and the two can
- * never drift. (Owner is not a field Flow stores, so there is none.)
+ * never drift. Owner is `ownerUserId` (a member) or `ownerName` (free text); neither = `Owned`.
  */
 type Asset = NativeAssetDetail;
 
@@ -78,8 +80,20 @@ export function LastScanFact({ asset }: { asset: Asset }) {
   );
 }
 
-/** What it is worth and cost. Cost is ABSENT (null) for a caller who may not see it, and is then not printed. */
-export function ValueFact({ asset }: { asset: Asset }) {
+function useOwnerText(asset: Asset, orgId: string | undefined): string {
+  const { nameOf } = useMemberRoster(orgId);
+  return ownerText(asset, nameOf);
+}
+
+/** The rail's fourth fact (the prototype's rail: Now, Last scan, Value, Owner). */
+export function OwnerFact({ asset, orgId }: { asset: Asset; orgId: string | undefined }) {
+  return <Fact label="Owner"><p>{useOwnerText(asset, orgId)}</p></Fact>;
+}
+
+/** What it is worth and cost. Cost is ABSENT (null) for a caller who may not see it, and is then not printed.
+ *  On Overview (`withOwner`) the column is `Value & owner` and ends with the owner line. */
+export function ValueFact({ asset, orgId, withOwner }: { asset: Asset; orgId?: string; withOwner?: boolean }) {
+  const owner = useOwnerText(asset, orgId);
   const rows: [string, string][] = [];
   if (asset.model?.replacementCost != null) rows.push(["Replacement", formatCurrency(asset.model.replacementCost)]);
   if (asset.purchasePrice != null) rows.push(["Cost", formatCurrency(asset.purchasePrice)]);
@@ -87,10 +101,11 @@ export function ValueFact({ asset }: { asset: Asset }) {
   if (supplier) rows.push(["Supplier", supplier]);
   if (asset.warrantyExpiry) rows.push(["Warranty", `to ${formatDate(asset.warrantyExpiry)}`]);
   return (
-    <Fact label="Value">
+    <Fact label={withOwner ? "Value & owner" : "Value"}>
       {rows.length === 0 ? <p className="text-muted">Nothing recorded</p> : rows.map(([k, v]) => (
         <p key={k}><span className="text-muted">{k} </span>{v}</p>
       ))}
+      {withOwner ? <p><span className="text-muted">Owner </span>{owner}</p> : null}
     </Fact>
   );
 }

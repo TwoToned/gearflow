@@ -55,6 +55,9 @@ function SheetFields({ form, lookups, editing, taken, onCheckTag, onTagChange, s
   );
 }
 
+/** The edit sheet's line under `Edit asset`: `AURA-01 · model`, and where notes live. */
+const editDescription = (tag: string | undefined, model: string | undefined) => `${[tag, model].filter(Boolean).join(" · ")}${tag || model ? ". " : ""}Notes live on the Notes tab.`;
+
 /** Create: pre-fill the next tag (a preview; it is reserved on save). */
 function usePrefillTag(editing: boolean, hasTag: boolean, setTag: (tag: string) => void) {
   useEffect(() => {
@@ -94,8 +97,8 @@ export function SerialisedSheet({ mode, values, onClose, onSaved, onImportCsv, w
       <FormSheet
         open
         onOpenChange={(o) => !o && onClose()}
-        title={editing ? `Edit ${values.assetTag || "asset"}` : short ? `New ${short.modelName}` : "New asset"}
-        description={editing ? "Notes live on the Notes tab." : short ? "One tagged unit. Rates, accessories and checks come from the model." : "A serialised unit: tracked by its own tag."}
+        title={editing ? "Edit asset" : short ? `New ${short.modelName}` : "New asset"}
+        description={editing ? editDescription(values.assetTag, lookups.models.find((m) => m.id === values.modelId)?.name) : short ? "One tagged unit. Rates, accessories and checks come from the model." : "A serialised unit: tracked by its own tag."}
         primaryLabel={editing ? "Save" : "Create asset"}
         onSubmit={() => save(false)}
         submitting={saving}

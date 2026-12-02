@@ -116,6 +116,7 @@ export const SERIALIZED_COLUMNS: FactColumn[] = [
   { id: "onJob", header: "On job" },
   // Opt-in from the page ⋯ › Columns.
   { id: "tags", header: "Tags", optional: true },
+  { id: "owner", header: "Owner", optional: true },
 ];
 
 export const BULK_COLUMNS: FactColumn[] = [
@@ -183,12 +184,16 @@ export interface AssetSource {
   totalQuantity?: number;
   availableQuantity?: number;
   tags?: string[] | null;
+  ownerUserId?: string | null;
+  ownerName?: string | null;
   model?: { name?: string | null; category?: { name?: string | null } | null } | null;
   location?: { name?: string | null } | null;
 }
 
 /** The page-scoped derived columns (`assets.rowExtras`). */
 export interface AssetExtras {
+  /** The owner in words (`ownerText`: needs the member roster, so the page supplies it). */
+  owner?: string;
   nextDue?: number | null;
   job?: { id: string; name: string; number: string } | null;
 }
@@ -201,6 +206,7 @@ function serializedFacts(a: AssetSource, extras: AssetExtras): Record<string, Fa
   if (a.serialNumber) facts.serial = { kind: "text", label: a.serialNumber };
   facts.condition = { kind: "text", label: conditionLabels[a.condition ?? "GOOD"] ?? "" };
   if (a.location?.name) facts.location = { kind: "place", label: a.location.name };
+  if (extras.owner) facts.owner = { kind: "text", label: extras.owner };
   if (extras.nextDue != null) facts.nextDue = { kind: "text", label: day(extras.nextDue) };
   if (extras.job) facts.onJob = { kind: "text", label: `${extras.job.number} ${extras.job.name}` };
   return facts;

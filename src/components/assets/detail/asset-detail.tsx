@@ -155,6 +155,7 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
       {tab === "overview" ? (
         <AssetOverview
           asset={asset}
+          orgId={orgId}
           health={health}
           photoUrl={photoUrl}
           actions={{
@@ -168,7 +169,7 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
       ) : (
         <div className="flex gap-8">
           <div className="min-w-0 flex-1"><TabBody tab={tab} asset={asset} orgId={orgId} photoUrl={photoUrl} openTab={openTab} onSchedule={may.maint ? open("service") : undefined} onReport={may.maint ? open("report") : undefined} /></div>
-          <AssetRail asset={asset} />
+          <AssetRail asset={asset} orgId={orgId} />
         </div>
       )}
       {isMobile ? <PinnedAboveBottomNav><Button className="h-11 w-full" onClick={open("scan")}>Scan</Button></PinnedAboveBottomNav> : null}

@@ -492,3 +492,23 @@ line-item design.
   is left alone, and an edit that changes no T&T default rewrites no item.
 - **Permissions**: Uses `"model"` resource (no dedicated category permission resource)
 - **Sidebar**: Under Assets with `Tags` icon, `resource: "model"`
+
+## Assets registry, run 2
+- **Next due prints the NEARER of `T&T` and `Service`** (`nearestDue`): `assets.rowExtras` returns `nextService`
+  (`{ date, name }`, gated on `maintenance:read`, derived by `convex/lib/assetNextService.ts` from the model's active
+  `serviceSchedules`: before the anchor the anchor, else the current cycle's due date unless THIS unit is already checked
+  off on that cycle's generated record, then the next cycle). Never stored per unit.
+- **Shelf** is derived from `locationId` alone (`convex/lib/placeShelf.ts`): a unit in a place that sits inside another
+  prints the enclosing place as its Location and its own place as the cell's second line (`locationParentName` on every
+  serial and bulk row).
+- **Category** is a sort key (allow-list in `gearCostFields.ts`) and a `Group ▾` word (`groupKeyOf`).
+- **Mixed serial + bulk table** (`convex/assetsMixed.ts` `listPage`): one filtered / sorted / paginated list of both kinds
+  (bulk lines only for a caller who also passes `bulkAsset` read; serial-only segments and a condition filter list serial
+  units only; no cost sort key). The read exists and is tested; the Assets page still shows one kind at a time (see the
+  hand-back "Not done").
+- **Bulk** `Move n to…` (the Bulk edit dialog's location), `Schedule service n` (the unit page's Schedule service dialog,
+  ONE preventative maintenance job linking every selected unit, Undo = the existing `undoCreate`), `Print labels n`
+  (desktop; the model page's label sheet).
+- **`Export this view (CSV)`** replaces the full-registry export in the page ⋯: `exportAssetsView` (same shape as the
+  Jobs one; no cost column) behind `asset:read`, for every reader.
+- **Owner column**: not built; there is no asset owner field yet (another lane adds it).

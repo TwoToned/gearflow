@@ -1178,3 +1178,19 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
 ## Future-Proofing
 - **ROI Tracking**: Asset.purchasePrice supports revenue attribution against rental income — see [42. Asset Utilization](./42-asset-utilization.md)
 - **Xero Integration**: Groups as line items + ungrouped standalone assets as separate line items
+
+## Jobs list, run 2 (bulk Assign PM, No dates yet, Export this view)
+- **Bulk `Assign PM…`** is ONE write over `projects.projectManagerId`: `projectPmBulkWrites.assignManagerManyNative` (the
+  new PM must be a member of this org; none clears it; templates and foreign ids are skipped and NAMED). It records one
+  `recordFieldEdit` audit row per changed job (only `projectManagerId`); its Undo, `undoAssignManagerManyNative`, takes
+  only `{ id, auditId }` pairs and runs the shared `undoFieldEdit` (author, server window, once, per-field compare-and-set),
+  refuses any audit row that touched another field, and keeps (and names) a job whose PM changed since. UI:
+  `use-assign-pm.ts` + the generic member picker (`PackerDialog role="PM"`).
+- **`No dates yet`** is a server filter, not a window: URL `date=none` becomes `projects.listPage`'s `noDates` arg
+  (`matchesJobFilter`: neither a start nor an end date).
+- **Page ⋯**: `Templates n`, `Overbookings n` (hard + pencilled over the board's 30-day horizon), Show cancelled, Columns,
+  `Export this view (CSV)`. `ActionItem.meta` is the trailing muted figure.
+- **`Export this view (CSV)`** (`src/server/list-export.ts`): every row matching the current filters, not the page. The
+  server rebuilds the filters from the URL query through `JOBS_SPEC` / `jobsQueryArgs`, walks the list's own
+  `projects.listPage` (cap 5,000 rows; `truncated` is said in the toast), runs every cell through `toCsv`, and sits behind
+  `project:read`. A job-cost sort key falls back for a caller who cannot see job cost.

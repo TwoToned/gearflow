@@ -2912,13 +2912,18 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "array"
       },
       {
+        "name": "now",
+        "optional": true,
+        "type": "number"
+      },
+      {
         "name": "orgId",
         "optional": false,
         "type": "string"
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "6f0a0f7e59cef7f7",
+    "argsSha": "9e8b3f706c7ea55b",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "Batch point-read assets by id, scoped to one org.",
@@ -3320,13 +3325,18 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "array"
       },
       {
+        "name": "now",
+        "optional": true,
+        "type": "number"
+      },
+      {
         "name": "orgId",
         "optional": false,
         "type": "string"
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "6f0a0f7e59cef7f7",
+    "argsSha": "9e8b3f706c7ea55b",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "For a page of asset ids: each asset's next test-and-tag due date and the job it is currently out on.",
@@ -3779,6 +3789,107 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "summary": null,
     "danger": null,
     "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "assetsMixed.listPage",
+    "module": "assetsMixed",
+    "fn": "listPage",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "asset",
+        "action": "read"
+      },
+      {
+        "resource": "bulkAsset",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "categoryIdIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
+        "name": "conditionIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
+        "name": "locationIdIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
+        "name": "modelIdIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "page",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "pageSize",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "search",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "segment",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "sortBy",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "sortOrder",
+        "optional": true,
+        "type": "union"
+      },
+      {
+        "name": "statusIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
+        "name": "tagsHasSome",
+        "optional": true,
+        "type": "array"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "27ad8c6de4a1bbd4",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "The Assets registry as one table: serial units and bulk stock lines together, filtered, sorted and paginated.",
+    "danger": "low",
+    "mcpTier": 2,
     "agentAccess": null,
     "deniedReason": null
   },
@@ -39210,6 +39321,43 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "overbookingBoard.windowCounts",
+    "module": "overbookingBoard",
+    "fn": "windowCounts",
+    "kind": "query",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "rangeStart",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "9933d142f80819fd",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "How many issues the Overbookings board holds for the next 7, 30 and 90 days (the list's strip counts).",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "paletteRecents.resolve",
     "module": "paletteRecents",
     "fn": "resolve",
@@ -46079,6 +46227,105 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "projectPmBulkWrites.assignManagerManyNative",
+    "module": "projectPmBulkWrites",
+    "fn": "assignManagerManyNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "items",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "managerId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "361719a02415b646",
+    "returnsSha": "b3dc8ddc343418f3",
+    "stability": "tracks-app",
+    "summary": "Set the project manager (an org member, or none) on several jobs; returns the changed ids with their audit ids for Undo.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "projectPmBulkWrites.undoAssignManagerManyNative",
+    "module": "projectPmBulkWrites",
+    "fn": "undoAssignManagerManyNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "items",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "c96ba4c81e6786c0",
+    "returnsSha": "3fd415d22f495cc1",
+    "stability": "tracks-app",
+    "summary": "Reverse an assignManagerManyNative from its audit ids; keeps (and names) any job whose PM changed since.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "projectPricingLockWrites.lockPricingNative",
     "module": "projectPricingLockWrites",
     "fn": "lockPricingNative",
@@ -47309,6 +47556,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "boolean"
       },
       {
+        "name": "noDates",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "now",
         "optional": true,
         "type": "number"
@@ -47370,7 +47622,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "6f682d818ec46847",
+    "argsSha": "47f7bab448d0986d",
     "returnsSha": "74234e98afe7498f",
     "stability": "stable",
     "summary": "Filtered, sorted, paginated project list with client join.",
@@ -73235,10 +73487,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1412,
-  agentReachable: 765,
-  queries: 497,
-  mutations: 915,
-  agentReachableQueries: 359,
-  agentReachableMutations: 406,
+  total: 1416,
+  agentReachable: 769,
+  queries: 499,
+  mutations: 917,
+  agentReachableQueries: 361,
+  agentReachableMutations: 408,
 } as const;

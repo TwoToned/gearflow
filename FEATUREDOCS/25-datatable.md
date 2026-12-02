@@ -151,3 +151,9 @@ into cards. Design system: `docs/designs/archive/mobile-data-table-framework.md`
 Applied on: the warehouse **pull-sheet** (`warehouse/[projectId]/pull-sheet/page.tsx`) — frozen
 checkbox + Item columns, the rest scroll; empty cells render blank (no "—" noise). See
 `FEATUREDOCS/12-warehouse.md`.
+
+## ListPage: menu primary and footer line
+- `ListPrimary.menu` makes the one red button a menu (`+ New ▾`; `PrimaryButton`, desktop dropdown / phone bottom sheet,
+  absent when the menu has no items). `onSelect` is then unused.
+- `ListPageProps.footer` is one plain line above the pager for a figure the list owns that is not a row count.
+- `ActionItem.meta` is a trailing muted figure on a menu item (`Templates 3`).

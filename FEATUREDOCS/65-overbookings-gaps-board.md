@@ -297,3 +297,14 @@ shortage:
 `src/lib/pdfme/build-document-data.ts` already filtered through
 `isHardOverbooked` correctly and needed no change — it's what made the
 pattern discoverable as "the two outliers," not a guess.
+
+## List run 2: cover, strip counts, batch Sub-hire
+- Each HARD gear row carries `cover` (the requested sub-hire items for that model whose window overlaps the row's span:
+  `loadSubHireRequests`, the Schedule's own read; only for a caller who may read sub-hire) and `jobShorts` (each job's OWN
+  shortfall from the sweep, summing to `qty`). The Sub-hire column prints `Requested · <supplier>`; a covered row is not
+  counted by `Sub-hire n short`.
+- `overbookingBoard.windowCounts` runs the SAME board computation for 7, 30 and 90 days so every strip word prints a count.
+- **`Sub-hire n short`** (primary and bulk) is the Schedule's batch: `subHireShortfallManyWrites.coverShortfallManyNative`,
+  the all-or-nothing core in `convex/lib/subHireCoverBatch.ts` (one core, never a second), through the Schedule's
+  `SubHireShortDialog`. Per-job quantity is the board's own `jobShorts`. One toast, one exact Undo. Bulk `Open n jobs`
+  opens each distinct job in its own tab.

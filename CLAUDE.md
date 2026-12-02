@@ -348,6 +348,16 @@ this reason — don't revert them to `@base-ui/react/popover`. See FEATUREDOCS/0
   is ABSENT for a `noFinancials` key (`convex/lib/gearCostFields.ts`); `Show cost & payback` is
   only a UI default. Optional money in the model / asset / bulk schemas is `blankableNumber`.
 
+### List pages run 2 — bulk PM, view export, mixed read, one batch sub-hire
+- **Bulk `Assign PM…`** is `projectPmBulkWrites.assignManagerManyNative` with an ids-only Undo built on `fieldEditUndo`;
+  never loop `updateNative` for it. **`No dates yet`** is the `noDates` server filter (`date=none`).
+- **`Export this view (CSV)`** is a server action (`src/server/list-export.ts`) that rebuilds the filters from the URL query
+  through the list's own spec and walks the list's own paginated read; every cell goes through `toCsv`. Never build a
+  client-side CSV of "the page" for it, and never add a cost column (a `noFinancials` key could not see it).
+- **Service next-due and the shelf line are DERIVED** (`convex/lib/assetNextService.ts`, `placeShelf.ts`), never stored.
+- **There is ONE batch sub-hire core**, `convex/lib/subHireCoverBatch.ts` (`coverShortfallManyNative` /
+  `undoShortfallManyNative`), shared by the Schedule and Overbookings. Never write a second.
+
 ### ⚠️ Never regenerate `convex/schema.ts` over itself
 `scripts/generate-convex-schema.cjs` is a **scaffolding** tool, not a source of truth.
 The checked-in schema has diverged on purpose: hand-added `searchIndex`/composite

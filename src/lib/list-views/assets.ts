@@ -147,6 +147,7 @@ export const SERIALIZED_COLUMNS: FactColumn[] = [
   // Opt-in from the page ⋯ › Columns. Value is cost: absent for a `noFinancials` key (the server omits it).
   { id: "value", header: "Value", align: "end", optional: true },
   { id: "tags", header: "Tags", optional: true },
+  { id: "owner", header: "Owner", optional: true },
 ];
 
 export const BULK_COLUMNS: FactColumn[] = [
@@ -217,6 +218,8 @@ export interface AssetSource {
   tags?: string[] | null;
   replacementCost?: number | null;
   purchasePrice?: number | null;
+  ownerUserId?: string | null;
+  ownerName?: string | null;
   model?: { name?: string | null; category?: { name?: string | null } | null } | null;
   location?: { name?: string | null } | null;
   /** The enclosing place when `location` is a shelf inside another (derived server-side from `locationId`). */
@@ -225,6 +228,8 @@ export interface AssetSource {
 
 /** The page-scoped derived columns (`assets.rowExtras`). */
 export interface AssetExtras {
+  /** The owner in words (`ownerText`: needs the member roster, so the page supplies it). */
+  owner?: string;
   nextDue?: number | null;
   /** The model's next service for this unit (`assets.rowExtras`, maintenance:read). */
   nextService?: { date: number; name: string } | null;
@@ -275,6 +280,7 @@ function serializedFacts(a: AssetSource, extras: AssetExtras, now: number): Reco
   // A shelf prints its enclosing place as the Location (the shelf itself is the cell's second line).
   const place = a.locationParentName ?? a.location?.name;
   if (place) facts.location = { kind: "place", label: place };
+  if (extras.owner) facts.owner = { kind: "text", label: extras.owner };
   return { ...facts, ...derivedFacts(a, extras, now) };
 }
 

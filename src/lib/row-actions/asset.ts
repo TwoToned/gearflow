@@ -95,6 +95,8 @@ export function buildAssetActions(row: AssetActionRow, ctx: AssetActionCtx): Act
 export interface AssetPageCtx {
   /** Camera / lookup (`Scan a tag…`, key `/`). */
   onScan?: () => void;
+  /** Phone only: the header's Edit button leaves the row and `Edit…` leads the menu (A13). */
+  onEdit?: () => void;
   onMove?: () => void;
   onScheduleService?: () => void;
   onReportIssue?: () => void;
@@ -118,11 +120,12 @@ type PageItem = Omit<ActionItem, "onSelect">;
 /** The menu, in order. A verb shows only when the caller has its handler AND `applies` says the unit can take it. */
 const PAGE_ITEMS: [PageVerb, PageItem, ((status: string) => boolean)?][] = [
   ["onScan", { key: "scan", label: "Scan a tag…", group: "edit", icon: ScanLine, kbd: "/" }],
+  ["onEdit", { key: "edit", label: "Edit…", group: "edit", icon: Pencil, kbd: "E" }],
   ["onMove", { key: "move", label: "Move to…", group: "organise", icon: MapPin }],
   ["onScheduleService", { key: "schedule", label: "Schedule service…", group: "organise", icon: CalendarClock }],
-  ["onNewLike", { key: "new-like", label: "New asset like this…", group: "organise", icon: Copy, kbd: "N" }],
-  ["onReportIssue", { key: "report", label: "Report issue…", group: "reporting", icon: Wrench }],
+  ["onReportIssue", { key: "report", label: "Report issue…", group: "organise", icon: Wrench }],
   ["onPrintLabel", { key: "print", label: "Print label…", group: "documents", icon: Printer }],
+  ["onNewLike", { key: "new-like", label: "New asset like this…", group: "organise", icon: Copy, kbd: "N" }],
   ["onForceReturn", { key: "force", label: "Force return…", group: "organise", icon: RotateCcw }, (s) => s === "CHECKED_OUT"],
   // A unit that is out comes back first (the server refuses ASSET_CHECKED_OUT), so Retire is absent while it is out.
   ["onRetire", { key: "retire", label: "Retire…", group: "danger", icon: Archive, danger: true }, (s) => s !== "RETIRED" && s !== "CHECKED_OUT"],

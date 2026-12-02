@@ -23,6 +23,8 @@ import type { ListFilterDef, ListPrimary } from "@/components/ui/list-page-parts
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
 import { StatusWord } from "@/components/ui/status-word";
 import { useRetireAssets } from "@/hooks/use-retire-assets";
+import { useMemberRoster } from "@/hooks/use-member-roster";
+import { ownerText } from "@/lib/asset-owner";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useCategories } from "@/hooks/use-categories";
 import { useListUrlState } from "@/hooks/use-list-url-state";
@@ -231,6 +233,7 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
   const [labelFor, setLabelFor] = React.useState<{ tag: string; name: string } | null>(null);
   const [scanOpen, setScanOpen] = React.useState(false);
   const group = groupOf(state);
+  const { nameOf } = useMemberRoster(orgId);
 
   const rows = items.map((a) => {
     const href = kind === "bulk" ? `/assets/registry/${a.id}?type=bulk` : `/assets/registry/${a.id}`;
@@ -253,8 +256,9 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
         onReinstate: perms.update ? () => void reinstateIds([a.id]) : undefined,
       },
     );
-    const row = assetRowOf(a, kind, extras?.[a.id] ?? {}, menu, now);
-    return { ...row, cells: registryCells(row, a, extras?.[a.id], now) };
+    const extra = { ...extras?.[a.id], owner: ownerText(a, nameOf) };
+    const row = assetRowOf(a, kind, extra, menu, now);
+    return { ...row, cells: registryCells(row, a, extra, now) };
   });
   const groupKeys = new Map(items.map((a) => [a.id, groupKeyOf(a, group)]));
 

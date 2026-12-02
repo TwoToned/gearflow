@@ -3793,6 +3793,120 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "assetScanWrites.confirmNative",
+    "module": "assetScanWrites",
+    "fn": "confirmNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "warehouse",
+    "action": "check_in",
+    "scopePairs": [
+      {
+        "resource": "warehouse",
+        "action": "check_in"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "assetId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "location",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "scanId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "c5b71c416042c791",
+    "returnsSha": "b1bc3a0dbeb9ab5b",
+    "stability": "tracks-app",
+    "summary": "Record that a unit's own tag was scanned, which becomes its Last scan.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "assetScanWrites.undoConfirmNative",
+    "module": "assetScanWrites",
+    "fn": "undoConfirmNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "warehouse",
+    "action": "check_in",
+    "scopePairs": [
+      {
+        "resource": "warehouse",
+        "action": "check_in"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "assetId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "5ab279d41f7882e5",
+    "returnsSha": "cb08e80e61dcbd4a",
+    "stability": "tracks-app",
+    "summary": "Remove ONE scan confirmation from its own audit row (author, window, once).",
+    "danger": "medium",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "assetsMixed.listPage",
     "module": "assetsMixed",
     "fn": "listPage",
@@ -4078,7 +4192,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "1598801cf159e539",
+    "argsSha": "f2d772bc6a491d54",
     "returnsSha": "b67b074b9a2f2e30",
     "stability": "tracks-app",
     "summary": null,
@@ -4194,6 +4308,16 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "ownerName",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "ownerUserId",
+        "optional": true,
+        "type": "string"
+      },
+      {
         "name": "parentAssetId",
         "optional": true,
         "type": "string"
@@ -4260,7 +4384,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "514a9d8fd6de5e82",
+    "argsSha": "24b4ea98e08f0e10",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -4530,7 +4654,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "a7a1a60bd7b8e40b",
+    "argsSha": "f53bdde42d084ef8",
     "returnsSha": "de41a6d1a4a33e2c",
     "stability": "tracks-app",
     "summary": null,
@@ -23447,6 +23571,58 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "incidentWrites.undoReportNative",
+    "module": "incidentWrites",
+    "fn": "undoReportNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "maintenance",
+    "action": "create",
+    "scopePairs": [
+      {
+        "resource": "maintenance",
+        "action": "create"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "assetId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "5ab279d41f7882e5",
+    "returnsSha": "efde83ecf2efd768",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "invoiceLines.listForInvoice",
     "module": "invoiceLines",
     "fn": "listForInvoice",
@@ -26773,6 +26949,214 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "kitUndoWrites.reinstateNative",
+    "module": "kitUndoWrites",
+    "fn": "reinstateNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "kit",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "ab8c571d6cd63c08",
+    "returnsSha": "1cb2a7e9146018e1",
+    "stability": "tracks-app",
+    "summary": "Reinstate a retired kit: back to available and active (it comes back empty; members released by Retire are not re-added).",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitUndoWrites.undoArchiveNative",
+    "module": "kitUndoWrites",
+    "fn": "undoArchiveNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "kit",
+    "action": "delete",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "delete"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "ab8c571d6cd63c08",
+    "returnsSha": "f67edf56777b8b95",
+    "stability": "tracks-app",
+    "summary": "Exactly undo retiring a kit by its audit id: the kit and every released member are put back (refused if anything moved on).",
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitUndoWrites.undoReinstateNative",
+    "module": "kitUndoWrites",
+    "fn": "undoReinstateNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "kit",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "ab8c571d6cd63c08",
+    "returnsSha": "8b114161049d5d20",
+    "stability": "tracks-app",
+    "summary": "Exactly undo a kit Reinstate by its audit id.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitUndoWrites.undoRemoveNative",
+    "module": "kitUndoWrites",
+    "fn": "undoRemoveNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "kit",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "kitId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "b9d0ee7b53f16f00",
+    "returnsSha": "f67edf56777b8b95",
+    "stability": "tracks-app",
+    "summary": "Exactly undo removing an asset or bulk item from a kit by its audit id (refused if the item moved on).",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "kitWrites.addBulkItemNative",
     "module": "kitWrites",
     "fn": "addBulkItemNative",
@@ -28980,6 +29364,80 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "locationCount.expected",
+    "module": "locationCount",
+    "fn": "expected",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "asset",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "asset",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "c8570d0f01945e1f",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "List the tagged units expected on the shelf at a location and its bins (the input of a stocktake).",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "locationCount.unit",
+    "module": "locationCount",
+    "fn": "unit",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "asset",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "asset",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "assetId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "b726f9a3bca87faf",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "One unit's status and recorded location, for reconciling a stocktake.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "locationMedia.create",
     "module": "locationMedia",
     "fn": "create",
@@ -30757,6 +31215,63 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "maintenanceLifecycleWrites.bulkCompleteNative",
+    "module": "maintenanceLifecycleWrites",
+    "fn": "bulkCompleteNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "maintenance",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "maintenance",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "completedDate",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "items",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "result",
+        "optional": false,
+        "type": "union"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "92aa451da90e9dd8",
+    "returnsSha": "91af41b9af5e4e95",
+    "stability": "tracks-app",
+    "summary": "Complete many open maintenance jobs at once with the default disposition for the result (Fail keeps the asset out of service); jobs that are not open are skipped and named.",
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "maintenanceLifecycleWrites.completeNative",
     "module": "maintenanceLifecycleWrites",
     "fn": "completeNative",
@@ -30881,6 +31396,53 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "stability": "tracks-app",
     "summary": "Reopen a completed maintenance job (back to In progress; released assets go back on hold).",
     "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "maintenanceLifecycleWrites.undoBulkCompleteNative",
+    "module": "maintenanceLifecycleWrites",
+    "fn": "undoBulkCompleteNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "maintenance",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "maintenance",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "items",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "5878020390254e44",
+    "returnsSha": "6da4cf9843d65868",
+    "stability": "tracks-app",
+    "summary": "Exactly undo a bulk Complete by its audit ids, as a whole (refuses if any job or asset changed since).",
+    "danger": "high",
     "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
@@ -36582,6 +37144,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "fields",
+        "optional": true,
+        "type": "object"
+      },
+      {
         "name": "id",
         "optional": false,
         "type": "string"
@@ -36603,10 +37170,10 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "c02308addaef7f58",
+    "argsSha": "895e97d91c0bfc7f",
     "returnsSha": "84923f8b0996be7f",
     "stability": "tracks-app",
-    "summary": "Duplicate a model: a new catalogue entry copying its fields only (no assets, stock or accessories).",
+    "summary": "Duplicate a model: a new catalogue entry copying its fields, accessory plan and check items (no assets, stock, photos or documents). Reversible with undoDuplicateNative while the copy is untouched.",
     "danger": "low",
     "mcpTier": null,
     "agentAccess": null,
@@ -54407,6 +54974,53 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "One job's truck (transport vehicle), client contact and quoted value (value only with the job-cost line).",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "scheduleBoard.modelFree",
+    "module": "scheduleBoard",
+    "fn": "modelFree",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "project",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "days",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "modelId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "startMs",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "3cf009288ace998f",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "One model's free unit count per day over the next days, plus which jobs hold it today (the same claim math as the Gear grid).",
     "danger": "low",
     "mcpTier": 3,
     "agentAccess": null,
@@ -73483,10 +74097,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1416,
-  agentReachable: 769,
-  queries: 499,
-  mutations: 917,
-  agentReachableQueries: 361,
-  agentReachableMutations: 408,
+  total: 1428,
+  agentReachable: 781,
+  queries: 502,
+  mutations: 926,
+  agentReachableQueries: 364,
+  agentReachableMutations: 417,
 } as const;

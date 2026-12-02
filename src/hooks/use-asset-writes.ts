@@ -60,6 +60,8 @@ export function useAssetWrites() {
     setOrClear("supplierId", p.supplierId);
     setOrClear("purchaseOrderNumber", p.purchaseOrderNumber);
     setOrClear("supplierOrderId", p.supplierOrderId);
+    setOrClear("ownerUserId", p.ownerUserId);
+    setOrClear("ownerName", p.ownerName?.trim());
     setOrClear("warrantyExpiry", p.warrantyExpiry ? new Date(p.warrantyExpiry).getTime() : null);
     setOrClear("notes", p.notes);
     setOrClear("locationId", p.locationId);
@@ -82,6 +84,7 @@ export function useAssetWrites() {
         purchaseSupplier: p.purchaseSupplier || undefined, supplierId: p.supplierId || undefined,
         purchaseOrderNumber: p.purchaseOrderNumber || undefined,
         supplierOrderId: p.supplierOrderId || undefined,
+        ownerUserId: p.ownerUserId || undefined, ownerName: p.ownerName?.trim() || undefined,
         warrantyExpiry: p.warrantyExpiry ? new Date(p.warrantyExpiry).getTime() : undefined,
         notes: p.notes || undefined, locationId: p.locationId || undefined, customFieldValues: cf,
         barcode: p.barcode || p.assetTag, qrCode: p.assetTag, images: p.images || undefined,
@@ -104,6 +107,7 @@ export function useAssetWrites() {
         purchaseSupplier: p.purchaseSupplier || undefined, supplierId: p.supplierId || undefined,
         purchaseOrderNumber: p.purchaseOrderNumber || undefined,
         supplierOrderId: p.supplierOrderId || undefined,
+        ownerUserId: p.ownerUserId || undefined, ownerName: p.ownerName?.trim() || undefined,
         warrantyExpiry: p.warrantyExpiry ? new Date(p.warrantyExpiry).getTime() : undefined,
         notes: p.notes || undefined, locationId: p.locationId || undefined, customFieldValues: cf,
         barcode: p.barcode || tag, qrCode: tag, images: p.images || undefined,

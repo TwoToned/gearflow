@@ -87,7 +87,7 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
 
   useKeyboardShortcut("n", () => canCreate && router.push("/assets/models?new-model=1")); // the model sheet (ModelSheetHost, in the assets layout)
 
-  const verbs = useModelVerbs({ onChanged: () => {}, onOpenModel: (to) => router.push(`/assets/models/${to}`) });
+  const verbs = useModelVerbs({ onChanged: () => {} });
   const rows = items.map((m) => {
     const row = modelRowOf(
       m,
@@ -97,7 +97,7 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
           onEdit: canUpdate ? () => router.push(`/assets/models?edit-model=${m.id}`) : undefined,
           onEditRates: canUpdate ? () => openBulk("edit-rates", [m.id]) : undefined,
           onAssignChecks: canChecks ? () => openBulk("assign-checks", [m.id]) : undefined,
-          onDuplicate: canCreate ? () => void verbs.duplicate(m.id) : undefined,
+          onDuplicate: canCreate ? () => router.push(`/assets/models?duplicate-model=${m.id}`) : undefined,
           onArchive: canArchive ? () => void verbs.archive(m.id, m.name) : undefined,
           onRestore: canUpdate ? () => void verbs.restore(m.id, m.name) : undefined,
         },

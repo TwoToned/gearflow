@@ -81,6 +81,18 @@ export function useModelWrites() {
       const r = await duplicateM({ sourceId, id, orgId: org, now: Date.now(), actor: actor(), auditId });
       return { ...r, auditId };
     },
+    /**
+     * The duplicate SHEET's save: a new model from the edited form values (validated here and again by the
+     * write), plus the source's accessory plan and check items. `auditId` is the handle `undoDuplicate` takes.
+     */
+    duplicateFrom: async (sourceId: string, data: ModelFormValues): Promise<{ id: string; name: string; auditId: string }> => {
+      const org = requireOrg();
+      const fields = modelSchema.parse(data);
+      const id = createId();
+      const auditId = createId();
+      const r = await duplicateM({ sourceId, id, orgId: org, now: Date.now(), actor: actor(), auditId, fields });
+      return { ...r, auditId };
+    },
     /** Deletes exactly the copy one `duplicate` made (refused if edited or used since). */
     undoDuplicate: async (id: string, auditId: string): Promise<{ deleted: string }> => {
       const org = requireOrg();

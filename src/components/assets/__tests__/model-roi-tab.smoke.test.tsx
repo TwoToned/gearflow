@@ -47,7 +47,7 @@ describe("ModelRoiTab smoke", () => {
   it("renders without throwing, tooltip trigger included", async () => {
     render(<ModelRoiTab modelId="rx" />);
 
-    await waitFor(() => expect(screen.getByLabelText("How revenue is attributed")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("How is revenue counted?")).toBeTruthy());
     expect(screen.getByText("Revenue attributed")).toBeTruthy();
   });
 
@@ -75,7 +75,7 @@ describe("ModelRoiTab smoke", () => {
 
   it("the tooltip trigger is a single button, not a button inside a button", async () => {
     render(<ModelRoiTab modelId="rx" />);
-    const trigger = await waitFor(() => screen.getByLabelText("How revenue is attributed"));
+    const trigger = await waitFor(() => screen.getByText("How is revenue counted?"));
 
     expect(trigger.tagName).toBe("BUTTON");
     expect(trigger.querySelector("button")).toBeNull();
@@ -83,9 +83,7 @@ describe("ModelRoiTab smoke", () => {
 
   it("shows the projects that produced the revenue", async () => {
     render(<ModelRoiTab modelId="rx" />);
-    // The projects list renders both a desktop table (hidden md:block) and a
-    // mobile MobileCardList (md:hidden); jsdom applies no CSS, so the row text
-    // appears in both DOM branches. Assert at least one is present.
     await waitFor(() => expect(screen.getAllByText(/P-001/).length).toBeGreaterThan(0));
+    expect(screen.getByText(/Totals/)).toBeTruthy();
   });
 });

@@ -41,6 +41,26 @@ describe("ComboboxPicker smoke", () => {
     expect(onChange).toHaveBeenCalledWith("bob");
   });
 
+  it("enterPicksFirst: Enter picks the top of several matches; without it Enter needs one match", async () => {
+    const both = [{ value: "mac1", label: "MAC Aura" }, { value: "mac2", label: "MAC Viper" }];
+    const picked = vi.fn();
+    const { unmount } = render(<ComboboxPicker value="" onChange={picked} options={both} placeholder="Pick" searchPlaceholder="Type" enterPicksFirst />);
+    fireEvent.click(screen.getByRole("button"));
+    const input = await waitFor(() => screen.getByPlaceholderText("Type"));
+    fireEvent.change(input, { target: { value: "mac" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(picked).toHaveBeenCalledWith("mac1");
+    unmount();
+
+    const plain = vi.fn();
+    render(<ComboboxPicker value="" onChange={plain} options={both} placeholder="Pick" searchPlaceholder="Type" />);
+    fireEvent.click(screen.getByRole("button"));
+    const input2 = await waitFor(() => screen.getByPlaceholderText("Type"));
+    fireEvent.change(input2, { target: { value: "mac" } });
+    fireEvent.keyDown(input2, { key: "Enter" });
+    expect(plain).not.toHaveBeenCalled();
+  });
+
   it("'Create new' action is live", async () => {
     const onCreateNew = vi.fn();
     render(

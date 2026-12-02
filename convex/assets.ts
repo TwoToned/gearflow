@@ -218,7 +218,8 @@ async function nextDueFor(ctx: QueryCtx, orgId: string, assetId: string): Promis
   return dates.length > 0 ? Math.min(...dates) : null;
 }
 
-async function jobFor(ctx: QueryCtx, orgId: string, assetId: string) {
+/** The job a unit is out on right now (org-checked end to end); `locations.detail`'s Contents `job` column reads it too. */
+export async function jobFor(ctx: QueryCtx, orgId: string, assetId: string) {
   const unit = await ctx.db
     .query("projectLineItemUnits")
     .withIndex("by_organizationId_assetId_status", (q) => q.eq("organizationId", orgId).eq("assetId", assetId).eq("status", "CHECKED_OUT"))

@@ -2,28 +2,64 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useMutation } from "convex/react";
+import { createId } from "@paralleldrive/cuid2";
 import { toast } from "sonner";
 
+import { api } from "../../../../convex/_generated/api";
+import { useSession } from "@/lib/auth-client";
 import { useScanLookup } from "@/hooks/use-scan-lookup";
 import { useScanTarget } from "@/components/scanner/scan-target";
+import { announceListWrite } from "@/lib/list-write-toast";
+import { showError } from "@/lib/show-error";
+
+/** Who and where the confirm is for; `canConfirm` is `warehouse:check_in` (the server's own gate for the write). */
+export interface AssetScanConfirm {
+  orgId: string | undefined;
+  assetId: string;
+  /** The place the unit is filed under, recorded on the scan (`Warehouse A / B2`). */
+  where: string | null;
+  canConfirm: boolean;
+}
 
 /**
- * What a scan MEANS on the asset page (spec §9d.3): the same tag just confirms it (no
- * write: `Last scan` is read from records that already exist), a different tag opens
- * that asset, an unknown tag says so. Registered as the page's `ScanTarget`, so the
- * phone bar's global Scan lands here too; `scan` is also what the in-page camera calls.
- * One camera, the shell's: this hook never opens one.
+ * What a scan MEANS on the asset page (spec §9d.3, A16): the same tag CONFIRMS the unit
+ * (`assetScanWrites.confirmNative`: its Last scan becomes now, with an exact Undo toast); a
+ * different tag opens that asset; an unknown tag says so. A caller who cannot confirm just
+ * gets the plain `That's AURA-01`. Registered as the page's `ScanTarget`, so the phone
+ * bar's global Scan lands here too; `scan` is also what the in-page camera calls. One
+ * camera, the shell's: this hook never opens one.
  */
-export function useAssetScan(assetTag: string) {
+export function useAssetScan(assetTag: string, confirm?: AssetScanConfirm) {
   const router = useRouter();
+  const { data: session } = useSession();
+  const confirmM = useMutation(api.assetScanWrites.confirmNative);
+  const undoM = useMutation(api.assetScanWrites.undoConfirmNative);
   const { state, run, reset } = useScanLookup();
   const [last, setLast] = useState<string | null>(null);
+
+  const confirmHere = async (c: AssetScanConfirm & { orgId: string }) => {
+    const actor = { userId: session?.user.id ?? "", userName: session?.user.name ?? "" };
+    const auditId = createId();
+    try {
+      await confirmM({ orgId: c.orgId, assetId: c.assetId, scanId: createId(), auditId, location: c.where ?? undefined, now: Date.now(), actor });
+    } catch (e) {
+      showError(e, { fallbackTitle: "Couldn't record the scan" });
+      return;
+    }
+    announceListWrite({
+      title: `${assetTag} confirmed. Last scan is now.`,
+      undoneTitle: "Scan removed",
+      performUndo: async () => { await undoM({ orgId: c.orgId, assetId: c.assetId, forwardAuditId: auditId, now: Date.now(), actor }); },
+    });
+  };
 
   const scan = (value: string) => {
     const v = value.trim();
     if (!v) return;
     if (v.toLowerCase() === assetTag.toLowerCase()) {
-      toast.success(`That's ${assetTag}`);
+      if (confirm?.canConfirm && confirm.orgId) void confirmHere({ ...confirm, orgId: confirm.orgId });
+      else toast.success(`That's ${assetTag}`);
       return;
     }
     setLast(v);

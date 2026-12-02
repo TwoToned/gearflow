@@ -130,6 +130,12 @@ export const detail = query({
       .filter((a) => a.organizationId === orgId && a.isActive !== false)
       .sort(byAssetTag)
       .map((a) => attachLoc({ ...assetCost.row(a), locationId: a.locationId ?? null, status: a.status ?? "AVAILABLE" }));
+    // Retired units (isActive:false + status RETIRED, the Retire write) are listed apart: the model page's
+    // Retired segment shows them, and every owned/available count above keeps excluding them.
+    const retiredAssets = assetsRaw
+      .filter((a) => a.organizationId === orgId && a.isActive === false && a.status === "RETIRED")
+      .sort(byAssetTag)
+      .map((a) => attachLoc({ ...assetCost.row(a), locationId: a.locationId ?? null, status: "RETIRED" as const }));
     const bulkRaw = await ctx.db.query("bulkAssets").withIndex("by_modelId", (q) => q.eq("modelId", id)).collect();
     const bulkAssets = bulkRaw
       .filter((b) => b.organizationId === orgId && b.isActive !== false)
@@ -237,6 +243,7 @@ export const detail = query({
       isContainer: model.isContainer ?? false,
       category: resolvedCategory,
       assets,
+      retiredAssets,
       bulkAssets,
       media,
       bulkAccessories,

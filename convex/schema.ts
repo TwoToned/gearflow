@@ -969,6 +969,11 @@ export default defineSchema({
     updatedAt: v.optional(v.number()),
     kitId: v.optional(v.string()),
     parentAssetId: v.optional(v.string()),
+    // Who owns the unit when it is not simply "Owned" by the org: an org member (`ownerUserId`, a
+    // user id checked against `members`) OR free text (`ownerName`, e.g. "Sub-hire (Chameleon)").
+    // Both absent = Owned. Never both set by the sheet; a member wins on read.
+    ownerUserId: v.optional(v.string()),
+    ownerName: v.optional(v.string()),
   })
     .index("by_cuid", ["id"])
     .index("by_organizationId", ["organizationId"])

@@ -6,7 +6,8 @@ import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { sanitizeClientSet } from "./lib/sanitizeSet";
-import { writeActivityLog } from "./lib/audit";
+import { assertAuditIdFree, writeActivityLog } from "./lib/audit";
+import { snapshotMembers, type KitUndoSnap } from "./lib/kitMemberUndo";
 import { reserveAssetTagCounter } from "./lib/assetTagCounter";
 import { adjustBulkAvailability } from "./lib/inventory";
 import { releaseKitMembers, getKitGuarded, assignAssetToKit, releaseAsset, getAssetDoc } from "./kits";
@@ -537,12 +538,16 @@ export const archiveNative = mutation({
     const kit = await getKitByCuid(ctx, id);
     if (!kit || kit.organizationId !== orgId) throw new ConvexError({ code: "NOT_FOUND", message: "Kit not found" });
     if (kit.status !== "AVAILABLE" && kit.status !== "INCOMPLETE") throw new ConvexError({ code: "KIT_NOT_AVAILABLE", message: "Only AVAILABLE kits can be archived" });
+    await assertAuditIdFree(ctx, auditId);
+    // What this release lets go of is recorded in its own audit row: the exact Undo (`undoArchiveNative`) reads it back.
+    const members = await snapshotMembers(ctx, orgId, id);
     await releaseKitMembers(ctx, id, orgId, now);
     await ctx.db.patch(kit._id, { isActive: false, status: "RETIRED", updatedAt: now });
+    const kitUndo: KitUndoSnap = { kind: "retire", serverSavedAt: Date.now(), authorId: actor.userId, stamp: now, priorKitStatus: kit.status, priorKitIsActive: kit.isActive ?? true, ...members };
     await writeActivityLog(ctx, {
       id: auditId, organizationId: orgId, action: "DELETE", entityType: "kit", entityId: id,
       entityName: kit.assetTag, userId: actor.userId, userName: actor.userName,
-      summary: `Archived kit ${kit.assetTag} - ${kit.name}`, kitId: id, createdAt: now,
+      summary: `Archived kit ${kit.assetTag} - ${kit.name}`, kitId: id, details: { kitUndo }, createdAt: now,
     });
     return { id };
   },
@@ -659,12 +664,15 @@ export const removeSerializedItemNative = mutation({
     // Org-check the asset before releasing it (releaseAsset fetches by global cuid).
     const asset = await getAssetDoc(ctx, assetId);
     if (asset && asset.organizationId !== orgId) throw new ConvexError("Asset not found");
+    await assertAuditIdFree(ctx, auditId);
+    const members = await snapshotMembers(ctx, orgId, kitId, { assetId });
     await ctx.db.delete(member._id);
     await releaseAsset(ctx, assetId, now);
+    const kitUndo: KitUndoSnap = { kind: "remove-asset", serverSavedAt: Date.now(), authorId: actor.userId, stamp: now, ...members };
     await writeActivityLog(ctx, {
       id: auditId, organizationId: orgId, action: "UPDATE", entityType: "kit", entityId: kitId,
       entityName: kit.assetTag, userId: actor.userId, userName: actor.userName,
-      summary: `Removed an asset from kit ${kit.assetTag}`, kitId, createdAt: now,
+      summary: `Removed an asset from kit ${kit.assetTag}`, kitId, details: { kitUndo }, createdAt: now,
     });
     return { id: member.id };
   },
@@ -714,12 +722,15 @@ export const removeBulkItemNative = mutation({
     const member = await ctx.db.query("kitBulkItems").withIndex("by_cuid", (q) => q.eq("id", bulkItemId)).unique();
     if (!member || member.organizationId !== orgId) throw new ConvexError("Bulk item not found");
     if (member.kitId !== kitId) throw new ConvexError("Bulk item does not belong to this kit");
+    await assertAuditIdFree(ctx, auditId);
+    const members = await snapshotMembers(ctx, orgId, kitId, { bulkItemId });
     await ctx.db.delete(member._id);
     await adjustBulkAvailability(ctx, orgId, [{ bulkAssetId: member.bulkAssetId, delta: member.quantity }]);
+    const kitUndo: KitUndoSnap = { kind: "remove-bulk", serverSavedAt: Date.now(), authorId: actor.userId, stamp: now, ...members };
     await writeActivityLog(ctx, {
       id: auditId, organizationId: orgId, action: "UPDATE", entityType: "kit", entityId: kitId,
       entityName: kit.assetTag, userId: actor.userId, userName: actor.userName,
-      summary: `Removed a bulk item from kit ${kit.assetTag}`, kitId, createdAt: now,
+      summary: `Removed a bulk item from kit ${kit.assetTag}`, kitId, details: { kitUndo }, createdAt: now,
     });
     return { bulkAssetId: member.bulkAssetId };
   },

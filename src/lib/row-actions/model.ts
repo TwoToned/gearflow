@@ -1,4 +1,4 @@
-import { Archive, ClipboardCheck, Copy, DollarSign, ExternalLink, Pencil, Plus, Printer, RotateCcw } from "lucide-react";
+import { Archive, ClipboardCheck, Copy, DollarSign, ExternalLink, Pencil, Printer, RotateCcw } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 
@@ -107,7 +107,6 @@ export interface ModelPageRow {
  * Restore needs `model:update`.
  */
 export interface ModelPageCtx {
-  onNewAsset?: () => void;
   onEdit?: () => void;
   onDuplicate?: () => void;
   onPrintLabels?: () => void;
@@ -116,35 +115,31 @@ export interface ModelPageCtx {
 }
 
 /**
- * The model page's ⋯: `New asset`, `Edit`, `Duplicate…`, `Print labels for all`, then
- * `Archive…` last and red (an archived model offers `Restore` instead, with its own Undo).
+ * The model page's ⋯ (`+ New asset` is the header's primary): `Edit model…`, `Duplicate model…`,
+ * `Print labels for all`, then `Archive model…` last and red (an archived model offers `Restore` instead, with its own Undo).
  * `Print labels for all` is absent for a model with nothing to print.
  */
 export function buildModelPageActions(row: ModelPageRow, ctx: ModelPageCtx): ActionMenuSpec {
   const archived = row.isActive === false;
   const items: (ActionItem | false | undefined)[] = [
-    !archived && newAsset(ctx),
-    ctx.onEdit && { key: "edit", label: "Edit", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
-    ctx.onDuplicate && { key: "duplicate", label: "Duplicate…", group: "organise", icon: Copy, onSelect: ctx.onDuplicate },
+    ctx.onEdit && { key: "edit", label: "Edit model…", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
+    ctx.onDuplicate && { key: "duplicate", label: "Duplicate model…", group: "organise", icon: Copy, onSelect: ctx.onDuplicate },
     ctx.onPrintLabels && row.labelCount > 0 && { key: "print-labels", label: `Print labels for all (${row.labelCount})`, group: "documents", icon: Printer, onSelect: ctx.onPrintLabels },
     ...(archived ? archivedVerbs(ctx) : activeVerbs(row, ctx)),
   ];
   return { items: items.filter((i): i is ActionItem => !!i) };
 }
 
-const newAsset = (ctx: ModelPageCtx): ActionItem | undefined =>
-  ctx.onNewAsset && { key: "new-asset", label: "New asset", group: "edit", icon: Plus, onSelect: ctx.onNewAsset };
-
 /** An archived model offers `Restore` (the way back), nothing destructive. */
 const archivedVerbs = (ctx: ModelPageCtx): (ActionItem | undefined)[] => [
-  ctx.onRestore && { key: "restore", label: "Restore", group: "organise", icon: RotateCcw, onSelect: ctx.onRestore },
+  ctx.onRestore && { key: "restore", label: "Restore model", group: "organise", icon: RotateCcw, onSelect: ctx.onRestore },
 ];
 
 /** An active model ends with `Archive…`: last and red, naming what it does and does not touch. */
 const activeVerbs = (row: ModelPageRow, ctx: ModelPageCtx): (ActionItem | undefined)[] => [
   ctx.onArchive && {
     key: "archive",
-    label: "Archive…",
+    label: "Archive model…",
     group: "danger",
     icon: Archive,
     danger: true,

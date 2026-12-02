@@ -3,23 +3,23 @@ import { describe, it, expect, vi } from "vitest";
 import { buildModelActions, buildModelPageActions, type ModelPageCtx } from "./model";
 import { modelLabels } from "../model-labels";
 
-const all: ModelPageCtx = { onNewAsset: () => {}, onEdit: () => {}, onDuplicate: () => {}, onPrintLabels: () => {}, onArchive: () => {}, onRestore: () => {} };
+const all: ModelPageCtx = { onEdit: () => {}, onDuplicate: () => {}, onPrintLabels: () => {}, onArchive: () => {}, onRestore: () => {} };
 const keys = (isActive: boolean | undefined, ctx: ModelPageCtx = all, labelCount = 3) => buildModelPageActions({ name: "Aura", isActive, labelCount }, ctx).items.map((i) => i.key);
 
 describe("buildModelPageActions", () => {
   it("an active model offers Archive (last, red, confirmed) and never Restore", () => {
-    expect(keys(true)).toEqual(["new-asset", "edit", "duplicate", "print-labels", "archive"]);
+    expect(keys(true)).toEqual(["edit", "duplicate", "print-labels", "archive"]);
     const archive = buildModelPageActions({ name: "Aura", isActive: true, labelCount: 1 }, all).items.at(-1)!;
     expect(archive.danger).toBe(true);
     expect(archive.confirm?.confirmLabel).toBe("Archive model");
   });
 
-  it("an archived model offers Restore (reachable) and no Archive or New asset", () => {
+  it("an archived model offers Restore (reachable) and no Archive", () => {
     expect(keys(false)).toEqual(["edit", "duplicate", "print-labels", "restore"]);
   });
 
   it("a verb without its handler is absent, and Print labels is absent with nothing to print", () => {
-    expect(keys(true, { ...all, onEdit: undefined, onArchive: undefined, onDuplicate: undefined }, 0)).toEqual(["new-asset"]);
+    expect(keys(true, { ...all, onEdit: undefined, onArchive: undefined, onDuplicate: undefined }, 0)).toEqual([]);
   });
 });
 

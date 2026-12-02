@@ -951,6 +951,26 @@ reverse writes for the exact ids it touched (`markUnreadManyNative`, `undismissM
   or kit `locationId`. A new write path that touches `locationId` MUST call it:
   `convex/locationMovementGuard.test.ts` discovers location writes and fails otherwise (add the new file to its
   `EXPECTED_DISCOVERED` map only after it stamps). An absent value prints `—`, never a guess.
+- **A location count is CLIENT state, never a stored record** (BK-A2, owner decision 2026-12-01, FEATUREDOCS/08). Do not add a
+  `stocktakes` table or a count-session field: the session lives in `useLocationCount` and is gone when the dialog closes; the activity
+  log (each resolved line is its own audited write) is the record. It compares against `locationCount.expected` (units that should be
+  ON THE SHELF: `expectedOnShelf`, never a unit out on a job or in maintenance) and resolves a discrepancy only with an existing
+  write that has its own exact Undo: `Move here` is the unit's audited Move (it stamps `lastMovementAt` through the one writer),
+  `Report missing` is `reportIssueNative` as Lost / missing (needs no photo) with `undoReportNative`. Scanning goes through
+  `scanLookup.resolve` and the ScanTarget registry, never a second camera. A place over `COUNT_UNIT_CAP` refuses to count rather
+  than claim things are missing.
+- **An asset's owner is two optional fields, one wording function** (`ownerUserId` an org member, checked with `assertMemberInOrg`;
+  `ownerName` free text; neither = `Owned`): `src/lib/asset-owner.ts` `ownerText` prints it on the page, the rail and the list.
+  Both are in `EDIT_TRACKED_FIELDS`, so the exact edit Undo covers them. The edit sheet's values (`asset-edit-values.ts`) must hold
+  every field the write sets, or an edit clears it (this once cleared the PO number).
+- **Kit member removal has an exact Undo from a snapshot in its own audit row** (BK-A, `convex/lib/kitMemberUndo.ts`,
+  `kitUndoWrites.ts`): `archiveNative` (Retire) and `removeSerializedItemNative` / `removeBulkItemNative` write
+  `details.kitUndo` (what they released); the Undo restores a member only while its asset is exactly as the release left it
+  and refuses the whole Undo otherwise. A new write that releases kit members records the same snapshot. Per-item
+  `Mark missing` is not a verb (state is derived).
+- **The model page's free-units strip is the Gear grid's own row** (`scheduleBoard.modelFree` → `deriveModelRow`, BK-A):
+  never write a second per-day availability formula for a model surface. Model Duplicate copies the accessory plan and checks
+  through `lib/modelDuplicate.ts` with a manifest its Undo checks child by child.
 
 ### Custom accessories — free text, but still a real accessory child
 A not-in-inventory accessory (`modelCustomAccessories` per model, `accessoryPlan.custom` per line,

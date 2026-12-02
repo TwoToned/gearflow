@@ -17,7 +17,8 @@ import { useStableNow } from "@/hooks/use-stable-now";
 import { useActiveOrganization, useSession } from "@/lib/auth-client";
 import { keyOfMs, localDayKey } from "@/lib/crew-planner";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
-import { jobsWord, phoneDayOf, scheduleCsv, type ScheduleJob } from "@/lib/schedule";
+import { jobsWord, phoneDayOf, rangeQueryMs, scheduleCsv, type ScheduleJob } from "@/lib/schedule";
+import { useJobSheetFacts, useSubHireRequests } from "./use-schedule-extras";
 import { cellAt, gearCsv, shortModelsOnDay } from "@/lib/schedule-gear";
 import { parseCell } from "@/lib/schedule-url";
 import { projectStatusLabels } from "@/lib/status-labels";
@@ -91,7 +92,7 @@ function ScheduleInner({ orgId }: { orgId: string | undefined }) {
       <Notes truncated={read.truncated} mode={url.mode} />
       {url.mode === "jobs" && <BulkBar selection={{ count: bulk.ticked.length, clear: bulk.clear }} actions={bulk.actions} noun="job" />}
       {phone && url.mode === "jobs" && bulk.ticked.length === 0 && <PhonePrimary primary={act.primary} />}
-      <Sheets url={url} read={read} phone={phone} nameOf={roster.nameOf} bulk={bulk} />
+      <Sheets orgId={orgId} url={url} read={read} phone={phone} nameOf={roster.nameOf} bulk={bulk} />
       <GateDialogs bulk={bulk} />
     </div>
   );
@@ -159,13 +160,15 @@ function Notes({ truncated, mode }: { truncated: boolean; mode: "jobs" | "gear" 
 
 /** The job sheet (both views: a Gear cell's `Held by` row opens it), the day sheet (Jobs, desktop) and the model-day sheet (Gear). */
 /** The Gear cell's sheet, read from the LIVE grid by `?cell=`. */
-function GearSheet({ url, read }: { url: ScheduleUrl; read: Read }) {
+function GearSheet({ orgId, url, read }: { orgId: string | undefined; url: ScheduleUrl; read: Read }) {
   const canSubHire = useCanDo("subHire", "create");
   const canModel = useCanDo("model", "read");
   const cell = parseCell(url.view.cell);
   const opened = cell && read.gear.data ? cellAt(read.gear.data, cell.modelId, cell.day) : null;
   const category = opened?.row.categoryId ? read.categoryName(opened.row.categoryId) : null;
-  return <ModelDaySheet opened={opened} categoryName={category} onOpenJob={url.openJob} onClose={() => url.openCell(null)} canSubHire={canSubHire} canModel={canModel} />;
+  const range = React.useMemo(() => rangeQueryMs(url.range), [url.range]);
+  const requests = useSubHireRequests(orgId, range, !!opened);
+  return <ModelDaySheet opened={opened} categoryName={category} requests={requests} onOpenJob={url.openJob} onClose={() => url.openCell(null)} canSubHire={canSubHire} canModel={canModel} />;
 }
 
 /** A clash row's day, kept inside the range the grid was read for (a clash can start before the week does). */
@@ -190,20 +193,22 @@ function DaySheetHost({ url, read }: { url: ScheduleUrl; read: Read }) {
   );
 }
 
-function Sheets({ url, read, phone, nameOf, bulk }: { url: ScheduleUrl; read: Read; phone: boolean; nameOf: Map<string, string>; bulk: Bulk }) {
+function Sheets({ orgId, url, read, phone, nameOf, bulk }: { orgId: string | undefined; url: ScheduleUrl; read: Read; phone: boolean; nameOf: Map<string, string>; bulk: Bulk }) {
   const open = read.jobs.data?.jobs.find((j) => j.id === url.view.job) ?? null;
   const pm = open?.projectManagerId ?? null;
+  const facts = useJobSheetFacts(orgId, open?.id);
   return (
     <>
       <JobSheet
         job={open}
+        facts={facts}
         pmName={pm ? nameOf.get(pm) : undefined}
         onClose={() => url.openJob(null)}
         verbs={open ? bulk.sheetVerbsFor(open) : undefined}
         onOpenClash={(modelId, startMs) => url.openCell(clashCellKey(url, modelId, startMs))}
       />
       {!phone && url.mode === "jobs" && <DaySheetHost url={url} read={read} />}
-      <GearSheet url={url} read={read} />
+      <GearSheet orgId={orgId} url={url} read={read} />
     </>
   );
 }

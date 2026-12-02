@@ -45,10 +45,11 @@ function useNeedsAttentionSources(orgId: string | undefined) {
   const projectOrg = gated(orgId, permissions, "project");
   const stats = useNativeDashboardStats(projectOrg);
   // Counted under subHire, opened on Suppliers: the read runs only when both are open.
-  const subHireOverdue = useNativeSubHireStats(gated(orgId, permissions, "subHire", "supplier"))?.overdueReturns;
+  const subHireStats = useNativeSubHireStats(gated(orgId, permissions, "subHire", "supplier"));
+  const subHireOverdue = subHireStats?.overdueReturns;
   const overbookings = useNativeOverbookingCounts(projectOrg);
   const finance = useNativeOrgFinanceCounts(gated(orgId, permissions, "invoice"));
-  const blockers = useNativeBlocking(projectOrg) as { projectId: string }[] | undefined;
+  const blockers = useNativeBlocking(projectOrg) as { projectId: string; projectNumber?: string; projectName?: string }[] | undefined;
   const crewOffers = useNativePendingCrewOffers(gated(orgId, permissions, "project", "crew"));
   const canMaintenance = gated(orgId, permissions, "maintenance") !== undefined;
   return {
@@ -57,6 +58,7 @@ function useNeedsAttentionSources(orgId: string | undefined) {
     stats: stats.data,
     maintenance: canMaintenance ? stats.data : undefined,
     subHireOverdue,
+    subHireFirst: subHireStats?.firstOverdue,
     overbookings,
     // null = the server says this role can't read invoices: no line, never a crash.
     finance: finance ?? undefined,

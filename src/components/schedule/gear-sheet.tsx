@@ -12,6 +12,7 @@ import { formatDateDayMonth, formatWeekdayDayMonth } from "@/lib/formatters";
 import { claimsOnDay, risksOn, shortfallsOn, type GearCell, type GearClaim, type GearRow, type OpenedGearCell } from "@/lib/schedule-gear";
 import { intentStyles } from "@/lib/status-colors";
 import { cn } from "@/lib/utils";
+import type { SubHireRequest } from "./use-schedule-extras";
 
 /**
  * The model-day sheet (spec §9o.4): what a Gear cell opens. Serviceable, Held and
@@ -28,6 +29,8 @@ interface Props {
   opened: OpenedCell | null;
   /** The model's category name, for the kicker above the title (null = none). */
   categoryName?: string | null;
+  /** Sub-hire items asked of a supplier over the range (any model); this sheet shows the model's that cover its day. */
+  requests?: SubHireRequest[];
   onOpenJob: (id: string) => void;
   onClose: () => void;
   canSubHire: boolean;
@@ -52,6 +55,34 @@ function Claims({ title, claims, onOpenJob }: { title: string; claims: GearClaim
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** `Sub-hire requested n`: supplier, quantity and window; the shortfall stays until the gear arrives (the Overbookings board does not count sub-hire stock). */
+function RequestedRows({ rows }: { rows: SubHireRequest[] }) {
+  if (rows.length === 0) return null;
+  const range = (r: SubHireRequest) => {
+    const a = formatDateDayMonth(displayDate(keyOfMs(r.startMs)));
+    const b = formatDateDayMonth(displayDate(keyOfMs(r.endMs)));
+    return a === b ? a : `${a} – ${b}`;
+  };
+  return (
+    <section aria-label="Sub-hire requested" className="flex flex-col gap-1">
+      <h3 className="text-caption font-medium uppercase tracking-wide text-muted">
+        Sub-hire requested <span className="font-mono normal-case">{rows.length}</span>
+      </h3>
+      <ul className="flex flex-col divide-y divide-line">
+        {rows.map((r) => (
+          <li key={`${r.orderId}-${r.modelId}`} className="flex min-h-11 items-center gap-2 text-ui-text text-ink">
+            <span className="min-w-0 flex-1 truncate">{r.supplierName ?? "Supplier"}</span>
+            <span className="font-mono text-muted">
+              {r.quantity} · {range(r)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-caption text-muted">The shortfall stays until the gear arrives.</p>
     </section>
   );
 }
@@ -124,7 +155,7 @@ function HeadLine({ opened }: { opened: OpenedCell }) {
   return <span className="font-mono">{cell.free} free</span>;
 }
 
-function SheetBody({ opened, categoryName, onOpenJob, canSubHire, canModel }: Omit<Props, "opened" | "onClose"> & { opened: OpenedCell }) {
+function SheetBody({ opened, categoryName, requests, onOpenJob, canSubHire, canModel }: Omit<Props, "opened" | "onClose"> & { opened: OpenedCell }) {
   const [subHire, setSubHire] = React.useState(false);
   const { row, cell, dayStart } = opened;
   const on = claimsOnDay(row, dayStart);
@@ -145,6 +176,7 @@ function SheetBody({ opened, categoryName, onOpenJob, canSubHire, canModel }: Om
       <RiskLine cell={cell} who={risk} />
       <Claims title={cell.unknown ? "Held by (may be incomplete)" : "Held by"} claims={on.held} onOpenJob={onOpenJob} />
       <Claims title={cell.unknown ? "Pencilled, holds nothing (may be incomplete)" : "Pencilled, holds nothing"} claims={on.pencilled} onOpenJob={onOpenJob} />
+      <RequestedRows rows={(requests ?? []).filter((r) => r.modelId === row.modelId && r.startMs < dayStart + 86_400_000 && r.endMs >= dayStart)} />
       <Verbs opened={opened} canSubHire={canSubHire} canModel={canModel} onSubHire={() => setSubHire(true)} />
       <SubHireShortfallDialog
         open={subHire}
@@ -158,12 +190,12 @@ function SheetBody({ opened, categoryName, onOpenJob, canSubHire, canModel }: Om
   );
 }
 
-export function ModelDaySheet({ opened, categoryName, onOpenJob, onClose, canSubHire, canModel }: Props) {
+export function ModelDaySheet({ opened, categoryName, requests, onOpenJob, onClose, canSubHire, canModel }: Props) {
   const side = useIsMobile() ? "bottom" : "right";
   return (
     <Sheet open={!!opened} onOpenChange={(o) => !o && onClose()}>
       <SheetContent side={side} className="overflow-y-auto sm:max-w-md">
-        {opened && <SheetBody opened={opened} categoryName={categoryName} onOpenJob={onOpenJob} canSubHire={canSubHire} canModel={canModel} />}
+        {opened && <SheetBody opened={opened} categoryName={categoryName} requests={requests} onOpenJob={onOpenJob} canSubHire={canSubHire} canModel={canModel} />}
       </SheetContent>
     </Sheet>
   );

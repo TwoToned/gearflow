@@ -14,6 +14,8 @@ import { intentStyles, getStatusIntent } from "@/lib/status-colors";
 import { moveSkipReason } from "@/lib/schedule-move";
 import { projectStatusLabels } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
+import { useFormatters } from "@/components/providers/format-provider";
+import type { JobSheetFacts } from "./use-schedule-extras";
 
 /**
  * The Schedule's two side sheets (spec §9o.3): the JOB sheet (a bar or label
@@ -118,21 +120,38 @@ function whenLine(job: ScheduleJob): string {
   return `${range} · ${days} ${days === 1 ? "day" : "days"}`;
 }
 
-function Facts({ job, pmName }: { job: ScheduleJob; pmName: string | undefined }) {
+function Facts({ job, pmName, facts }: { job: ScheduleJob; pmName: string | undefined; facts?: JobSheetFacts }) {
+  const { formatCurrency } = useFormatters();
   return (
     <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-2 text-ui-text">
       <dt className="text-muted">When</dt>
       <dd className="text-ink">{whenLine(job)}</dd>
+      {facts?.truck && (
+        <>
+          <dt className="text-muted">Truck</dt>
+          <dd className="font-mono text-ink">{facts.truck}</dd>
+        </>
+      )}
       {job.clientName && (
         <>
           <dt className="text-muted">Client</dt>
-          <dd className="text-ink">{job.clientName}</dd>
+          <dd className="text-ink">
+            {job.clientName}
+            {facts?.contact && <span className="text-muted"> · {facts.contact}</span>}
+          </dd>
         </>
       )}
       {pmName && (
         <>
           <dt className="text-muted">PM</dt>
           <dd className="text-ink">{pmName}</dd>
+        </>
+      )}
+      {/* Absent (never $0) for a caller below the job-cost line; an unquoted job has no value to show. */}
+      {facts?.value && (
+        <>
+          <dt className="text-muted">Value</dt>
+          <dd className="font-mono text-ink">{formatCurrency(facts.value.total)}</dd>
         </>
       )}
       <dt className="text-muted">Gear</dt>
@@ -159,12 +178,15 @@ function LockedDates({ job }: { job: ScheduleJob }) {
 
 export function JobSheet({
   job,
+  facts,
   pmName,
   onClose,
   verbs,
   onOpenClash,
 }: {
   job: ScheduleJob | null;
+  /** Truck, client contact and value (the opened job's point read); absent while it loads or for a role without them. */
+  facts?: JobSheetFacts;
   pmName: string | undefined;
   onClose: () => void;
   verbs?: JobSheetVerbs;
@@ -187,7 +209,7 @@ export function JobSheet({
                 {word && job.clash !== "unknown" && <span className={cn("font-medium", intentStyles[word.intent].text)}>{word.label}</span>}
               </SheetDescription>
             </SheetHeader>
-            <Facts job={job} pmName={pmName} />
+            <Facts job={job} pmName={pmName} facts={facts} />
             <ClashRows job={job} onOpenClash={onOpenClash} />
             <LockedDates job={job} />
             <SheetFooter className="flex-col gap-2 sm:flex-col">

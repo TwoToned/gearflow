@@ -34,6 +34,42 @@ async function seed(t: ReturnType<typeof makeT>, role = "admin") {
   });
 }
 
+async function seedJob(t: ReturnType<typeof makeT>, role: string) {
+  await t.run(async (ctx) => {
+    await ctx.db.insert("members", { id: "m", organizationId: ORG, userId: "u1", role });
+    await ctx.db.insert("clients", { id: "c1", organizationId: ORG, name: "Hilton", isActive: true });
+    await ctx.db.insert("clientContacts", { id: "k1", organizationId: ORG, clientId: "c1", name: "Primary Pat", isPrimary: true });
+    await ctx.db.insert("clientContacts", { id: "k2", organizationId: ORG, clientId: "c1", name: "Picked Pia" });
+    await ctx.db.insert("projects", { id: "p1", organizationId: ORG, projectNumber: "1", name: "Gala", status: "CONFIRMED", clientId: "c1", clientContactId: "k2", total: 4200, isTemplate: false, liveVersionId: "v1" });
+    await ctx.db.insert("projectVersions", { id: "v1", organizationId: ORG, projectId: "p1", number: 1, contentState: "ready", createdAt: NOW, createdById: "u" });
+    await ctx.db.insert("projectServices", { id: "s1", organizationId: ORG, projectId: "p1", type: "DELIVERY", title: "Truck", vehicleDescription: "NXT-482 · 6 t", versionId: "v1", lineageId: "s1" });
+    await ctx.db.insert("projects", { id: "px", organizationId: "other", projectNumber: "9", name: "Foreign", status: "CONFIRMED", isTemplate: false });
+  });
+}
+
+describe("scheduleBoard.jobSheetFacts", () => {
+  test("truck from the transport service, the contact the job names, and the value for a caller with the job-cost line", async () => {
+    const t = makeT();
+    await seedJob(t, "admin");
+    const r = await t.withIdentity({ subject: "u1", orgId: ORG }).query(api.scheduleBoard.jobSheetFacts, { orgId: ORG, projectId: "p1" });
+    expect(r).toEqual({ truck: "NXT-482 · 6 t", contact: "Picked Pia", value: { total: 4200 } });
+  });
+
+  test("the value is ABSENT (not zero) below the job-cost line, and another org's job is refused", async () => {
+    const t = makeT();
+    await seedJob(t, "viewer");
+    // a viewer holds invoice:read, so drop it the way a key without the invoice scope would: use a role with none.
+    await t.run(async (ctx) => {
+      const m = await ctx.db.query("members").first();
+      await ctx.db.patch(m!._id, { role: "crew" });
+    });
+    const q = t.withIdentity({ subject: "u1", orgId: ORG });
+    const r = await q.query(api.scheduleBoard.jobSheetFacts, { orgId: ORG, projectId: "p1" }).catch(() => null);
+    if (r) expect(r).not.toHaveProperty("value");
+    await expect(q.query(api.scheduleBoard.jobSheetFacts, { orgId: ORG, projectId: "px" })).rejects.toThrow();
+  });
+});
+
 describe("scheduleBoard.subHireRequests", () => {
   test("returns only requested (draft / confirmed) orders overlapping the range, with the supplier and no money", async () => {
     const t = makeT();

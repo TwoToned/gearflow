@@ -49,7 +49,7 @@ vi.mock("@/hooks/use-native-project-writes", () => ({
   useNativeProjectStatus: () => ({ updateStatus: vi.fn() }),
   useProjectWrites: () => ({ updateSchedule: vi.fn(), undoUpdate: vi.fn() }),
 }));
-vi.mock("convex/react", () => ({ useConvex: () => ({ query: vi.fn() }) }));
+vi.mock("convex/react", () => ({ useConvex: () => ({ query: vi.fn() }), useMutation: () => vi.fn() }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 const ms = (d: string) => Date.parse(`${d}T00:00:00.000Z`);
@@ -93,6 +93,10 @@ vi.mock("@/hooks/use-authed-query", async () => {
         q.jobsCalled += 1;
         q.args = args;
         return { truncated: q.truncated, models: [{ id: "m1", name: "EM4 receiver", categoryId: "cat1" }], jobs: q.jobs ?? jobs };
+      }
+      if (getFunctionName(f) === "scheduleBoard:jobSheetFacts") return { truck: "NXT-482 · 6 t", contact: "Pia Picked", value: { total: 4200 } };
+      if (getFunctionName(f) === "scheduleBoard:subHireRequests") {
+        return { truncated: false, rows: [{ modelId: "m1", orderId: "o1", orderNumber: "SH-0001", status: "DRAFT", supplierName: "Scene Change", quantity: 2, startMs: ms("2026-11-10"), endMs: ms("2026-11-12") }] };
       }
       return undefined;
     },
@@ -343,6 +347,22 @@ describe("Schedule, Gear view (D81)", () => {
     const unknown = screen.getByRole("button", { name: "Beltpack, 2026-11-11: —, not checked" });
     expect(unknown.textContent).not.toMatch(/[0-9]/);
     expect(within(screen.getByRole("table")).getAllByText("1 short")).toHaveLength(1);
+  });
+
+  it("the job sheet adds Truck, the client contact and Value; the model-day sheet lists Sub-hire requested", async () => {
+    nav.search = "job=2337";
+    const first = render(<SchedulePage />);
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText("NXT-482 · 6 t")).toBeTruthy();
+    expect(within(sheet).getByText(/Pia Picked/)).toBeTruthy();
+    expect(within(sheet).getByText("Value")).toBeTruthy();
+    first.unmount();
+    nav.search = "view=gear&cell=m1%3A2026-11-11";
+    render(<SchedulePage />);
+    const gear = await screen.findByRole("dialog");
+    expect(within(gear).getByText("Sub-hire requested")).toBeTruthy();
+    expect(within(gear).getByText("Scene Change")).toBeTruthy();
+    expect(within(gear).getByText(/shortfall stays until the gear arrives/)).toBeTruthy();
   });
 
   it("Month shrinks a cell to the number, -2 for a shortfall", () => {

@@ -4,6 +4,8 @@ import { deriveGearGrid } from "./lib/gearGrid";
 import { callerMayRead, requireOrgReadFor } from "./lib/auth";
 import { isConfirmedOrLater } from "./lib/availabilityCore";
 import type { Doc } from "./_generated/dataModel";
+import { liveRows } from "./lib/versionScope";
+import { canSeeJobCost } from "./lib/crewPayVisibility";
 import { loadSchedule } from "./lib/scheduleFetch";
 import { loadSubHireRequests } from "./lib/scheduleSubHireRequests";
 import type { JobFacts } from "./lib/scheduleBoard";
@@ -97,6 +99,39 @@ export const subHireRequests = query({
   },
 });
 
+/**
+ * The facts the Schedule's JOB SHEET adds to the board row (spec §9o.5 `jobSheet()`): the truck
+ * (the vehicle on a DELIVERY / PICKUP service, if one is booked), the client contact the job names (else the
+ * client's primary contact) and the job's value. A point read for ONE opened job, not a per-row
+ * field on the bounded `jobs` sweep (that would fan out services and contacts across every job in
+ * the window). Value is the quoted total: ABSENT (never zero) for a caller who fails the job-cost
+ * line (`canSeeJobCost`); an unquoted job has no value either.
+ */
+export const jobSheetFacts = query({
+  args: { orgId: v.string(), projectId: v.string() },
+  handler: async (ctx, { orgId, projectId }) => {
+    await requireOrgReadFor(ctx, orgId, "project");
+    if (!(await callerMayRead(ctx, orgId, "project"))) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "You do not have access to jobs." });
+    }
+    const p = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", projectId)).first();
+    if (!p || p.organizationId !== orgId) throw new ConvexError({ code: "NOT_FOUND", message: "Project not found." });
+
+    const services = p.liveVersionId ? await liveRows(ctx, p, "projectServices") : [];
+    const truck = services.filter((s) => (s.type === "DELIVERY" || s.type === "PICKUP") && s.vehicleDescription).map((s) => s.vehicleDescription as string)[0] ?? null;
+
+    let contact: string | null = null;
+    if (p.clientId) {
+      const rows = await ctx.db.query("clientContacts").withIndex("by_clientId", (q) => q.eq("clientId", p.clientId!)).take(50);
+      const mine = rows.filter((c) => c.organizationId === orgId);
+      const picked = (p.clientContactId ? mine.find((c) => c.id === p.clientContactId) : undefined) ?? mine.find((c) => c.isPrimary) ?? null;
+      contact = picked?.name ?? null;
+    }
+    const value = (await canSeeJobCost(ctx, orgId)) && p.total != null ? { total: p.total } : null;
+    return { truck, contact, ...(value ? { value } : {}) };
+  },
+});
+
 export const jobs = query({
   args: { orgId: v.string(), startMs: v.number(), endMs: v.number() },
   handler: async (ctx, { orgId, startMs, endMs }) => {
@@ -118,6 +153,11 @@ export const agentOps: AgentOpsAnnotations = {
   },
   subHireRequests: {
     summary: "Sub-hire items asked of a supplier (order still draft or confirmed) over a date range: model, supplier, quantity, hire window. No money.",
+    danger: "low",
+    mcpTier: 3,
+  },
+  jobSheetFacts: {
+    summary: "One job's truck (transport vehicle), client contact and quoted value (value only with the job-cost line).",
     danger: "low",
     mcpTier: 3,
   },

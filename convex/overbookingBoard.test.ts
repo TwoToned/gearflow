@@ -311,6 +311,8 @@ describe("overbookingBoard.counts (dashboard chips)", () => {
       hardCount: bundle.gearHard.length,
       pencilledCount: bundle.gearPencilled.length,
       saleStockCount: bundle.saleStockToProcure.length,
+      // The first pencilled collision's job numbers (Home's `#a vs #b` detail), from the same row the board lists.
+      firstPencilledJobs: bundle.gearPencilled[0].projects.slice(0, 2).map((p) => p.projectNumber),
     });
     expect(counts.hardCount).toBe(1);
     expect(counts.pencilledCount).toBe(1);

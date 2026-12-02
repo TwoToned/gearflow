@@ -64,7 +64,6 @@ vi.mock("@/hooks/use-native-equipment-tab", () => ({
 vi.mock("@/hooks/use-line-item-writes", () => ({ useLineItemWrites: () => ({ removeMany: vi.fn(), update: vi.fn() }) }));
 vi.mock("@/server/org-members", () => ({ getOrgMembers: vi.fn(async () => ({ members: [] })) }));
 vi.mock("@/server/projects", () => ({ peekNextProjectNumber: vi.fn(async () => "P-9") }));
-vi.mock("@/components/clients/quick-create-client", () => ({ QuickCreateClient: () => null }));
 vi.mock("@/components/assets/quick-create-location", () => ({ QuickCreateLocation: () => null }));
 vi.mock("@/components/projects/equipment-add-bar", () => ({ EquipmentAddBar: ({ projectId }: { projectId: string }) => <div data-testid="add-bar">adding to {projectId}</div> }));
 
@@ -252,6 +251,7 @@ describe("NewJobWizard", () => {
       await user.click(screen.getByRole("button", { name: "Start from template" }));
       await user.click(await screen.findByText("Gala dinner · 2 lines"));
       await waitFor(() => expect(applyT).toHaveBeenCalledWith("draft1", "t1"));
+      await user.click(screen.getByRole("button", { name: /Site, description and discount/ }));
       await waitFor(() => expect((screen.getByPlaceholderText("Brief description of the job") as HTMLTextAreaElement).value).toBe("Ballroom"));
       // The user's next edit autosaves: the saved baseline already holds the applied values, so nothing server-written is sent back stale.
       update.mockClear();

@@ -45,8 +45,13 @@ The same eleven kinds, grid and per-user save, in a calmer skin:
     `Add widget` offers the panel again (once, as its first kind) when neither is on the
     board (`addableKinds`).
   - A stat tile doesn't navigate while customising.
-  - The keyboard handle (↑↓ Enter Delete) and the per-widget ⋯ (Move, Width, Hide) from
-    §6c.3 are deferred follow-ups.
+  - Each widget title is focusable in Customise (↑↓ moves it one place in reading order, Enter opens its ⋯,
+    Delete hides it), and the per-widget ⋯ (`buildHomeWidgetActions`, `src/lib/row-actions/home-widget.ts`) holds
+    Move up / Move down, Width presets (Quarter … Full, clamped to the widget's min/max by
+    `src/lib/dashboard-widget-moves.ts`) and Hide from Home. Every change goes through the same layout write and Undo toast.
+  - On the floor / Upcoming rows carry a ⋯ (`buildHomeJobRowActions`: Open on the floor, Open job, Jobs · Booked, Copy link); an
+    On the floor row opens the job's floor (`/warehouse/[id]`, or the job without `warehouse:read`). My tasks' ⋯ adds Due today /
+    Due tomorrow (the existing task `update`, exact Undo).
 - **Phone.** The board is read-only, in the saved (y, x) order, with the stat tiles two to
   a row. Customise is absent; the ⋯ sheet says it is on desktop. `+ New job` is a sticky
   bar above the bottom nav (`PinnedAboveBottomNav`).
@@ -303,3 +308,8 @@ desktop.
   - `src/lib/dashboard-widgets.test.ts` (D87 order, no overlaps, every kind present, a
     pre-D87 saved board still loads, one setup slot);
   - `src/lib/row-actions/home-page.test.ts`.
+
+## Fidelity pass 2 (2026-12)
+- Needs attention lines carry a muted detail (BK-S): the blocker's `#number name` (already on `dashboardLists.blocking`), the longest-overdue sub-hire `SH-0012 Supplier` (`dashboardSubHire.bundle.firstOverdue`) and the first pencilled pair `#2350 vs #2341` (`overbookingBoard.counts.firstPencilledJobs`). Absent data prints no detail.
+- Customise is a hairline strip under the header (`DashboardCustomizeBar`: "Customising Home", the gesture hint, `Add widget`, `Reset layout`); `Done` stays the header primary.
+- A widget lays its rows out by its own board width (`WidgetColumnsContext`, `src/lib/dashboard-widget-layout.ts`): Recent activity is 1 / 2 / 3 columns at < 6 / 6-8 / 9+, Needs attention is two columns from 6. Recent activity rows are full-width hairline links with dot-word status; test rows link to the test-and-tag record (`dashboardActivity.bundle` now returns the test asset `id`).

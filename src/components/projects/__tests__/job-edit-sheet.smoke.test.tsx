@@ -59,7 +59,6 @@ vi.mock("@/hooks/use-org-tags", () => ({ useOrgTags: () => [] }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/server/org-members", () => ({ getOrgMembers: vi.fn(async () => ({ members: [] })) }));
 vi.mock("@/server/projects", () => ({ peekNextProjectNumber: vi.fn(async () => "P-9") }));
-vi.mock("@/components/clients/quick-create-client", () => ({ QuickCreateClient: () => null }));
 vi.mock("@/components/assets/quick-create-location", () => ({ QuickCreateLocation: () => null }));
 vi.mock("convex/react", () => ({
   useConvex: () => ({ query: vi.fn(async () => ({ rows: impactRows })) }),
@@ -115,6 +114,7 @@ describe("JobEditSheet", () => {
     impactRows = [{ modelId: "m1", modelName: "Sennheiser EM4", qty: 2, projectNumbers: ["#2338"] }];
     render(<JobEditSheet projectId="p1" />);
     await screen.findByText("Edit job");
+    fireEvent.click(screen.getByRole("button", { name: "Rental dates" }));
     fireEvent.click(screen.getByRole("button", { name: "1 week" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
     expect(await screen.findByText(/Moving these dates creates a shortage/)).toBeTruthy();
@@ -129,6 +129,7 @@ describe("JobEditSheet", () => {
     impactRows = [{ modelId: "m1", modelName: "X", qty: 1, projectNumbers: ["#1"] }];
     render(<JobEditSheet projectId="p1" />);
     await screen.findByText("Edit job");
+    fireEvent.click(screen.getByRole("button", { name: "Rental dates" }));
     fireEvent.click(screen.getByRole("button", { name: "1 week" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));

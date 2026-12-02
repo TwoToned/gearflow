@@ -131,7 +131,7 @@ function EditForm({ project, close }: { project: EditableProject; close: () => v
       >
         <div className="space-y-8">
           <Section title="Job">
-            <ProjectFields form={form} state={state} sections={["job", "schedule"]} />
+            <ProjectFields form={form} state={state} sections={["job", "schedule", "detail"]} />
           </Section>
           <Section title="Where">
             <ProjectFields form={form} state={state} sections={["where"]} />

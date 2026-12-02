@@ -22,12 +22,14 @@ const STARTS: { value: StartStatus; label: string }[] = [
  * derived totals and the discount is the server's `discountAmount` (no cents).
  */
 export function StepReview({
-  values, clientName, locationName, managerCount, number, data, discountAmount, others, startsAs, onStartsAs, onEdit,
+  values, clientName, locationName, managerCount, managerNames, number, data, discountAmount, others, startsAs, onStartsAs, onEdit,
 }: {
   values: ProjectFormValues;
   clientName?: string;
   locationName?: string;
   managerCount: number;
+  /** The managers' names, when the wizard resolved them (else the count prints). */
+  managerNames?: string[];
   number?: string;
   data: WizardLines;
   discountAmount: number;
@@ -46,7 +48,7 @@ export function StepReview({
         <Row label="Code" value={number ?? values.projectNumber} mono />
         <Row label="Client" value={clientName} />
         <Row label="Type" value={values.type ? PROJECT_TYPE_LABELS[values.type] : undefined} />
-        <Row label="Managers" value={managerCount ? `${managerCount} assigned` : undefined} />
+        <Row label="Managers" value={managerNames?.length ? managerNames.join(", ") : managerCount ? `${managerCount} assigned` : undefined} />
         <Row label="Tags" value={values.tags?.length ? values.tags.join(", ") : undefined} />
       </Section>
       <Section title="When" onEdit={() => onEdit("who")}>
@@ -75,6 +77,12 @@ export function StepReview({
           </button>
         ))}
       </div>
+      <p className="t-micro text-muted">Status moves on from the Overview stepper once the job exists.</p>
+      <p className="text-table-cell text-ink-2">
+        <span className="text-muted">Creates</span> Job {number ?? values.projectNumber ?? ""} as {STARTS.find((s) => s.value === startsAs)?.label} · {data.lines.length} line
+        {data.lines.length === 1 ? "" : "s"}
+        {managerCount > 0 ? ` · ${managerCount} manager${managerCount === 1 ? "" : "s"}` : ""}. Finishes the draft you already have.
+      </p>
     </div>
   );
 }
@@ -105,7 +113,9 @@ function WhatBody({ data, discountAmount }: { data: WizardLines; discountAmount:
 }
 
 const windowText = (v: ProjectFormValues) =>
-  v.projectStartDate || v.projectEndDate ? `${v.projectStartDate ?? "…"} – ${v.projectEndDate ?? "…"}` : "Same as rental";
+  v.projectStartDate || v.projectEndDate
+    ? (rentalDatesLabel(v.projectStartDate as string | undefined, (v.projectEndDate || v.projectStartDate) as string | undefined) ?? `${v.projectStartDate ?? "…"} – ${v.projectEndDate ?? "…"}`)
+    : "Same as rental";
 
 function Section({ title, onEdit, children }: { title: string; onEdit: () => void; children: ReactNode }) {
   return (

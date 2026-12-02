@@ -28,7 +28,9 @@ import { fireConfettiFromElement } from "@/lib/confetti";
 import { jobHeaderProps, rentalDatesLabel, type JobHeaderInput, type LabelDocType } from "@/lib/job-header";
 import { ALL_PROJECT_STATUSES, CELEBRATED_STATUSES, projectStatusLabel } from "@/lib/job-lifecycle";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
-import type { JobTabKey } from "@/lib/job-tabs";
+import { jobTabLabel, type JobTabKey } from "@/lib/job-tabs";
+import { jobIdentityLine } from "@/lib/job-identity";
+import { usePhoneHeader } from "@/components/layout/shell-header";
 import { cn, focusRing } from "@/lib/utils";
 import { formatLabel } from "@/lib/formatters";
 import { PROJECT_TYPE_LABELS } from "@/lib/project-type-labels";
@@ -141,6 +143,13 @@ function metaParts(project: JobHeaderProject): React.ReactNode[] {
   ];
 }
 
+/** The top bar's phone identity line (`Equipment · Confirmed · 12 – 14 Nov`) and the job's ⋯. */
+function useJobPhoneHeader(project: JobHeaderProject, activeTab: JobTabKey | undefined, menu: ActionMenuSpec | undefined) {
+  const dates = rentalDatesLabel(project.rentalStartDate, project.rentalEndDate);
+  const identity = activeTab ? jobIdentityLine({ tab: jobTabLabel(activeTab), status: projectStatusLabel(project.status), dates }) : undefined;
+  usePhoneHeader({ identity, menu });
+}
+
 function CancelledNotice({ onSetStatus, canUpdate, onDelete, status }: {
   onSetStatus: (next: string) => void;
   canUpdate: boolean;
@@ -245,8 +254,11 @@ export function JobHeader({
   onOpenVersions,
   onMakeLive,
   onOpenDiscussion,
+  activeTab,
 }: {
   project: JobHeaderProject;
+  /** The open tab, for the phone header's identity line (`Equipment · Confirmed · 12 – 14 Nov`). */
+  activeTab?: JobTabKey;
   orgId: string | undefined;
   onOpenTab: (tab: JobTabKey) => void;
   onOpenVersions: () => void;
@@ -308,6 +320,9 @@ export function JobHeader({
     },
   });
 
+  // The phone header (top bar) carries the job's identity line and its ⋯; the row's own ⋯ hides on a phone (one ⋯, not two).
+  useJobPhoneHeader(project, activeTab, props.menu);
+
   const setStatus = can.update ? <SetStatusMenu status={status} onPick={requestStatus} /> : null;
   const progress = props.progress ? { ...props.progress, action: setStatus } : undefined;
   const live = !isTemplate;
@@ -317,6 +332,7 @@ export function JobHeader({
       <DetailHeader
         {...props}
         meta={metaParts(project)}
+        menuInShellOnPhone
         progress={progress}
         onDocumentsOpenChange={(o) => o && setDocsOpened(true)}
         strip={isViewingVersion && live ? <JobVersionStrip onMakeLive={onMakeLive} /> : undefined}

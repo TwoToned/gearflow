@@ -150,6 +150,9 @@ decoder). Everything inside lives in `src/components/layout/palette/`:
 7. For `navigate_section`, ensure the target element has a matching `id` attribute
 8. Add new path segments to `knownSegments` in `extractEntityId()` if they could be mistaken for IDs (> 5 chars)
 
+## Job dates in the palette (BK-S, 2026-12)
+A project search result and a project Recent row carry `dates: { startMs, endMs }` (the rental window, `jobDates` in `convex/lib/searchResultResource.ts`; absent when either end is unset). It rides the same role-filtered rows as the rest of the result (the project type is dropped for a role that cannot read projects), so it needs no gate of its own. The palette prints it as a mono range at the right of the row.
+
 ## Adding New Entities to Search
 1. Add search case to the `search` query in `convex/globalSearch.ts` (through `ranked(type, …)` so `groups` counts it)
 2. Map the type to its RBAC resource in `SEARCH_RESULT_RESOURCE` (`convex/lib/searchResultResource.ts`) — a type missing there is never readable

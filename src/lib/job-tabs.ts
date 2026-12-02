@@ -49,6 +49,9 @@ const LABELS: Record<JobTabKey, string> = {
   versions: "Versions",
 };
 
+/** A tab's word without its count (the phone header's identity line names the open tab). */
+export const jobTabLabel = (key: JobTabKey): string => LABELS[key];
+
 /** What each tab owner feeds into its label. `undefined` = no count shown. */
 export interface JobTabCounts {
   tasks?: { done: number; total: number; overdue?: number };

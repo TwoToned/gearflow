@@ -214,8 +214,11 @@ the wizard) with Job · Where · Money sections (no Money for a template).
 
 `/projects/new` → `<NewJobWizard />`: three steps as words, **Who and when · What n ·
 Review** (no Site step, no helper rail). Step one is the shared `ProjectFields` (job +
-schedule), with Site, location and discount folded under it; a dates-and-availability
-line sits under the rental calendar (`projects.windowOverlap`: other jobs whose gear
+schedule): Name · Job code, Client · Contact, a collapsed `Rental dates` field that opens the inline calendar and presets,
+the job window as a `same as rental · Change` word (start/end date and time, `Reset to rental`), Type · Job manager(s), Tags;
+Description, Site and Discount are folded under `Site, description and discount ▾` (`ProjectFields` sections
+`detail` / `where` / `money`; the edit sheet shows `detail` with Job). A dates-and-availability
+line sits under the rental dates (`projects.windowOverlap`: other jobs whose gear
 window overlaps, plus busy-day dots on the calendar via `RangeCalendar`'s optional
 `busyDays`; the gear line reads the draft's own lines).
 - **Draft (D24).** The job row is written the first time it has a valid name
@@ -228,7 +231,9 @@ window overlaps, plus busy-day dots on the calendar via `RangeCalendar`'s option
   cancelled); its Undo exists only for a draft with no lines.
 - **What** is the Equipment tab's own `EquipmentAddBar` and write path pointed at the
   draft, plus the draft's lines (qty inline, price, `short n` / `unpriced`, ⋯, bulk
-  `Remove n`). Sub-hire, custom and sale lines are added from the job's Equipment tab.
+  `Remove n`, a `n lines · Totals $X` footer). Sub-hire, custom and sale add in place through the Equipment tab's own
+  `UnifiedAddDialog` / `SubHireOrderDialog` pointed at the draft (the same writes). Review prints the managers by name, the job
+  window formatted, a `Creates` line and the status note.
 - `?clientId=` pre-picks the client; an org switch resets the wizard (the draft is left).
 - The e2e harness drives it with Next, Next, Create job.
 

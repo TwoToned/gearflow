@@ -2,6 +2,7 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 /** The top bar renders the real trail, names the record via PageMeta, and sets document.title from it. */
 
@@ -28,6 +29,41 @@ const renderBar = (title?: string) =>
 beforeEach(() => {
   push.mockClear();
   pathname = "/projects/cm1abcdefghijklmnopqrstuv";
+});
+
+describe("TopBar phone header (identity line + Page actions, one page-context mechanism)", () => {
+  it("a page publishes its identity line and ⋯ through PageMeta; the menu runs the page's LATEST handler; both clear on unmount", async () => {
+    const calls: string[] = [];
+    const Page = ({ tag }: { tag: string }) => (
+      <PageMeta
+        title="#2341 Hilton gala"
+        identity="Equipment · Confirmed · 12 – 14 Nov"
+        menu={{ items: [{ key: "edit", label: "Edit job", group: "edit", onSelect: () => void calls.push(tag) }] }}
+      />
+    );
+    const tree = (tag: string | null) => (
+      <BreadcrumbProvider>
+        <TopBar />
+        {tag && <Page tag={tag} />}
+      </BreadcrumbProvider>
+    );
+    const { rerender } = render(tree("first"));
+    expect(screen.getByTestId("phone-identity").textContent).toBe("Equipment · Confirmed · 12 – 14 Nov");
+    rerender(tree("second")); // same signature, new closure: the menu must run THIS one
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Page actions" }));
+    await user.click(await screen.findByText("Edit job"));
+    expect(calls).toEqual(["second"]);
+    rerender(tree(null));
+    expect(screen.queryByTestId("phone-identity")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Page actions" })).toBeNull();
+  }, 30_000);
+
+  it("a page with no identity or menu shows neither", () => {
+    renderBar("Pippin");
+    expect(screen.queryByTestId("phone-identity")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Page actions" })).toBeNull();
+  });
 });
 
 describe("TopBar trail", () => {

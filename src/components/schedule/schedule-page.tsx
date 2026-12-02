@@ -17,8 +17,9 @@ import { useStableNow } from "@/hooks/use-stable-now";
 import { useActiveOrganization, useSession } from "@/lib/auth-client";
 import { keyOfMs, localDayKey } from "@/lib/crew-planner";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
-import { jobsWord, phoneDayOf, scheduleCsv, type ScheduleJob } from "@/lib/schedule";
-import { cellAt, gearCsv } from "@/lib/schedule-gear";
+import { jobsWord, phoneDayOf, rangeQueryMs, scheduleCsv, type ScheduleJob } from "@/lib/schedule";
+import { useJobSheetFacts, useSubHireRequests } from "./use-schedule-extras";
+import { cellAt, gearCsv, shortModelsOnDay } from "@/lib/schedule-gear";
 import { parseCell } from "@/lib/schedule-url";
 import { projectStatusLabels } from "@/lib/status-labels";
 import { useCanDo } from "@/lib/use-permissions";
@@ -30,6 +31,7 @@ import { PhoneGear } from "./phone-gear";
 import { PhoneSchedule } from "./phone-schedule";
 import { DaySheet, JobSheet } from "./schedule-sheets";
 import { rangeLabel, ScheduleToolbar } from "./schedule-toolbar";
+import { useGearBulk } from "./use-gear-bulk";
 import { useScheduleActions } from "./use-schedule-actions";
 import { useScheduleBulk } from "./use-schedule-bulk";
 import { useScheduleRead } from "./use-schedule-read";
@@ -90,7 +92,7 @@ function ScheduleInner({ orgId }: { orgId: string | undefined }) {
       <Notes truncated={read.truncated} mode={url.mode} />
       {url.mode === "jobs" && <BulkBar selection={{ count: bulk.ticked.length, clear: bulk.clear }} actions={bulk.actions} noun="job" />}
       {phone && url.mode === "jobs" && bulk.ticked.length === 0 && <PhonePrimary primary={act.primary} />}
-      <Sheets url={url} read={read} phone={phone} nameOf={roster.nameOf} bulk={bulk} />
+      <Sheets orgId={orgId} url={url} read={read} phone={phone} nameOf={roster.nameOf} bulk={bulk} />
       <GateDialogs bulk={bulk} />
     </div>
   );
@@ -149,7 +151,7 @@ function Notes({ truncated, mode }: { truncated: boolean; mode: "jobs" | "gear" 
       )}
       <p className="text-caption text-muted">
         {mode === "gear"
-          ? "Free = serviceable stock minus what held jobs take · amber is what pencilled jobs would take if confirmed"
+          ? "Free = serviceable − held by confirmed jobs · pencilled jobs never count until confirmed"
           : "Solid bar holds gear · dashed bar is pencilled and holds nothing"}
       </p>
     </>
@@ -158,22 +160,55 @@ function Notes({ truncated, mode }: { truncated: boolean; mode: "jobs" | "gear" 
 
 /** The job sheet (both views: a Gear cell's `Held by` row opens it), the day sheet (Jobs, desktop) and the model-day sheet (Gear). */
 /** The Gear cell's sheet, read from the LIVE grid by `?cell=`. */
-function GearSheet({ url, read }: { url: ScheduleUrl; read: Read }) {
+function GearSheet({ orgId, url, read }: { orgId: string | undefined; url: ScheduleUrl; read: Read }) {
   const canSubHire = useCanDo("subHire", "create");
   const canModel = useCanDo("model", "read");
   const cell = parseCell(url.view.cell);
   const opened = cell && read.gear.data ? cellAt(read.gear.data, cell.modelId, cell.day) : null;
-  return <ModelDaySheet opened={opened} onOpenJob={url.openJob} onClose={() => url.openCell(null)} canSubHire={canSubHire} canModel={canModel} />;
+  const category = opened?.row.categoryId ? read.categoryName(opened.row.categoryId) : null;
+  const range = React.useMemo(() => rangeQueryMs(url.range), [url.range]);
+  const requests = useSubHireRequests(orgId, range, !!opened);
+  return <ModelDaySheet opened={opened} categoryName={category} requests={requests} onOpenJob={url.openJob} onClose={() => url.openCell(null)} canSubHire={canSubHire} canModel={canModel} />;
 }
 
-function Sheets({ url, read, phone, nameOf, bulk }: { url: ScheduleUrl; read: Read; phone: boolean; nameOf: Map<string, string>; bulk: Bulk }) {
+/** A clash row's day, kept inside the range the grid was read for (a clash can start before the week does). */
+function clashCellKey(url: ScheduleUrl, modelId: string, startMs: number): string {
+  const days = url.range.days;
+  const day = keyOfMs(startMs);
+  return `${modelId}:${day < days[0] ? days[0] : day > days[days.length - 1] ? days[days.length - 1] : day}`;
+}
+
+/** The day sheet (Jobs, desktop), with the models short that day read from the Gear grid. */
+function DaySheetHost({ url, read }: { url: ScheduleUrl; read: Read }) {
+  const day = url.view.day;
+  return (
+    <DaySheet
+      day={day}
+      jobs={read.jobs.shown}
+      shortModels={day && read.gear.data ? shortModelsOnDay(read.gear.data, day) : undefined}
+      onOpenJob={url.openJob}
+      onOpenModel={(modelId, d) => url.openCell(`${modelId}:${d}`)}
+      onClose={() => url.openDay(null)}
+    />
+  );
+}
+
+function Sheets({ orgId, url, read, phone, nameOf, bulk }: { orgId: string | undefined; url: ScheduleUrl; read: Read; phone: boolean; nameOf: Map<string, string>; bulk: Bulk }) {
   const open = read.jobs.data?.jobs.find((j) => j.id === url.view.job) ?? null;
   const pm = open?.projectManagerId ?? null;
+  const facts = useJobSheetFacts(orgId, open?.id);
   return (
     <>
-      <JobSheet job={open} pmName={pm ? nameOf.get(pm) : undefined} onClose={() => url.openJob(null)} verbs={open ? bulk.sheetVerbsFor(open) : undefined} />
-      {!phone && url.mode === "jobs" && <DaySheet day={url.view.day} jobs={read.jobs.shown} onOpenJob={url.openJob} onClose={() => url.openDay(null)} />}
-      <GearSheet url={url} read={read} />
+      <JobSheet
+        job={open}
+        facts={facts}
+        pmName={pm ? nameOf.get(pm) : undefined}
+        onClose={() => url.openJob(null)}
+        verbs={open ? bulk.sheetVerbsFor(open) : undefined}
+        onOpenClash={(modelId, startMs) => url.openCell(clashCellKey(url, modelId, startMs))}
+      />
+      {!phone && url.mode === "jobs" && <DaySheetHost url={url} read={read} />}
+      <GearSheet orgId={orgId} url={url} read={read} />
     </>
   );
 }
@@ -198,14 +233,21 @@ function JobsBody({ read, url, today, phone, menuFor, canCreate, selection }: Bo
 
 function GearBody({ read, url, today, phone }: BodyProps) {
   const { data, shown } = read.gear;
+  const bulk = useGearBulk(data, shown);
   if (!data) return <ScheduleSkeleton />;
   if (shown.length === 0) return <GearEmpty filtered={data.rows.length > 0} url={url} cut={read.truncated} />;
   const open = (modelId: string, day: string) => url.openCell(`${modelId}:${day}`);
-  if (phone) {
-    const keys = data.dayStarts.map(keyOfMs);
-    return <PhoneGear data={data} rows={shown} day={phoneDayOf(url.view.day, keys, today)} onDay={url.openDay} onOpenCell={open} />;
-  }
-  return <GearGrid data={data} rows={shown} range={url.range} today={today} categoryName={read.categoryName} onOpenCell={open} />;
+  return (
+    <>
+      {phone ? (
+        <PhoneGear data={data} rows={shown} day={phoneDayOf(url.view.day, data.dayStarts.map(keyOfMs), today)} onDay={url.openDay} onOpenCell={open} selection={bulk.selection} menuFor={bulk.menuFor} />
+      ) : (
+        <GearGrid data={data} rows={shown} range={url.range} today={today} categoryName={read.categoryName} onOpenCell={open} selection={bulk.selection} menuFor={bulk.menuFor} />
+      )}
+      <BulkBar selection={{ count: bulk.ticked.length, clear: bulk.clear }} actions={bulk.actions} noun="model" />
+      {bulk.dialogs}
+    </>
+  );
 }
 
 /** The two existing heads-up dialogs (confirm-impact and date-move-impact) and the Move dates dialog, each hosted once. */

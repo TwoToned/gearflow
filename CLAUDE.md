@@ -889,6 +889,19 @@ is the sidebar head (`useOrgSwitch` — ONE `setActive` closure, the Undo toast 
 it); the user menu is personal. Top-bar titles come from `buildTrail`: a detail page
 names its record via `<PageMeta title>`/`useBreadcrumbs`, never a raw id.
 
+**The phone header's identity line and ⋯ are ONE mechanism** (`src/components/layout/shell-header.tsx`): a page publishes
+them with `usePhoneHeader({ identity, menu })` or the same two props on `<PageMeta>`; the top bar renders them
+(`md:hidden`). The menu rides a ref (the page republishes each render, handlers delegate to the latest), only a
+signature is state. A page with nothing to say publishes nothing; the job page (`JobHeader`) publishes
+`Equipment · Confirmed · 12 – 14 Nov` and its ⋯ and hides the row's own ⋯ on a phone (`menuInShellOnPhone`). Never
+render a second ⋯ per page or keep a per-page copy.
+
+**Bulk sub-hire is ONE shared core** (`convex/lib/subHireCoverBatch.ts`): the Schedule's `Sub-hire n short`
+(`subHireShortfallManyWrites`) and any later Overbookings batch call `coverShortfallBatch` / `undoShortfallBatch`,
+which only compose `coverShortfallNative` / `undoShortfallNative` sub-transactions (all-or-nothing, ids-only Undo,
+newest first). Never write a second batch cover. The wizard's New client / New location are inline panels
+(`projects/inline-create.tsx`) over the People create writes and their exact Undo, not dialogs.
+
 **ScanTarget registry:** the bottom-nav Scan is global chrome; what a scan MEANS is the
 page's call. A page registers `useScanTarget(handler)` (`components/scanner/scan-target.tsx`)
 and receives the decoded value; with none registered the shell does the one-shot

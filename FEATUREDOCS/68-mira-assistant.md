@@ -148,7 +148,9 @@ the dispatcher's `CONFIRMATION_REQUIRED` gate (a `danger:"high"` op — delete/a
 financial issue/void, bulk-destructive, warehouse dispatch/receive), the loop stops
 calling more tools, gives the model exactly one more turn (tools disabled) to explain
 what it's waiting on in plain text, and returns a `pendingConfirmation` the chat UI
-renders as a Confirm/Dismiss card. Confirming replays the **exact** stored
+renders as a Confirm card (`ConfirmCard` in `mira-panel.tsx`: the operation as words, its args via `src/lib/mira/confirm-card.ts`,
+Confirm / Dismiss, and the line "Mira cannot approve this itself. Confirming replays exactly this call as you"; once confirmed it
+reads `Confirmed by you · <time>` and says "Done. This can't be undone from here."). **Owner decision (2026-11-30): Mira gets NO Undo after Confirm**, so the done state says so in plain words rather than leaving the user to look for one; an arbitrary dispatched operation has no exact generic reverse. Confirming replays the **exact** stored
 operation/args/idempotencyKey with `confirm: true` — deterministic server-side code, not
 the model retrying — see `confirmMiraPendingAction` in `src/server/mira.ts`.
 
@@ -279,3 +281,6 @@ Server Actions rules).
 - `docs/designs/api-mcp-reimplementation.md` §12 — the curated MCP tool set
   `buildMiraTools` draws from.
 - `docs/budgets.md` T-P10 — the agent-loop iteration/timeout bound.
+
+## Header menu and write-access card (BK-S, 2026-12)
+The panel's header ⋯ is `buildMiraMenuActions` (`src/lib/row-actions/mira-menu.ts`, through `ActionMenu`): New chat (only with a conversation), Mira settings (`orgSettings:read`) and `Turn write access on… / off…` (`orgSettings:update`, always confirmed). The write-access item is the EXISTING `miraOrgSettings.writeAccessEnabled` through `setMiraWriteAccess` (the same `patch` the settings form uses, so every member's cached key is revoked; audited). `getMiraAccess` gives ANY member `{ writeAccessEnabled, canManage }` (booleans only). While write access is off a pending Confirm card reads `Write access is off`, offers Dismiss and a Settings link, and no Confirm. Owner decision: no Undo after Confirm, said in words on the card.

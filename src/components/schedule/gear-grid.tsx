@@ -2,6 +2,10 @@
 
 import * as React from "react";
 
+import { ActionMenu } from "@/components/ui/action-menu";
+import { Checkbox } from "@/components/ui/checkbox";
+import type { ActionMenuSpec } from "@/lib/primitives/types";
+import type { GearSelection } from "./use-gear-bulk";
 import { displayDate, isWeekend, keyOfMs } from "@/lib/crew-planner";
 import { formatWeekday } from "@/lib/formatters";
 import type { ScheduleRange } from "@/lib/schedule";
@@ -27,16 +31,25 @@ interface Props {
   today: string;
   categoryName: (id: string) => string | null;
   onOpenCell: (modelId: string, day: string) => void;
+  selection: GearSelection;
+  menuFor: (row: GearRow) => ActionMenuSpec;
 }
 
 function dayClass(day: string, today: string): string {
   return cn("border-l border-line", isWeekend(day) && "bg-paper-2/50", day === today && "border-x border-x-ink/40");
 }
 
-function Header({ data, rows, today, month, cols }: { data: GearData; rows: GearRow[]; today: string; month: boolean; cols: string }) {
+function Header({ data, rows, today, month, cols, selection }: { data: GearData; rows: GearRow[]; today: string; month: boolean; cols: string; selection: GearSelection }) {
   return (
     <div role="row" className="grid border-b border-line-2" style={{ gridTemplateColumns: cols }}>
-      <div className="sticky left-0 z-20 bg-card px-3 py-2 text-caption text-muted">{rows.length === 1 ? "1 model" : `${rows.length} models`}</div>
+      <div className="sticky left-0 z-20 flex items-center gap-2.5 bg-card px-3 py-2 text-caption text-muted">
+        <Checkbox
+          aria-label="Select every model shown"
+          checked={rows.length > 0 && rows.every((r) => selection.ids.has(r.modelId))}
+          onCheckedChange={(v) => selection.onToggleAll(v === true)}
+        />
+        {rows.length === 1 ? "1 model" : `${rows.length} models`}
+      </div>
       {data.dayStarts.map((ms, i) => {
         const key = keyOfMs(ms);
         const d = displayDate(key);
@@ -80,13 +93,22 @@ function Cell({ row, i, data, month, today, onOpen }: { row: GearRow; i: number;
   );
 }
 
-function ModelRow({ row, data, month, today, cols, onOpen }: { row: GearRow; data: GearData; month: boolean; today: string; cols: string; onOpen: (modelId: string, day: string) => void }) {
+function ModelRow({ row, data, month, today, cols, onOpen, selection, menuFor }: { row: GearRow; data: GearData; month: boolean; today: string; cols: string; onOpen: (modelId: string, day: string) => void; selection: GearSelection; menuFor: (row: GearRow) => ActionMenuSpec }) {
   const stock = row.unknown ? "stock not read" : `${row.owned} owned${row.inService > 0 ? ` · ${row.inService} in service` : ""}`;
   return (
     <div role="row" className="grid border-b border-line last:border-b-0" style={{ gridTemplateColumns: cols }}>
-      <div className="sticky left-0 z-20 flex min-w-0 flex-col justify-center bg-card py-1 pl-3 pr-2" style={{ gridRow: 1, gridColumn: 1 }}>
-        <span className="truncate text-ui-text text-ink">{row.name}</span>
-        <span className="truncate text-caption text-muted">{stock}</span>
+      <div className="sticky left-0 z-20 flex min-w-0 items-center gap-1 bg-card py-1 pl-3 pr-1" style={{ gridRow: 1, gridColumn: 1 }}>
+        <Checkbox
+          aria-label={`Select ${row.name}`}
+          className="mr-1.5 min-h-6 min-w-6 [&>span]:size-3.5 [&>span]:rounded-[4px]"
+          checked={selection.ids.has(row.modelId)}
+          onClick={(e) => selection.onToggle(row.modelId, e.shiftKey)}
+        />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-ui-text text-ink">{row.name}</span>
+          <span className="truncate text-caption text-muted">{stock}</span>
+        </span>
+        <ActionMenu spec={menuFor(row)} label={`${row.name} actions`} />
       </div>
       {data.dayStarts.map((ms, i) => (
         <Cell key={ms} row={row} i={i} data={data} month={month} today={today} onOpen={onOpen} />
@@ -95,7 +117,7 @@ function ModelRow({ row, data, month, today, cols, onOpen }: { row: GearRow; dat
   );
 }
 
-export function GearGrid({ data, rows, range, today, categoryName, onOpenCell }: Props) {
+export function GearGrid({ data, rows, range, today, categoryName, onOpenCell, selection, menuFor }: Props) {
   const month = range.zoom === "month";
   const col = month ? 34 : 88;
   const cols = `${LABEL_PX}px repeat(${data.dayStarts.length}, minmax(${col}px, 1fr))`;
@@ -103,14 +125,14 @@ export function GearGrid({ data, rows, range, today, categoryName, onOpenCell }:
   return (
     <div className="overflow-x-auto rounded-[var(--r-lg)] border border-line-2 bg-card" data-testid="schedule-gear">
       <div role="table" aria-label="Free gear by day" style={{ minWidth: LABEL_PX + data.dayStarts.length * col }}>
-        <Header data={data} rows={rows} today={today} month={month} cols={cols} />
+        <Header data={data} rows={rows} today={today} month={month} cols={cols} selection={selection} />
         {groups.map((g) => (
           <div key={g.key} role="rowgroup" aria-label={g.label}>
             <div role="row" className="sticky left-0 border-b border-line bg-paper-2/60 px-3 py-1 text-caption font-medium uppercase tracking-wide text-muted">
               {g.label} {g.rows.length}
             </div>
             {g.rows.map((r) => (
-              <ModelRow key={r.modelId} row={r} data={data} month={month} today={today} cols={cols} onOpen={onOpenCell} />
+              <ModelRow key={r.modelId} row={r} data={data} month={month} today={today} cols={cols} onOpen={onOpenCell} selection={selection} menuFor={menuFor} />
             ))}
           </div>
         ))}

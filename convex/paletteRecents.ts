@@ -3,7 +3,7 @@ import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgRead } from "./lib/auth";
-import { readableSearchTypes } from "./lib/searchResultResource";
+import { jobDates, readableSearchTypes } from "./lib/searchResultResource";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { MAX_RECENT_ID_LENGTH, MAX_RECENT_REFS, RECENT_TYPES, type RecentRef, type RecentType } from "./lib/paletteRecentRefs";
 import { literals } from "convex-helpers/validators";
@@ -32,6 +32,8 @@ export type RecentRow = {
   subtitle: string | null;
   href: string;
   status?: string;
+  /** A job's rental window (ms). */
+  dates?: { startMs: number; endMs: number };
 };
 
 
@@ -61,7 +63,7 @@ const LOADERS: Record<RecentType, Loader> = {
   project: async (ctx, orgId, id) => {
     const p = await inOrg(one(ctx, "projects", id), orgId);
     if (!p || p.isTemplate) return null;
-    return { title: `${p.projectNumber} — ${p.name}`, subtitle: p.status ?? null, href: `/projects/${p.id}`, status: p.status };
+    return { title: `${p.projectNumber} — ${p.name}`, subtitle: p.status ?? null, href: `/projects/${p.id}`, status: p.status, dates: jobDates(p) };
   },
   asset: async (ctx, orgId, id) => {
     const a = await inOrg(one(ctx, "assets", id), orgId);

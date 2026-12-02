@@ -67,6 +67,8 @@ export function buildTemplateBulkActions(
       key: "delete", group: "danger", danger: true, icon: Trash2,
       label: (n: number) => (archived ? `Delete ${n} forever` : `Delete ${n}`),
       onSelect: verb,
+      // The archive path confirms like the row's Delete… (prototype `tpldelete`); the forever path owns its dialog.
+      ...(archived ? {} : { confirm: { title: "Delete these templates?", body: "This removes the template. Jobs already created from it are not affected. It stays in Archived until deleted for good.", confirmLabel: "Delete" } }),
     });
   }
   return actions;

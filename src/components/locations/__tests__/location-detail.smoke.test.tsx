@@ -71,7 +71,7 @@ describe("LocationDetailPage", () => {
     render(<LocationDetailPage id="l1" />);
     await userEvent.click(screen.getByRole("button", { name: /actions|options/i }));
     const text = (await screen.findAllByRole("menuitem")).map((i) => i.textContent ?? "");
-    expect(text.map((t) => t.replace(/E$/, ""))).toEqual(["Edit…", "Scan to put away…/", "Print bin labels…", "Move contents…", "Add bin…", "Set as default location", "Delete location…"]);
+    expect(text.map((t) => t.replace(/E$/, ""))).toEqual(["Edit…", "Scan to put away…/", "Print bin labels…", "Move contents…", "Add bin…", "Start a count…", "Set as default location", "Delete location…"]);
   });
 
   it("Contents: segments, checkboxes and a row menu; ticking a row shows the bulk bar", async () => {

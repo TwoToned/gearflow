@@ -1,4 +1,4 @@
-import { Briefcase, ExternalLink, MapPin, MoveRight, Pencil, Plus, Printer, ScanLine, Star, Trash2 } from "lucide-react";
+import { Briefcase, ClipboardCheck, ExternalLink, MapPin, MoveRight, Pencil, Plus, Printer, ScanLine, Star, Trash2 } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 
@@ -19,6 +19,8 @@ export interface LocationPageCtx {
   onPutAway?: () => void;
   /** Place only: a new bin inside it (the Location sheet given this parent). */
   onAddBin?: () => void;
+  /** A simple count of what is on the shelf (client state; resolved lines use the existing Move and Report issue writes). */
+  onStartCount?: () => void;
   onMoveContents?: () => void;
   /** Bin: its own label. Place: the labels of its bins. */
   onPrintLabels?: () => void;
@@ -26,7 +28,7 @@ export interface LocationPageCtx {
   onDelete?: () => void;
 }
 
-/** `Edit… · Scan to put away… · Print bin labels… · Move contents… · Add bin… · Set as default location · ─ · Delete location…` (the prototype's order). */
+/** `Edit… · Scan to put away… · Print bin labels… · Move contents… · Add bin… · Start a count… · Set as default location · ─ · Delete location…` (the prototype's order). */
 export function buildLocationPageActions(ctx: LocationPageCtx): ActionMenuSpec {
   const noun = ctx.isBin ? "bin" : "location";
   return {
@@ -36,6 +38,7 @@ export function buildLocationPageActions(ctx: LocationPageCtx): ActionMenuSpec {
       ctx.onPrintLabels && { key: "print", label: ctx.isBin ? "Print label…" : "Print bin labels…", group: "organise", icon: Printer, onSelect: ctx.onPrintLabels },
       ctx.onMoveContents && { key: "move", label: "Move contents…", group: "organise", icon: MoveRight, onSelect: ctx.onMoveContents },
       ctx.onAddBin && !ctx.isBin && { key: "addbin", label: "Add bin…", group: "organise", icon: Plus, onSelect: ctx.onAddBin },
+      ctx.onStartCount && { key: "count", label: "Start a count…", group: "organise", icon: ClipboardCheck, onSelect: ctx.onStartCount },
       ctx.onSetDefault && !ctx.isDefault && !ctx.isBin && { key: "default", label: "Set as default location", group: "organise", icon: Star, onSelect: ctx.onSetDefault },
       ctx.onDelete && {
         key: "delete",

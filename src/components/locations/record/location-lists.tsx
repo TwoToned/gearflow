@@ -79,12 +79,14 @@ function BinFilter({ bins, value, onChange }: { bins: { id: string; name: string
  * Contents: what is stored in this place AND in its bins (the read caps each kind at 50). Segments, a Bin filter,
  * search, columns for bin / case / job, checkboxes, a row ⋯ and a bulk bar; every verb is the existing move / label write.
  */
-export function ContentsTab({ items, truncated, bins, menu, bulk }: {
+export function ContentsTab({ items, truncated, bins, menu, bulk, onStartCount }: {
   items: ContentsItem[];
   truncated: boolean;
   bins: { id: string; name: string }[];
   menu: (i: ContentsItem) => ActionMenuSpec;
   bulk: (ids: string[]) => BulkAction[];
+  /** `Start a count ›` (the simple count dialog). */
+  onStartCount?: () => void;
 }) {
   const router = useRouter();
   const [seg, setSeg] = React.useState<ContentsSegmentKey>("all");
@@ -122,6 +124,7 @@ export function ContentsTab({ items, truncated, bins, menu, bulk }: {
           <Input aria-label="Search the contents" placeholder="Search tag, name, bin or case" value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} className="h-9 pl-8 text-base md:text-ui-text" />
         </div>
         <BinFilter bins={bins} value={bin} onChange={(v) => { setBin(v); setShown(PAGE); }} />
+        {onStartCount ? <button type="button" className="ml-auto min-h-11 text-table-cell font-medium text-link hover:underline md:min-h-0" onClick={onStartCount}>Start a count ›</button> : null}
       </div>
       {rows.length === 0 ? <p className="py-8 text-table-cell text-muted">Nothing matches.</p> : <LineRowList rows={rows} columns={CONTENT_COLUMNS} selection={selection} itemHeader="Tag" />}
       <Footer total={matched.length} shown={rows.length} noun="item" onMore={() => setShown((n) => n + PAGE)} extra={truncated ? "the list shows the first 50 of each kind" : undefined} />

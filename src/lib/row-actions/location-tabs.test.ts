@@ -6,10 +6,10 @@ const noop = () => {};
 const keys = (s: { items: { key: string }[] }) => s.items.map((i) => i.key);
 
 describe("location page menu", () => {
-  const all = { title: "Warehouse A", isBin: false, isDefault: false, onEdit: noop, onPutAway: noop, onAddBin: noop, onMoveContents: noop, onPrintLabels: noop, onSetDefault: noop, onDelete: noop };
+  const all = { title: "Warehouse A", isBin: false, isDefault: false, onEdit: noop, onPutAway: noop, onAddBin: noop, onStartCount: noop, onMoveContents: noop, onPrintLabels: noop, onSetDefault: noop, onDelete: noop };
   it("orders the verbs and puts Delete last, red and confirmed", () => {
     const spec = buildLocationPageActions(all);
-    expect(keys(spec)).toEqual(["edit", "putaway", "print", "move", "addbin", "default", "delete"]);
+    expect(keys(spec)).toEqual(["edit", "putaway", "print", "move", "addbin", "count", "default", "delete"]);
     const del = spec.items.at(-1)!;
     expect(del.danger).toBe(true);
     expect(del.confirm).toBeTruthy();

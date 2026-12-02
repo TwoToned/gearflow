@@ -21,6 +21,8 @@ import {
 } from "@/lib/row-actions/location-tabs";
 import { showError } from "@/lib/show-error";
 import { useCanDo } from "@/lib/use-permissions";
+import { LocationCountDialog } from "./location-count-dialog";
+import { useLocationCount } from "./use-location-count";
 import { PutAwayDialog, usePutAway } from "./use-put-away";
 import type { LocationDetail } from "./use-location-record";
 
@@ -103,7 +105,7 @@ function useMay() {
   const asset = useCanDo("asset", "update");
   const bulk = useCanDo("bulkAsset", "update");
   const kit = useCanDo("kit", "update");
-  return { update, create: useCanDo("location", "create"), delete: useCanDo("location", "delete"), asset, move: update && asset && bulk && kit };
+  return { update, maint: useCanDo("maintenance", "create"), create: useCanDo("location", "create"), delete: useCanDo("location", "delete"), asset, move: update && asset && bulk && kit };
 }
 
 /** The printable labels of the chosen units (a kit has none). */
@@ -190,6 +192,11 @@ export function useLocationVerbs(orgId: string | undefined, location: LocationDe
   const moves = useMoves(all, byId, refetch);
   const edits = useLocationEdits(location, refetch);
   const putAway = usePutAway(orgId, location.id, location.name, (id) => location.children.find((b) => b.id === id)?.name, refetch);
+  // After usePutAway: the later ScanTarget registration wins, and the count hands a scan back to put-away while it is closed.
+  const count = useLocationCount({
+    orgId, placeId: location.id, placeName: location.name, bins: location.children.map((b) => ({ id: b.id, name: b.name })),
+    fallbackScan: (raw) => void putAway.putAway(raw), onChanged: refetch, mayMove: may.asset, mayReport: may.maint,
+  });
   const isBin = location.parent != null;
   const stored = location._count.assets + location._count.bulkAssets + location._count.kits;
   const binLabel = (b: Bin): BinLabel => ({ id: b.id, name: b.name, printed: b.labelState === "printed" });
@@ -202,6 +209,7 @@ export function useLocationVerbs(orgId: string | undefined, location: LocationDe
     title: location.name, isBin, isDefault: location.isDefault, onEdit: openEdit,
     // Put away takes the one scan pipeline (a serialised unit moved in, with its exact Undo): it needs the unit Move permission.
     onPutAway: may.asset ? putAway.openDialog : undefined,
+    onStartCount: count.openCount,
     onAddBin: may.create && !isBin ? () => router.replace(`/locations/${location.id}?new=1&parent=${location.id}`) : undefined,
     onMoveContents: may.move ? () => setMoveFrom([source({ id: location.id, name: location.name, stored })]) : undefined,
     onPrintLabels: may.update ? ownLabels : undefined,
@@ -231,5 +239,6 @@ export function useLocationVerbs(orgId: string | undefined, location: LocationDe
   });
   const dialogs = <VerbDialogs location={location} all={all} moveFrom={moveFrom} setMoveFrom={setMoveFrom} labels={labels} setLabels={setLabels} pending={pending} setPending={setPending} byId={byId} moves={moves} refetch={refetch} />;
   const putAwayDialog = <PutAwayDialog open={putAway.dialogOpen} onClose={putAway.closeDialog} placeName={location.name} bins={location.children.map((b) => ({ id: b.id, name: b.name }))} binId={putAway.binId} onBin={putAway.setBinId} onScan={(raw) => void putAway.putAway(raw)} />;
-  return { putAwayDialog, putAwayOpen: may.asset ? putAway.openDialog : undefined, pageMenu, openEdit, contentsMenu, contentsBulk, binMenu, binBulk, printLabels: may.update ? ownLabels : undefined, dialogs };
+  const countDialog = <LocationCountDialog v={count} placeName={location.name} bins={location.children.map((b) => ({ id: b.id, name: b.name }))} />;
+  return { countDialog, startCount: count.openCount, putAwayDialog, putAwayOpen: may.asset ? putAway.openDialog : undefined, pageMenu, openEdit, contentsMenu, contentsBulk, binMenu, binBulk, printLabels: may.update ? ownLabels : undefined, dialogs };
 }

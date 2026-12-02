@@ -110,7 +110,7 @@ function LocationView({ location, orgId, refetch }: { location: LocationDetail; 
   const counts = { contents: contents.length, bins: location.children.length, jobs: location._count.projects, files: location.media.length };
 
   const body: Record<Exclude<LocationTabKey, "overview">, React.ReactNode> = {
-    contents: <ContentsTab items={contents} truncated={truncated} bins={location.children.map((b) => ({ id: b.id, name: b.name }))} menu={verbs.contentsMenu} bulk={verbs.contentsBulk} />,
+    contents: <ContentsTab items={contents} truncated={truncated} bins={location.children.map((b) => ({ id: b.id, name: b.name }))} menu={verbs.contentsMenu} bulk={verbs.contentsBulk} onStartCount={verbs.startCount} />,
     bins: <BinsTab bins={location.children} menu={verbs.binMenu} bulk={verbs.binBulk} />,
     jobs: <JobsTab projects={location.projects} />,
     history: <ActivityTimeline entityType="location" entityId={location.id} />,
@@ -150,6 +150,7 @@ function LocationView({ location, orgId, refetch }: { location: LocationDetail; 
       ) : null}
       {verbs.dialogs}
       {verbs.putAwayDialog}
+      {verbs.countDialog}
       {mayCreate ? <LocationSheetHost mode="new" onSaved={refetch} /> : null}
       {isMobile && selected === 0 && verbs.putAwayOpen ? <PinnedAboveBottomNav><Button className="h-11 w-full" onClick={verbs.putAwayOpen}>Scan</Button></PinnedAboveBottomNav> : null}
     </SelectionReportContext.Provider>

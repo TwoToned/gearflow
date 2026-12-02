@@ -46282,6 +46282,123 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "projectRetimeWrites.retimeNative",
+    "module": "projectRetimeWrites",
+    "fn": "retimeNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "update"
+      },
+      {
+        "resource": "crew",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "dayOffset",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "c2b941f65024a5c1",
+    "returnsSha": "e40e6b7983d7dec0",
+    "stability": "tracks-app",
+    "summary": "Move a job's services and crew calls by a signed number of whole days (the date sheet's `move with the window`). Sends no crew mail; calls keep their status.",
+    "danger": "high",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "projectRetimeWrites.undoRetimeNative",
+    "module": "projectRetimeWrites",
+    "fn": "undoRetimeNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "update"
+      },
+      {
+        "resource": "crew",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "91f201493fb620e2",
+    "returnsSha": "6da4cf9843d65868",
+    "stability": "tracks-app",
+    "summary": "Undo a retime by its audit id: moves exactly the recorded rows back. Once, by its author, inside the window.",
+    "danger": "medium",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "projects.create",
     "module": "projects",
     "fn": "create",
@@ -46292,6 +46409,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "scopePairs": [],
     "agentReachable": false,
     "args": [
+      {
+        "name": "accessNote",
+        "optional": true,
+        "type": "string"
+      },
       {
         "name": "billingDaysOverride",
         "optional": true,
@@ -46544,7 +46666,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "da48bd27b8d78ff3",
+    "argsSha": "9f5af38f52505cee",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -46565,6 +46687,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "agentReachable": false,
     "args": [
       {
+        "name": "accessNote",
+        "optional": true,
+        "type": "string"
+      },
+      {
         "name": "billingDaysOverride",
         "optional": true,
         "type": "number"
@@ -46816,7 +46943,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "da48bd27b8d78ff3",
+    "argsSha": "9f5af38f52505cee",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -46837,6 +46964,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "agentReachable": false,
     "args": [
       {
+        "name": "accessNote",
+        "optional": true,
+        "type": "string"
+      },
+      {
         "name": "billingDaysOverride",
         "optional": true,
         "type": "number"
@@ -47088,7 +47220,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "da48bd27b8d78ff3",
+    "argsSha": "9f5af38f52505cee",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -47481,7 +47613,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "03291deab62f1b92",
+    "argsSha": "d3567dd65f076202",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -47577,7 +47709,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "6f0b4dae49975a69",
+    "argsSha": "fd34fa1498e5f38d",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -49416,7 +49548,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "argsSha": "f75cf9c7cfef7f2e",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
-    "summary": "Every task link on a job (task to line item / file / discussion), with each target's label (bounded).",
+    "summary": "Every task link on a job (task to line item / service / file / discussion), with each target's label (bounded).",
     "danger": "low",
     "mcpTier": 3,
     "agentAccess": null,
@@ -49484,10 +49616,10 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "ff00106ddd9f21d2",
+    "argsSha": "add5bf532ece9f37",
     "returnsSha": "91e7da2e6931b64f",
     "stability": "tracks-app",
-    "summary": "Link a task to a line item, file or discussion thread on its own job. Idempotent.",
+    "summary": "Link a task to a line item, service, file or discussion thread on its own job. Idempotent.",
     "danger": "low",
     "mcpTier": 3,
     "agentAccess": null,
@@ -50995,6 +51127,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "agentReachable": true,
     "args": [
       {
+        "name": "accessNote",
+        "optional": true,
+        "type": "string"
+      },
+      {
         "name": "actor",
         "optional": false,
         "type": "object"
@@ -51261,7 +51398,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "4a04f67baf9a30ad",
+    "argsSha": "89e99d379baef4c3",
     "returnsSha": "556df84788ed578c",
     "stability": "stable",
     "summary": null,
@@ -66988,7 +67125,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     ],
     "privilegedArgs": [],
     "argsSha": "9528e846ef8c4f41",
-    "returnsSha": "6345c2cfd8cdd30f",
+    "returnsSha": "d69f52a1c994b91b",
     "stability": "tracks-app",
     "summary": "Per-version facts for the Versions tab: line and planned counts, total, quote status, and a derived diff against the previous version.",
     "danger": "low",
@@ -73040,10 +73177,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1408,
-  agentReachable: 761,
+  total: 1410,
+  agentReachable: 763,
   queries: 495,
-  mutations: 913,
+  mutations: 915,
   agentReachableQueries: 357,
-  agentReachableMutations: 404,
+  agentReachableMutations: 406,
 } as const;

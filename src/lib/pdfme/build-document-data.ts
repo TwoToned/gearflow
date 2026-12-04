@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { getConvexClient } from "@/lib/convex-client";
 import { api } from "../../../convex/_generated/api";
 import { readOrgSettingsBlob } from "@/lib/org-settings-read";
+import { priceBreakdownOnDocs } from "@/lib/pdfme/line-item-format";
 import { getClientById } from "@/lib/clients-read";
 import { getClientContactsByClientId } from "@/lib/client-contacts-read";
 import { resolveClientContactDisplay } from "@/lib/client-contact-helpers";
@@ -1046,6 +1047,7 @@ export async function buildDocumentData(
       docType === "invoice" && !documentSettings?.showTermsAndConditionsOnInvoice
         ? ""
         : documentSettings?.termsAndConditions || "",
+    show_price_breakdown: priceBreakdownOnDocs(documentSettings),
     quote_valid_until: formatDateInTimezone(quoteValidUntil, orgTimezone),
     // Invoice-only: a quote has an expiry (quote_valid_until), never a due date.
     invoice_due_date: documentDueDateText(docType, invoiceDueDate, orgTimezone),

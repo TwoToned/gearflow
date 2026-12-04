@@ -194,39 +194,47 @@ describe("breakdownLabel (#943)", () => {
     const item = lineItem({
       priceBreakdown: JSON.stringify({ weeks: 1, days: 0, weeklyRate: 100, dailyRate: 20, capped: false }),
     });
-    expect(breakdownLabel(item, config({ showPricing: true }))).toBe("1 wk @ $100.00");
+    expect(breakdownLabel(item, config({ showPricing: true, showPriceBreakdown: true }))).toBe("1 wk @ $100.00");
   });
 
   it("never prints the capped-week label", () => {
     const item = lineItem({
       priceBreakdown: JSON.stringify({ weeks: 1, days: 0, weeklyRate: 100, dailyRate: 20, capped: true }),
     });
-    expect(breakdownLabel(item, config({ showPricing: true }))).toBe("");
+    expect(breakdownLabel(item, config({ showPricing: true, showPriceBreakdown: true }))).toBe("");
   });
 
   it("shows both weeks-and-days terms when both are non-zero", () => {
     const item = lineItem({
       priceBreakdown: JSON.stringify({ weeks: 2, days: 3, weeklyRate: 50, dailyRate: 10, capped: false }),
     });
-    expect(breakdownLabel(item, config({ showPricing: true }))).toBe("2 wk @ $50.00 + 3 d @ $10.00");
+    expect(breakdownLabel(item, config({ showPricing: true, showPriceBreakdown: true }))).toBe("2 wk @ $50.00 + 3 d @ $10.00");
   });
 
   it("returns '' when showPricing is off, even with a stored breakdown", () => {
     const item = lineItem({
       priceBreakdown: JSON.stringify({ weeks: 1, days: 0, weeklyRate: 100, dailyRate: 20, capped: false }),
     });
-    expect(breakdownLabel(item, config({ showPricing: false }))).toBe("");
+    expect(breakdownLabel(item, config({ showPricing: false, showPriceBreakdown: true }))).toBe("");
+  });
+
+  it("returns '' unless the org opted in (showPriceBreakdown absent or false)", () => {
+    const item = lineItem({
+      priceBreakdown: JSON.stringify({ weeks: 0, days: 1, weeklyRate: 100, dailyRate: 20, capped: false }),
+    });
+    expect(breakdownLabel(item, config({ showPricing: true }))).toBe("");
+    expect(breakdownLabel(item, config({ showPricing: true, showPriceBreakdown: false }))).toBe("");
   });
 
   it("returns '' for a manually-priced line (no priceBreakdown stored)", () => {
     const item = lineItem({ unitPrice: 15 });
-    expect(breakdownLabel(item, config({ showPricing: true }))).toBe("");
+    expect(breakdownLabel(item, config({ showPricing: true, showPriceBreakdown: true }))).toBe("");
   });
 
   it("returns '' for malformed priceBreakdown JSON rather than throwing", () => {
     const item = lineItem({ priceBreakdown: "{not valid json" });
-    expect(() => breakdownLabel(item, config({ showPricing: true }))).not.toThrow();
-    expect(breakdownLabel(item, config({ showPricing: true }))).toBe("");
+    expect(() => breakdownLabel(item, config({ showPricing: true, showPriceBreakdown: true }))).not.toThrow();
+    expect(breakdownLabel(item, config({ showPricing: true, showPriceBreakdown: true }))).toBe("");
   });
 });
 

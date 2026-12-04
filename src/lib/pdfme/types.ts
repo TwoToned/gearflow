@@ -346,6 +346,9 @@ export interface DocumentData {
    *  populated for the invoice only when the org's
    *  `showTermsAndConditionsOnInvoice` setting is on. */
   terms_and_conditions: string;
+  /** The org's `showPriceBreakdownOnDocs` setting — whether a quote / invoice
+   *  prints each line's rate breakdown ("1 d @ $20.00"). Absent = hidden. */
+  show_price_breakdown?: boolean;
   /** Quote-only: a real computed "valid until" date (generatedAt + org's
    *  quoteValidityDays, default 30). */
   quote_valid_until: string;
@@ -396,6 +399,10 @@ export interface TablePluginConfig {
   showCheckboxes: boolean;
   showConditionColumns: boolean;
   showPricing: boolean;
+  /** Print the rate breakdown ("1 d @ $20.00") under a priced line. Only
+   *  meaningful with `showPricing`; absent = hidden (the org opts in via
+   *  `OrgDocumentSettings.showPriceBreakdownOnDocs`). */
+  showPriceBreakdown?: boolean;
   showBadges: boolean;
   showNotes: boolean;
   showPerUnitCheckboxes: boolean;

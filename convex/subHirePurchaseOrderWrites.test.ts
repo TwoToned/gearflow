@@ -21,7 +21,6 @@ const OTHER = "org_2";
 const USER = "user_1";
 const NOW = 1_700_000_000_000;
 const asUser = (orgId: string, sub = USER) => ({ subject: sub, orgId });
-const ACTOR = { userId: USER, userName: "Alice" };
 
 async function seed(t: T, role = "admin") {
   await t.run(async (ctx) => {

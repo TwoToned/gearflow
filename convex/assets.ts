@@ -384,9 +384,8 @@ export const listByModelIds = query({
  */
 export const listByIds = query({
   args: { orgId: v.string(), ids: v.array(v.string()), now: v.optional(v.number()) },
-  handler: async (ctx, { orgId, ids, now: nowArg }) => {
-    await requireOrgReadFor(ctx, orgId, "asset");
-    const now = resolveNow(nowArg); // Phase 5 domain slice (#1001)
+  handler: async (ctx, { orgId, ids }) => {
+    await requireOrgReadFor(ctx, orgId, "asset"); // Phase 5 domain slice (#1001); `now` stays an accepted arg, nothing here is time-dependent
     // Dedupe + cap: this is user-callable, so an unbounded id array would fan out
     // arbitrarily many point-reads. 1000 is comfortable headroom over any real
     // detail composite's member count.

@@ -47,7 +47,7 @@ export function LaneBar({
         ))}
       </div>
       {view === "timeline" && (
-        <div role="group" aria-label="Lane" className="flex items-center gap-3 overflow-x-auto">
+        <div role="group" aria-label="Lane" className="no-scrollbar flex items-center gap-3 overflow-x-auto">
           {LANES.map((l) => (
             <Word key={l} active={lane === l} onClick={() => onLane(l)}>{LANE_LABELS[l]}</Word>
           ))}

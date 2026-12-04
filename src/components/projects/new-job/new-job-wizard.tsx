@@ -234,7 +234,7 @@ const STEP_TITLES: Record<StepKey, string> = { who: "Who and when", what: "What"
 function StepNav({ step, unlocked, whatCount, onPick }: { step: StepKey; unlocked: boolean; whatCount: number; onPick: (s: StepKey) => void }) {
   const words: [StepKey, string][] = [["who", "Who and when"], ["what", `What ${whatCount}`], ["review", "Review"]];
   return (
-    <nav aria-label="Steps" className="flex gap-5 overflow-x-auto border-b border-line">
+    <nav aria-label="Steps" className="no-scrollbar flex gap-5 overflow-x-auto border-b border-line">
       {words.map(([key, label]) => (
         <button
           key={key}

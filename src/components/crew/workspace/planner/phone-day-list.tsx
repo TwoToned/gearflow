@@ -58,7 +58,7 @@ const label = (d: string) => formatWeekdayDayMonth(displayDate(d));
 
 function DayChips({ days, day, onDay, openOn }: { days: string[]; day: string; onDay: (d: string) => void; openOn: (d: string) => number }) {
   return (
-    <div role="tablist" aria-label="Day" className="flex gap-2 overflow-x-auto pb-1">
+    <div role="tablist" aria-label="Day" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
       {days.map((d) => {
         const n = openOn(d);
         return (

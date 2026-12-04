@@ -32,7 +32,7 @@ function Crumb({ crumb, onClick }: { crumb: { label: string; icon: string }; onC
 /** The phone's word chips under the input (§6d.6): `@ Pages`, `/ Actions`, `Scan a tag`. */
 function PhoneChips({ onMode, onScan }: { onMode: (prefix: string) => void; onScan?: () => void }) {
   return (
-    <div className="flex gap-2 overflow-x-auto border-b px-3 py-2">
+    <div className="no-scrollbar flex gap-2 overflow-x-auto border-b px-3 py-2">
       <button type="button" className={CHIP} onClick={() => onMode("@")}>
         <span className="font-mono text-primary">@</span> Pages
       </button>

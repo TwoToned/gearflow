@@ -92,7 +92,7 @@ function ScopeStrip({ scope, counts, returningCount, onScope, onReturning, filte
   filters: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-4 overflow-x-auto md:overflow-visible">
+    <div className="no-scrollbar flex items-center gap-4 overflow-x-auto md:flex-wrap md:overflow-visible">
       <StageFilter
         label="Scope"
         className="shrink-0"

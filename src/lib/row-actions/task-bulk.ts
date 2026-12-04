@@ -2,6 +2,7 @@ import { CheckCircle2, Trash2 } from "lucide-react";
 
 import type { BulkAction } from "@/lib/primitives/types";
 import type { DueShortcut } from "@/lib/row-actions/task-row";
+import { jobDayEntries, type JobDays } from "@/lib/task-job-days";
 
 /**
  * The Tasks section's bulk verbs (UX Phase 10, spec §8c): Assign ▾ · Due ▾ · Mark
@@ -37,6 +38,7 @@ export interface TaskBulkHandlers {
   onDue: (when: DueShortcut) => void;
   onDone: () => void;
   onDelete: () => void;
+  jobDays?: JobDays;
 }
 
 function assignChildren(assignees: Assignable | undefined, onAssign: (t: AssignTarget) => void): BulkAction[] {
@@ -63,7 +65,8 @@ export function buildTaskBulkActions(assignees: Assignable | undefined, h: TaskB
       children: [
         { key: "due-today", label: () => "Today", group: "edit", onSelect: () => h.onDue("today") },
         { key: "due-tomorrow", label: () => "Tomorrow", group: "edit", onSelect: () => h.onDue("tomorrow") },
-        { key: "due-next-week", label: () => "Next week", group: "edit", onSelect: () => h.onDue("nextWeek") },
+        ...jobDayEntries(h.jobDays).map((e) => ({ key: `due-${e.key}`, label: () => e.label, group: "edit" as const, onSelect: () => h.onDue(e.key) })),
+        { key: "due-pick", label: () => "Pick a date…", group: "edit", onSelect: () => h.onDue("pick") },
         { key: "due-clear", label: () => "No date", group: "edit", onSelect: () => h.onDue("clear") },
       ],
     },

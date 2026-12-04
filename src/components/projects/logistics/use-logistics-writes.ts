@@ -110,6 +110,39 @@ export function useLogisticsWrites(projectId: string) {
   const deleteServices = (ids: string[]) =>
     run(() => svc.bulkDelete(ids), (r) => `Deleted ${plural(r.deleted, "service")}`);
 
+  /** Duplicate: the Undo takes the forward call's ids only (it reads its own audit row). */
+  const duplicateService = (s: LogisticsService) => {
+    let made: { id: string; auditId: string } | undefined;
+    return run(
+      async () => (made = await svc.duplicate(s.id)),
+      () => `Duplicated ${s.title}`,
+      async () => { if (made) await svc.undoDuplicate(made); },
+    );
+  };
+
+  /** Preferred crew: the Undo is the exact one (nothing to undo when the call was already so). */
+  const setPreferred = async (id: string, preferred: boolean) => {
+    try {
+      const r = await asg.setPreferred(id, preferred);
+      refreshLogistics(projectId);
+      if (!r.auditId) { toast.success(preferred ? "Already preferred" : "Not marked preferred"); return; }
+      const auditId = r.auditId;
+      toast.success(preferred ? "Marked preferred" : "Preferred mark removed", {
+        action: {
+          label: "Undo",
+          onClick: () => {
+            asg.undoSetPreferred(id, auditId).then(
+              () => { refreshLogistics(projectId); toast.success("Undone"); },
+              (e: Error) => toast.error(e.message),
+            );
+          },
+        },
+      });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
   const removeCrew = (ids: string[]) =>
     run(() => asg.bulkDelete(ids), (r) => `Removed ${plural(r.deleted, "assignment")}`);
 
@@ -125,6 +158,6 @@ export function useLogisticsWrites(projectId: string) {
   return {
     svc, asg, run,
     setServiceStatus, setCrewStatus, shiftServices, moveServiceToDay,
-    deleteServices, removeCrew, sendOffers,
+    deleteServices, removeCrew, sendOffers, duplicateService, setPreferred,
   };
 }

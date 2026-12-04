@@ -37,17 +37,6 @@ export function resolveAssetPhotoUrl(
   return null;
 }
 
-export function resolveKitPhotoUrl(
-  kit: { media?: MediaItem[] },
-  preferThumbnail = false
-): string | null {
-  if (!kit.media?.length) return null;
-  const photos = kit.media.filter((m) => m.type === "PHOTO");
-  const primary = photos.find((m) => m.isPrimary) || photos[0];
-  if (!primary) return null;
-  return (preferThumbnail && primary.file.thumbnailUrl) || primary.file.url;
-}
-
 export function isAssetPhotoCustom(asset: {
   media?: MediaItem[];
 }): boolean {

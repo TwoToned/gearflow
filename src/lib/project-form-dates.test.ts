@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeDate, resolveWindowMs, shiftWindowWithRental, toDateStr, fromDateStr } from "./project-form-dates";
+import { normalizeDate, resolveWindowMs, shiftWindowWithRental, toDateStr, fromDateStr, wholeMoveDays } from "./project-form-dates";
 
 describe("shiftWindowWithRental (D25)", () => {
   const before = { rentalStartDate: "2026-12-10", rentalEndDate: "2026-12-12" };
@@ -65,5 +65,27 @@ describe("date helpers", () => {
     expect(w.start).toBe(fromDateStr("2026-12-09")!.getTime());
     expect(w.end).toBe(fromDateStr("2026-12-12")!.getTime());
     expect(resolveWindowMs({})).toEqual({ start: null, end: null });
+  });
+});
+
+describe("wholeMoveDays (Edit dates › move the services and crew calls)", () => {
+  const before = { rentalStartDate: "2026-12-10", rentalEndDate: "2026-12-12" };
+
+  it("is the shared calendar-day offset when both rental sides moved together", () => {
+    expect(wholeMoveDays(before, { rentalStartDate: "2026-12-17", rentalEndDate: "2026-12-19" })).toBe(7);
+    expect(wholeMoveDays(before, { rentalStartDate: "2026-12-08", rentalEndDate: "2026-12-10" })).toBe(-2);
+  });
+
+  it("is 0 for a one-sided change (an extension) or no change", () => {
+    expect(wholeMoveDays(before, { rentalStartDate: "2026-12-10", rentalEndDate: "2026-12-14" })).toBe(0);
+    expect(wholeMoveDays(before, before)).toBe(0);
+  });
+
+  it("falls back to the job window when there are no rental dates", () => {
+    expect(wholeMoveDays({ projectStartDate: "2026-12-01", projectEndDate: "2026-12-03" }, { projectStartDate: "2026-12-02", projectEndDate: "2026-12-04" })).toBe(1);
+  });
+
+  it("is 0 when a side is blank", () => {
+    expect(wholeMoveDays(before, { rentalStartDate: "2026-12-17" })).toBe(0);
   });
 });

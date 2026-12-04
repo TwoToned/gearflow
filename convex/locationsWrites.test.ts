@@ -126,7 +126,7 @@ describe("locations.detail + listSimple", () => {
       id: "l1a", name: "Bay", _count: { assets: 1, bulkAssets: 0, kits: 0 }, stored: 1,
       capacity: null, fill: null, lastMovement: null, labelState: "not-printed",
     });
-    expect(d.assets[0]).toEqual({ id: "a1", assetTag: "A-1", status: "AVAILABLE", model: { name: "Mixer" } });
+    expect(d.assets[0]).toEqual({ id: "a1", assetTag: "A-1", status: "AVAILABLE", model: { name: "Mixer" }, binId: null, binName: null, inCase: null, job: null });
     expect(d.projects[0].client).toEqual({ name: "Acme" });
     expect(d.projects[0].createdAt).toBe(new Date(NOW).toISOString());
     expect(d.media[0].file?.url).toBe("u://p");

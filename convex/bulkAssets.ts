@@ -6,6 +6,7 @@ import { stampLocationMovement } from "./lib/locationMovement";
 import { adjustBulkAvailability } from "./lib/inventory";
 import { matchesSearch, compareValues, paginateItems } from "./lib/listQuery";
 import { bulkAssetCostGuard } from "./lib/gearCostRedact";
+import { placeParentName } from "./lib/placeShelf";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 
@@ -129,6 +130,7 @@ export const listPage = query({
     });
     const keyFn = (b: typeof rows[number]): unknown => {
       if (sortBy === "model") return modelNameFor(b.modelId);
+      if (sortBy === "category") return categoryMap.get(categoryFor(b.modelId) ?? "")?.name ?? "";
       if (sortBy === "location") return locationNameFor(b.locationId ?? null);
       if (sortBy === "status") return BULK_STATUS_RANK[b.status ?? "ACTIVE"];
       return (b as unknown as Record<string, unknown>)[sortBy];
@@ -155,6 +157,7 @@ export const listPage = query({
         isActive: b.isActive ?? true,
         model: model ? { ...cost.model(model), category: model.categoryId ? categoryMap.get(model.categoryId) ?? null : null } : null,
         location: b.locationId ? locationMap.get(b.locationId) ?? null : null,
+        locationParentName: placeParentName(b.locationId, locationMap),
       };
     });
 

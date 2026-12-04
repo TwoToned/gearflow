@@ -32,6 +32,8 @@ const JOB_TAB_ALIASES: Readonly<Record<string, JobTabKey>> = {
 
 /** The section of the merged tab a `?tab=` value names, if it names one. */
 export type TasksNotesSection = "tasks" | "notes" | "files" | "discussion";
+/** Where a link can send the job page: a tab, or a section of the merged Tasks & notes tab. */
+export type JobTabTarget = JobTabKey | TasksNotesSection;
 export function jobTabSection(param: string | null | undefined): TasksNotesSection | null {
   return param === "notes" || param === "files" || param === "discussion" ? param : null;
 }
@@ -48,6 +50,9 @@ const LABELS: Record<JobTabKey, string> = {
   tasks: "Tasks & notes",
   versions: "Versions",
 };
+
+/** A tab's word without its count (the phone header's identity line names the open tab). */
+export const jobTabLabel = (key: JobTabKey): string => LABELS[key];
 
 /** What each tab owner feeds into its label. `undefined` = no count shown. */
 export interface JobTabCounts {

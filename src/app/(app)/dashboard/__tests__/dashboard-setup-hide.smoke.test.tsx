@@ -90,13 +90,14 @@ describe("Home › hide the setup panel (real SetupPanel)", () => {
     const user = userEvent.setup();
     render(<DashboardPage />);
     await customise(user);
-    await user.click(screen.getByLabelText("Hide Finish setup"));
+    await user.click(screen.getByLabelText("Finish setup options"));
+    await user.click(await screen.findByRole("menuitem", { name: "Hide from Home" }));
 
     expect(m.toast).toHaveBeenCalledTimes(1);
     expect(lastToast()?.[0]).toBe("Setup panel hidden · Add widget brings it back");
     // Not promoted into the other slot: the panel is gone.
     expect(screen.queryByText("Set your currency and tax details")).toBeNull();
-    expect(screen.queryByLabelText(/^Hide (Finish setup|Get started)$/)).toBeNull();
+    expect(screen.queryByLabelText(/^(Finish setup|Get started) options$/)).toBeNull();
 
     await lastToast()?.[1]?.action?.onClick();
     await waitFor(() => expect(screen.getByText("Set your currency and tax details")).toBeDefined());
@@ -106,7 +107,8 @@ describe("Home › hide the setup panel (real SetupPanel)", () => {
     const user = userEvent.setup();
     render(<DashboardPage />);
     await customise(user);
-    await user.click(screen.getByLabelText("Hide Finish setup"));
+    await user.click(screen.getByLabelText("Finish setup options"));
+    await user.click(await screen.findByRole("menuitem", { name: "Hide from Home" }));
 
     await user.click(screen.getByRole("button", { name: /Add widget/ }));
     const popover = await screen.findByRole("dialog");

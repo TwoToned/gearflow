@@ -44,14 +44,14 @@ export function buildTimeEntryActions(row: TimeEntryActionRow, ctx: TimeEntryAct
   if (row.status === TIME_ENTRY_LOCKED_STATUS) return { items: [] };
   return {
     items: compact([
-      ctx.onEdit && { key: "edit", label: "Edit entry", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
+      ctx.onEdit && { key: "edit", label: "Edit entry…", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
       verb(row, "submit", ctx.onSubmit, { key: "submit", label: "Submit", group: "edit", icon: Send }),
       verb(row, "approve", ctx.onApprove, { key: "approve", label: "Approve", group: "edit", icon: CheckCircle }),
       verb(row, "query", ctx.onQuery, { key: "query", label: "Query…", group: "edit", icon: MessageSquareWarning }),
       ctx.onOpenPerson && { key: "person", label: "Open crew member", group: "organise", icon: UserRound, onSelect: ctx.onOpenPerson },
       ctx.onDelete && {
         key: "delete",
-        label: "Delete entry",
+        label: "Delete entry…",
         group: "danger",
         icon: Trash2,
         danger: true,

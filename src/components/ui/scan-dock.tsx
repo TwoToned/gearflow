@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { ScanButton } from "@/components/scanner/scan-button";
 import {
   DropdownMenu,
@@ -69,6 +69,11 @@ export interface ScanDockProps {
   inputRef?: React.Ref<HTMLInputElement>;
   /** The input's DOM id, so a label or a skip link can target it. */
   inputId?: string;
+  /**
+   * A non-default scan mode worn INSIDE the input as a removable chip (`Check only ✕`), for a surface whose dock
+   * draws no mode words (the warehouse job, J15). Absent in the default mode, so the dock stays input + camera.
+   */
+  modeChip?: { label: string; onClear: () => void };
 }
 
 export function ScanDock({
@@ -85,6 +90,7 @@ export function ScanDock({
   onValueChange,
   inputRef,
   inputId,
+  modeChip,
 }: ScanDockProps) {
   const [value, setValueState] = React.useState("");
   const setValue = (next: string) => {
@@ -120,6 +126,17 @@ export function ScanDock({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+        ) : null}
+        {modeChip ? (
+          <button
+            type="button"
+            onClick={modeChip.onClear}
+            aria-label={`${modeChip.label}, turn off`}
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-line-2 px-2.5 text-caption font-medium text-ink hover:border-control-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+          >
+            {modeChip.label}
+            <X aria-hidden="true" className="size-3" />
+          </button>
         ) : null}
         <input
           ref={inputRef}

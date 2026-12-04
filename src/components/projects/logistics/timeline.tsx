@@ -7,10 +7,13 @@
  * across days; only the first list prints a header row (spec 8 narrower-desktop
  * note: six columns, nothing wraps per word).
  */
-import { LineRowList } from "@/components/ui/line-row";
-import { dayLabel, filledOf, crewShort, type DayGroup } from "@/lib/logistics-model";
+import { LineRowList, type RowExpansion } from "@/components/ui/line-row";
+import { dayChargeTotal, dayLabel, filledOf, crewShort, type DayGroup } from "@/lib/logistics-model";
+import { formatCurrency } from "@/lib/formatters";
 import type { FactColumn, LineRowData, RowSelection } from "@/lib/primitives/types";
 import { cn } from "@/lib/utils";
+import { logisticsLeadColumn } from "./service-rows";
+import { TypeGlyph } from "./service-cells";
 import { TransportStopRow } from "./transport-stop-row";
 
 function dayNote(key: string, loadIn: string, loadOut: string): string {
@@ -20,16 +23,24 @@ function dayNote(key: string, loadIn: string, loadOut: string): string {
   return "";
 }
 
-function DayHeader({ group, note }: { group: DayGroup; note: string }) {
+const plural = (n: number, one: string, many: string) => n + (n === 1 ? one : many);
+
+/** `2 services · 3 crew · 1 sub-hire stop`, and how many crew the day is still short. */
+function dayCounts(group: DayGroup): { counts: string[]; needed: number } {
   const live = group.services.filter((s) => s.status !== "CANCELLED");
   const crew = live.reduce((n, s) => n + filledOf(s).length, 0);
-  const needed = live.reduce((n, s) => n + crewShort(s), 0);
   const stops = group.stops?.length ?? 0;
   const counts = [
-    live.length > 0 || stops === 0 ? live.length + (live.length === 1 ? " service" : " services") : "",
+    live.length > 0 || stops === 0 ? plural(live.length, " service", " services") : "",
     crew ? crew + " crew" : "",
-    stops ? stops + (stops === 1 ? " sub-hire stop" : " sub-hire stops") : "",
+    stops ? plural(stops, " sub-hire stop", " sub-hire stops") : "",
   ].filter(Boolean);
+  return { counts, needed: live.reduce((n, s) => n + crewShort(s), 0) };
+}
+
+function DayHeader({ group, note }: { group: DayGroup; note: string }) {
+  const { counts, needed } = dayCounts(group);
+  const charge = dayChargeTotal(group.services);
   return (
     <div className="mt-4 flex items-baseline gap-3 first:mt-1">
       <h3 className="t-overline text-ink">
@@ -38,12 +49,14 @@ function DayHeader({ group, note }: { group: DayGroup; note: string }) {
       </h3>
       <span className="t-mono text-caption text-muted">{counts.join(" · ")}</span>
       {needed > 0 && <span className="text-caption font-medium text-t-out">{needed + " needed"}</span>}
+      {/* The day's charge on the quote (never a cost): blank when nothing that day is priced. */}
+      {charge != null && <span className="t-mono ml-auto text-caption text-ink-2">{formatCurrency(charge)}</span>}
     </div>
   );
 }
 
 export function Timeline({
-  groups, rowFor, columns, selection, loadInDay, loadOutDay, onOpenOrder,
+  groups, rowFor, columns, selection, loadInDay, loadOutDay, onOpenOrder, expansion,
 }: {
   onOpenOrder: (subHireId: string) => void;
   groups: DayGroup[];
@@ -52,7 +65,13 @@ export function Timeline({
   selection: RowSelection;
   loadInDay: string;
   loadOutDay: string;
+  expansion?: RowExpansion;
 }) {
+  const typeById = new Map(groups.flatMap((g) => g.services).map((s) => [s.id, s.type]));
+  const glyph = (row: LineRowData) => {
+    const type = typeById.get(row.id);
+    return type ? <TypeGlyph type={type} /> : null;
+  };
   return (
     <div>
       {groups.map((g, i) => (
@@ -63,9 +82,13 @@ export function Timeline({
               rows={g.services.map((s) => rowFor(s.id))}
               columns={columns}
               selection={selection}
+              itemHeader="Service"
+              leading={glyph}
+              leadColumn={logisticsLeadColumn}
+              expansion={expansion}
               className={cn(
                 "table-fixed",
-                "[&_td:nth-child(3)]:w-28 [&_td:nth-child(4)]:w-28 [&_td:nth-child(5)]:w-24 [&_td:nth-last-child(2)]:w-28 [&_td:nth-last-child(1)]:w-12",
+                "[&_td:nth-child(2)]:w-28 [&_td:nth-child(4)]:w-64 [&_td:nth-child(5)]:w-36 [&_td:nth-last-child(2)]:w-40 [&_td:nth-last-child(1)]:w-12",
                 i > 0 && "[&_thead]:hidden",
               )}
             />

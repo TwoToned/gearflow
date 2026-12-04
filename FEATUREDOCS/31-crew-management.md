@@ -300,7 +300,8 @@ The old `/crew/settings` page as a sheet: active roles in display order,
 archived ones under a muted head, cost / charge only when the SERVER says the
 caller sees pay (`crewRoles.ratesVisible` = `canSeeCrewPay`, never the client's
 role; `crewRoles.listForSettings` strips the rates otherwise, and an edit then
-sends no rate fields). Row ⋯
+sends no rate fields). Each row's second line is `Department · N people`: `crewRoles.peopleCounts` is one bounded,
+org-checked count per role (cap 500, `atLeast` names a role at the cap; people, not pay, so crew read only). Row ⋯
 (`src/lib/row-actions/crew-role.ts`): Edit… · Move up / Move down (active roles
 only, absent at the ends) · Archive… (usage dialog) · Restore. A move is ONE
 atomic `moveNative`, its Undo the opposite move; archive ↔ restore and an
@@ -1117,16 +1118,37 @@ actor), from the same `deriveEntryMoney`.
 ## Crew record and documents (UX Phase 13, spec §9m, D72)
 
 `/crew/[id]` is a `RecordShell` page (the same shell as Client / Supplier): `Overview · Calls · Timesheets ·
-Availability · Documents · History`, plus the pre-existing `Calendar` tab (the member's calendar-feed card) kept
-at the end so nothing is lost. `?tab=` is the URL (an unknown or absent tab falls back to Overview; the old
+Availability · Documents · History`. The calendar feed is a DIALOG opened from ⋯ `Calendar feed…` (spec §9m.4; the
+slash command `switch-tab:calendar` opens it too), not a tab. Overview (run 2): overline `This week`, `2 calls · 18 h`,
+lead `Next: role · #job · Tue 11 Nov 06:30`; health = each unconfirmed call (`Calls ›`, the offer itself is re-sent from
+Calls because it emails), the worst document, `n timesheets awaiting approval · h` (`Review ›`); Rates · Role ·
+Availability columns, Upcoming calls rows, Notes + Emergency contact, Recent; the rail is This week / Rates / Role.
+The Calls `Upcoming` word is the prototype's: the call has not ended before today, whatever its state. `?tab=` is the URL (an unknown or absent tab falls back to Overview; the old
 slash-command tab names `assignments` / `time-entries` map to `calls` / `timesheets`). Overview is a headline
 (`Next call 12 Dec`), health rows (the worst document expiry, calls awaiting an answer, unavailable now), and
 Contact / Work / Rates columns; **Rates exist only when the server sent them** (the pay line,
-`canSeeCrewPay`): absent, never zero or a dash. ⋯: Email, Calendar feed…, Reactivate / Deactivate…, and
+`canSeeCrewPay`): absent, never zero or a dash. ⋯: Message {first name}… (the user's own `mailto:`), Offer / Resend offer for the first call still waiting on an answer (confirmed: it emails, no Undo), Log time…, Add availability block…, Calendar feed…, Export timesheets (CSV), Crew planner, Reactivate / Deactivate…, and
 **Delete…, which is absent while the person is active**: the server refuses it too (C2:
 `crewWrites.deleteNative` throws `NOT_INACTIVE` unless the status is INACTIVE or ARCHIVED, or the list-visible
-legacy `isActive:false`). Timesheet and call management inside the record is the existing behaviour
-(Phase 15 owns the Timesheets workspace).
+legacy `isActive:false`). **The Calls, Timesheets and Availability tabs are record lists** (`src/components/crew/record/crew-record-tabs.tsx`,
+pure rows in `src/lib/crew-record-rows.ts`, menus in `src/lib/row-actions/crew-record.ts`), rendered by the shared
+`RecordRows` (FEATUREDOCS/22): filter words with counts, select-page and row checkboxes, a BulkBar and a footer.
+- **Calls** (`Upcoming · Past · All`): a call's state reads Confirmed / Unconfirmed / Declined / Worked. The row ⋯ is
+  the planner's ONE call-verb table (`buildCrewCallActions` over `convex/lib/crewCallTransitions.ts`) plus the
+  record's own `Remove from job…`; the writes are the planner's own (`usePlannerWrites`: Offer and Cancel are
+  confirmed first, email the crew and have no Undo; Confirm's Undo is `unconfirmManyNative(result)`). Bulk is
+  `buildPlannerBulkActions` (Offer n / Confirm n / Cancel n). The footer's hours are the planned `estimatedHours`
+  (never pay; a blank is not counted as zero).
+- **Timesheets** (`Pending · Approved · Queried · All`; `Disputed` reads Queried): the row ⋯ and bulk are Phase 15's
+  `buildTimeEntryActions` / `buildTimeEntryBulkActions` over `timeEntryTransitions`, written through
+  `useTimesheetWrites` (the exact guarded Undo, `QueryDialog`). The legacy `ConfirmActionMenuItem` row menu and the
+  `Submit all drafts` / `Approve all` buttons are gone (tick rows and use the bar); `Log time` and `Export CSV`
+  stay. `crewTimeEntries.forMember` carries no pay, so this tab shows none.
+- **Availability** (`Unavailable · Tentative · Preferred`): `Remove…` is confirmed from the row ⋯; there is no edit
+  write, so no `Edit…` (a wrong block is removed and added again).
+An inactive member shows the banner `Inactive. Not offered new calls…` with a `Reactivate` link. On a phone every
+People record has a sticky `Edit` above the bottom nav (`RecordShell` `phonePrimary`), replaced by the BulkBar
+while rows are ticked.
 
 **Crew documents** (`crewDocuments`, `convex/crewDocuments.ts` reads, `convex/crewDocumentsWrites.ts` writes):
 licences, tickets, insurance, contracts and ID, with an optional expiry (`expiresAt`; the expiry STATE is derived
@@ -1175,3 +1197,27 @@ cost/charge rolled up) and re-times the assignment's `SCHEDULED` `crewShifts` (a
 surviving day keeps its own location/notes; new days get a shift; dropped days lose theirs; worked
 or cancelled shifts and shift-less assignments are untouched). An unrelated save (rename, price)
 does not rewrite crew times — only an actual schedule change does.
+
+## Crew record backend (BK-P)
+
+- **Mark unconfirmed** is a row of the ONE call-verb table (`canCrewCall(status, "unconfirm")`: CONFIRMED only). The write
+  (`crewAssignmentsWrites.markUnconfirmedManyNative`) returns the call to what the crew member last said (ACCEPTED when they
+  answered, OFFERED when the offer went out, else PENDING) and clears the confirmer stamp. No mail. Its Undo
+  (`undoMarkUnconfirmedManyNative`) takes ids + the forward stamp and reads the prior state from the forward write's own
+  activity rows; it refuses the whole Undo if any call moved on. The planner block ⋯ and the crew Calls row ⋯ both pick it up.
+- **Edit an availability block** (`crewAvailabilityWrites.updateNative`): a full-form save with an exact field-edit Undo
+  (`undoUpdateNative`, ids only), recorded on the crew member's History. The block dialog is one form for add and edit.
+- **Message <name>…** (`sendCrewMessage`, `src/server/crew-communication.ts`): an email to crew members through the offers'
+  sender (`deliverSideEffectEmail`), `crew:update`, org-checked, at most `MAX_CREW_MAIL_BATCH` per call, deduped by a
+  per-dialog `messageId`. Confirm first, no Undo, never a client. Used by the record ⋯, the rail link and the Crew list
+  (the old `mailto:` is gone). The mockup's SMS channel is not built (no SMS provider).
+- **Resend offer** on the Overview health row goes through the same verb table (`canCrewCall(status, "offer")`), with a
+  confirm and no Undo.
+
+### Timesheets fidelity pass
+- `Job ▾` and `Dates ▾` (This week / Last week / Last 30 days) filters and Job / Total sort keys: `crewTimeEntries.allEntries` filters carry `jobId` (project ids, `general` = no job) and
+  `dateFrom`/`dateTo` day stamps resolved on the client from `useStableNow` (never a clock in the args); the sort allow-list gained `job` and `total` (`total` falls back to date for a caller who cannot see pay).
+  The read also returns `jobs` (the Job filter's options). Rate header is `Rate`.
+- Edit entry's footer has a two-step `Delete entry` (hidden for Exported); Log time is one sheet (people ticks + the shared hours, `createManyNative`, one Undo).
+- The planner's page ⋯ gains `Export this week` (the server timesheet CSV for the seven days on screen, pay columns decided server-side) and `Print` (`plannerReportingItems`).
+  The roles sheet row is Role (with department) / Rate type / Cost / Charge with a `/day` or `/h` unit. Not built: `N people` under a role (no per-role count in the list read). The single timesheets totals line (`Totals · 361h · $16,962`, pay only for a pay-visible caller) is `ListPage`'s `footer` slot (integration).

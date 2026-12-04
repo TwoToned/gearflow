@@ -11,6 +11,8 @@ export interface TabStripItem {
   count?: string | number;
   /** A problem count shown in `error` red after the count (e.g. `2 overdue`). */
   alert?: string;
+  /** An exception word (`Needs you`): the whole word and its count print red while the count is above 0. */
+  danger?: boolean;
 }
 
 /**
@@ -25,12 +27,47 @@ export interface TabStripItem {
  * panel `role="tabpanel"` + `aria-labelledby={`${idPrefix}-${value}`}` if the
  * surface wants the full pattern.)
  */
+/** One tab: the word, its muted count and its red alert; `danger` turns word and count red while the count is above 0. */
+function TabTrigger({ item: t, idPrefix, phonePills }: { item: TabStripItem; idPrefix: string; phonePills: boolean }) {
+  const alarming = !!t.danger && typeof t.count === "number" && t.count > 0;
+  return (
+    <TabsPrimitive.Trigger
+      id={`${idPrefix}-${t.value}`}
+      value={t.value}
+      className={cn(
+        "relative -mb-px shrink-0 whitespace-nowrap border-b-2 border-transparent py-3 text-ui-text font-medium text-muted",
+        "[@media(pointer:coarse)]:min-h-11",
+        phonePills ? "md:data-[state=active]:border-ink data-[state=active]:text-ink" : "data-[state=active]:border-ink data-[state=active]:text-ink",
+        alarming && "text-error data-[state=active]:text-error",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red focus-visible:ring-offset-2 focus-visible:ring-offset-paper",
+        phonePills &&
+          "max-md:mb-0 max-md:rounded-full max-md:border max-md:border-b max-md:border-line-2 max-md:px-3 max-md:py-1.5 max-md:text-table-cell max-md:font-semibold max-md:text-ink-2 max-md:data-[state=active]:border-control-line max-md:data-[state=active]:bg-elev",
+      )}
+    >
+      {t.label}
+      {t.count !== undefined ? (
+        <>
+          {" "}
+          <span className={cn("tabular-nums", alarming ? "text-error" : "text-muted")}>{t.count}</span>
+        </>
+      ) : null}
+      {t.alert ? (
+        <>
+          {" "}
+          <span className="tabular-nums text-error">{t.alert}</span>
+        </>
+      ) : null}
+    </TabsPrimitive.Trigger>
+  );
+}
+
 export function TabStrip({
   items,
   value,
   onValueChange,
   idPrefix = "tab",
   className,
+  phonePills = false,
   "aria-label": ariaLabel = "Sections",
 }: {
   items: TabStripItem[];
@@ -38,6 +75,8 @@ export function TabStrip({
   onValueChange: (value: string) => void;
   idPrefix?: string;
   className?: string;
+  /** Opt-in: below `md` the underlined words become 32px outline pills (prototype `.phonetabs .chip`). */
+  phonePills?: boolean;
   "aria-label"?: string;
 }) {
   const listRef = React.useRef<HTMLDivElement | null>(null);
@@ -59,35 +98,12 @@ export function TabStrip({
         className={cn(
           "flex min-w-0 max-w-full items-end gap-6 overflow-x-auto border-b border-line",
           "[-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          phonePills && "max-md:gap-1.5 max-md:py-1",
           className,
         )}
       >
         {items.map((t) => (
-          <TabsPrimitive.Trigger
-            key={t.value}
-            id={`${idPrefix}-${t.value}`}
-            value={t.value}
-            className={cn(
-              "relative -mb-px shrink-0 whitespace-nowrap border-b-2 border-transparent py-3 text-ui-text font-medium text-muted",
-              "[@media(pointer:coarse)]:min-h-11",
-              "data-[state=active]:border-ink data-[state=active]:text-ink",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red focus-visible:ring-offset-2 focus-visible:ring-offset-paper",
-            )}
-          >
-            {t.label}
-            {t.count !== undefined ? (
-              <>
-                {" "}
-                <span className="text-muted tabular-nums">{t.count}</span>
-              </>
-            ) : null}
-            {t.alert ? (
-              <>
-                {" "}
-                <span className="tabular-nums text-error">{t.alert}</span>
-              </>
-            ) : null}
-          </TabsPrimitive.Trigger>
+          <TabTrigger key={t.value} item={t} idPrefix={idPrefix} phonePills={phonePills} />
         ))}
       </TabsPrimitive.List>
     </TabsPrimitive.Root>

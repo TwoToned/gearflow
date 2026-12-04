@@ -43,8 +43,14 @@ vi.mock("convex/react", () => ({
   useConvexAuth: () => ({ isAuthenticated: true }),
   useMutation: () => vi.fn(async () => undefined),
 }));
-vi.mock("@/server/csv", () => ({ exportAssetsCSV: vi.fn(async () => ""), exportBulkAssetsCSV: vi.fn(async () => "") }));
-vi.mock("@/components/assets/asset-gallery", () => ({ AssetGallery: () => <div>GALLERY</div> }));
+const exp = vi.hoisted(() => ({ exportAssetsView: vi.fn(), labelsAssetsView: vi.fn(), downloadCsv: vi.fn() }));
+vi.mock("@/server/list-export", () => ({ exportAssetsView: exp.exportAssetsView, labelsAssetsView: exp.labelsAssetsView }));
+vi.mock("@/lib/download-csv", () => ({ downloadCsv: exp.downloadCsv }));
+// The two bulk dialogs reuse the unit page's own dialogs (their own smoke tests render them); here only that they open for the selection.
+vi.mock("@/components/assets/assets-bulk-dialogs", () => ({
+  BulkLabelsDialog: ({ ids }: { ids: string[] | null }) => (ids ? <div role="dialog">Labels {ids.length}</div> : null),
+  BulkServiceDialog: ({ ids }: { ids: string[] | null }) => (ids ? <div role="dialog">Service {ids.length}</div> : null),
+}));
 vi.mock("@/components/assets/csv-import-dialog", () => ({ CSVImportDialog: () => null }));
 vi.mock("@/components/assets/bulk-asset-dialogs", () => ({
   BulkEditDialog: () => null,
@@ -52,9 +58,10 @@ vi.mock("@/components/assets/bulk-asset-dialogs", () => ({
 }));
 vi.mock("@/components/ui/url-saved-views", () => ({ UrlSavedViewsMenu: () => <button type="button">Views</button> }));
 
-const ASSET_PAGE = {
-  assets: [
+const MIXED_PAGE = {
+  rows: [
     {
+      kind: "serialized",
       id: "a1",
       assetTag: "AV-001",
       modelId: "m1",
@@ -64,38 +71,31 @@ const ASSET_PAGE = {
       model: { name: "Par 64", category: { name: "Lighting" } },
       location: { name: "Warehouse" },
     },
+    { kind: "bulk", id: "b1", assetTag: "XLR-1", modelId: "m1", status: "ACTIVE", totalQuantity: 10, availableQuantity: 7, tags: [], model: { name: "XLR", category: null }, location: null },
   ],
-  total: 1,
+  total: 2,
   page: 1,
   pageSize: 25,
   totalPages: 1,
-  dueCap: null,
-};
-const BULK_PAGE = {
-  bulkAssets: [{ id: "b1", assetTag: "XLR-1", modelId: "m1", status: "ACTIVE", totalQuantity: 10, availableQuantity: 7, tags: [], model: { name: "XLR", category: null }, location: null }],
-  total: 1,
-  page: 1,
-  pageSize: 25,
-  totalPages: 1,
+  segmentCounts: { all: 6, available: 3, "on-jobs": 1, maintenance: 0, due: 1, attention: 2, retired: 0 },
 };
 
-let lastAssetArgs: Record<string, unknown> | undefined;
-let lastBulkArgs: Record<string, unknown> | undefined;
+let lastArgs: Record<string, unknown> | undefined;
+let extraIds: string[] | undefined;
 vi.mock("@/hooks/use-authed-query", async () => {
   const { getFunctionName } = await import("convex/server");
   return {
     useAuthedQuery: (query: FunctionReference<"query">, args: unknown) => {
       if (args === "skip") return undefined;
       const name = getFunctionName(query);
-      if (name === "assets:listPage") {
-        lastAssetArgs = args as Record<string, unknown>;
-        return ASSET_PAGE;
+      if (name === "assetsMixed:listPage") {
+        lastArgs = args as Record<string, unknown>;
+        return MIXED_PAGE;
       }
-      if (name === "bulkAssets:listPage") {
-        lastBulkArgs = args as Record<string, unknown>;
-        return BULK_PAGE;
+      if (name === "assets:rowExtras") {
+        extraIds = (args as { ids: string[] }).ids;
+        return { a1: { nextDue: null, job: { id: "p1", name: "Gig", number: "P-1" } } };
       }
-      if (name === "assets:rowExtras") return { a1: { nextDue: null, job: { id: "p1", name: "Gig", number: "P-1" } } };
       return undefined;
     },
   };
@@ -106,60 +106,108 @@ import { AssetsList } from "../assets-list";
 beforeEach(() => {
   nav.search = "";
   nav.push.mockClear();
-  lastAssetArgs = undefined;
-  lastBulkArgs = undefined;
+  lastArgs = undefined;
+  extraIds = undefined;
   org.id = "org1";
   localStorage.clear();
 });
 
 describe("AssetsList (smoke)", () => {
-  it("defaults to the Table of serialized assets with the job it is out on", () => {
+  it("defaults to ONE table of serial units and bulk lines, with the job a unit is out on", () => {
     render(<AssetsList />);
     expect(screen.getByText("AV-001")).toBeTruthy();
-    expect(screen.getByText("P-1 Gig")).toBeTruthy();
-    expect(lastBulkArgs).toBeUndefined();
-    expect(lastAssetArgs).toMatchObject({ orgId: "org1", page: 1, pageSize: 25, sortBy: "assetTag" });
+    expect(screen.getByText("XLR-1")).toBeTruthy();
+    expect(screen.getByText("7 of 10 in")).toBeTruthy();
+    expect(screen.getByText("#P-1")).toBeTruthy();
+    expect(screen.getByText("Gig")).toBeTruthy();
+    expect(lastArgs).toMatchObject({ orgId: "org1", page: 1, pageSize: 25, sortBy: "assetTag" });
+    // Only the serial unit is asked for its derived columns.
+    expect(extraIds).toEqual(["a1"]);
   });
 
   it("derives the query from the URL, dropping unknown values; the T&T segments carry a stable now", () => {
     nav.search = "seg=due&status=AVAILABLE,NOPE&condition=BOGUS&loc=l1&tag=blue";
     render(<AssetsList />);
-    expect(lastAssetArgs).toMatchObject({ segment: "due", statusIn: ["AVAILABLE"], locationIdIn: ["l1"], tagsHasSome: ["blue"] });
-    expect(lastAssetArgs?.conditionIn).toBeUndefined();
-    expect(typeof lastAssetArgs?.now).toBe("number");
+    expect(lastArgs).toMatchObject({ segment: "due", statusIn: ["AVAILABLE"], locationIdIn: ["l1"], tagsHasSome: ["blue"] });
+    expect(lastArgs?.conditionIn).toBeUndefined();
+    expect(typeof lastArgs?.now).toBe("number");
   });
 
-  it("kind=bulk switches to bulkAssets.listPage with its own columns and only the segments that apply", () => {
+  it("kind=bulk narrows the read to bulk lines and the strip to the segments that apply", () => {
     nav.search = "kind=bulk";
     render(<AssetsList />);
-    expect(screen.getByText("XLR-1")).toBeTruthy();
-    expect(lastAssetArgs).toBeUndefined();
-    expect(lastBulkArgs).toMatchObject({ orgId: "org1" });
+    expect(lastArgs).toMatchObject({ orgId: "org1", kind: "bulk" });
     expect(screen.queryByRole("tab", { name: /Due for T&T/ })).toBeNull();
   });
 
-  it("view=grid shows the gallery and hides the segments and filters it ignores", () => {
-    nav.search = "view=grid";
+  it("a bulk row's menu routes to its own kind: Open the stock page, Retire…, no unit verbs", async () => {
+    const user = userEvent.setup();
     render(<AssetsList />);
-    expect(screen.getByText("GALLERY")).toBeTruthy();
-    expect(screen.queryByRole("tab", { name: /Needs attention/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "XLR-1 actions" }));
+    expect(await screen.findByText("Retire…")).toBeTruthy();
+    expect(screen.queryByText("Move to…")).toBeNull();
+    await user.click(screen.getByText("Open"));
+    expect(nav.push).toHaveBeenCalledWith("/assets/registry/b1?type=bulk");
   });
 
-  it("the row menu opens: Open, Edit and Retire last", async () => {
+  it("view=grid keeps the strip and filters, draws cards with a checkbox and a menu, and bulk still works", async () => {
+    const user = userEvent.setup();
+    nav.search = "view=grid";
+    render(<AssetsList />);
+    expect(screen.getByRole("tab", { name: /Needs attention/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Kind" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "AV-001 actions" })).toBeTruthy();
+    await user.click(screen.getByRole("checkbox", { name: "Select AV-001" }));
+    expect(await screen.findByText("1 asset selected")).toBeTruthy();
+  });
+
+  it("the strip prints the server's counts and the exception reads red", () => {
+    render(<AssetsList />);
+    const attention = screen.getByRole("tab", { name: /Needs attention/ });
+    expect(attention.textContent).toContain("2");
+    expect(attention.className).toContain("text-error");
+    expect(screen.getByRole("button", { name: "Scan to find" })).toBeTruthy();
+  });
+
+  it("the row menu of a unit that is out: Open, Edit, its Job, Move, Force return, Print label; no Retire", async () => {
     const user = userEvent.setup();
     render(<AssetsList />);
     await user.click(screen.getByRole("button", { name: "AV-001 actions" }));
     expect(await screen.findByText("Open")).toBeTruthy();
-    expect(screen.getByText("Edit")).toBeTruthy();
-    expect(screen.getByText("Retire")).toBeTruthy();
+    expect(screen.getByText("Edit…")).toBeTruthy();
+    expect(screen.getByText("Job #P-1")).toBeTruthy();
+    expect(screen.getByText("Move to…")).toBeTruthy();
+    expect(screen.getByText("Force return…")).toBeTruthy();
+    expect(screen.getByText("Print label")).toBeTruthy();
+    expect(screen.queryByText("Retire…")).toBeNull();
+  });
+
+  it("Export this view (CSV) asks the server for the whole view from the URL and downloads it", async () => {
+    exp.exportAssetsView.mockResolvedValueOnce({ csv: "Tag\nA-1", count: 60, truncated: false });
+    const user = userEvent.setup();
+    render(<AssetsList />);
+    await user.click(screen.getByRole("button", { name: "Assets options" }));
+    await user.click(await screen.findByText("Export this view (CSV)"));
+    await vi.waitFor(() => expect(exp.downloadCsv).toHaveBeenCalledWith("Tag\nA-1", "assets.csv"));
+    expect(exp.exportAssetsView).toHaveBeenCalledWith({ query: expect.any(String), now: expect.any(Number) });
+  });
+
+  it("Print labels for this view loads the view's labels and opens the label sheet", async () => {
+    exp.labelsAssetsView.mockResolvedValueOnce({ labels: [{ kind: "serialized", tag: "AV-001", caption: "Par 64" }], truncated: false });
+    const user = userEvent.setup();
+    render(<AssetsList />);
+    await user.click(screen.getByRole("button", { name: "Assets options" }));
+    await user.click(await screen.findByText("Print labels for this view"));
+    expect(await screen.findByText("Labels for this view")).toBeTruthy();
   });
 
   it("the page menu holds Export and Import; Columns holds the opt-in Tags", async () => {
     const user = userEvent.setup();
     render(<AssetsList />);
     await user.click(screen.getByRole("button", { name: "Assets options" }));
-    expect(await screen.findByText("Export CSV")).toBeTruthy();
-    expect(screen.getByText("Import CSV")).toBeTruthy();
+    expect(await screen.findByText("Export this view (CSV)")).toBeTruthy();
+    expect(screen.getByText("Import CSV…")).toBeTruthy();
+    expect(screen.getByText("Models")).toBeTruthy();
     expect(screen.getByText("Columns")).toBeTruthy();
   });
 
@@ -172,6 +220,10 @@ describe("AssetsList (smoke)", () => {
     expect(screen.getByRole("button", { name: /Add tag 1/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Force return 1/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Retire 1/ })).toBeTruthy();
+    // Move to…, Schedule service and Print labels (desktop) reuse existing dialogs and writes.
+    expect(screen.getByRole("button", { name: /Move 1 to/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Schedule service 1/ }));
+    expect((await screen.findByRole("dialog")).textContent).toBe("Service 1");
   });
 
   it("switching org clears the bulk selection", async () => {

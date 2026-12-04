@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+import { formatClockTime, formatDateDayMonth } from "@/lib/formatters";
+import { groupNoticesByDay } from "@/lib/notification-days";
+import { useStableNow } from "@/hooks/use-stable-now";
+import { StatusWord } from "@/components/ui/status-word";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useShellFeed, type ShellFeed } from "@/hooks/use-shell-feed";
@@ -22,18 +25,18 @@ function NoticeBody({ notice }: { notice: ShellNotice }) {
     <span className="flex min-w-0 flex-1 items-start gap-2.5">
       <span
         aria-label={notice.unread ? "Unread" : undefined}
-        className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", notice.unread ? "bg-red" : "bg-transparent")}
+        className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", notice.unread ? "bg-ink" : "bg-transparent")}
       />
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className="flex items-baseline justify-between gap-2">
           <span className={cn("truncate text-[13px]", notice.unread ? "font-medium text-ink" : "text-ink-2")}>{notice.title}</span>
           <span className="shrink-0 font-mono text-[11px] text-muted">
-            {formatDistanceToNow(new Date(notice.at), { addSuffix: true })}
+            {formatClockTime(notice.at)}
           </span>
         </span>
-        <span className="truncate text-[12px] text-muted">
-          <span className="text-ink-2">{notice.typeLabel}</span>
-          {notice.line ? ` · ${notice.line}` : ""}
+        <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted">
+          <StatusWord status={{ label: notice.typeLabel, intent: notice.typeIntent }} className="shrink-0 text-[12px]" />
+          {notice.line && <span className="truncate">· {notice.line}</span>}
         </span>
       </span>
     </span>
@@ -43,7 +46,10 @@ function NoticeBody({ notice }: { notice: ShellNotice }) {
 function BellHead({ feed }: { feed: ShellFeed }) {
   return (
     <div className="flex items-center justify-between gap-2 px-3 py-2">
-      <span className="text-[13px] font-semibold text-ink">Notifications</span>
+      <span className="text-[13px] font-semibold text-ink">
+        Notifications
+        {feed.unreadCount > 0 && <span className="ml-2 font-mono text-[11.5px] font-normal text-muted">{feed.unreadCount} unread</span>}
+      </span>
       {feed.unreadCount > 0 && (
         <button
           type="button"
@@ -57,6 +63,21 @@ function BellHead({ feed }: { feed: ShellFeed }) {
         </button>
       )}
     </div>
+  );
+}
+
+/** The rows under their day headers (`Today`, `Yesterday`, then a short date), newest first. */
+function DatedNotices({ items, renderItem }: { items: ShellNotice[]; renderItem: (n: ShellNotice) => React.ReactNode }) {
+  const now = useStableNow();
+  return (
+    <>
+      {groupNoticesByDay(items, now, (ms) => formatDateDayMonth(new Date(ms))).map((day) => (
+        <div key={day.key} role="group" aria-label={day.label}>
+          <div className="px-3 pb-1 pt-2.5 text-[11.5px] font-semibold text-muted">{day.label}</div>
+          {day.items.map(renderItem)}
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -107,19 +128,22 @@ export function Notifications() {
         <BottomSheet open={sheetOpen} onOpenChange={setSheetOpen} title="Notifications">
           <BellHead feed={feed} />
           {feed.items.length === 0 && <Empty />}
-          {feed.items.map((n) => (
-            <button
-              key={n.uid}
-              type="button"
-              onClick={() => {
-                setSheetOpen(false);
-                go(n);
-              }}
-              className="flex min-h-12 w-full items-start px-4 py-2 text-left active:bg-paper-2"
-            >
-              <NoticeBody notice={n} />
-            </button>
-          ))}
+          <DatedNotices
+            items={feed.items}
+            renderItem={(n) => (
+              <button
+                key={n.uid}
+                type="button"
+                onClick={() => {
+                  setSheetOpen(false);
+                  go(n);
+                }}
+                className="flex min-h-12 w-full items-start px-4 py-2 text-left active:bg-paper-2"
+              >
+                <NoticeBody notice={n} />
+              </button>
+            )}
+          />
           <button
             type="button"
             onClick={() => {
@@ -144,11 +168,14 @@ export function Notifications() {
         <BellHead feed={feed} />
         <div className="max-h-[60vh] overflow-y-auto border-t border-line">
           {feed.items.length === 0 && <Empty />}
-          {feed.items.map((n) => (
-            <DropdownMenuItem key={n.uid} onClick={() => go(n)} className="items-start rounded-none px-3 py-2.5">
-              <NoticeBody notice={n} />
-            </DropdownMenuItem>
-          ))}
+          <DatedNotices
+            items={feed.items}
+            renderItem={(n) => (
+              <DropdownMenuItem key={n.uid} onClick={() => go(n)} className="items-start rounded-none px-3 py-2.5">
+                <NoticeBody notice={n} />
+              </DropdownMenuItem>
+            )}
+          />
         </div>
         <DropdownMenuItem onClick={() => router.push("/notifications")} className="rounded-none border-t border-line px-3 py-2.5 text-[13px] text-muted">
           All notifications ›

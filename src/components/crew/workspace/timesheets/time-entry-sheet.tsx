@@ -30,10 +30,12 @@ function EditForm({
   assignments,
   onCancel,
   onSave,
+  onDelete,
 }: {
   entry: TimeEntrySource;
   assignments: AssignmentOption[];
   onCancel: () => void;
+  onDelete?: () => Promise<void> | void;
   onSave: (next: CrewTimeEntryFormValues, snapshot: CrewTimeEntryFormValues) => Promise<boolean>;
 }) {
   const snapshot = React.useMemo(() => entryFormValues(entry), [entry]);
@@ -44,6 +46,11 @@ function EditForm({
   );
   const form = useForm<CrewTimeEntryFormValues>({ resolver: zodResolver(crewTimeEntrySchema), defaultValues: snapshot });
   const [saving, setSaving] = React.useState(false);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const del = async () => {
+    await onDelete?.();
+    onCancel();
+  };
   const submit = form.handleSubmit(async (values) => {
     setSaving(true);
     const ok = await onSave(values, snapshot);
@@ -70,6 +77,24 @@ function EditForm({
         </p>
       )}
       <SheetFooter>
+        {onDelete && entry.status !== "EXPORTED" && (
+          <span className="mr-auto flex items-center gap-2">
+            {confirmDelete ? (
+              <>
+                <Button type="button" variant="ghost" className="text-t-out" onClick={() => void del()}>
+                  Delete for good
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setConfirmDelete(false)}>
+                  Keep
+                </Button>
+              </>
+            ) : (
+              <Button type="button" variant="ghost" className="text-t-out" onClick={() => setConfirmDelete(true)}>
+                Delete entry
+              </Button>
+            )}
+          </span>
+        )}
         <Button type="button" variant="line" onClick={onCancel}>
           Cancel
         </Button>
@@ -90,9 +115,11 @@ export function TimeEntrySheet({
   assignments,
   onOpenChange,
   onSave,
+  onDelete,
 }: {
   entry: TimeEntrySource | null;
   assignments: AssignmentOption[];
+  onDelete?: (id: string) => Promise<void> | void;
   onOpenChange: (open: boolean) => void;
   onSave: (next: CrewTimeEntryFormValues, snapshot: CrewTimeEntryFormValues) => Promise<boolean>;
 }) {
@@ -100,7 +127,7 @@ export function TimeEntrySheet({
   return (
     <Sheet open={!!entry} onOpenChange={onOpenChange}>
       <SheetContent side={isMobile ? "bottom" : "right"} className="overflow-y-auto sm:max-w-md">
-        {entry && <EditForm key={entry.id} entry={entry} assignments={assignments} onCancel={() => onOpenChange(false)} onSave={onSave} />}
+        {entry && <EditForm key={entry.id} entry={entry} assignments={assignments} onCancel={() => onOpenChange(false)} onSave={onSave} onDelete={onDelete ? () => onDelete(entry.id) : undefined} />}
       </SheetContent>
     </Sheet>
   );

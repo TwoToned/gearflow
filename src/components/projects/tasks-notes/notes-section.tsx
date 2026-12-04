@@ -25,10 +25,16 @@ export interface NoteValues {
   clientNotes: string;
 }
 
-const CARDS: { field: Field; title: string; audience: string; previewable?: boolean }[] = [
-  { field: "clientNotes", title: "Client notes", audience: "prints on the quote & invoice", previewable: true },
-  { field: "crewNotes", title: "Crew notes", audience: "prints on the call sheet & runsheet" },
-  { field: "internalNotes", title: "Internal notes", audience: "only us · never printed" },
+const CARDS: { field: Field; title: string; audience: string; placeholder: string; previewable?: boolean }[] = [
+  {
+    field: "clientNotes",
+    title: "Client notes",
+    audience: "prints on the quote & invoice",
+    placeholder: 'What the client needs to know · **bold**, *italic*, "- " bullets print on the documents',
+    previewable: true,
+  },
+  { field: "crewNotes", title: "Crew notes", audience: "prints on the call sheet & runsheet", placeholder: "Parking, access, who to ask for on site — every crew member sees this" },
+  { field: "internalNotes", title: "Internal notes", audience: "only us · never printed", placeholder: "Anything the team should know that no document should carry" },
 ];
 
 /** A version's plan fields as the three note strings (a missing field is empty). */
@@ -112,6 +118,7 @@ export function NotesSection({
             key={c.field}
             title={c.title}
             audience={c.audience}
+            placeholder={c.placeholder}
             previewable={c.previewable}
             value={values[c.field]}
             editable={editable}

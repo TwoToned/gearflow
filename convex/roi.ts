@@ -1,7 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
-import { getAuthContext, isAgentNoFinancials, redactFields, requireOrgReadFor } from "./lib/auth";
+import { callerMayRead, getAuthContext, isAgentNoFinancials, redactFields, requireOrgReadFor } from "./lib/auth";
 import { MODEL_COST_FIELDS } from "./lib/gearCostFields";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { liveRows } from "./lib/versionScope";
@@ -472,7 +472,53 @@ export const fleetInventory = query({
   },
 });
 
+/** Models ONE call computes a percentage for (a page of the Models list), and the rollup rows read for each. */
+const LIST_ROI_MAX_MODELS = 50;
+const LIST_ROI_ROLLUPS_PER_MODEL = 100;
+
+/**
+ * The Models list's opt-in `ROI` column: each listed model's allocated revenue (the same snapshot
+ * rollups and counted statuses `getModelRoi` reads) as a percentage of its fleet capital. It is a
+ * DERIVED figure, computed here on read, never stored. COST is behind it, so it follows the cost
+ * rules: absent (an empty result, never a zero) for a `noFinancials` key, and for a caller who may not
+ * read reports. A model with no capital signal has no percentage (`null`), and a model whose
+ * rollups were cut at the per-model cap says so (`truncated`) so the list prints `at least`.
+ */
+/** One model's ROI percentage (counted allocated revenue over fleet capital); null for a model that is not this org's. */
+async function roiPercentFor(ctx: QueryCtx, orgId: string, modelId: string, counted: Set<string>): Promise<{ roiPct: number | null; truncated: boolean } | null> {
+  const model = await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", modelId)).first();
+  if (!model || model.organizationId !== orgId) return null; // by_cuid is global: another org's model is simply absent
+  const rollups = await ctx.db
+    .query("projectModelRevenues")
+    .withIndex("by_organizationId_modelId", (q) => q.eq("organizationId", orgId).eq("modelId", modelId))
+    .take(LIST_ROI_ROLLUPS_PER_MODEL + 1);
+  let cents = 0;
+  for (const r of rollups.slice(0, LIST_ROI_ROLLUPS_PER_MODEL)) {
+    const p = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", r.projectId)).first();
+    if (p && p.organizationId === orgId && !p.isTemplate && counted.has(p.status ?? "")) cents += Math.round(r.allocatedRevenue * 100);
+  }
+  const { fleetCost } = await fleetCapitalFor(ctx, orgId, modelId, model);
+  return { roiPct: fleetCost ? Math.round((cents / 100 / fleetCost) * 100) : null, truncated: rollups.length > LIST_ROI_ROLLUPS_PER_MODEL };
+}
+
+export const modelRoiPercents = query({
+  args: { orgId: v.string(), modelIds: v.array(v.string()) },
+  handler: async (ctx, { orgId, modelIds }) => {
+    await requireOrgReadFor(ctx, orgId, "reports");
+    const hidden = (await isAgentNoFinancials(ctx, await getAuthContext(ctx))) || !(await callerMayRead(ctx, orgId, "reports"));
+    const rows: Record<string, { roiPct: number | null; truncated: boolean }> = {};
+    if (hidden) return { rows };
+    const counted = countableStatuses([...ATTRIBUTABLE_STATUSES]);
+    for (const modelId of new Set(modelIds.slice(0, LIST_ROI_MAX_MODELS))) {
+      const row = await roiPercentFor(ctx, orgId, modelId, counted);
+      if (row) rows[modelId] = row;
+    }
+    return { rows };
+  },
+});
+
 export const agentOps: AgentOpsAnnotations = {
+  modelRoiPercents: { summary: "ROI percentage (allocated revenue over fleet capital) for a page of models; absent for a key without financials.", danger: "low", mcpTier: 3 },
   getModelRoi: { summary: "ROI (revenue vs fleet capital) for one model.", danger: "low", mcpTier: 2 },
   fleetRevenue: { summary: "Fleet revenue by model over a window.", danger: "low", mcpTier: 2 },
   zeroPricedGroups: { summary: "Project groups carrying gear with no flat price (data-quality signal).", danger: "low", mcpTier: 3 },

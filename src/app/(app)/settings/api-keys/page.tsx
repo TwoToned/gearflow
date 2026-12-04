@@ -12,6 +12,7 @@ import { useServerMutation } from "@/hooks/use-server-mutation";
 import { listApiKeys, revokeApiKey, rotateApiKey } from "@/server/api-keys";
 import { formatDate } from "@/lib/formatters";
 import { FadeIn } from "@/components/ui/motion";
+import { SettingsHeaderActions } from "@/components/settings/settings-header-slot";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DeleteDialog } from "@/components/ui/delete-dialog";
@@ -404,14 +405,14 @@ function ApiKeyListCard({
         description="Keys mint a short-lived agent token, scoped bearer credentials for the API and MCP server (FEATUREDOCS/56). The raw secret is shown once, at creation."
       >
         <div className="sm:col-span-2 space-y-4">
-          <div className="flex items-center justify-end">
-            {canManage && (
+          {canManage && (
+            <SettingsHeaderActions>
               <Button size="sm" onClick={onCreateClick}>
                 <Plus className="mr-2 h-4 w-4" />
                 Create key
               </Button>
-            )}
-          </div>
+            </SettingsHeaderActions>
+          )}
 
           <div className="rounded-lg bg-bg-surface surface-ring overflow-hidden">
             <ApiKeyListBody keys={keys} cols={cols} isLoading={isLoading} canManage={canManage} />

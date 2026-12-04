@@ -8,20 +8,26 @@
  * beneath. This REPLACES the old `/runsheet` page: one rendering of one data
  * set, and there is no read-only fork of it.
  */
+import { useFormatters } from "@/components/providers/format-provider";
 import { PersonAvatar } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { StatusWord } from "@/components/ui/status-word";
 import {
-  crewShort, dayShortLabel, filledOf, whenText,
+  crewShort, dayShortLabel, filledOf, rateText, whenText,
   type DayGroup, type LogisticsService,
 } from "@/lib/logistics-model";
+import { CREW_STATUSES } from "@/lib/row-actions/crew";
+import { StatusMenu } from "./crew-ui";
 import type { ActionMenuSpec, RowSelection } from "@/lib/primitives/types";
 import { getStatusIntent, intentStyles } from "@/lib/status-colors";
 import { assignmentStatusLabels } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
 import { crewText, personName, serviceStatusValue, whereLine } from "./service-rows";
 import { TransportStopRow } from "./transport-stop-row";
+
+/** `Tuesday 11 November`: the day heading, in the org's locale (UTC: a service day is a date, not an instant). */
+const longDayOf = (key: string, locale: string): string => new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(key));
 
 export function directionsHref(s: LogisticsService): string | null {
   if (s.latitude == null || s.longitude == null) return null;
@@ -122,8 +128,12 @@ function DayCard({
 }
 
 export function DayMode({
-  groups, day, onDay, selection, menuFor, onOpen, onOpenOrder,
+  groups, day, onDay, selection, menuFor, onOpen, onOpenOrder, footer, onSetCrewStatus,
 }: {
+  /** Under the day's crew: `Offer all · n`, `Call sheet · Message crew`. */
+  footer?: React.ReactNode;
+  /** Absent = the caller cannot edit crew: the status stays a plain word. */
+  onSetCrewStatus?: (assignmentId: string, current: string, status: string) => void;
   onOpenOrder: (subHireId: string) => void;
   groups: DayGroup[];
   day: string;
@@ -132,6 +142,7 @@ export function DayMode({
   menuFor: (s: LogisticsService) => ActionMenuSpec | undefined;
   onOpen: (s: LogisticsService) => void;
 }) {
+  const { config } = useFormatters();
   const current = groups.find((g) => g.key === day) ?? groups[0];
   if (!current) return null;
   return (
@@ -141,18 +152,23 @@ export function DayMode({
           <DayChip key={g.key || "tbc"} group={g} active={g.key === current.key} onClick={() => onDay(g.key)} />
         ))}
       </div>
+      <h2 className="t-overline px-1 pt-3 text-ink">
+        {current.key ? longDayOf(current.key, config.locale) : "Unscheduled"}
+        <span className="font-normal text-muted">{` · ${current.services.length} ${current.services.length === 1 ? "service" : "services"}`}</span>
+      </h2>
       {current.services.length === 0 && !current.stops?.length && <p className="p-4 text-muted">Nothing on this day.</p>}
       {current.services.map((s) => (
         <DayCard key={s.id} s={s} selection={selection} menu={menuFor(s)} onOpen={() => onOpen(s)} />
       ))}
       {current.stops?.map((st) => <TransportStopRow key={st.id} stop={st} onOpen={onOpenOrder} />)}
-      <DayCrew services={current.services} />
+      <DayCrew services={current.services} onSetStatus={onSetCrewStatus} />
+      {footer}
     </div>
   );
 }
 
 /** The day's crew with their status words, beneath the cards. */
-function DayCrew({ services }: { services: LogisticsService[] }) {
+function DayCrew({ services, onSetStatus }: { services: LogisticsService[]; onSetStatus?: (id: string, current: string, status: string) => void }) {
   const rows = services.flatMap((s) => s.crewAssignments.map((a) => ({ a, s })));
   if (rows.length === 0) return null;
   return (
@@ -163,10 +179,13 @@ function DayCrew({ services }: { services: LogisticsService[] }) {
           <PersonAvatar name={personName(a)} src={a.crewMember.image ?? undefined} className="size-7" />
           <div className="min-w-0 flex-1">
             <div className="truncate text-ui-text text-ink">{personName(a)}</div>
-            <div className="truncate text-caption text-muted">{[s.title, whenText(s)].filter(Boolean).join(" · ")}</div>
+            <div className="truncate text-caption text-muted">{[s.title, s.crewRole?.name, rateText(a)].filter(Boolean).join(" · ")}</div>
           </div>
-          <StatusWord
+          <StatusMenu
             status={{ label: assignmentStatusLabels[a.status] ?? a.status, intent: getStatusIntent("assignment", a.status) }}
+            options={CREW_STATUSES.filter((st) => st !== a.status).map((st) => ({ key: st, label: assignmentStatusLabels[st] }))}
+            onSelect={onSetStatus ? (st) => onSetStatus(a.id, a.status, st) : undefined}
+            label={personName(a) + " status"}
           />
         </div>
       ))}

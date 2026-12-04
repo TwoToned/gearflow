@@ -42,6 +42,8 @@ export function useSupplierRecordWrites(orgId: string | undefined) {
   const updateContactM = useMutation(api.supplierRecordWrites.updateContactNative);
   const removeContactM = useMutation(api.supplierRecordWrites.removeContactNative);
   const undoContactRowM = useMutation(api.supplierRecordWrites.undoContactRowNative);
+  const makePrimaryM = useMutation(api.supplierRecordWrites.makeContactPrimaryNative);
+  const undoMakePrimaryM = useMutation(api.supplierRecordWrites.undoMakeContactPrimaryNative);
   const addDocumentM = useMutation(api.supplierRecordWrites.addDocumentNative);
   const updateDocumentM = useMutation(api.supplierRecordWrites.updateDocumentNative);
   const removeDocumentM = useMutation(api.supplierRecordWrites.removeDocumentNative);
@@ -84,6 +86,18 @@ export function useSupplierRecordWrites(orgId: string | undefined) {
           title: `Saved ${v.name || v.email || v.phone || "contact"}`,
           undoneTitle: "Undone · contact restored",
           performUndo: async () => void (await undoRowEditM({ orgId: orgId!, kind: "contact", rowId: contactId, forwardAuditId: auditId, now: Date.now(), actor: actor() })),
+        });
+      }),
+
+    makePrimary: (supplierId: string, contactId: string, label: string) =>
+      attempt("Could not make the contact primary", async () => {
+        const auditId = createId();
+        const r = await makePrimaryM({ orgId: orgId!, supplierId, contactId, now: Date.now(), actor: actor(), auditId });
+        if (!r.changed) return void toast.message(`${label} is already primary`);
+        announceListWrite({
+          title: `${label} is now the primary contact`,
+          undoneTitle: "Undone · primary contact restored",
+          performUndo: async () => void (await undoMakePrimaryM({ orgId: orgId!, supplierId, contactId, forwardAuditId: auditId, now: Date.now(), actor: actor() })),
         });
       }),
 

@@ -10,6 +10,7 @@ import type { Doc } from "./_generated/dataModel";
 import { writeActivityLog } from "./lib/audit";
 import { backfillTestTagAssetsCore } from "./lib/testtagBackfill";
 import { assertRefInOrg } from "./lib/orgRef";
+import { copyModelChildren, untouchedChildren, type DuplicateManifest } from "./lib/modelDuplicate";
 import { assertStrLen, assertNumRange } from "./lib/fieldGuards";
 import { collectCapped } from "./lib/pagination";
 import { propagateModelTestDefaults } from "./lib/testTagPropagation";
@@ -348,15 +349,17 @@ export const undoArchiveNative = mutation({
 });
 
 /**
- * Duplicate a model (`Duplicate…`): a new model row copying the source's own fields
- * ONLY. No assets, bulk stock, accessories, check items or media rows travel with it (a copy
- * is a new catalogue entry, not a clone of the stock), the name gets ` (copy)`, the SKU is
- * cleared (a SKU names one model) and the sale-stock pool is not copied. The forward write records its own exact-Undo
- * snapshot in its audit row (`details.duplicate`).
+ * Duplicate a model (`Duplicate…`): a new model row copying the source's own fields, its
+ * accessory plan and its check items (`lib/modelDuplicate.ts`). No assets, bulk stock, photos or
+ * documents travel with it (a copy is a new catalogue entry, not a clone of the stock), the
+ * name gets ` (copy)`, the SKU is cleared (a SKU names one model) and the sale-stock pool is not
+ * copied. The duplicate SHEET passes `fields` (its edited form values, validated here with the same
+ * bounds as a create); without it the source's own fields are copied. The forward write records its
+ * own exact-Undo snapshot, including the children it made, in its audit row (`details.duplicate`).
  */
 export const duplicateNative = mutation({
   returns: v.object({ id: v.string(), name: v.string() }),
-  args: { sourceId: v.string(), id: v.string(), orgId: v.string(), now: v.number(), actor: actorValidator, auditId: v.string() },
+  args: { sourceId: v.string(), id: v.string(), orgId: v.string(), now: v.number(), actor: actorValidator, auditId: v.string(), fields: v.optional(v.object(modelFields)) },
   handler: async (ctx, a) => {
     await assertWritesEnabled(ctx, "model");
     await enforceBrowserWriteLimit(ctx);
@@ -366,17 +369,27 @@ export const duplicateNative = mutation({
     if (!src || src.organizationId !== a.orgId) throw new ConvexError("Model not found");
     const dup = await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
     if (dup) throw new ConvexError("Model already exists");
-    const name = `${src.name} (copy)`.slice(0, 200);
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    // Not copied: the SKU (names one model) and the new-stock sale POOL (`saleStockQuantity`, `reorderLevel`):
-    // a copy starts with no pool, never phantom stock. `image` / `images` URLs are shared, which is fine:
-    // no path deletes a file a model points at.
-    const { _id, _creationTime, id: _srcId, organizationId: _org, createdAt: _c, updatedAt: _u, sku: _sku, saleStockQuantity: _pool, reorderLevel: _reorder, ...own } = src;
-    await ctx.db.insert("models", { ...own, id: a.id, organizationId: a.orgId, name, isActive: true, createdAt: a.now, updatedAt: a.now });
+    let name = `${src.name} (copy)`.slice(0, 200);
+    if (a.fields) {
+      // The sheet's edited values: the same bounds and FK org-checks as a create, never trusted from the form.
+      assertModelFields(a.fields);
+      if (a.fields.categoryId) await assertRefInOrg(ctx, "categories", a.fields.categoryId, a.orgId);
+      if (a.fields.defaultTestProfileId) await assertRefInOrg(ctx, "testProfiles", a.fields.defaultTestProfileId, a.orgId);
+      name = a.fields.name;
+      await ctx.db.insert("models", { id: a.id, organizationId: a.orgId, ...toDoc(a.fields), isActive: true, createdAt: a.now, updatedAt: a.now });
+    } else {
+      // Not copied: the SKU (names one model) and the new-stock sale POOL (`saleStockQuantity`, `reorderLevel`):
+      // a copy starts with no pool, never phantom stock. `image` / `images` URLs are shared, which is fine:
+      // no path deletes a file a model points at.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { _id, _creationTime, id: _srcId, organizationId: _org, createdAt: _c, updatedAt: _u, sku: _sku, saleStockQuantity: _pool, reorderLevel: _reorder, ...own } = src;
+      await ctx.db.insert("models", { ...own, id: a.id, organizationId: a.orgId, name, isActive: true, createdAt: a.now, updatedAt: a.now });
+    }
+    const manifest = await copyModelChildren(ctx, { orgId: a.orgId, srcId: a.sourceId, newId: a.id, actorId: actor.userId, now: a.now });
     await writeActivityLog(ctx, {
       id: a.auditId, organizationId: a.orgId, action: "CREATE", entityType: "model", entityId: a.id, entityName: name,
       userId: actor.userId, userName: actor.userName, summary: `Duplicated model ${src.name}`,
-      details: { duplicate: { of: a.sourceId, serverSavedAt: Date.now(), authorId: actor.userId, stamp: a.now } }, createdAt: a.now,
+      details: { duplicate: { of: a.sourceId, serverSavedAt: Date.now(), authorId: actor.userId, stamp: a.now, children: manifest } }, createdAt: a.now,
     });
     return { id: a.id, name };
   },
@@ -387,7 +400,7 @@ const refuse = (code: string, message: string) => new ConvexError({ code, messag
 /** The duplicate's own audit snapshot, after the org / entity / once / window / author gates. */
 async function loadDuplicateSnapshot(ctx: MutationCtx, a: { id: string; orgId: string; auditId: string }, userId: string) {
   const row = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.auditId)).first();
-  const snap = (row?.details as { duplicate?: { serverSavedAt: number; authorId: string; stamp: number } } | undefined)?.duplicate;
+  const snap = (row?.details as { duplicate?: { serverSavedAt: number; authorId: string; stamp: number; children?: DuplicateManifest } } | undefined)?.duplicate;
   if (!row || row.organizationId !== a.orgId || row.entityType !== "model" || row.entityId !== a.id || !snap) {
     throw refuse("NOT_FOUND", "That copy was not found, so it can't be undone.");
   }
@@ -431,6 +444,10 @@ export const undoDuplicateNative = mutation({
     if (doc.updatedAt !== snap.stamp || (await modelHasDependents(ctx, a.id))) {
       throw refuse("COPY_CHANGED", "The copy has been edited or used since, so it was kept.");
     }
+    // Its accessories and checks must still be exactly the ones the duplicate made (an older audit row has none).
+    const children = await untouchedChildren(ctx, a.orgId, a.id, snap.children ?? { rows: [] });
+    if (!children) throw refuse("COPY_CHANGED", "The copy has been edited or used since, so it was kept.");
+    for (const c of children) await ctx.db.delete(c._id);
     await ctx.db.delete(doc._id);
     await writeActivityLog(ctx, {
       id: `undo:${a.auditId}`, organizationId: a.orgId, action: "DELETE", entityType: "model", entityId: a.id, entityName: doc.name,
@@ -775,7 +792,7 @@ export const agentOps: AgentOpsAnnotations = {
   // Puts an archived model (and so its gear) back on new quotes, so `high`.
   restoreNative: { danger: "high", summary: "Restore an archived model so it can be added to jobs again." },
   undoArchiveNative: { danger: "medium" },
-  duplicateNative: { danger: "low", summary: "Duplicate a model: a new catalogue entry copying its fields only (no assets, stock or accessories)." },
+  duplicateNative: { danger: "low", summary: "Duplicate a model: a new catalogue entry copying its fields, accessory plan and check items (no assets, stock, photos or documents). Reversible with undoDuplicateNative while the copy is untouched." },
   undoDuplicateNative: { danger: "medium" },
   // A single model's stock count, reversible by an equal-and-opposite
   // adjustment — no asset/availability impact (that's `saleStock.ts`'s

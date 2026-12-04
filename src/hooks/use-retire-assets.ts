@@ -24,7 +24,8 @@ export interface RetireRow {
  * handed to `announceListWrite` (a second surface that wants the same Undo is
  * given this closure, never a second implementation).
  */
-export function useRetireAssets() {
+export function useRetireAssets(opts: { onChanged?: () => void } = {}) {
+  const { onChanged } = opts;
   const assets = useAssetWrites();
   const bulk = useBulkAssetWrites();
 
@@ -51,10 +52,12 @@ export function useRetireAssets() {
               const results = await Promise.allSettled(
                 changed.map(({ row, auditId }) => (row.kind === "bulk" ? bulk : assets).undoRetire(row.id, auditId)),
               );
+              onChanged?.();
               const failed = results.filter((r) => r.status === "rejected").length;
               if (failed > 0) return `${plural(changed.length - failed, "asset")} restored, ${failed} had moved on and ${failed === 1 ? "was" : "were"} left as ${failed === 1 ? "it is" : "they are"}`;
             },
     });
+    onChanged?.();
     return out;
   }
 

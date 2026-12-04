@@ -104,6 +104,8 @@ export interface GearShortageRow {
   spanStart: number;
   spanEnd: number;
   projects: { id: string; name: string; projectNumber: string }[];
+  /** Each listed job's OWN shortfall on this row (the sweep's `overByProject`), which sums to `qty`. */
+  jobShorts: { projectId: string; qty: number }[];
 }
 
 export interface GearBoardResult {
@@ -381,6 +383,7 @@ function shortageRow(modelId: string, m: BoardModel, segment: ConflictSegment, p
     spanStart: segment.start,
     spanEnd: segment.end,
     projects: [...segment.overByProject.keys()].map((id) => projectRef(projectById.get(id))),
+    jobShorts: [...segment.overByProject].map(([projectId, qty]) => ({ projectId, qty })),
   };
 }
 

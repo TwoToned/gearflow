@@ -33,6 +33,7 @@ import { PackingDndProvider, type DropTarget } from "./packing/packing-dnd";
 import { PackingLineRow } from "./packing/packing-line-row";
 import { PackingToolbar } from "./packing/packing-toolbar";
 import { RenameCaseDialog } from "./rename-case-dialog";
+import { CaseDeleteBlockedDialog, type BlockedCaseDelete } from "./packing/case-delete-blocked-dialog";
 import { UNPLANNED_LABEL } from "@/lib/vocabulary";
 
 export interface PackingTabProps {
@@ -81,6 +82,7 @@ function PackingBody({ projectId, versionId, data }: { projectId: string; versio
   const [expandAll, setExpandAll] = useState(false);
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
   const [renaming, setRenaming] = useState<CaseRef | null>(null);
+  const [deleteBlocked, setDeleteBlocked] = useState<BlockedCaseDelete | null>(null);
   const [newCaseOpen, setNewCaseOpen] = useState(false);
 
   const labelById = useMemo(() => new Map(containers.map((c) => [c.id, c.label])), [containers]);
@@ -117,12 +119,15 @@ function PackingBody({ projectId, versionId, data }: { projectId: string; versio
   const dropTargets: DropTarget[] = [{ id: null, label: UNPLANNED_LABEL, sealed: false }, ...caseRefs];
 
   const renderRow = ({ item, categoryName }: PlannableLine) => {
-    const menu: ActionMenuSpec = canManage
-      ? buildPackingLineActions(
-          { id: item.id, canPlan: canDragLine(item), plannedCase: plannedCaseOf(item, containers) },
-          { cases: caseRefs, onPlanInto: (id, label) => void planInto([item.id], id ? { id, label: label ?? "" } : null) },
-        )
-      : { items: [] };
+    const menu: ActionMenuSpec = buildPackingLineActions(
+      { id: item.id, canPlan: canManage && canDragLine(item), plannedCase: plannedCaseOf(item, containers) },
+      {
+        cases: caseRefs,
+        onPlanInto: (id, label) => void planInto([item.id], id ? { id, label: label ?? "" } : null),
+        onShowOnEquipment: () => router.push(`/projects/${projectId}?tab=equipment`),
+        onOpenWarehouse: () => router.push(`/warehouse/${projectId}`),
+      },
+    );
     return (
       <PackingLineRow
         key={item.id}
@@ -139,7 +144,7 @@ function PackingBody({ projectId, versionId, data }: { projectId: string; versio
   };
 
   const caseMenu = (bucket: CaseBucket, expanded: boolean, setExpanded: (on: boolean) => void): ActionMenuSpec | undefined =>
-    canManage ? buildCaseMenu({ bucket, expanded, setExpanded, containers, caseWrites, planInto, onRename: setRenaming }) : undefined;
+    canManage ? buildCaseMenu({ bucket, expanded, setExpanded, containers, caseWrites, planInto, onRename: setRenaming, onDeleteBlocked: setDeleteBlocked }) : undefined;
 
   const tabMenu: ActionMenuSpec = {
     items: [
@@ -157,6 +162,7 @@ function PackingBody({ projectId, versionId, data }: { projectId: string; versio
   };
 
   const footer = packingFooterFacts(lines);
+  const { notPlannedCount } = data;
   const nothingMatches = active && filtered.length === 0;
 
   return (
@@ -203,8 +209,12 @@ function PackingBody({ projectId, versionId, data }: { projectId: string; versio
         )}
       </PackingDndProvider>
 
-      <p className="t-mono text-muted">
-        {footer.lines} {footer.lines === 1 ? "line" : "lines"} · {footer.units} {footer.units === 1 ? "unit" : "units"} · {footer.packed} packed in the warehouse
+      <p className="t-mono flex flex-wrap justify-between gap-x-4 text-muted">
+        <span>
+          {footer.lines} {footer.lines === 1 ? "line" : "lines"} · {footer.units} {footer.units === 1 ? "unit" : "units"} · {footer.packed} packed in the warehouse
+          {active ? ` · ${filtered.length} shown` : ""}
+        </span>
+        <span>{notPlannedCount > 0 ? `${notPlannedCount} ${notPlannedCount === 1 ? "line" : "lines"} not planned` : "Nothing left to plan"}</span>
       </p>
 
       {canManage && selection.count > 0 && (
@@ -223,6 +233,7 @@ function PackingBody({ projectId, versionId, data }: { projectId: string; versio
         </PinnedAboveBottomNav>
       )}
 
+      <CaseDeleteBlockedDialog target={deleteBlocked} projectId={projectId} onClose={() => setDeleteBlocked(null)} />
       <RenameCaseDialog
         target={renaming}
         onClose={() => setRenaming(null)}

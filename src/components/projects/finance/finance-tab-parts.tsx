@@ -3,6 +3,8 @@
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { useProjectOperationalCosts } from "@/hooks/use-project-operational-costs";
+import { useProjectPricingLock } from "@/hooks/use-project-lock";
+import { useCanDo } from "@/lib/use-permissions";
 import { api } from "../../../../convex/_generated/api";
 import { FinancialSummary } from "@/components/projects/financial-summary";
 import { BillingSummaryRow } from "@/components/projects/billing-summary-row";
@@ -70,7 +72,7 @@ export function FinanceStrip({
     return (
       <div className="space-y-4">
         <XeroLine projectId={projectId} orgId={orgId} />
-        <ProjectInvoiceLedger projectId={projectId} orgId={orgId} clientId={clientId} projectStatus={projectStatus} total={total} />
+        <ProjectInvoiceLedger projectId={projectId} orgId={orgId} clientId={clientId} projectStatus={projectStatus} total={total} phoneSticky />
       </div>
     );
   }
@@ -97,6 +99,11 @@ export function FinanceStrip({
 
 type SummaryProps = Omit<React.ComponentProps<typeof FinancialSummary>, "margin" | "maintenance" | "subHeading">;
 
+/** The sub-hired slice of equipment revenue, or undefined when it should not print (none, or no job-cost read). */
+function subHireOf(pnl: { subHireRevenue: number } | null): number | undefined {
+  return pnl && pnl.subHireRevenue > 0 ? pnl.subHireRevenue : undefined;
+}
+
 /**
  * Financials card: Revenue and Costs in two columns with ONE margin, ex GST.
  * The operational P&L (net margin, maintenance) is read ONLY when the project
@@ -119,9 +126,21 @@ export function FinancialsCard({
 }) {
   const { data: pnl } = useProjectOperationalCosts(margin != null ? projectId : "");
   const pnlLoaded = margin != null && pnl != null && pnl.total > 0;
+  const lock = useProjectPricingLock(projectId, orgId);
+  // Draft sub-hire orders book revenue but no cost until confirmed: a job-cost note, so only
+  // read for a caller who sees the costs (and may read sub-hires).
+  const canSubHire = useCanDo("subHire", "read");
+  const orders = useAuthedQuery(api.subHires.listByProject, margin != null && canSubHire && orgId ? { projectId, orgId } : "skip") as
+    | { status?: string }[]
+    | undefined;
+  const draftSubHireCount = (orders ?? []).filter((o) => o.status === "DRAFT").length;
   return (
     <FinancialSummary
       {...summary}
+      // Absent below the job-cost line (that P&L read is all-zero then): Equipment keeps the whole figure.
+      subHireRevenue={subHireOf(pnlLoaded ? pnl : null)}
+      pricingLocked={lock.pricingLocked}
+      draftSubHireCount={draftSubHireCount}
       // ONE margin: the project's (the tile's), ex GST. The P&L only supplies the
       // maintenance and labour-revenue memo lines; its own net margin is never shown.
       margin={margin}

@@ -95,6 +95,10 @@ missing operation behind defect 1), `unpackNative` (empty to Loose),
   `versionsPreview.versionRowFacts` (Versions tab: line / planned counts, total, quote state, diff vs
   the previous version; the newest 6 versions, `plannedCount` for the newest 3, all budgeted on TOTAL
   documents read; `truncated` / a `null` count says a cap bit, and the query never throws on a big job).
+  Each row also carries `authorName` (the `users` mirror's name for `createdById`, `null` when absent) and its diff
+  carries `servicesChanged` (any service row added / removed / changed): the fact line is
+  `44 lines · 36 planned · Jayden Cole · never sent` and the diff line `… · services changed · +$1,970`. The Compare
+  sheet's visible title is `What changed`.
 
 ### Versions tab, Compare sheet, Make live (slice 3, UX Phase 8)
 
@@ -522,7 +526,10 @@ core layer (`PointerSensor`, 6 px activation; grips are desktop-only).
   (`UNPLANNED_LABEL`): a PLAN state. Loose stays the physical word (gear not in a
   case). Empty copy: `Every line has a case` (nothing unplanned) vs
   `No lines match that` (filters).
-- **Seal (D21).** Case ⋯ `Seal · lock the plan, print label` / `Unseal`. Sealing
+- **Delete with gear packed in the case** (fidelity run 2) opens `CaseDeleteBlockedDialog`
+  (`<case> can't be deleted yet`, a link to the warehouse page, no write, no Undo) instead of the confirm
+  the server would then refuse (`NOT_EMPTY`); a case holding another case keeps its confirm sentence.
+- **Seal (D21).** Case ⋯ `Seal case` / `Unseal case`. Sealing
   opens the existing container-label document for that case. A sealed card shows a
   `Sealed` word, offers only Print / Unseal / Show every line (Rename, Move into,
   Take out, Unpack, Delete are absent; the server refuses them with `CASE_SEALED`),
@@ -535,7 +542,13 @@ core layer (`PointerSensor`, 6 px activation; grips are desktop-only).
   case under the same id and restores those lines by `restorePlannedContainers`;
   an asset-backed case offers no Undo (the container's model is not on the
   container row, so it cannot be re-created exactly).
-- **Toolbar / tab ⋯.** Bare search, `Category ▾`, `Status ▾`, `Clear`; tab ⋯ = Print
+- **Line ⋯ (fidelity pass 2026-11-30).** `buildPackingLineActions`: `Plan into… ▸`, `Unplan (back from X)`, then the
+  links `Show on Equipment` / `Open the warehouse page` (a packed line shows `Move it in the warehouse` instead). A
+  packed line or one in a sealed case keeps ONLY the links (plan verbs are absent, the ⋯ is never empty); `planInto`
+  stays the one plan writer. The footer's right side is `n lines not planned` / `Nothing left to plan`, `· n shown`
+  while filtering; the Unplanned card hints `Drag a line onto a case, or tick lines and use Plan into…`; an empty
+  case says `Drop lines here, or tick lines and use Plan into…` (`Sealed and empty.` when sealed).
+- **Toolbar / tab ⋯.** Bare search, `Category ▾`, `Status ▾` (bare filter WORDS that read their value, menus), `Clear`; tab ⋯ = Print
   all case labels, Manifest, Select the unplanned, Show every / fewer lines, Open
   the warehouse page (desktop only). `+ Add case` is an outline button on desktop
   and the red pinned bar on a phone, replaced by the bulk bar while anything is

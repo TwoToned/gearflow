@@ -58,6 +58,18 @@ describe("paletteRecents.resolve", () => {
     expect(rows[1].subtitle).toBe("Aura");
   });
 
+  test("a job row carries its rental window (the palette prints the dates); a job without one has none", async () => {
+    const t = await makeT();
+    await t.run(async (ctx) => {
+      const p = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", "p2341")).first();
+      await ctx.db.patch(p!._id, { rentalStartDate: NOW, rentalEndDate: NOW + 86_400_000 });
+      await ctx.db.insert("projects", { id: "pNoDates", organizationId: ORG, projectNumber: "2342", name: "Undated", isTemplate: false, createdAt: NOW, updatedAt: NOW });
+    });
+    const rows = await resolve(t, [{ type: "project", id: "p2341" }, { type: "project", id: "pNoDates" }]);
+    expect(rows[0].dates).toEqual({ startMs: NOW, endMs: NOW + 86_400_000 });
+    expect(rows[1].dates).toBeUndefined();
+  });
+
   test("another org's row, a missing id and an archived record resolve to nothing", async () => {
     const t = await makeT();
     const rows = await resolve(t, [

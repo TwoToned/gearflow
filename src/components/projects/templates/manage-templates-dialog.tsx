@@ -10,6 +10,7 @@ import { BulkDeleteDialog } from "@/components/ui/bulk-delete-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { JobEditSheetOpen } from "@/components/projects/job-edit-sheet";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { useCanDo } from "@/lib/use-permissions";
 import { useRowSelection } from "@/lib/primitives/use-row-selection";
@@ -38,6 +39,8 @@ export function ManageTemplatesDialog({ open, onOpenChange }: { open: boolean; o
   const selection = useRowSelection(rows.map((r) => r.id));
   const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
+  // `Edit template…` opens the edit sheet OVER this dialog, so closing it lands back on the list.
+  const [editId, setEditId] = useState<string | null>(null);
 
   const close = () => onOpenChange(false);
   const archive = async (ids: string[]) => {
@@ -97,7 +100,7 @@ export function ManageTemplatesDialog({ open, onOpenChange }: { open: boolean; o
   };
   const ctxFor = (r: TemplateRow) => ({
     onUse: canCreate ? () => { close(); router.push(`/projects/new?template=${r.id}`); } : undefined,
-    onEdit: canUpdate ? () => { close(); router.push(`/projects/${r.id}?edit=1`); } : undefined,
+    onEdit: canUpdate ? () => setEditId(r.id) : undefined,
     onArchive: canDelete ? () => void archive([r.id]) : undefined,
     onRestore: canDelete ? () => void restore([r.id]) : undefined,
     onDeleteForever: canDelete ? () => void deleteForever([r.id]) : undefined,
@@ -176,6 +179,7 @@ export function ManageTemplatesDialog({ open, onOpenChange }: { open: boolean; o
           />
         </DialogContent>
       </Dialog>
+      {editId && <JobEditSheetOpen projectId={editId} onClose={() => setEditId(null)} />}
       <BulkDeleteDialog
         open={confirmIds != null}
         onOpenChange={(o) => !o && setConfirmIds(null)}

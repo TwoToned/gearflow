@@ -13,6 +13,7 @@ export function PackerDialog({
   current,
   onClose,
   onPick,
+  role = "packer",
 }: {
   /** The jobs being assigned; null = closed. */
   jobIds: string[] | null;
@@ -21,7 +22,10 @@ export function PackerDialog({
   current: string | null;
   onClose: () => void;
   onPick: (userId: string | null) => void;
+  /** The word for who is being picked: `packer` (the floor) or `PM` (the Jobs list's bulk Assign PM). */
+  role?: "packer" | "PM";
 }) {
+  const who = role === "PM" ? "manages" : "packs";
   const n = jobIds?.length ?? 0;
   const pick = (userId: string | null) => {
     onPick(userId);
@@ -31,10 +35,10 @@ export function PackerDialog({
     <Dialog open={jobIds != null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Assign packer</DialogTitle>
-          <DialogDescription>{n === 1 ? "Who packs this job?" : `Who packs these ${n} jobs?`}</DialogDescription>
+          <DialogTitle>Assign {role}</DialogTitle>
+          <DialogDescription>{n === 1 ? `Who ${who} this job?` : `Who ${who} these ${n} jobs?`}</DialogDescription>
         </DialogHeader>
-        <ul className="flex max-h-80 flex-col overflow-y-auto" aria-label="Packers">
+        <ul className="flex max-h-80 flex-col overflow-y-auto" aria-label={role === "PM" ? "Project managers" : "Packers"}>
           {members.map((m) => (
             <li key={m.id}>
               <Button
@@ -50,7 +54,7 @@ export function PackerDialog({
           ))}
           <li>
             <Button variant="ghost" className="min-h-11 w-full justify-start text-muted" onClick={() => pick(null)}>
-              No packer
+              No {role}
             </Button>
           </li>
         </ul>

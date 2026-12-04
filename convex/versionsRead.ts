@@ -10,7 +10,7 @@ import { loadTotalsBundle, computeTotals, type TotalsBundle } from "./lib/recalc
 import { versionRows } from "./lib/versionScope";
 import { resolveOrgDefaultTaxRate } from "./lib/orgSettings";
 import { effectiveQuoteStatus, findQuoteForVersion, isLiveQuoteStatus, quoteLabel } from "./lib/quoteState";
-import { classifyCompareRows, buildMoneyBridge, assertBridgeIntegrity, type CompareRow, type BridgeSegment } from "./lib/versionCompare";
+import { classifyCompareRows, countPlanMoves, buildMoneyBridge, assertBridgeIntegrity, type CompareRow, type BridgeSegment } from "./lib/versionCompare";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 
 /**
@@ -390,6 +390,10 @@ export const compareVersions = query({
      *  segment of their own. `null` when either side is a `quoteSnapshot`
      *  (no version row on that side to diff plan fields against). */
     planFieldChanges: v.union(v.null(), v.array(v.object({ field: v.string(), aValue: v.any(), bValue: v.any() }))),
+    /** Lines in both versions planned into a different case (the Packing tab's
+     *  plan; unpriced, so it never reaches a row or the bridge). `null` for a
+     *  `quoteSnapshot` side. */
+    packingPlanLineCount: v.union(v.null(), v.number()),
   }),
   handler: async (ctx, { organizationId, projectId, a, b }) => {
     await requireOrgReadFor(ctx, organizationId, "project");
@@ -463,6 +467,12 @@ export const compareVersions = query({
           })),
         },
         planFieldChanges,
+        packingPlanLineCount: countPlanMoves(
+          sideA.bundle.projectLines,
+          sideB.bundle.projectLines,
+          await versionRows(ctx, "projectContainers", sideA.version.id),
+          await versionRows(ctx, "projectContainers", sideB.version.id),
+        ),
       };
     }
 
@@ -510,6 +520,7 @@ export const compareVersions = query({
             : [{ key: "since-sent", state: "snapshotOnly", label: `Since ${sideA.summary.kind === "quoteSnapshot" ? sideA.summary.label : sideB.summary.label} was sent`, detail: "row-level breakdown isn't available for a sent snapshot", amount: delta, rowKeys: [] }],
       },
       planFieldChanges: null,
+      packingPlanLineCount: null,
     };
   },
 });

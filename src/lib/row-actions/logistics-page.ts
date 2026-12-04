@@ -1,4 +1,4 @@
-import { CalendarClock, ClipboardList, Copy, FileText, MessageSquare, Printer, Send, Sparkles, Eye, EyeOff } from "lucide-react";
+import { CalendarClock, ChevronsDownUp, ChevronsUpDown, ClipboardList, Copy, FileText, GanttChart, MessageSquare, Printer, Send, Sparkles, Eye, EyeOff } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec } from "@/lib/primitives/types";
 
@@ -22,6 +22,10 @@ export interface LogisticsPageCtx {
   onMessage: () => void;
   onRequestAvailability: () => void;
   onOfferAll: () => void;
+  onTimelinePdf: () => void;
+  /** Absent = nothing to expand (no service has crew rows), so the verbs are absent. */
+  onExpandAll?: () => void;
+  onCollapseAll?: () => void;
 }
 
 type Entry = ActionItem | false;
@@ -64,11 +68,14 @@ function organiseEntries(c: LogisticsPageCtx): Entry[] {
       onSelect: c.onGenerate,
     },
     c.canEditProject && { key: "import", label: "Import services", group: "organise", icon: Copy, onSelect: c.onImport },
+    c.onExpandAll ? { key: "expand-all", label: "Expand all", group: "organise", icon: ChevronsUpDown, onSelect: c.onExpandAll } : false,
+    c.onCollapseAll ? { key: "collapse-all", label: "Collapse all", group: "organise", icon: ChevronsDownUp, onSelect: c.onCollapseAll } : false,
   ];
 }
 
 function documentEntries(c: LogisticsPageCtx): Entry[] {
   return [
+    { key: "timeline-pdf", label: "Project timeline PDF", group: "documents", icon: GanttChart, onSelect: c.onTimelinePdf },
     { key: "call-sheet", label: "Call sheet", group: "documents", icon: FileText, onSelect: c.onCallSheet },
     { key: "print", label: "Print runsheet", group: "documents", icon: Printer, onSelect: c.onPrint },
   ];

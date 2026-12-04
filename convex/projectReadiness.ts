@@ -17,6 +17,7 @@ import {
 import { liveRows } from "./lib/versionScope";
 import { resolveOrgInvoiceConfig } from "./lib/orgSettings";
 import { isTaskOverdue } from "./lib/taskDue";
+import { readPaperwork } from "./lib/jobPaperwork";
 
 /** Tasks read for the overdue count; one row past it only decides `truncated`. */
 const TASK_SCAN_CAP = 500;
@@ -227,6 +228,7 @@ export const forProject = query({
     const packing = await readPackingReadiness(ctx, orgId, projectId);
     const incidents = await readIncidentReadiness(ctx, orgId, projectId);
     const tasks = await readOverdueTasks(ctx, orgId, projectId, now);
+    const paperwork = await readPaperwork(ctx, orgId, project);
 
     return {
       hasWindow: start != null && end != null,
@@ -237,6 +239,7 @@ export const forProject = query({
       packing,
       incidents,
       tasks,
+      paperwork,
     };
   },
 });
@@ -244,7 +247,7 @@ export const forProject = query({
 export const agentOps: AgentOpsAnnotations = {
   forProject: {
     summary:
-      "Readiness checks for one project: gear shortage, unconfirmed crew, understaffed services, unpriced lines, unplanned packing, open incidents, overdue tasks (when `now` is given).",
+      "Readiness checks for one project: gear shortage, unconfirmed crew, understaffed services, unpriced lines, unplanned packing, open incidents, overdue tasks (when `now` is given), and the paperwork the job's type requires against its Files.",
     danger: "low",
     mcpTier: 1,
   },

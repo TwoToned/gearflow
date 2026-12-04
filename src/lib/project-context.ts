@@ -36,6 +36,7 @@ export interface ProjectContextProject {
   siteContactName?: string | null;
   siteContactPhone?: string | null;
   siteContactEmail?: string | null;
+  accessNote?: string | null;
   client?: { id: string; name: string } | null;
   projectManagers?: {
     userId: string;

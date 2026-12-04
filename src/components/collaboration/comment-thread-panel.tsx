@@ -31,12 +31,12 @@ import { useCanDo } from "@/lib/use-permissions";
 import { toast } from "sonner";
 
 /** Whether the composer offers the Blocking switch: project threads only, for a caller the server lets block. */
-function useBlockingAllowed(entityType: string): boolean {
+export function useBlockingAllowed(entityType: string): boolean {
   const canBlock = useCanDo("project", "manage_line_items");
   return entityType === "project" && canBlock;
 }
 
-interface Comment {
+export interface Comment {
   _id: string;
   body: string;
   authorId: string;
@@ -48,7 +48,7 @@ interface Comment {
   deletedAt?: number;
 }
 
-interface Thread {
+export interface Thread {
   _id: string;
   status: string;
   isBlocking?: boolean;
@@ -58,14 +58,14 @@ interface Thread {
   updatedAt: number;
 }
 
-interface Member {
+export interface Member {
   userId: string;
   name: string;
   image: string | null;
 }
 
 /** Compact @mention multi-select backed by the org member directory. */
-function MentionPicker({
+export function MentionPicker({
   members,
   selected,
   onChange,
@@ -113,7 +113,7 @@ function MentionPicker({
   );
 }
 
-function MentionChips({
+export function MentionChips({
   ids,
   members,
 }: {
@@ -318,7 +318,7 @@ interface ThreadScope {
  * only while `enabled`. Shared by the Sheet panel (its title) and the body below, so
  * the job's inline Discussion section and the Sheet are ONE component, never two.
  */
-function useCommentThreads({ orgId, entityType, entityId, targetType, targetId, enabled }: ThreadScope & { enabled: boolean }) {
+export function useCommentThreads({ orgId, entityType, entityId, targetType, targetId, enabled }: ThreadScope & { enabled: boolean }) {
   const threads = useAuthedQuery(
     api.collaboration.listThreads,
     enabled ? { orgId, entityType, entityId, targetType, targetId } : "skip",

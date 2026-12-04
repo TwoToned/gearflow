@@ -196,6 +196,29 @@ export function usePlannerWrites(ctx: PlannerWriteCtx) {
     });
   }
 
+  /** `Mark unconfirmed`: a CONFIRMED call back to what the crew member last said. No mail; the Undo is exact. */
+  async function unconfirm(ids: string[]) {
+    let result: Awaited<ReturnType<typeof asg.markUnconfirmedMany>>;
+    try {
+      result = await asg.markUnconfirmedMany(ids);
+    } catch (e) {
+      showError(e, { fallbackTitle: "Could not mark unconfirmed" });
+      return;
+    }
+    const skipped = result.skipped.map((id) => ({ name: ctx.nameOf(id), why: "not confirmed" }));
+    if (result.unconfirmed.length === 0) {
+      toast.error(listWriteTitle("Nothing marked unconfirmed", skipped));
+      return;
+    }
+    announceListWrite({
+      title: listWriteTitle(`${calls(result.unconfirmed.length)} marked unconfirmed`, skipped),
+      undoneTitle: `Undone · ${calls(result.unconfirmed.length)} confirmed again`,
+      performUndo: async () => {
+        await asg.undoMarkUnconfirmedMany(result);
+      },
+    });
+  }
+
   /** Create each suggested call, then offer them all in one send. */
   async function offerSuggested(plan: { offers: SuggestedOffer[]; unfilled: OpenCall[] }) {
     const ids: string[] = [];
@@ -240,5 +263,5 @@ export function usePlannerWrites(ctx: PlannerWriteCtx) {
     );
   }
 
-  return { offerCall, offer, confirm, offerSuggested, cancel };
+  return { offerCall, offer, confirm, unconfirm, offerSuggested, cancel };
 }

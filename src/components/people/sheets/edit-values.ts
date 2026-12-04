@@ -104,7 +104,7 @@ const day = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString().
 
 export function orderToFormValues(o: {
   id: string; supplierId: string; orderNumber: string; type: SupplierOrderFormValues["type"]; status: SupplierOrderFormValues["status"];
-  orderDate?: number | null; expectedDate?: number | null; notes?: string | null;
+  orderDate?: number | null; expectedDate?: number | null; poNumber?: string | null; notes?: string | null;
 }): SupplierOrderFormValues & { id: string } {
-  return { id: o.id, supplierId: o.supplierId, orderNumber: o.orderNumber, type: o.type, status: o.status, orderDate: day(o.orderDate), expectedDate: day(o.expectedDate), notes: o.notes ?? "" };
+  return { id: o.id, supplierId: o.supplierId, orderNumber: o.orderNumber, type: o.type, status: o.status, orderDate: day(o.orderDate), expectedDate: day(o.expectedDate), poNumber: o.poNumber ?? "", notes: o.notes ?? "" };
 }

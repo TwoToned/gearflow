@@ -10,6 +10,8 @@ interface Props {
   mode: "new" | "edit";
   /** Required for `edit`; the sheet does not open until it has arrived. */
   location?: LocationSheetInitial | null;
+  /** Refetch after a save (the record page's one-shot read). */
+  onSaved?: () => void;
 }
 
 /**
@@ -17,7 +19,7 @@ interface Props {
  * `/locations/new` and `/locations/[id]/edit` links, the `N` shortcut and the ⋯ menu all land in ONE place.
  * Closing removes the param (replace, so Back does not reopen it).
  */
-export function LocationSheetHost({ mode, location }: Props) {
+export function LocationSheetHost({ mode, location, onSaved }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -28,9 +30,10 @@ export function LocationSheetHost({ mode, location }: Props) {
     if (next) return;
     const q = new URLSearchParams(params.toString());
     q.delete(mode);
+    q.delete("parent");
     const qs = q.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname);
   };
 
-  return <LocationSheet open={open} onOpenChange={onOpenChange} location={mode === "edit" ? (location ?? undefined) : undefined} />;
+  return <LocationSheet open={open} onOpenChange={onOpenChange} location={mode === "edit" ? (location ?? undefined) : undefined} parentId={mode === "new" ? params.get("parent") : undefined} onSaved={onSaved} />;
 }

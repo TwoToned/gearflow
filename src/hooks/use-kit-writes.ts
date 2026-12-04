@@ -6,6 +6,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { useSession, useActiveOrganization } from "@/lib/auth-client";
 import { api } from "../../convex/_generated/api";
 import { kitSchema, type KitFormValues } from "@/lib/validations/kit";
+import type { contentsPayload } from "@/lib/kit-contents";
 
 const blank = (s: string | undefined) => s || undefined;
 const dateMs = (d: Date | undefined) => (d ? new Date(d).getTime() : undefined);
@@ -34,6 +35,7 @@ export function useKitWrites() {
   const orgId = activeOrg?.id;
 
   const createM = useMutation(api.kitWrites.createNative);
+  const createWithContentsM = useMutation(api.kitWrites.createWithContentsNative);
   const updateM = useMutation(api.kitWrites.updateNative);
   const notesM = useMutation(api.kitWrites.updateNotesNative);
   const archiveM = useMutation(api.kitWrites.archiveNative);
@@ -45,6 +47,10 @@ export function useKitWrites() {
   const editM = useMutation(api.kitWrites.editNative);
   const undoEditM = useMutation(api.kitWrites.undoEditNative);
   const undoCreateM = useMutation(api.kitWrites.undoCreateNative);
+  const undoArchiveM = useMutation(api.kitUndoWrites.undoArchiveNative);
+  const undoRemoveM = useMutation(api.kitUndoWrites.undoRemoveNative);
+  const reinstateM = useMutation(api.kitUndoWrites.reinstateNative);
+  const undoReinstateM = useMutation(api.kitUndoWrites.undoReinstateNative);
   const markCompleteM = useMutation(api.kitWrites.markCompleteNative);
   const undoMarkCompleteM = useMutation(api.kitWrites.undoMarkCompleteNative);
 
@@ -55,19 +61,25 @@ export function useKitWrites() {
   };
 
   return {
-    create: async (data: KitFormValues): Promise<{ id: string; auditId: string }> => {
+    /**
+     * Creates the kit; with `contents` (the sheet's Contents rows) the kit and every member are ONE all-or-nothing
+     * write whose Undo is the same `undoCreate` (it takes the members back too).
+     */
+    create: async (data: KitFormValues, contents?: ReturnType<typeof contentsPayload>): Promise<{ id: string; auditId: string }> => {
       const org = requireOrg();
       const p = kitSchema.parse(data);
       const id = createId();
       const auditId = createId();
       const now = Date.now();
-      await createM({
+      const args = {
         id, organizationId: org, name: p.name, assetTag: p.assetTag, ...optionalKitFields(p),
         status: p.status, condition: p.condition,
         image: blank(p.image), images: p.images,
         barcode: p.assetTag, qrCode: p.assetTag, isActive: p.isActive, tags: p.tags, checkMode: p.checkMode,
         createdAt: now, updatedAt: now, actor: actor(), auditId,
-      });
+      };
+      if (contents && contents.serialized.length + contents.bulk.length > 0) await createWithContentsM({ ...args, ...contents });
+      else await createM(args);
       return { id, auditId };
     },
     update: async (id: string, data: KitFormValues): Promise<{ id: string }> => {
@@ -121,10 +133,26 @@ export function useKitWrites() {
       const org = requireOrg();
       return await notesM({ id, orgId: org, notes: notes || null, actor: actor(), auditId: createId(), now: Date.now() });
     },
-    archive: async (id: string): Promise<{ id: string }> => {
+    /** Retire. `auditId` is the handle `undoArchive` takes (it restores the kit and every released member). */
+    archive: async (id: string): Promise<{ id: string; auditId: string }> => {
       const org = requireOrg();
-      return await archiveM({ id, orgId: org, actor: actor(), auditId: createId(), now: Date.now() });
+      const auditId = createId();
+      const r = await archiveM({ id, orgId: org, actor: actor(), auditId, now: Date.now() });
+      return { ...r, auditId };
     },
+    undoArchive: async (id: string, auditId: string): Promise<{ id: string; restored: number }> =>
+      await undoArchiveM({ orgId: requireOrg(), id, auditId, now: Date.now(), actor: actor() }),
+    /** Reinstate a retired kit; `auditId` is the handle `undoReinstate` takes. */
+    reinstate: async (id: string): Promise<{ id: string; changed: boolean; auditId: string }> => {
+      const auditId = createId();
+      const r = await reinstateM({ orgId: requireOrg(), id, auditId, now: Date.now(), actor: actor() });
+      return { ...r, auditId };
+    },
+    undoReinstate: async (id: string, auditId: string): Promise<{ id: string }> =>
+      await undoReinstateM({ orgId: requireOrg(), id, auditId, now: Date.now(), actor: actor() }),
+    /** Exactly reverses ONE remove-from-kit (asset or bulk row), from that write's own audit row. */
+    undoRemove: async (kitId: string, auditId: string): Promise<{ id: string; restored: number }> =>
+      await undoRemoveM({ orgId: requireOrg(), kitId, auditId, now: Date.now(), actor: actor() }),
     remove: async (id: string): Promise<{ id: string }> => {
       const org = requireOrg();
       return await deleteM({ id, orgId: org, actor: actor(), auditId: createId(), now: Date.now() });
@@ -133,17 +161,21 @@ export function useKitWrites() {
       const org = requireOrg();
       return await addSerM({ orgId: org, kitId, items: items.map((i) => ({ assetId: i.assetId, position: i.position || undefined })), actor: actor(), auditId: createId(), now: Date.now() });
     },
-    removeSerializedItem: async (kitId: string, assetId: string): Promise<{ id: string }> => {
+    removeSerializedItem: async (kitId: string, assetId: string): Promise<{ id: string; auditId: string }> => {
       const org = requireOrg();
-      return await removeSerM({ orgId: org, kitId, assetId, actor: actor(), auditId: createId(), now: Date.now() });
+      const auditId = createId();
+      const r = await removeSerM({ orgId: org, kitId, assetId, actor: actor(), auditId, now: Date.now() });
+      return { ...r, auditId };
     },
     addBulkItem: async (kitId: string, data: { bulkAssetId: string; quantity: number; position?: string; notes?: string }): Promise<{ id: string }> => {
       const org = requireOrg();
       return await addBulkM({ orgId: org, kitId, bulkAssetId: data.bulkAssetId, quantity: data.quantity, position: data.position || undefined, notes: data.notes || undefined, actor: actor(), auditId: createId(), now: Date.now() });
     },
-    removeBulkItem: async (kitId: string, bulkItemId: string): Promise<{ bulkAssetId: string }> => {
+    removeBulkItem: async (kitId: string, bulkItemId: string): Promise<{ bulkAssetId: string; auditId: string }> => {
       const org = requireOrg();
-      return await removeBulkM({ orgId: org, kitId, bulkItemId, actor: actor(), auditId: createId(), now: Date.now() });
+      const auditId = createId();
+      const r = await removeBulkM({ orgId: org, kitId, bulkItemId, actor: actor(), auditId, now: Date.now() });
+      return { ...r, auditId };
     },
   };
 }

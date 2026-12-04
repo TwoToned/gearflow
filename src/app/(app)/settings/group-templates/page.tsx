@@ -109,13 +109,10 @@ export default function GroupTemplatesSettingsPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="t-subtitle text-fg">Group Templates</h2>
-        <p className="text-sm text-fg-3 mt-1">
-          Reusable equipment packages. Build a group in any project, then save it as a template to
-          reuse across future projects. Templates hold model and kit items; free-text lines are skipped.
-        </p>
-      </div>
+      <p className="text-sm text-fg-3">
+        Build a group in any project, then save it as a template to reuse it. Templates hold model and
+        kit items; free-text lines are skipped.
+      </p>
 
       {isLoading ? (
         <div className="flex items-center justify-center py-12 text-fg-3">

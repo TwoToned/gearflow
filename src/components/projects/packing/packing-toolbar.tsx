@@ -4,18 +4,38 @@ import { Search } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { ActionMenuSpec } from "@/lib/primitives/types";
+import type { ActionItem, ActionMenuSpec } from "@/lib/primitives/types";
 import { packingFiltersActive, type PackingFilters, type PackingStatusFilter } from "@/lib/packing-tab";
-
-const ALL = "__all";
+import { cn, focusRing } from "@/lib/utils";
 
 const STATUS_LABELS: Record<PackingStatusFilter, string> = {
-  all: "Status",
+  all: "Any status",
   planned: "Planned",
   packed: "Packed",
   unplanned: "Unplanned",
 };
+
+/**
+ * A filter WORD (§7b.2): bare text that reads its own value (`Category ▾`, then
+ * `Category: Lighting ▾` once set) and opens a menu, never a bordered input.
+ */
+function FilterWord({ label, value, items }: { label: string; value: string | null; items: ActionItem[] }) {
+  return (
+    <ActionMenu
+      spec={{ items }}
+      label={`${label} filter`}
+      trigger={
+        <button
+          type="button"
+          aria-label={label}
+          className={cn("rounded-sm text-ui-text hover:text-ink [@media(pointer:coarse)]:min-h-11", value ? "font-medium text-ink" : "text-muted", focusRing)}
+        >
+          {value ? `${label}: ${value}` : label} ▾
+        </button>
+      }
+    />
+  );
+}
 
 /**
  * The Packing toolbar (§7b.2): a bare search, `Category ▾` and `Status ▾`
@@ -51,31 +71,24 @@ export function PackingToolbar({
         />
       </div>
 
-      <Select value={filters.category ?? ALL} onValueChange={(v) => onFilters({ ...filters, category: v === ALL ? null : v })}>
-        <SelectTrigger aria-label="Category" className="w-auto min-w-28">
-          <SelectValue>{filters.category ?? "Category"}</SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>All categories</SelectItem>
-          {categories.map((c) => (
-            <SelectItem key={c} value={c}>
-              {c}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      <Select value={filters.status} onValueChange={(v) => onFilters({ ...filters, status: v as PackingStatusFilter })}>
-        <SelectTrigger aria-label="Status" className="w-auto min-w-28">
-          <SelectValue>{STATUS_LABELS[filters.status]}</SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">Any status</SelectItem>
-          <SelectItem value="planned">Planned</SelectItem>
-          <SelectItem value="packed">Packed</SelectItem>
-          <SelectItem value="unplanned">Unplanned</SelectItem>
-        </SelectContent>
-      </Select>
+      <FilterWord
+        label="Category"
+        value={filters.category}
+        items={[
+          { key: "all", label: "All categories", group: "edit", onSelect: () => onFilters({ ...filters, category: null }) },
+          ...categories.map((c) => ({ key: c, label: c, group: "edit" as const, onSelect: () => onFilters({ ...filters, category: c }) })),
+        ]}
+      />
+      <FilterWord
+        label="Status"
+        value={filters.status === "all" ? null : STATUS_LABELS[filters.status]}
+        items={(Object.keys(STATUS_LABELS) as PackingStatusFilter[]).map((k) => ({
+          key: k,
+          label: STATUS_LABELS[k],
+          group: "edit" as const,
+          onSelect: () => onFilters({ ...filters, status: k }),
+        }))}
+      />
 
       {packingFiltersActive(filters) && (
         <Button variant="ghost" size="sm" onClick={() => onFilters({ search: "", category: null, status: "all" })}>

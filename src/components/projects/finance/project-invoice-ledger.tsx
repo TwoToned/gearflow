@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown } from "lucide-react";
 
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useStableNow } from "@/hooks/use-stable-now";
@@ -18,8 +17,10 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { CanDo } from "@/components/auth/permission-gate";
+import { PinnedAboveBottomNav } from "@/components/ui/bulk-bar";
+import { InvoiceMenu } from "@/components/projects/finance/invoice-menu";
+import { useCreateRemainingInvoice } from "@/components/projects/finance/use-create-remaining-invoice";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { IssueInvoiceDialog } from "@/components/projects/finance/issue-invoice-dialog";
 import { CreatePartialInvoiceDialog } from "@/components/projects/finance/create-partial-invoice-dialog";
 import { RecordPaymentDialog } from "@/components/projects/finance/record-payment-dialog";
@@ -34,6 +35,12 @@ interface ProjectInvoiceLedgerProps {
   clientId?: string | null;
   projectStatus?: string | null;
   total: number | null;
+  /**
+   * Phone: pin `Invoice ▾` above the bottom nav. Only the Finance tab sets it: the Overview
+   * manager dialog embeds this ledger inside a modal Dialog, whose pointer-events lock would
+   * swallow a body-portaled bar.
+   */
+  phoneSticky?: boolean;
 }
 
 /**
@@ -57,14 +64,16 @@ interface ProjectInvoiceLedgerProps {
  * of live project state (see `invoice-row.tsx`). Rows are `InvoiceRow`s: one
  * status word (D56), `Issue…` / `Credit note…` / Void in ⋯.
  */
-export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus, total }: ProjectInvoiceLedgerProps) {
+export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus, total, phoneSticky = false }: ProjectInvoiceLedgerProps) {
   const xeroLinked = useXeroLinked();
   const now = useStableNow();
+  const isMobile = useIsMobile();
 
   const invoices = useAuthedQuery(api.invoices.listForProject, orgId ? { orgId, projectId } : "skip");
   const client = useAuthedQuery(api.clients.getById, clientId ? { id: clientId } : "skip");
 
   const invoiceWrites = useInvoiceWrites();
+  const createRemaining = useCreateRemainingInvoice(projectId, clientId);
   const paymentWrites = usePaymentWrites();
   const { updateStatus } = useNativeProjectStatus(orgId);
 
@@ -92,15 +101,6 @@ export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus
   // tiles (R-3.1).
   const invoicingState = deriveInvoicingState(invoices as InvoiceLike[], depositPercent, total, now);
   const { partialStep, remainingStep } = invoicingState;
-
-  async function createInvoice(kind: "FULL" | "BALANCE") {
-    try {
-      await invoiceWrites.create(projectId, clientId!, { kind });
-      toast.success(`${kind} invoice draft created`);
-    } catch (e) {
-      toast.error(convexErrorMessage(e, "Failed to create invoice"));
-    }
-  }
 
   /** UI chain (not a nested mutation) — offer to advance the project once a
    *  BALANCE/FULL invoice is issued (spec: "issuing offers to advance status").
@@ -156,27 +156,22 @@ export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus
 
   return (
     <div className="space-y-6">
-      {/* Invoice menu — the SAME derivation the Overview tab's invoicing card
-          reads (`deriveInvoicingState`, R-3.1). Both a partial and a
-          remaining-balance invoice can be offered at once — no forced order. */}
-      {(partialStep.kind !== "NONE" || remainingStep.kind !== "NONE") && (
-        <div className="flex flex-wrap gap-2">
-          <InvoiceMenuChip
-            label="Not yet fully invoiced"
-            partialAvailable={partialStep.kind === "DEPOSIT"}
-            remainingAvailable={remainingStep.kind !== "NONE"}
-            onPartial={() => setPartialDialogOpen(true)}
-            onRemaining={() => remainingStep.kind !== "NONE" && void createInvoice(remainingStep.kind as "FULL" | "BALANCE")}
-          />
-        </div>
-      )}
+      <InvoicesHeader
+        state={invoicingState}
+        total={total}
+        depositPercent={depositPercent}
+        clientName={(client as { name?: string } | null)?.name}
+        paymentTerms={(client as { paymentTerms?: string } | null)?.paymentTerms}
+        onPartial={() => setPartialDialogOpen(true)}
+        onRemaining={() => void createRemaining(remainingStep)}
+        isMobile={isMobile && phoneSticky}
+      />
 
       <div className="space-y-2">
-        <h3 className="t-overline text-fg-3">Invoices</h3>
         {rows.length === 0 ? (
           <p className="t-micro text-fg-4">No invoices yet.</p>
         ) : (
-          <ul className="space-y-1.5">
+          <ul>
             {rows.map((inv) => (
               <InvoiceRow
                 key={inv.id}
@@ -189,7 +184,21 @@ export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus
                 onIssue={() => setIssueTarget({ id: inv.id, kind: inv.kind, total: inv.total })}
                 onCreditRequest={() => setCreditTarget({ id: inv.id, number: inv.invoiceNumber ?? inv.id, total: inv.total })}
                 onDeleteDraft={() =>
-                  void invoiceWrites.deleteDraft(inv.id).then(() => toast.success("Draft deleted")).catch((e) => toast.error(convexErrorMessage(e, "Failed")))
+                  void invoiceWrites
+                    .deleteDraft(inv.id)
+                    .then(({ auditId }) =>
+                      toast.success("Draft deleted", {
+                        action: {
+                          label: "Undo",
+                          onClick: () =>
+                            void invoiceWrites
+                              .undoDeleteDraft(inv.id, auditId)
+                              .then(() => toast.success("Draft restored"))
+                              .catch((e) => toast.error(convexErrorMessage(e, "Couldn't undo"))),
+                        },
+                      }),
+                    )
+                    .catch((e) => toast.error(convexErrorMessage(e, "Failed")))
                 }
                 onVoidRequest={() => setVoidTarget({ id: inv.id, number: inv.invoiceNumber ?? inv.id })}
                 onDeleteVoidRequest={() => setDeleteVoidTarget({ id: inv.id, label: inv.invoiceNumber ?? inv.id })}
@@ -311,39 +320,51 @@ export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus
   );
 }
 
-/** The nudge chip's menu — a partial (any % or $ slice, any number of times)
- *  and a remaining-balance invoice, offered independently since a project can
- *  carry several partials before the remainder is raised (no forced order). */
-function InvoiceMenuChip({
-  label,
-  partialAvailable,
-  remainingAvailable,
+/**
+ * The Invoices header: the overline, the one-line hint (what is still to raise,
+ * the client's partial default and payment terms) and `Invoice ▾` as the
+ * primary. On a phone the same menu is a sticky bar above the bottom nav.
+ * `Invoice ▾` is absent when nothing is left to raise (`deriveInvoicingState`).
+ */
+function InvoicesHeader({
+  state,
+  total,
+  depositPercent,
+  clientName,
+  paymentTerms,
   onPartial,
   onRemaining,
+  isMobile,
 }: {
-  label: string;
-  partialAvailable: boolean;
-  remainingAvailable: boolean;
+  state: ReturnType<typeof deriveInvoicingState>;
+  total: number | null;
+  depositPercent: number;
+  clientName?: string;
+  paymentTerms?: string;
   onPartial: () => void;
   onRemaining: () => void;
+  isMobile: boolean;
 }) {
+  const canRaise = state.partialStep.kind !== "NONE" || state.remainingStep.kind !== "NONE";
+  const hint = [
+    canRaise && state.notYetInvoiced != null
+      ? `Not yet fully invoiced · ${formatCurrency(state.notYetInvoiced)}${total != null ? ` of ${formatCurrency(total)}` : ""} still to raise`
+      : null,
+    canRaise ? `${clientName ? `${clientName}\u2019s partials` : "Partials"} default to ${depositPercent}%` : null,
+    paymentTerms ? `Payment terms ${paymentTerms}` : null,
+  ].filter(Boolean);
   return (
-    <div className="flex items-center gap-2 rounded-full border border-warn/40 bg-warn-soft px-3 py-1.5 text-caption text-warn">
-      <span>{label}</span>
-      <CanDo resource="invoice" action="create">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button type="button" className="flex items-center font-semibold underline underline-offset-2">
-              Invoice
-              <ChevronDown className="ml-0.5 size-3" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            {partialAvailable && <DropdownMenuItem onClick={onPartial}>Partial balance…</DropdownMenuItem>}
-            {remainingAvailable && <DropdownMenuItem onClick={onRemaining}>Remaining balance</DropdownMenuItem>}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </CanDo>
+    <div className="space-y-1">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="t-overline text-fg-3">Invoices</h3>
+        {!isMobile && <InvoiceMenu state={state} depositPercent={depositPercent} onPartial={onPartial} onRemaining={onRemaining} />}
+      </div>
+      {hint.length > 0 && <p className="t-micro text-fg-4">{hint.join(" · ")}</p>}
+      {isMobile && canRaise && (
+        <PinnedAboveBottomNav>
+          <InvoiceMenu state={state} depositPercent={depositPercent} onPartial={onPartial} onRemaining={onRemaining} className="w-full" />
+        </PinnedAboveBottomNav>
+      )}
     </div>
   );
 }

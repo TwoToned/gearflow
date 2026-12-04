@@ -3,6 +3,7 @@
  * derived on the server by `convex/lib/saleStockFacts.ts`; this module only names and prints them.
  */
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
+import { toCsv } from "@/lib/csv";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, RowFlag } from "@/lib/primitives/types";
 
@@ -20,7 +21,7 @@ export const SALES_STOCK_SPEC: ListUrlSpec = {
 };
 
 export function salesStockSegments(counts: Record<string, number> | undefined): ListSegment[] {
-  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key] }));
+  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key], alert: s.key === "out" }));
 }
 
 export function salesStockFilters(categories: { id: string; name: string }[]): ListFilterDef[] {
@@ -89,4 +90,15 @@ export function saleStockRowOf(s: SaleStockSource, menu?: ActionMenuSpec): LineR
     facts,
     menu,
   };
+}
+
+// ─── Export ──────────────────────────────────────────────────────────────
+
+/** The CSV of `Export this view` (every item matching the filters). A figure the read could not cover prints blank, never a guess; Price is the sale price (not cost). */
+export function salesStockViewCsv(rows: SaleStockSource[]): string {
+  const n = (v: number | null | undefined) => (v == null ? "" : String(v));
+  return toCsv(
+    ["Item", "SKU", "Category", "On hand", "Reserved", "Available", "Reorder at", "Price"],
+    rows.map((s) => [s.name, s.sku ?? "", s.category?.name ?? "", n(s.onHand), n(s.reserved), String(s.available), n(s.reorderLevel), n(s.salePrice)]),
+  );
 }

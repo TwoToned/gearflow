@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { LogisticsService } from "@/lib/logistics-model";
-import { crewText, logisticsColumns, logisticsCostView, logisticsTotalLines, serviceRow, whereLine } from "../service-rows";
+import { crewText, logisticsColumns, logisticsLeadColumn, logisticsCostView, logisticsTotalLines, serviceRow, whereLine } from "../service-rows";
 
 const svc = (o: Partial<LogisticsService> = {}): LogisticsService => ({
   id: "s1", type: "DELIVERY", title: "Delivery", date: "2026-11-11T00:00:00.000Z", endDate: null, startTime: "06:00",
@@ -71,8 +71,9 @@ describe("serviceRow", () => {
     expect(off.facts.cost).toBeUndefined();
     const on = serviceRow(svc({ lineTotal: 900, costTotal: 400 }), { showCost: true });
     expect(on.facts.margin).toEqual({ kind: "money", amount: 500 });
-    expect(logisticsColumns(true).map((c) => c.id)).toEqual(["when", "crew", "charge", "cost", "margin", "status"]);
-    expect(logisticsColumns(false)).toHaveLength(4);
+    // Cost and margin sit under the Charge cell, not in columns of their own.
+    expect(logisticsColumns().map((c) => c.id)).toEqual(["crew", "charge", "status"]);
+    expect(logisticsLeadColumn.header).toBe("When");
   });
   test("the type tag is dropped when the title already says it", () => {
     expect(serviceRow(svc({ title: "Delivery" }), { showCost: false }).tags).toBeUndefined();

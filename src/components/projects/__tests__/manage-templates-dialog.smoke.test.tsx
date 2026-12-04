@@ -131,6 +131,7 @@ describe("ManageTemplatesDialog", () => {
     const bar = await screen.findByRole("toolbar", { name: "Bulk actions" });
     expect(within(bar).getByText(/3 templates selected/)).toBeTruthy();
     await user.click(within(bar).getByRole("button", { name: "Delete 3" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" })); // the archive confirms first
     await waitFor(() => expect(archive).toHaveBeenCalledWith(["a", "b", "c"]));
   });
 
@@ -188,6 +189,7 @@ describe("ManageTemplatesDialog", () => {
     const bar = await screen.findByRole("toolbar", { name: "Bulk actions" });
     expect(bar.closest('[role="dialog"]')).not.toBeNull();
     await user.click(within(bar).getByRole("button", { name: "Delete 1" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(() => expect(archive).toHaveBeenCalledWith(["a"]));
   });
 

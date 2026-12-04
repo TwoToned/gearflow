@@ -4,6 +4,7 @@ import { caseAndDescendantIds, caseCardFacts } from "@/lib/packing-tab";
 import { buildPackingCaseActions } from "@/lib/row-actions/packing-case";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
 import { CARD_COLLAPSED_LINES } from "./case-card";
+import type { BlockedCaseDelete } from "./case-delete-blocked-dialog";
 import type { CaseBucket } from "./packing-board";
 
 export type CaseRef = { id: string; label: string };
@@ -23,8 +24,10 @@ export function buildCaseMenu(args: {
   /** THE planning write: Unpack is `planInto(plannedOnlyIds, null)`, not a second caller of the mutation. */
   planInto: (ids: readonly string[], target: CaseRef | null, opts?: { packedStay?: number }) => Promise<unknown>;
   onRename: (c: CaseRef) => void;
+  /** A delete the server would refuse (gear packed in the case): the page says so with a way out, no write. */
+  onDeleteBlocked: (c: BlockedCaseDelete) => void;
 }): ActionMenuSpec {
-  const { bucket, expanded, setExpanded, containers, caseWrites, planInto, onRename } = args;
+  const { bucket, expanded, setExpanded, containers, caseWrites, planInto, onRename, onDeleteBlocked } = args;
   const unplan = (ids: readonly string[], packedStay: number) => planInto(ids, null, { packedStay });
   const me = containers.find((c) => c.id === bucket.containerId);
   const self: CaseRef = { id: bucket.containerId, label: bucket.label ?? me?.label ?? "Case" };
@@ -61,6 +64,7 @@ export function buildCaseMenu(args: {
       onUnseal: () => void caseWrites.unseal(self),
       onToggleExpanded: () => setExpanded(!expanded),
       onDelete: () => void caseWrites.remove({ ...self, kind: me?.kind }),
+      onDeleteBlocked: () => onDeleteBlocked({ ...self, packed: facts.packedCount }),
     },
   );
 }

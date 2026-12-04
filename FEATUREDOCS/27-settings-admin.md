@@ -22,6 +22,13 @@ the default tax rate** live on **Billing** (the old Billing "Tax rate" box wrote
 which nothing reads, so it was dropped, not moved); the **API kill switch** lives on
 **Danger zone** (`/settings/danger-zone`, same `setOrgApiKillSwitch`, `orgSettings:update`).
 
+## Settings → Job paperwork (owner decision 2026-12-02)
+
+`/settings/job-paperwork` (group Operations, `orgSettings` gate) lists every job type with a checkbox per
+requirable file category; a toggle saves that type's whole list at once (`jobTypePaperwork.setNative`, one
+toast, exact Undo by ids). The Job Overview's readiness reads the list against the job's Files
+([69](./69-project-overview.md) "Readiness"). The table is `DIRECT` in `scripts/org-export-tables.ts`.
+
 ## Settings → Team (UX Phase 17, D58, D59)
 
 `/settings/team` is five hairline sections with a mono count: Members, Invitations, Join requests,
@@ -81,6 +88,15 @@ keep their Undo.
 (`src/lib/roles-grid.ts`), never a copy. A cell reads `All`, `3/6` or `—`; a resource opens to
 per-action ticks; the footer is `Actions granted n/m`. The phone shows the six roles as rows. Editing
 roles is a later, separate schema decision. `PermissionMatrix` (unused) is deleted.
+`Preview as role…` (D58) sits above the grid: pick a role and a status line says how many Settings pages that role
+opens (or `Access denied`), which, and which are not shown. It is a pure read-only computation
+(`src/lib/roles-preview.ts`: the same `hasPermission` fed through the registry's own `settingsGateOpen`), never a
+second table of who may open what, and it changes nothing about the viewer's own access. Xero also needs the
+deployment's Xero app, which is not a role property (the line says so).
+**Form sections** (General, Billing, Xero coding, WooCommerce, Test & tag, Assets, Mira) put their one primary Save in the
+section header's slot (`SettingsHeaderActions`; `SettingsSaveBar` for the dirty-tracked forms: Save is enabled only
+while dirty, Reset appears with the change; an in-page form's button uses the `form` attribute). Branding, SSO,
+Displays, Calendars and the Danger zone have no page-level save (their actions are per row / per dialog).
 
 Known pre-existing gap, not changed here: approving or rejecting a join request or SSO approval gates
 on `orgMembers:create`, an action no role but the owner holds, so an Admin can't approve.
@@ -343,3 +359,16 @@ see FEATUREDOCS/13.
   no cross-project "my open tasks" query exists yet.)
 - **Reports**: The general-purpose custom report builder (`/reports` — quick stats, ~30-report library, saved reports with pin/share) was removed entirely (`chore: remove Reports tab`). What remains: Test & Tag compliance reports at `/test-and-tag/reports` (see [14-test-and-tag](./14-test-and-tag.md)), and the `reports` permission resource, which also gates the Activity Log nav item.
 - Notification-driven alerts surface the same data as the notification system
+
+### Settings chrome, UX mockup fidelity pass
+- The section header has ONE primary/⋯ slot: `SettingsHeaderActions` (`src/components/settings/settings-header-slot.tsx`) portals a section's primary into the
+  layout head (inline when there is no layout above, nothing until the slot mounts). Team's `Invite member` lives there. The list-shaped sections (API keys, Check items, Custom fields,
+  Services) now put their one primary there and dropped their duplicate in-page heading; the form-shaped ones (General, Billing, Branding, Xero, SSO, WooCommerce, Test & tag,
+  Displays, Calendars, Assets, Mira, Danger zone) still use the older card + Save chrome.
+- Team's Role cell is a word: `memberRoleMenu` (`src/lib/team-model.ts`) offers exactly `assignableRoles` (the one `member-role-policy`) minus the current role,
+  for a member the viewer may manage, never oneself; picking writes at once through `useTeamWrites.changeRoles` (one toast, signed Undo).
+- Services and Group templates moved under the Money group on the index.
+- Index status words are derived counts (`settings-status.ts`: `4 fields`, `14 items`, `8 templates`, `6 roles`), read only when the viewer may open the row.
+  `Test profiles` and `Crew` (links to `/crew?sheet=roles`) are their own index rows; the registry drift test compares top-level pages only.
+- Join requests tick rows for a bulk `Approve n` / `Reject n` (`join-request-approvals.tsx`, `src/lib/join-request-bulk.ts`): it loops the existing per-request writes, names failures,
+  and Reject n confirms first (no Undo). Not built: `Preview as role…` (no preview write or read exists).

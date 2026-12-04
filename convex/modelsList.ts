@@ -101,6 +101,7 @@ interface ModelFilterArgs {
   categoryIdIn?: string[];
   assetTypeIn?: string[];
   tagsHasSome?: string[];
+  manufacturerIn?: string[];
 }
 
 /** No list chosen = no filter; otherwise `value` must be in it. */
@@ -110,7 +111,8 @@ const inList = (list: string[] | undefined, value: string | undefined): boolean 
 function matchesModelFilters(m: Doc<"models">, f: ModelFilterArgs): boolean {
   const tagOk = !f.tagsHasSome?.length || (m.tags ?? []).some((t) => f.tagsHasSome!.includes(t));
   const searchOk = !f.search || matchesSearch([m.name, m.manufacturer, m.modelNumber, m.sku], f.search);
-  return inList(f.categoryIdIn, m.categoryId) && inList(f.assetTypeIn, m.assetType ?? "SERIALIZED") && tagOk && searchOk;
+  const wordsOk = [inList(f.categoryIdIn, m.categoryId), inList(f.assetTypeIn, m.assetType ?? "SERIALIZED"), inList(f.manufacturerIn, m.manufacturer?.trim() || undefined)];
+  return wordsOk.every(Boolean) && tagOk && searchOk;
 }
 
 interface SortCtx {
@@ -187,6 +189,8 @@ export const listPage = query({
     categoryIdIn: v.optional(v.array(v.string())),
     assetTypeIn: v.optional(v.array(v.string())),
     tagsHasSome: v.optional(v.array(v.string())),
+    /** The `Manufacturer` filter word (exact stored names, as `segmentCounts.manufacturers` lists them). */
+    manufacturerIn: v.optional(v.array(v.string())),
     segment: v.optional(v.string()),
     /** Only read for the `due` segment. */
     now: v.optional(v.number()),
@@ -236,7 +240,9 @@ export const segmentCounts = query({
       const owned = stock.get(m.id)?.owned ?? 0;
       for (const key of MODEL_SEGMENT_KEYS) if (modelInSegment(m, key, owned, due.ids)) counts[key]++;
     }
-    return { ...counts, truncated: models.truncated || stockTruncated || due.truncated };
+    // The Manufacturer filter's options: every distinct stored name on an active model, sorted.
+    const manufacturers = [...new Set(models.rows.filter((m) => m.isActive !== false).map((m) => m.manufacturer?.trim()).filter((n): n is string => !!n))].sort((a, b) => a.localeCompare(b)).slice(0, 200);
+    return { ...counts, manufacturers, truncated: models.truncated || stockTruncated || due.truncated };
   },
 });
 

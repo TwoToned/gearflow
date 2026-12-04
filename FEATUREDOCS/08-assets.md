@@ -144,8 +144,62 @@ is no archived state; no Undo). Bulk: `Move contents n` and `Print bin labels n`
   per bin, its own stored count, capacity, fill, label state and last movement. Header: Edit and a ⋯ menu
   (Move contents…, Print bin label, Delete…) built by the same `buildLocationActions` the list uses; the Notes
   tab is gone (notes are a sheet field and show in the sidebar).
-- Deferred: put-away `Scan` primary and per-row `Move n to…` in Contents; the full `DetailHeader`/`TabStrip`
-  rebuild of the record page.
+- **The record page is the §4.2 page now** (UX fidelity, §9n; `src/components/locations/record/*`, rules in
+  `src/lib/location-record.ts`, menus in `src/lib/row-actions/location-tabs.ts`): `DetailHeader` (name, the
+  derived `69% full` dot-word, `Warehouse · address · 11 bins`, Edit the one primary, ⋯), controlled `?tab=`
+  words Overview · Contents · Bins · Jobs · History · Files (a bin, a location inside another, has
+  Overview · Contents · History · Files), a context rail on every tab but Overview. Overview is `Needs
+  attention / Nearly tidy / All tidy` over `n of m checks clear` rows (bins with no printed label, kits
+  incomplete from the server's derived kit key, bins at 85%+, `Stocktake not checked` always `unknown`: Flow
+  has no count record). Contents / Bins are `LineRowList` with checkboxes, a row ⋯ and `BulkBar`; every verb
+  is an existing write (`moveContents`, a unit's audited Move, `setLabelsPrinted`, Set as default, Delete).
+  **BK-A:** Contents include the BINS' own gear (`locations.detail` arrays carry `binId` / `binName`; a unit also `inCase`
+  = its kit and `job` = the job it is out on, `jobFor`, project read only), with Bin / In case / Job columns, a `No bin`
+  segment and a `Bin: B2 ✕` filter. Jobs lists the jobs at the place PLUS every job its gear is out on, with `n assets from
+  here` (units out on that job now). `+ Add bin…` is the Location sheet given the parent (`?new=1&parent=<id>`, stays on the
+  page). `Scan to put away…` (and the phone's sticky `Scan`, via the ScanTarget registry; no second camera) resolves the tag with
+  `scanLookup.resolve` and moves a serialised unit in with the unit's own audited Move (its exact `undoUpdate`); a kit member,
+  accessory, bulk bin or kit is refused with the reason (`src/lib/put-away.ts`).
+  **`Start a count…` (BK-A2, a SIMPLE count, owner decision 2026-12-01)** (⋯ and the Contents tab's `Start a count ›`): a dialog,
+  `location-count-dialog.tsx` over `use-location-count.tsx` and the pure `src/lib/location-count.ts`. The count is CLIENT STATE: no
+  count record exists, the activity log (each resolved line is its own audited write) is the record, and closing the dialog discards
+  the session. What it compares against is `locationCount.expected` (the place's and its bins' active tagged units that should be ON
+  THE SHELF: `expectedOnShelf` = available or reserved, so a unit out on a job, in maintenance, lost, sold or retired is never
+  `missing`; capped at `COUNT_UNIT_CAP`, and a place over the cap refuses to count instead of claiming things are missing) and
+  `locationCount.unit` (a scanned unit's recorded home). Scan (through `scanLookup.resolve`, the ONE lookup, and the ScanTarget
+  registry so the phone's Scan lands here while it is open and falls back to put-away when it is not; never a second camera) or
+  tick; `Finish count` lists **Missing** (expected, not seen) and **Unexpected** (seen, recorded elsewhere). Each resolves with an
+  EXISTING write and its exact Undo: `Move here` is the unit's audited Move (`assets.move`, Undo `undoUpdate`, into the place or the
+  chosen bin: bins are respected), `Report missing` is Report issue as `Lost / missing` (`incidentWrites.reportIssueNative`, a lost
+  unit needs no photo; Undo `undoReportNative`, below) with `Report all n missing…` as ONE confirmed batch and ONE Undo. A verb the
+  caller may not do is absent. Bulk stock and kits are not counted here.
+- **Asset owner (BK-A2, A10):** `assets.ownerUserId` (an org member, checked with `assertMemberInOrg`) OR `assets.ownerName` (free
+  text, <= 200); neither = `Owned`, a member wins. Both are in `assetWrites` create / createMany / update (bounds server-side),
+  `EDIT_TRACKED_FIELDS` (so the exact edit Undo covers them) and `assetSchema`. ONE wording function, `src/lib/asset-owner.ts`
+  (`ownerText`), prints the Overview's `Value & owner` column, the rail's `Owner` fact and the Assets list's opt-in `Owner`
+  column (`assets.listPage` rows already carry the fields). The edit sheet's `Owner` (a team picker) and `Or someone else` sit in
+  `Purchase and more details`. The sheet now also holds `purchaseOrderNumber` / `supplierOrderId` (an edit used to clear them).
+- **Asset page (BK-A):** `assetDetail.bundle` `facts.lastScan` = `{ at, by, where, what }` of the newest scan or check
+  (`convex/lib/lastScan.ts`, derived on read, org-checked); the Checks tab has `Run an ad hoc check ›` (the Scan page's check form
+  on this tag); the Maintenance tab's bulk `Mark done n` is `maintenanceLifecycleWrites.bulkCompleteNative` (the same
+  `completeRecord` as the one-record verb, default dispositions, a Pass done today; jobs not open are skipped and named) with ONE
+  whole-batch Undo (`undoBulkCompleteNative`: each job's exact Undo, all or nothing). The rail is `Now · Last scan · Value · Owner`
+  (no `Model`).
+- **Asset page (BK-A2):** **Scan confirms the unit** (A16): the page's own tag read writes ONE `assetScanLogs` row (`SCAN_VERIFY`) through
+  `assetScanWrites.confirmNative` (`warehouse:check_in`, server clock, audited as a `rowOp`); the toast's Undo is
+  `undoConfirmNative` (ids only: author, 10-minute server window, once, and the row must still be this org's scan of this asset). A
+  caller without `warehouse:check_in` just gets `That's AURA-01`. **Retire** lists the jobs that hold the unit (`retireEffects`, from the
+  bounded `availability.assetBookings` read, only while the dialog is open: `#2341 Hilton 11 Nov to 14 Nov will show short by 1`),
+  then only what the write really does (it does not cancel services or detach accessories). **Header:** a 46px photo beside the tag,
+  the identity line carries the bin path (`placePath`), and on a phone `Edit…` leads the ⋯ instead of a header button. The ⋯ order is
+  Scan · Edit (phone) · Move · Schedule service · Report issue · Print label · New asset like this · Force return · Retire.
+  The health list shows the first 3 not-clear rows then `and n more` (`ChecklistSection maxOpen`). **Files** is a photo grid
+  (`asset-photos.tsx`): checkbox + ⋯ per photo (`buildAssetPhotoActions`: Open · Set as photo · Download · Remove), a bulk bar
+  (`Set as photo` for one, `Download n`, `Remove n`), `Upload` · `Photo` (phone camera) · drop; Remove deletes stored bytes, so it is
+  confirmed with NO Undo; model documents have a ⋯ (Open · Download · Manage on the model). **The sheet:** `Location` and `Bin` are two
+  selects over the ONE stored `locationId` (`src/lib/location-bin.ts`: the bin when picked), the edit title is `Edit asset` with
+  `AURA-01 · model` under it, and the model picker prints the next tag on each result (a non-searchable badge: the counter is
+  org-wide) with Enter picking the top result (`ComboboxPicker enterPicksFirst`, opt-in).
 
 ### Models list (UX Phase 14, `/assets/models`)
 A `ListPage` (`src/components/assets/models-list.tsx`, config in `src/lib/list-views/models.ts`) over
@@ -153,7 +207,9 @@ A `ListPage` (`src/components/assets/models-list.tsx`, config in `src/lib/list-v
 T&T · Archived` (counts from `modelsList.segmentCounts`; Due reuses the Assets list's `dueAssetMap` rule).
 Columns: Owned, Available (units available now: active serialised units + bulk `availableQuantity`), Day rate;
 opt-in from ⋯ › Columns: Value (replacement cost, redacted for a `noFinancials` key), Type, Tags. Page ⋯:
-Export CSV, Import CSV, Import rates…. Bulk: `Edit rates n` and `Assign checks n` (the two moved dialogs in
+Export CSV, Import CSV, Import rates…. Row ⋯ (fidelity pass): Open · Edit · Edit rates… · Assign checks… ·
+Duplicate model… · Archive… (the model page's soft archive, exact Undo) or Restore on an archived row; `rates incomplete` is an
+amber flag and Available prints red at 0. Bulk: `Edit rates n` and `Assign checks n` (the two moved dialogs in
 `model-bulk-dialogs.tsx`), each with ONE toast Undo. Edit rates writes one field-edit audit row per model
 (`convex/lib/fieldEditUndo.ts`) and `modelWrites.undoModelFieldEditsNative` restores them atomically (refused
 as a whole by another person, past 10 minutes, already undone, or when any model's rate changed since).
@@ -207,6 +263,19 @@ in localStorage `assets-view-mode`. The URL is the state: `seg`, `q`, `kind=bulk
 `condition`, `loc`, `cat`, `tag`, `model`, `sort`, `page`, `view=grid`. Config in
 `src/lib/list-views/assets.ts`, row menu in `src/lib/row-actions/asset.ts`.
 
+- **Fidelity pass:** the strip prints counts (`assets.listPage` returns `segmentCounts`, the same
+  `assetInSegment` test the filter uses; `assetSegmentCounts` in `convex/lib/assetAttention.ts`) in the
+  order All · Available · On jobs · In maintenance · Due for T&T · **Needs attention (red)** · Retired.
+  `Group ▾` (Model / Location) is `?group=` and sorts the page by that key. `Scan to find` (desktop focuses
+  Search, phone opens the camera and the decoded tag becomes the search). Cells: bold Model with category
+  and tags under it, condition Poor amber / Damaged red, `Next due` as `T&T 14 Aug` (amber inside 30 days,
+  red `T&T 5d overdue`; Service dates are not on the read yet), `On job` as a link, a red `job overdue`
+  flag (`rowExtras.job.overdue`: the unit is out past the job's end date). Row ⋯: Open · Edit… · Job #n ·
+  Move to… · Schedule service… (those two open the unit page's own dialogs through `?do=move|service`) ·
+  Duplicate… · Force return… (out units) · Reinstate… (retired) · Print label · Retire… (absent while out).
+  **Grid** is `cardView` over the same rows: strip, filters, Views, checkbox, ⋯ and bulk all work in it
+  (the old `AssetGallery` is gone). Not built: bulk Move to…/Print labels/Schedule service, mixed
+  serial + bulk rows, shelf under Location, Owner column.
 - **Kind** filter word switches `assets.listPage` (serialized) and `bulkAssets.listPage` (bulk).
   Segments: All, Available, On jobs, In maintenance, Retired, **Due for T&T**, **Needs attention**
   (serialized only; bulk has All + Retired). Derived on read in `convex/lib/assetAttention.ts`.
@@ -218,8 +287,8 @@ in localStorage `assets-view-mode`. The URL is the state: `seg`, `q`, `kind=bulk
   see "Retire, Reinstate and Delete" below). Page ⋯: Export / Import CSV (formula-safe). Primary
   `New asset` (`?type=` follows the kind), `n` kept.
 - **Saved views:** URL mode; old rows' `locationId/categoryId/tags` keys map to `loc/cat/tag`.
-- **Deferred:** Group control, mixed serialized/bulk list, dashboard tiles, Value/Owner columns
-  (no gate / no stored field), bulk Assign PM / bulk Print labels / Schedule service (no
+- **Owner column:** opt-in on the serialised list (`assets.owner`, BK-A2). **Deferred:** Group control, mixed serialized/bulk list, dashboard tiles, Value column
+  (no gate), bulk Assign PM / bulk Print labels / Schedule service (no
   mutation), bulk-kind bulk verbs.
 
 The sections below describe the pre-6b implementation and its data sources (still accurate for
@@ -285,8 +354,8 @@ UX Phase 12 (§9d, D30-D34): a record page in the calm language of the job page.
   rail prints on every other tab, so nothing shows twice), the identity, and the
   accessories as rows (`AssetAccessoriesManager`, read-only for callers without
   `asset:update`). `Last scan` is read from records that already exist (scan logs and
-  check records); there is no scan-write. Cost is printed only when the server sent
-  it (absent for a `noFinancials` key). Flow stores no owner, so there is none.
+  check records; the page's own tag scan now writes one, see BK-A2 above). Cost is printed only when the server sent
+  it (absent for a `noFinancials` key). The third column is `Value & owner` (an owner, or `Owned`).
 - **Where is it now** (`src/lib/asset-whereabouts.ts`): deployed (job link) /
   maintenance / available / **sold on job** (WS11) / status + home. ONE function.
 - **Bookings** feed the double-booked row: `availability.assetBookings` over the next
@@ -299,7 +368,7 @@ UX Phase 12 (§9d, D30-D34): a record page in the calm language of the job page.
 - **Edit and create** are `AssetSheet` (see below). `/assets/registry/[id]/edit`
   redirects to `?edit=1` (bulk: to the model page's `?edit-asset=`), and
   `/assets/registry/new` redirects to the Assets list's `?new=serialized|bulk`.
-- **Scan** is the page's `ScanTarget`: the same tag just confirms (a toast, no write),
+- **Scan** is the page's `ScanTarget`: the same tag CONFIRMS the unit (a `SCAN_VERIFY` log row with an Undo toast; no write without `warehouse:check_in`),
   a different tag opens that asset, an unknown tag says so. The camera is the shell's
   (`CameraScannerDialog`, opened from the tap).
 - **Move to…** is one field through `updateNative` (so it has the exact edit Undo);
@@ -309,9 +378,10 @@ UX Phase 12 (§9d, D30-D34): a record page in the calm language of the job page.
 
   | Deferred | Why |
   | --- | --- |
-  | 8-week lane strip on Availability | `BookingCalendar` already answers "is it free" and is the shared calendar; a second renderer is a design-system decision, not a Phase 12 one. |
-  | Bulk Mark done / Reschedule on Maintenance | No existing mutation backs a bulk verb (a row/bulk verb exists only if one does, `ListPage` rule); a new bulk write needs its own Undo. |
+  | ~~8-week lane strip on Availability~~ | Built (UX fidelity §9d): `asset-availability-tab.tsx` reads `availability.assetBookings`; `?date=` no longer seeds it. |
+  | Bulk Mark done on Maintenance | Bulk Reschedule is built over `bulkReschedule` (one Undo); Mark done stays a per-row dialog (a completion needs its own result and Undo). |
   | Bulk actions on Files (`Download n`, `Set as photo`) | Same rule: no bulk media write exists, and `Set as photo` is single-select by definition. |
+  | ~~History merged stream~~ | Built: jobs and activity rows interleave newest first (`asset-history-tab.tsx`, `src/lib/asset-record.ts`). The `who` of a scan and `where` are still not on the read. |
   | History `Changes` filter beyond the activity feed | The feed is the only change source; a richer filter needs per-field audit rows the edit Undo does not write. |
   | Next-tag hint on each model-picker result | The tag is reserved on save; peeking it per model would take one counter read per option. |
   | Phone ⋯-as-bottom-sheet smoke test for the asset menu | `ActionMenu`'s phone sheet is covered by its own tests; the asset menu adds no phone-specific code. |
@@ -359,19 +429,64 @@ dialogs and the onboarding tour anchor are kept.
   ONE mapping from a stored model to form values, with every field the write sets (rates, sale price,
   sale stock, the deprecated `maintenanceIntervalDays`), because the write treats an absent value as
   "clear it". `isActive` is not in the sheet: Archive and Restore are the only paths.
-- **The page's ⋯** (`buildModelPageActions`, `src/lib/row-actions/model.ts`): New asset · Edit ·
-  `Duplicate…` · `Print labels for all (n)` · `Archive…` (last, red, `model:delete`) or `Restore`
-  (`model:update`). Absent, never disabled. Archive, Restore and Duplicate each toast with an exact Undo.
-- **Duplicate** (`modelWrites.duplicateNative`, `model:create`) copies the model's own fields only: no
-  assets, bulk stock, accessories, check items or media rows (the toast says so), the name gets ` (copy)`,
-  the SKU is cleared, and the new-stock sale pool (`saleStockQuantity`, `reorderLevel`) is NOT copied, so a
-  copy never starts with phantom stock. `image` / `images` URLs are shared with the source; that is safe
-  because no path deletes a file a model points at. Its Undo (`undoDuplicateNative`, ids only, gated on
-  the SAME `model:create`, so a manager's Undo works) reads the duplicate's own audit row and deletes the
-  copy only while it is this org's, the author's, inside the server-clock window, the first undo,
-  unedited, and has no asset, bulk stock, job line or sub-hire line on it. `?edit-model=<unknown or
-  another org's id>` drops the param and says "Model not found". The sheet's asset-type lock counts only
-  active units, like the server.
+- **The page's ⋯** (`buildModelPageActions`, `src/lib/row-actions/model.ts`): `Edit model…` ·
+  `Duplicate model…` · `Print labels for all (n)` · `Archive model…` (last, red, `model:delete`) or `Restore model`
+  (`model:update`). `+ New asset` is the header's one primary (the sticky phone primary, hidden while a bulk
+  bar is up), `Restore model` for an archived model. Absent, never disabled. Archive, Restore and Duplicate
+  each toast with an exact Undo.
+
+### The model record page (UX fidelity, §9e)
+`/assets/models/[id]` is a §4.2 record page like the asset page: `src/components/assets/model-record/*`
+(`ModelDetailPage` → `DetailHeader` · controlled `TabStrip` · rail), `src/app/.../models/[id]/page.tsx` only
+mounts it. The model read stays the one-shot `models.detail`; every write refetches it (and so does each Undo).
+- **Header:** name · `Active` / `Archived` dot-word · `Category · $85/day · $340/wk` (sell rates, never cost) ·
+  `+ New asset` · ⋯. Archived adds a quiet strip with `Restore model`.
+- **Tabs** (`src/lib/model-record.ts`, `?tab=`, counts in the count slot): `Overview · Assets n · Checks n ·
+  Documents n · Photos n · ROI`. An unknown key (the old `details`) lands on Overview; `?tab=roi` still deep-links
+  from the Fleet ROI table; `?tab=assets&edit-asset=` still opens the bulk-stock sheet.
+- **Overview** has no rail: stock line (`12 owned · 3 out · 1 in service`, `modelStock`, derived on read), up to
+  three health rows (`modelHealth`: units in service, units overdue for test & tag, checks failing >= 25%), Earning
+  (the ROI read, last 12 months) · Value · Reliability, Booked (next 30 days, `availability.modelBookings`),
+  Accessories, Model · Technical · Compliance, description, Recent. **Every other tab** has the rail (Stock, omitted
+  on Assets · Value · Model · Technical · Accessories · Recent) built from the SAME `model-facts.tsx` blocks.
+  `replacementCost` is absent for a `noFinancials` key and the blocks print nothing for it.
+- **Assets** is a list, not two hand-built tables: segments (`All · Available · On jobs · In maintenance · Due for
+  T&T · Needs attention`, Retired only when there is one), search, `Location` / `Condition` words, `LineRowList`
+  (checkbox · Tag · Serial · Status · Condition · Location · Next due · On job · ⋯), sort through the ALLOW-LIST
+  `ASSET_SORT_KEYS` (never `row[sortBy]`; cost is not a column), `Show n more`, `BulkBar` (`Edit n… · Move n… ·
+  Schedule service n · Print labels n · Force return n · Retire n`). Next due and On job come from the existing
+  `assets.rowExtras` (first 100 units). Verbs are `src/lib/row-actions/model-tabs.ts`; the hook
+  `use-model-asset-verbs.tsx` wires them to EXISTING writes only: Retire / Reinstate through the shared
+  `useRetireAssets` (one exact Undo), Move (each unit's audited write, one Undo over the batch), Schedule service
+  (one maintenance record for the selection, its own Undo), Force return, `BulkEditDialog`, labels. **There is no
+  per-row icon button and no Delete here**: Delete exists only inside the asset page's Retire dialog, for a bare
+  unit (CLAUDE.md "Retire has an exact Undo, Delete is for a bare row"). Bulk stock rows offer Open · Edit (the
+  `?edit-asset=` sheet) · Print label · Retire.
+- **Checks** (`model-checks-tab.tsx`): rows with number, label, description, type word, ⋯ (Move up / Move down /
+  Remove…), select-all, bulk `Remove n`; `+ Add check` opens a picker that stays open; `Failure rates` as thin bars
+  with a `high` flag from 25%. Remove only unassigns (past responses stay) and has no Undo.
+- **Documents / Photos** (`model-files-tabs.tsx`): rows / a tile grid with checkboxes, ⋯ (Open, Download, Set as
+  primary, Move earlier / later, Remove…), bulk `Remove n`, `Upload` (+ drop), through `/api/uploads` and
+  `mediaWrites`. Remove deletes the stored file: confirmed, no Undo.
+- **ROI** (`model-roi-tab.tsx`): words `Completed & invoiced · Including booked work`, `Last 12 months · All time`,
+  `Show cost & payback` (absent for `noFinancials`), a `How is revenue counted?` tooltip link (its own
+  `TooltipProvider`), figures not panels, `Where it earned` rows with a totals footer and `Show 25 more`.
+- **Free units · next 14 days, `held for #job`** (BK-A): `scheduleBoard.modelFree` is the Schedule Gear view's OWN row for one
+  model (`deriveModelRow` over the same `loadSchedule` read, budget and `stockBackedQty` claim math: never a second
+  availability formula; a day the read could not cover is `unknown`, printed as a dash). `heldFor` = the held claims
+  (job not yet out) on today. It needs project read; without it the lead falls back to the unit-status `n reserved`.
+- **Retired units** are returned apart (`models.detail.retiredAssets`: `isActive:false` + status RETIRED); owned counts,
+  stock and labels never include them, the Assets tab lists them only in its Retired segment (Reinstate is the row verb).
+- **Not built:** `Test & tag due` on the short New asset sheet is a read-only hint (the schedule registers on the first test).
+- **Duplicate** (`modelWrites.duplicateNative`, `model:create`) is the **create sheet pre-filled from the model**
+  (`?duplicate-model=<id>`, `ModelSheet` mode `duplicate`): ONE write copies the edited fields (validated with a create's
+  bounds and FK org-checks), the accessory plan (`modelBulkAccessories` + `modelCustomAccessories`) and the check items
+  (`lib/modelDuplicate.ts`). Assets, bulk stock, photos and documents stay with the original; the SKU and the new-stock sale
+  pool are not copied. The write records a manifest of the children it made in its audit row; the Undo
+  (`undoDuplicateNative`, ids only, `model:create`) deletes the copy and those children only while the model is unedited with
+  no dependents AND every child is still exactly as copied (nothing added, edited or removed).
+- **New asset** on a serialised model opens the SHORT sheet over the page (`?new-asset=<modelId>`: Tag, Serial, Location,
+  Condition, Purchase price, the T&T hint; `Create and add another`), through the same `useSerialisedSave`.
 - **Print labels for all** is a browser-print QR sheet (`ModelPrintLabelsDialog`, no PDF type): one label
   per live serialised unit and bulk tag (`modelLabels`), retired units left out.
 - **ROI `Show cost & payback`** hides fleet cost, payback and the cost-recovered panel until asked for; a
@@ -477,3 +592,56 @@ line-item design.
   is left alone, and an edit that changes no T&T default rewrites no item.
 - **Permissions**: Uses `"model"` resource (no dedicated category permission resource)
 - **Sidebar**: Under Assets with `Tags` icon, `resource: "model"`
+
+## Assets registry, run 2
+- **Next due prints the NEARER of `T&T` and `Service`** (`nearestDue`): `assets.rowExtras` returns `nextService`
+  (`{ date, name }`, gated on `maintenance:read`, derived by `convex/lib/assetNextService.ts` from the model's active
+  `serviceSchedules`: before the anchor the anchor, else the current cycle's due date unless THIS unit is already checked
+  off on that cycle's generated record, then the next cycle). Never stored per unit.
+- **Shelf** is derived from `locationId` alone (`convex/lib/placeShelf.ts`): a unit in a place that sits inside another
+  prints the enclosing place as its Location and its own place as the cell's second line (`locationParentName` on every
+  serial and bulk row).
+- **Category** is a sort key (allow-list in `gearCostFields.ts`) and a `Group ▾` word (`groupKeyOf`).
+- **Mixed serial + bulk table** (`convex/assetsMixed.ts` `listPage`): one filtered / sorted / paginated list of both kinds
+  (bulk lines only for a caller who also passes `bulkAsset` read; serial-only segments and a condition filter list serial
+  units only; no cost sort key). **The Assets page now reads it** (run 3): ONE table, `Kind` (Serialised / Bulk) is a filter
+  word, not a dataset swap. A bulk line prints `bulk` as its Serial and `n of m in` under its model; its menu, href and
+  Retire route by the ROW'S OWN kind (`rowKindOf`, `assetMenu`), the bulk bar's unit verbs act on the serial units in the
+  selection and Retire takes every selected row (each to its own write, one Undo).
+- **Bulk** `Move n to…` (the Bulk edit dialog's location), `Schedule service n` (the unit page's Schedule service dialog,
+  ONE preventative maintenance job linking every selected unit, Undo = the existing `undoCreate`), `Print labels n`
+  (desktop; the model page's label sheet).
+- **`Export this view (CSV)`** replaces the full-registry export in the page ⋯: `exportAssetsView` (same shape as the
+  Jobs one; no cost column) behind `asset:read`, for every reader.
+- **Owner column** (opt-in, ⋯ › Columns): `ownerText` (`src/lib/asset-owner.ts`, the same one the asset page prints) over the
+  asset's `ownerUserId` / `ownerName`; a unit with neither is `Owned`.
+
+## Assets registry, run 3 (lists)
+- `assetsMixed.listPage` takes `kind` (`serialized` | `bulk`) and its `segmentCounts` add a bulk line to `All` / `Retired`
+  (so the strip's count matches the rows). Sorting keeps the allow-list (no quantity key: a bulk line has no per-unit status).
+- **`Print labels for this view`** (`labelsAssetsView`, a capped sheet of `LABEL_ROW_CAP` labels, the same
+  `ModelPrintLabelsDialog`) and `Show retired` join the page ⋯; `Export this view` now walks the mixed read.
+
+## Models list, run 3
+- **Manufacturer** is a filter word (`modelsList.listPage` `manufacturerIn`; options are `segmentCounts.manufacturers`, derived).
+- **ROI** is an opt-in column: `roi.modelRoiPercents` (allocated revenue over fleet capital, the same snapshot rollups and
+  counted statuses `getModelRoi` reads, computed on read, never stored). It is asked for ONLY once its column is on screen
+  (the cells call `want`), is ABSENT for a `noFinancials` key or a caller who cannot read reports, prints `—` with no
+  capital signal and `at least n%` when a model's rollups were cut at the per-model cap.
+- **Bulk `Archive n`** is `useModelVerbs.archiveMany`: the SAME soft `archiveNative` per model (its own audit row and
+  `fieldEditUndo` snapshot), skipped rows named, ONE Undo that reverses exactly the models that call archived.
+- `Export this view (CSV)` (`exportModelsView`, no cost column) for every reader; the whole-registry CSV stays for `model:create`.
+
+## Locations, Maintenance, Test & tag, Sales stock, Overbookings: lists run 3
+- Every `Export this view (CSV)` is a server action (`src/server/list-export-gear.ts`, one `walkView` helper over the list's
+  own paginated read and its own spec, `src/lib/list-export-walk.ts`); never a client-built CSV of "the page".
+- Locations: capacity is a `FillBar` (amber past 85%; the phone folds the text fact), Last movement reads `Today 09:00` /
+  `4 Nov`, `Parent` is a filter word (`parentIdIn`), `Print bin labels for this view`. Locations have no archived state, so
+  there is no Archive (Delete stays a confirmed row verb).
+- Maintenance: the Due cell reads `7d overdue` (red) / `Today` / `Done 4 Nov`; the status word is the record's OWN status
+  (Overdue no longer replaces it) with `· pass` / `· fail` after it; `Assigned` is a filter word (`assignedToIdIn`) with
+  `Mine` and `Awaiting parts` shipped views; `Asset <tag>` is a row verb.
+- Test & tag: `Print tag` row verb and `Export registry (CSV)` (server default due-soon horizon).
+- Sales stock: page ⋯ `Models` and `Export this view (CSV)`.
+- Overbookings: `Job` filter word (the board's distinct jobs), page ⋯ `Schedule`, `Crew planner`, `Export this view`, `Print sheet`.
+- Clients and Suppliers: `Export this view (CSV)` (money only when the list's read sent it).

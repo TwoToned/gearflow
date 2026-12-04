@@ -100,4 +100,12 @@ Spec: `docs/designs/ux-unification-2026-10.md` §5.1–§5.4; shared types in `s
 - **`StageFilter`** (`ui/stage-filter.tsx`) — controlled underlined-word counts; `clearable` opt-in.
 - **`StateGlyphIcon` / `StateGlyphs`** (`ui/state-glyph.tsx`) — 18px glyphs with tooltips.
 - Surfaces adopt these in later phases (Equipment 2a, warehouse 3, lists 6); the Equipment tab does not use them yet.
+- **Integration slots on `LineRowList` / `ListPage` (UX mockup fidelity):** `leadColumn` (`LeadColumn`: header, cell, sortKey) is a real
+  desktop column before the title; a child row calls the same `cell`, and section heads / chip rows / link rows widen by one.
+  `expansion` (`RowExpansion`) is a controlled `open` set with `onChange`, or a `defaultOpen`, for every expandable row.
+  `LineRowData.subtitle` is a `ReactNode`; `actioned` opts a non-accessory child into its own select box and ⋯ (`lead` and
+  `titleNode` fill the avatar and node title). The phone card shows `row.status` as a `StatusWord` above the right-side fact.
+  `DetailHeader` `editAsPrimary` renders `Edit` as the red primary (People records); the job page keeps its in-page compact phone
+  head (`phone`) while other records publish `phoneIdentity` to the shell top bar. The Finance hub's `+ New ▾` is a `ListPage`
+  menu primary (`buildFinanceNewMenu`), and the Timesheets totals are `ListPage`'s `footer` line.
 - **Adopted by Job › Logistics (Phase 5a):** services are `LineRow`s (kind `service`) with crew as read-only children; `BulkBar`, `FooterTotals`, `ActionMenu` (row ⋯ holds status), `StatusWord`. A phone **day mode** (`logistics/day-mode.tsx`) renders the same data as cards. Derived rows that are not LineRows (sub-hire stops) use a plain `TransportStopRow`. See [84-job-logistics.md](./84-job-logistics.md).

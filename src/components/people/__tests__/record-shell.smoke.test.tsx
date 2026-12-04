@@ -4,6 +4,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { ShellHeaderProvider, usePublishedPhoneHeader } from "@/components/layout/shell-header";
 import { Facts, HealthRows, RecordRows, RecordShell, resolveRecordTab, type RecordTab } from "@/components/people/record-shell";
 
 /**
@@ -87,6 +88,18 @@ describe("RecordShell", () => {
     await user.click(screen.getByRole("button", { name: "More actions" }));
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((i) => i.textContent?.replace(/\s+/g, " ").trim())).toEqual([expect.stringContaining("Merge"), expect.stringContaining("Archive")]);
+  });
+});
+
+describe("RecordShell on a phone: the record's identity line and ⋯ go to the shell header", () => {
+  const Reader = () => {
+    const { identity, menu } = usePublishedPhoneHeader();
+    return <p data-testid="phone">{identity}|{menu?.items.map((i) => i.label).join(",")}</p>;
+  };
+  it("publishes the meta words as the identity line and its own menu, and the row's ⋯ hides on a phone", () => {
+    render(<ShellHeaderProvider><Reader />{shell()}</ShellHeaderProvider>);
+    expect(screen.getByTestId("phone").textContent).toBe("Venue · Priya|Merge…,Archive…");
+    expect(screen.getByRole("button", { name: "More actions" }).parentElement?.className).toContain("max-md:hidden");
   });
 });
 

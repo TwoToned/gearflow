@@ -151,6 +151,7 @@ export const STABLE_CONTRACT: Record<string, { reachable: boolean; fields: reado
       "dateFrom",
       "dateTo",
       "includeCancelled",
+      "noDates",
       "now",
       "orgId",
       "overdue",
@@ -168,6 +169,7 @@ export const STABLE_CONTRACT: Record<string, { reachable: boolean; fields: reado
   "projectWrites.createNative": {
     "reachable": true,
     "fields": [
+      "accessNote",
       "actor",
       "auditId",
       "autoNumber",

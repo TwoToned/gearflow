@@ -31,10 +31,34 @@ Job header (DetailHeader: status word · lock glyph · progress line)   ← page
      │         ├── Quote │ Invoicing  two lines + text links (stacked on phone)
      │         ├── When │ Where │ Who  (stacked on phone)
      │         └── Recent             four lines · All activity › · Discussion ›
-     └── Sidebar (Schedule · Location · Team · Activity)   ← every tab EXCEPT Overview
+     └── Rail + drawer (Readiness · Schedule · Location · Team · Activity)   ← every tab EXCEPT Overview
 ```
 
-**The sidebar rides along on every tab except Overview** (#1063). On Overview
+**The context rail + drawer (UX fidelity L1, prototype `renderRail()`).** On every tab
+except Overview, at `lg` and up, `JobContextRail` is a sticky 40px icon rail
+(Readiness · Schedule · Location · Team · Activity; 36px buttons with `aria-label`,
+`aria-pressed`) and a 300px drawer beside it. The drawer is CLOSED by default so
+the Equipment table keeps the full width (the old always-open 340px sidebar pushed
+Disc./Total/⋯ out of view at 1440); clicking an icon opens its panel, clicking the
+active icon closes it. The open panel is remembered per tab in component state, not
+storage. The drawer bodies are the existing `ScheduleSection` / `LocationSection` /
+`TeamSection` / `ActivitySection`. **Readiness** reads the Overview's own inputs
+(`useProjectReadiness`, `readinessVerdict`): its icon carries a red dot only when a
+check is `blocking` or `warning`; an `unknown` check shows no dot, is listed with the
+things to sort and never counts as clear; rows route through `useReadinessFix` to the
+tab that owns the fix. A template offers only Location and Team. Below `lg`
+(tablet and phone) the same sections stack below the tab as before. The
+"put gear on the job" coaching tip now sits above the tab panel (it lived in the sidebar).
+`src/lib/job-rail.ts` holds the panel list and the dot rule.
+
+**Phone header (L3).** `DetailHeader`'s opt-in `phone` prop renders back chevron · title ·
+one meta line (`#no · Status · dates · vN live`) · ⋯, then the tab pills (hosted by the header
+on a phone, `JobHeader` `phoneTabs`); the progress line and the full-width primary render only
+on the Overview tab, under the pills; Documents, Edit and Set status fold into the ⋯ (`jobPhoneMenuSpec`,
+gating unchanged from `src/lib/job-header.ts`). The tab strip becomes pills below `md`
+(`TabStrip phonePills`). Desktop is unchanged.
+
+**The context lives in the rail, not a sidebar, on every tab except Overview** (#1063). On Overview
 that same content IS the page (When · Where · Who and Recent); rendering both
 would show the same facts twice. The facts are shaped once in
 `src/lib/project-context.ts` (`projectScheduleRows`, `directionsHref`) and shared
@@ -83,6 +107,18 @@ sentence (`Out — the gear has left the warehouse.`), with only a failing
 | Lines not planned (no container) | `forProject` | `warning` | Packing | no plannable equipment |
 | Open incidents on this job's gear | `forProject` (`incidents`, bounded) | `warning` | the job's warehouse page | never |
 | Overdue tasks (UX Phase 10) | `forProject` (`tasks`, bounded, needs the caller's clock: `useReadinessArgs`) | `warning`; `unknown` with no clock or a truncated scan with none | the `Tasks & notes` tab | never |
+| Paperwork (owner decision 2026-12-02) | `forProject` (`paperwork`: `{ required, onFile, truncated }`, bounded) | `warning` (`Missing: Risk assessment`); `unknown` when not read yet or the scan was cut with something missing; `pass` reads `Risk assessment and Contract · PO on file` | the Files section of `Tasks & notes` (`ReadinessFix` `{ kind: "files" }`) | the job's TYPE has no required categories, or the job has no type |
+
+**Paperwork is a per-job-type checklist, stored as the LIST and derived as the verdict.** Settings →
+Operations → **Job paperwork** (`/settings/job-paperwork`, one row in `settings-registry.ts`) lists, per
+existing job type, the existing FILE categories (`ProjectMediaType`: floor plan, site map, client brief,
+risk assessment, contract · PO, CAD, photo; never `OTHER`, and never `QUOTE`/`INVOICE`, which Finance stores
+itself) that type needs on file. The list lives in the small `jobTypePaperwork` table (one row per org and
+type; `convex/lib/jobPaperwork.ts` owns the allow-list, the canonical order and `readPaperwork`). The write,
+`jobTypePaperwork.setNative`, is `orgSettings:update`, records one `recordFieldEdit` audit row, and its exact
+Undo `undoSetNative` takes ids only (author, server window, once, compare-and-set on `categories`, and the
+restored list re-passes the allow-list). A file only counts when its stored file still exists, as in the Files
+list. Never store a per-job "paperwork complete" flag.
 
 **Phase 10 must not build the blocking-discussions row again** — it moved into
 Phase 7 (overseer ruling Q4).
@@ -214,7 +250,9 @@ src/lib/job-readiness-verdict.ts    — verdict, lead, rows, clear line, state s
 src/lib/project-invoicing-state.ts  — invoicing position + next step
 src/hooks/use-project-readiness.ts  — fans three sources into one check list; the one-shot conflicts read
 src/lib/project-context.ts          — schedule rows + directions, shared by BOTH renderings
-src/components/projects/project-context-rail.tsx — the sidebar (every tab but Overview)
+src/components/projects/job-context-rail.tsx — icon rail + drawer (every tab but Overview; stacked below lg)
+src/components/projects/project-context-rail.tsx — the Schedule / Location / Team / Activity sections + the stacked form
+src/lib/job-rail.ts                 — rail panels + the Readiness dot rule
 src/components/projects/overview/{overview-tab,readiness-section,quote-card,invoicing-card,context-cards,overview-parts}.tsx
 ```
 
@@ -235,6 +273,28 @@ discussions stay `getProjectBlockingSummary`. Stale auto-pricing stays the
 Finance tab's `StalePricingBanner` and is deliberately not a readiness row.
 
 ## Related
+
+### UX fidelity pass (2026-11-30)
+
+- The quote line prints `v3 accepted Thu 6 Nov · PO 77812` (the live quote row's `acceptedAt` / `acceptanceRef`) and
+  offers `New version` (the Finance rail's own `quoteWrites.newVersion`, absent while a draft is open).
+- `rentalDatesLabel` is `Thu 12 – Sat 14 Nov · 3 days` (month once when shared).
+- **Where access note** (backend lane BK-J): `projects.accessNote` (optional, ≤ 500 chars; also on `projectVersions`
+  and in `PLAN_FIELDS`, so a version carries it), edited in the job edit sheet's Where section and shown under the
+  address in Overview's Where column.
+- **Move the services and crew calls with the dates**: the job edit sheet shows a switch (on by default) when the edit
+  was a WHOLE move (`wholeMoveDays`, the same calendar-day delta `shiftWindowWithRental` uses; a one-sided change such
+  as an extension offers nothing). The move is ONE write, `projectRetimeWrites.retimeNative` (live-version services,
+  every crew call and its per-day shifts, shifted by whole UTC days). It sends NO crew mail, leaves each call's status
+  alone and never moves logged time entries. Its exact Undo (`undoRetimeNative`, ids only) reads the forward audit row
+  (author, server window, once, and every moved row still exactly where the move left it). The sheet's one toast
+  Undo reverses the retime and then the date edit.
+- **Invoicing words** are `invoicingMoneyWords` (`src/lib/project-invoicing-words.ts`), read-only over
+  `deriveInvoicingState` (`Deposit paid` is its `DEPOSIT_PAID` headline; nothing is stored). The strip's
+  `computePaymentProgress` already calls the same derivation: there is ONE.
+- Still not built: a paperwork readiness row (which documents a job requires is not defined: owner question in the
+  hand-back), an Overview margin toggle (§6b keeps margin off Overview), and the dedicated Edit-dates sheet (Edit dates
+  opens the job edit sheet).
 
 - [10 — Projects](./10-projects.md) · [62 — Lifecycle locks](./62-project-lifecycle-locks.md)
 - [64 — Incident reporting](./64-incident-reporting.md) — the incidents the row counts

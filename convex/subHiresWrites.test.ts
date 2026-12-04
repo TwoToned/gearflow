@@ -300,6 +300,41 @@ describe("deleteSubHireNative", () => {
   });
 });
 
+// ─── confirmSubHiresManyNative (BK-E `Confirm N orders`) ──────────────────────
+describe("confirmSubHiresManyNative", () => {
+  const confirmMany = (t: T, ids: string[], orgId = ORG) =>
+    t.withIdentity(asUser(orgId)).mutation(api.subHiresWrites.confirmSubHiresManyNative, {
+      orgId, items: ids.map((id) => ({ id, auditId: `au-${id}` })), now: NOW + 1, actor: ACTOR,
+    });
+
+  test("confirms every draft with a job, names the rest, one audit row each", async () => {
+    const t = makeT();
+    await member(t, "manager");
+    await seedProject(t);
+    await seedSupplier(t);
+    await seedSubHire(t, "sh1");
+    await seedSubHire(t, "sh2", ORG, { orderNumber: "SH-2", projectId: undefined });
+    await seedSubHire(t, "sh3", ORG, { orderNumber: "SH-3", status: "CONFIRMED" });
+    const res = await confirmMany(t, ["sh1", "sh2", "sh3", "nope"]);
+    expect(res.confirmed).toEqual(["sh1"]);
+    expect(res.skipped.map((s) => [s.id, s.reason])).toEqual([["sh2", "no job assigned"], ["sh3", "not a draft"], ["nope", "not found"]]);
+    expect((await shById(t, "sh1"))?.status).toBe("CONFIRMED");
+    expect((await shById(t, "sh2"))?.status).toBe("DRAFT");
+    expect((await logById(t, "au-sh1"))?.details).toEqual({ previousStatus: "DRAFT", newStatus: "CONFIRMED" });
+  });
+
+  test("never touches another org's order and refuses a role without subHire:update", async () => {
+    const t = makeT();
+    await member(t, "manager");
+    await seedSupplier(t);
+    await seedSubHire(t, "shx", OTHER, { projectId: "px" });
+    const res = await confirmMany(t, ["shx"]);
+    expect(res.skipped[0].reason).toBe("not found");
+    expect((await shById(t, "shx"))?.status).toBe("DRAFT");
+    await expect(confirmMany(t, ["shx"], OTHER)).rejects.toThrow();
+  });
+});
+
 // ─── updateSubHireStatusNative ────────────────────────────────────────────────
 describe("updateSubHireStatusNative", () => {
   test("DRAFT→CONFIRMED regenerates project lines + recalc + audit (previous/new details)", async () => {

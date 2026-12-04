@@ -28,8 +28,11 @@ export interface PaletteRow {
   href?: string;
   /** The record's number, printed in mono before the name (`2341`, `AURA-01`). */
   mono?: string;
-  /** A job's status, rendered as a dot-word. */
+  /** A job's or an asset's status, rendered as a dot-word (`statusKind` says which words and colours). */
   status?: string;
+  statusKind?: "project" | "asset";
+  /** A job's rental window (ms), rendered as a mono range at the right. */
+  dates?: { startMs: number; endMs: number };
   /** Muted text at the right (a type word, a `/command`). */
   hint?: string;
   isChild?: boolean;
@@ -104,15 +107,23 @@ function splitNumber(type: SearchResultType, title: string): { mono?: string; ti
   return at < 0 ? { mono: title, title: "" } : { mono: title.slice(0, at), title: title.slice(at + 3) };
 }
 
+/** Jobs and assets carry a status dot-word; every other record type has none. */
+function statusOf(r: Pick<SearchResult, "type" | "status">): Pick<PaletteRow, "status" | "statusKind"> {
+  if (r.type === "project") return { status: r.status, statusKind: "project" };
+  if (r.type === "asset" && r.status) return { status: r.status, statusKind: "asset" };
+  return {};
+}
+
 /** One search result (or resolved Recent row) as a palette row. */
-export function recordRow(r: Pick<SearchResult, "id" | "type" | "title" | "subtitle" | "href" | "status" | "isChild">): PaletteRow {
+export function recordRow(r: Pick<SearchResult, "id" | "type" | "title" | "subtitle" | "href" | "status" | "isChild" | "dates">): PaletteRow {
   return {
     id: `${r.type}-${r.id}`,
     ...splitNumber(r.type, r.title),
     subtitle: r.subtitle,
     icon: `type:${r.type}`,
     href: r.href,
-    status: r.type === "project" ? r.status : undefined,
+    ...statusOf(r),
+    dates: r.type === "project" ? r.dates : undefined,
     isChild: r.isChild || undefined,
     recent: isRecentType(r.type) ? { type: r.type, id: r.id } : undefined,
   };

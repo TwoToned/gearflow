@@ -59,13 +59,13 @@ describe("MaintenanceSheet", () => {
   it("log: no status field, no labour box, and nothing is created without a title and an asset", async () => {
     const user = userEvent.setup();
     render(<MaintenanceSheet open onOpenChange={() => {}} />);
-    expect(screen.getByText("Log maintenance")).toBeTruthy();
+    expect(screen.getByText("New maintenance job")).toBeTruthy();
     expect(screen.queryByLabelText("Status")).toBeNull();
     expect(screen.queryByLabelText("Labour")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Log job" }));
+    await user.click(screen.getByRole("button", { name: "Create job" }));
     expect(writes.create).not.toHaveBeenCalled();
     await user.type(screen.getByLabelText("Title"), "Fix it");
-    await user.click(screen.getByRole("button", { name: "Log job" })); // still no asset
+    await user.click(screen.getByRole("button", { name: "Create job" })); // still no asset
     expect(writes.create).not.toHaveBeenCalled();
   });
 

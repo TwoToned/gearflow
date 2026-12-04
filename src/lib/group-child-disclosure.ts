@@ -40,6 +40,7 @@
  */
 
 import type { DocumentLineItem } from "@/lib/pdfme/types";
+import { isChargeAsExtraFlag } from "../../convex/lib/groupExtra";
 
 /**
  * Is this member disclosed on client-facing documents? Strict: anything that
@@ -78,6 +79,10 @@ export function canDiscloseGroupChild(member: {
  * money cells (the same derived field a rolled-up category's rows carry — one
  * flag for "this row prints no money", not two).
  *
+ * A member charged as an extra ("Charge as extra", `convex/lib/groupExtra.ts`) is excluded too: it bills on its
+ * own, so it prints as its own PRICED row under the group's row, never as a price-less disclosed child (one line
+ * can't be both).
+ *
  * Kit parents are excluded: a kit inside a group is itself a collapsing
  * container, and exploding one here would disclose a second level of contents
  * nobody asked for. Kit CHILDREN never reach this list either — they hang off
@@ -91,6 +96,8 @@ export function disclosedGroupChildren(
   members: DocumentLineItem[],
 ): DocumentLineItem[] | undefined {
   const disclosed = members
+    // A member charged as an extra prints as its OWN priced row beside the group (`structureLineItems`), never here.
+    .filter((m) => !isChargeAsExtraFlag(m.chargeAsExtra))
     .filter((m) => isGroupChildDisclosed(m.showInGroupOnDocs))
     .filter(canDiscloseGroupChild)
     .map((m) => ({ ...m, priceHidden: true }));

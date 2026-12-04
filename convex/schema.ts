@@ -707,6 +707,8 @@ export default defineSchema({
     // (`convex/lib/orderHireState.ts`); the stored `status` vocabulary is untouched.
     returnDueDate: v.optional(v.number()),
     returnedDate: v.optional(v.number()),
+    // BK-P: the purchase-order number we quote to the supplier, separate from our own `orderNumber` (free text, <= 100).
+    poNumber: v.optional(v.string()),
   })
     .index("by_cuid", ["id"])
     .index("by_organizationId", ["organizationId"])
@@ -969,6 +971,11 @@ export default defineSchema({
     updatedAt: v.optional(v.number()),
     kitId: v.optional(v.string()),
     parentAssetId: v.optional(v.string()),
+    // Who owns the unit when it is not simply "Owned" by the org: an org member (`ownerUserId`, a
+    // user id checked against `members`) OR free text (`ownerName`, e.g. "Sub-hire (Chameleon)").
+    // Both absent = Owned. Never both set by the sheet; a member wins on read.
+    ownerUserId: v.optional(v.string()),
+    ownerName: v.optional(v.string()),
   })
     .index("by_cuid", ["id"])
     .index("by_organizationId", ["organizationId"])
@@ -1356,6 +1363,8 @@ export default defineSchema({
     email: v.optional(v.string()),
     phone: v.optional(v.string()),
     notes: v.optional(v.string()),
+    // BK-P: the supplier's primary contact (at most one; absent = false). Written only by `makeContactPrimaryNative`.
+    isPrimary: v.optional(v.boolean()),
     createdAt: v.optional(v.number()),
     updatedAt: v.optional(v.number()),
   })
@@ -1417,6 +1426,7 @@ export default defineSchema({
     siteContactName: v.optional(v.string()),
     siteContactPhone: v.optional(v.string()),
     siteContactEmail: v.optional(v.string()),
+    accessNote: v.optional(v.string()),
     loadInDate: v.optional(v.number()),
     loadInTime: v.optional(v.string()),
     eventStartDate: v.optional(v.number()),
@@ -1677,6 +1687,7 @@ export default defineSchema({
     siteContactName: v.optional(v.string()),
     siteContactPhone: v.optional(v.string()),
     siteContactEmail: v.optional(v.string()),
+    accessNote: v.optional(v.string()),
     type: v.optional(enums.ProjectType),
     description: v.optional(v.string()),
     crewNotes: v.optional(v.string()),
@@ -1769,6 +1780,12 @@ export default defineSchema({
     // quote/invoice — a warehouse doc lists every member regardless.
     // See src/lib/group-child-disclosure.ts.
     showInGroupOnDocs: v.optional(v.boolean()),
+    // "Charge as extra" (BK-E4) — this member of a Project Group bills its OWN `lineTotal` on top of the
+    // group's bundle instead of riding inside it. Absent = included in the bundle (`false` is stored as an
+    // absent field; no backfill). Consulted only for a line with a `groupId`. Server-owned: written only by
+    // `lineItemGroupExtraWrites.setChargeAsExtraNative` (exact Undo, refused on a pricing-locked live
+    // version). The one rule for what it means is convex/lib/groupExtra.ts.
+    chargeAsExtra: v.optional(v.boolean()),
     lineTotal: v.optional(v.number()),
     // Revenue-allocation opt-OUT (#1249). The ONE way to say "this gear earned
     // nothing" — it takes no share of its group/kit pool (the paying gear beside
@@ -2344,6 +2361,20 @@ export default defineSchema({
     .index("by_fileId", ["fileId"])
     .index("by_projectId_fileId", ["projectId", "fileId"]),
 
+  // JobTypePaperwork — the file categories a job TYPE requires before it is
+  // paperwork-ready (owner decision 2026-12-02). One row per (org, type) that
+  // has a list; an absent row = no requirement. The readiness row on the job's
+  // Overview is DERIVED from this list against the job's Files (never stored).
+  jobTypePaperwork: defineTable({
+    organizationId: v.string(),
+    projectType: enums.ProjectType,
+    categories: v.array(enums.ProjectMediaType),
+    createdAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_organizationId", ["organizationId"])
+    .index("by_organizationId_projectType", ["organizationId", "projectType"]),
+
   // ClientMedia
   clientMedia: defineTable({
     id: v.string(),
@@ -2747,6 +2778,11 @@ export default defineSchema({
     status: v.optional(enums.AssignmentStatus),
     phase: v.optional(enums.ProjectPhase),
     isProjectManager: v.optional(v.boolean()),
+    // "Preferred crew for this job" (Logistics crew rows' `preferred` tag). Set only by
+    // `crewAssignmentsWrites.setPreferredNative`; absent = not preferred (`false` is never stored, so
+    // there is one representation). It is NOT the person's PREFERRED availability block: that is a
+    // different, derived fact about a day, read from `crewAvailability`.
+    preferred: v.optional(v.boolean()),
     startDate: v.optional(v.number()),
     startTime: v.optional(v.string()),
     endDate: v.optional(v.number()),
@@ -3769,7 +3805,7 @@ export default defineSchema({
     id: v.string(),
     organizationId: v.string(),
     taskId: v.string(),
-    linkedKind: v.union(v.literal("lineItem"), v.literal("file"), v.literal("discussion")),
+    linkedKind: v.union(v.literal("lineItem"), v.literal("file"), v.literal("discussion"), v.literal("service")),
     linkedId: v.string(),
     createdById: v.string(),
     createdAt: v.number(),

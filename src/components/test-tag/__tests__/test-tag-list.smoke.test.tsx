@@ -52,6 +52,9 @@ vi.mock("@/lib/list-write-toast", () => ({
     toasts.undo = o.performUndo ? () => void o.performUndo!() : undefined;
   },
 }));
+const exp = vi.hoisted(() => ({ exportTestTagView: vi.fn(), downloadCsv: vi.fn() }));
+vi.mock("@/server/list-export-gear", () => ({ exportTestTagView: exp.exportTestTagView }));
+vi.mock("@/lib/download-csv", () => ({ downloadCsv: exp.downloadCsv }));
 vi.mock("sonner", () => ({ toast: Object.assign((t: string) => void toasts.plain.push(t), { success: vi.fn(), error: vi.fn() }) }));
 
 const DAY = 86_400_000;
@@ -205,5 +208,17 @@ describe("TestTagList (smoke)", () => {
     expect(await screen.findByText("Open")).toBeTruthy();
     expect(screen.queryByText("Schedule…")).toBeNull();
     expect(screen.queryByText("Export report")).toBeNull();
+  });
+
+  it("a row offers Print tag (the label dialog for that item), and the page menu offers Export registry (CSV)", async () => {
+    exp.exportTestTagView.mockResolvedValueOnce({ csv: "Tag ID\nT-1", count: 3, truncated: false });
+    const user = userEvent.setup();
+    render(<TestTagList />);
+    await user.click(screen.getByRole("button", { name: "Extension lead 10m actions" }));
+    await user.click(await screen.findByText("Print tag"));
+    expect(screen.getByTestId("print").textContent).toBe("print:t1");
+    await user.click(screen.getByRole("button", { name: "Test & tag options" }));
+    await user.click(await screen.findByText("Export registry (CSV)"));
+    await vi.waitFor(() => expect(exp.downloadCsv).toHaveBeenCalledWith("Tag ID\nT-1", "test-and-tag.csv"));
   });
 });

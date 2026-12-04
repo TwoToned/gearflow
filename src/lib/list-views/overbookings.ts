@@ -7,12 +7,14 @@
  * The window is the strip (`This week · Next 30 days · All`), carried in the URL like every list (D11); the old
  * `?days=` link is kept as an alias (`segFromDays`) and the localStorage range key is gone.
  */
+import { toCsv } from "@/lib/csv";
 import { formatDate } from "@/lib/formatters";
 import { shortDaysText } from "@/lib/crew-short-days";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, StatusValue } from "@/lib/primitives/types";
-import type { OverbookingBoardData } from "@/hooks/use-native-overbooking-board";
+import type { PeakShort } from "@/lib/schedule-gear-short";
+import type { OverbookingBoardData, OverbookingCover } from "@/hooks/use-native-overbooking-board";
 
 const SEGMENT_DEFS = [
   { key: "week", label: "This week", days: 7 },
@@ -24,7 +26,7 @@ export type OverbookingSegment = (typeof SEGMENT_DEFS)[number]["key"];
 
 export const OVERBOOKINGS_SPEC: ListUrlSpec = {
   segments: SEGMENT_DEFS.map((s) => s.key),
-  filters: ["kind"],
+  filters: ["kind", "job"],
   sorts: ["severity", "what", "when"],
   defaultSort: "severity:asc",
 };
@@ -42,9 +44,14 @@ export function segFromDays(raw: string | null): OverbookingSegment | null {
   return n <= 30 ? "month" : "all";
 }
 
-export function overbookingSegments(activeSeg: string, total: number | undefined): ListSegment[] {
-  // Only the open window is loaded (one bundle per window), so only it can carry a count.
-  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: s.key === activeSeg ? total : undefined }));
+/** `counts` is `overbookingBoard.windowCounts` by day count; before it arrives the open window still prints its own total. */
+export function overbookingSegments(activeSeg: string, total: number | undefined, counts?: Record<string, number>): ListSegment[] {
+  return SEGMENT_DEFS.map((s) => ({
+    key: s.key,
+    label: s.label,
+    count: counts?.[String(s.days)] ?? (s.key === activeSeg ? total : undefined),
+    alert: s.key === "week",
+  }));
 }
 
 const KIND_OPTIONS = [
@@ -55,19 +62,73 @@ const KIND_OPTIONS = [
 ] as const;
 type KindGroup = (typeof KIND_OPTIONS)[number]["value"];
 
-export function overbookingFilters(): ListFilterDef[] {
-  return [{ key: "kind", label: "Kind", options: KIND_OPTIONS.map((k) => ({ value: k.value, label: k.label })) }];
+/** The Job word's options: every distinct job the board's rows name, `#2341 Hilton gala`, by number. */
+export function jobOptions(rows: Pick<OverbookingRowSource, "jobs">[]): { value: string; label: string }[] {
+  const byId = new Map<string, { projectNumber: string; name: string }>();
+  for (const r of rows) for (const j of r.jobs) byId.set(j.id, j);
+  return [...byId].sort((a, b) => a[1].projectNumber.localeCompare(b[1].projectNumber, undefined, { numeric: true })).map(([id, j]) => ({ value: id, label: `#${j.projectNumber} ${j.name}` }));
+}
+
+export function overbookingFilters(jobs: { value: string; label: string }[] = []): ListFilterDef[] {
+  return [
+    { key: "kind", label: "Kind", options: KIND_OPTIONS.map((k) => ({ value: k.value, label: k.label })) },
+    { key: "job", label: "Job", options: jobs },
+  ];
 }
 
 export const OVERBOOKING_ITEM_HEADER = "Issue";
 export const OVERBOOKING_ITEM_SORT_KEY = "what";
 
+/** Model (the kind is an inline dot-word after it) · Short by · Jobs (links) · Dates · Sub-hire. */
 export const OVERBOOKING_COLUMNS: FactColumn[] = [
-  { id: "kind", header: "Kind", sortKey: "severity" },
-  { id: "short", header: "Short", align: "end" },
-  { id: "when", header: "When", sortKey: "when" },
+  { id: "short", header: "Short by", align: "end" },
   { id: "jobs", header: "Jobs" },
+  { id: "when", header: "Dates", sortKey: "when" },
+  { id: "subhire", header: "Sub-hire" },
 ];
+
+/**
+ * The Sub-hire cell's words: a sale row is covered by `reorder`, a crew row has no sub-hire (`n/a`); a hard
+ * gear row that already has a requested sub-hire reads `Requested · <supplier>` (several suppliers: the first and
+ * `+n`), one that has none reads a dash (it is what `Sub-hire n short` counts).
+ */
+export function subHireText(r: Pick<OverbookingRowSource, "group" | "cover">): string {
+  if (r.group === "sale") return "reorder instead";
+  if (r.group === "crew") return "n/a";
+  const suppliers = [...new Set((r.cover ?? []).map((c) => c.supplierName ?? c.orderNumber))];
+  if (suppliers.length === 0) return "—";
+  return `Requested · ${suppliers[0]}${suppliers.length > 1 ? ` +${suppliers.length - 1}` : ""}`;
+}
+
+/** Hard gear rows with no sub-hire requested yet: the ones `Sub-hire n short` counts (the same rows that offer `Sub-hire…`). */
+export function uncoveredGearRows(rows: OverbookingRowSource[]): OverbookingRowSource[] {
+  return rows.filter((r) => r.subHire && !(r.cover && r.cover.length > 0));
+}
+
+/**
+ * The `Sub-hire n short` dialog's models: one per short model, its jobs each carrying that job's OWN shortfall
+ * (the board's per-job figure, summed when a model is short in two windows), never the model's total. A row with
+ * no per-job figure contributes nothing, so the batch can never ask for more than a job is short.
+ */
+export function shortModelsOf(rows: OverbookingRowSource[]): PeakShort[] {
+  const byModel = new Map<string, PeakShort>();
+  for (const r of rows) {
+    if (!r.subHire || !r.modelId) continue;
+    const jobs = (r.jobShorts ?? []).flatMap((j) => {
+      const p = r.subHire!.projects.find((x) => x.id === j.projectId);
+      return p && j.qty > 0 ? [{ id: p.id, name: p.name, projectNumber: p.projectNumber, qty: j.qty }] : [];
+    });
+    const into = byModel.get(r.modelId) ?? { modelId: r.modelId, name: r.subHire.modelName, qty: 0, dayStart: r.spanStart ?? 0, jobs: [] };
+    into.qty += r.subHire.qty;
+    for (const j of jobs) {
+      const have = into.jobs.find((x) => x.id === j.id);
+      if (have) have.qty = Math.max(have.qty, j.qty);
+      else into.jobs.push(j);
+    }
+    byModel.set(r.modelId, into);
+  }
+  return [...byModel.values()].filter((m) => m.jobs.length > 0);
+}
 
 export interface OverbookingRowSource {
   id: string;
@@ -88,6 +149,11 @@ export interface OverbookingRowSource {
   modelId?: string;
   /** Present only for a hard gear row: the existing prefilled sub-hire dialog's input. */
   subHire?: { modelName: string; qty: number; projects: { id: string; name: string; projectNumber: string }[] };
+  /** Hard gear rows: sub-hire already requested for this model in this window. */
+  cover?: OverbookingCover[];
+  /** Hard gear rows: the board's own per-job shortfalls (the batch write's per-job quantity). */
+  jobShorts?: { projectId: string; qty: number }[];
+  spanStart?: number;
 }
 
 const span = (a: number | null, b: number | null): string => {
@@ -110,7 +176,7 @@ function gearRow(r: Gear, hard: boolean): OverbookingRowSource {
     jobs: r.projects,
     href: r.projects[0] ? `/projects/${r.projects[0].id}` : `/assets/models/${r.modelId}`,
     modelId: r.modelId,
-    ...(hard ? { subHire: { modelName: r.modelName, qty: r.qty, projects: r.projects } } : {}),
+    ...(hard ? { subHire: { modelName: r.modelName, qty: r.qty, projects: r.projects }, cover: r.cover ?? [], jobShorts: r.jobShorts ?? [], spanStart: r.spanStart } : {}),
   };
 }
 
@@ -180,6 +246,11 @@ export function filterByKind(rows: OverbookingRowSource[], kinds: string[] | und
   return kinds?.length ? rows.filter((r) => kinds.includes(r.group)) : rows;
 }
 
+/** Pure: keep the rows that involve a chosen job (no choice = all). */
+export function filterByJob(rows: OverbookingRowSource[], jobIds: string[] | undefined): OverbookingRowSource[] {
+  return jobIds?.length ? rows.filter((r) => r.jobs.some((j) => jobIds.includes(j.id))) : rows;
+}
+
 /** Pure: order the rows. Severity puts hard before soft (then by Kind, then date); What is A to Z; When is soonest first, undated last. */
 export function sortRows(rows: OverbookingRowSource[], sortBy: string, order: "asc" | "desc"): OverbookingRowSource[] {
   const dir = order === "desc" ? -1 : 1;
@@ -199,26 +270,35 @@ export function pageRows<T>(rows: T[], page: number): T[] {
 export function rowsForState(all: OverbookingRowSource[], state: ListUrlState): OverbookingRowSource[] {
   const q = state.q.trim().toLowerCase();
   const searched = q ? all.filter((r) => [r.title, r.kindLabel, ...r.jobs.map((j) => `${j.projectNumber} ${j.name}`)].some((t) => t.toLowerCase().includes(q))) : all;
-  return sortRows(filterByKind(searched, state.filters.kind), state.sortBy, state.sortOrder);
+  return sortRows(filterByJob(filterByKind(searched, state.filters.kind), state.filters.job), state.sortBy, state.sortOrder);
 }
 
 const STATUS: Record<OverbookingRowSource["severity"], StatusValue["intent"]> = { hard: "error", soft: "warning" };
 
 export function overbookingRowOf(r: OverbookingRowSource, menu?: ActionMenuSpec): LineRowData {
   const facts: Record<string, Fact> = {
-    kind: { kind: "text", label: r.kindLabel },
     short: { kind: "text", label: r.shortText },
+    jobs: r.jobs.length ? { kind: "text", label: r.jobs.map((j) => `#${j.projectNumber}`).join(", ") } : { kind: "text", label: "—" },
     when: { kind: "text", label: r.whenText },
-    jobs: r.jobs.length ? { kind: "text", label: r.jobs.map((j) => j.projectNumber).join(", ") } : { kind: "text", label: "—" },
+    subhire: { kind: "text", label: subHireText(r) },
   };
   return {
     id: r.id,
     kind: "job",
     title: r.title,
-    subtitle: r.kindLabel,
+    // The kind sits after the name as a dot-word (red hard, amber soft), not in a column of its own.
+    flags: [{ label: r.kindLabel, tone: r.severity === "hard" ? "error" : "warning" }],
     facts,
     status: { label: r.severity === "hard" ? "Hard" : "Soft", intent: STATUS[r.severity] },
     menu,
     href: r.href,
   };
+}
+
+/** The CSV of `Export this view` (the rows the board shows, after the filters): issue, kind, short, jobs, dates, sub-hire. */
+export function overbookingsCsv(rows: OverbookingRowSource[]): string {
+  return toCsv(
+    ["Issue", "Kind", "Short by", "Jobs", "Dates", "Sub-hire"],
+    rows.map((r) => [r.title, r.kindLabel, r.shortText, r.jobs.map((j) => `#${j.projectNumber} ${j.name}`).join("; "), r.whenText, subHireText(r)]),
+  );
 }

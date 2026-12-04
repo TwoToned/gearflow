@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { MAX_TAGS } from "../../../convex/lib/tagLimits";
 
+import { useAssignPm } from "@/components/projects/use-assign-pm";
 import { useRestoreJobStatuses } from "@/components/projects/use-restore-job-statuses";
 import { useConfirmStatusGate } from "@/hooks/use-confirm-status-gate";
 import { useNativeProjectStatus, useProjectWrites } from "@/hooks/use-native-project-writes";
@@ -44,6 +45,7 @@ function downloadCsv(csv: string, filename: string) {
 export function useJobListWrites(orgId: string | undefined, seen: Seen) {
   const statusWrites = useNativeProjectStatus(orgId);
   const projectWrites = useProjectWrites(orgId);
+  const assignPm = useAssignPm(orgId);
   const pick = (ids: string[]) => ids.map((id) => seen.current.get(id)).filter((r): r is JobSource => !!r);
 
   // The ONE status Undo (shared with the Schedule's Confirm n): exact rows, live-status guarded.
@@ -125,6 +127,25 @@ export function useJobListWrites(orgId: string | undefined, seen: Seen) {
     });
   }
 
+  /**
+   * `Assign PM…`: ONE server call over the PM field. The toast's Undo takes only the `{ id, auditId }` pairs the write
+   * returned (server-side exact: author, window, once, per-field compare-and-set), and a job that changed since is named.
+   */
+  async function bulkAssignPm(ids: string[], managerId: string | null, who: string) {
+    const rows = pick(ids);
+    let result: Awaited<ReturnType<typeof assignPm.assign>>;
+    try {
+      result = await assignPm.assign(rows.map((r) => r.id), managerId);
+    } catch (e) {
+      showError(e, { fallbackTitle: "Could not assign the PM" });
+      return;
+    }
+    const changed = new Set(result.changed.map((c) => c.id));
+    const done = rows.filter((r) => changed.has(r.id));
+    const skipped = result.skipped.map((s) => ({ name: rows.find((r) => r.id === s.id)?.projectNumber ?? s.name, why: s.reason }));
+    summarise(managerId ? `PM set to ${who} on ${plural(done.length, "job")}` : `Cleared the PM on ${plural(done.length, "job")}`, { done, skipped }, () => assignPm.undo(result.changed));
+  }
+
   async function bulkCancel(ids: string[]) {
     const out = await runBulk(pick(ids), {
       name: numberOf,
@@ -140,5 +161,5 @@ export function useJobListWrites(orgId: string | undefined, seen: Seen) {
     toast.success(`Exported ${plural(rows.length, "job")}`);
   }
 
-  return { gate, setStatusOne, cancelOne, deleteOne, bulkStatus, bulkTag, bulkCancel, bulkExport };
+  return { gate, setStatusOne, cancelOne, deleteOne, bulkStatus, bulkTag, bulkAssignPm, bulkCancel, bulkExport };
 }

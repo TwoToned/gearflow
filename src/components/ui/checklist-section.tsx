@@ -43,6 +43,7 @@ export function ChecklistSection({
   tone,
   summary,
   rows,
+  maxOpen,
   className,
 }: {
   headline: string;
@@ -50,9 +51,14 @@ export function ChecklistSection({
   /** `4 of 6 checks clear`. */
   summary: string;
   rows: ChecklistRow[];
+  /** Show only the first n not-clear rows, then `and n more ›` (A17: the prototype shows 3). */
+  maxOpen?: number;
   className?: string;
 }) {
-  const open = rows.filter((r) => r.severity !== "pass");
+  const [expanded, setExpanded] = React.useState(false);
+  const allOpen = rows.filter((r) => r.severity !== "pass");
+  const open = maxOpen != null && !expanded ? allOpen.slice(0, maxOpen) : allOpen;
+  const hidden = allOpen.length - open.length;
   const clear = rows.filter((r) => r.severity === "pass");
   return (
     <section aria-label="Health" className={className}>
@@ -82,6 +88,14 @@ export function ChecklistSection({
               </button>
             </li>
           ))}
+          {hidden > 0 ? (
+            <li className="border-t border-line">
+              <button type="button" onClick={() => setExpanded(true)} className={cn("flex min-h-11 w-full items-center gap-1 py-2 text-left text-caption text-muted hover:text-ink md:min-h-9", focusRing)}>
+                and {hidden} more
+                <ChevronRight className="size-3" aria-hidden="true" />
+              </button>
+            </li>
+          ) : null}
         </ul>
       ) : null}
       {clear.length > 0 ? <p className="mt-2 border-t border-line pt-2 text-caption text-muted">{clear.map((r) => r.title).join(" · ")}</p> : null}

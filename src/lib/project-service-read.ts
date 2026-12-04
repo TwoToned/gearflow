@@ -45,6 +45,8 @@ export interface ServiceCrewMember {
 export interface ServiceCrewAssignment {
   id: string;
   status: string | null;
+  /** Preferred crew for this job (`crewAssignments.preferred`). */
+  preferred?: boolean;
   /** Present in getProjectServices, absent (always null) in getProjectServiceById.
    *  ABSENT (no key) when the caller can't see crew pay — `redactServiceCrewPay`. */
   estimatedCost?: number | null;
@@ -292,6 +294,7 @@ export function attachServiceCrew(
     return {
       id: a.id,
       status: orNull(a.status),
+      preferred: a.preferred === true,
       estimatedCost: withEstimatedCost ? orNull(a.estimatedCost) : null,
       startDate: isoOrNull(a.startDate),
       endDate: isoOrNull(a.endDate),

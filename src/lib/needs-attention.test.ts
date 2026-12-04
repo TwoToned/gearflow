@@ -50,6 +50,21 @@ describe("buildNeedsAttentionLines", () => {
     expect(by("overdueReturns").link.href).toBe("/projects?overdue=1");
   });
 
+  it("H7: blocker, sub-hire and pencilled lines carry a muted detail naming the job, order or pair", () => {
+    const lines = buildNeedsAttentionLines({
+      ...FULL,
+      blockers: [{ projectId: "p1", projectNumber: "2341", projectName: "Hilton gala" }],
+      subHireFirst: { orderNumber: "SH-0012", supplierName: "Scene Change" },
+      overbookings: { hardCount: 0, pencilledCount: 1, saleStockCount: 0, firstPencilledJobs: ["2350", "2341"] },
+    });
+    const by = (k: string) => lines.find((l) => l.key === k)!;
+    expect(by("blockers").detail).toBe("#2341 Hilton gala");
+    expect(by("subHireOverdue").detail).toBe("SH-0012 Scene Change");
+    expect(by("pencilled").detail).toBe("#2350 vs #2341");
+    // No data, no detail (never a placeholder).
+    expect(buildNeedsAttentionLines(FULL).find((l) => l.key === "subHireOverdue")?.detail).toBeUndefined();
+  });
+
   it("D88: overdue invoices carry what is still owed, labelled outstanding", () => {
     const inv = buildNeedsAttentionLines(FULL).find((l) => l.key === "invoicesOverdue")!;
     expect(inv).toMatchObject({ count: "2", text: "invoices overdue", detail: "$16,975 outstanding", link: { href: "/finance" } });

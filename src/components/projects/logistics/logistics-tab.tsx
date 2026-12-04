@@ -16,7 +16,7 @@ import { BulkBar } from "@/components/ui/bulk-bar";
 import { FooterTotals } from "@/components/ui/footer-totals";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { counterLocation, groupByDay, inLane, needsLine, totalsOf, warehouseRoleId, type LogisticsService } from "@/lib/logistics-model";
+import { counterLocation, groupByDay, inLane, matchesQuery, needsLine, totalsOf, warehouseRoleId, type LogisticsService } from "@/lib/logistics-model";
 import { useCrewRoles } from "@/hooks/use-crew";
 import { useLocations } from "@/hooks/use-locations";
 import { mergeStops } from "@/lib/logistics-transport";
@@ -25,16 +25,21 @@ import { useCanDo } from "@/lib/use-permissions";
 import { AddServiceBar } from "./add-service-bar";
 import { LogisticsFacts } from "./facts";
 import { LaneBar } from "./lane-bar";
+import { crewChildRows } from "./crew-children";
+import { serviceCells } from "./service-cells";
+import { DayCrewFooter, ProjectCrewSection } from "./project-crew";
+import { Input } from "@/components/ui/input";
 import { LogisticsContent } from "./logistics-content";
 import { LogisticsDialogs } from "./logistics-dialogs";
 import { buildBulk, buildCrewMenu, buildPageMenu, buildServiceMenu, dayTargetsOf, offerRowsFor, type ActionsCtx } from "./logistics-actions";
-import { useLogisticsState } from "./logistics-state";
+import { useLogisticsState, useServiceExpansion } from "./logistics-state";
 import { crewRow } from "./people-view";
 import { useFormatters } from "@/components/providers/format-provider";
 import { PrintRunsheet } from "./print-runsheet";
 import { scheduleFromProject, siteFromProject } from "./schedule-from-project";
 import { logisticsColumns, logisticsCostView, logisticsTotalLines, serviceRow } from "./service-rows";
 import { useLogisticsData } from "./use-logistics-data";
+import { whereSubtitle } from "./where-subtitle";
 import { useLogisticsWrites } from "./use-logistics-writes";
 import { useQuickAdd } from "./use-quick-add";
 
@@ -67,6 +72,16 @@ function usePrintOnArrival(ready: boolean) {
 type Data = ReturnType<typeof useLogisticsData>;
 
 /** Everything the body derives from the loaded data, the viewer's rights and the UI state. */
+/** What the current view, lane, search and held-only switch show: the day groups, the crew and the ids select-page covers. */
+function visibleModel(data: Data, ui: ReturnType<typeof useLogisticsState>) {
+  // Sub-hire stops are transport: they ride the All and Transport lanes only.
+  const stops = ui.lane === "all" || ui.lane === "transport" ? data.stops : [];
+  const groups = mergeStops(groupByDay(data.services.filter((s) => inLane(s, ui.lane) && matchesQuery(s, ui.q))), stops);
+  const crewShown = ui.heldOnly ? data.crew.filter((a) => a.status === "CONFIRMED" || a.status === "OFFERED") : data.crew;
+  const visibleIds = ui.view === "people" ? crewShown.map((a) => a.id) : groups.flatMap((g) => g.services.map((s) => s.id));
+  return { groups, crewShown, visibleIds };
+}
+
 function useBodyModel(projectId: string, data: Data) {
   const can = {
     project: useCanDo("project", "update"),
@@ -75,6 +90,7 @@ function useBodyModel(projectId: string, data: Data) {
   };
   const w = useLogisticsWrites(projectId);
   const ui = useLogisticsState();
+  const { expansion, expandAll } = useServiceExpansion(data.services);
   // What the server sent decides the cost view (job cost for the footer, pay for the rows).
   const cost = logisticsCostView(data.summary, data.services, ui.showCost);
 
@@ -90,11 +106,7 @@ function useBodyModel(projectId: string, data: Data) {
     ? { address: counterLoc.address ?? "", latitude: counterLoc.latitude ?? null, longitude: counterLoc.longitude ?? null }
     : null;
 
-  // Sub-hire stops are transport: they ride the All and Transport lanes only.
-  const stops = ui.lane === "all" || ui.lane === "transport" ? data.stops : [];
-  const groups = mergeStops(groupByDay(data.services.filter((s) => inLane(s, ui.lane))), stops);
-  const crewShown = ui.heldOnly ? data.crew.filter((a) => a.status === "CONFIRMED" || a.status === "OFFERED") : data.crew;
-  const visibleIds = ui.view === "people" ? crewShown.map((a) => a.id) :groups.flatMap((g) => g.services.map((s) => s.id));
+  const { groups, crewShown, visibleIds } = visibleModel(data, ui);
   const selection = useRowSelection(visibleIds);
   const { clear, selected } = selection;
   const { view, lane } = ui;
@@ -116,10 +128,11 @@ function useBodyModel(projectId: string, data: Data) {
   const pageMenu = buildPageMenu({
     projectId, services: data.services, crew: data.crew, conflicts: data.conflicts, hasWindow: !!(loadInDay || loadOutDay),
     showCost: ui.showCost, can, canSeeCost: cost.canSeeCost, w, ui,
+    expand: ui.view === "timeline" && data.services.some((s) => s.crewAssignments.length > 0) ? expandAll : undefined,
   });
   usePrintOnArrival(true);
   return {
-    crewShown, can, w, ui, schedule, site, loadInDay, loadOutDay, where, groups, selection, actions, quick, pageMenu,
+    crewShown, can, w, ui, schedule, site, loadInDay, loadOutDay, where, groups, selection, actions, quick, pageMenu, expansion,
     showCost: cost.rows,
     showFooterCost: cost.footer,
   };
@@ -162,6 +175,27 @@ function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
   const m = useBodyModel(projectId, data);
   const { ui, actions } = m;
   const serviceMenu = (s: LogisticsService) => buildServiceMenu(s, actions);
+  const crewById = React.useMemo(() => new Map(data.crew.map((a) => [a.id, a])), [data.crew]);
+  // One service row: the crew cell and status menu as cells, the crew as interactive children.
+  const serviceRowFor = (s: LogisticsService) =>
+    serviceRow(s, {
+      menu: serviceMenu(s),
+      showCost: m.showCost,
+      onOpen: () => ui.setEditId(s.id),
+      subtitle: whereSubtitle(s, true),
+      cells: serviceCells(s, { onSetStatus: m.can.project ? (st) => void m.w.setServiceStatus([s], st) : undefined, showCost: m.showCost }),
+      crewChildren: crewChildRows(s, {
+        crewById,
+        conflicts: data.conflicts,
+        menuFor: (a) => buildCrewMenu(a, actions),
+        onSetStatus: m.can.crew ? (a, st) => void m.w.setCrewStatus([a], st) : undefined,
+        onAddCrew: m.can.crew ? () => ui.setPickId(s.id) : undefined,
+        onRequestAvailability: m.can.crew ? () => ui.setAvailOpen(true) : undefined,
+      }),
+    });
+  const pendingCrewIds = data.crew.filter((a) => a.status === "PENDING").map((a) => a.id);
+  const offerAll = m.can.crew ? () => ui.setOfferIds(pendingCrewIds) : undefined;
+  const messageCrew = m.can.crew && data.crew.length > 0 ? () => ui.setMessageOpen(true) : undefined;
   return (
     <div className="space-y-4 pt-4">
       <div className="space-y-4 print:hidden">
@@ -172,9 +206,22 @@ function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
           lane={ui.lane}
           onLane={(l) => { ui.setView("timeline"); ui.setLane(l); }}
           needs={needsLine(totalsOf(data.services))}
-          trailing={<ActionMenu spec={m.pageMenu} label="Logistics options" />}
+          trailing={
+            <>
+              <Input
+                type="search"
+                aria-label="Find a service or person"
+                placeholder="Find a service or person"
+                value={ui.q}
+                onChange={(e) => ui.setQ(e.target.value)}
+                className="h-8 w-48"
+              />
+              <ActionMenu spec={m.pageMenu} label="Logistics options" />
+            </>
+          }
         />
         <LogisticsContent
+          expansion={m.expansion}
           view={ui.view}
           hasServices={data.services.length > 0 || data.stops.length > 0}
           hasDates={!!m.loadInDay}
@@ -183,13 +230,30 @@ function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
           heldOnly={ui.heldOnly}
           onShowAll={() => ui.setHeldOnly(false)}
           selection={m.selection}
-          columns={logisticsColumns(m.showCost)}
+          columns={logisticsColumns()}
           day={ui.day}
           onDay={ui.setDay}
           loadInDay={m.loadInDay}
           loadOutDay={m.loadOutDay}
-          serviceRow={(s) => serviceRow(s, { menu: serviceMenu(s), showCost: m.showCost, onOpen: () => ui.setEditId(s.id) })}
+          serviceRow={serviceRowFor}
           crewRow={(a) => crewRow(a, { config, conflict: data.conflicts[a.id], menu: buildCrewMenu(a, actions), onOpen: () => ui.setAssignmentId(a.id) })}
+          projectCrew={
+            <ProjectCrewSection
+              crew={data.crew}
+              services={data.services}
+              conflicts={data.conflicts}
+              menuFor={(a) => buildCrewMenu(a, actions)}
+              onSetStatus={m.can.crew ? (a, st) => void m.w.setCrewStatus([a], st) : undefined}
+              onOpen={(a) => ui.setAssignmentId(a.id)}
+              offerCount={pendingCrewIds.length}
+              onOfferAll={offerAll}
+              onMessage={messageCrew}
+              onRequestAvailability={m.can.crew ? () => ui.setAvailOpen(true) : undefined}
+              onCallSheet={() => ui.setCallSheetOpen(true)}
+            />
+          }
+          dayFooter={<DayCrewFooter offerCount={pendingCrewIds.length} onOfferAll={offerAll} onMessage={messageCrew} onCallSheet={() => ui.setCallSheetOpen(true)} />}
+          onSetCrewStatus={m.can.crew ? (id, current, st) => void m.w.setCrewStatus([{ id, status: current }], st) : undefined}
           serviceMenu={serviceMenu}
           onOpenService={(s) => ui.setEditId(s.id)}
           onOpenOrder={ui.setOrderId}

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
-import { invoiceDatesLine, invoiceStatusWord } from "@/lib/invoice-pill";
+import { invoiceDatesLine, invoiceKindTag, invoiceStatusWord } from "@/lib/invoice-pill";
 
 const DAY = 86_400_000;
 const DUE = Date.UTC(2026, 10, 10);
@@ -24,12 +24,30 @@ describe("invoiceDatesLine", () => {
   test("issued / due while on time", () => {
     expect(invoiceDatesLine(inv, DUE - DAY, null, fmt)).toBe("issued 11-01 · due 11-10");
   });
-  test("n days overdue once the due day is over", () => {
-    expect(invoiceDatesLine(inv, DUE + DAY, null, fmt)).toBe("1 day overdue");
-    expect(invoiceDatesLine(inv, DUE + 3 * DAY, null, fmt)).toBe("3 days overdue");
+  test("issued, due and n days overdue once the due day is over", () => {
+    expect(invoiceDatesLine(inv, DUE + DAY, null, fmt)).toBe("issued 11-01 · due 11-10 · 1 day overdue");
+    expect(invoiceDatesLine(inv, DUE + 3 * DAY, null, fmt)).toBe("issued 11-01 · due 11-10 · 3 days overdue");
   });
-  test("paid date when settled; nothing for a draft", () => {
+  test("part paid names what is left", () => {
+    const part = { ...inv, paymentStatus: "PARTIALLY_PAID", total: 1000, amountPaid: 250 };
+    expect(invoiceDatesLine(part, DUE - DAY, null, fmt)).toBe("issued 11-01 · due 11-10 · $750 to go");
+  });
+  test("paid date when settled", () => {
     expect(invoiceDatesLine({ ...inv, paymentStatus: "PAID" }, DUE + 5 * DAY, DUE - 2 * DAY, fmt)).toBe("paid 11-08");
-    expect(invoiceDatesLine({ ...inv, status: "DRAFT" }, DUE, null, fmt)).toBe("");
+  });
+  test("a draft says where it came from and that it has no number yet", () => {
+    expect(invoiceDatesLine({ ...inv, status: "DRAFT", sourceRevision: 3 }, DUE, null, fmt)).toBe("from quote v3 · not numbered until issued");
+    expect(invoiceDatesLine({ ...inv, status: "DRAFT" }, DUE, null, fmt)).toBe("not numbered until issued");
+  });
+});
+
+describe("invoiceKindTag", () => {
+  test("words, never the raw enum", () => {
+    expect(invoiceKindTag({ kind: "DEPOSIT", depositPercent: 25 })).toBe("Deposit 25%");
+    expect(invoiceKindTag({ kind: "DEPOSIT", depositMode: "$", depositAmount: 500 })).toBe("Deposit $500");
+    expect(invoiceKindTag({ kind: "DEPOSIT" })).toBe("Deposit");
+    expect(invoiceKindTag({ kind: "BALANCE" })).toBe("Balance");
+    expect(invoiceKindTag({ kind: "CREDIT" })).toBe("Credit note");
+    expect(invoiceKindTag({ kind: "FULL" })).toBe("Full");
   });
 });

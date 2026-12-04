@@ -12,6 +12,8 @@ import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useListUrlState } from "@/hooks/use-list-url-state";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useStableNow } from "@/hooks/use-stable-now";
+import { useOrgWeekStartsOn } from "@/lib/use-org-country";
 import { useActiveOrganization } from "@/lib/auth-client";
 import {
   TIMESHEET_ITEM_HEADER,
@@ -24,6 +26,7 @@ import {
   timeEntryRowOf,
   timesheetColumns,
   timesheetFilters,
+  type JobOption,
   timesheetSegments,
   timesheetsQueryArgs,
   timesText,
@@ -62,6 +65,7 @@ interface PageResult {
   counts: Record<string, number>;
   totals: { hours: number; pay?: number };
   payVisible: boolean;
+  jobs?: JobOption[];
 }
 
 interface PickerMember {
@@ -218,7 +222,9 @@ function TimesheetsListInner({ orgId }: { orgId: string | undefined }) {
   const ws = useCrewWorkspace("timesheets");
   const perms: Perms = { update: useCanDo("crew", "update"), create: useCanDo("crew", "create"), remove: useCanDo("crew", "delete") };
 
-  const page = useAuthedQuery(api.crewTimeEntries.allEntries, orgId ? { orgId, ...timesheetsQueryArgs(state) } : "skip") as PageResult | undefined;
+  const now = useStableNow();
+  const weekStartsOn = useOrgWeekStartsOn();
+  const page = useAuthedQuery(api.crewTimeEntries.allEntries, orgId ? { orgId, ...timesheetsQueryArgs(state, now, weekStartsOn) } : "skip") as PageResult | undefined;
   const view = pageView(page);
   const { people, assignmentsOf } = usePeople(orgId);
   const [personSearch, setPersonSearch] = React.useState("");
@@ -250,12 +256,13 @@ function TimesheetsListInner({ orgId }: { orgId: string | undefined }) {
         bulkNoun="line"
         searchPlaceholder="Search person, job or note"
         segments={timesheetSegments(view.counts)}
-        filters={timesheetFilters(people, { value: personSearch, onChange: setPersonSearch })}
+        filters={timesheetFilters(people, { value: personSearch, onChange: setPersonSearch }, page?.jobs)}
         columnsKey="timesheets"
         columns={timesheetColumns(view.payVisible)}
         rows={rows}
         total={view.total}
         loading={view.loading}
+        footer={view.total > 0 ? <span className="ml-auto font-mono tabular-nums">{totalsText(view.totals, view.payVisible)}</span> : undefined}
         itemHeader={TIMESHEET_ITEM_HEADER}
         itemSortKey={TIMESHEET_ITEM_SORT_KEY}
         primary={primary}
@@ -265,16 +272,10 @@ function TimesheetsListInner({ orgId }: { orgId: string | undefined }) {
         empty={{ title: "No time entries yet", description: "Log time for the crew, or wait for them to submit.", action: primary }}
         toolbarExtra={<UrlSavedViewsMenu tableId="timesheets" spec={TIMESHEETS_SPEC} state={state} setState={setState} aliases={TIMESHEETS_VIEW_ALIASES} />}
       />
-      <TotalsLine text={view.total > 0 ? totalsText(view.totals, view.payVisible) : null} />
-      <TimesheetOverlays o={o} w={w} people={people} assignmentsOf={assignmentsOf} />
+      <TimesheetOverlays o={o} w={w} people={people} assignmentsOf={assignmentsOf} canDelete={perms.remove} />
       {ws.rolesSheet}
     </>
   );
-}
-
-/** `Totals · 361h · $16,962` under the list (§9h.4); the money only for a pay-visible caller. */
-function TotalsLine({ text }: { text: string | null }) {
-  return text ? <p className="text-right font-mono text-caption tabular-nums text-muted">{text}</p> : null;
 }
 
 function TimesheetOverlays({
@@ -282,7 +283,9 @@ function TimesheetOverlays({
   w,
   people,
   assignmentsOf,
+  canDelete,
 }: {
+  canDelete: boolean;
   o: Overlays;
   w: Writes;
   people: LogTimePerson[];
@@ -295,6 +298,7 @@ function TimesheetOverlays({
         entry={editing}
         assignments={editing ? assignmentsOf(editing.crewMemberId) : []}
         onOpenChange={(open) => !open && o.setEditing(null)}
+        onDelete={canDelete ? (id) => w.remove(id) : undefined}
         onSave={(next, snapshot) => (editing ? w.update(editing.id, next, snapshot, editing.status) : Promise.resolve(false))}
       />
       <LogTimeSheet open={o.logOpen} onOpenChange={o.setLogOpen} people={people} onLog={(values, chosen) => w.logTime(values, chosen)} />

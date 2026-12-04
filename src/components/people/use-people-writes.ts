@@ -9,6 +9,7 @@ import { api } from "../../../convex/_generated/api";
 import { MAX_TAG_LEN, cleanTag } from "../../../convex/lib/tagLimits";
 
 import { useSession } from "@/lib/auth-client";
+import type { MessageRecipient } from "@/components/crew/record/message-crew-dialog";
 import { announceListWrite, listWriteTitle, plural } from "@/lib/list-write-toast";
 import { clientsCsv, suppliersCsv, crewName, type ClientSource, type CrewSource, type SupplierSource } from "@/lib/list-views/people";
 import { showError } from "@/lib/show-error";
@@ -124,14 +125,9 @@ export function useCrewListWrites(orgId: string | undefined, seen: Seen<CrewSour
     }
   }
 
-  /** Mail is the user's own: a `mailto:` with every ticked address in Bcc. People without an email are named. */
-  function message(ids: string[]) {
-    const rows = pick(ids);
-    const withEmail = rows.filter((r) => !!r.email);
-    const without = rows.filter((r) => !r.email).map(crewName);
-    if (withEmail.length === 0) return toast.error("None of the selected crew have an email address");
-    window.location.href = `mailto:?bcc=${encodeURIComponent(withEmail.map((r) => r.email).join(","))}`;
-    if (without.length) toast.message(`No email for ${without.slice(0, 4).join(", ")}${without.length > 4 ? ` +${without.length - 4} more` : ""}`);
+  /** Who `Message…` writes to: the ticked rows already read (the dialog names anyone with no email). */
+  function recipients(ids: string[]): MessageRecipient[] {
+    return pick(ids).map((r) => ({ id: r.id, firstName: r.firstName, email: r.email ?? null }));
   }
 
   return {
@@ -139,7 +135,7 @@ export function useCrewListWrites(orgId: string | undefined, seen: Seen<CrewSour
     reactivateOne: (id: string) => bulk.setActive([id], true),
     bulkTag: bulk.addTag,
     assign,
-    message,
+    recipients,
   };
 }
 
@@ -155,7 +151,8 @@ export function useClientListWrites(orgId: string | undefined, seen: Seen<Client
     bulkTag: bulk.addTag,
     bulkExport(ids: string[]) {
       const rows = pick(ids);
-      downloadCsv(clientsCsv(rows), "clients.csv");
+      // These rows are the browser's own session read (already redacted for this user), never a service-identity payload.
+      downloadCsv(clientsCsv(rows, rows.some((r) => r.outstanding != null)), "clients.csv");
       toast.success(`Exported ${plural(rows.length, "client")}`);
     },
   };
@@ -172,7 +169,7 @@ export function useSupplierListWrites(orgId: string | undefined, seen: Seen<Supp
     bulkTag: bulk.addTag,
     bulkExport(ids: string[]) {
       const rows = pick(ids);
-      downloadCsv(suppliersCsv(rows), "suppliers.csv");
+      downloadCsv(suppliersCsv(rows, rows.some((r) => r.spendYtd != null)), "suppliers.csv");
       toast.success(`Exported ${plural(rows.length, "supplier")}`);
     },
   };

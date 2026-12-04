@@ -5,6 +5,7 @@ import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { assertAuditIdFree, writeActivityLog } from "./lib/audit";
+import { assertBulkSizeOk } from "./lib/rateLimiter";
 import { assertNumRange } from "./lib/fieldGuards";
 import { MAX_MAINTENANCE_MONEY } from "./lib/maintenanceCost";
 import { canSeeJobCost } from "./lib/crewPayVisibility";
@@ -45,7 +46,7 @@ interface AssetChange {
   updatedAtAfter: number | null;
 }
 interface LifecycleDetails {
-  op: "complete" | "reopen";
+  op: "complete" | "reopen" | "start" | "qa" | "cancel";
   before: Fields;
   after: Fields;
   /** The record's `updatedAt` after the write: any later write to the record moves it. */
@@ -151,27 +152,77 @@ export const completeNative = mutation({
   },
   handler: async (ctx, a) => {
     const actor = await maintenanceWritePrelude(ctx, a.actor, () => requireOrgPermission(ctx, a.orgId, "maintenance", "update"));
-    const rec = await loadMaintenanceRecord(ctx, a.orgId, a.id);
-    if (!isOpenMaintenance(statusOf(rec))) throw refuse("NOT_OPEN", "Only an open job can be completed.");
-    assertNumRange(a.completedDate, "completed date", {});
-    assertNumRange(a.labour ?? undefined, "labour", { min: 0, max: MAX_MAINTENANCE_MONEY });
-    assertNumRange(a.nextDueDate ?? undefined, "next due", {});
+    return await completeRecord(ctx, a, actor);
+  },
+});
 
-    const assetIds = await linkedAssetIds(ctx, a.id);
-    const dispositions = resolveDispositions(assetIds, a.dispositions ?? [], a.result);
-    const before = await readAssets(ctx, a.orgId, assetIds);
-    await applyAssetDispositions(ctx, a.orgId, dispositions, a.id, a.now, actor, a.auditId);
-    const assets = changedAssets(before, await readAssets(ctx, a.orgId, assetIds));
+interface CompleteArgs {
+  orgId: string; id: string; result: string; completedDate: number; labour?: number | null; nextDueDate?: number | null;
+  dispositions?: { assetId: string; disposition: Disposition }[]; auditId: string; now: number;
+}
 
-    const patch = completionPatch(a, await canSeeJobCost(ctx, a.orgId));
-    await ctx.db.patch(rec._id, patch);
-    const after = withoutUndefined({ ...rec, ...patch });
-    const undoable = !dispositions.some((d) => d.disposition === "RETIRE");
-    await recordLifecycle(ctx, {
-      rec, actor, auditId: a.auditId, now: a.now, summary: `Completed maintenance record: ${rec.title}`,
-      d: { op: "complete", before: fieldsOf(rec), after: fieldsOf(after), stamp: a.now, assets, undoable },
-    });
-    return { id: a.id, undoable };
+/** The ONE completion (shared by `completeNative` and the bulk `bulkCompleteNative`): outcome, dispositions, one audit row holding what it moved. */
+async function completeRecord(ctx: MutationCtx, a: CompleteArgs, actor: { userId: string; userName: string }): Promise<{ id: string; undoable: boolean }> {
+  const rec = await loadMaintenanceRecord(ctx, a.orgId, a.id);
+  if (!isOpenMaintenance(statusOf(rec))) throw refuse("NOT_OPEN", "Only an open job can be completed.");
+  assertNumRange(a.completedDate, "completed date", {});
+  assertNumRange(a.labour ?? undefined, "labour", { min: 0, max: MAX_MAINTENANCE_MONEY });
+  assertNumRange(a.nextDueDate ?? undefined, "next due", {});
+
+  const assetIds = await linkedAssetIds(ctx, a.id);
+  const dispositions = resolveDispositions(assetIds, a.dispositions ?? [], a.result);
+  const before = await readAssets(ctx, a.orgId, assetIds);
+  await applyAssetDispositions(ctx, a.orgId, dispositions, a.id, a.now, actor, a.auditId);
+  const assets = changedAssets(before, await readAssets(ctx, a.orgId, assetIds));
+
+  const patch = completionPatch(a, await canSeeJobCost(ctx, a.orgId));
+  await ctx.db.patch(rec._id, patch);
+  const after = withoutUndefined({ ...rec, ...patch });
+  const undoable = !dispositions.some((d) => d.disposition === "RETIRE");
+  await recordLifecycle(ctx, {
+    rec, actor, auditId: a.auditId, now: a.now, summary: `Completed maintenance record: ${rec.title}`,
+    d: { op: "complete", before: fieldsOf(rec), after: fieldsOf(after), stamp: a.now, assets, undoable },
+  });
+  return { id: a.id, undoable };
+}
+
+const MAX_BULK_COMPLETE = 100;
+
+/**
+ * Bulk `Mark done n` (the asset page's Maintenance tab): the SAME completion as `completeNative` for each open job, with
+ * the DEFAULT disposition its result implies (Fail keeps the asset out of service, anything else returns it) and no
+ * labour or next-due change: a completion that needs those goes through the one-record dialog. A job that is not open,
+ * or that cannot be completed, is SKIPPED and named (the rest still complete). Each job has its own audit row, so the
+ * Undo (`undoBulkCompleteNative`, ids only) is the existing exact one-record Undo applied to each, as a whole.
+ */
+export const bulkCompleteNative = mutation({
+  returns: v.object({
+    done: v.array(v.object({ id: v.string(), auditId: v.string(), undoable: v.boolean() })),
+    skipped: v.array(v.object({ id: v.string(), reason: v.string() })),
+  }),
+  args: {
+    orgId: v.string(),
+    items: v.array(v.object({ id: v.string(), auditId: v.string() })),
+    result: enums.MaintenanceResult,
+    completedDate: v.number(),
+    actor: actorValidator,
+    now: v.number(),
+  },
+  handler: async (ctx, a) => {
+    const actor = await maintenanceWritePrelude(ctx, a.actor, () => requireOrgPermission(ctx, a.orgId, "maintenance", "update"));
+    await assertBulkSizeOk(ctx, a.items.length);
+    if (a.items.length === 0 || a.items.length > MAX_BULK_COMPLETE) throw refuse("INVALID_FIELD", `Choose 1 to ${MAX_BULK_COMPLETE} records.`);
+    if (new Set(a.items.map((i) => i.id)).size !== a.items.length) throw refuse("INVALID_FIELD", "A record is listed twice.");
+    const done: { id: string; auditId: string; undoable: boolean }[] = [];
+    const skipped: { id: string; reason: string }[] = [];
+    for (const item of a.items) {
+      const rec = await ctx.db.query("maintenanceRecords").withIndex("by_cuid", (q) => q.eq("id", item.id)).first();
+      if (!rec || rec.organizationId !== a.orgId) { skipped.push({ id: item.id, reason: "Not found" }); continue; }
+      if (!isOpenMaintenance(statusOf(rec))) { skipped.push({ id: item.id, reason: "Already done" }); continue; }
+      const r = await completeRecord(ctx, { orgId: a.orgId, id: item.id, result: a.result, completedDate: a.completedDate, auditId: item.auditId, now: a.now }, actor);
+      done.push({ id: item.id, auditId: item.auditId, undoable: r.undoable });
+    }
+    return { done, skipped };
   },
 });
 
@@ -195,6 +246,43 @@ export const reopenNative = mutation({
     await recordLifecycle(ctx, {
       rec, actor, auditId: a.auditId, now: a.now, summary: `Reopened maintenance record: ${rec.title}`,
       d: { op: "reopen", before: fieldsOf(rec), after: fieldsOf(after), stamp: a.now, assets, undoable: true },
+    });
+    return { id: a.id, undoable: true };
+  },
+});
+
+// ─── start / send to QA / cancel ─────────────────────────────────────────────
+/**
+ * The shop verbs the sheet's free Status select was replaced by (FEATUREDOCS/15: no status field): `START` (Scheduled
+ * to In progress: the assets go on hold), `QA` (In progress to QA: still holding), `CANCEL` (any open job to Cancelled:
+ * every asset it was holding returns to service unless another holding job still has it). Each is a VERB with one legal
+ * source status, one audit row and the SAME exact Undo as Complete and Reopen (`undoNative`).
+ */
+const STEP_RULES = {
+  START: { from: ["SCHEDULED"], to: "IN_PROGRESS", op: "start", verb: "Started", refusal: "Only a scheduled job can be started." },
+  QA: { from: ["IN_PROGRESS"], to: "QA", op: "qa", verb: "Sent to QA", refusal: "Only a job in progress can be sent to QA." },
+  CANCEL: { from: ["SCHEDULED", "AWAITING_PARTS", "IN_PROGRESS", "QA"], to: "CANCELLED", op: "cancel", verb: "Cancelled", refusal: "Only an open job can be cancelled." },
+} as const;
+
+export const stepNative = mutation({
+  returns: v.object({ id: v.string(), undoable: v.boolean() }),
+  args: { orgId: v.string(), id: v.string(), step: v.union(v.literal("START"), v.literal("QA"), v.literal("CANCEL")), actor: actorValidator, auditId: v.string(), now: v.number() },
+  handler: async (ctx, a) => {
+    const actor = await maintenanceWritePrelude(ctx, a.actor, () => requireOrgPermission(ctx, a.orgId, "maintenance", "update"));
+    const rec = await loadMaintenanceRecord(ctx, a.orgId, a.id);
+    const rule = STEP_RULES[a.step];
+    if (!(rule.from as readonly string[]).includes(statusOf(rec))) throw refuse("INVALID_TRANSITION", rule.refusal);
+    const assetIds = await linkedAssetIds(ctx, a.id);
+    const before = await readAssets(ctx, a.orgId, assetIds);
+    if (a.step === "START") await holdAssets(ctx, a.orgId, assetIds, a.now);
+    if (a.step === "CANCEL") {
+      await applyAssetDispositions(ctx, a.orgId, assetIds.map((assetId) => ({ assetId, disposition: "RETURN_TO_SERVICE" as const })), a.id, a.now, actor, a.auditId);
+    }
+    const assets = changedAssets(before, await readAssets(ctx, a.orgId, assetIds));
+    await ctx.db.patch(rec._id, { status: rule.to, updatedAt: a.now });
+    await recordLifecycle(ctx, {
+      rec, actor, auditId: a.auditId, now: a.now, summary: `${rule.verb} maintenance record: ${rec.title}`,
+      d: { op: rule.op, before: fieldsOf(rec), after: fieldsOf({ ...rec, status: rule.to }), stamp: a.now, assets, undoable: true },
     });
     return { id: a.id, undoable: true };
   },
@@ -245,24 +333,47 @@ async function restoreLifecycle(ctx: MutationCtx, rec: Doc<"maintenanceRecords">
   }
 }
 
+const UNDO_WORDS: Record<LifecycleDetails["op"], string> = { complete: "completing", reopen: "reopening", start: "starting", qa: "sending to QA", cancel: "cancelling" };
+
 export const undoNative = mutation({
   returns: v.object({ id: v.string() }),
   args: { orgId: v.string(), id: v.string(), auditId: v.string(), actor: actorValidator, now: v.number() },
   handler: async (ctx, a) => {
     const actor = await maintenanceWritePrelude(ctx, a.actor, () => requireOrgPermission(ctx, a.orgId, "maintenance", "update"));
-    const rec = await loadMaintenanceRecord(ctx, a.orgId, a.id);
-    const d = await loadUndoableLifecycle(ctx, { orgId: a.orgId, id: a.id, auditId: a.auditId, actorUserId: actor.userId }, rec);
-    await restoreLifecycle(ctx, rec, d, a.now);
-    await writeActivityLog(ctx, {
-      id: undoMarkerId(a.auditId), organizationId: a.orgId, action: "UPDATE", entityType: "maintenance", entityId: a.id, entityName: rec.title,
-      userId: actor.userId, userName: actor.userName, summary: `Undid ${d.op === "complete" ? "completing" : "reopening"} ${rec.title}`, details: { undoOf: a.auditId }, createdAt: a.now,
-    });
-    return { id: a.id };
+    return await undoRecord(ctx, a, actor);
+  },
+});
+
+/** The ONE lifecycle Undo (shared by `undoNative` and `undoBulkCompleteNative`). */
+async function undoRecord(ctx: MutationCtx, a: { orgId: string; id: string; auditId: string; now: number }, actor: { userId: string; userName: string }): Promise<{ id: string }> {
+  const rec = await loadMaintenanceRecord(ctx, a.orgId, a.id);
+  const d = await loadUndoableLifecycle(ctx, { orgId: a.orgId, id: a.id, auditId: a.auditId, actorUserId: actor.userId }, rec);
+  await restoreLifecycle(ctx, rec, d, a.now);
+  await writeActivityLog(ctx, {
+    id: undoMarkerId(a.auditId), organizationId: a.orgId, action: "UPDATE", entityType: "maintenance", entityId: a.id, entityName: rec.title,
+    userId: actor.userId, userName: actor.userName, summary: `Undid ${UNDO_WORDS[d.op]} ${rec.title}`, details: { undoOf: a.auditId }, createdAt: a.now,
+  });
+  return { id: a.id };
+}
+
+/** Exactly reverses a `bulkCompleteNative` as a whole: each job's own exact Undo, and if ANY refuses (changed since, not yours, too late) NOTHING is undone. */
+export const undoBulkCompleteNative = mutation({
+  returns: v.object({ restored: v.number() }),
+  args: { orgId: v.string(), items: v.array(v.object({ id: v.string(), auditId: v.string() })), actor: actorValidator, now: v.number() },
+  handler: async (ctx, a) => {
+    const actor = await maintenanceWritePrelude(ctx, a.actor, () => requireOrgPermission(ctx, a.orgId, "maintenance", "update"));
+    await assertBulkSizeOk(ctx, a.items.length);
+    if (a.items.length === 0 || a.items.length > MAX_BULK_COMPLETE) throw refuse("INVALID_FIELD", `Choose 1 to ${MAX_BULK_COMPLETE} records.`);
+    for (const item of a.items) await undoRecord(ctx, { orgId: a.orgId, id: item.id, auditId: item.auditId, now: a.now }, actor);
+    return { restored: a.items.length };
   },
 });
 
 export const agentOps: AgentOpsAnnotations = {
   completeNative: { danger: "high", summary: "Complete a maintenance job: result, date, labour, next due, and a per-asset disposition (defaults from the result; Retire is terminal)." },
   reopenNative: { danger: "medium", summary: "Reopen a completed maintenance job (back to In progress; released assets go back on hold)." },
-  undoNative: { danger: "high", summary: "Exactly undo a recent Complete or Reopen by its audit id (refuses if the job or an asset it moved changed since)." },
+  stepNative: { danger: "medium", summary: "Start work (Scheduled to In progress), Send to QA, or Cancel an open maintenance job; cancelling returns held assets to service. Exact Undo: undoNative." },
+  undoNative: { danger: "high", summary: "Exactly undo a recent Complete, Reopen, Start, Send to QA or Cancel by its audit id (refuses if the job or an asset it moved changed since)." },
+  bulkCompleteNative: { danger: "high", summary: "Complete many open maintenance jobs at once with the default disposition for the result (Fail keeps the asset out of service); jobs that are not open are skipped and named." },
+  undoBulkCompleteNative: { danger: "high", summary: "Exactly undo a bulk Complete by its audit ids, as a whole (refuses if any job or asset changed since)." },
 };

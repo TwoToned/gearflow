@@ -42,6 +42,7 @@ export const PLAN_FIELDS = [
   "siteContactName",
   "siteContactPhone",
   "siteContactEmail",
+  "accessNote",
   "type",
   "description",
   "crewNotes",

@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
-import { requireOrgReadFor } from "./lib/auth";
+import { callerMayRead, requireOrgReadFor } from "./lib/auth";
+import { historyType, type HistoryRecordKind } from "./lib/historyType";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { canSeeCrewPay, canSeeJobCost } from "./lib/crewPayVisibility";
 import { activityMoneyRedactor, crewDocumentRedactor, crewDocumentRowMember } from "./lib/activityPay";
@@ -116,7 +117,7 @@ async function scanWindow(ctx: QueryCtx, orgId: string): Promise<LogDoc[]> {
 }
 
 /** Join the Convex `users` mirror for {id,name,image}; null when absent (Prisma parity). */
-async function attachUsers(ctx: QueryCtx, rows: LogDoc[]) {
+async function attachUsers<R extends LogDoc>(ctx: QueryCtx, rows: R[]) {
   const ids = [...new Set(rows.map((r) => r.userId).filter((x): x is string => !!x))];
   const entries = await Promise.all(
     ids.map(async (uid) => {
@@ -224,6 +225,72 @@ export const listByEntity = query({
 });
 
 /**
+ * A People record's History (BK-P): the record's own audit rows PLUS the rows of the things that hang off it, each with a
+ * DERIVED type word (`lib/historyType.ts`, never stored): a client's jobs and invoices, a crew member's calls and time
+ * entries, a supplier's orders. Bounded on every axis (related records, rows per record, rows returned; `truncated` says
+ * when a cap bit), newest first, every related row reached by an org-prefixed index and org-checked. Gated on the record's
+ * own resource read plus the role (`callerMayRead`); a client's invoice rows (their summaries carry amounts) exist only
+ * for a caller who sees job cost, and field-diff money goes through the same `redactRows` as every other log read.
+ */
+const RELATED_MAX = 40;
+const ROWS_PER_RELATED = 8;
+const HISTORY_MAX = 200;
+const KIND_RESOURCE = { client: "client", crew: "crew", supplier: "supplier", order: "supplier" } as const;
+
+async function entityRows(ctx: QueryCtx, orgId: string, entityType: string, entityId: string, take: number): Promise<LogDoc[]> {
+  return (await ctx.db
+    .query("activityLogs")
+    .withIndex("by_organizationId_entityType_entityId", (q) => q.eq("organizationId", orgId).eq("entityType", entityType).eq("entityId", entityId))
+    .order("desc")
+    .take(take)) as unknown as LogDoc[];
+}
+
+/** The ids of what hangs off a record, as `[entityType, id]` pairs, capped (and whether the cap bit). */
+async function relatedEntities(ctx: QueryCtx, orgId: string, kind: HistoryRecordKind, id: string, money: boolean): Promise<{ pairs: [string, string][]; truncated: boolean }> {
+  const pairs: [string, string][] = [];
+  let truncated = false;
+  const add = (type: string, rows: { id: string; organizationId?: string }[]) => {
+    for (const r of rows.filter((x) => x.organizationId === orgId)) {
+      if (pairs.length >= RELATED_MAX) { truncated = true; return; }
+      pairs.push([type, r.id]);
+    }
+  };
+  if (kind === "client") {
+    add("project", await ctx.db.query("projects").withIndex("by_clientId", (q) => q.eq("clientId", id)).take(RELATED_MAX + 1));
+    if (money) add("invoice", await ctx.db.query("invoices").withIndex("by_clientId", (q) => q.eq("clientId", id)).take(RELATED_MAX + 1));
+  } else if (kind === "crew") {
+    add("crew_assignment", await ctx.db.query("crewAssignments").withIndex("by_crewMemberId", (q) => q.eq("crewMemberId", id)).order("desc").take(RELATED_MAX + 1));
+    add("crew_time_entry", await ctx.db.query("crewTimeEntries").withIndex("by_crewMemberId", (q) => q.eq("crewMemberId", id)).order("desc").take(RELATED_MAX + 1));
+  } else if (kind === "supplier") {
+    add("supplierOrder", await ctx.db.query("supplierOrders").withIndex("by_organizationId_supplierId", (q) => q.eq("organizationId", orgId).eq("supplierId", id)).order("desc").take(RELATED_MAX + 1));
+  }
+  return { pairs, truncated };
+}
+
+const OWN_TYPE = { client: "client", crew: "crew_member", supplier: "supplier", order: "supplierOrder" } as const;
+
+export const recordHistory = query({
+  args: { orgId: v.string(), kind: v.union(v.literal("client"), v.literal("crew"), v.literal("supplier"), v.literal("order")), id: v.string() },
+  handler: async (ctx, { orgId, kind, id }) => {
+    const resource = KIND_RESOURCE[kind];
+    await requireOrgReadFor(ctx, orgId, resource);
+    if (!(await callerMayRead(ctx, orgId, resource))) return null;
+    const table = { client: "clients", crew: "crewMembers", supplier: "suppliers", order: "supplierOrders" }[kind] as "clients" | "crewMembers" | "suppliers" | "supplierOrders";
+    const owner = await ctx.db.query(table).withIndex("by_cuid", (q) => q.eq("id", id)).first();
+    if (!owner || (owner as { organizationId?: string }).organizationId !== orgId) return null;
+
+    const money = await canSeeJobCost(ctx, orgId);
+    const { pairs, truncated } = await relatedEntities(ctx, orgId, kind, id, money);
+    const rows: LogDoc[] = await entityRows(ctx, orgId, OWN_TYPE[kind], id, HISTORY_MAX);
+    for (const [type, rid] of pairs) rows.push(...(await entityRows(ctx, orgId, type, rid, ROWS_PER_RELATED)));
+    rows.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+    const top = rows.slice(0, HISTORY_MAX);
+    const typed = (await redactRows(ctx, orgId, top)).map((r) => ({ ...r, type: historyType(kind, r) }));
+    return { items: await attachUsers(ctx, typed), truncated: truncated || rows.length > HISTORY_MAX };
+  },
+});
+
+/**
  * The job Overview's Recent lines (UX Phase 7): the newest audit rows that
  * touched one project (any entity carrying its `projectId`), BOUNDED — the
  * Overview is the landing tab, so this is a live read on every job open and
@@ -244,6 +311,48 @@ export const recentForProject = query({
     return { items: await attachUsers(ctx, await redactRows(ctx, orgId, rows)) };
   },
 });
+
+const ASSET_HISTORY_MAX = 50;
+
+/**
+ * `Where it has been` (warehouse job row / unit ⋯): one asset's newest audit rows and the jobs it was on, newest
+ * first, BOUNDED (at most `ASSET_HISTORY_MAX` of each). Org-checked: `by_organizationId_assetId` scopes by org in
+ * the index, the asset itself is org-checked, and each job / line is org-checked (their indexes are global). Money
+ * in a row's field diff is redacted exactly as every other activity read (`redactRows`); the jobs list needs
+ * project read.
+ */
+export const assetHistory = query({
+  args: { orgId: v.string(), assetId: v.string(), limit: v.optional(v.number()) },
+  handler: async (ctx, { orgId, assetId, limit }) => {
+    await requireOrgReadFor(ctx, orgId, "asset");
+    const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", assetId)).unique();
+    if (!asset || asset.organizationId !== orgId) return null;
+    const take = Math.min(Math.max(Math.floor(limit ?? 20), 1), ASSET_HISTORY_MAX);
+    const rows = (await ctx.db
+      .query("activityLogs")
+      .withIndex("by_organizationId_assetId", (q) => q.eq("organizationId", orgId).eq("assetId", assetId))
+      .order("desc")
+      .take(take)) as unknown as LogDoc[];
+    const items = await attachUsers(ctx, await redactRows(ctx, orgId, rows));
+    const jobs = (await callerMayRead(ctx, orgId, "project")) ? await jobsForAsset(ctx, orgId, assetId, take) : [];
+    return { assetTag: asset.assetTag, items, jobs };
+  },
+});
+
+async function jobsForAsset(ctx: QueryCtx, orgId: string, assetId: string, take: number) {
+  const units = (await ctx.db.query("projectLineItemUnits").withIndex("by_assetId", (q) => q.eq("assetId", assetId)).order("desc").take(take)).filter((u) => u.organizationId === orgId);
+  const jobs = await Promise.all(units.map(async (u) => {
+    const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", u.lineItemId)).unique();
+    if (!line || line.organizationId !== orgId) return null;
+    const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", line.projectId)).unique();
+    if (!project || project.organizationId !== orgId || project.isTemplate === true) return null;
+    return {
+      projectId: project.id, projectNumber: project.projectNumber, name: project.name, status: project.status ?? null,
+      checkedOutAt: u.checkedOutAt ?? null, returnedAt: u.returnedAt ?? null, returnCondition: u.returnCondition ?? null,
+    };
+  }));
+  return jobs.filter((j): j is NonNullable<typeof j> => j !== null);
+}
 
 /** Raw rows for CSV export (newest-first). CSV assembly stays server-side. */
 export const exportRows = query({
@@ -267,6 +376,8 @@ export const exportRows = query({
 export const agentOps: AgentOpsAnnotations = {
   list: { summary: "Filtered, sorted, paginated org activity log.", danger: "low", mcpTier: 2 },
   listByEntity: { summary: "Activity log entries for one entity (e.g. a project or asset).", danger: "low", mcpTier: 2 },
+  recordHistory: { summary: "A client / crew / supplier / supplier-order record's history: its own rows plus its jobs' / calls' / orders' rows, each with a derived type word (bounded, newest first).", danger: "low", mcpTier: 3 },
   recentForProject: { summary: "The newest few activity log entries touching one project (bounded, newest first).", danger: "low", mcpTier: 3 },
+  assetHistory: { summary: "One asset's newest audit rows and the jobs it was on (bounded, newest first).", danger: "low", mcpTier: 3 },
   exportRows: { summary: "Raw activity log rows for CSV export, org-scoped and filtered.", danger: "low", mcpTier: 3 },
 };

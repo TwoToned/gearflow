@@ -66,6 +66,10 @@ vi.mock("@/hooks/use-authed-query", async () => {
 });
 
 const sendMock = vi.fn();
+vi.mock("@/hooks/use-invoice-writes", () => ({
+  useInvoiceWrites: vi.fn(() => ({ create: vi.fn() })),
+}));
+
 vi.mock("@/hooks/use-quote-writes", () => ({
   useQuoteWrites: () => ({
     send: sendMock,

@@ -55,6 +55,11 @@ vi.mock("@/hooks/use-nav-items", () => ({
 vi.mock("@/hooks/use-stable-now", () => ({ useStableNow: () => NOW }));
 vi.mock("@/hooks/use-invoice-writes", () => ({ useInvoiceWrites: () => ({ create: vi.fn(async () => {}) }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const newVersion = vi.fn(async () => ({ id: "q4", version: 4 }));
+vi.mock("@/hooks/use-quote-writes", () => ({ useQuoteWrites: () => ({ newVersion }) }));
+vi.mock("@/hooks/use-server-mutation", () => ({
+  useServerMutation: (o: { mutationFn: (v: unknown) => Promise<unknown> }) => ({ mutate: (v: unknown) => void o.mutationFn(v), isPending: false }),
+}));
 
 // Heavy dialogs have their own tests; stubs prove they open.
 const { stub } = vi.hoisted(() => ({
@@ -224,6 +229,27 @@ describe("Overview › money lines", () => {
     expect(onOpenTab).toHaveBeenCalledWith("finance");
   });
 
+  it("an accepted quote says when and with which PO; New version starts a revision, and is absent while a draft is open", async () => {
+    const user = userEvent.setup();
+    const accepted = { ...SENT_QUOTE, status: "ACCEPTED" };
+    setReads({
+      "quotes:revisionStateForProject": { revision: 3, liveQuote: accepted, draftQuoteId: null },
+      "quotes:listForProject": [{ id: "q3", snapshot: { total: 23880 }, pdfFileId: "f1", acceptedAt: Date.UTC(2026, 10, 6), acceptanceRef: "77812" }],
+    });
+    setup();
+    const money = screen.getByRole("region", { name: "Money" });
+    expect(money.textContent).toMatch(/v3 accepted Fri,? 6 Nov · PO 77812/);
+    await user.click(within(money).getByRole("button", { name: "New version" }));
+    expect(newVersion).toHaveBeenCalledWith("p1");
+    cleanup();
+    setReads({
+      "quotes:revisionStateForProject": { revision: 4, liveQuote: accepted, draftQuoteId: "q4" },
+      "quotes:listForProject": [{ id: "q3", snapshot: { total: 23880 }, pdfFileId: "f1" }],
+    });
+    setup();
+    expect(within(screen.getByRole("region", { name: "Money" })).queryByRole("button", { name: "New version" })).toBeNull();
+  });
+
   it("prints to the cent, as the stored PDF does: a sent $1,240.50 never rounds", () => {
     setReads({ "quotes:listForProject": [{ id: "q3", snapshot: { total: 1240.5 }, pdfFileId: "f1" }] });
     setup();
@@ -238,16 +264,16 @@ describe("Overview › money lines", () => {
     setReads({ "invoices:listForProject": [{ ...ISSUED, total: 23880, amountPaid: 23880 }] });
     setup();
     const money = screen.getByRole("region", { name: "Money" }).textContent;
-    expect(money).toContain("Paid in full · $0.00 outstanding");
+    expect(money).toContain("Paid in full · $23,880.00 of $23,880.00");
     expect(money).toContain("Fully invoiced");
   });
 
-  it("nothing raised says so with the client's partial default, as the card did", () => {
+  it("nothing raised says so with the client's up-front share and the balance to raise", () => {
     setReads({ "invoices:listForProject": [] });
     setup();
-    expect(screen.getByRole("region", { name: "Money" }).textContent).toContain(
-      "Not started · Hilton's partial invoices default to 25%. Nothing raised yet.",
-    );
+    const text = screen.getByRole("region", { name: "Money" }).textContent;
+    expect(text).toContain("Nothing invoiced yet · Hilton pays 25% up front");
+    expect(text).toContain("Balance $23,880.00 to raise");
   });
 
   it("a never-sent quote offers Send quote", async () => {
@@ -264,13 +290,16 @@ describe("Overview › money lines", () => {
     const user = userEvent.setup();
     setup();
     const money = screen.getByRole("region", { name: "Money" });
-    expect(money.textContent).toContain(
-      "Awaiting payment · $5,000.00 outstanding · $5,000.00 invoiced to date · $18,880.00 not yet raised",
-    );
-    expect(money.textContent).toContain("Last: INV-0041 deposit issued");
+    expect(money.textContent).toContain("$5,000.00 outstanding · INV-0041");
+    expect(money.textContent).toContain("Balance $18,880.00 to raise");
 
     await user.click(within(money).getByRole("button", { name: "+ Invoice ▾" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Partial balance…" }));
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual([
+      "Partial balance…25% default",
+      "Remaining balance$18,880.00",
+      "Issue & send on Finance",
+    ]);
+    await user.click(screen.getByRole("menuitem", { name: /Partial balance…/ }));
     expect(screen.getByTestId("partial-invoice")).toBeTruthy();
 
     await user.click(within(money).getByRole("button", { name: "Record payment" }));
@@ -290,7 +319,7 @@ describe("Overview › When · Where · Who · Recent", () => {
     const user = userEvent.setup();
     const { onOpenTab, onOpenDiscussion } = setup();
     const facts = screen.getByRole("region", { name: "When, where and who" });
-    expect(facts.textContent).toContain("12 Nov – 14 Nov · 3 days");
+    expect(facts.textContent).toMatch(/Thu,? 12 – Sat,? 14 Nov · 3 days/);
     expect(facts.textContent).toContain("Hilton Sydney · Grand Ballroom");
     expect(facts.textContent).toContain("Priya Shah");
     expect(facts.textContent).toContain("PM Jayden Cole");
@@ -298,7 +327,8 @@ describe("Overview › When · Where · Who · Recent", () => {
     // Both open the edit sheet in place (?edit=1), keeping the current tab.
     await user.click(within(facts).getByRole("button", { name: "Edit dates" }));
     expect(push).toHaveBeenLastCalledWith("/projects/p1?tab=overview&edit=1");
-    await user.click(within(facts).getByRole("button", { name: "Edit" }));
+    // Where has an Edit and so does Who (the mockup's Who column ends with its own `Edit`).
+    await user.click(within(facts).getAllByRole("button", { name: "Edit" })[0]);
     expect(push).toHaveBeenLastCalledWith("/projects/p1?tab=overview&edit=1");
     expect(within(facts).getByRole("link", { name: "directions" }).getAttribute("href")).toContain("google.com/maps");
     expect(within(facts).getByRole("link", { name: "priya@hilton.example" }).getAttribute("href")).toBe("mailto:priya@hilton.example");

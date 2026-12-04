@@ -1430,10 +1430,16 @@ current ones) needs its own per-quote row snapshot, not attempted here.
 
 > **UX Phase 8 supersedes the page mode.** Compare is now a read-only right **sheet** (a 92% bottom sheet
 > on a phone) hosted once by `versions/version-overlays.tsx`; `compare-view.tsx` and the page's
-> tab-hiding ternary are gone. The pure parts are `compare-model.ts`, the table is `compare-rows.tsx`,
-> the money bridge `compare-bridge.tsx`, the stepper `use-compare-stepper.ts`. Kept: both side pickers (a
-> sent quote's snapshot may be side A), the bridge jump, `n`/`p`, All/Only changes, Make vN live (hands
-> off to the ONE Make-live dialog). The sheet itself is the one scroll container. The D47 paragraph below
+> tab-hiding ternary are gone. The pure parts are `compare-model.ts`. **UX fidelity pass (2026-11-30):** the
+> row table, the clickable money-bridge bar, the `n`/`p` stepper and the All/Only-changes toggle are gone
+> (`compare-rows.tsx`, `compare-bridge.tsx`, `use-compare-stepper.ts` deleted); the body is the §7b.4
+> prototype's: both side pickers (a sent quote's snapshot may be side A), a one-line bridge from the read's
+> `bridge.totalA/totalB`, then plain Added / Removed / Changed / Services groups (title, detail, signed amount;
+> `buildChangeSections` reads `rows`, no second diff), a muted `Packing plan · n lines` row, footer `Totals
+> include services`, Make vN live (hands off to the ONE Make-live dialog) and Close.
+> `compareVersions` gained `packingPlanLineCount` (`countPlanMoves`, `convex/lib/versionCompare.ts`: lines in both
+> versions planned into a different case, cases matched by lineage because they are cloned per version; null for a
+> quote-snapshot side; unpriced, so no row or bridge segment). The sheet itself is the one scroll container. The D47 paragraph below
 > describes the original page mode (history); "editing suspended" is now true because the sheet is
 > read-only and modal.
 

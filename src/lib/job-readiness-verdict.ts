@@ -72,7 +72,17 @@ export function readinessVerdict(checks: ReadinessCheck[], status: string): Read
   const clear = checks.filter((c) => c.severity === "pass");
   const first = failing[0];
   if (first?.severity === "blocking") {
-    return { mode: "checklist", tone: "held", headline: "Prep is held", lead: leadSentence(first), leadCheck: first, rows: failing.slice(1), clear };
+    // Every blocker is named in the lead (the prototype joins them); the rows are what is left to sort.
+    const blockers = failing.filter((c) => c.severity === "blocking");
+    return {
+      mode: "checklist",
+      tone: "held",
+      headline: "Prep is held",
+      lead: blockers.map(leadSentence).join(" "),
+      leadCheck: first,
+      rows: failing.filter((c) => c.severity !== "blocking"),
+      clear,
+    };
   }
   if (failing.length > 0) {
     const n = failing.length;

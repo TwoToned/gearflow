@@ -12,6 +12,7 @@ import { DateMoveImpactDialog } from "@/components/projects/date-move-impact-dia
 import {
   ProjectFields, projectFormDefaults, useProjectFieldsState, type EditableProject,
 } from "@/components/projects/project-fields";
+import { RetimeToggle, retimeSummary, useRetimeChoice } from "@/components/projects/retime-with-dates";
 import { useServerMutation } from "@/hooks/use-server-mutation";
 import { useDateMoveGate } from "@/hooks/use-date-move-gate";
 import { useProjectDetail } from "@/hooks/use-project-detail";
@@ -50,7 +51,15 @@ export function JobEditSheet({ projectId }: { projectId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refused]);
   if (!requested || !allowed) return null;
-  return <LoadedSheet projectId={projectId} />;
+  return <LoadedSheet projectId={projectId} close={close} />;
+}
+
+/**
+ * The same edit sheet, opened by the caller instead of `?edit=1` (the Manage templates dialog opens it OVER
+ * itself, so the list is still there when it closes). The caller has already checked `project:update`.
+ */
+export function JobEditSheetOpen({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+  return <LoadedSheet projectId={projectId} close={onClose} />;
 }
 
 function useCloseSheet() {
@@ -60,8 +69,7 @@ function useCloseSheet() {
   return () => router.replace(jobEditCloseHref(pathname, searchParams));
 }
 
-function LoadedSheet({ projectId }: { projectId: string }) {
-  const close = useCloseSheet();
+function LoadedSheet({ projectId, close }: { projectId: string; close: () => void }) {
   const { data: project, isLoading } = useProjectDetail(projectId);
   if (project) return <EditForm key={projectId} project={project as unknown as EditableProject} close={close} />;
   return (
@@ -93,18 +101,29 @@ function EditForm({ project, close }: { project: EditableProject; close: () => v
   // summary can be empty while a field is dirty-but-invalid, so it is not the source.
   const dirty = form.formState.isDirty || managersChanged;
 
+  const retimeChoice = useRetimeChoice(before, watched);
   const mutation = useServerMutation({
     mutationFn: async (data: ProjectFormValues) => {
       const result = await projectWrites.update(project.id, data, isTemplate, before);
       // Only when the set changed: setProjectManagers needs project:manage.
       if (managersChanged) await managerWrites.set(project.id, managerIds);
-      return result;
+      // ONE retime write for the services and crew calls, after the dates landed; never for a template.
+      const retimed = retimeChoice.retime && !isTemplate && result.auditId ? await projectWrites.retime(project.id, retimeChoice.offset) : null;
+      return { ...result, retimed };
     },
     onSuccess: (result) => {
       // The Undo is the server's exact one (ids only). Not offered when the manager set also changed: that is a
       // separate write the Undo does not cover, so an Undo would claim more than it can restore.
       const undo = managersChanged || !result.auditId ? undefined : { id: project.id, auditId: result.auditId };
-      announceEdit(`${isTemplate ? "Template" : "Job"} updated: ${summary.join(", ")}`, undo, projectWrites.undoUpdate);
+      const moved = result.retimed ? `, ${retimeSummary(result.retimed, retimeChoice.offset)}` : "";
+      // With a retime, the Undo reverses the retime first, then the edit: two exact Undos, one click.
+      const undoAll = result.retimed
+        ? async (projectId: string, auditId: string) => {
+            await projectWrites.undoRetime(projectId, result.retimed!.auditId);
+            await projectWrites.undoUpdate(projectId, auditId);
+          }
+        : projectWrites.undoUpdate;
+      announceEdit(`${isTemplate ? "Template" : "Job"} updated: ${summary.join(", ")}${moved}`, undo, undoAll);
       close();
     },
     onError: (e) => reportSaveError(form, e),
@@ -131,7 +150,8 @@ function EditForm({ project, close }: { project: EditableProject; close: () => v
       >
         <div className="space-y-8">
           <Section title="Job">
-            <ProjectFields form={form} state={state} sections={["job", "schedule"]} />
+            <ProjectFields form={form} state={state} sections={["job", "schedule", "detail"]} />
+            {!isTemplate && <RetimeToggle offset={retimeChoice.offset} on={retimeChoice.on} onChange={retimeChoice.setOn} />}
           </Section>
           <Section title="Where">
             <ProjectFields form={form} state={state} sections={["where"]} />

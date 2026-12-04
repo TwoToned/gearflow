@@ -1749,17 +1749,37 @@ can't both spend the same rotating refresh token.
 `FinanceTabSlot` (`src/components/projects/job-tab-slots.tsx`) composes, top to bottom:
 
 - **Position tiles** (`finance/position-tiles.tsx`, words in `src/lib/finance-position.ts`):
-  Quote (`v3 · Sent`, validity), Invoiced (the `deriveInvoicingState` headline:
-  Not started · Draft · Awaiting payment · **Overdue** · Partially paid · **Deposit paid** ·
-  Paid in full), Paid (`$x of $y`, outstanding, overdue in error tone) and **Margin ex GST**.
-  Read-only and DERIVED; the verbs stay in the strips. The Margin tile exists only when the
-  server sent a margin; `null` is absent, never `$0` (owner ruling 2026-11-24, `jobCostVisible`).
+  each is a big figure, a status word, a detail line and the NEXT ACTION. Quote (`Quote · v3`,
+  the FROZEN total from the snapshot, `6 Nov · PO 77812` once accepted or `valid until … · n
+  days`; a draft shows live pricing and says so; `Send quote vN` / `Mark accepted` / `Create
+  quote vN+1`), Invoiced (`$x of $y`, the `deriveInvoicingState` headline as the word: Not
+  started · Draft · Awaiting payment · **Overdue** · Partially paid · **Deposit paid** · Paid in
+  full, `$z not yet raised · 1 draft`, `Invoice ▾`), Paid (`$x of $y issued`, the oldest unpaid
+  invoice's number and due date or its days overdue, `Record payment`) and **Margin ex GST**
+  (a % with a bar coloured at 20 / 40 and `$rev revenue · $costs costs`). DERIVED, never stored.
+  Each action opens the SAME dialog the strips use (`SendQuoteDialog`, `AcceptQuoteDialog`,
+  `RecordPaymentDialog`, `CreatePartialInvoiceDialog`, `useCreateRemainingInvoice`): a second entry
+  point, not a second write path. No tile offers a write while a historical version is on screen.
+  The Margin tile (and its costs) exists only when the server sent a margin; `null` is absent,
+  never `$0` (owner ruling 2026-11-24, `jobCostVisible`).
 - **Stale-pricing notice**, then a **Quotes / Invoices words-switch** (D55). The URL is the only
   state: `?fin=invoices` (Quotes is the default, `src/lib/finance-view.ts`). One strip each.
 - **Quotes strip** = `ProjectQuoteRail`; **Invoices strip** = `ProjectInvoiceLedger` plus a
   one-line **Xero line** (`finance/xero-line.tsx`: organisation, synced / to push / failed from
   the invoices already loaded, `Check payments now`, Settings). Both components are shared
   with Overview's manager dialogs (R-3.1), so the rows below appear there too.
+- **Invoice header** (`project-invoice-ledger.tsx`): the overline, a one-line hint (`Not yet fully
+  invoiced · $x of $y still to raise · <Client>'s partials default to 25% · Payment terms …`) and
+  `Invoice ▾` as the primary (`finance/invoice-menu.tsx`: `Partial balance…` with `defaults to 25%`,
+  `Remaining balance` with the amount). On a phone the same menu is a sticky bar above the bottom
+  nav (Finance tab only: the Overview manager dialog embeds the ledger without it, because a
+  body-portaled bar is click-locked inside a modal Dialog).
+- **Rows**: an invoice row is `status word · number (a draft: "Deposit (draft)", never the raw
+  enum) · kind tag (Deposit 25% / Balance / Full / Credit note, `invoiceKindTag`) · Xero chip
+  (`Xero ✓` / `Xero failed` / `not in Xero`) · dates · total right-aligned`; the dates read `from
+  quote v3 · not numbered until issued` (draft), `issued 6 Nov · due 20 Nov · 3 days overdue`,
+  `… · $x to go` (part paid). A quote row reads `sent 4 Nov to Priya Shah · accepted 6 Nov · ref
+  PO 77812` (`quoteFactsLine`; `never sent` for a draft) with the frozen total at the right.
 - **Row verbs live in ⋯** (`src/lib/row-actions/quote-row.ts`, `invoice-row.ts`; absent, never
   disabled): quote ⋯ = View, Send… (the open live draft only), Rename, Mark accepted, Chase,
   Declined, Recall, Delete permanently (owner, recalled drafts); invoice ⋯ = **Issue…** (draft),
@@ -1778,6 +1798,16 @@ can't both spend the same rotating refresh token.
   P&L's net margin when loaded, else the project's), `Billed as 2 wk 1 d · change` as the
   sub-heading, `Show group pricing`. Maintenance and labour revenue moved into the Costs column
   (with the `Maintenance records →` link); the Invoiced / Deposit lines moved to the tiles.
+  Second fidelity pass: the header carries a `Pricing locked` pill (`useProjectPricingLock`) and the
+  `Show group pricing` toggle (unpriced groups list as `Unpriced`); the sub-heading adds `GST 10%`;
+  Services and Labour are ONE cost line (`Services & labour`) and Sub-hire reads `(confirmed orders)`;
+  with job cost and a DRAFT sub-hire order (`subHires.listByProject`, `subHire:read`) a note says
+  draft orders book revenue but no cost until confirmed. Not built: a `Sub-hire charged on` revenue
+  row (no sub-hire revenue figure is carried on the project; needs backend).
+- **Quote and invoice rows** are hairline rows, not bordered cards. The quote row menu gains
+  `Compare with the job now` (opens the revision viewer on its `vs the job now` side). `Delete draft`
+  for a never-sent quote stays a Versions-tab verb (#1231); `Raise an invoice from vN` and
+  `Copy payment details` need backend.
   `ProjectCostsPanel` and `ProjectFinancePanel` are gone. The P&L is read only when a margin is
   present, so a zero-filled `operationalCosts` is never rendered as real.
 - **One margin, ex GST.** `projects.margin` is `taxableAmount - costs` (`marginExGst` in
@@ -1865,3 +1895,37 @@ Every verb calls an EXISTING write or route; the hub invents none, and a verb th
 - **Bulk ticks span pages.** Ticked ids resolve against every row the hook has seen (a phone's "Show more" keeps earlier pages ticked); a tick with no row data left is named in the toast ("N selected rows no longer in the list"), never dropped, and the 50-cap counts what was ticked.
 - **Bulk Xero push is paced** (`XERO_PUSH_SPACING_MS`, 4 s between starts): Xero allows 60 calls a minute per organisation, a push makes up to ~4, and `xero-client` has no 429 retry. A bulk push of n therefore takes about 4n seconds. It shows a progress toast (`Pushing 12 of 50 to Xero…`) with a Cancel that stops starting new pushes and reports what ran (`cancelled, N not started`), and refuses a second batch while one is running.
 
+
+## Backend lane BK-L (2026-12)
+
+- **Raise an invoice from vN**: `invoicesWrites.createNative({ fromRevision })` bills an ACCEPTED revision's own frozen
+  `quotes.snapshot` (`convex/lib/invoiceRevisionBasis.ts`, org + project checked, the revision NUMBER is the only input;
+  money is never caller-supplied). The quote row ⋯ offers it on an accepted revision and raises a BALANCE draft
+  (so it never double-bills a partial already raised); the invoice's `sourceRevision` is that revision.
+- **Delete draft has an exact Undo**: `deleteDraftNative` records the draft + lines in its audit row (`recordRowOp`);
+  `undoDeleteDraftNative` (ids only) puts them back. Refuses if the id exists again, the job/client is gone, or a
+  restored partial would exceed the job.
+- **Sub-hire charged on**: `projectCosts.operationalCosts.subHireRevenue` (derived on read from the live lines with a
+  `subHireId`, `subHireChargedRevenue` in `convex/lib/recalc.ts`; all-zero below the job-cost line). The Financials card
+  prints it as its own Revenue row and takes it off Equipment so the subtotal still adds up.
+- **Copy payment details for email** (issued invoice ⋯): copies the org's own `documents.paymentDetails` plus the amount
+  due (`getInvoicePaymentDetails`, `invoicePaymentText`). Copy-only: Flow never emails a client.
+
+### Hub fidelity pass (UX mockup fidelity, ops lane)
+- The four money words render in the head's sub-line slot (UNDER `Finance`, above the strip). Still absent below the job-cost line.
+- Desktop cells are two-line (`src/components/finance/hub-cells.tsx`, text from the pure builders in `list-views/finance.ts`): Status + a line
+  (`quoteStatusLine`: `5d left` / `expires today` / `expired 3d ago`; `invoiceStatusLine`: `18d overdue · $2,950 to go`, money only when sent),
+  Date (`quoteDateLines` / `invoiceDateLines`: Sent over valid-to, Due over issued · paid) and Job (name over client / `#num · client`).
+  The phone keeps the single-line facts; `facts.status` carries the line there.
+- Head ⋯ (`hubPageMenu`): `Export Quotes|Invoices (CSV)` (rows on the page, same `toCsv` guard) and `Xero settings`; Columns joins when a list has optional columns.
+  Saved Views (`UrlSavedViewsMenu`, tableId `finance-quotes|invoices`) with two built-ins each. The `Deposit due` rows carry `Raise a deposit invoice…`
+  and a draft invoice `Issue on the job…` (both open the job's Finance tab, where the existing writes live). Menu copy: `Chase · copy a follow-up`, `Retry Xero push`.
+- `+ New ▾` is built (integration): `buildFinanceNewMenu` (`New quote…` / `New invoice…`, each absent without its permission) as `ListPage`'s menu primary; each opens the existing kind-aware job picker for that kind. Sent filter `Older` / `Never sent` is built (see below).
+- Contact is an opt-in column (⋯ › Columns) on both lists: the client's `contactName`, read with the client `financeHub.loadRefs` already loads (`HubProjectRef.clientContact`).
+  The PM column (BK-F) is an opt-in column too: `HubProjectRef.projectManager` is the job's `projectManagerId` resolved to a NAME by
+  `financeHub.loadRefs`, only for a user who is a member of the caller's org (`members.by_org_user`, then `users`), else null; it sits behind
+  the same `invoice:read` gate as every row and is bounded by the read budget. `Xero sync…` (head ⋯, invoices tab, connected + `xero_manage` or
+  `xero_push`) is `XeroSyncDialog`: the organisation, `n synced · n to push · n failed` from `hubCounts.xero` (derived from the rows already read; a
+  floor, `at least`, when `approx.invoices`), `Check payments now` (the SAME `syncXeroPaymentsNow` as Settings › Xero) and a link to Settings.
+  There is no `Push n` in the dialog: pushing stays per row / selected rows (`Sync to Xero n`, paced, cancellable). The quotes Sent word is `Last 7 days / Last 30 days / Older / Never sent`
+  (`quotePassesFilters`: older = over 30 days; never = never sent).

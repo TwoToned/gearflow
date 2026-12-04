@@ -1,12 +1,15 @@
 import { v, ConvexError } from "convex/values";
+import type { ObjectType } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
-import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
+import { assertBulkSizeOk, enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { sanitizeClientSet } from "./lib/sanitizeSet";
-import { writeActivityLog } from "./lib/audit";
+import { assertAuditIdFree, writeActivityLog } from "./lib/audit";
+import { snapshotMembers, type KitUndoSnap } from "./lib/kitMemberUndo";
 import { reserveAssetTagCounter } from "./lib/assetTagCounter";
 import { adjustBulkAvailability } from "./lib/inventory";
 import { releaseKitMembers, getKitGuarded, assignAssetToKit, releaseAsset, getAssetDoc } from "./kits";
@@ -18,7 +21,7 @@ import { stampLocationMovement } from "./lib/locationMovement";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
 import { kitCostGuard } from "./lib/gearCostRedact";
 import { KIT_COST_FIELDS } from "./lib/gearCostFields";
-import { assertWithinUndoWindow } from "./lib/undoWindow";
+import { assertNotAlreadyUndone, assertWithinUndoWindow } from "./lib/undoWindow";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 
 /**
@@ -103,9 +106,8 @@ const kitPatch = v.object({
   updatedAt: v.optional(v.number()),
 });
 
-export const createNative = mutation({
-  returns: v.object({ id: v.string() }),
-  args: {
+/** The kit's own fields on create: ONE shape for `createNative` and `createWithContentsNative`. */
+const kitCreateArgs = {
     id: v.string(),
     organizationId: v.string(),
     assetTag: v.string(),
@@ -134,60 +136,155 @@ export const createNative = mutation({
     updatedAt: v.optional(v.number()),
     actor: actorValidator,
     auditId: v.string(),
+};
+
+/** What a create-with-contents recorded for each member it added: the exact Undo reads this and nothing the caller sends. */
+interface CreatedMembers {
+  serialized: Array<{ id: string; assetId: string; priorLocationId?: string; stampedAt: number }>;
+  bulk: Array<{ id: string; bulkAssetId: string; quantity: number }>;
+}
+
+/** The most contents one create can carry (each is a guarded write in ONE transaction). */
+const MAX_CREATE_CONTENTS = 100;
+
+/** Adds serialized members to a kit (the guards + the asset follows the kit's location). ONE copy for add and create-with-contents. */
+async function addSerializedMembers(
+  ctx: MutationCtx,
+  kit: { organizationId: string; locationId?: string },
+  kitId: string,
+  items: Array<{ assetId: string; position?: string }>,
+  userId: string,
+  now: number,
+): Promise<CreatedMembers["serialized"]> {
+  const out: CreatedMembers["serialized"] = [];
+  for (const it of items) {
+    // Mirrors kitSerializedItemSchema's `position` bound (R-8.6.2).
+    assertStrLen(it.position, "position", { max: 200 });
+    const asset = await getAssetDoc(ctx, it.assetId);
+    if (!asset || asset.organizationId !== kit.organizationId) throw new ConvexError("Asset not found");
+    if (asset.status !== "AVAILABLE") throw new ConvexError(`Asset ${asset.assetTag} is not AVAILABLE`);
+    if (asset.kitId) throw new ConvexError(`Asset ${asset.assetTag} is already in another kit`);
+    if (asset.parentAssetId) throw new ConvexError(`Asset ${asset.assetTag} is an accessory — detach it first`);
+    const id = createId();
+    await ctx.db.insert("kitSerializedItems", { id, organizationId: kit.organizationId, kitId, assetId: it.assetId, position: it.position, addedById: userId, addedAt: now });
+    await assignAssetToKit(ctx, asset, kitId, kit.locationId, now);
+    out.push({ id, assetId: it.assetId, priorLocationId: asset.locationId, stampedAt: now });
+  }
+  return out;
+}
+
+/** Adds one bulk member (quantity guarded against the stock available). ONE copy for add and create-with-contents. */
+async function addBulkMember(
+  ctx: MutationCtx,
+  orgId: string,
+  kitId: string,
+  m: { bulkAssetId: string; quantity: number; position?: string; notes?: string },
+  userId: string,
+  now: number,
+): Promise<string> {
+  if (!Number.isInteger(m.quantity) || m.quantity < 1) throw new ConvexError("Quantity must be at least 1");
+  // Mirrors kitBulkItemSchema's `position`/`notes` bounds (R-8.6.2).
+  assertStrLen(m.position, "position", { max: 200 });
+  assertStrLen(m.notes, "notes", { max: 500 });
+  const id = createId();
+  await ctx.db.insert("kitBulkItems", { id, organizationId: orgId, kitId, bulkAssetId: m.bulkAssetId, quantity: m.quantity, position: m.position, notes: m.notes, addedById: userId, addedAt: now });
+  // Guarded decrement (throws + rolls back if insufficient).
+  await adjustBulkAvailability(ctx, orgId, [{ bulkAssetId: m.bulkAssetId, delta: -m.quantity }]);
+  return id;
+}
+
+interface KitContents {
+  serialized: Array<{ assetId: string; position?: string }>;
+  bulk: Array<{ bulkAssetId: string; quantity: number; position?: string; notes?: string }>;
+}
+
+type CreateFields = Omit<ObjectType<typeof kitCreateArgs>, "actor" | "auditId">;
+
+/** Every refusal a create has before it writes: tag and id free, field bounds, the reported-missing marker, FKs in this org. */
+async function assertKitCreatable(ctx: MutationCtx, fields: CreateFields): Promise<void> {
+  const dup = await ctx.db
+    .query("kits")
+    .withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", fields.organizationId).eq("assetTag", fields.assetTag))
+    .first();
+  if (dup) throw new ConvexError({ code: "DUPLICATE_ASSET_TAG", message: `Asset tag "${fields.assetTag}" already exists` });
+  // The assetTag guard is org-scoped and does NOT catch a cross-org cuid collision —
+  // dup-guard the client-minted id too (else another org's kit getById .unique() crashes).
+  if (await getKitByCuid(ctx, fields.id)) throw new ConvexError("Kit already exists");
+  assertKitFields(fields);
+  assertReportedMissingUntouched(undefined, fields.status);
+  // Org-validate client-supplied FKs (by_cuid is GLOBAL — cross-org refs leak).
+  if (fields.categoryId) await assertRefInOrg(ctx, "categories", fields.categoryId, fields.organizationId);
+  if (fields.locationId) await assertRefInOrg(ctx, "locations", fields.locationId, fields.organizationId);
+}
+
+/** Adds the contents a create carries and returns the member rows it made (the Undo's snapshot). */
+async function addCreateMembers(ctx: MutationCtx, fields: CreateFields, contents: KitContents, userId: string, at: number): Promise<CreatedMembers> {
+  const kit = { organizationId: fields.organizationId, locationId: fields.locationId };
+  const members: CreatedMembers = { serialized: await addSerializedMembers(ctx, kit, fields.id, contents.serialized, userId, at), bulk: [] };
+  for (const b of contents.bulk) {
+    members.bulk.push({ id: await addBulkMember(ctx, fields.organizationId, fields.id, b, userId, at), bulkAssetId: b.bulkAssetId, quantity: b.quantity });
+  }
+  return members;
+}
+
+const createSummary = (f: CreateFields, n: number): string =>
+  n > 0 ? `Created kit ${f.assetTag} - ${f.name} with ${n} item${n === 1 ? "" : "s"}` : `Created kit ${f.assetTag} - ${f.name}`;
+
+/** The create, shared by `createNative` and `createWithContentsNative`: one transaction, one CREATE audit row (carrying the members it added). */
+async function createKitCore(ctx: MutationCtx, args: ObjectType<typeof kitCreateArgs>, contents?: KitContents): Promise<{ id: string }> {
+  const { actor: suppliedActor, auditId, ...fields } = args;
+  await assertWritesEnabled(ctx, "kit");
+  await enforceBrowserWriteLimit(ctx);
+  await requireOrgPermission(ctx, fields.organizationId, "kit", "create");
+  const actor = await resolveActor(ctx, suppliedActor);
+  await assertKitCreatable(ctx, fields);
+
+  const at = fields.createdAt ?? fields.updatedAt ?? 0;
+  // What the kit cost is a cost field: a `noFinancials` key cannot set it on create either (the write follows the read).
+  await ctx.db.insert("kits", (await kitCostGuard(ctx)).row(fields));
+  await stampLocationMovement(ctx, fields.organizationId, null, fields.locationId ?? null, at);
+  // Advance the asset-tag counter (parity — createKit reserved 1 after insert).
+  await reserveAssetTagCounter(ctx, fields.organizationId, 1, at);
+
+  const members = contents ? await addCreateMembers(ctx, fields, contents, actor.userId, at) : undefined;
+  const n = members ? members.serialized.length + members.bulk.length : 0;
+  await writeActivityLog(ctx, {
+    id: auditId, organizationId: fields.organizationId, action: "CREATE", entityType: "kit", entityId: fields.id, entityName: fields.assetTag,
+    userId: actor.userId, userName: actor.userName, summary: createSummary(fields, n),
+    // `serverSavedAt` lets the exact Undo (`undoCreateNative`) enforce its window on the server clock.
+    // `members` are the rows this create added: the Undo removes exactly those and reads nothing from the caller.
+    details: { kind: "kitCreate", serverSavedAt: Date.now(), created: { assetTag: fields.assetTag, name: fields.name }, ...(members ? { members } : {}) },
+    kitId: fields.id, createdAt: at,
+  });
+  return { id: fields.id };
+}
+
+export const createNative = mutation({
+  returns: v.object({ id: v.string() }),
+  args: kitCreateArgs,
+  handler: async (ctx, args) => createKitCore(ctx, args),
+});
+
+/**
+ * "New kit" with its contents (the sheet's Contents section): the kit and every member in ONE all-or-nothing
+ * transaction and ONE audit row. Needs `kit:create`, and `kit:update` too (adding a member is an update). Its Undo is
+ * the existing `undoCreateNative`, which reads the member ids this row recorded and refuses if any moved on.
+ */
+export const createWithContentsNative = mutation({
+  returns: v.object({ id: v.string() }),
+  args: {
+    ...kitCreateArgs,
+    serialized: v.array(v.object({ assetId: v.string(), position: v.optional(v.string()) })),
+    bulk: v.array(v.object({ bulkAssetId: v.string(), quantity: v.number(), position: v.optional(v.string()), notes: v.optional(v.string()) })),
   },
-  handler: async (ctx, args) => {
-    const { actor: suppliedActor, auditId, ...fields } = args;
-    await assertWritesEnabled(ctx, "kit");
-    await enforceBrowserWriteLimit(ctx);
-    await requireOrgPermission(ctx, fields.organizationId, "kit", "create");
-    const actor = await resolveActor(ctx, suppliedActor);
-
-    const dup = await ctx.db
-      .query("kits")
-      .withIndex("by_organizationId_assetTag", (q) =>
-        q.eq("organizationId", fields.organizationId).eq("assetTag", fields.assetTag),
-      )
-      .first();
-    if (dup) {
-      throw new ConvexError({
-        code: "DUPLICATE_ASSET_TAG",
-        message: `Asset tag "${fields.assetTag}" already exists`,
-      });
-    }
-    // The assetTag guard is org-scoped and does NOT catch a cross-org cuid collision —
-    // dup-guard the client-minted id too (else another org's kit getById .unique() crashes).
-    const dupId = await getKitByCuid(ctx, fields.id);
-    if (dupId) throw new ConvexError("Kit already exists");
-    assertKitFields(fields);
-    assertReportedMissingUntouched(undefined, fields.status);
-
-    // Org-validate client-supplied FKs (by_cuid is GLOBAL — cross-org refs leak).
-    if (fields.categoryId) await assertRefInOrg(ctx, "categories", fields.categoryId, fields.organizationId);
-    if (fields.locationId) await assertRefInOrg(ctx, "locations", fields.locationId, fields.organizationId);
-
-    // What the kit cost is a cost field: a `noFinancials` key cannot set it on create either (the write follows the read).
-    await ctx.db.insert("kits", (await kitCostGuard(ctx)).row(fields));
-    await stampLocationMovement(ctx, fields.organizationId, null, fields.locationId ?? null, fields.createdAt ?? fields.updatedAt ?? 0);
-    // Advance the asset-tag counter (parity — createKit reserved 1 after insert).
-    await reserveAssetTagCounter(ctx, fields.organizationId, 1, fields.createdAt ?? fields.updatedAt ?? 0);
-
-    await writeActivityLog(ctx, {
-      id: auditId,
-      organizationId: fields.organizationId,
-      action: "CREATE",
-      entityType: "kit",
-      entityId: fields.id,
-      entityName: fields.assetTag,
-      userId: actor.userId,
-      userName: actor.userName,
-      summary: `Created kit ${fields.assetTag} - ${fields.name}`,
-      // `serverSavedAt` lets the exact Undo (`undoCreateNative`) enforce its window on the server clock.
-      details: { kind: "kitCreate", serverSavedAt: Date.now(), created: { assetTag: fields.assetTag, name: fields.name } },
-      kitId: fields.id,
-      createdAt: fields.createdAt ?? fields.updatedAt ?? 0,
-    });
-
-    return { id: fields.id };
+  handler: async (ctx, { serialized, bulk, ...kit }) => {
+    const count = serialized.length + bulk.length;
+    if (count > MAX_CREATE_CONTENTS) throw new ConvexError(`A kit can be created with at most ${MAX_CREATE_CONTENTS} items at once`);
+    await assertBulkSizeOk(ctx, count);
+    if (new Set(serialized.map((s) => s.assetId)).size !== serialized.length) throw new ConvexError("An asset is listed twice");
+    if (new Set(bulk.map((b) => b.bulkAssetId)).size !== bulk.length) throw new ConvexError("A bulk asset is listed twice");
+    if (count > 0) await requireOrgPermission(ctx, kit.organizationId, "kit", "update");
+    return createKitCore(ctx, kit, { serialized, bulk });
   },
 });
 
@@ -384,14 +481,85 @@ const KIT_REFERENCE_TABLES = [
 ] as const;
 
 /** Does ANY row (any org: the indexes are global and a cross-org row still means this id is in use) name this kit? */
-async function kitIsReferenced(ctx: MutationCtx, kitId: string): Promise<boolean> {
+async function kitIsReferenced(ctx: MutationCtx, kitId: string, ownMembers?: ReadonlySet<string>): Promise<boolean> {
   for (const table of KIT_REFERENCE_TABLES) {
     const q = ctx.db.query(table) as unknown as {
-      withIndex: (n: "by_kitId", f: (b: { eq: (k: "kitId", v: string) => unknown }) => unknown) => { first: () => Promise<unknown> };
+      withIndex: (n: "by_kitId", f: (b: { eq: (k: "kitId", v: string) => unknown }) => unknown) => { take: (n: number) => Promise<Array<{ id: string }>> };
     };
-    if (await q.withIndex("by_kitId", (b) => b.eq("kitId", kitId)).first()) return true;
+    // The member rows THIS create added (recorded on its audit row) are not "history": any other row is.
+    const rows = await q.withIndex("by_kitId", (b) => b.eq("kitId", kitId)).take((ownMembers?.size ?? 0) + 1);
+    const isMemberTable = table === "kitSerializedItems" || table === "kitBulkItems";
+    if (rows.some((r) => !(isMemberTable && ownMembers?.has(r.id)))) return true;
   }
   return false;
+}
+
+/**
+ * The members a create-with-contents added, read back from ITS audit row, each checked to be exactly as the create
+ * left it (the row still there; the asset still in this kit, still available and untouched since; the bulk quantity
+ * unchanged). Anything else: the Undo refuses as a whole and changes nothing.
+ */
+const contentsMoved = () => new ConvexError("This kit's contents changed since: it can't be undone");
+
+/** One recorded serialized member: its row is still this kit's, and the asset is still in it, available and untouched since. */
+async function serializedMemberUnchanged(ctx: MutationCtx, orgId: string, kitId: string, m: CreatedMembers["serialized"][number]): Promise<boolean> {
+  const row = await ctx.db.query("kitSerializedItems").withIndex("by_cuid", (q) => q.eq("id", m.id)).first();
+  const asset = await getAssetDoc(ctx, m.assetId);
+  if (!row || row.organizationId !== orgId || row.kitId !== kitId || !asset || asset.organizationId !== orgId) return false;
+  return asset.kitId === kitId && asset.status === "AVAILABLE" && asset.updatedAt === m.stampedAt;
+}
+
+/** One recorded bulk member: its row is still this kit's with the same quantity. */
+async function bulkMemberUnchanged(ctx: MutationCtx, orgId: string, kitId: string, m: CreatedMembers["bulk"][number]): Promise<boolean> {
+  const row = await ctx.db.query("kitBulkItems").withIndex("by_cuid", (q) => q.eq("id", m.id)).first();
+  return !!row && row.organizationId === orgId && row.kitId === kitId && row.quantity === m.quantity;
+}
+
+async function ownMembersUnchanged(ctx: MutationCtx, orgId: string, kitId: string, recorded: CreatedMembers | undefined): Promise<CreatedMembers> {
+  if (!recorded) return { serialized: [], bulk: [] };
+  for (const m of recorded.serialized) if (!(await serializedMemberUnchanged(ctx, orgId, kitId, m))) throw contentsMoved();
+  for (const m of recorded.bulk) if (!(await bulkMemberUnchanged(ctx, orgId, kitId, m))) throw contentsMoved();
+  return recorded;
+}
+
+/** The forward CREATE row this Undo reverses, proven this org's, this kit's, the caller's, in the window and not yet undone. */
+async function loadKitCreateRow(ctx: MutationCtx, a: { orgId: string; id: string; auditId: string }, actorUserId: string) {
+  const row = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.auditId)).first();
+  const d = kitCreateDetails(row, a);
+  if (!row || !d) throw new ConvexError("This kit can't be un-created");
+  if (row.userId !== actorUserId) throw new ConvexError("Only the person who created this kit can undo it");
+  assertWithinUndoWindow(d.serverSavedAt, Date.now(), "change");
+  await assertNotAlreadyUndone(ctx, a.orgId, a.auditId, "This kit was already undone");
+  return { row, members: d.members };
+}
+
+type KitCreateDetails = { kind: string; serverSavedAt: number; members?: CreatedMembers };
+
+/** The row's details when it is THIS kit's CREATE audit row in this org, else null. */
+function kitCreateDetails(row: Doc<"activityLogs"> | null, a: { orgId: string; id: string }): KitCreateDetails | null {
+  if (!row) return null;
+  const d = row.details as Partial<KitCreateDetails> | undefined;
+  const ok = [row.organizationId === a.orgId, row.entityType === "kit", row.entityId === a.id, row.action === "CREATE", d?.kind === "kitCreate", typeof d?.serverSavedAt === "number"].every(Boolean);
+  return ok ? (d as KitCreateDetails) : null;
+}
+
+/** Puts back what a create-with-contents took: each asset leaves the kit and returns to where it was; each bulk quantity returns to stock. */
+async function releaseOwnMembers(ctx: MutationCtx, orgId: string, members: CreatedMembers, now: number): Promise<void> {
+  for (const m of members.serialized) {
+    const asset = await getAssetDoc(ctx, m.assetId);
+    const row = await ctx.db.query("kitSerializedItems").withIndex("by_cuid", (q) => q.eq("id", m.id)).first();
+    if (!asset || !row) continue;
+    const { _id, _creationTime, kitId: _k, locationId: _l, ...rest } = asset;
+    await ctx.db.replace(_id, { ...rest, ...(m.priorLocationId != null ? { locationId: m.priorLocationId } : {}), updatedAt: now });
+    await stampLocationMovement(ctx, orgId, asset.locationId, m.priorLocationId ?? null, now);
+    await ctx.db.delete(row._id);
+  }
+  for (const m of members.bulk) {
+    const row = await ctx.db.query("kitBulkItems").withIndex("by_cuid", (q) => q.eq("id", m.id)).first();
+    if (!row) continue;
+    await adjustBulkAvailability(ctx, orgId, [{ bulkAssetId: m.bulkAssetId, delta: m.quantity }]);
+    await ctx.db.delete(row._id);
+  }
 }
 
 /**
@@ -408,19 +576,15 @@ export const undoCreateNative = mutation({
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, a.orgId, "kit", "delete");
     const actor = await resolveActor(ctx, a.actor);
-    const row = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.auditId)).first();
-    const d = row?.details as { kind?: string; serverSavedAt?: number } | undefined;
-    if (!row || row.organizationId !== a.orgId || row.entityType !== "kit" || row.entityId !== a.id || row.action !== "CREATE" || d?.kind !== "kitCreate" || typeof d.serverSavedAt !== "number") {
-      throw new ConvexError("This kit can't be un-created");
-    }
-    if (row.userId !== actor.userId) throw new ConvexError("Only the person who created this kit can undo it");
-    assertWithinUndoWindow(d.serverSavedAt, Date.now(), "change");
-    const marker = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", `undo:${a.auditId}`)).first();
-    if (marker && marker.organizationId === a.orgId) throw new ConvexError("This kit was already undone");
+    const { row, members } = await loadKitCreateRow(ctx, a, actor.userId);
     const doc = await getKitByCuid(ctx, a.id);
     if (!doc || doc.organizationId !== a.orgId) throw new ConvexError("Kit not found");
     if (doc.updatedAt !== row.createdAt) throw new ConvexError("This kit was changed since: it can't be undone");
-    if (await kitIsReferenced(ctx, a.id)) throw new ConvexError("This kit has members, jobs, photos, checks or history now, so it can't be undone");
+    const own = await ownMembersUnchanged(ctx, a.orgId, a.id, members);
+    const ownIds = new Set([...own.serialized.map((m) => m.id), ...own.bulk.map((m) => m.id)]);
+    if (await kitIsReferenced(ctx, a.id, ownIds)) throw new ConvexError("This kit has members, jobs, photos, checks or history now, so it can't be undone");
+    // Members this create added go back first (assets to where they were, stock to the shelf); no stored file is touched.
+    await releaseOwnMembers(ctx, a.orgId, own, a.now);
     await ctx.db.delete(doc._id);
     await stampLocationMovement(ctx, a.orgId, doc.locationId, undefined, a.now);
     await writeActivityLog(ctx, {
@@ -537,12 +701,16 @@ export const archiveNative = mutation({
     const kit = await getKitByCuid(ctx, id);
     if (!kit || kit.organizationId !== orgId) throw new ConvexError({ code: "NOT_FOUND", message: "Kit not found" });
     if (kit.status !== "AVAILABLE" && kit.status !== "INCOMPLETE") throw new ConvexError({ code: "KIT_NOT_AVAILABLE", message: "Only AVAILABLE kits can be archived" });
+    await assertAuditIdFree(ctx, auditId);
+    // What this release lets go of is recorded in its own audit row: the exact Undo (`undoArchiveNative`) reads it back.
+    const members = await snapshotMembers(ctx, orgId, id);
     await releaseKitMembers(ctx, id, orgId, now);
     await ctx.db.patch(kit._id, { isActive: false, status: "RETIRED", updatedAt: now });
+    const kitUndo: KitUndoSnap = { kind: "retire", serverSavedAt: Date.now(), authorId: actor.userId, stamp: now, priorKitStatus: kit.status, priorKitIsActive: kit.isActive ?? true, ...members };
     await writeActivityLog(ctx, {
       id: auditId, organizationId: orgId, action: "DELETE", entityType: "kit", entityId: id,
       entityName: kit.assetTag, userId: actor.userId, userName: actor.userName,
-      summary: `Archived kit ${kit.assetTag} - ${kit.name}`, kitId: id, createdAt: now,
+      summary: `Archived kit ${kit.assetTag} - ${kit.name}`, kitId: id, details: { kitUndo }, createdAt: now,
     });
     return { id };
   },
@@ -618,20 +786,7 @@ export const addSerializedItemsNative = mutation({
     if (items.length === 0) throw new ConvexError("No items to add");
 
     const kit = await getKitGuarded(ctx, kitId, orgId);
-    const ids: string[] = [];
-    for (const it of items) {
-      // Mirrors kitSerializedItemSchema's `position` bound (R-8.6.2).
-      assertStrLen(it.position, "position", { max: 200 });
-      const asset = await getAssetDoc(ctx, it.assetId);
-      if (!asset || asset.organizationId !== orgId) throw new ConvexError("Asset not found");
-      if (asset.status !== "AVAILABLE") throw new ConvexError(`Asset ${asset.assetTag} is not AVAILABLE`);
-      if (asset.kitId) throw new ConvexError(`Asset ${asset.assetTag} is already in another kit`);
-      if (asset.parentAssetId) throw new ConvexError(`Asset ${asset.assetTag} is an accessory — detach it first`);
-      const id = createId();
-      await ctx.db.insert("kitSerializedItems", { id, organizationId: orgId, kitId, assetId: it.assetId, position: it.position, addedById: actor.userId, addedAt: now });
-      await assignAssetToKit(ctx, asset, kitId, kit.locationId, now);
-      ids.push(id);
-    }
+    const ids = (await addSerializedMembers(ctx, kit, kitId, items, actor.userId, now)).map((m) => m.id);
     await writeActivityLog(ctx, {
       id: auditId, organizationId: orgId, action: "UPDATE", entityType: "kit", entityId: kitId,
       entityName: kit.assetTag, userId: actor.userId, userName: actor.userName,
@@ -659,12 +814,15 @@ export const removeSerializedItemNative = mutation({
     // Org-check the asset before releasing it (releaseAsset fetches by global cuid).
     const asset = await getAssetDoc(ctx, assetId);
     if (asset && asset.organizationId !== orgId) throw new ConvexError("Asset not found");
+    await assertAuditIdFree(ctx, auditId);
+    const members = await snapshotMembers(ctx, orgId, kitId, { assetId });
     await ctx.db.delete(member._id);
     await releaseAsset(ctx, assetId, now);
+    const kitUndo: KitUndoSnap = { kind: "remove-asset", serverSavedAt: Date.now(), authorId: actor.userId, stamp: now, ...members };
     await writeActivityLog(ctx, {
       id: auditId, organizationId: orgId, action: "UPDATE", entityType: "kit", entityId: kitId,
       entityName: kit.assetTag, userId: actor.userId, userName: actor.userName,
-      summary: `Removed an asset from kit ${kit.assetTag}`, kitId, createdAt: now,
+      summary: `Removed an asset from kit ${kit.assetTag}`, kitId, details: { kitUndo }, createdAt: now,
     });
     return { id: member.id };
   },
@@ -682,16 +840,8 @@ export const addBulkItemNative = mutation({
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, orgId, "kit", "update");
     const actor = await resolveActor(ctx, suppliedActor);
-    if (!Number.isInteger(quantity) || quantity < 1) throw new ConvexError("Quantity must be at least 1");
-    // Mirrors kitBulkItemSchema's `position`/`notes` bounds (R-8.6.2).
-    assertStrLen(position, "position", { max: 200 });
-    assertStrLen(notes, "notes", { max: 500 });
-
     const kit = await getKitGuarded(ctx, kitId, orgId);
-    const id = createId();
-    await ctx.db.insert("kitBulkItems", { id, organizationId: orgId, kitId, bulkAssetId, quantity, position, notes, addedById: actor.userId, addedAt: now });
-    // Guarded decrement (throws + rolls back if insufficient).
-    await adjustBulkAvailability(ctx, orgId, [{ bulkAssetId, delta: -quantity }]);
+    const id = await addBulkMember(ctx, orgId, kitId, { bulkAssetId, quantity, position, notes }, actor.userId, now);
     await writeActivityLog(ctx, {
       id: auditId, organizationId: orgId, action: "UPDATE", entityType: "kit", entityId: kitId,
       entityName: kit.assetTag, userId: actor.userId, userName: actor.userName,
@@ -714,12 +864,15 @@ export const removeBulkItemNative = mutation({
     const member = await ctx.db.query("kitBulkItems").withIndex("by_cuid", (q) => q.eq("id", bulkItemId)).unique();
     if (!member || member.organizationId !== orgId) throw new ConvexError("Bulk item not found");
     if (member.kitId !== kitId) throw new ConvexError("Bulk item does not belong to this kit");
+    await assertAuditIdFree(ctx, auditId);
+    const members = await snapshotMembers(ctx, orgId, kitId, { bulkItemId });
     await ctx.db.delete(member._id);
     await adjustBulkAvailability(ctx, orgId, [{ bulkAssetId: member.bulkAssetId, delta: member.quantity }]);
+    const kitUndo: KitUndoSnap = { kind: "remove-bulk", serverSavedAt: Date.now(), authorId: actor.userId, stamp: now, ...members };
     await writeActivityLog(ctx, {
       id: auditId, organizationId: orgId, action: "UPDATE", entityType: "kit", entityId: kitId,
       entityName: kit.assetTag, userId: actor.userId, userName: actor.userName,
-      summary: `Removed a bulk item from kit ${kit.assetTag}`, kitId, createdAt: now,
+      summary: `Removed a bulk item from kit ${kit.assetTag}`, kitId, details: { kitUndo }, createdAt: now,
     });
     return { bulkAssetId: member.bulkAssetId };
   },
@@ -731,10 +884,11 @@ export const agentOps: AgentOpsAnnotations = {
   // Retire tier (§9 delete/archive) — releases every member back to AVAILABLE.
   archiveNative: { danger: "high" },
   createNative: { danger: "medium" },
+  createWithContentsNative: { danger: "medium", summary: "Create a kit together with its contents (serialized assets and bulk stock) in one all-or-nothing write; its Undo is undoCreateNative." },
   deleteNative: { danger: "high" },
   editNative: { danger: "medium", summary: "Edit a kit's own fields (set and clear); never its status, members or photos." },
   undoEditNative: { danger: "high", summary: "Exactly undo a recent kit edit by its audit id (refuses if a changed field was edited again since)." },
-  undoCreateNative: { danger: "high", summary: "Exactly undo the creation of a kit by its audit id (refuses once it has members, jobs, photos, checks or edits)." },
+  undoCreateNative: { danger: "high", summary: "Exactly undo the creation of a kit by its audit id (refuses once it has jobs, photos, checks or edits, or if its own contents were changed or other members added)." },
   markCompleteNative: { danger: "medium", summary: "Clear a kit's reported-missing marker (Mark complete). The kit becomes bookable again." },
   undoMarkCompleteNative: { danger: "medium", summary: "Exactly undo a Mark complete by its audit id." },
   removeBulkItemNative: { danger: "medium" },

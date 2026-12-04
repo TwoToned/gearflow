@@ -87,6 +87,48 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "activityLog.assetHistory",
+    "module": "activityLog",
+    "fn": "assetHistory",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "asset",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "asset",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "assetId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "limit",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "2e62f19ef44d9b4c",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "One asset's newest audit rows and the jobs it was on (bounded, newest first).",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "activityLog.exportRows",
     "module": "activityLog",
     "fn": "exportRows",
@@ -354,6 +396,43 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "The newest few activity log entries touching one project (bounded, newest first).",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "activityLog.recordHistory",
+    "module": "activityLog",
+    "fn": "recordHistory",
+    "kind": "query",
+    "guard": "none",
+    "resource": null,
+    "action": null,
+    "scopePairs": [],
+    "agentReachable": false,
+    "args": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "kind",
+        "optional": false,
+        "type": "union"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "6220ab59ec086567",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "A client / crew / supplier / supplier-order record's history: its own rows plus its jobs' / calls' / orders' rows, each with a derived type word (bounded, newest first).",
     "danger": "low",
     "mcpTier": 3,
     "agentAccess": null,
@@ -2912,13 +2991,18 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "array"
       },
       {
+        "name": "now",
+        "optional": true,
+        "type": "number"
+      },
+      {
         "name": "orgId",
         "optional": false,
         "type": "string"
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "6f0a0f7e59cef7f7",
+    "argsSha": "9e8b3f706c7ea55b",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "Batch point-read assets by id, scoped to one org.",
@@ -3320,13 +3404,18 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "array"
       },
       {
+        "name": "now",
+        "optional": true,
+        "type": "number"
+      },
+      {
         "name": "orgId",
         "optional": false,
         "type": "string"
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "6f0a0f7e59cef7f7",
+    "argsSha": "9e8b3f706c7ea55b",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "For a page of asset ids: each asset's next test-and-tag due date and the job it is currently out on.",
@@ -3783,6 +3872,226 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "assetScanWrites.confirmNative",
+    "module": "assetScanWrites",
+    "fn": "confirmNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "warehouse",
+    "action": "check_in",
+    "scopePairs": [
+      {
+        "resource": "warehouse",
+        "action": "check_in"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "assetId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "location",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "scanId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "c5b71c416042c791",
+    "returnsSha": "b1bc3a0dbeb9ab5b",
+    "stability": "tracks-app",
+    "summary": "Record that a unit's own tag was scanned, which becomes its Last scan.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "assetScanWrites.undoConfirmNative",
+    "module": "assetScanWrites",
+    "fn": "undoConfirmNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "warehouse",
+    "action": "check_in",
+    "scopePairs": [
+      {
+        "resource": "warehouse",
+        "action": "check_in"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "assetId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "5ab279d41f7882e5",
+    "returnsSha": "cb08e80e61dcbd4a",
+    "stability": "tracks-app",
+    "summary": "Remove ONE scan confirmation from its own audit row (author, window, once).",
+    "danger": "medium",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "assetsMixed.listPage",
+    "module": "assetsMixed",
+    "fn": "listPage",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "asset",
+        "action": "read"
+      },
+      {
+        "resource": "bulkAsset",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "categoryIdIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
+        "name": "conditionIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
+        "name": "kind",
+        "optional": true,
+        "type": "union"
+      },
+      {
+        "name": "locationIdIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
+        "name": "modelIdIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "page",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "pageSize",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "search",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "segment",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "sortBy",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "sortOrder",
+        "optional": true,
+        "type": "union"
+      },
+      {
+        "name": "statusIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
+        "name": "tagsHasSome",
+        "optional": true,
+        "type": "array"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "e5af88fb4829d857",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "The Assets registry as one table: serial units and bulk stock lines together, filtered, sorted and paginated.",
+    "danger": "low",
+    "mcpTier": 2,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "assetWrites.archiveNative",
     "module": "assetWrites",
     "fn": "archiveNative",
@@ -3971,7 +4280,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "1598801cf159e539",
+    "argsSha": "f2d772bc6a491d54",
     "returnsSha": "b67b074b9a2f2e30",
     "stability": "tracks-app",
     "summary": null,
@@ -4087,6 +4396,16 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "ownerName",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "ownerUserId",
+        "optional": true,
+        "type": "string"
+      },
+      {
         "name": "parentAssetId",
         "optional": true,
         "type": "string"
@@ -4153,7 +4472,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "514a9d8fd6de5e82",
+    "argsSha": "24b4ea98e08f0e10",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -4423,7 +4742,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "a7a1a60bd7b8e40b",
+    "argsSha": "f53bdde42d084ef8",
     "returnsSha": "de41a6d1a4a33e2c",
     "stability": "tracks-app",
     "summary": null,
@@ -10321,10 +10640,15 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "name": "orgId",
         "optional": false,
         "type": "string"
+      },
+      {
+        "name": "photos",
+        "optional": true,
+        "type": "array"
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "40f204c4b57c668d",
+    "argsSha": "fab40414bf380cfa",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -10958,6 +11282,78 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "clientContactWrites.applyChangesNative",
+    "module": "clientContactWrites",
+    "fn": "applyChangesNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "client",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "client",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "add",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "clientId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "primaryId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "remove",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "update",
+        "optional": false,
+        "type": "array"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "6ffe0cd5d6771e68",
+    "returnsSha": "1a5419570c9593c7",
+    "stability": "tracks-app",
+    "summary": "Add, edit and remove a client's contacts (and name the primary) in one write; Undo is undoChangesNative.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "clientContactWrites.removeNative",
     "module": "clientContactWrites",
     "fn": "removeNative",
@@ -11094,6 +11490,58 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "stability": "tracks-app",
     "summary": null,
     "danger": "low",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "clientContactWrites.undoChangesNative",
+    "module": "clientContactWrites",
+    "fn": "undoChangesNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "client",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "client",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "clientId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "e9aa5f43eef4ab6d",
+    "returnsSha": "efde83ecf2efd768",
+    "stability": "tracks-app",
+    "summary": "Exactly undo a contacts save by its audit id (refuses if any contact it touched changed since).",
+    "danger": "high",
     "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
@@ -15311,6 +15759,115 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "crewAssignmentsWrites.markUnconfirmedManyNative",
+    "module": "crewAssignmentsWrites",
+    "fn": "markUnconfirmedManyNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "crew",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "crew",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "ids",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "6c012673b4cd07b8",
+    "returnsSha": "e289dad710b54a2a",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "crewAssignmentsWrites.setPreferredNative",
+    "module": "crewAssignmentsWrites",
+    "fn": "setPreferredNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "crew",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "crew",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "preferred",
+        "optional": false,
+        "type": "boolean"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "ff43061247d89b34",
+    "returnsSha": "0861002159a22e12",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "low",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "crewAssignmentsWrites.unconfirmManyNative",
     "module": "crewAssignmentsWrites",
     "fn": "unconfirmManyNative",
@@ -15410,6 +15967,115 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "stability": "tracks-app",
     "summary": null,
     "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "crewAssignmentsWrites.undoMarkUnconfirmedManyNative",
+    "module": "crewAssignmentsWrites",
+    "fn": "undoMarkUnconfirmedManyNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "crew",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "crew",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "ids",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "stamp",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "b153d65c770a3fcf",
+    "returnsSha": "ca20c8538a3cc095",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "crewAssignmentsWrites.undoSetPreferredNative",
+    "module": "crewAssignmentsWrites",
+    "fn": "undoSetPreferredNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "crew",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "crew",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "679beeea00a4769f",
+    "returnsSha": "18d6454b02fa257b",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "low",
     "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
@@ -16217,6 +16883,145 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "privilegedArgs": [],
     "argsSha": "f583d63368f39d78",
     "returnsSha": "efde83ecf2efd768",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "low",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "crewAvailabilityWrites.undoUpdateNative",
+    "module": "crewAvailabilityWrites",
+    "fn": "undoUpdateNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "crew",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "crew",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "17187b363c499e66",
+    "returnsSha": "18d6454b02fa257b",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "low",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "crewAvailabilityWrites.updateNative",
+    "module": "crewAvailabilityWrites",
+    "fn": "updateNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "crew",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "crew",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "endDate",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "endTime",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "isAllDay",
+        "optional": false,
+        "type": "boolean"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "reason",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "startDate",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "startTime",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "optional": false,
+        "type": "union"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "bb5d0862be504b40",
+    "returnsSha": "1cb2a7e9146018e1",
     "stability": "tracks-app",
     "summary": null,
     "danger": "low",
@@ -17736,6 +18541,38 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "summary": "Crew roles for the roles sheet, rate fields only for callers who see crew pay.",
     "danger": "low",
     "mcpTier": 2,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "crewRoles.peopleCounts",
+    "module": "crewRoles",
+    "fn": "peopleCounts",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "crew",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "crew",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "549a746c6908f6ab",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "Crew members per crew role (capped; atLeast lists roles at the cap), for the roles sheet's N people.",
+    "danger": "low",
+    "mcpTier": 3,
     "agentAccess": null,
     "deniedReason": null
   },
@@ -21393,6 +22230,89 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "equipmentAddAvailability.forModels",
+    "module": "equipmentAddAvailability",
+    "fn": "forModels",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "read"
+      },
+      {
+        "resource": "model",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "modelIds",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "6921f8c1381a8a83",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "equipmentAddAvailability.resolveAssetTag",
+    "module": "equipmentAddAvailability",
+    "fn": "resolveAssetTag",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "asset",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "asset",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "tag",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "aafe121fb8729249",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "equipmentTab.bundle",
     "module": "equipmentTab",
     "fn": "bundle",
@@ -22368,7 +23288,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "c62d5af7474b3327",
+    "argsSha": "84df6a5383ca4008",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "A page of the org Finance hub's quotes, by derived status (Draft, Sent, Accepted, Expired), searchable and sortable.",
@@ -23340,6 +24260,58 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "incidentWrites.undoReportNative",
+    "module": "incidentWrites",
+    "fn": "undoReportNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "maintenance",
+    "action": "create",
+    "scopePairs": [
+      {
+        "resource": "maintenance",
+        "action": "create"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "assetId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "5ab279d41f7882e5",
+    "returnsSha": "efde83ecf2efd768",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "invoiceLines.listForInvoice",
     "module": "invoiceLines",
     "fn": "listForInvoice",
@@ -23596,6 +24568,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "number"
       },
       {
+        "name": "fromRevision",
+        "optional": true,
+        "type": "number"
+      },
+      {
         "name": "id",
         "optional": false,
         "type": "string"
@@ -23627,7 +24604,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "d8001772de8647bb",
+    "argsSha": "20c8b6d84276ac27",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -23818,6 +24795,58 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "invoicesWrites.undoDeleteDraftNative",
+    "module": "invoicesWrites",
+    "fn": "undoDeleteDraftNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "invoice",
+    "action": "create",
+    "scopePairs": [
+      {
+        "resource": "invoice",
+        "action": "create"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "123cd0be6d07cef2",
+    "returnsSha": "8b114161049d5d20",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "invoicesWrites.voidNative",
     "module": "invoicesWrites",
     "fn": "voidNative",
@@ -23869,6 +24898,147 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "jobTypePaperwork.list",
+    "module": "jobTypePaperwork",
+    "fn": "list",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "orgSettings",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "orgSettings",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "549a746c6908f6ab",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "List the file categories each job type requires on file before a job reads as paperwork-ready.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "jobTypePaperwork.setNative",
+    "module": "jobTypePaperwork",
+    "fn": "setNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "orgSettings",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "orgSettings",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "categories",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectType",
+        "optional": false,
+        "type": "union"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "17eb1a0836415d20",
+    "returnsSha": "ae89cc02a403f0b7",
+    "stability": "tracks-app",
+    "summary": "Set the file categories one job type requires on file (replaces that type's list). Exactly undoable by its audit id.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "jobTypePaperwork.undoSetNative",
+    "module": "jobTypePaperwork",
+    "fn": "undoSetNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "orgSettings",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "orgSettings",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectType",
+        "optional": false,
+        "type": "union"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "f0d259cff5be2042",
+    "returnsSha": "2b7a1612c9b5a7f9",
+    "stability": "tracks-app",
+    "summary": "Exactly undo a recent job-paperwork change by its audit id (refuses if the list changed since).",
     "danger": "high",
     "mcpTier": null,
     "agentAccess": null,
@@ -25117,6 +26287,286 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "stability": "tracks-app",
     "summary": null,
     "danger": null,
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitMemberWrites.removeKitMemberNative",
+    "module": "kitMemberWrites",
+    "fn": "removeKitMemberNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "ff70d04281ed505b",
+    "returnsSha": "26629b05f38c94df",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitMemberWrites.setKitMemberQuantityNative",
+    "module": "kitMemberWrites",
+    "fn": "setKitMemberQuantityNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "quantity",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "4105b7de4a3afeae",
+    "returnsSha": "26629b05f38c94df",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitMemberWrites.undoKitMemberChangeNative",
+    "module": "kitMemberWrites",
+    "fn": "undoKitMemberChangeNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "bc49dbee32f3ad9d",
+    "returnsSha": "f94703565faa1825",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitPricingWrites.setKitPricingModeNative",
+    "module": "kitPricingWrites",
+    "fn": "setKitPricingModeNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "to",
+        "optional": false,
+        "type": "union"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "90f882004e9a0f92",
+    "returnsSha": "3aa95edf7a89bd2a",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitPricingWrites.undoKitPricingModeNative",
+    "module": "kitPricingWrites",
+    "fn": "undoKitPricingModeNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "bc49dbee32f3ad9d",
+    "returnsSha": "f94703565faa1825",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
     "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
@@ -26568,6 +28018,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "array"
       },
       {
+        "name": "conditionIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
         "name": "locationIdIn",
         "optional": true,
         "type": "array"
@@ -26619,7 +28074,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "9d48bad50f73878d",
+    "argsSha": "946563380bfd89ff",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "One page of the Kits list with derived state (Incomplete / Reserved / Available), item count and filters.",
@@ -26661,6 +28116,214 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "stability": "tracks-app",
     "summary": "Strip counts for the Kits list (all, complete, missing items, on a job, in maintenance, retired) and whether the read budget cut them short.",
     "danger": null,
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitUndoWrites.reinstateNative",
+    "module": "kitUndoWrites",
+    "fn": "reinstateNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "kit",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "ab8c571d6cd63c08",
+    "returnsSha": "1cb2a7e9146018e1",
+    "stability": "tracks-app",
+    "summary": "Reinstate a retired kit: back to available and active (it comes back empty; members released by Retire are not re-added).",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitUndoWrites.undoArchiveNative",
+    "module": "kitUndoWrites",
+    "fn": "undoArchiveNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "kit",
+    "action": "delete",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "delete"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "ab8c571d6cd63c08",
+    "returnsSha": "f67edf56777b8b95",
+    "stability": "tracks-app",
+    "summary": "Exactly undo retiring a kit by its audit id: the kit and every released member are put back (refused if anything moved on).",
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitUndoWrites.undoReinstateNative",
+    "module": "kitUndoWrites",
+    "fn": "undoReinstateNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "kit",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "ab8c571d6cd63c08",
+    "returnsSha": "8b114161049d5d20",
+    "stability": "tracks-app",
+    "summary": "Exactly undo a kit Reinstate by its audit id.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitUndoWrites.undoRemoveNative",
+    "module": "kitUndoWrites",
+    "fn": "undoRemoveNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "kit",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "kitId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "b9d0ee7b53f16f00",
+    "returnsSha": "f67edf56777b8b95",
+    "stability": "tracks-app",
+    "summary": "Exactly undo removing an asset or bulk item from a kit by its audit id (refused if the item moved on).",
+    "danger": "medium",
     "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
@@ -27014,6 +28677,187 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "kitWrites.createWithContentsNative",
+    "module": "kitWrites",
+    "fn": "createWithContentsNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "update"
+      },
+      {
+        "resource": "kit",
+        "action": "create"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "assetTag",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "barcode",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "bulk",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "caseDimensions",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "caseType",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "categoryId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "checkMode",
+        "optional": true,
+        "type": "union"
+      },
+      {
+        "name": "condition",
+        "optional": true,
+        "type": "union"
+      },
+      {
+        "name": "createdAt",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "customFieldValues",
+        "optional": true,
+        "type": "any"
+      },
+      {
+        "name": "description",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "image",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "images",
+        "optional": true,
+        "type": "array"
+      },
+      {
+        "name": "isActive",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "name": "locationId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "notes",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "organizationId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "purchaseDate",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "purchasePrice",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "qrCode",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "serialized",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "status",
+        "optional": true,
+        "type": "union"
+      },
+      {
+        "name": "tags",
+        "optional": true,
+        "type": "array"
+      },
+      {
+        "name": "updatedAt",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "weight",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "xeroAccountCode",
+        "optional": true,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "bc7f2d244865ee50",
+    "returnsSha": "8b114161049d5d20",
+    "stability": "tracks-app",
+    "summary": "Create a kit together with its contents (serialized assets and bulk stock) in one all-or-nothing write; its Undo is undoCreateNative.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "kitWrites.deleteNative",
     "module": "kitWrites",
     "fn": "deleteNative",
@@ -27339,7 +29183,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "argsSha": "ab8c571d6cd63c08",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
-    "summary": "Exactly undo the creation of a kit by its audit id (refuses once it has members, jobs, photos, checks or edits).",
+    "summary": "Exactly undo the creation of a kit by its audit id (refuses once it has jobs, photos, checks or edits, or if its own contents were changed or other members added).",
     "danger": "high",
     "mcpTier": null,
     "agentAccess": null,
@@ -27559,6 +29403,224 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "stability": "tracks-app",
     "summary": null,
     "danger": "low",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "lineItemDuplicateWrites.duplicateLineNative",
+    "module": "lineItemDuplicateWrites",
+    "fn": "duplicateLineNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "newId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "a49fcc9f8e16d176",
+    "returnsSha": "20cb8b46d6ac3c5b",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "lineItemDuplicateWrites.undoDuplicateLineNative",
+    "module": "lineItemDuplicateWrites",
+    "fn": "undoDuplicateLineNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "c1c43ac6b872f27b",
+    "returnsSha": "ff3dd3a70be16af7",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "lineItemGroupExtraWrites.setChargeAsExtraNative",
+    "module": "lineItemGroupExtraWrites",
+    "fn": "setChargeAsExtraNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "extra",
+        "optional": false,
+        "type": "boolean"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "3e87faa34adf36b3",
+    "returnsSha": "b07b069f8f0d1e7a",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "lineItemGroupExtraWrites.undoChargeAsExtraNative",
+    "module": "lineItemGroupExtraWrites",
+    "fn": "undoChargeAsExtraNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "123cd0be6d07cef2",
+    "returnsSha": "8b114161049d5d20",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
     "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
@@ -27816,6 +29878,105 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "stability": "tracks-app",
     "summary": null,
     "danger": null,
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "lineItemRoiWrites.setRoiExclusionManyNative",
+    "module": "lineItemRoiWrites",
+    "fn": "setRoiExclusionManyNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "excluded",
+        "optional": false,
+        "type": "boolean"
+      },
+      {
+        "name": "ids",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "21229ae53e71d9c3",
+    "returnsSha": "b3dc8ddc343418f3",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "lineItemRoiWrites.undoRoiExclusionManyNative",
+    "module": "lineItemRoiWrites",
+    "fn": "undoRoiExclusionManyNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "items",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "ff2784375b0d9ba8",
+    "returnsSha": "31b655dd41fc9533",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
     "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
@@ -28734,6 +30895,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "lineItemId",
+        "optional": true,
+        "type": "string"
+      },
+      {
         "name": "now",
         "optional": false,
         "type": "number"
@@ -28750,8 +30916,127 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "bd1e4daaa24fd248",
+    "argsSha": "147f94380b79e928",
     "returnsSha": "80fef24aaca08790",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "lineItemWrites.setAccessoryExcludedNative",
+    "module": "lineItemWrites",
+    "fn": "setAccessoryExcludedNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "accessoryId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "exclude",
+        "optional": false,
+        "type": "boolean"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "organizationId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "reason",
+        "optional": true,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "1ec8a0c877f2dc37",
+    "returnsSha": "03f3db641059a5f0",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "lineItemWrites.undoSetAccessoryExcludedNative",
+    "module": "lineItemWrites",
+    "fn": "undoSetAccessoryExcludedNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "organizationId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "5015c188f44ffde7",
+    "returnsSha": "18d6454b02fa257b",
     "stability": "tracks-app",
     "summary": null,
     "danger": "medium",
@@ -28869,6 +31154,80 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "summary": null,
     "danger": "medium",
     "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "locationCount.expected",
+    "module": "locationCount",
+    "fn": "expected",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "asset",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "asset",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "c8570d0f01945e1f",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "List the tagged units expected on the shelf at a location and its bins (the input of a stocktake).",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "locationCount.unit",
+    "module": "locationCount",
+    "fn": "unit",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "asset",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "asset",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "assetId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "b726f9a3bca87faf",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "One unit's status and recorded location, for reconciling a stocktake.",
+    "danger": "low",
+    "mcpTier": 3,
     "agentAccess": null,
     "deniedReason": null
   },
@@ -29581,6 +31940,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "number"
       },
       {
+        "name": "parentIdIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
         "name": "search",
         "optional": true,
         "type": "string"
@@ -29612,7 +31976,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "cdb195d9c34f1b54",
+    "argsSha": "204dc8866c4a0cf1",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "One page of the Locations list with stored count, capacity and fill, bin-label state and last movement.",
@@ -30650,6 +33014,63 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "maintenanceLifecycleWrites.bulkCompleteNative",
+    "module": "maintenanceLifecycleWrites",
+    "fn": "bulkCompleteNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "maintenance",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "maintenance",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "completedDate",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "items",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "result",
+        "optional": false,
+        "type": "union"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "92aa451da90e9dd8",
+    "returnsSha": "91af41b9af5e4e95",
+    "stability": "tracks-app",
+    "summary": "Complete many open maintenance jobs at once with the default disposition for the result (Fail keeps the asset out of service); jobs that are not open are skipped and named.",
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "maintenanceLifecycleWrites.completeNative",
     "module": "maintenanceLifecycleWrites",
     "fn": "completeNative",
@@ -30779,6 +33200,110 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "maintenanceLifecycleWrites.stepNative",
+    "module": "maintenanceLifecycleWrites",
+    "fn": "stepNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "maintenance",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "maintenance",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "step",
+        "optional": false,
+        "type": "union"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "0046240eb00108fa",
+    "returnsSha": "de41a6d1a4a33e2c",
+    "stability": "tracks-app",
+    "summary": "Start work (Scheduled to In progress), Send to QA, or Cancel an open maintenance job; cancelling returns held assets to service. Exact Undo: undoNative.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "maintenanceLifecycleWrites.undoBulkCompleteNative",
+    "module": "maintenanceLifecycleWrites",
+    "fn": "undoBulkCompleteNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "maintenance",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "maintenance",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "items",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "5878020390254e44",
+    "returnsSha": "6da4cf9843d65868",
+    "stability": "tracks-app",
+    "summary": "Exactly undo a bulk Complete by its audit ids, as a whole (refuses if any job or asset changed since).",
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "maintenanceLifecycleWrites.undoNative",
     "module": "maintenanceLifecycleWrites",
     "fn": "undoNative",
@@ -30824,7 +33349,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "argsSha": "c1c43ac6b872f27b",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
-    "summary": "Exactly undo a recent Complete or Reopen by its audit id (refuses if the job or an asset it moved changed since).",
+    "summary": "Exactly undo a recent Complete, Reopen, Start, Send to QA or Cancel by its audit id (refuses if the job or an asset it moved changed since).",
     "danger": "high",
     "mcpTier": null,
     "agentAccess": null,
@@ -30846,6 +33371,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     ],
     "agentReachable": true,
     "args": [
+      {
+        "name": "assignedToIdIn",
+        "optional": true,
+        "type": "array"
+      },
       {
         "name": "now",
         "optional": true,
@@ -30903,7 +33433,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "fe6e51b3e06d6610",
+    "argsSha": "3ca853f1355594a4",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "One page of the Maintenance list with derived Open / Overdue / Scheduled / Done segments, linked assets and assignee. Cost only for callers who can see job cost.",
@@ -35797,6 +38327,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "array"
       },
       {
+        "name": "manufacturerIn",
+        "optional": true,
+        "type": "array"
+      },
+      {
         "name": "now",
         "optional": true,
         "type": "number"
@@ -35843,7 +38378,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "0c4063a4d1ca861c",
+    "argsSha": "c1f61102082fd7ea",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "One page of the Models list with owned/available counts, derived segment and filters.",
@@ -36475,6 +39010,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "fields",
+        "optional": true,
+        "type": "object"
+      },
+      {
         "name": "id",
         "optional": false,
         "type": "string"
@@ -36496,10 +39036,10 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "c02308addaef7f58",
+    "argsSha": "895e97d91c0bfc7f",
     "returnsSha": "84923f8b0996be7f",
     "stability": "tracks-app",
-    "summary": "Duplicate a model: a new catalogue entry copying its fields only (no assets, stock or accessories).",
+    "summary": "Duplicate a model: a new catalogue entry copying its fields, accessory plan and check items (no assets, stock, photos or documents). Reversible with undoDuplicateNative while the copy is untouched.",
     "danger": "low",
     "mcpTier": null,
     "agentAccess": null,
@@ -39210,6 +41750,43 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "overbookingBoard.windowCounts",
+    "module": "overbookingBoard",
+    "fn": "windowCounts",
+    "kind": "query",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "rangeStart",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "9933d142f80819fd",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "How many issues the Overbookings board holds for the next 7, 30 and 90 days (the list's strip counts).",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "paletteRecents.resolve",
     "module": "paletteRecents",
     "fn": "resolve",
@@ -41248,6 +43825,53 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "projectContainerPlanWrites.undoMoveUnitsNative",
+    "module": "projectContainerPlanWrites",
+    "fn": "undoMoveUnitsNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "warehouse",
+    "action": "check_out",
+    "scopePairs": [
+      {
+        "resource": "warehouse",
+        "action": "check_out"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "moveAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "d682d5a87b434cf4",
+    "returnsSha": "42f28e263a2d90a0",
+    "stability": "tracks-app",
+    "summary": "Undo a move of units between cases by its audit id: put each unit back where the server recorded, only where it is still as the move left it. Once per move.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "projectContainerPlanWrites.unsealNative",
     "module": "projectContainerPlanWrites",
     "fn": "unsealNative",
@@ -41747,7 +44371,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     ],
     "privilegedArgs": [],
     "argsSha": "fefad8ad30daf59f",
-    "returnsSha": "010ea4e1bd410141",
+    "returnsSha": "ddfcd324f645d736",
     "stability": "stable",
     "summary": null,
     "danger": null,
@@ -46079,6 +48703,105 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "projectPmBulkWrites.assignManagerManyNative",
+    "module": "projectPmBulkWrites",
+    "fn": "assignManagerManyNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "items",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "managerId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "361719a02415b646",
+    "returnsSha": "b3dc8ddc343418f3",
+    "stability": "tracks-app",
+    "summary": "Set the project manager (an org member, or none) on several jobs; returns the changed ids with their audit ids for Undo.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "projectPmBulkWrites.undoAssignManagerManyNative",
+    "module": "projectPmBulkWrites",
+    "fn": "undoAssignManagerManyNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "items",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "c96ba4c81e6786c0",
+    "returnsSha": "3fd415d22f495cc1",
+    "stability": "tracks-app",
+    "summary": "Reverse an assignManagerManyNative from its audit ids; keeps (and names) any job whose PM changed since.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "projectPricingLockWrites.lockPricingNative",
     "module": "projectPricingLockWrites",
     "fn": "lockPricingNative",
@@ -46275,9 +48998,126 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "argsSha": "ac20f94bd020f7de",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
-    "summary": "Readiness checks for one project: gear shortage, unconfirmed crew, understaffed services, unpriced lines, unplanned packing, open incidents, overdue tasks (when `now` is given).",
+    "summary": "Readiness checks for one project: gear shortage, unconfirmed crew, understaffed services, unpriced lines, unplanned packing, open incidents, overdue tasks (when `now` is given), and the paperwork the job's type requires against its Files.",
     "danger": "low",
     "mcpTier": 1,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "projectRetimeWrites.retimeNative",
+    "module": "projectRetimeWrites",
+    "fn": "retimeNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "update"
+      },
+      {
+        "resource": "crew",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "dayOffset",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "c2b941f65024a5c1",
+    "returnsSha": "e40e6b7983d7dec0",
+    "stability": "tracks-app",
+    "summary": "Move a job's services and crew calls by a signed number of whole days (the date sheet's `move with the window`). Sends no crew mail; calls keep their status.",
+    "danger": "high",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "projectRetimeWrites.undoRetimeNative",
+    "module": "projectRetimeWrites",
+    "fn": "undoRetimeNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "update"
+      },
+      {
+        "resource": "crew",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "91f201493fb620e2",
+    "returnsSha": "6da4cf9843d65868",
+    "stability": "tracks-app",
+    "summary": "Undo a retime by its audit id: moves exactly the recorded rows back. Once, by its author, inside the window.",
+    "danger": "medium",
+    "mcpTier": 3,
     "agentAccess": null,
     "deniedReason": null
   },
@@ -46292,6 +49132,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "scopePairs": [],
     "agentReachable": false,
     "args": [
+      {
+        "name": "accessNote",
+        "optional": true,
+        "type": "string"
+      },
       {
         "name": "billingDaysOverride",
         "optional": true,
@@ -46544,7 +49389,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "da48bd27b8d78ff3",
+    "argsSha": "9f5af38f52505cee",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -46565,6 +49410,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "agentReachable": false,
     "args": [
       {
+        "name": "accessNote",
+        "optional": true,
+        "type": "string"
+      },
+      {
         "name": "billingDaysOverride",
         "optional": true,
         "type": "number"
@@ -46816,7 +49666,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "da48bd27b8d78ff3",
+    "argsSha": "9f5af38f52505cee",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -46837,6 +49687,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "agentReachable": false,
     "args": [
       {
+        "name": "accessNote",
+        "optional": true,
+        "type": "string"
+      },
+      {
         "name": "billingDaysOverride",
         "optional": true,
         "type": "number"
@@ -47088,7 +49943,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "da48bd27b8d78ff3",
+    "argsSha": "9f5af38f52505cee",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -47309,6 +50164,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "boolean"
       },
       {
+        "name": "noDates",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "now",
         "optional": true,
         "type": "number"
@@ -47370,7 +50230,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "6f682d818ec46847",
+    "argsSha": "47f7bab448d0986d",
     "returnsSha": "74234e98afe7498f",
     "stability": "stable",
     "summary": "Filtered, sorted, paginated project list with client join.",
@@ -47481,7 +50341,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "03291deab62f1b92",
+    "argsSha": "d3567dd65f076202",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -47577,7 +50437,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "6f0b4dae49975a69",
+    "argsSha": "fd34fa1498e5f38d",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -48901,6 +51761,63 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "projectServicesWrites.duplicateServiceNative",
+    "module": "projectServicesWrites",
+    "fn": "duplicateServiceNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "newId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "279492b5ecd1cdca",
+    "returnsSha": "8b114161049d5d20",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "projectServicesWrites.generateServicesNative",
     "module": "projectServicesWrites",
     "fn": "generateServicesNative",
@@ -49010,6 +51927,58 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "stability": "tracks-app",
     "summary": null,
     "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "projectServicesWrites.undoDuplicateServiceNative",
+    "module": "projectServicesWrites",
+    "fn": "undoDuplicateServiceNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "17187b363c499e66",
+    "returnsSha": "cb08e80e61dcbd4a",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
     "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
@@ -49416,7 +52385,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "argsSha": "f75cf9c7cfef7f2e",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
-    "summary": "Every task link on a job (task to line item / file / discussion), with each target's label (bounded).",
+    "summary": "Every task link on a job (task to line item / service / file / discussion), with each target's label (bounded).",
     "danger": "low",
     "mcpTier": 3,
     "agentAccess": null,
@@ -49484,10 +52453,10 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "ff00106ddd9f21d2",
+    "argsSha": "add5bf532ece9f37",
     "returnsSha": "91e7da2e6931b64f",
     "stability": "tracks-app",
-    "summary": "Link a task to a line item, file or discussion thread on its own job. Idempotent.",
+    "summary": "Link a task to a line item, service, file or discussion thread on its own job. Idempotent.",
     "danger": "low",
     "mcpTier": 3,
     "agentAccess": null,
@@ -50995,6 +53964,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "agentReachable": true,
     "args": [
       {
+        "name": "accessNote",
+        "optional": true,
+        "type": "string"
+      },
+      {
         "name": "actor",
         "optional": false,
         "type": "object"
@@ -51261,7 +54235,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "4a04f67baf9a30ad",
+    "argsSha": "89e99d379baef4c3",
     "returnsSha": "556df84788ed578c",
     "stability": "stable",
     "summary": null,
@@ -53193,6 +56167,43 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "roi.modelRoiPercents",
+    "module": "roi",
+    "fn": "modelRoiPercents",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "reports",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "reports",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "modelIds",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "0a315903684b83e9",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "ROI percentage (allocated revenue over fleet capital) for a page of models; absent for a key without financials.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "roi.zeroPricedGroups",
     "module": "roi",
     "fn": "zeroPricedGroups",
@@ -53226,6 +56237,138 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "summary": "Project groups carrying gear with no flat price (data-quality signal).",
     "danger": "low",
     "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "saleSourceWrites.setSaleSourceNative",
+    "module": "saleSourceWrites",
+    "fn": "setSaleSourceNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      },
+      {
+        "resource": "asset",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "assetId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "bulkAssetId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "to",
+        "optional": false,
+        "type": "literal"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "b0396a24b4d02059",
+    "returnsSha": "a3898eb8d57b843c",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "saleSourceWrites.undoSaleSourceNative",
+    "module": "saleSourceWrites",
+    "fn": "undoSaleSourceNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      },
+      {
+        "resource": "asset",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "bc49dbee32f3ad9d",
+    "returnsSha": "f94703565faa1825",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
+    "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
   },
@@ -54122,6 +57265,132 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "The jobs whose rental window overlaps a date range, each with a clash / would-clash flag derived from the overbooking engine.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "scheduleBoard.jobSheetFacts",
+    "module": "scheduleBoard",
+    "fn": "jobSheetFacts",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "project",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "f75cf9c7cfef7f2e",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "One job's truck (transport vehicle), client contact and quoted value (value only with the job-cost line).",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "scheduleBoard.modelFree",
+    "module": "scheduleBoard",
+    "fn": "modelFree",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "project",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "days",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "modelId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "startMs",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "3cf009288ace998f",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "One model's free unit count per day over the next days, plus which jobs hold it today (the same claim math as the Gear grid).",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "scheduleBoard.subHireRequests",
+    "module": "scheduleBoard",
+    "fn": "subHireRequests",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "subHire",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "subHire",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "endMs",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "startMs",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "1810374176adf92f",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "Sub-hire items asked of a supplier (order still draft or confirmed) over a date range: model, supplier, quantity, hire window. No money.",
     "danger": "low",
     "mcpTier": 3,
     "agentAccess": null,
@@ -56292,6 +59561,127 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "subHirePurchaseOrderWrites.createPurchaseOrderNative",
+    "module": "subHirePurchaseOrderWrites",
+    "fn": "createPurchaseOrderNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "subHire",
+        "action": "update"
+      },
+      {
+        "resource": "supplier",
+        "action": "create"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "purchaseOrderId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "8fdc40f0200107a4",
+    "returnsSha": "c57cdeb2dc2bad7b",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "subHirePurchaseOrderWrites.undoCreatePurchaseOrderNative",
+    "module": "subHirePurchaseOrderWrites",
+    "fn": "undoCreatePurchaseOrderNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "subHire",
+        "action": "update"
+      },
+      {
+        "resource": "supplier",
+        "action": "create"
+      },
+      {
+        "resource": "supplier",
+        "action": "delete"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "17187b363c499e66",
+    "returnsSha": "cb08e80e61dcbd4a",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "subHires.create",
     "module": "subHires",
     "fn": "create",
@@ -56780,6 +60170,122 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "subHireShortfallManyWrites.coverShortfallManyNative",
+    "module": "subHireShortfallManyWrites",
+    "fn": "coverShortfallManyNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "subHire",
+        "action": "update"
+      },
+      {
+        "resource": "subHire",
+        "action": "create"
+      },
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "models",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "285bc6067ee70fd2",
+    "returnsSha": "2a9dcbeca57b06dc",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "subHireShortfallManyWrites.undoShortfallManyNative",
+    "module": "subHireShortfallManyWrites",
+    "fn": "undoShortfallManyNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": null,
+    "action": null,
+    "scopePairs": [
+      {
+        "resource": "subHire",
+        "action": "update"
+      },
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "covers",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "f354a2869a36f29f",
+    "returnsSha": "f338caaf0dd24d0e",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "subHiresWrites.addSubHireItemNative",
     "module": "subHiresWrites",
     "fn": "addSubHireItemNative",
@@ -56956,6 +60462,53 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "privilegedArgs": [],
     "argsSha": "6c697e95a450d993",
     "returnsSha": "8b114161049d5d20",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "subHiresWrites.confirmSubHiresManyNative",
+    "module": "subHiresWrites",
+    "fn": "confirmSubHiresManyNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "subHire",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "subHire",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "items",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "c96ba4c81e6786c0",
+    "returnsSha": "9297799c8e4b88b8",
     "stability": "tracks-app",
     "summary": null,
     "danger": "high",
@@ -60112,6 +63665,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "poNumber",
+        "optional": true,
+        "type": "string"
+      },
+      {
         "name": "projectId",
         "optional": true,
         "type": "string"
@@ -60138,7 +63696,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "1164fe49b54a3311",
+    "argsSha": "20262dbd83d61e67",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -60195,6 +63753,63 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "stability": "tracks-app",
     "summary": null,
     "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "supplierOrdersWrites.duplicateNative",
+    "module": "supplierOrdersWrites",
+    "fn": "duplicateNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "supplier",
+    "action": "create",
+    "scopePairs": [
+      {
+        "resource": "supplier",
+        "action": "create"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "sourceId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "3dc6dc891fc7351a",
+    "returnsSha": "c518552dd897c29d",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
     "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
@@ -60366,6 +63981,58 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "supplierOrdersWrites.undoDuplicateNative",
+    "module": "supplierOrdersWrites",
+    "fn": "undoDuplicateNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "supplier",
+    "action": "create",
+    "scopePairs": [
+      {
+        "resource": "supplier",
+        "action": "create"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "17187b363c499e66",
+    "returnsSha": "8b114161049d5d20",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "supplierOrdersWrites.undoHireChangeNative",
     "module": "supplierOrdersWrites",
     "fn": "undoHireChangeNative",
@@ -60474,13 +64141,18 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "poNumber",
+        "optional": true,
+        "type": "string"
+      },
+      {
         "name": "status",
         "optional": false,
         "type": "union"
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "f8d1dec5ecaadd94",
+    "argsSha": "f4ef76ee56e848ce",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -60837,6 +64509,63 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "supplierRecordWrites.makeContactPrimaryNative",
+    "module": "supplierRecordWrites",
+    "fn": "makeContactPrimaryNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "supplier",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "supplier",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "contactId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "supplierId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "a56f0d1e782f3b77",
+    "returnsSha": "1a5419570c9593c7",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "low",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "supplierRecordWrites.removeContactNative",
     "module": "supplierRecordWrites",
     "fn": "removeContactNative",
@@ -61107,6 +64836,63 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "stability": "tracks-app",
     "summary": null,
     "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "supplierRecordWrites.undoMakeContactPrimaryNative",
+    "module": "supplierRecordWrites",
+    "fn": "undoMakeContactPrimaryNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "supplier",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "supplier",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "contactId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "supplierId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "6701c1d5e79c1d91",
+    "returnsSha": "18d6454b02fa257b",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "medium",
     "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
@@ -66988,7 +70774,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     ],
     "privilegedArgs": [],
     "argsSha": "9528e846ef8c4f41",
-    "returnsSha": "6345c2cfd8cdd30f",
+    "returnsSha": "d69f52a1c994b91b",
     "stability": "tracks-app",
     "summary": "Per-version facts for the Versions tab: line and planned counts, total, quote status, and a derived diff against the previous version.",
     "danger": "low",
@@ -67035,7 +70821,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     ],
     "privilegedArgs": [],
     "argsSha": "b29d1339e23d73d8",
-    "returnsSha": "cd9b737fdc74d0dd",
+    "returnsSha": "5cd7e6f2ff8b6eae",
     "stability": "tracks-app",
     "summary": "Row-level diff + exact money bridge between two project versions (or a sent quote's snapshot and a version), for Compare mode.",
     "danger": "low",
@@ -67927,6 +71713,43 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "operation": "warehouseDetail.bundle",
     "module": "warehouseDetail",
     "fn": "bundle",
+    "kind": "query",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "fefad8ad30daf59f",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "warehouseDetail.rowFacts",
+    "module": "warehouseDetail",
+    "fn": "rowFacts",
     "kind": "query",
     "guard": "orgPermission",
     "resource": "project",
@@ -73040,10 +76863,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1408,
-  agentReachable: 761,
-  queries: 495,
-  mutations: 913,
-  agentReachableQueries: 357,
-  agentReachableMutations: 404,
+  total: 1476,
+  agentReachable: 828,
+  queries: 510,
+  mutations: 966,
+  agentReachableQueries: 371,
+  agentReachableMutations: 457,
 } as const;

@@ -36,6 +36,8 @@ vi.mock("../../../convex/_generated/api", () => ({
       addCustomNative: { __mock: "addCustom" },
       addKitNative: { __mock: "addKit" },
       updateAccessoryPlanNative: {},
+      setAccessoryExcludedNative: {},
+      undoSetAccessoryExcludedNative: {},
       resyncProjectAccessoriesNative: {},
       resyncProjectKitsNative: {},
       patchNative: {},
@@ -45,6 +47,12 @@ vi.mock("../../../convex/_generated/api", () => ({
       reorderNative: {},
       unsellLineItemNative: {},
     },
+    lineItemRoiWrites: { setRoiExclusionManyNative: {}, undoRoiExclusionManyNative: {} },
+    lineItemDuplicateWrites: { duplicateLineNative: {}, undoDuplicateLineNative: {} },
+    lineItemGroupExtraWrites: { setChargeAsExtraNative: {}, undoChargeAsExtraNative: {} },
+    kitPricingWrites: { setKitPricingModeNative: {}, undoKitPricingModeNative: {} },
+    kitMemberWrites: { setKitMemberQuantityNative: {}, removeKitMemberNative: {}, undoKitMemberChangeNative: {} },
+    saleSourceWrites: { setSaleSourceNative: {}, undoSaleSourceNative: {} },
   },
 }));
 

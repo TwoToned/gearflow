@@ -190,6 +190,33 @@ describe("overbookingBoard.bundle", () => {
     expect(result.gearPencilled).toHaveLength(0);
   });
 
+  test("a hard row carries its requested sub-hire cover (supplier, order, qty); a foreign org's order never", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("suppliers", { id: "sup", organizationId: ORG, name: "Big Picture" });
+      await ctx.db.insert("subHires", { id: "sh1", organizationId: ORG, supplierId: "sup", createdById: "u1", orderNumber: "SH-1", status: "DRAFT", hireStart: NOW, hireEnd: NOW + 5 * DAY } as never);
+      await ctx.db.insert("subHireItems", { id: "si1", subHireId: "sh1", modelId: "mdl", description: "IMX", quantity: 1 } as never);
+      await ctx.db.insert("subHires", { id: "shx", organizationId: "org_2", supplierId: "sup", createdById: "u1", orderNumber: "SH-X", status: "DRAFT", hireStart: NOW, hireEnd: NOW + 5 * DAY } as never);
+      await ctx.db.insert("subHireItems", { id: "six", subHireId: "shx", modelId: "mdl", description: "IMX", quantity: 9 } as never);
+    });
+    const r = await t.withIdentity(asUser).query(api.overbookingBoard.bundle, { orgId: ORG, rangeStart: RANGE_START, rangeEnd: RANGE_END });
+    expect(r.gearHard[0].cover).toEqual([{ orderId: "sh1", orderNumber: "SH-1", status: "DRAFT", supplierName: "Big Picture", quantity: 1 }]);
+    expect(r.gearPencilled[0]).not.toHaveProperty("cover");
+  });
+
+  test("windowCounts counts the same board for the week, the month and 90 days", async () => {
+    const t = makeT();
+    await seed(t);
+    const counts = await t.withIdentity(asUser).query(api.overbookingBoard.windowCounts, { orgId: ORG, rangeStart: RANGE_START });
+    const full = await t.withIdentity(asUser).query(api.overbookingBoard.bundle, { orgId: ORG, rangeStart: RANGE_START, rangeEnd: RANGE_START + 30 * DAY });
+    const n = full.gearHard.length + full.gearPencilled.length + full.saleStockToProcure.length + full.servicesMissingCrew.length + full.unconfirmedCrew.length + full.crewDoubleBookings.length;
+    expect(counts["30"]).toBe(n);
+    expect(counts["7"]).toBeLessThanOrEqual(counts["30"]);
+    expect(counts["30"]).toBeLessThanOrEqual(counts["90"]);
+    await expect(t.query(api.overbookingBoard.windowCounts, { orgId: ORG, rangeStart: RANGE_START })).rejects.toThrow();
+  });
+
   test("rejects a range wider than the max window", async () => {
     const t = makeT();
     await seed(t);
@@ -311,6 +338,8 @@ describe("overbookingBoard.counts (dashboard chips)", () => {
       hardCount: bundle.gearHard.length,
       pencilledCount: bundle.gearPencilled.length,
       saleStockCount: bundle.saleStockToProcure.length,
+      // The first pencilled collision's job numbers (Home's `#a vs #b` detail), from the same row the board lists.
+      firstPencilledJobs: bundle.gearPencilled[0].projects.slice(0, 2).map((p) => p.projectNumber),
     });
     expect(counts.hardCount).toBe(1);
     expect(counts.pencilledCount).toBe(1);

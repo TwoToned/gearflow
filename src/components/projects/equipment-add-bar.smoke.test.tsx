@@ -15,7 +15,7 @@ vi.mock("@/hooks/use-line-item-writes", () => ({
   useLineItemWrites: () => ({ enabled: true, add, addKit, remove: vi.fn() }),
 }));
 
-import { EquipmentAddBar } from "./equipment-add-bar";
+import { EquipmentAddBar, freeWords } from "./equipment-add-bar";
 
 const onOpenDialog = vi.fn();
 const invalidate = vi.fn();
@@ -57,5 +57,12 @@ describe("EquipmentAddBar", () => {
     await userEvent.keyboard("{Enter}");
     expect(onOpenDialog).toHaveBeenCalledWith("custom");
     expect(add).not.toHaveBeenCalled();
+  });
+
+  it("says n of m free, none free, and notes a job with no dates", () => {
+    expect(freeWords(undefined)).toBeUndefined();
+    expect(freeWords({ free: 3, total: 10, dated: true })).toBe("3 of 10 free");
+    expect(freeWords({ free: 0, total: 10, dated: true })).toBe("none free of 10");
+    expect(freeWords({ free: 6, total: 10, dated: false })).toBe("6 of 10 free (no dates yet)");
   });
 });

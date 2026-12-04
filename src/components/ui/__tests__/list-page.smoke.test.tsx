@@ -91,7 +91,10 @@ describe("ListPage", () => {
 
   it("desktop: title, segments with counts, header sort, footer and the one primary", () => {
     render(<Page />);
-    expect(screen.getByRole("heading", { name: "Jobs" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Jobs/ })).toBeTruthy();
+    // The mono count after the title is the All segment's count; the view words live in the head, the active one pressed.
+    expect(screen.getByTestId("head-count").textContent).toBe("38");
+    expect(screen.getByRole("button", { name: "Table", pressed: true })).toBeTruthy();
     expect(screen.getByRole("tab", { name: /Booked/ })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: /Job/ })).toBeTruthy();
     expect(screen.getByText(/38 jobs · 1–25/)).toBeTruthy();
@@ -173,7 +176,7 @@ describe("ListPage", () => {
     expect(screen.getByText("No jobs yet")).toBeTruthy();
     nav.search = "q=zzz";
     rerender(<Page rows={[]} total={0} />);
-    expect(screen.getByText("Nothing matches")).toBeTruthy();
+    expect(screen.getByText("No jobs match that")).toBeTruthy();
     // The toolbar word and the empty state both offer it.
     expect(screen.getAllByRole("button", { name: "Clear filters" })).toHaveLength(2);
     await user.click(screen.getAllByRole("button", { name: "Clear filters" })[1]);
@@ -187,11 +190,43 @@ describe("ListPage", () => {
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getByText("Job a")).toBeTruthy();
     expect(screen.getByRole("button", { name: "New job" })).toBeTruthy();
-    expect(screen.getByText("Showing 2 of 38 jobs")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Show 25 more" }));
+    await user.click(screen.getByRole("button", { name: "Show 25 more · 11 left" }));
     expect(nav.replace).toHaveBeenLastCalledWith("/projects?page=2", { scroll: false });
     await user.click(screen.getByRole("checkbox", { name: "Select Job a" }));
     expect(screen.queryByRole("button", { name: "New job" })).toBeNull();
     expect(screen.getByRole("toolbar", { name: "Bulk actions" })).toBeTruthy();
+  });
+
+  it("a menu primary (+ New ▾) opens its menu on desktop and runs the chosen verb; no onSelect needed", async () => {
+    const user = userEvent.setup();
+    const pick = vi.fn();
+    render(<Page primary={{ label: "+ New", menu: { items: [{ key: "model", label: "New model", group: "edit", onSelect: pick }, { key: "kit", label: "New kit", group: "edit", onSelect: vi.fn() }] } }} />);
+    await user.click(screen.getByRole("button", { name: /^\+ New/ }));
+    expect(await screen.findByRole("menuitem", { name: "New kit" })).toBeTruthy();
+    await user.click(screen.getByRole("menuitem", { name: "New model" }));
+    expect(pick).toHaveBeenCalledOnce();
+  });
+
+  it("a menu primary with no items renders no button at all (absent, never disabled)", () => {
+    render(<Page primary={{ label: "+ New", menu: { items: [] } }} />);
+    expect(screen.queryByRole("button", { name: /^\+ New/ })).toBeNull();
+  });
+
+  it("phone: the menu primary is the sticky bar's button and opens the bottom sheet", async () => {
+    mobile.value = true;
+    const user = userEvent.setup();
+    render(<Page primary={{ label: "+ New", menu: { items: [{ key: "model", label: "New model", group: "edit", onSelect: vi.fn() }] } }} />);
+    await user.click(screen.getByRole("button", { name: /^\+ New/ }));
+    expect(await screen.findByText("New model")).toBeTruthy();
+  });
+
+  it("the footer slot prints one custom line above the pager, and is absent when not given", () => {
+    const { rerender, container } = render(<Page footer={<span>Total outstanding $1,200</span>} />);
+    expect(screen.getByText("Total outstanding $1,200")).toBeTruthy();
+    expect(container.querySelector('[data-slot="list-footer-line"]')).toBeTruthy();
+    rerender(<Page />);
+    expect(container.querySelector('[data-slot="list-footer-line"]')).toBeNull();
+    // The standard count and pager still show beside the slot.
+    expect(screen.getByText(/38 jobs · 1–25/)).toBeTruthy();
   });
 });

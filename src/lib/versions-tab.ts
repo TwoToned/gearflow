@@ -13,9 +13,13 @@ export interface VersionRowDiff {
   removed: number;
   changed: number;
   totalDelta: number;
+  /** Any service differs from the older version. */
+  servicesChanged: boolean;
 }
 
 export interface VersionRowFacts {
+  /** Who saved the version; `null` when the name is not known. */
+  authorName: string | null;
   versionId: string;
   lineCount: number;
   /** `null` = not counted (older versions, or a large job). */
@@ -38,6 +42,11 @@ export function versionTitle(v: Pick<VersionRowSource, "number" | "label" | "isL
   return [`v${v.number}`, v.isLive ? "Live" : null, v.label].filter(Boolean).join(" · ");
 }
 
+/** `v3 · Hilton revision`: the row's visible title. `Live` is its own `● Live` word beside it, never printed twice. */
+export function versionHeading(v: Pick<VersionRowSource, "number" | "label">): string {
+  return [`v${v.number}`, v.label].filter(Boolean).join(" · ");
+}
+
 /** `Thu 6 Nov` for the mono date column. */
 export function versionDate(createdAt: number): string {
   return formatWeekdayDayMonth(createdAt);
@@ -53,16 +62,17 @@ const QUOTE_WORDS: Record<string, string> = {
   SUPERSEDED: "quote superseded",
 };
 
+/** A version with no quote at all reads `never sent`, as the prototype's does. */
 function quoteWord(status: string | null): string | null {
-  return status ? (QUOTE_WORDS[status] ?? null) : null;
+  return status ? (QUOTE_WORDS[status] ?? null) : "never sent";
 }
 
-/** `44 lines · 36 planned · quote sent`, or `no captured content` when the version holds none. */
+/** `44 lines · 36 planned · Jayden Cole · never sent`, or `no captured content` when the version holds none. */
 export function versionFactLine(v: Pick<VersionRowSource, "contentState">, facts: VersionRowFacts | undefined): string | null {
   if (v.contentState === "missing") return "no captured content";
   if (!facts) return null;
   const planned = facts.plannedCount == null ? null : `${facts.plannedCount} planned`;
-  return [plural(facts.lineCount, "line"), planned, quoteWord(facts.quoteStatus)].filter(Boolean).join(" · ");
+  return [plural(facts.lineCount, "line"), planned, facts.authorName, quoteWord(facts.quoteStatus)].filter(Boolean).join(" · ");
 }
 
 function signedMoney(n: number): string {
@@ -76,6 +86,7 @@ export function versionDiffLine(diff: VersionRowDiff | null): string | null {
     diff.added > 0 ? `+${plural(diff.added, "line")}` : null,
     diff.removed > 0 ? `−${plural(diff.removed, "line")}` : null,
     diff.changed > 0 ? `${plural(diff.changed, "line")} changed` : null,
+    diff.servicesChanged ? "services changed" : null,
     diff.totalDelta !== 0 ? signedMoney(diff.totalDelta) : null,
   ].filter(Boolean);
   return parts.length > 0 ? `vs v${diff.vsNumber}: ${parts.join(" · ")}` : `vs v${diff.vsNumber}: no change`;
@@ -119,9 +130,4 @@ export function makeLivePreviewRows(p: MakeLivePreview): { label: string; text: 
     { label: "Availability", text: demand },
     { label: "Invoices", text: `${invoices}Quote total ${moneyShift(p.total)}. Balance to raise ${moneyShift(p.balance)}.` },
   ];
-}
-
-/** The right-aligned mono total, whole dollars (lists, playbook §3.7). */
-export function versionTotalText(facts: VersionRowFacts | undefined): string {
-  return facts ? formatCurrency(facts.total, undefined, { cents: false }) : "";
 }

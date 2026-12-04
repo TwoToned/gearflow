@@ -1,8 +1,9 @@
 "use client";
 
-import { ScanDock, PREP_SCAN_MODES } from "@/components/ui/scan-dock";
+import { ScanDock } from "@/components/ui/scan-dock";
 import { ScanStrip, type ScanStripEntry } from "@/components/ui/scan-strip";
-import { StageFilter, type StageFilterOption } from "@/components/ui/stage-filter";
+import type { StageFilterOption } from "@/components/ui/stage-filter";
+import { JobStageStrip, stageProgress } from "@/components/warehouse/job/job-stage-strip";
 import type { JobStage } from "@/lib/warehouse-job-rows";
 import { OUT_LABEL } from "@/lib/vocabulary";
 
@@ -40,19 +41,23 @@ const VERB: Record<JobStage, { word: string; placeholder: string }> = {
   deprepped: { word: "Look up", placeholder: "Scan or enter asset tag to look up…" },
 };
 
-/** The dock's mode words and placeholder follow the stage's verb; `Check only` resolves and shows with NO write. */
+/** The scan mode that resolves a tag and shows it with NO write (the page's `dockMode`). */
+export const CHECK_ONLY_MODE = "check";
+
+/**
+ * The dock draws no mode words (prototype, J15): its placeholder follows the stage's verb, and `Check only` is
+ * worn inside the input as a chip while on. It is switched from the page ⋯ (`warehouseHeaderProps`).
+ */
 export function dockConfigFor(stage: JobStage) {
-  const v = VERB[stage];
-  return {
-    placeholder: v.placeholder,
-    modes: stage === "pick" ? PREP_SCAN_MODES : [{ value: "prep", label: `${v.word} as I scan` }, { value: "check", label: "Check only" }],
-  };
+  return { placeholder: VERB[stage].placeholder };
 }
 
 /** The strip + dock + result strip at the top of the one card (§9.2); toolbars come in as children. */
 export function StageCard({
-  stage, counts, closeoutFlags, onStageChange, onScan, mode, onModeChange, caseTarget, entries, disabledScan, showDock = true, children,
+  stage, counts, unitCounts, closeoutFlags, onStageChange, onScan, mode, onModeChange, caseTarget, entries, disabledScan, showDock = true, children,
 }: {
+  /** Units (not lines) per stage: the progress bar counts these when given, so a 20-unit line weighs 20. */
+  unitCounts?: Record<JobStage, number>;
   /** False while a stage still scans through its legacy tab input (strangler); the strip is the only thing shown then. */
   showDock?: boolean;
   stage: JobStageKey;
@@ -70,19 +75,20 @@ export function StageCard({
   const cfg = dockConfigFor(stage === "closeout" ? "deprepped" : stage);
   return (
     <div className="flex flex-col gap-3">
-      <StageFilter
+      <JobStageStrip
         options={stageOptions(counts, closeoutFlags)}
         value={stage}
-        onChange={(k) => k && onStageChange(k as JobStageKey)}
-        label="Job stage"
+        onChange={(k) => onStageChange(k as JobStageKey)}
+        progress={stageProgress(unitCounts ?? counts)}
       />
       {stage !== "closeout" && showDock && (
         <>
           <ScanDock
             onScan={onScan}
-            modes={cfg.modes}
+            modes={[]}
             mode={mode}
             onModeChange={onModeChange}
+            modeChip={mode === CHECK_ONLY_MODE ? { label: "Check only", onClear: () => onModeChange("prep") } : undefined}
             target={caseTarget}
             placeholder={cfg.placeholder}
             cameraTitle={`Scan gear to ${VERB[stage].word.toLowerCase()}`}

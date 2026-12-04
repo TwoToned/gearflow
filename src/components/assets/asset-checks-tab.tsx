@@ -1,208 +1,127 @@
 "use client";
 
 import { useState } from "react";
-import { useServerQuery } from "@/hooks/use-server-query";
-import {
-  ClipboardCheck,
-  CheckCircle2,
-  XCircle,
-  FileText,
-  Camera,
-} from "lucide-react";
 import Link from "next/link";
+import { Camera } from "lucide-react";
 
-import { getCheckHistory } from "@/server/check-records";
-import { useActiveOrganization } from "@/lib/auth-client";
-
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { intentStyles, type ColorIntent } from "@/lib/status-colors";
-import { cn, focusRing } from "@/lib/utils";
+import { FilterWords, linkWord } from "@/components/assets/detail/filter-words";
+import { scanHref } from "@/lib/scan-page";
+import { useCanDo } from "@/lib/use-permissions";
 import { useFormatters } from "@/components/providers/format-provider";
+import { StatusWord } from "@/components/ui/status-word";
+import { useServerQuery } from "@/hooks/use-server-query";
+import { useActiveOrganization } from "@/lib/auth-client";
+import { plural } from "@/lib/list-write-toast";
+import type { StatusValue } from "@/lib/primitives/types";
+import { getCheckHistory } from "@/server/check-records";
 
 type ContextFilter = "ALL" | "PREP" | "RETURN" | "AD_HOC";
 
-const CONTEXT_LABELS: Record<string, string> = {
-  PREP: "Prep",
-  RETURN: "Return",
-  AD_HOC: "Ad hoc",
+const WORDS: readonly (readonly [ContextFilter, string])[] = [["ALL", "All"], ["PREP", "Prep"], ["RETURN", "Return"], ["AD_HOC", "Ad hoc"]];
+const CONTEXT_LABELS: Record<string, string> = { PREP: "Prep", RETURN: "Return", AD_HOC: "Ad hoc" };
+
+/** Pass / Fail / Notes as the dot-word the rest of the app uses. */
+const RESULT: Record<string, StatusValue> = {
+  PASS: { label: "Pass", intent: "success" },
+  FAIL: { label: "Fail", intent: "error" },
+  NOTES_ONLY: { label: "Notes", intent: "info" },
 };
 
-// Result icon tint derives from the shared intent map (status-colors.ts) — the
-// single source of truth — rather than hardcoded text-ok/text-t-out/text-blue.
-const RESULT_CONFIG: Record<string, { icon: typeof CheckCircle2; intent: ColorIntent; status: "ok" | "overbooked" | "neutral"; label: string }> = {
-  PASS: { icon: CheckCircle2, intent: "success", status: "ok", label: "Pass" },
-  FAIL: { icon: XCircle, intent: "error", status: "overbooked", label: "Fail" },
-  NOTES_ONLY: { icon: FileText, intent: "info", status: "neutral", label: "Notes" },
-};
-
-export function AssetChecksTab({ assetId }: { assetId: string }) {
-  const { data: activeOrg } = useActiveOrganization();
-  const orgId = activeOrg?.id;
-  const { formatDateWithTime } = useFormatters();
-  const [filter, setFilter] = useState<ContextFilter>("ALL");
-
-  const { data: records = [], isLoading } = useServerQuery({
-    queryKey: ["asset-check-history", orgId, assetId, filter],
+/** The unit's check records (one-shot), shared by the tab and its count. */
+export function useAssetCheckRecords(assetId: string, filter: ContextFilter = "ALL") {
+  const { data: org } = useActiveOrganization();
+  return useServerQuery({
+    queryKey: ["asset-check-history", org?.id, assetId, filter],
     queryFn: () => getCheckHistory(assetId, filter === "ALL" ? undefined : filter),
   });
+}
 
-  if (isLoading) {
-    return (
-      <div className="space-y-3">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="h-16 w-full animate-pulse rounded-[var(--r)] bg-elev" />
-        ))}
-      </div>
-    );
-  }
-
-  const items = records as unknown as Record<string, unknown>[];
-
+/**
+ * Checks (§9d): `All Prep Return Ad hoc` as underlined words, sessions as dated group headings
+ * (`Prep · #2341 Hilton · Sam Okafor · Fri 7 Nov 16:40`), result rows with a dot-word Pass / Fail / Notes
+ * and a photo count, and the footer `n results · n sessions`.
+ */
+export function AssetChecksTab({ assetId, assetTag }: { assetId: string; assetTag?: string }) {
+  const mayScan = useCanDo("warehouse", "scan");
+  const [filter, setFilter] = useState<ContextFilter>("ALL");
+  const { formatDateWithTime } = useFormatters();
+  const { data = [], isLoading } = useAssetCheckRecords(assetId, filter);
+  if (isLoading) return <p className="py-6 text-table-cell text-muted">Loading checks…</p>;
+  const sessions = groupBySession(data as unknown as Record<string, unknown>[]);
+  const results = sessions.reduce((n, s) => n + s.records.length, 0);
   return (
     <div className="space-y-4">
-      {/* Filter bar */}
-      <div className="flex items-center gap-2">
-        {(["ALL", "PREP", "RETURN", "AD_HOC"] as ContextFilter[]).map((ctx) => (
-          <Button
-            key={ctx}
-            variant={filter === ctx ? "primary" : "line"}
-            size="sm"
-            onClick={() => setFilter(ctx)}
-          >
-            {ctx === "ALL" ? "All" : CONTEXT_LABELS[ctx]}
-          </Button>
-        ))}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <FilterWords value={filter} onChange={setFilter} items={WORDS} />
+        <span className="flex-1" />
+        {/* The Scan page's check form for this tag: an ad hoc check is a check outside a job (no new write). */}
+        {assetTag && mayScan ? <Link href={scanHref({ mode: "check", tag: assetTag })} className={linkWord}>Run an ad hoc check ›</Link> : null}
       </div>
-
-      {items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-[var(--r-lg)] border-2 border-dashed border-border py-12 text-center">
-          <ClipboardCheck className="mb-2 h-8 w-8 text-muted" />
-          <p className="text-ui-text font-medium text-ink-2">No check records yet</p>
-          <p className="mt-1 text-caption text-muted">
-            Check results will appear here after warehouse prep or return.
-          </p>
+      {sessions.length === 0 ? (
+        <div className="py-10 text-center">
+          <p className="text-ui-text text-ink-2">No check records yet</p>
+          <p className="mt-1 text-caption text-muted">Check results will appear here after warehouse prep or return.</p>
         </div>
-      ) : (
-        <div className="space-y-3">
-          {groupBySession(items).map((session) => (
-            <div key={session.key} className="rounded-[var(--r)] border border-line bg-card shadow-[var(--sh-card)] overflow-hidden">
-              {/* Session header */}
-              <div className="flex items-center justify-between px-4 py-2.5 border-b border-line">
-                <div className="flex items-center gap-2">
-                  <Badge status="neutral">
-                    {CONTEXT_LABELS[session.context] || session.context}
-                  </Badge>
-                  {session.project && (
-                    <Link
-                      href={`/warehouse/${(session.project as Record<string, unknown>).id}`}
-                      className={cn("text-caption text-link hover:underline rounded-sm", focusRing)}
-                    >
-                      <span className="t-mono">{(session.project as Record<string, unknown>).projectNumber as string}</span> — {(session.project as Record<string, unknown>).name as string}
-                    </Link>
-                  )}
-                </div>
-                <div className="text-caption text-muted">
-                  {session.performedBy && <span>{session.performedBy} · </span>}
-                  {formatDateWithTime(session.performedAt)}
-                </div>
-              </div>
-
-              {/* Check items in this session */}
-              <div className="divide-y divide-line">
-                {session.records.map((record) => {
-                  const result = RESULT_CONFIG[record.result] || RESULT_CONFIG.NOTES_ONLY;
-                  const ResultIcon = result.icon;
-                  return (
-                    <div key={record.id} className="flex items-center gap-3 px-4 py-2.5">
-                      <ResultIcon className={cn("h-4 w-4 shrink-0", intentStyles[result.intent].text)} />
-                      <div className="min-w-0 flex-1">
-                        <span className="text-table-cell font-medium text-ink">{record.label}</span>
-                        {record.value && (
-                          <span className="ml-2 text-caption text-muted">
-                            {record.value}
-                          </span>
-                        )}
-                        {record.notes && (
-                          <p className="mt-0.5 text-caption text-muted line-clamp-1">{record.notes}</p>
-                        )}
-                      </div>
-                      {record.photos.length > 0 && (
-                        <div className="flex items-center gap-1 text-muted">
-                          <Camera className="h-3 w-3" />
-                          <span className="text-caption t-data">{record.photos.length}</span>
-                        </div>
-                      )}
-                      <Badge status={result.status} className="shrink-0">
-                        {result.label}
-                      </Badge>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      ) : sessions.map((s) => (
+        <section key={s.key} aria-label={`${CONTEXT_LABELS[s.context] ?? s.context} check`}>
+          <h3 className="flex flex-wrap items-baseline gap-x-2 border-b border-line pb-1 text-table-cell font-semibold text-ink">
+            <span>{CONTEXT_LABELS[s.context] ?? s.context}</span>
+            {s.project ? <Link href={`/warehouse/${s.project.id}`} className="font-medium text-link hover:underline"><span className="t-mono">{s.project.projectNumber}</span> {s.project.name}</Link> : null}
+            {s.performedBy ? <span className="font-normal text-muted">· {s.performedBy}</span> : null}
+            <span className="font-normal text-muted">· {formatDateWithTime(s.performedAt)}</span>
+          </h3>
+          <ul>
+            {s.records.map((r) => (
+              <li key={r.id} className="flex min-h-11 items-center gap-3 border-b border-line py-1.5">
+                <span className="min-w-0 flex-1">
+                  <span className="text-table-cell font-medium text-ink">{r.label}</span>
+                  {r.value ? <span className="ml-2 text-caption text-muted">{r.value}</span> : null}
+                  {r.notes ? <span className="block truncate text-caption text-muted">{r.notes}</span> : null}
+                </span>
+                {r.photos.length > 0 ? <span className="flex items-center gap-1 text-caption text-muted"><Camera className="size-3" aria-hidden="true" />{r.photos.length}</span> : null}
+                <StatusWord status={RESULT[r.result] ?? RESULT.NOTES_ONLY} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <div className="flex items-center gap-3 border-t border-line pt-2 text-caption text-muted">
+        <span>{plural(results, "result")} · {plural(sessions.length, "session")}</span>
+      </div>
     </div>
   );
 }
 
-// ─── Group Records by Session ─────────────────────────────────────────────────
+// ─── Group records by session ────────────────────────────────────────────
 
-type SessionRecord = {
-  id: string;
-  result: string;
-  label: string;
-  value: string | null;
-  notes: string | null;
-  photos: string[];
-};
-
-type Session = {
+interface SessionRecord { id: string; result: string; label: string; value: string | null; notes: string | null; photos: string[] }
+interface Session {
   key: string;
   context: string;
   performedAt: string;
   performedBy: string | null;
-  project: Record<string, unknown> | null;
+  project: { id: string; projectNumber: string; name: string } | null;
   records: SessionRecord[];
-};
+}
 
+/** One session = the same context, performer and minute. */
 function groupBySession(items: Record<string, unknown>[]): Session[] {
   const sessions = new Map<string, Session>();
-
   for (const item of items) {
     const performedAt = item.performedAt as string;
     const context = item.context as string;
-    const performedBy = item.performedBy as Record<string, unknown> | null;
-    const checkItem = item.checkItem as Record<string, unknown>;
-    const lineItem = item.lineItem as Record<string, unknown> | null;
-    const project = lineItem?.project as Record<string, unknown> | null;
-
-    // Group by same context + performer + time (within 60 seconds)
-    const timeKey = new Date(performedAt).toISOString().slice(0, 16); // minute precision
-    const key = `${context}-${timeKey}-${performedBy?.name || "unknown"}`;
-
-    if (!sessions.has(key)) {
-      sessions.set(key, {
-        key,
-        context,
-        performedAt,
-        performedBy: performedBy?.name as string | null,
-        project,
-        records: [],
-      });
-    }
-
+    const by = item.performedBy as { name?: string } | null;
+    const lineItem = item.lineItem as { project?: Session["project"] } | null;
+    const key = `${context}-${new Date(performedAt).toISOString().slice(0, 16)}-${by?.name || "unknown"}`;
+    if (!sessions.has(key)) sessions.set(key, { key, context, performedAt, performedBy: by?.name ?? null, project: lineItem?.project ?? null, records: [] });
     sessions.get(key)!.records.push({
       id: item.id as string,
       result: item.result as string,
-      label: checkItem.label as string,
+      label: (item.checkItem as { label: string }).label,
       value: item.value as string | null,
       notes: item.notes as string | null,
       photos: (item.photos as string[]) || [],
     });
   }
-
   return Array.from(sessions.values());
 }

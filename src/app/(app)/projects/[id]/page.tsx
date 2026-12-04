@@ -1,7 +1,7 @@
 "use client";
 // use-client: interactive — React state/effects (client-only) (R-8.1.1)
 
-import { use, useState, useEffect, useCallback } from "react";
+import { use, useState, useEffect, useCallback, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PageMeta } from "@/components/layout/page-meta";
@@ -11,12 +11,10 @@ import { EquipmentTab } from "@/components/projects/equipment-tab";
 import { PackingTab } from "@/components/projects/packing-tab";
 import { LogisticsTab } from "@/components/projects/logistics/logistics-tab";
 import { TasksNotesTab } from "@/components/projects/tasks-notes/tasks-notes-tab";
-import {
-  ProjectContextRail,
-  type ProjectContextRailProject,
-} from "@/components/projects/project-context-rail";
+import type { ProjectContextRailProject } from "@/components/projects/project-context-rail";
+import { JobContextRail } from "@/components/projects/job-context-rail";
 import { OverviewTab, type OverviewTabProject } from "@/components/projects/overview/overview-tab";
-import { DetailLayout, DetailMain, DetailSidebar } from "@/components/layout/page-layouts";
+import { DetailLayout, DetailMain } from "@/components/layout/page-layouts";
 import { CoachingTip } from "@/components/onboarding/coaching-tip";
 import { useActivationMilestones } from "@/hooks/use-activation-milestones";
 import { useActiveOrganization } from "@/lib/auth-client";
@@ -33,9 +31,15 @@ import { VersionOverlays } from "@/components/projects/versions/version-overlays
 import { composeProjectWithVersion } from "@/lib/project-version-compose";
 import { JobHeader, type JobHeaderProject } from "@/components/projects/job-header";
 import { JobEditSheet } from "@/components/projects/job-edit-sheet";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { JobTabRow } from "@/components/projects/job-tab-row";
 import { FinanceTabSlot } from "@/components/projects/job-tab-slots";
 import { JOB_TAB_KEYS, availableJobTabs, jobTabSection, resolveJobTab, type JobTabKey } from "@/lib/job-tabs";
+
+/** Renders its children above the phone breakpoint only (the phone header hosts them itself). */
+function DesktopOnly({ children }: { children: ReactNode }) {
+  return useIsMobile() ? null : <>{children}</>;
+}
 
 export default function ProjectDetailPage({
   params,
@@ -270,6 +274,11 @@ export default function ProjectDetailPage({
   const available = availableJobTabs({ isTemplate, panels: new Set(Object.keys(panels) as JobTabKey[]) });
   const activeTab = resolveJobTab(requestedTab, available);
 
+  // On a phone the pills render inside the compact header (under it, above the progress line); desktop keeps them here.
+  const tabRow = (
+    <JobTabRow projectId={id} orgId={orgId} available={available} value={activeTab} onValueChange={setRequestedTab} />
+  );
+
   return (
     <RequirePermission resource="project" action="read">
       <PageMeta title={`${project.projectNumber} ${project.name}`} />
@@ -281,47 +290,49 @@ export default function ProjectDetailPage({
               shell's breadcrumb trail (`PageMeta`) replaces the hero's own. */}
           <JobHeader
             project={headerProject}
+            activeTab={activeTab}
             orgId={orgId}
             onOpenTab={setRequestedTab}
             onOpenVersions={openVersions}
             onMakeLive={versionState.openMakeLive}
             onOpenDiscussion={openDiscussion}
+            phoneTabs={tabRow}
           />
 
-          {/* ── Tabs + context sidebar ───────────────────────────────────────
-              #1063: the sidebar (Schedule · Location · Team · Activity) rides
-              along on every tab EXCEPT Overview, which composes the same facts
-              itself; rendering both would show them twice on one tab.
+          {/* ── Tabs + context rail ──────────────────────────────────────────
+              #1063 / UX fidelity L1: the context (Readiness · Schedule · Location
+              · Team · Activity) rides along on every tab EXCEPT Overview, which
+              composes the same facts itself. On desktop it is a 40px icon rail
+              with a closed-by-default 300px drawer, so the tab gets the full
+              width; below `lg` it is the stacked sidebar (`JobContextRail`).
               Compare is a read-only SHEET (D20), hosted by `VersionOverlays`
               below, so the tabs stay on screen. */}
           <DetailLayout>
             <DetailMain>
-              <JobTabRow
-                projectId={id}
-                orgId={orgId}
-                available={available}
-                value={activeTab}
-                onValueChange={setRequestedTab}
-              />
+              <DesktopOnly>{tabRow}</DesktopOnly>
+              {/* D2 (#1106): coaching for the "put that gear on the job"
+                  milestone — only on the ONE project it tracks. CoachingTip
+                  checks the milestone itself and renders nothing once done. */}
+              {activeTab === "equipment" && activationState?.firstProjectId === id && (
+                <div className="pt-4">
+                  <CoachingTip orgId={orgId} milestoneKey="lineItem" fallbackEyebrow="" fallbackTip="" hideWhenInactive />
+                </div>
+              )}
               <div role="tabpanel" id={`job-tabpanel-${activeTab}`} aria-labelledby={`job-tab-${activeTab}`} className="pt-4">
                 {panels[activeTab]}
               </div>
             </DetailMain>
 
             {activeTab !== "overview" && (
-              <DetailSidebar>
-                {/* D2 (#1106): coaching for the "put that gear on the job"
-                    milestone — only on the ONE project it tracks. CoachingTip
-                    checks the milestone itself and renders nothing once done. */}
-                {activeTab === "equipment" && activationState?.firstProjectId === id && (
-                  <CoachingTip orgId={orgId} milestoneKey="lineItem" fallbackEyebrow="" fallbackTip="" hideWhenInactive />
-                )}
-                <ProjectContextRail
-                  projectId={id}
-                  orgId={orgId}
-                  project={project as ProjectContextRailProject}
-                />
-              </DetailSidebar>
+              <JobContextRail
+                projectId={id}
+                orgId={orgId}
+                project={project as ProjectContextRailProject}
+                status={project.status as string}
+                activeTab={activeTab}
+                onOpenTab={setRequestedTab}
+                onOpenDiscussion={openDiscussion}
+              />
             )}
           </DetailLayout>
 

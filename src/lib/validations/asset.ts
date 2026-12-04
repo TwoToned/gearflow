@@ -15,6 +15,9 @@ export const assetSchema = z.object({
   supplierId: z.string().optional(),
   purchaseOrderNumber: z.string().max(100).optional(),
   supplierOrderId: z.string().optional(),
+  // Owner: an org member OR free text; both blank = Owned. A member wins on read.
+  ownerUserId: z.string().optional(),
+  ownerName: z.string().max(200).optional(),
   warrantyExpiry: z.union([z.literal(""), z.coerce.date()]).optional().transform(v => v === "" ? undefined : v),
   notes: z.string().max(2000).optional(),
   locationId: z.string().optional(),

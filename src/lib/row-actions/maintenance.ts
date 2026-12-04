@@ -1,4 +1,4 @@
-import { CalendarClock, CheckCircle2, ExternalLink, ListChecks, PackageCheck, Pencil, RotateCcw, Trash2, UserPlus, Wrench } from "lucide-react";
+import { Ban, CalendarClock, CheckCircle2, ClipboardCheck, Download, Play, ExternalLink, ListChecks, PackageCheck, Pencil, RotateCcw, Trash2, UserPlus, Wrench } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 
@@ -12,6 +12,8 @@ export interface MaintenanceActionCtx {
   title: string;
   onOpen: () => void;
   onEdit?: () => void;
+  /** `Asset HZ-1`: the first asset the job holds (its own page), absent for a job with none. */
+  asset?: { tag: string; onOpen: () => void };
   /** Present only for an open job (the Complete dialog, with its exact Undo). */
   onMarkDone?: () => void;
   /** Present only for a recurring preventative job with a cycle to check off. */
@@ -29,6 +31,7 @@ export function buildMaintenanceActions(ctx: MaintenanceActionCtx): ActionMenuSp
     items: compact([
       { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
       ctx.onEdit && { key: "edit", label: "Edit", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
+      ctx.asset && { key: "asset", label: `Asset ${ctx.asset.tag}`, group: "edit", icon: ExternalLink, onSelect: ctx.asset.onOpen },
       ctx.onMarkDone && { key: "mark-done", label: "Mark done…", group: "edit", icon: CheckCircle2, onSelect: ctx.onMarkDone },
       ctx.onCheckOff && { key: "check-off", label: "Check off cycle…", group: "edit", icon: ListChecks, onSelect: ctx.onCheckOff },
       ctx.onReschedule && { key: "reschedule", label: "Reschedule…", group: "organise", icon: CalendarClock, onSelect: ctx.onReschedule },
@@ -51,12 +54,22 @@ export function buildMaintenanceActions(ctx: MaintenanceActionCtx): ActionMenuSp
 }
 
 export interface MaintenanceBulkCtx {
+  /** Bulk `Mark done n`: a Pass for each open job with its default dispositions (exact whole-batch Undo). */
+  onMarkDone?: () => void;
   onReschedule?: () => void;
   onAssign?: () => void;
 }
 
 export function buildMaintenanceBulkActions(ctx: MaintenanceBulkCtx): BulkAction[] {
   const actions: (BulkAction | false | undefined)[] = [
+    ctx.onMarkDone && {
+      key: "mark-done", label: (n) => `Mark done ${n}`, group: "organise", icon: CheckCircle2, onSelect: ctx.onMarkDone,
+      confirm: {
+        title: "Mark the selected jobs done?",
+        body: "Each open job is recorded as a Pass done today, and the assets on it return to service. A job that is already done is skipped. For a Fail, labour or a next due date, complete the job from its own row.",
+        confirmLabel: "Mark done",
+      },
+    },
     ctx.onAssign && { key: "assign", label: (n) => `Assign ${n}`, group: "organise", icon: UserPlus, onSelect: ctx.onAssign },
     ctx.onReschedule && { key: "reschedule", label: (n) => `Reschedule ${n}`, group: "organise", icon: CalendarClock, onSelect: ctx.onReschedule },
   ];
@@ -74,15 +87,30 @@ export interface MaintenanceRecordCtx {
   status: string;
   onComplete?: () => void;
   onReopen?: () => void;
+  /** The shop verbs that replaced a Status select (each with the lifecycle's exact Undo). */
+  onStart?: () => void;
+  onSendToQa?: () => void;
+  onCancelJob?: () => void;
   onDelete?: () => void;
+}
+
+/** The shop verbs: each shows only for the one status it can move from (the server's `STEP_RULES`), and only with a handler. */
+function shopVerbs(ctx: MaintenanceRecordCtx): Entry[] {
+  const scheduled = ctx.status === "SCHEDULED" || !ctx.status;
+  return [
+    scheduled && ctx.onStart && { key: "start", label: "Start work", group: "edit", icon: Play, onSelect: ctx.onStart },
+    ctx.status === "IN_PROGRESS" && ctx.onSendToQa && { key: "qa", label: "Send to QA", group: "edit", icon: ClipboardCheck, onSelect: ctx.onSendToQa },
+  ];
 }
 
 export function buildMaintenanceRecordActions(ctx: MaintenanceRecordCtx): ActionMenuSpec {
   const open = ctx.status !== "COMPLETED" && ctx.status !== "CANCELLED";
   return {
     items: compact([
+      ...shopVerbs(ctx),
       open && ctx.onComplete && { key: "complete", label: "Complete…", group: "edit", icon: CheckCircle2, onSelect: ctx.onComplete },
       ctx.status === "COMPLETED" && ctx.onReopen && { key: "reopen", label: "Reopen", group: "edit", icon: RotateCcw, onSelect: ctx.onReopen },
+      open && ctx.onCancelJob && { key: "cancel-job", label: "Cancel job", group: "organise", icon: Ban, onSelect: ctx.onCancelJob },
       ctx.onDelete && {
         key: "delete",
         label: "Delete…",
@@ -120,9 +148,10 @@ export function buildMaintenancePartActions(ctx: MaintenancePartCtx): ActionMenu
 }
 
 /** The page menu: the two dialogs that replaced the old `/maintenance/due` page. A verb with no handler is ABSENT. */
-export function buildMaintenancePageMenu(ctx: { onCheckoff?: () => void; onSchedules?: () => void }): ActionMenuSpec {
+export function buildMaintenancePageMenu(ctx: { onCheckoff?: () => void; onSchedules?: () => void; onExport?: () => void }): ActionMenuSpec {
   return {
     items: compact([
+      ctx.onExport && { key: "export", label: "Export this view (CSV)", group: "reporting", icon: Download, onSelect: ctx.onExport },
       ctx.onCheckoff && { key: "checkoff", label: "Check off cycle…", group: "organise", icon: ListChecks, onSelect: ctx.onCheckoff },
       ctx.onSchedules && { key: "schedules", label: "Service schedules…", group: "organise", icon: Wrench, onSelect: ctx.onSchedules },
     ]),

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MessageCircle } from "lucide-react";
+import { Check, Eye, EyeOff, MessageCircle } from "lucide-react";
 
 import { CommentThreadPanel } from "@/components/collaboration/comment-thread-panel";
 import { StatusWord } from "@/components/ui/status-word";
@@ -110,4 +110,71 @@ export function StageCell({
       {comments && <CommentButton target={comments} lineId={item.id} />}
     </span>
   );
+}
+
+/**
+ * An accessory row's included circle (spec §7.2): filled when the accessory is on the job, empty on a removed one.
+ * Clicking it takes an included accessory off (a DEFAULT asks for its reason first) or puts a removed one back.
+ */
+export function AccessoryIncludedToggle({
+  included,
+  label,
+  onToggle,
+}: {
+  included: boolean;
+  /** Names the action: `Remove Cable (with a reason)`, `Put Cable back`. */
+  label: string;
+  /** Absent = the member cannot edit the plan: a plain, non-interactive circle. */
+  onToggle?: () => void;
+}) {
+  const circle = (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "grid size-4 shrink-0 place-items-center rounded-full border",
+        included ? "border-ok bg-ok text-paper" : "border-line text-transparent",
+      )}
+    >
+      <Check className="size-3" />
+    </span>
+  );
+  if (!onToggle) return circle;
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={included}
+      onClick={onToggle}
+      className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-elev focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {circle}
+    </button>
+  );
+}
+
+/**
+ * A group member's per-member eye: `shown` / `hidden` on the client's documents (the existing
+ * `showInGroupOnDocs` toggle; a disclosed member prints its name and quantity, never a price).
+ */
+export function GroupDisclosureEye({ shown, title, onToggle }: { shown: boolean; title: string; onToggle: () => void }) {
+  const Icon = shown ? Eye : EyeOff;
+  return (
+    <button
+      type="button"
+      aria-pressed={shown}
+      aria-label={shown ? `Hide ${title} on documents` : `Show ${title} on documents`}
+      title={shown ? "Shown under the group on documents" : "Hidden on documents"}
+      onClick={onToggle}
+      className={cn("inline-flex shrink-0 items-center gap-1 rounded-sm text-caption hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", shown ? "text-ink-2" : "text-muted")}
+    >
+      <Icon className="size-3.5" aria-hidden="true" />
+      {shown ? "shown" : "hidden"}
+    </button>
+  );
+}
+
+/** A figure in a cell the primitive does not draw (a group's derived charge, a margin). */
+export function CellFigure({ children, tone }: { children: React.ReactNode; tone?: "warn" }) {
+  return <span className={cn("font-mono text-table-cell tabular-nums", tone === "warn" ? "text-warn" : "text-ink-2")}>{children}</span>;
 }

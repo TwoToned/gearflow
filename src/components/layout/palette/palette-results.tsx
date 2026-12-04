@@ -2,8 +2,10 @@
 
 import { ChevronRight } from "lucide-react";
 import { StatusWord } from "@/components/ui/status-word";
+import { useFormatters } from "@/components/providers/format-provider";
 import { jobStatusLabel } from "@/lib/list-views/jobs";
 import { getStatusIntent } from "@/lib/status-colors";
+import { assetStatusLabels } from "@/lib/status-labels";
 import type { PaletteRow, PaletteSection } from "@/lib/palette/model";
 import { cn } from "@/lib/utils";
 import { PaletteIcon } from "./palette-icons";
@@ -23,16 +25,43 @@ interface RowProps {
 }
 
 /** The right-hand words: a job's dot-word status, a hint, and the drill affordance. */
+/** A job's rental window as a mono range (`12 Nov – 14 Nov`, one date for a one-day job). */
+function DatesWord({ dates }: { dates: NonNullable<PaletteRow["dates"]> }) {
+  const { formatDateDayMonth } = useFormatters();
+  const from = formatDateDayMonth(new Date(dates.startMs));
+  const to = formatDateDayMonth(new Date(dates.endMs));
+  return <span className="shrink-0 font-mono text-[11.5px] text-fg-3">{from === to ? from : `${from} – ${to}`}</span>;
+}
+
+/** A job status or an asset status as a dot-word: the words and intents come from their one owners. */
+function statusValue(status: string, kind: PaletteRow["statusKind"]) {
+  if (kind === "asset") return { label: assetStatusLabels[status] ?? status, intent: getStatusIntent("asset", status) };
+  return { label: jobStatusLabel(status), intent: getStatusIntent("project", status) };
+}
+
 function RowTail({ row, selected, isMobile }: Pick<RowProps, "row" | "selected" | "isMobile">) {
   return (
     <>
-      {row.status && (
-        <StatusWord status={{ label: jobStatusLabel(row.status), intent: getStatusIntent("project", row.status) }} className="shrink-0 text-[12px]" />
-      )}
+      {row.status && <StatusWord status={statusValue(row.status, row.statusKind)} className="shrink-0 text-[12px]" />}
+      {row.dates && <DatesWord dates={row.dates} />}
       {row.hint && <span className={row.hint.startsWith("/") ? KBD : "shrink-0 text-xs text-fg-3/70"}>{row.hint}</span>}
       {row.hasChildren && selected && !isMobile && <kbd className={KBD}>Tab →</kbd>}
       {row.hasChildren && isMobile && <ChevronRight className="h-4 w-4 shrink-0 text-fg-3/60" aria-hidden />}
     </>
+  );
+}
+
+/** The name block: on a phone the mono id leads it and the sub drops to a second line. */
+function RowLabel({ row, isMobile, child }: Pick<RowProps, "row" | "isMobile"> & { child: boolean }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className={cn("block truncate", child ? "text-xs" : "text-sm font-medium")}>
+        {row.mono && isMobile && <span className="mr-1.5 font-mono text-[12.5px] font-medium">{row.mono}</span>}
+        {row.title}
+        {row.subtitle && !isMobile && <span className="ml-2 text-xs font-normal text-fg-3">{row.subtitle}</span>}
+      </span>
+      {row.subtitle && isMobile && <span className="block truncate text-xs text-fg-3">{row.subtitle}</span>}
+    </span>
   );
 }
 
@@ -55,13 +84,9 @@ function Row({ row, index, selected, isMobile, nested, onActivate, onHover, regi
       )}
     >
       <PaletteIcon icon={row.icon} className={cn("h-3.5 w-3.5 shrink-0", child ? "text-fg-3/50" : "text-fg-3")} />
-      <span className="min-w-0 flex-1">
-        <span className={cn("block truncate", child ? "text-xs" : "text-sm font-medium")}>
-          {row.mono && <span className="mr-1.5 font-mono text-[12.5px] font-medium">{row.mono}</span>}
-          {row.title}
-        </span>
-        {row.subtitle && <span className="block truncate text-xs text-fg-3">{row.subtitle}</span>}
-      </span>
+      {/* §6d.3: one line on desktop (mono id, name, muted sub); the sub drops to a second line on a phone. */}
+      {row.mono && !isMobile && <span className="w-[78px] shrink-0 truncate font-mono text-[12.5px] font-medium">{row.mono}</span>}
+      <RowLabel row={row} isMobile={isMobile} child={!!child} />
       <RowTail row={row} selected={selected} isMobile={isMobile} />
     </button>
   );
@@ -96,7 +121,7 @@ export function PaletteResults({
     <div className="p-1" role="listbox" aria-label="Results">
       {laidOut.map(({ s, rows }, k) => (
         <div key={s.key} role="group" aria-label={s.label ?? undefined}>
-          {s.label && <div className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-fg-3">{s.label}</div>}
+          {s.label && <div className="px-3 pb-1 pt-2 text-[12px] font-semibold text-ink">{s.label}</div>}
           {rows.map((row, j) => {
             const i = starts[k] + j;
             return <Row key={`${row.id}-${i}`} row={row} index={i} selected={i === selectedIndex} nested {...shared} />;

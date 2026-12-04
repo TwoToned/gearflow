@@ -14,6 +14,7 @@ import {
   crewConfirmationEmail,
   crewCancellationEmail,
   crewBulkMessageEmail,
+  crewDirectMessageEmail,
 } from "@/lib/crew-emails";
 import { getConvexClient } from "@/lib/convex-client";
 import { api } from "../../convex/_generated/api";
@@ -21,7 +22,9 @@ import { getAssignmentsByProject } from "@/lib/crew-scheduling-read";
 import { getCrewMemberById } from "@/lib/crew-read";
 import { getProjectByIdMapped } from "@/lib/projects-read";
 import { buildAssignmentEmailData } from "@/lib/crew-assignment-email-data";
-import { crewMailBatchSchema } from "@/lib/validations/crew";
+import {
+  crewMailBatchSchema, crewMessageSchema, crewDirectMessageSchema, MAX_CREW_MAIL_BATCH, type CrewDirectMessageInput,
+} from "@/lib/validations/crew";
 import { canCrewCall } from "../../convex/lib/crewCallTransitions";
 
 function generateToken(): string {
@@ -319,17 +322,62 @@ async function mailCancellation(assignmentId: string, organizationId: string) {
   });
 }
 
+// ─── Direct message to crew (BK-P) ────────────────────────────────────────────
+
+/**
+ * `Message <name>…` (crew record ⋯, the rail's `Message first`): a free-text email to one or more CREW MEMBERS of
+ * this org through the same sender the offers use (`deliverSideEffectEmail`). Recipients are crew members by
+ * construction (never a client); a member who is not this org's, or has no email, is reported in `errors`, never
+ * thrown, so one bad row doesn't stop the rest. It is sent mail: the caller confirms first and there is no Undo.
+ */
+export async function sendCrewMessage(input: CrewDirectMessageInput) {
+  const { organizationId, userId, userName } = await requirePermission("crew", "update");
+  const { crewMemberIds, message, messageId } = crewDirectMessageSchema.parse(input);
+  const ids = [...new Set(crewMemberIds)];
+  const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
+
+  let sent = 0;
+  const errors: string[] = [];
+  for (const id of ids) {
+    try {
+      const member = await getCrewMemberById(id);
+      // `getById` is a global-id read: the org check is ours.
+      if (!member || member.organizationId !== organizationId) throw new Error("Crew member not found");
+      const name = `${member.firstName} ${member.lastName}`;
+      if (!member.email) throw new Error(`${name} has no email address`);
+      const email = crewDirectMessageEmail(member.firstName, message, userName, org?.name || "RVLT Flow");
+      await deliverSideEffectEmail({ idempotencyKey: `crew-message:${id}:${messageId}`, to: member.email, subject: email.subject, html: email.html });
+      sent++;
+    } catch (e) {
+      errors.push((e as Error).message);
+    }
+  }
+
+  await logActivity({
+    organizationId, userId, userName, action: "UPDATE", entityType: "crew_member", entityId: ids[0], entityName: ids.length === 1 ? "crew member" : `${ids.length} crew members`,
+    summary: `Messaged ${sent} of ${ids.length} crew ${ids.length === 1 ? "member" : "members"}`,
+  });
+  return serialize({ sent, errors, total: ids.length });
+}
+
 // ─── Bulk Message ────────────────────────────────────────────────────────────
+
+/** A filter value that is only applied when it was given. */
+const matchesWhenSet = (have: string | null | undefined, want: string | undefined): boolean => !want || have === want;
 
 export async function sendBulkMessage(
   projectId: string,
   message: string,
-  filter?: { phase?: string; crewRoleId?: string }
+  filter?: { phase?: string; crewRoleId?: string; serviceId?: string }
 ) {
-  const { organizationId, userName } = await requirePermission(
+  const { organizationId, userId, userName } = await requirePermission(
     "crew",
     "update"
   );
+  // The trust boundary: the text is bounded like every other crew mail input,
+  // and a service-scoped send (Logistics' `Message these crew`) reaches only
+  // that service's crew — never a client, never another job's people.
+  const text = crewMessageSchema.parse({ message, serviceId: filter?.serviceId }).message;
 
   // crewAssignment / crewMember / project / organization are dual-written /
   // Convex-only — read the project's assignments from Convex and replicate the
@@ -341,8 +389,9 @@ export async function sendBulkMessage(
     (a) =>
       a.status !== "CANCELLED" &&
       a.status !== "DECLINED" &&
-      (filter?.phase ? a.phase === filter.phase : true) &&
-      (filter?.crewRoleId ? a.crewRoleId === filter.crewRoleId : true),
+      matchesWhenSet(a.phase, filter?.phase) &&
+      matchesWhenSet(a.crewRoleId, filter?.crewRoleId) &&
+      matchesWhenSet(a.serviceId, filter?.serviceId),
   );
 
   const [project, org] = await Promise.all([
@@ -358,7 +407,17 @@ export async function sendBulkMessage(
     }),
   );
   // crewMember email present (mirrors `crewMember: { email: { not: null } }`).
-  const assignments = filteredAssignments.filter((a) => !!memberById.get(a.crewMemberId)?.email);
+  // One email per PERSON (a person on two calls is not mailed twice), capped
+  // at the crew-mail batch size like every other crew mail action.
+  const seenMembers = new Set<string>();
+  const assignments = filteredAssignments
+    .filter((a) => !!memberById.get(a.crewMemberId)?.email)
+    .filter((a) => {
+      if (seenMembers.has(a.crewMemberId)) return false;
+      seenMembers.add(a.crewMemberId);
+      return true;
+    })
+    .slice(0, MAX_CREW_MAIL_BATCH);
 
   let sent = 0;
   const errors: string[] = [];
@@ -371,7 +430,7 @@ export async function sendBulkMessage(
         member.firstName,
         project?.name ?? "",
         project?.projectNumber ?? "",
-        message,
+        text,
         userName,
         org?.name || "RVLT Flow"
       );
@@ -385,6 +444,17 @@ export async function sendBulkMessage(
       errors.push((e as Error).message);
     }
   }
+
+  await logActivity({
+    organizationId,
+    userId,
+    userName,
+    action: "UPDATE",
+    entityType: "project",
+    entityId: projectId,
+    entityName: project?.name ?? "",
+    summary: `Messaged ${sent} of ${assignments.length} crew${filter?.serviceId ? " on one service" : ""}`,
+  });
 
   return serialize({ sent, errors, total: assignments.length });
 }

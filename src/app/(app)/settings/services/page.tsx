@@ -32,6 +32,7 @@ import { useActiveOrganization } from "@/lib/auth-client";
 import { useCanDo } from "@/lib/use-permissions";
 import { formatCurrency } from "@/lib/formatters";
 import { FadeIn } from "@/components/ui/motion";
+import { SettingsHeaderActions } from "@/components/settings/settings-header-slot";
 
 import { Button } from "@/components/ui/button";
 import { DeleteDialog } from "@/components/ui/delete-dialog";
@@ -226,14 +227,8 @@ export default function ServiceTemplatesPage() {
   return (
     <FadeIn>
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="t-heading text-fg">Service Templates</h2>
-          <p className="text-[12px] text-fg-3">
-            Define default services that can be quickly added to jobs.
-          </p>
-        </div>
-        {canEdit && (
+      {canEdit && (
+        <SettingsHeaderActions>
           <Button
             size="sm"
             onClick={() => {
@@ -242,10 +237,10 @@ export default function ServiceTemplatesPage() {
             }}
           >
             <Plus className="mr-2 h-4 w-4" />
-            Add Template
+            Add template
           </Button>
-        )}
-      </div>
+        </SettingsHeaderActions>
+      )}
 
       <div className="rounded-lg bg-bg-surface surface-ring overflow-hidden">
         {isLoading ? (

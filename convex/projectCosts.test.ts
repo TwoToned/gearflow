@@ -101,6 +101,39 @@ describe("projectCosts.operationalCosts", () => {
     expect(r.netMargin).toBe(880);
   });
 
+  test("subHireRevenue: the sub-hired slice of the live equipment lines, derived on read (not cancelled / optional / kit child / other org)", async () => {
+    const t = makeT();
+    await seedMember(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("projects", { id: "p1", organizationId: ORG, projectNumber: "P-1", name: "Job", total: 1000, equipmentRevenue: 800, createdAt: NOW, updatedAt: NOW, liveVersionId: "v-p1" });
+      await ctx.db.insert("projectVersions", { id: "v-p1", organizationId: ORG, projectId: "p1", number: 1, contentState: "ready", createdAt: NOW, createdById: "u1" });
+      const line = (id: string, extra: Record<string, unknown>) =>
+        ctx.db.insert("projectLineItems", { id, organizationId: ORG, projectId: "p1", versionId: "v-p1", lineageId: id, quantity: 1, status: "CONFIRMED", ...extra } as never);
+      await line("l-own", { lineTotal: 500 }); // owned gear: not sub-hire
+      await line("l-sh1", { lineTotal: 300, subHireId: "sh1" }); // ungrouped sub-hire
+      await line("l-sh2", { lineTotal: 120.5, subHireId: "sh1", groupId: "g1" }); // grouped sub-hire
+      await line("l-sh-cancelled", { lineTotal: 999, subHireId: "sh1", status: "CANCELLED" });
+      await line("l-sh-optional", { lineTotal: 999, subHireId: "sh1", isOptional: true });
+      await line("l-sh-kidchild", { lineTotal: 999, subHireId: "sh1", isKitChild: true });
+    });
+    const r = await t.withIdentity(asUser).query(api.projectCosts.operationalCosts, { projectId: "p1", orgId: ORG });
+    expect(r.subHireRevenue).toBe(420.5);
+    expect(r.equipmentRevenue).toBe(800); // the slice sits INSIDE equipment revenue, never beside it
+  });
+
+  test("subHireRevenue is all-zero below the job-cost line (a noFinancials key)", async () => {
+    const t = makeT();
+    await seedMember(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("apiKeys", { id: "k1", organizationId: ORG, name: "k", prefix: "gf_live_aaaaaa", tokenHash: "h", scopes: JSON.stringify(["*"]), isActive: true, actingUserId: USER, createdById: USER, noFinancials: true });
+      await ctx.db.insert("projects", { id: "p1", organizationId: ORG, projectNumber: "P-1", name: "Job", total: 1000, createdAt: NOW, updatedAt: NOW, liveVersionId: "v-p1" });
+      await ctx.db.insert("projectVersions", { id: "v-p1", organizationId: ORG, projectId: "p1", number: 1, contentState: "ready", createdAt: NOW, createdById: "u1" });
+      await ctx.db.insert("projectLineItems", { id: "l1", organizationId: ORG, projectId: "p1", versionId: "v-p1", lineageId: "l1", quantity: 1, status: "CONFIRMED", lineTotal: 300, subHireId: "sh1" } as never);
+    });
+    const r = await t.withIdentity({ ...asUser, akid: "k1" }).query(api.projectCosts.operationalCosts, { projectId: "p1", orgId: ORG });
+    expect(r.subHireRevenue).toBe(0);
+  });
+
   test("returns empty for a project in another org (no cross-tenant leak)", async () => {
     const t = makeT();
     await seedMember(t);

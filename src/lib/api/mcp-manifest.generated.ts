@@ -100,6 +100,9 @@ export const MCP_CURATED_TOOLS: readonly McpToolManifestEntry[] = [
         "includeCancelled": {
           "type": "boolean"
         },
+        "noDates": {
+          "type": "boolean"
+        },
         "overdue": {
           "type": "boolean"
         },
@@ -160,6 +163,9 @@ export const MCP_CURATED_TOOLS: readonly McpToolManifestEntry[] = [
     "inputSchema": {
       "type": "object",
       "properties": {
+        "accessNote": {
+          "type": "string"
+        },
         "autoNumber": {
           "type": "object"
         },

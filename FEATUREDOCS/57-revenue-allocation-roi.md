@@ -43,6 +43,9 @@ On `projectLineItems`:
   never counted toward ROI. A **priced** custom item inside a group is a special case: it is part
   of the group's flat price, so it **consumes its own `lineTotal` off the pool** (owned gear splits
   the rest) and is NOT billed on top. An unpriced group's customs still bill on their own line.
+  A member the operator marked **Charge as extra** (`chargeAsExtra`, FEATUREDOCS/74, `convex/lib/groupExtra.ts`) is the
+  exception: it bills on top of the bundle, so it takes nothing from the pool and gear earns its own `lineTotal` (`DIRECT`);
+  a custom extra stays `EXCLUDED_NON_GEAR`.
 - `EXCLUDED_MANUAL` (#1249) — the operator ticked "Exclude from ROI" on this line. Takes **no**
   weight in any split (unlike sub-hire, it doesn't dilute the pool either) and never enters
   `projectModelRevenues`. Its own label rather than `NO_REVENUE` so a report can tell a deliberate

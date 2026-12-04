@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Printer } from "lucide-react";
 
+import type { RetireEffects } from "@/lib/asset-retire-effects";
 import { Button } from "@/components/ui/button";
 import { ComboboxPicker } from "@/components/ui/combobox-picker";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -23,11 +25,13 @@ import { AssetQRCode } from "@/components/assets/asset-qr-code";
  * the unit is a bare row (`canDelete`), as a second, explicit step.
  */
 export function RetireDialog({
-  open, onOpenChange, tag, deployed, canDelete, onRetire, onDelete,
+  open, onOpenChange, tag, deployed, canDelete, effects, onRetire, onDelete,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tag: string;
+  /** What Retire does to THIS unit (`retireEffects`): the jobs that hold it, then what is kept. */
+  effects: RetireEffects;
   /** The unit is out on a job right now. */
   deployed: boolean;
   /** The server's answer (`assetDetail.bundle` facts); Delete is absent when false. */
@@ -54,10 +58,21 @@ export function RetireDialog({
             <DialogHeader>
               <DialogTitle>Retire {tag}?</DialogTitle>
               <DialogDescription>
-                {deployed ? `${tag} is out on a job right now. ` : ""}It leaves the active registry and its test &amp; tag schedule is retired. Jobs that hold it
-                will show short by 1, because availability follows its status. Its history, checks and test &amp; tag records are kept, and you can reinstate it from the Retired segment.
+                {deployed ? `${tag} is out on a job right now. ` : ""}It leaves the active registry, and availability follows its status.
               </DialogDescription>
             </DialogHeader>
+            <ul className="space-y-1.5 text-table-cell text-ink-2" aria-label={`What retiring ${tag} does`}>
+              {effects.jobs.map((j) => (
+                <li key={j.projectId} className="flex gap-2">
+                  <span aria-hidden="true" className="mt-2 size-1 shrink-0 rounded-full bg-muted" />
+                  <span><Link href={`/projects/${j.projectId}`} className="font-medium text-ink hover:underline">{j.label}</Link> <span className="text-muted">{j.dates}</span> will show short by 1</span>
+                </li>
+              ))}
+              {effects.moreJobs > 0 ? <li className="pl-3 text-muted">and {effects.moreJobs} more {effects.moreJobs === 1 ? "job" : "jobs"}</li> : null}
+              {effects.kept.map((k) => (
+                <li key={k} className="flex gap-2"><span aria-hidden="true" className="mt-2 size-1 shrink-0 rounded-full bg-muted" /><span>{k}</span></li>
+              ))}
+            </ul>
             <DialogFooter className="sm:justify-between">
               {canDelete ? (
                 <button type="button" onClick={() => setStep("delete")} className="min-h-11 text-left text-table-cell text-muted underline-offset-4 hover:text-t-out hover:underline">

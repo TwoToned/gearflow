@@ -7,10 +7,12 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TaskLinkChips } from "@/components/projects/tasks-notes/task-link-chips";
 import type { TaskLink } from "@/lib/task-links";
-import { formatDateInTimezone } from "@/lib/formatters";
+import { formatWeekdayDayMonth } from "@/lib/formatters";
+import { taskDueLabel } from "@/lib/task-due-label";
+import type { JobDays } from "@/lib/task-job-days";
 import type { ActionItem } from "@/lib/primitives/types";
 import { isOpenTask } from "@/lib/project-task-groups";
-import { TASK_PRIORITY_LABELS, type ProjectTaskRow } from "@/lib/project-tasks";
+import { TASK_PRIORITY_LABELS, type ProjectTaskRow, type ProjectTaskStatus } from "@/lib/project-tasks";
 import type { Assignable, AssignTarget } from "@/lib/row-actions/task-bulk";
 import { buildTaskRowActions, dueShortcutItems, type DueShortcut } from "@/lib/row-actions/task-row";
 import { cn, focusRing } from "@/lib/utils";
@@ -37,6 +39,15 @@ export interface TaskRowProps {
   onSetDue: (when: DueShortcut) => void;
   onAssign: (target: AssignTarget) => void;
   onDelete: () => void;
+  onLink: () => void;
+  onDuplicate: () => void;
+  /** Absent when the task already leads its group. */
+  onMoveToTop?: () => void;
+  onSetStatus: (status: ProjectTaskStatus) => void;
+  /** The org's today / tomorrow (`dueShortcutDate`); absent until its clock is ready, so nothing reads as Today. */
+  dayKeys?: { today: string | null; tomorrow: string | null };
+  /** The job's own days: tags a due date that is one (`Today · load in`) and adds them to the Due menus. */
+  jobDays?: JobDays;
   /** This task's links (Slice E): chips under the assignee / due line. Absent = none shown. */
   links?: readonly TaskLink[];
   onOpenLink?: (link: TaskLink) => void;
@@ -44,6 +55,12 @@ export interface TaskRowProps {
 
 const assigneeName = (t: ProjectTaskRow): string | null =>
   t.assigneeUser?.name ?? (t.assigneeCrew ? `${t.assigneeCrew.firstName} ${t.assigneeCrew.lastName}`.trim() : null);
+
+/** A closed row is muted: `done Fri 6 Nov` or `cancelled`, no assignee or due menus. */
+function closedNote(t: ProjectTaskRow): string {
+  if (t.status === "CANCELLED") return "cancelled";
+  return t.completedAt ? `done ${formatWeekdayDayMonth(t.completedAt)}` : "done";
+}
 
 function CompletionControl({ task, selectMode, selected, onSelectedChange, onToggleDone }: Pick<TaskRowProps, "task" | "selectMode" | "selected" | "onSelectedChange" | "onToggleDone">) {
   if (selectMode) {
@@ -81,28 +98,28 @@ function AssigneeMenu({ task, assignees, onAssign }: Pick<TaskRowProps, "task" |
       label={`Assignee of ${task.title}`}
       trigger={
         <button type="button" className={cn("rounded-sm text-caption text-muted hover:text-ink hover:underline", focusRing)} aria-label={`Assignee: ${name ?? "unassigned"}`}>
-          {name ?? "Assign"}
-          {task.assigneeCrew ? <span className="ml-1 text-fg-4">crew</span> : null}
+          {name ? name.split(" ")[0] : "assign"}
+          {task.assigneeCrew ? <span className="ml-1 text-fg-4">(crew)</span> : null}
         </button>
       }
     />
   );
 }
 
-function DueMenu({ task, overdue, onSetDue }: Pick<TaskRowProps, "task" | "overdue" | "onSetDue">) {
-  // `dueDate` is stored as UTC midnight of the typed day, so it is DISPLAYED in UTC.
-  const label = task.dueDate ? formatDateInTimezone(task.dueDate, "UTC") : null;
+function DueMenu({ task, overdue, onSetDue, dayKeys, jobDays }: Pick<TaskRowProps, "task" | "overdue" | "onSetDue" | "dayKeys" | "jobDays">) {
+  // `dueDate` is stored as UTC midnight of the typed day: `Today`, `Tomorrow` or `Fri 7 Nov`, then `· overdue` or the job day.
+  const label = task.dueDate ? taskDueLabel(task.dueDate, overdue, dayKeys, jobDays) : null;
   return (
     <ActionMenu
-      spec={{ items: dueShortcutItems(task.dueDate != null, onSetDue) }}
+      spec={{ items: dueShortcutItems(task.dueDate != null, onSetDue, jobDays) }}
       label={`Due date of ${task.title}`}
       trigger={
         <button
           type="button"
           className={cn("rounded-sm text-caption hover:underline", overdue ? "font-medium text-error" : "text-muted hover:text-ink", focusRing)}
-          aria-label={label ? `Due ${label}${overdue ? ", overdue" : ""}` : "Set a due date"}
+          aria-label={label ? `Due ${label}` : "Set a due date"}
         >
-          {label ? `${overdue ? "overdue · " : ""}${label}` : "Due"}
+          {label ?? "Due"}
         </button>
       }
     />
@@ -138,15 +155,31 @@ export function TaskRow(p: TaskRowProps) {
         </div>
         {task.description ? <p className="truncate text-caption text-muted">{task.description}</p> : null}
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-          <AssigneeMenu task={task} assignees={p.assignees} onAssign={p.onAssign} />
-          <DueMenu task={task} overdue={p.overdue} onSetDue={p.onSetDue} />
+          {open ? (
+            <>
+              <AssigneeMenu task={task} assignees={p.assignees} onAssign={p.onAssign} />
+              <DueMenu task={task} overdue={p.overdue} onSetDue={p.onSetDue} dayKeys={p.dayKeys} jobDays={p.jobDays} />
+            </>
+          ) : (
+            <span className="text-caption text-faint">{closedNote(task)}</span>
+          )}
         </div>
         <div className="mt-1">
           <TaskLinkChips links={p.links} onOpen={p.onOpenLink} />
         </div>
       </div>
       <ActionMenu
-        spec={buildTaskRowActions(task, { onEdit: p.onEdit, onToggleDone: p.onToggleDone, onSetDue: p.onSetDue, onDelete: p.onDelete })}
+        spec={buildTaskRowActions(task, {
+          onEdit: p.onEdit,
+          onToggleDone: p.onToggleDone,
+          onSetDue: p.onSetDue,
+          onDelete: p.onDelete,
+          onLink: p.onLink,
+          onDuplicate: p.onDuplicate,
+          onMoveToTop: p.onMoveToTop,
+          onSetStatus: p.onSetStatus,
+          jobDays: p.jobDays,
+        })}
         label={`${task.title} actions`}
       />
     </li>

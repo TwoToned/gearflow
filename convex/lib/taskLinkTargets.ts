@@ -6,10 +6,10 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
  * per-task cap and the "does this target belong to this job and org" check, used by
  * the link write (and the unlink Undo) and by the reads that resolve a link.
  */
-export type LinkKind = "lineItem" | "file" | "discussion";
+export type LinkKind = "lineItem" | "file" | "discussion" | "service";
 export const MAX_LINKS_PER_TASK = 25;
 
-const WORDS: Record<LinkKind, string> = { lineItem: "line item", file: "file", discussion: "discussion" };
+const WORDS: Record<LinkKind, string> = { lineItem: "line item", file: "file", discussion: "discussion", service: "service" };
 export const linkTargetLabel = (kind: LinkKind): string => WORDS[kind];
 
 /**
@@ -27,6 +27,7 @@ export async function assertLinkTarget(ctx: MutationCtx | QueryCtx, orgId: strin
 export async function targetLabel(ctx: MutationCtx | QueryCtx, orgId: string, projectId: string, kind: LinkKind, linkedId: string): Promise<string | null> {
   if (kind === "lineItem") return lineItemLabel(ctx, orgId, projectId, linkedId);
   if (kind === "file") return fileLabel(ctx, orgId, projectId, linkedId);
+  if (kind === "service") return serviceLabel(ctx, orgId, projectId, linkedId);
   return discussionLabel(ctx, orgId, projectId, linkedId);
 }
 
@@ -36,6 +37,12 @@ async function lineItemLabel(ctx: Ctx, orgId: string, projectId: string, id: str
   const li = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", id)).first();
   if (!li || li.organizationId !== orgId || li.projectId !== projectId) return null;
   return li.description ?? "Line item";
+}
+
+async function serviceLabel(ctx: Ctx, orgId: string, projectId: string, id: string): Promise<string | null> {
+  const s = await ctx.db.query("projectServices").withIndex("by_cuid", (q) => q.eq("id", id)).first();
+  if (!s || s.organizationId !== orgId || s.projectId !== projectId) return null;
+  return s.title || "Service";
 }
 
 async function fileLabel(ctx: Ctx, orgId: string, projectId: string, id: string): Promise<string | null> {

@@ -45,6 +45,7 @@ export interface ProjectRow {
   siteContactName: string | null;
   siteContactPhone: string | null;
   siteContactEmail: string | null;
+  accessNote: string | null;
   loadInDate: Date | null;
   loadInTime: string | null;
   eventStartDate: Date | null;
@@ -113,6 +114,7 @@ export function mapProject(d: ConvexProject): ProjectRow {
     siteContactName: orNull(d.siteContactName),
     siteContactPhone: orNull(d.siteContactPhone),
     siteContactEmail: orNull(d.siteContactEmail),
+    accessNote: orNull(d.accessNote),
     loadInDate: toDate(d.loadInDate),
     loadInTime: orNull(d.loadInTime),
     eventStartDate: toDate(d.eventStartDate),

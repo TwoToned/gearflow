@@ -4,13 +4,19 @@ import { defaultListState } from "@/lib/list-url-state";
 import {
   OVERBOOKINGS_SPEC,
   daysForSegment,
+  filterByJob,
   filterByKind,
   flattenBoard,
+  jobOptions,
   overbookingSegments,
+  overbookingsCsv,
   pageRows,
   rowsForState,
   segFromDays,
+  shortModelsOf,
   sortRows,
+  subHireText,
+  uncoveredGearRows,
 } from "./overbookings";
 
 const DAY = 86_400_000;
@@ -73,7 +79,65 @@ describe("the window", () => {
     expect([segFromDays("7"), segFromDays("14"), segFromDays("30"), segFromDays("60"), segFromDays("x"), segFromDays(null)]).toEqual(["week", "month", "month", "all", null, null]);
   });
 
-  it("only the open window carries a count (one bundle per window)", () => {
+  it("before the window counts arrive only the open window carries its own total", () => {
     expect(overbookingSegments("month", 6).map((s) => [s.key, s.count])).toEqual([["week", undefined], ["month", 6], ["all", undefined]]);
+  });
+
+  it("with the server's window counts every word prints its own number", () => {
+    expect(overbookingSegments("month", 6, { "7": 2, "30": 6, "90": 9 }).map((s) => s.count)).toEqual([2, 6, 9]);
+  });
+});
+
+describe("sub-hire cover", () => {
+  const cover = [{ orderId: "o", orderNumber: "SH-1", status: "DRAFT" as const, supplierName: "Big Picture", quantity: 1 }];
+
+  it("a covered hard row reads Requested · supplier; an uncovered one a dash; sale and crew keep their words", () => {
+    expect(subHireText({ group: "overbooked", cover })).toBe("Requested · Big Picture");
+    expect(subHireText({ group: "overbooked", cover: [...cover, { ...cover[0], supplierName: "Other" }] })).toBe("Requested · Big Picture +1");
+    expect(subHireText({ group: "overbooked", cover: [] })).toBe("—");
+    expect(subHireText({ group: "sale" })).toBe("reorder instead");
+    expect(subHireText({ group: "crew" })).toBe("n/a");
+  });
+
+  it("Sub-hire n short counts only hard rows with no cover, and the dialog carries each job's own shortfall", () => {
+    const board = {
+      ...BOARD,
+      gearHard: [
+        { ...BOARD.gearHard[0], qty: 3, projects: [proj(1), proj(2)], jobShorts: [{ projectId: "p1", qty: 2 }, { projectId: "p2", qty: 1 }] },
+        { modelId: "m9", modelName: "Covered", qty: 1, spanStart: DAY, spanEnd: DAY, projects: [proj(3)], jobShorts: [{ projectId: "p3", qty: 1 }], cover },
+      ],
+    };
+    const rows = flattenBoard(board);
+    const open = uncoveredGearRows(rows);
+    expect(open.map((r) => r.id)).toEqual(["gear:hard:m1"]);
+    const models = shortModelsOf(open);
+    expect(models).toHaveLength(1);
+    expect(models[0].jobs.map((j) => [j.id, j.qty])).toEqual([["p1", 2], ["p2", 1]]);
+    expect(shortModelsOf(rows.filter((r) => r.id === "gear:hard:m9"))[0].jobs).toHaveLength(1);
+  });
+
+  it("a row without per-job figures offers the batch nothing", () => {
+    expect(shortModelsOf(flattenBoard(BOARD).filter((r) => r.subHire))).toEqual([]);
+  });
+});
+
+describe("Job filter, page menu data and export", () => {
+  it("Job lists every distinct job on the board by number, and filtering keeps the rows that involve it", () => {
+    const rows = flattenBoard(BOARD as never);
+    expect(jobOptions(rows)).toEqual([
+      { value: "p1", label: "#PRJ-1 Job 1" },
+      { value: "p2", label: "#PRJ-2 Job 2" },
+    ]);
+    const onlyP2 = filterByJob(rows, ["p2"]);
+    expect(onlyP2.every((r) => r.jobs.some((j) => j.id === "p2"))).toBe(true);
+    expect(onlyP2.length).toBeLessThan(rows.length);
+    expect(filterByJob(rows, undefined)).toBe(rows);
+    expect(rowsForState(rows, { ...defaultListState(OVERBOOKINGS_SPEC), filters: { job: ["p2"] } }).length).toBe(onlyP2.length);
+  });
+
+  it("the CSV carries issue, kind, short, jobs, dates and the sub-hire word", () => {
+    const csv = overbookingsCsv(flattenBoard(BOARD as never));
+    expect(csv.split("\n")[0]).toBe("Issue,Kind,Short by,Jobs,Dates,Sub-hire");
+    expect(csv).toContain("SM58,Overbooked,2 short");
   });
 });

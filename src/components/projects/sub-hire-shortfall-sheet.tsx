@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ComboboxPicker } from "@/components/ui/combobox-picker";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useFormatters } from "@/components/providers/format-provider";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -34,6 +35,20 @@ import type { LineItemData } from "./equipment-row-types";
 export interface ShortfallTarget {
   item: LineItemData;
   short: number;
+  /** The short line's category name, for the `Lands in <category>` note (the new line is placed there). */
+  categoryName?: string;
+}
+
+/** Attach the short line's category name. A line does not carry its category: the tree position is the placement,
+ *  so the category is the one whose loose lines or groups hold it (the server places by the stored `categoryId`). */
+export function shortfallWithCategory(
+  target: ShortfallTarget | null,
+  categories: { name: string; lineItems?: { id: string }[]; groups?: { lineItems?: { id: string }[] }[] }[],
+): ShortfallTarget | null {
+  if (!target) return target;
+  const id = target.item.id;
+  const cat = categories.find((c) => c.lineItems?.some((i) => i.id === id) || c.groups?.some((g) => g.lineItems?.some((i) => i.id === id)));
+  return cat ? { ...target, categoryName: cat.name } : target;
 }
 
 interface DraftOrderRef {
@@ -118,6 +133,9 @@ function ShortfallBody({ target, ...p }: Omit<SubHireShortfallSheetProps, "targe
   const [duration, setDuration] = useState(String(item.duration ?? 1));
   const [unitCharge, setUnitCharge] = useState(item.unitPrice == null ? "" : String(Number(item.unitPrice)));
   const [trim, setTrim] = useState(item.quantity > short);
+  // The new line's documents flags (defaults: on the quote, not shown as sub-hired).
+  const [onQuote, setOnQuote] = useState(true);
+  const [asSubhired, setAsSubhired] = useState(false);
   const [supplierQuery, setSupplierQuery] = useState("");
   const results = useSupplierSearch(p.orgId, useDebouncedValue(supplierQuery, 200));
   const picked = useSupplier(supplierId || undefined);
@@ -131,30 +149,38 @@ function ShortfallBody({ target, ...p }: Omit<SubHireShortfallSheetProps, "targe
 
   const quantity = toNum(qty) ?? 0;
   const preview = previewShortfall({ quantity, unitCost: toNum(unitCost), unitCharge: toNum(unitCharge), duration: toNum(duration) ?? 1 });
-  const draft = p.draftOrders.find((o) => o.supplierId === supplierId);
+  const supplierDraft = p.draftOrders.find((o) => o.supplierId === supplierId);
+  // The order is an explicit choice when the supplier already has a draft on this job (default: add to it).
+  const [newOrder, setNewOrder] = useState(false);
+  const draft = newOrder ? undefined : supplierDraft;
   const canTrim = item.quantity > quantity;
 
   const mutation = useServerMutation({
     // ONE server transaction (order + item + trim); the same Zod bounds the server mirrors run first.
-    mutationFn: () =>
-      writes.coverShortfall({
+    mutationFn: async () => {
+      const itemInput = subHireItemSchema.parse({
+        modelId: item.modelId ?? undefined,
+        description: modelName,
+        quantity,
+        unitCost: toNum(unitCost) ?? 0,
+        unitCharge: toNum(unitCharge) ?? 0,
+        pricingType,
+        duration: toNum(duration) ?? 1,
+        discount: 0,
+        // Part of the ONE atomic cover, always explicit: what the switches show is what is stored.
+        showOnQuote: onQuote,
+        showOnDocs: asSubhired,
+      });
+      return writes.coverShortfall({
         lineItemId: item.id,
         supplierId,
         draftOrderId: draft?.id,
         hireStart: p.hireStart ?? undefined,
         hireEnd: p.hireEnd ?? undefined,
-        item: subHireItemSchema.parse({
-          modelId: item.modelId ?? undefined,
-          description: modelName,
-          quantity,
-          unitCost: toNum(unitCost) ?? 0,
-          unitCharge: toNum(unitCharge) ?? 0,
-          pricingType,
-          duration: toNum(duration) ?? 1,
-          discount: 0,
-        }),
+        item: itemInput,
         trimLine: trim && canTrim,
-      }),
+      });
+    },
     onSuccess: (done) => {
       toast.success(`Sub-hire added for ${modelName}`, {
         action: { label: "Undo", onClick: () => void done.undo().catch((e: Error) => toast.error(e.message)) },
@@ -207,6 +233,31 @@ function ShortfallBody({ target, ...p }: Omit<SubHireShortfallSheetProps, "targe
             <Checkbox checked={trim} onCheckedChange={(c) => setTrim(c === true)} />
             Reduce this line to the {item.quantity - quantity} we hold in stock (the sub-hire carries the rest)
           </label>
+        )}
+        <div className="space-y-2" role="group" aria-label="Client documents">
+          <label className="flex items-center justify-between gap-3 text-table-cell text-ink-2">
+            Show on quote
+            <Switch checked={onQuote} onCheckedChange={setOnQuote} aria-label="Show on quote" />
+          </label>
+          <label className="flex items-center justify-between gap-3 text-table-cell text-ink-2">
+            Show as sub-hired
+            <Switch checked={asSubhired} onCheckedChange={setAsSubhired} aria-label="Show as sub-hired" />
+          </label>
+        </div>
+        {supplierDraft && (
+          <div role="radiogroup" aria-label="Order" className="space-y-1">
+            <label className="flex items-center gap-2 text-table-cell text-ink-2">
+              <input type="radio" name="shortfall-order" checked={!newOrder} onChange={() => setNewOrder(false)} />
+              Add to draft order {supplierDraft.orderNumber}
+            </label>
+            <label className="flex items-center gap-2 text-table-cell text-ink-2">
+              <input type="radio" name="shortfall-order" checked={newOrder} onChange={() => setNewOrder(true)} />
+              New order
+            </label>
+          </div>
+        )}
+        {target.categoryName && (
+          <p className="text-caption text-muted">Lands in {target.categoryName}, next to this line.</p>
         )}
         <p className="text-caption text-muted">
           {supplierId ? (draft ? `Adds to draft order ${draft.orderNumber}.` : "Creates a new draft order.") : "Pick a supplier."}

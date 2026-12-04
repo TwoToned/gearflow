@@ -245,6 +245,7 @@ describe("attachServiceCrew", () => {
     expect(r.crewAssignments[0]).toEqual({
       id: "a1",
       status: "CONFIRMED",
+      preferred: false,
       estimatedCost: 200,
       startDate: null,
       endDate: null,

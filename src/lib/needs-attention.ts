@@ -25,11 +25,13 @@ export interface NeedsAttentionLine {
 }
 
 export interface NeedsAttentionInput {
-  blockers?: { projectId: string }[];
+  blockers?: { projectId: string; projectNumber?: string; projectName?: string }[];
   stats?: { overdueReturnJobs?: number; overdueTruncated?: boolean };
   maintenance?: { maintenanceDue?: number; modelsDueForService?: number; maintenanceTruncated?: boolean };
   subHireOverdue?: number;
-  overbookings?: { hardCount: number; pencilledCount: number; saleStockCount: number };
+  /** The longest-overdue order, for the muted detail (`SH-0012 Scene Change`). */
+  subHireFirst?: { orderNumber: string; supplierName: string | null } | null;
+  overbookings?: { hardCount: number; pencilledCount: number; saleStockCount: number; firstPencilledJobs?: string[] };
   crewOffers?: number;
   finance?: {
     overdueCount?: number;
@@ -48,6 +50,12 @@ export interface NeedsAttentionInput {
    */
   canOpen: (link: DashboardLink) => boolean;
   formatMoney: (n: number) => string;
+}
+
+/** `#2341 Hilton gala`: the job a line is about, as its muted detail. */
+function jobLabel(number?: string, name?: string): string | undefined {
+  const s = [number ? `#${number}` : null, name].filter(Boolean).join(" ");
+  return s || undefined;
 }
 
 function line(
@@ -72,13 +80,15 @@ function line(
 function jobLines(i: NeedsAttentionInput): (NeedsAttentionLine | null)[] {
   const first = i.blockers?.[0];
   return [
-    first ? line("blockers", i.blockers?.length, ["blocker needs you", "blockers need you"], "error", blockerLink(first.projectId)) : null,
+    first ? line("blockers", i.blockers?.length, ["blocker needs you", "blockers need you"], "error", blockerLink(first.projectId), { detail: jobLabel(first.projectNumber, first.projectName) }) : null,
     i.overdueTileOnBoard
       ? null
       : line("overdueReturns", i.stats?.overdueReturnJobs, ["overdue return", "overdue returns"], "error", DASHBOARD_LINKS.overdueReturns, {
           truncated: i.stats?.overdueTruncated,
         }),
-    line("subHireOverdue", i.subHireOverdue, ["sub-hire overdue", "sub-hires overdue"], "error", DASHBOARD_LINKS.subHireOverdue),
+    line("subHireOverdue", i.subHireOverdue, ["sub-hire overdue", "sub-hires overdue"], "error", DASHBOARD_LINKS.subHireOverdue, {
+      detail: i.subHireFirst ? [i.subHireFirst.orderNumber, i.subHireFirst.supplierName].filter(Boolean).join(" ") : undefined,
+    }),
   ];
 }
 
@@ -97,7 +107,9 @@ function gearLines(i: NeedsAttentionInput): (NeedsAttentionLine | null)[] {
   const m = i.maintenance;
   return [
     line("hardOverbookings", o?.hardCount, ["hard overbooking", "hard overbookings"], "error", DASHBOARD_LINKS.overbookings),
-    line("pencilled", o?.pencilledCount, ["pencilled collision", "pencilled collisions"], "warning", DASHBOARD_LINKS.overbookings),
+    line("pencilled", o?.pencilledCount, ["pencilled collision", "pencilled collisions"], "warning", DASHBOARD_LINKS.overbookings, {
+      detail: o?.firstPencilledJobs && o.firstPencilledJobs.length > 1 ? o.firstPencilledJobs.map((n) => `#${n}`).join(" vs ") : undefined,
+    }),
     line("saleStock", o?.saleStockCount, ["sale stock to procure", "sale stock to procure"], "warning", DASHBOARD_LINKS.overbookings),
     line("maintenanceDue", m?.maintenanceDue, ["maintenance due", "maintenance due"], "warning", DASHBOARD_LINKS.maintenanceDue, {
       truncated: m?.maintenanceTruncated,

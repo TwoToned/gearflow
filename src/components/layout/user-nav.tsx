@@ -101,6 +101,55 @@ function UserMenuItems({ myCrewId, isSiteAdmin, name, email }: {
   );
 }
 
+/** The session user's site-level role (Better Auth's admin plugin adds it to the user). */
+const siteRoleOf = (user: unknown): string | undefined => (user as { role?: string } | undefined)?.role;
+
+/** The avatar: the profile's own (live) image first, the session's cached one second. */
+const pickImage = (profile?: { image?: string | null } | null, user?: { image?: string | null } | null) => profile?.image || user?.image;
+
+function useUserNavFacts() {
+  const { data: session } = useSession();
+  const user = session?.user;
+  const isSiteAdmin = isSiteAdminRole(siteRoleOf(user));
+  const { data: activeOrg } = useActiveOrganization();
+  const myCrewId = useMyCrewId(activeOrg?.id);
+  // Fetch profile for up-to-date avatar (session cookie cache may be stale).
+  // Shared store so an account-page avatar/name edit live-updates this nav.
+  const { data: profile } = useProfile(user?.id);
+  return { name: user?.name, email: user?.email, image: pickImage(profile, user), orgName: activeOrg?.name, isSiteAdmin, myCrewId };
+}
+
+function UserNavTrigger({ collapsed, name, image, subtitle, ...rest }: {
+  collapsed: boolean;
+  name: string | undefined;
+  image: string | null | undefined;
+  subtitle: string | undefined;
+} & React.ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      aria-label="Account menu"
+      {...rest}
+      className={cn(
+        "flex w-full cursor-pointer items-center rounded-[var(--r)] transition-colors hover:bg-elev data-[state=open]:bg-elev",
+        FOCUS,
+        collapsed ? "justify-center py-1.5" : "gap-2.5 px-2 py-2",
+      )}
+    >
+      <UserAvatar user={{ name, image }} size="sm" className="rounded-lg" />
+      {!collapsed && (
+        <>
+          <span className="grid flex-1 text-left leading-tight">
+            <span className="truncate text-[13px] font-medium text-ink">{name || "User"}</span>
+            <span className="truncate text-[11px] text-muted">{subtitle}</span>
+          </span>
+          <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted" />
+        </>
+      )}
+    </button>
+  );
+}
+
 /**
  * The user menu is PERSONAL (D69): account, crew profile, admin, Theme words,
  * Keyboard shortcuts, Sign out last and red. The org list moved to the sidebar
@@ -111,43 +160,14 @@ function UserMenuItems({ myCrewId, isSiteAdmin, name, email }: {
  * paint), so each view says which it is instead of reading the JS state.
  */
 export function UserNav({ compact }: { compact?: boolean } = {}) {
-  const { data: session } = useSession();
   const { state, isMobile } = useSidebar();
   const collapsed = compact ?? (state === "collapsed" && !isMobile);
-
-  const user = session?.user;
-  const isSiteAdmin = isSiteAdminRole((user as { role?: string } | undefined)?.role);
-  const { data: activeOrg } = useActiveOrganization();
-  const myCrewId = useMyCrewId(activeOrg?.id);
-
-  // Fetch profile for up-to-date avatar (session cookie cache may be stale).
-  // Shared store so an account-page avatar/name edit live-updates this nav.
-  const { data: profile } = useProfile(user?.id);
-  const userImage = profile?.image || user?.image;
+  const f = useUserNavFacts();
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label="Account menu"
-          className={cn(
-            "flex w-full cursor-pointer items-center rounded-[var(--r)] transition-colors hover:bg-elev data-[state=open]:bg-elev",
-            FOCUS,
-            collapsed ? "justify-center py-1.5" : "gap-2.5 px-2 py-2",
-          )}
-        >
-          <UserAvatar user={{ name: user?.name, image: userImage }} size="sm" className="rounded-lg" />
-          {!collapsed && (
-            <>
-              <span className="grid flex-1 text-left leading-tight">
-                <span className="truncate text-[13px] font-medium text-ink">{user?.name || "User"}</span>
-                <span className="truncate text-[11px] text-muted">{activeOrg?.name ?? user?.email}</span>
-              </span>
-              <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted" />
-            </>
-          )}
-        </button>
+        <UserNavTrigger collapsed={collapsed} name={f.name} image={f.image} subtitle={f.orgName ?? f.email} />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         className="w-56"
@@ -155,7 +175,7 @@ export function UserNav({ compact }: { compact?: boolean } = {}) {
         side={collapsed ? "right" : "top"}
         sideOffset={collapsed ? 8 : 4}
       >
-        <UserMenuItems myCrewId={myCrewId} isSiteAdmin={isSiteAdmin} name={user?.name} email={user?.email} />
+        <UserMenuItems myCrewId={f.myCrewId} isSiteAdmin={f.isSiteAdmin} name={f.name} email={f.email} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

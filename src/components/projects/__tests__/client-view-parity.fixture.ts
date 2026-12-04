@@ -63,6 +63,8 @@ const lineItemDocs = [
   doc({ id: "lectern", description: "Timber lectern", categoryId: "cat-audio", groupId: "g-lectern", showInGroupOnDocs: true }),
   doc({ id: "gooseneck", modelId: "m-mx418", categoryId: "cat-audio", groupId: "g-lectern", quantity: 2, showInGroupOnDocs: true }),
   doc({ id: "lecternLight", description: "Lectern light", categoryId: "cat-audio", groupId: "g-lectern" }),
+  // BK-E4: billed BESIDE the bundle, so the quote prints it as its own priced row under the group (never as a disclosed child).
+  doc({ id: "lecternPlinth", description: "Lectern plinth hire", categoryId: "cat-audio", groupId: "g-lectern", chargeAsExtra: true, unitPrice: 45, lineTotal: 45, showInGroupOnDocs: true }),
   doc({ id: "antennaKit", kitId: "k2", description: "Antenna kit", categoryId: "cat-audio", groupId: "g-lectern", showInGroupOnDocs: true }),
   doc({ id: "antennaMember", description: "Paddle antenna", isKitChild: true, childKind: "KIT", parentLineItemId: "antennaKit" }),
   // ── Lighting (rolled up) ──

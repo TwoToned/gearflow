@@ -77,8 +77,12 @@ export async function createModel(page: Page, modelName: string): Promise<void> 
 export async function createAssetForModel(page: Page, modelName: string): Promise<void> {
   await page.goto("/assets/registry/new");
   await page.getByRole("button", { name: "Select a model" }).click();
-  await page.getByPlaceholder("Search models").fill(modelName);
-  await page.getByRole("button", { name: modelName, exact: true }).click();
+  await page.getByPlaceholder("Type a model, Enter picks the top result").fill(modelName);
+  // Enter does nothing while the filtered list is empty (the just-created model may not have reached the lookups yet): wait for its option first.
+  await page.getByRole("button", { name: new RegExp(modelName) }).first().waitFor({ timeout: 40000 });
+  await page.keyboard.press("Enter");
+  // The tag is required and prefilled asynchronously: Create before it lands fails validation.
+  await expect(page.locator("#asset-tag")).not.toHaveValue("", { timeout: 20000 });
   await page.getByRole("button", { name: "Create asset" }).click();
   await page.waitForURL(/\/assets\/registry\/(?!new$)[^/]+$/, { timeout: 20000 });
 }
@@ -134,6 +138,8 @@ export async function addModelLineItem(page: Page, projectId: string, modelName:
  */
 export async function addModelViaAddBar(page: Page, modelName: string): Promise<void> {
   await page.getByRole("tab", { name: "Equipment", exact: true }).click();
+  // The job tab's AddBar lives in the `+ Add` popover (EquipmentAdd): it is only in the DOM once opened.
+  await page.locator('button[data-tour-anchor="tour-equipment-add"]').click();
   const bar = page.getByRole("combobox", { name: "Add to list" });
   await bar.fill(modelName);
   await page.getByRole("option", { name: new RegExp(modelName) }).first().waitFor({ timeout: 40000 });

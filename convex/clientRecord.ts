@@ -7,6 +7,7 @@ import { canSeeJobCost } from "./lib/crewPayVisibility";
 import { collectCapped } from "./lib/pagination";
 import { effectiveQuoteStatus } from "./lib/quoteState";
 import { resolveNow } from "./lib/projectSegments";
+import { clientFacts } from "./lib/clientListFacts";
 
 /**
  * The client record's account view (UX Phase 13, spec §9m, `Quotes & invoices` tab): the
@@ -22,13 +23,23 @@ export const agentOps: AgentOpsAnnotations = {
 
 const CAP = 200;
 
+/** `snapshot.total` of a quote revision when it is a finite number, else `null`. */
+function snapshotTotal(snapshot: unknown): number | null {
+  const t = (snapshot as { total?: unknown } | null | undefined)?.total;
+  return typeof t === "number" && Number.isFinite(t) ? t : null;
+}
+
 /** The quotes on a client's jobs, org-checked per row (`by_projectId` is global), bounded per job. */
 async function loadQuotes(ctx: QueryCtx, orgId: string, jobs: Doc<"projects">[], now: number) {
   const quotes = [];
   for (const p of jobs) {
     const rows = await collectCapped(ctx.db.query("quotes").withIndex("by_projectId", (q) => q.eq("projectId", p.id)), 50);
     for (const q of rows.rows.filter((r) => r.organizationId === orgId)) {
-      quotes.push({ id: q.id, projectId: p.id, projectNumber: p.projectNumber, version: q.version, label: q.label ?? null, status: effectiveQuoteStatus(q, now), validUntil: q.validUntil ?? null, sentAt: q.sentAt ?? null });
+      quotes.push({
+        id: q.id, projectId: p.id, projectNumber: p.projectNumber, version: q.version, label: q.label ?? null, status: effectiveQuoteStatus(q, now), validUntil: q.validUntil ?? null, sentAt: q.sentAt ?? null, hasPdf: !!q.pdfFileId,
+        // The total frozen onto this revision at send (never recomputed); a pre-snapshot or malformed row has none.
+        total: snapshotTotal(q.snapshot),
+      });
     }
   }
   return quotes;
@@ -55,8 +66,15 @@ export const clientAccount = query({
         .map((i) => ({
           id: i.id, invoiceNumber: i.invoiceNumber ?? null, projectId: i.projectId, projectNumber: numberOf.get(i.projectId) ?? null, status: i.status,
           paymentStatus: i.paymentStatus ?? null, total: i.total, amountPaid: i.amountPaid ?? 0, dueDate: i.dueDate ?? null,
+          // The stored copy exists (never a regenerate): the row's `Open PDF` is offered only then.
+          hasPdf: !!i.pdfFileId,
         })),
       quotes: quotes.sort((a, b) => (b.sentAt ?? 0) - (a.sentAt ?? 0)),
+      // The Jobs tab's per-job figure: the job's stored `total` (the same number the client's Quoted / Lifetime read),
+      // behind the job-cost line like everything else here. Absent total = no entry (a dash), never 0.
+      // The headline figures, from the ONE derivation the Clients list uses (quoted = jobs still quoting, lifetime = every job but cancelled).
+      facts: (({ quoted, lifetime }) => ({ quoted: quoted ?? 0, lifetime: lifetime ?? 0 }))(clientFacts(jobs, invoices.rows.filter((i) => i.organizationId === orgId), Math.floor(now / 86_400_000), true)),
+      jobTotals: jobs.filter((p) => typeof p.total === "number").map((p) => ({ projectId: p.id, total: p.total as number })),
       truncated: invoices.truncated || projects.truncated,
     };
   },

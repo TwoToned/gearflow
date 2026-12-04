@@ -8,8 +8,11 @@ import { api } from "../../../convex/_generated/api";
 import { PrintTagsDialog } from "@/components/test-tag/print-tags-dialog";
 import { ReportsDialog } from "@/components/test-tag/reports-dialog";
 import { ScheduleTestDialog } from "@/components/test-tag/schedule-test-dialog";
+import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import type { ListPrimary } from "@/components/ui/list-page-parts";
+import { ToneText } from "@/components/ui/list-cells";
+import { StatusWord } from "@/components/ui/status-word";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
@@ -20,6 +23,9 @@ import { useStableNow } from "@/hooks/use-stable-now";
 import { useTestProfiles } from "@/hooks/use-test-profiles";
 import { useTestTagWrites } from "@/hooks/use-test-tag-writes";
 import { useActiveOrganization } from "@/lib/auth-client";
+import { downloadCsv } from "@/lib/download-csv";
+import { exportTestTagView } from "@/server/list-export-gear";
+import { plural } from "@/lib/list-write-toast";
 import {
   TEST_TAG_COLUMNS,
   TEST_TAG_ITEM_HEADER,
@@ -29,6 +35,7 @@ import {
   testTagQueryArgs,
   testTagRowOf,
   testTagSegments,
+  overdueDays,
   type TestTagSource,
 } from "@/lib/list-views/test-tag";
 import { announceListWrite } from "@/lib/list-write-toast";
@@ -36,8 +43,20 @@ import { buildTestTagActions, buildTestTagBulkActions, buildTestTagPageMenu } fr
 import { showError } from "@/lib/show-error";
 import type { ScheduleItem } from "@/lib/test-tag-schedule";
 import { itemHistoryReportUrl } from "@/lib/test-tag-reports";
+import type { LineRowData } from "@/lib/primitives/types";
 import { useCanDo } from "@/lib/use-permissions";
 import type { OrgSettings } from "@/lib/org-settings-types";
+
+/** `Export registry (CSV)`: every item matching the current filters (the server rebuilds them from the URL). */
+async function exportRegistry(now: number) {
+  try {
+    const r = await exportTestTagView({ query: window.location.search.replace(/^\?/, ""), now });
+    downloadCsv(r.csv, "test-and-tag.csv");
+    toast.success(r.truncated ? `Exported the first ${plural(r.count, "item")} of this view` : `Exported ${plural(r.count, "item")}`);
+  } catch (e) {
+    showError(e, { fallbackTitle: "Could not export" });
+  }
+}
 
 /** Keyed by org: the seen-row cache and the selection never leak across an org switch. */
 export function TestTagList() {
@@ -106,25 +125,29 @@ function TestTagListInner({ orgId }: { orgId: string | undefined }) {
     }
   };
 
-  const rows = items.map((t) =>
-    testTagRowOf(
+  const rows = items.map((t) => {
+    const row = testTagRowOf(
       t,
       buildTestTagActions({
         onOpen: () => router.push(`/test-and-tag/${t.id}`),
         onQuickTest: canCreate ? () => router.push("/scan?mode=tt") : undefined,
         onReactivate: canUpdate && t.state === "RETIRED" ? () => void reactivate(t.id, t.testTagId) : undefined,
         onSchedule: canSchedule && t.state !== "RETIRED" ? () => setScheduling([scheduleItem(t)]) : undefined,
+        onPrintTag: () => setPrinting([t.id]),
         onExportReport: canReport ? () => void window.open(itemHistoryReportUrl(t.id), "_blank") : undefined,
       }),
-    ),
-  );
-  const primary: ListPrimary | undefined = canCreate ? { label: "Register item", onSelect: () => router.push("/test-and-tag/new") } : undefined;
+    );
+    return { ...row, cells: testTagCells(row, t, now) };
+  });
+  const primary: ListPrimary | undefined = canCreate ? { label: "+ Register item", onSelect: () => router.push("/test-and-tag/new") } : undefined;
 
   return (
     <>
     <ListPage
       spec={TEST_TAG_SPEC}
       title="Test & tag"
+      titleMenu={gearListSwitchMenu("test-tag", router.push)}
+      subline="Electrical safety tests and when each is next due"
       noun="items"
       bulkNoun="item"
       searchPlaceholder="Search tag ID, description, make or serial"
@@ -142,6 +165,7 @@ function TestTagListInner({ orgId }: { orgId: string | undefined }) {
         onSync: canCreate ? () => void sync() : undefined,
         onQuickTest: canCreate ? () => router.push("/scan?mode=tt") : undefined,
         onReports: canReport ? () => setReportsOpen(true) : undefined,
+        onExport: () => void exportRegistry(now),
       })}
       bulk={(ids) =>
         buildTestTagBulkActions({
@@ -160,4 +184,13 @@ function TestTagListInner({ orgId }: { orgId: string | undefined }) {
       <ScheduleTestDialog items={scheduling} onClose={() => setScheduling(null)} />
     </>
   );
+}
+
+/** Desktop cells: Result is the state's dot-word (Passed green, Failed / Overdue red, Due amber); Next due reads `7d overdue` in red. */
+function testTagCells(row: LineRowData, t: TestTagSource, now: number): Record<string, React.ReactNode> {
+  const days = overdueDays(t, now);
+  return {
+    ...(row.status ? { result: <StatusWord status={row.status} /> } : {}),
+    ...(days !== undefined ? { nextDue: <ToneText tone="error">{`${days}d overdue`}</ToneText> } : {}),
+  };
 }

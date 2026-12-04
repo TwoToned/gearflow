@@ -41,8 +41,13 @@ export async function recordRowOp(
     actor: { userId: string; userName: string };
     now: number;
     summary: string;
-    action: "CREATE" | "UPDATE" | "DELETE";
+    /** The audit `action` word (`CREATE` / `UPDATE` / `DELETE`, or a domain word such as `INVOICE_DELETED`). */
+    action: string;
     op: Omit<RowOp, "authorId" | "serverSavedAt">;
+    /** The job the row belongs to, so the audit row stays filterable by project. */
+    projectId?: string;
+    /** Extra audit `metadata` (e.g. the pricing-lock stamp `afterLockAuditMetadata`). */
+    metadata?: Record<string, unknown>;
   },
 ): Promise<void> {
   const rowOp: RowOp = { ...a.op, authorId: a.actor.userId, serverSavedAt: Date.now() };
@@ -57,6 +62,8 @@ export async function recordRowOp(
     userName: a.actor.userName,
     summary: a.summary,
     details: { rowOp },
+    ...(a.projectId ? { projectId: a.projectId } : {}),
+    ...(a.metadata ? { metadata: a.metadata } : {}),
     createdAt: a.now,
   });
 }

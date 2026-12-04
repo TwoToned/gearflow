@@ -9,6 +9,7 @@ describe("buildJobActions", () => {
   it("a live job: status, organise verbs, then a confirmed Cancel last; no Delete", () => {
     const spec = buildJobActions({ title: "Gig", status: "QUOTED" }, all);
     expect(keys(spec)).toEqual(["set-status", "duplicate", "template", "cancel"]);
+    expect(spec.items.at(-1)!.label).toBe("Cancel job…");
     const cancel = spec.items.at(-1)!;
     expect(cancel.danger).toBe(true);
     expect(cancel.confirm?.confirmLabel).toBe("Cancel job");
@@ -27,6 +28,12 @@ describe("buildJobActions", () => {
     expect(spec.items.at(-1)!.confirm).toBeDefined();
   });
 
+  it("Open and Warehouse page lead the menu when the caller has them", () => {
+    const spec = buildJobActions({ title: "Gig", status: "CONFIRMED" }, { ...all, onOpen: vi.fn(), onOpenWarehouse: vi.fn() });
+    expect(keys(spec).slice(0, 3)).toEqual(["open", "warehouse", "set-status"]);
+    expect(keys(buildJobActions({ title: "Gig", status: "CONFIRMED" }, { onOpen: vi.fn() }))).toEqual(["open"]);
+  });
+
   it("an omitted handler makes the verb ABSENT, not disabled", () => {
     expect(keys(buildJobActions({ title: "Gig", status: "QUOTED" }, {}))).toEqual([]);
     expect(keys(buildJobActions({ title: "Gig", status: "QUOTED" }, { onDuplicate: vi.fn() }))).toEqual(["duplicate"]);
@@ -40,6 +47,12 @@ describe("buildJobBulkActions", () => {
     expect(acts.at(-1)!.danger).toBe(true);
     expect(acts.at(-1)!.confirm).toBeDefined();
     expect(buildJobBulkActions({})).toEqual([]);
+  });
+
+  it("Assign PM… sits after Set status and is absent without a handler", () => {
+    const acts = buildJobBulkActions({ onSetStatus: vi.fn(), onAssignPm: vi.fn(), onAddTag: vi.fn() });
+    expect(acts.map((a) => a.label(2))).toEqual(["Set status 2", "Assign PM…", "Add tag 2"]);
+    expect(buildJobBulkActions({ onAddTag: vi.fn() }).some((a) => a.key === "assign-pm")).toBe(false);
   });
 
   it("bulk Set status leaves Confirmed and Cancelled to the per-job flows", () => {

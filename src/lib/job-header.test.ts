@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { jobHeaderProps, rentalDatesLabel, type JobHeaderInput } from "./job-header";
+import { jobHeaderProps, jobPhoneMenuSpec, jobPhoneSummary, rentalDatesLabel, setStatusItems, type JobHeaderInput } from "./job-header";
 
 function input(over: Partial<JobHeaderInput> = {}): JobHeaderInput {
   const on = Object.fromEntries(
@@ -103,10 +103,59 @@ describe("jobHeaderProps", () => {
   });
 });
 
+describe("jobPhoneMenuSpec / jobPhoneSummary (compact phone header)", () => {
+  const spec = (over: Partial<JobHeaderInput> = {}, onSetStatus?: (s: string) => void) => {
+    const props = jobHeaderProps(input(over));
+    return jobPhoneMenuSpec({ props, status: over.status ?? "CONFIRMED", onSetStatus });
+  };
+
+  it("folds Edit, Set status and Documents into the one ⋯, danger last", () => {
+    const s = spec({}, vi.fn());
+    const top = s.items.map((i) => i.key);
+    expect(top.slice(0, 2)).toEqual(["edit", "set-status"]);
+    expect(top).toContain("manifest");
+    expect(top).toContain("runsheet");
+    expect(s.items.at(-1)?.key).toBe("cancel");
+    const children = s.items.find((i) => i.key === "set-status")?.children ?? [];
+    expect(children.length).toBeGreaterThan(5);
+    // Every live status is listed, the current one ticked; Cancel job… is the red last row.
+    expect(children.filter((c) => c.current).map((c) => c.key)).toEqual(["CONFIRMED"]);
+    expect(children.at(-1)).toMatchObject({ key: "CANCELLED", danger: true });
+  });
+
+  it("Set status: choosing the current status does nothing; a cancelled job has no tick and no Cancel row", () => {
+    const pick = vi.fn();
+    const items = setStatusItems("CONFIRMED", pick);
+    items.find((i) => i.key === "CONFIRMED")?.onSelect();
+    expect(pick).not.toHaveBeenCalled();
+    items.find((i) => i.key === "PREPPING")?.onSelect();
+    expect(pick).toHaveBeenCalledWith("PREPPING");
+    const cancelled = setStatusItems("CANCELLED", pick);
+    expect(cancelled.some((i) => i.current)).toBe(false);
+    expect(cancelled.some((i) => i.key === "CANCELLED")).toBe(false);
+  });
+
+  it("absent-not-disabled: no Edit without project:update, no Set status without a handler, only Edit on a template", () => {
+    const s = spec({ can: { update: false, create: true } });
+    expect(s.items.map((i) => i.key)).not.toContain("edit");
+    expect(s.items.map((i) => i.key)).not.toContain("set-status");
+    expect(spec({ isTemplate: true, status: "ENQUIRY" }).items.map((i) => i.key)).toEqual(["edit"]);
+  });
+
+  it("the meta line is number · status · dates · vN live, skipping what is missing", () => {
+    expect(jobPhoneSummary({ projectNumber: "#2341", statusLabel: "Confirmed", start: "2026-11-12T00:00:00", end: "2026-11-14T00:00:00", liveVersionNumber: 3 })).toMatch(
+      /^#2341 · Confirmed · Thu,? 12 – Sat,? 14 Nov · v3 live$/,
+    );
+    expect(jobPhoneSummary({ projectNumber: "#2341", statusLabel: "Enquiry", start: null, end: null })).toBe("#2341 · Enquiry");
+  });
+});
+
 describe("rentalDatesLabel", () => {
   it("counts calendar days inclusively", () => {
     expect(rentalDatesLabel("2026-11-12T00:00:00", "2026-11-14T00:00:00")).toMatch(/ · 3 days$/);
     expect(rentalDatesLabel("2026-11-12T00:00:00", null)).toMatch(/ · 1 day$/);
+    expect(rentalDatesLabel("2026-11-12T00:00:00", "2026-11-14T00:00:00")).toMatch(/^Thu,? 12 – Sat,? 14 Nov · 3 days$/); // the month once when shared
+    expect(rentalDatesLabel("2026-11-30T00:00:00", "2026-12-02T00:00:00")).toMatch(/^Mon,? 30 Nov – Wed,? 2 Dec · 3 days$/);
     expect(rentalDatesLabel(null, null)).toBeNull();
     expect(rentalDatesLabel("garbage", null)).toBeNull();
   });

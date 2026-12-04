@@ -205,16 +205,17 @@ describe("Home (smoke)", () => {
 
     expect(await screen.findByRole("button", { name: /Done/ })).toBeDefined();
     expect(screen.queryByRole("link", { name: /New job/ })).toBeNull();
-    expect(screen.getByLabelText("Hide My tasks")).toBeDefined();
+    expect(screen.getByLabelText("My tasks options")).toBeDefined();
 
-    // Hide a widget → toast with Undo → Undo brings it back.
-    await user.click(screen.getByLabelText("Hide My tasks"));
+    // Hide a widget (its ⋯ › Hide from Home) → toast with Undo → Undo brings it back.
+    await user.click(screen.getByLabelText("My tasks options"));
+    await user.click(await screen.findByRole("menuitem", { name: "Hide from Home" }));
     expect(lastToast()?.[0]).toBe("My tasks hidden · Add widget brings it back");
-    expect(screen.queryByLabelText("Hide My tasks")).toBeNull();
+    expect(screen.queryByLabelText("My tasks options")).toBeNull();
     await act(async () => {
       await lastToast()?.[1]?.action?.onClick();
     });
-    await waitFor(() => expect(screen.getByLabelText("Hide My tasks")).toBeDefined());
+    await waitFor(() => expect(screen.getByLabelText("My tasks options")).toBeDefined());
 
     // A stat tile is being arranged, not opened: no link while customising.
     expect(screen.queryByRole("link", { name: /^Active jobs:/ })).toBeNull();

@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { buildTrail, type Crumb } from "@/lib/breadcrumbs";
 import { NavLink } from "@/components/layout/nav-link";
 import { NAV_FOCUS } from "@/components/layout/nav-tone";
+import { ShellHeaderProvider } from "@/components/layout/shell-header";
 
 interface BreadcrumbCtx {
   entityLabel: string | undefined;
@@ -17,7 +18,12 @@ const BreadcrumbContext = createContext<BreadcrumbCtx | null>(null);
 export function BreadcrumbProvider({ children }: { children: React.ReactNode }) {
   const [entityLabel, setEntityLabel] = useState<string | undefined>(undefined);
   const value = useMemo(() => ({ entityLabel, setEntityLabel }), [entityLabel]);
-  return <BreadcrumbContext.Provider value={value}>{children}</BreadcrumbContext.Provider>;
+  // The phone header's identity line + ⋯ ride the same page-context seam (one provider mount in the (app) layout).
+  return (
+    <BreadcrumbContext.Provider value={value}>
+      <ShellHeaderProvider>{children}</ShellHeaderProvider>
+    </BreadcrumbContext.Provider>
+  );
 }
 
 /**

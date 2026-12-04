@@ -39,7 +39,7 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { PageHeader } from "@/components/layout/page-header";
+import { SettingsHeaderActions } from "@/components/settings/settings-header-slot";
 import { showError } from "@/lib/show-error";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -271,21 +271,18 @@ export default function CustomFieldsSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Custom Fields"
-        description="Operator-defined attributes for assets — rig numbers, firmware versions, road-case colours, anything your team needs to track."
-        actions={
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setDialogOpen(true);
-            }}
-          >
-            <Plus className="mr-2 size-4" />
-            New field
-          </Button>
-        }
-      />
+      <SettingsHeaderActions>
+        <Button
+          size="sm"
+          onClick={() => {
+            setEditing(null);
+            setDialogOpen(true);
+          }}
+        >
+          <Plus className="mr-2 size-4" />
+          New field
+        </Button>
+      </SettingsHeaderActions>
 
       {isLoading ? (
         <p className="text-sm text-fg-3">Loading…</p>

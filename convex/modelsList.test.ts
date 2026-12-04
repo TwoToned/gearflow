@@ -63,7 +63,7 @@ describe("modelsList.listPage", () => {
     expect(names(await q("nostock"))).toEqual(["Truss"]);
     expect(names(await q("archived"))).toEqual(["Old Par"]);
     const counts = await t.withIdentity(asUser).query(api.modelsList.segmentCounts, { orgId: ORG });
-    expect(counts).toEqual({ all: 2, stock: 1, nostock: 1, due: 0, archived: 1, truncated: false });
+    expect(counts).toEqual({ all: 2, stock: 1, nostock: 1, due: 0, archived: 1, manufacturers: [], truncated: false });
   });
 
   test("Due for T&T lists the model of a due asset", async () => {

@@ -14,6 +14,8 @@ import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import { useListUrlState } from "@/hooks/use-list-url-state";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { useActiveOrganization } from "@/lib/auth-client";
+import { viewExportMenu } from "@/components/people/view-export-menu";
+import { exportSuppliersView } from "@/server/list-export-gear";
 import {
   SUPPLIERS_SPEC,
   SUPPLIER_ITEM_HEADER,
@@ -92,6 +94,7 @@ function SuppliersListInner({ orgId }: { orgId: string | undefined }) {
     itemSortKey: SUPPLIER_ITEM_SORT_KEY,
     subline: supplierSubline(markTruncated(counts, page)),
     primary: create,
+    pageMenu: viewExportMenu({ run: exportSuppliersView, filename: "suppliers-view.csv", noun: "supplier", now }),
     bulk: (ids) =>
       supplierBulkActions({
         onExport: () => w.bulkExport(ids),

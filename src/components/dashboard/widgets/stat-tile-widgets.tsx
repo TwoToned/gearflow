@@ -73,7 +73,7 @@ function StatTile({
 
 export function StatActiveJobsWidget({ orgId }: { orgId: string | undefined }) {
   const { data: stats, isLoading } = useNativeDashboardStats(orgId);
-  return <StatTile label="Active jobs" value={stats?.activeProjects} loading={isLoading} sub="booked and out" link={DASHBOARD_LINKS.activeJobs} />;
+  return <StatTile label="Active jobs" value={stats?.activeProjects} loading={isLoading} sub="in flight" link={DASHBOARD_LINKS.activeJobs} />;
 }
 
 /** D85: the number is JOBS (what `?overdue=1` lists); the lines still out are the sub-line. */

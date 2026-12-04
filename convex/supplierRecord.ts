@@ -41,7 +41,7 @@ export const contacts = query({
     return rows.rows
       .filter((c) => c.organizationId === orgId)
       .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0))
-      .map((c) => ({ id: c.id, name: c.name ?? null, role: c.role ?? null, email: c.email ?? null, phone: c.phone ?? null, notes: c.notes ?? null }));
+      .map((c) => ({ id: c.id, name: c.name ?? null, role: c.role ?? null, email: c.email ?? null, phone: c.phone ?? null, notes: c.notes ?? null, isPrimary: c.isPrimary ?? false }));
   },
 });
 

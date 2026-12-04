@@ -128,6 +128,7 @@ export function LogisticsDialogs({ p }: { p: DialogsProps }) {
       <CloneServicesDialog open={ui.cloneOpen} onOpenChange={ui.setCloneOpen} targetProjectId={p.projectId} onSuccess={() => refreshLogistics(p.projectId)} />
       <CallSheetDialog projectId={p.projectId} open={ui.callSheetOpen} onOpenChange={ui.setCallSheetOpen} />
       <BulkMessageDialog projectId={p.projectId} open={ui.messageOpen} onOpenChange={ui.setMessageOpen} />
+      <BulkMessageDialog projectId={p.projectId} open={!!ui.serviceMessage} onOpenChange={(o) => !o && ui.setServiceMessage(null)} service={ui.serviceMessage} />
       <RequestAvailabilityDialog projectId={p.projectId} open={ui.availOpen} onOpenChange={ui.setAvailOpen} />
       <CrewMessageDialog
         open={!!ui.messageTarget}

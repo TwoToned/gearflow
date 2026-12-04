@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+
+import { api } from "../../../../convex/_generated/api";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
@@ -8,7 +10,10 @@ import { supplierOrderSchema, type SupplierOrderFormValues } from "@/lib/validat
 import { useSupplierOrderWrites } from "@/hooks/use-supplier-order-writes";
 import { supplierOrderStatusLabels, supplierOrderTypeLabels } from "@/lib/status-labels";
 import { showError } from "@/lib/show-error";
+import { ComboboxPicker } from "@/components/ui/combobox-picker";
 import { Input } from "@/components/ui/input";
+import { useAuthedQuery } from "@/hooks/use-authed-query";
+import { useActiveOrganization } from "@/lib/auth-client";
 import { Textarea } from "@/components/ui/textarea";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -36,6 +41,27 @@ export interface OrderSheetProps {
   onSaved?: (r: { id: string }) => void;
 }
 
+/** `For job`: a server-searched job picker (the order's own `projectId`, optional, set once at creation). */
+function ForJobField({ form }: { form: ReturnType<typeof useForm<SupplierOrderFormValues>> }) {
+  const { data: org } = useActiveOrganization();
+  const [search, setSearch] = useState("");
+  const result = useAuthedQuery(api.projects.listPage, org?.id ? { orgId: org.id, search: search.trim() || undefined, page: 1, pageSize: 8, sortBy: "createdAt", sortOrder: "desc" } : "skip");
+  const jobs = (result?.items ?? []) as unknown as { id: string; projectNumber: string; name: string }[];
+  return (
+    <SmartFormField label="For job" hint="Optional: tie this order to a job.">
+      <Controller control={form.control} name="projectId" render={({ field }) => (
+        <ComboboxPicker
+          value={field.value ?? ""}
+          onChange={(val) => field.onChange(val || undefined)}
+          options={jobs.map((j) => ({ value: j.id, label: `${j.projectNumber} · ${j.name}` }))}
+          onSearchChange={setSearch}
+          placeholder="No job" searchPlaceholder="Search jobs…" emptyMessage="No jobs match." allowClear
+        />
+      )} />
+    </SmartFormField>
+  );
+}
+
 export function OrderSheet({ supplierId, supplierName, initialData, onClose, onSaved }: OrderSheetProps) {
   const isEditing = !!initialData;
   const orderWrites = useSupplierOrderWrites();
@@ -43,14 +69,14 @@ export function OrderSheet({ supplierId, supplierName, initialData, onClose, onS
   const [saving, setSaving] = useState(false);
   const form = useForm<SupplierOrderFormValues>({
     resolver: zodResolver(supplierOrderSchema),
-    defaultValues: initialData ?? { supplierId, orderNumber: "", type: "PURCHASE", status: "DRAFT", orderDate: "", expectedDate: "", notes: "" },
+    defaultValues: initialData ?? { supplierId, orderNumber: "", type: "PURCHASE", status: "DRAFT", orderDate: "", expectedDate: "", poNumber: "", notes: "" },
   });
 
   const submit = form.handleSubmit(async (data) => {
     setSaving(true);
     try {
       const saved = initialData
-        ? await orderWrites.update(initialData.id, { status: data.status, orderDate: data.orderDate, expectedDate: data.expectedDate, notes: data.notes })
+        ? await orderWrites.update(initialData.id, { status: data.status, orderDate: data.orderDate, expectedDate: data.expectedDate, poNumber: data.poNumber, notes: data.notes })
         : await orderWrites.create(data);
       if (initialData) announce.updated("order", data.orderNumber, saved);
       else announce.created("order", data.orderNumber, saved);
@@ -81,6 +107,10 @@ export function OrderSheet({ supplierId, supplierName, initialData, onClose, onS
           <div className="grid gap-5 sm:grid-cols-2">
             {isEditing ? null : (
               <>
+                <SmartFormField label="Supplier" required hint="This order is raised from the supplier's page.">
+                  <Input value={supplierName} readOnly aria-readonly="true" />
+                </SmartFormField>
+                <ForJobField form={form} />
                 <div className="sm:col-span-2">
                   <SmartFormField label="Order / PO number" required error={form.formState.errors.orderNumber?.message}>
                     <Input {...form.register("orderNumber")} placeholder="e.g. PO-2024-001" aria-invalid={!!form.formState.errors.orderNumber} />
@@ -113,6 +143,7 @@ export function OrderSheet({ supplierId, supplierName, initialData, onClose, onS
           </div>
         </SmartFormSection>
         <SmartFormSection title="Notes" hint="Anything else worth recording.">
+          <SmartFormField label="PO number" error={form.formState.errors.poNumber?.message}><Input {...form.register("poNumber")} placeholder="The number you quote to the supplier (optional)" /></SmartFormField>
           <SmartFormField label="Notes"><Textarea {...form.register("notes")} placeholder="Order notes…" rows={3} /></SmartFormField>
         </SmartFormSection>
       </div>

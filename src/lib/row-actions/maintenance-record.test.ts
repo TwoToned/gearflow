@@ -18,6 +18,16 @@ describe("buildMaintenanceRecordActions", () => {
     expect(keys(buildMaintenanceRecordActions({ title: "t", status: "CANCELLED", onComplete: fn(), onReopen: fn() }))).toEqual([]);
   });
 
+  it("the shop verbs follow the status: Start work only when Scheduled, Send to QA only In progress, Cancel job while open", () => {
+    const all = { title: "t", onStart: fn(), onSendToQa: fn(), onCancelJob: fn(), onComplete: fn(), onDelete: fn() };
+    expect(keys(buildMaintenanceRecordActions({ ...all, status: "SCHEDULED" }))).toEqual(["start", "complete", "cancel-job", "delete"]);
+    expect(keys(buildMaintenanceRecordActions({ ...all, status: "IN_PROGRESS" }))).toEqual(["qa", "complete", "cancel-job", "delete"]);
+    expect(keys(buildMaintenanceRecordActions({ ...all, status: "QA" }))).toEqual(["complete", "cancel-job", "delete"]);
+    expect(keys(buildMaintenanceRecordActions({ ...all, status: "COMPLETED" }))).toEqual(["delete"]);
+    expect(keys(buildMaintenanceRecordActions({ ...all, status: "CANCELLED" }))).toEqual(["delete"]);
+    expect(buildMaintenanceRecordActions({ ...all, status: "SCHEDULED" }).items.at(-1)?.key).toBe("delete");
+  });
+
   it("a verb with no handler (the caller cannot) is ABSENT, never disabled", () => {
     expect(keys(buildMaintenanceRecordActions({ title: "t", status: "SCHEDULED" }))).toEqual([]);
     expect(keys(buildMaintenanceRecordActions({ title: "t", status: "SCHEDULED", onDelete: fn() }))).toEqual(["delete"]);

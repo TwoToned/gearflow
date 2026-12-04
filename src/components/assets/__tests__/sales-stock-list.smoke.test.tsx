@@ -38,6 +38,10 @@ const writes = vi.hoisted(() => ({
 }));
 vi.mock("@/hooks/use-model-writes", () => ({ useModelWrites: () => writes }));
 
+const exp = vi.hoisted(() => ({ exportSalesStockView: vi.fn(), downloadCsv: vi.fn() }));
+vi.mock("@/server/list-export-gear", () => ({ exportSalesStockView: exp.exportSalesStockView }));
+vi.mock("@/lib/download-csv", () => ({ downloadCsv: exp.downloadCsv }));
+
 const toasts = vi.hoisted(() => ({ last: undefined as undefined | { title: string; opts?: { action?: { onClick: () => void } } } }));
 vi.mock("sonner", () => ({
   toast: { success: (title: string, opts?: { action?: { onClick: () => void } }) => void (toasts.last = { title, opts }), error: vi.fn() },
@@ -154,5 +158,15 @@ describe("SalesStockList (smoke)", () => {
     expect((save as HTMLButtonElement).disabled).toBe(true);
     await user.type(screen.getByLabelText("Quantity"), "0");
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("the page menu holds Models and Export this view (CSV), which downloads the whole view", async () => {
+    exp.exportSalesStockView.mockResolvedValueOnce({ csv: "Item\nGaffer tape", count: 2, truncated: false });
+    const user = userEvent.setup();
+    render(<SalesStockList />);
+    await user.click(screen.getByRole("button", { name: "Sales stock options" }));
+    expect(await screen.findByText("Models")).toBeTruthy();
+    await user.click(screen.getByText("Export this view (CSV)"));
+    await vi.waitFor(() => expect(exp.downloadCsv).toHaveBeenCalledWith("Item\nGaffer tape", "sales-stock-view.csv"));
   });
 });

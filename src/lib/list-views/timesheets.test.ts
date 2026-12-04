@@ -4,6 +4,7 @@ import { defaultListState, parseListState, setFilter, withPatch } from "@/lib/li
 import { viewQuery } from "@/lib/list-views/saved-view-url";
 import {
   TIMESHEETS_SPEC,
+  dateRangeOf,
   TIMESHEETS_VIEW_ALIASES,
   statusFilterOf,
   timeEntryRowOf,
@@ -50,9 +51,27 @@ describe("Timesheets URL state", () => {
     expect(statusFilterOf(setFilter(s, "status", ["SUBMITTED", "DRAFT"]))).toEqual(["SUBMITTED"]);
   });
 
+  it("Job and Dates filters send job ids and resolved day bounds (a stable clock, never Date.now in the args)", () => {
+    const base = parseListState(new URLSearchParams("seg=all"), TIMESHEETS_SPEC);
+    const s = setFilter(setFilter(base, "job", ["p1", "general"]), "dates", ["thisweek"]);
+    const args = timesheetsQueryArgs(s, Date.UTC(2026, 10, 25), 1); // Wed 25 Nov 2026
+    expect(args.filters.jobId).toEqual(["p1", "general"]);
+    expect(args.filters.dateFrom).toEqual([String(Date.UTC(2026, 10, 23))]);
+    expect(args.filters.dateTo).toEqual([String(Date.UTC(2026, 10, 29))]);
+    expect(dateRangeOf("lastweek", Date.UTC(2026, 10, 25), 1)).toEqual([Date.UTC(2026, 10, 16), Date.UTC(2026, 10, 22)]);
+    expect(dateRangeOf("nope", Date.UTC(2026, 10, 25))).toBeNull();
+  });
+
+  it("Job and Total are sortable headers; Total only exists with pay", () => {
+    expect(TIMESHEETS_SPEC.sorts).toEqual(expect.arrayContaining(["job", "total"]));
+    expect(timesheetColumns(true).find((c) => c.id === "job")!.sortKey).toBe("job");
+    expect(timesheetColumns(true).find((c) => c.id === "total")!.sortKey).toBe("total");
+    expect(timesheetColumns(false).some((c) => c.id === "total")).toBe(false);
+  });
+
   it("query args carry person as crewMemberId and never a clock", () => {
     const s = setFilter(parseListState(new URLSearchParams("seg=queried&q=ana"), TIMESHEETS_SPEC), "person", ["c1"]);
-    expect(timesheetsQueryArgs(s)).toEqual({
+    expect(timesheetsQueryArgs(s, Date.UTC(2026, 10, 25))).toEqual({
       search: "ana",
       filters: { status: ["DISPUTED"], crewMemberId: ["c1"] },
       page: 1,
@@ -80,7 +99,7 @@ describe("strip and columns", () => {
     expect(timesheetColumns(true).map((c) => c.id)).toContain("rate");
     expect(timesheetColumns(false).map((c) => c.id)).not.toContain("rate");
     expect(timesheetColumns(false).map((c) => c.id)).not.toContain("total");
-    expect(timesheetColumns(true).find((c) => c.id === "rate")!.header).toBe("Rate (pay)");
+    expect(timesheetColumns(true).find((c) => c.id === "rate")!.header).toBe("Rate");
     // At most 8 always-shown columns (playbook §3.8).
     expect(timesheetColumns(true).filter((c) => !c.optional).length + 1).toBeLessThanOrEqual(8);
   });

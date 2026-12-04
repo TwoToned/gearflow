@@ -24,6 +24,7 @@
 
 import type { MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
+import { isChargeAsExtraFlag } from "./groupExtra";
 
 export type AllocationBasisValue =
   | "DIRECT"
@@ -74,6 +75,9 @@ export interface AllocLine {
   isOptional?: boolean | null;
   isCustomItem?: boolean | null;
   isContainerLineItem?: boolean | null;
+  /** BK-E4 — "Charge as extra": a group member that bills its own `lineTotal` BESIDE the bundle
+   *  (convex/lib/groupExtra.ts). It takes no share of the bundle pool and earns its own price. */
+  chargeAsExtra?: boolean | null;
   /**
    * #1249 — the operator's explicit "this gear earned nothing" opt-out. The ONE
    * thing that excludes a gear line from a split; a `lineTotal` of 0 no longer
@@ -196,6 +200,9 @@ const isNonGear = (l: AllocLine): boolean =>
  *  can distinguish "sold, not rented" from "custom item/container, no model". */
 const nonGearBasis = (l: AllocLine): AllocationBasisValue =>
   isSaleLine(l) ? "EXCLUDED_SALE" : "EXCLUDED_NON_GEAR";
+
+/** A group member the operator marked "Charge as extra" (billed beside the bundle, never inside it). */
+const isChargedAsExtra = (l: AllocLine): boolean => l.groupId != null && l.subHireId == null && isChargeAsExtraFlag(l.chargeAsExtra);
 
 const qtyOf = (l: AllocLine): number => Math.max(1, l.quantity ?? 1);
 const durOf = (l: AllocLine): number => Math.max(1, l.duration ?? 1);
@@ -491,7 +498,9 @@ export function allocateProject(input: AllocationInput): Map<string, LineAllocat
   // lineTotals — recalcProjectTotals bills `group.price × group.quantity`, so a
   // grouped member's own lineTotal never reaches project revenue.
   for (const g of groups) {
-    const inGroup = roots.filter((l) => l.groupId === g.id && !isInactive(l));
+    // A "Charge as extra" member bills beside the bundle, so it is neither a share-taker nor a consumer of the
+    // pool: it is settled with the ungrouped roots below (its own lineTotal IS its pool).
+    const inGroup = roots.filter((l) => l.groupId === g.id && !isInactive(l) && !isChargedAsExtra(l));
     // Excluded items (#1249) are pre-stamped and take no share — the paying gear
     // splits the whole pool between them.
     const gear = inGroup.filter((l) => !isNonGear(l) && !isRoiExcluded(l));
@@ -559,6 +568,12 @@ export function allocateProject(input: AllocationInput): Map<string, LineAllocat
     if (out.has(l.id)) continue;
     if (isInactive(l)) {
       stamp(l, { allocatedRevenue: 0, allocationBasis: "NO_REVENUE" });
+      continue;
+    }
+    if (isChargedAsExtra(l) && !isNonGear(l)) {
+      // Gear billed as a group EXTRA earns its own price like a loose line (recalcProjectTotals bills it beside the bundle).
+      const extraCents = poolOf(l.lineTotal);
+      assign(l, extraCents, extraCents === 0 ? "NO_REVENUE" : "DIRECT");
       continue;
     }
     if (isNonGear(l)) {

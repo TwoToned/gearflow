@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultListState } from "@/lib/list-url-state";
-import { MODELS_SPEC, MODEL_COLUMNS, modelRowOf, modelsQueryArgs, modelSegments, pricingState } from "./models";
-import { SALES_STOCK_SPEC, saleStockFlags, saleStockRowOf, salesStockQueryArgs } from "./sales-stock";
+import { MODELS_SPEC, MODEL_COLUMNS, modelRowOf, modelsQueryArgs, modelsViewCsv, modelSegments, pricingState, roiLabel } from "./models";
+import { SALES_STOCK_SPEC, saleStockFlags, saleStockRowOf, salesStockQueryArgs, salesStockViewCsv } from "./sales-stock";
 
 const base = defaultListState(MODELS_SPEC);
 
@@ -27,8 +27,16 @@ describe("models list view", () => {
 
   it("cost columns are opt-in; the client-facing Day rate is not", () => {
     const optional = MODEL_COLUMNS.filter((c) => c.optional).map((c) => c.id);
-    expect(optional).toEqual(["value", "type", "tags"]);
+    expect(optional).toEqual(["value", "roi", "type", "tags"]);
     expect(MODEL_COLUMNS.find((c) => c.id === "dayRate")?.optional).toBeUndefined();
+  });
+
+  it("the Manufacturer word maps to manufacturerIn; the ROI cell is derived, dashed without capital, at least when cut", () => {
+    expect(modelsQueryArgs({ ...base, filters: { mfr: ["Martin"] } }, 1).manufacturerIn).toEqual(["Martin"]);
+    expect(roiLabel({ roiPct: 214, truncated: false })).toBe("214%");
+    expect(roiLabel({ roiPct: 214, truncated: true })).toBe("at least 214%");
+    expect(roiLabel({ roiPct: null, truncated: false })).toBe("—");
+    expect(roiLabel(undefined)).toBe("—");
   });
 
   it("a blank rate stays blank (null), never 0", () => {
@@ -68,5 +76,13 @@ describe("sales stock list view", () => {
     const row = saleStockRowOf({ id: "m", name: "Tape", onHand: 5, reserved: 0, available: 5, state: "OK" });
     expect(row.facts.reorderAt).toEqual({ kind: "text", label: "—" });
     expect(row.facts.price).toEqual({ kind: "money", amount: null });
+  });
+
+  it("the view CSVs carry no cost, and a figure the read could not cover prints blank", () => {
+    const csv = salesStockViewCsv([{ id: "m", name: "Tape", onHand: null, reserved: null, available: 0, state: "OUT", salePrice: 12 }]);
+    expect(csv.split("\n")[1]).toBe("Tape,,,,,0,,12");
+    const models = modelsViewCsv([{ id: "m", name: "Aura", owned: 2, available: 1, dailyRate: 85, replacementCost: 9999 }]);
+    expect(models).not.toContain("9999");
+    expect(models.split("\n")[1].startsWith("Aura,")).toBe(true);
   });
 });

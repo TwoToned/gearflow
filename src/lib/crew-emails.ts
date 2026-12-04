@@ -197,6 +197,21 @@ export function crewUpdateEmail(data: AssignmentEmailData) {
   };
 }
 
+/** A direct message from the team to one crew member (`Message <name>…`), not tied to a job. */
+export function crewDirectMessageEmail(crewFirstName: string, message: string, senderName: string, orgName: string) {
+  return {
+    subject: `Message from ${orgName}`,
+    html: emailWrapper(
+      `
+      <h2>Hi ${escapeHtml(crewFirstName)},</h2>
+      <div style="margin:16px 0;padding:16px;background:#f8f8f8;border-radius:6px;font-size:14px;white-space:pre-wrap;">${escapeHtml(message)}</div>
+      <p style="color:#888;font-size:13px;">— ${escapeHtml(senderName)}</p>
+      `,
+      orgName
+    ),
+  };
+}
+
 export function crewBulkMessageEmail(
   crewFirstName: string,
   projectName: string,

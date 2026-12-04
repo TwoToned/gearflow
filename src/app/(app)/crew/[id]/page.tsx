@@ -2,8 +2,11 @@
 // use-client: interactive form (react-hook-form + client validation) (R-8.1.1)
 
 import { use, useEffect, useState, useRef } from "react";
-import Link from "next/link";
-import { Facts, HealthRows, Headline, RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
+import { RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
+import { AvailabilityBlockDialog } from "@/components/crew/record/availability-block-dialog";
+import { MessageCrewDialog } from "@/components/crew/record/message-crew-dialog";
+import { CrewAvailabilityTab, CrewCallsTab, CrewTimesheetsTab } from "@/components/crew/record/crew-record-tabs";
+import type { BlockSource, CallSource, MemberEntrySource } from "@/lib/crew-record-rows";
 import { CrewDocumentsTab, crewDocumentHealthItem, type CrewDocumentRow } from "@/components/crew/record/crew-documents-tab";
 import { useCrewDocumentWrites } from "@/components/crew/record/use-crew-document-writes";
 import { usePeopleBulk } from "@/components/people/use-people-writes";
@@ -15,19 +18,15 @@ import { useServerMutation } from "@/hooks/use-server-mutation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Pencil,
   Mail,
+  Send,
+  Download,
   Trash2,
-  Plus,
-  Briefcase,
   CalendarOff,
   CalendarDays,
   Clock,
-  MoreHorizontal,
-  Send,
   CheckCircle,
-  AlertTriangle,
-  Download,
+  Briefcase,
   Camera,
   X,
 } from "lucide-react";
@@ -35,8 +34,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { useCrewWrites } from "@/hooks/use-crew-writes";
-import { useCrewAssignmentWrites } from "@/hooks/use-crew-assignment-writes";
 import { sendCrewOffer } from "@/server/crew-communication";
+import { canCrewCall } from "../../../../../convex/lib/crewCallTransitions";
 import { useConvex, useConvexAuth } from "convex/react";
 import { useCrewAvailabilityWrites } from "@/hooks/use-crew-availability-writes";
 import { api as crewAvailApi } from "../../../../../convex/_generated/api";
@@ -45,11 +44,6 @@ import { useCrewTimeWrites } from "@/hooks/use-crew-time-writes";
 import {
   crewMemberStatusLabels,
   crewMemberTypeLabels,
-  assignmentStatusLabels,
-  phaseLabels,
-  availabilityTypeLabels,
-  timeEntryStatusLabels,
-  projectStatusLabels,
   formatLabel,
 } from "@/lib/status-labels";
 import {
@@ -59,12 +53,8 @@ import {
   type CrewTimeEntryFormValues,
 } from "@/lib/validations/crew";
 import { useActiveOrganization } from "@/lib/auth-client";
-import { CanDo } from "@/components/auth/permission-gate";
 import { useCanDo } from "@/lib/use-permissions";
 import { Button } from "@/components/ui/button";
-import { DeleteDialog } from "@/components/ui/delete-dialog";
-import { ConfirmActionMenuItem } from "@/components/ui/confirm-action-menu-item";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -83,38 +73,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DetailPageSkeleton } from "@/components/ui/skeleton";
-import { EmptyState } from "@/components/ui/empty-state";
-import { MobileCardList, type ColumnDef } from "@/components/ui/data-table";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { PersonAvatar } from "@/components/ui/avatar";
-import { StatusIndicator } from "@/components/ui/status-indicator";
-import { ActivityTimeline } from "@/components/activity/activity-timeline";
-import { getStatusColor } from "@/lib/status-colors";
+import { Column, FactsBand, Line, LinkButton, LowerBand, NotesBlock, OverviewHero, OverviewRows, RailBlock, RecentBlock } from "@/components/people/record-overview";
+import { RecordHistory } from "@/components/people/record-history";
+import { StatusWord } from "@/components/ui/status-word";
+import { callIsUpcoming, callState, entryWords, hoursText, utcDay, utcRange } from "@/lib/crew-record-rows";
 import { focusRing } from "@/lib/utils";
 import { formatDate, formatCurrency } from "@/lib/formatters";
 
-// Availability-block pill styling via status-colors (§3): UNAVAILABLE = error,
-// TENTATIVE = warn, PREFERRED = ok.
 const TAB_ALIASES: Record<string, string> = { assignments: "calls", "time-entries": "timesheets" };
-
-function availabilityPill(type: string): string {
-  return getStatusColor("availabilityType", type).pill;
-}
 
 // ─── At-a-glance tile ────────────────────────────────────────────────────────
 
@@ -140,9 +108,12 @@ export default function CrewMemberDetailPage({
   const canReadCrew = useCanDo("crew", "read");
 
   const [addAvailOpen, setAddAvailOpen] = useState(false);
+  const [editingBlock, setEditingBlock] = useState<BlockSource | null>(null);
+  const [messageOpen, setMessageOpen] = useState(false);
+  const [resendTarget, setResendTarget] = useState<{ id: string; resend: boolean; label: string } | null>(null);
+  const [feedOpen, setFeedOpen] = useState(false);
   const [addTimeOpen, setAddTimeOpen] = useState(false);
   const [editingTimeEntry, setEditingTimeEntry] = useState<string | null>(null);
-  const [removeAvailId, setRemoveAvailId] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   // Slash command listener
@@ -154,6 +125,8 @@ export default function CrewMemberDetailPage({
       // Tab switching
       if (event?.startsWith("switch-tab:")) {
         const tab = event.replace("switch-tab:", "");
+        // The calendar feed is a dialog now (spec 9m.4), not a tab.
+        if (tab === "calendar") { setFeedOpen(true); return; }
         // The old tab names still arrive from the slash commands; the record's own names are the URL's.
         router.replace(`/crew/${id}?tab=${TAB_ALIASES[tab] ?? tab}`, { scroll: false });
       }
@@ -178,6 +151,7 @@ export default function CrewMemberDetailPage({
   const stableNow = useStableNow();
   const canUpdate = useCanDo("crew", "update");
   const canDelete = useCanDo("crew", "delete");
+  const canCreateCrew = useCanDo("crew", "create");
   // The Documents tab exists only when the server returns the list: the member themself or crew:update on a user session.
   const documents = useAuthedQuery(crewAvailApi.crewDocuments.listForMember, orgId ? { orgId, crewMemberId: id } : "skip") as CrewDocumentRow[] | null | undefined;
   const docWrites = useCrewDocumentWrites(orgId);
@@ -204,7 +178,6 @@ export default function CrewMemberDetailPage({
     enabled: !!orgId && caAuthed,
   });
 
-  const timeWrites = useCrewTimeWrites();
   const { data: timeEntries, refetch: refetchTimeEntries } = useServerQuery({
     queryKey: ["crew-time-entries", orgId, id, caAuthed],
     queryFn: () => caConvex.query(crewAvailApi.crewTimeEntries.forMember, { crewMemberId: id, orgId: orgId as string }),
@@ -220,64 +193,8 @@ export default function CrewMemberDetailPage({
     onError: (e) => toast.error(e.message),
   });
 
-  const deleteTimeMutation = useServerMutation({
-    mutationFn: (entryId: string) => timeWrites.remove(entryId),
-    onSuccess: () => {
-      toast.success("Time entry deleted");
-      refetchTimeEntries();
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  const submitTimeMutation = useServerMutation({
-    mutationFn: (ids: string[]) => timeWrites.submit(ids),
-    onSuccess: (result) => {
-      toast.success(`${result.count} entries submitted for approval`);
-      refetchTimeEntries();
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  const approveTimeMutation = useServerMutation({
-    mutationFn: (ids: string[]) => timeWrites.approve(ids),
-    onSuccess: (result) => {
-      toast.success(`${result.count} entries approved`);
-      refetchTimeEntries();
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  const disputeTimeMutation = useServerMutation({
-    mutationFn: (entryId: string) => timeWrites.dispute(entryId),
-    onSuccess: () => {
-      toast.success("Time entry disputed");
-      refetchTimeEntries();
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  const asgWrites = useCrewAssignmentWrites();
-  const updateAssignmentStatusMutation = useServerMutation({
-    mutationFn: ({ assignmentId, status }: { assignmentId: string; status: string }) =>
-      asgWrites.updateStatus(assignmentId, status),
-    onSuccess: () => {
-      toast.success("Assignment status updated");
-      refetchMember();
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  const deleteAssignmentMutation = useServerMutation({
-    mutationFn: (assignmentId: string) => asgWrites.remove(assignmentId),
-    onSuccess: () => {
-      toast.success("Assignment removed");
-      refetchMember();
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  const sendOfferMutation = useServerMutation({
-    mutationFn: (assignmentId: string) => sendCrewOffer(assignmentId),
+  const resendMutation = useServerMutation({
+    mutationFn: (callId: string) => sendCrewOffer(callId),
     onSuccess: () => {
       toast.success("Offer sent");
       refetchMember();
@@ -368,7 +285,6 @@ export default function CrewMemberDetailPage({
   // ── At-a-glance metrics (calm-by-default — computed, not "—" noise) ────────
   const todayStart = new Date(now);
   todayStart.setHours(0, 0, 0, 0);
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
   // Upcoming shifts: assignments that haven't ended yet, in a live state.
   const upcomingAssignments = (assignments as any[]).filter((a) => {
@@ -380,384 +296,31 @@ export default function CrewMemberDetailPage({
     .filter((a) => a.startDate)
     .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())[0];
 
-  // Approved hours logged this calendar month.
-  const hoursThisMonth = (timeEntries ?? [])
-    .filter(
-      (e: { status: string; date: string | Date; totalHours: unknown }) =>
-        e.status === "APPROVED" &&
-        e.totalHours != null &&
-        new Date(e.date) >= monthStart
-    )
-    .reduce(
-      (sum: number, e: { totalHours: unknown }) => sum + Number(e.totalHours),
-      0
-    );
-  const hasApprovedHours = (timeEntries ?? []).some(
-    (e: { status: string }) => e.status === "APPROVED"
-  );
-
-  // ── Mobile card column layouts for the sub-tables (rendered below `md`) ────
-  const assignmentColumns: ColumnDef<any>[] = [
-    {
-      id: "project",
-      header: "Job",
-      mobile: "title",
-      cell: (a) => (
-        <Link
-          href={`/projects/${a.project.id}`}
-          className={`font-medium text-ink hover:text-red-text rounded-[var(--r)] ${focusRing}`}
-        >
-          <div className="flex items-center gap-2">
-            <Briefcase className="h-3.5 w-3.5 text-muted" />
-            <div>
-              <div>{a.project.name}</div>
-              <div className="text-caption text-muted font-mono">
-                {a.project.projectNumber}
-              </div>
-            </div>
-          </div>
-        </Link>
-      ),
-    },
-    {
-      id: "role",
-      header: "Role",
-      mobile: "badge",
-      cell: (a) =>
-        a.crewRole ? (
-          <Badge
-            status="neutral"
-            style={
-              a.crewRole.color
-                ? {
-                    color: a.crewRole.color,
-                    backgroundColor: `${a.crewRole.color}26`,
-                  }
-                : undefined
-            }
-          >
-            {a.crewRole.name}
-          </Badge>
-        ) : (
-          <span className="text-muted">{"—"}</span>
-        ),
-    },
-    {
-      id: "status",
-      header: "Status",
-      mobile: "badge",
-      cell: (a) => (
-        <StatusIndicator
-          category="assignment"
-          value={a.status}
-          variant="pill"
-          label={assignmentStatusLabels[a.status] || formatLabel(a.status)}
-        />
-      ),
-    },
-    {
-      id: "phase",
-      header: "Phase",
-      mobile: "meta",
-      cell: (a) => (a.phase ? phaseLabels[a.phase] || a.phase : "—"),
-    },
-    {
-      id: "dates",
-      header: "Dates",
-      mobile: "meta",
-      cell: (a) => (
-        <span className="tabular-nums">
-          {formatDate(a.startDate)}
-          {a.endDate && a.endDate !== a.startDate
-            ? ` – ${formatDate(a.endDate)}`
-            : ""}
-        </span>
-      ),
-    },
-    {
-      id: "projectStatus",
-      header: "Job status",
-      mobile: "meta",
-      cell: (a) => (
-        <StatusIndicator
-          category="project"
-          value={a.project.status}
-          label={projectStatusLabels[a.project.status] || a.project.status}
-          variant="pill"
-        />
-      ),
-    },
-    {
-      id: "actions",
-      header: "",
-      mobile: "actions",
-      cell: (a) => {
-        const statusTransitions: Record<string, string[]> = {
-          PENDING: ["OFFERED", "CONFIRMED", "CANCELLED"],
-          OFFERED: ["CONFIRMED", "CANCELLED"],
-          ACCEPTED: ["CONFIRMED", "CANCELLED"],
-          DECLINED: ["PENDING"],
-          CONFIRMED: ["COMPLETED", "CANCELLED"],
-          CANCELLED: ["PENDING"],
-          COMPLETED: [],
-        };
-        const availableStatuses = statusTransitions[a.status] || [];
-        return (
-          <CanDo resource="crew" action="update">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="touch-target size-9" aria-label="Assignment actions">
-                  <MoreHorizontal className="size-5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuGroup>
-                  {a.status === "PENDING" && member.email && (
-                    <DropdownMenuItem
-                      onClick={() => sendOfferMutation.mutate(a.id)}
-                    >
-                      <Send className="mr-2 h-4 w-4" />
-                      Send offer
-                    </DropdownMenuItem>
-                  )}
-                  {availableStatuses.map((s) => (
-                    <DropdownMenuItem
-                      key={s}
-                      onClick={() =>
-                        updateAssignmentStatusMutation.mutate({
-                          assignmentId: a.id,
-                          status: s,
-                        })
-                      }
-                    >
-                      {s === "CONFIRMED" && <CheckCircle className="mr-2 h-4 w-4" />}
-                      {s === "CANCELLED" && <AlertTriangle className="mr-2 h-4 w-4" />}
-                      {!["CONFIRMED", "CANCELLED"].includes(s) && <Briefcase className="mr-2 h-4 w-4" />}
-                      {assignmentStatusLabels[s] || formatLabel(s)}
-                    </DropdownMenuItem>
-                  ))}
-                  <CanDo resource="crew" action="delete">
-                    <ConfirmActionMenuItem
-                      icon={<Trash2 className="mr-2 h-4 w-4" />}
-                      onConfirm={() => deleteAssignmentMutation.mutate(a.id)}
-                    >
-                      Remove assignment
-                    </ConfirmActionMenuItem>
-                  </CanDo>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </CanDo>
-        );
-      },
-    },
-  ];
-
-  const availabilityColumns: ColumnDef<any>[] = [
-    {
-      id: "dates",
-      header: "Dates",
-      mobile: "title",
-      cell: (av) => (
-        <span className="tabular-nums">
-          {formatDate(av.startDate)}
-          {av.endDate !== av.startDate
-            ? ` – ${formatDate(av.endDate)}`
-            : ""}
-        </span>
-      ),
-    },
-    {
-      id: "type",
-      header: "Type",
-      mobile: "badge",
-      cell: (av) => (
-        <Badge status="neutral" className={availabilityPill(av.type)}>
-          <CalendarOff className="mr-1 h-3 w-3" />
-          {availabilityTypeLabels[av.type] || formatLabel(av.type)}
-        </Badge>
-      ),
-    },
-    {
-      id: "time",
-      header: "Time",
-      mobile: "meta",
-      cell: (av) =>
-        av.isAllDay
-          ? "All day"
-          : `${av.startTime || ""} – ${av.endTime || ""}`,
-    },
-    {
-      id: "reason",
-      header: "Reason",
-      mobile: "meta",
-      cell: (av) => av.reason || "—",
-    },
-    {
-      id: "actions",
-      header: "",
-      mobile: "actions",
-      cell: (av) => (
-        <CanDo resource="crew" action="update">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="touch-target size-9 text-t-out hover:bg-out-soft"
-            aria-label="Remove availability block"
-            onClick={() => setRemoveAvailId(av.id)}
-          >
-            <Trash2 className="size-5" />
-          </Button>
-        </CanDo>
-      ),
-    },
-  ];
-
-  const timeEntryColumns: ColumnDef<any>[] = [
-    {
-      id: "date",
-      header: "Date",
-      mobile: "title",
-      cell: (entry) => (
-        <span className="tabular-nums">{formatDate(entry.date)}</span>
-      ),
-    },
-    {
-      id: "project",
-      header: "Job",
-      mobile: "subtitle",
-      cell: (entry) =>
-        entry.assignment ? (
-          <>
-            {entry.assignment.project?.projectNumber} —{" "}
-            {entry.assignment.project?.name}
-          </>
-        ) : (
-          <span className="text-muted italic">
-            {entry.description || "General"}
-          </span>
-        ),
-    },
-    {
-      id: "status",
-      header: "Status",
-      mobile: "badge",
-      cell: (entry) => (
-        <StatusIndicator
-          category="timeEntry"
-          value={entry.status}
-          label={timeEntryStatusLabels[entry.status] || formatLabel(entry.status)}
-          variant="pill"
-        />
-      ),
-    },
-    {
-      id: "role",
-      header: "Role",
-      mobile: "meta",
-      cell: (entry) => entry.assignment?.crewRole?.name || "—",
-    },
-    {
-      id: "start",
-      header: "Start",
-      mobile: "meta",
-      cell: (entry) => (
-        <span className="font-mono tabular-nums">{entry.startTime}</span>
-      ),
-    },
-    {
-      id: "end",
-      header: "End",
-      mobile: "meta",
-      cell: (entry) => (
-        <span className="font-mono tabular-nums">{entry.endTime}</span>
-      ),
-    },
-    {
-      id: "break",
-      header: "Break",
-      mobile: "meta",
-      cell: (entry) =>
-        entry.breakMinutes > 0 ? `${entry.breakMinutes}m` : "—",
-    },
-    {
-      id: "hours",
-      header: "Hours",
-      mobile: "meta",
-      cell: (entry) => (
-        <span className="font-mono tabular-nums">
-          {entry.totalHours != null
-            ? `${Number(entry.totalHours).toFixed(1)}h`
-            : "—"}
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      header: "",
-      mobile: "actions",
-      cell: (entry) =>
-        entry.status !== "EXPORTED" ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="touch-target size-9" aria-label="Time entry actions">
-                <MoreHorizontal className="size-5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuGroup>
-                <DropdownMenuItem
-                  onClick={() => {
-                    setEditingTimeEntry(entry.id);
-                    setAddTimeOpen(true);
-                  }}
-                >
-                  <Pencil className="mr-2 h-4 w-4" />
-                  Edit
-                </DropdownMenuItem>
-                {["DRAFT", "DISPUTED"].includes(entry.status) && (
-                  <DropdownMenuItem
-                    onClick={() => submitTimeMutation.mutate([entry.id])}
-                  >
-                    <Send className="mr-2 h-4 w-4" />
-                    Submit
-                  </DropdownMenuItem>
-                )}
-                {["SUBMITTED", "DISPUTED"].includes(entry.status) && (
-                  <DropdownMenuItem
-                    onClick={() => approveTimeMutation.mutate([entry.id])}
-                  >
-                    <CheckCircle className="mr-2 h-4 w-4" />
-                    Approve
-                  </DropdownMenuItem>
-                )}
-                {["SUBMITTED", "APPROVED"].includes(entry.status) && (
-                  <DropdownMenuItem
-                    onClick={() => disputeTimeMutation.mutate(entry.id)}
-                  >
-                    <AlertTriangle className="mr-2 h-4 w-4" />
-                    Dispute
-                  </DropdownMenuItem>
-                )}
-                <ConfirmActionMenuItem
-                  icon={<Trash2 className="mr-2 h-4 w-4" />}
-                  onConfirm={() => deleteTimeMutation.mutate(entry.id)}
-                >
-                  Delete
-                </ConfirmActionMenuItem>
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null,
-    },
-  ];
-
   const goTab = (t: string) => router.replace(`/crew/${id}?tab=${t}`, { scroll: false });
-  const unconfirmed = (assignments as any[]).filter((a) => ["PENDING", "OFFERED"].includes(a.status)).length;
+  const callList = assignments as CallSource[];
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const unconfirmedCalls = callList.filter((a) => ["PENDING", "OFFERED"].includes(a.status));
   const docHealth = documents ? crewDocumentHealthItem(documents, stableNow, () => goTab("documents")) : null;
+  const pendingEntries = ((timeEntries ?? []) as MemberEntrySource[]).filter((e) => entryWords(e.status).includes("pending"));
+  const pendingHours = pendingEntries.reduce((s, e) => s + (e.totalHours ?? 0), 0);
+  const weekCalls = callList.filter((a) => a.startDate && !["CANCELLED", "DECLINED"].includes(a.status) && new Date(a.startDate).getTime() >= todayUtc && new Date(a.startDate).getTime() < todayUtc + 7 * 86_400_000);
+  const weekHours = weekCalls.reduce((s, a) => s + (a.estimatedHours ?? 0), 0);
+  const upcomingCalls = callList.filter((a) => callIsUpcoming(a, todayUtc) && a.status !== "CANCELLED").sort((a, b) => new Date(a.startDate ?? 0).getTime() - new Date(b.startDate ?? 0).getTime());
+  const nextBlock = ((availabilityRecords ?? []) as BlockSource[]).filter((b) => b.type === "UNAVAILABLE" && new Date(b.endDate).getTime() >= todayUtc).sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())[0];
+  // The offer itself is re-sent from Calls (it emails the crew, so it keeps its confirm and has no Undo).
   const health: HealthItem[] = [
+    // `Resend offer ›` comes from the planner's ONE verb table (canCrewCall); it emails, so it confirms first and has no Undo.
+    ...unconfirmedCalls.map((a) => {
+      const label = [a.project?.projectNumber, a.crewRole?.name].filter(Boolean).join(" ");
+      const ago = a.status === "OFFERED" && a.offeredAt ? ` · offered ${Math.max(0, Math.floor((now.getTime() - new Date(a.offeredAt).getTime()) / 86_400_000))} d ago` : "";
+      const canOffer = canUpdate && !!member.email && canCrewCall(a.status, "offer");
+      return {
+        key: `call-${a.id}`, tone: "warning" as const, text: `${label} not confirmed${ago}`,
+        action: canOffer ? { label: a.status === "OFFERED" ? "Resend offer" : "Offer", onSelect: () => setResendTarget({ id: a.id, resend: a.status === "OFFERED", label }) } : { label: "Calls", onSelect: () => goTab("calls") },
+      };
+    }),
     ...(docHealth ? [docHealth] : []),
-    ...(unconfirmed > 0 ? [{ key: "calls", tone: "warning" as const, text: `${unconfirmed} call${unconfirmed === 1 ? "" : "s"} awaiting an answer`, action: { label: "Calls", onSelect: () => goTab("calls") } }] : []),
+    ...(pendingEntries.length > 0 ? [{ key: "times", tone: "warning" as const, text: `${pendingEntries.length === 1 ? "1 timesheet" : `${pendingEntries.length} timesheets`} awaiting approval${pendingHours > 0 ? ` · ${hoursText(pendingHours)}` : ""}`, action: { label: "Review", onSelect: () => goTab("timesheets") } }] : []),
     ...(activeUnavailable ? [{ key: "away", tone: "neutral" as const, text: "Unavailable right now", action: { label: "Availability", onSelect: () => goTab("availability") } }] : []),
   ];
   const statusWord: StatusValue =
@@ -767,10 +330,18 @@ export default function CrewMemberDetailPage({
   const inactive = member.status === "INACTIVE" || member.status === "ARCHIVED" || member.isActive === false;
   const setActive = (active: boolean) => void setActiveMember(active);
 
+  // The first call still waiting on an answer: what the ⋯'s Offer / Resend offer acts on (the call-verb table decides which).
+  const resendCall = (assignments as { id: string; status: string; project: { projectNumber: string } | null }[]).find((a) => a.status === "PENDING" || a.status === "OFFERED");
   const menu: ActionMenuSpec = {
     items: [
-      ...(displayEmail ? [{ key: "message", label: "Email", group: "reporting" as const, icon: Mail, onSelect: () => { window.location.href = `mailto:${displayEmail}`; } }] : []),
-      { key: "calendar", label: "Calendar feed…", group: "organise" as const, icon: CalendarDays, onSelect: () => goTab("calendar") },
+      // An email through the same sender the offers use (confirmed in the dialog; no Undo).
+      ...(canUpdate && member.email && !inactive ? [{ key: "message", label: `Message ${member.firstName}…`, group: "edit" as const, icon: Mail, onSelect: () => setMessageOpen(true) }] : []),
+      ...(canUpdate && resendCall && displayEmail ? [{ key: "resend", label: `${resendCall.status === "OFFERED" ? "Resend offer" : "Offer"} · ${resendCall.project?.projectNumber ?? "call"}`, group: "edit" as const, icon: Send, onSelect: () => void resendMutation.mutate(resendCall.id), confirm: { title: resendCall.status === "OFFERED" ? "Resend the offer?" : "Send the offer?", body: "They get an email with Accept and Decline now. It can't be unsent, so there is no Undo.", confirmLabel: resendCall.status === "OFFERED" ? "Resend offer" : "Send offer" } }] : []),
+      ...(canCreateCrew && !inactive ? [{ key: "log-time", label: "Log time…", group: "edit" as const, icon: Clock, onSelect: () => { setEditingTimeEntry(null); setAddTimeOpen(true); } }] : []),
+      ...(canUpdate && !inactive ? [{ key: "add-block", label: "Add availability block…", group: "edit" as const, icon: CalendarOff, onSelect: () => setAddAvailOpen(true) }] : []),
+      { key: "calendar", label: "Calendar feed…", group: "organise" as const, icon: CalendarDays, onSelect: () => setFeedOpen(true) },
+      { key: "export", label: "Export timesheets (CSV)", group: "reporting" as const, icon: Download, onSelect: () => { window.location.href = `/api/crew/timesheet?crewMemberId=${id}`; } },
+      { key: "planner", label: "Crew planner", group: "reporting" as const, icon: CalendarDays, onSelect: () => router.push("/crew/planner") },
       ...(canUpdate && inactive ? [{ key: "reactivate", label: "Reactivate", group: "organise" as const, icon: CheckCircle, onSelect: () => setActive(true) }] : []),
       ...(canUpdate && !inactive
         ? [{ key: "deactivate", label: "Deactivate…", group: "danger" as const, icon: CalendarOff, danger: true, onSelect: () => setActive(false), confirm: { title: `Deactivate ${fullName}?`, body: "They leave the pickers and the planner's open list. Their calls, timesheets and history stay, and you can reactivate them. Someone with a confirmed call cannot be deactivated.", confirmLabel: "Deactivate" } }]
@@ -823,560 +394,86 @@ export default function CrewMemberDetailPage({
             </>
           )}
         </div>
-        <Headline sub={nextAssignment ? `${nextAssignment.project?.projectNumber ?? ""} ${nextAssignment.project?.name ?? ""}`.trim() || undefined : `${assignments.length} call${assignments.length === 1 ? "" : "s"} in total`}>
-          {nextAssignment?.startDate ? `Next call ${formatDate(nextAssignment.startDate)}` : "No calls booked"}
-        </Headline>
+        <div className="min-w-0 flex-1">
+          <OverviewHero
+            overline="This week"
+            headline={weekCalls.length > 0 ? `${weekCalls.length === 1 ? "1 call" : `${weekCalls.length} calls`}${weekHours > 0 ? ` · ${hoursText(weekHours)}` : ""}` : "No calls this week"}
+            lead={nextAssignment ? `Next: ${[nextAssignment.crewRole?.name, nextAssignment.project?.projectNumber, utcDay(nextAssignment.startDate), nextAssignment.startTime].filter(Boolean).join(" · ")}` : "Nothing booked"}
+            items={health}
+            allClear="Nothing needs a look."
+          />
+        </div>
       </div>
-      <HealthRows items={health} allClear="Nothing needs a look." />
-      <div className="grid gap-8 md:grid-cols-3">
-        <Facts title="Contact" facts={[
-          { label: "Email", value: displayEmail ? <a className="hover:underline" href={`mailto:${displayEmail}`}>{displayEmail}</a> : null },
-          { label: "Phone", value: member.phone ? <a className="hover:underline" href={`tel:${member.phone}`}>{member.phone}</a> : null },
-          { label: "Address", value: member.address },
-          { label: "Linked to", value: member.user && !isOwnProfile ? member.user.name || member.user.email : null },
-          { label: "Emergency", value: member.emergencyContactName ? `${member.emergencyContactName}${member.emergencyContactPhone ? ` · ${member.emergencyContactPhone}` : ""}` : null },
-        ]} />
-        <Facts title="Work" facts={[
-          { label: "Role", value: member.crewRole?.name },
-          { label: "Department", value: member.department },
-          { label: "Type", value: crewMemberTypeLabels[member.type] || formatLabel(member.type) },
-          { label: "Skills", value: skills.length ? skills.map((sk: { name: string }) => sk.name).join(", ") : null },
-          { label: "Tags", value: member.tags?.length ? member.tags.join(", ") : null },
-        ]} />
-        {/* Rates are ABSENT (never zeroed) for a caller without the pay line, so the block only exists when the server sent them. */}
+      <FactsBand>
+        {/* Rates are ABSENT (never zeroed) for a caller without the pay line, so the column only exists when the server sent them. */}
         {member.defaultDayRate != null || member.defaultHourlyRate != null || member.overtimeMultiplier != null ? (
-          <Facts title="Rates" facts={[
-            { label: "Day rate", value: member.defaultDayRate != null ? formatCurrency(Number(member.defaultDayRate)) : null },
-            { label: "Hourly rate", value: member.defaultHourlyRate != null ? formatCurrency(Number(member.defaultHourlyRate)) : null },
-            { label: "Overtime", value: member.overtimeMultiplier != null ? `${Number(member.overtimeMultiplier)}x` : null },
-          ]} />
+          <Column title="Rates" links={canUpdate ? <LinkButton href={`/crew/${id}?edit=1`}>Edit rates</LinkButton> : undefined}>
+            <Line label="Day rate">{member.defaultDayRate != null ? <span className="t-mono">{formatCurrency(Number(member.defaultDayRate))}</span> : null}</Line>
+            <Line label="Hourly">{member.defaultHourlyRate != null ? <span className="t-mono">{formatCurrency(Number(member.defaultHourlyRate))}</span> : null}</Line>
+            <Line label="Overtime">{member.overtimeMultiplier != null ? <span className="t-mono">×{Number(member.overtimeMultiplier)}</span> : null}</Line>
+          </Column>
         ) : null}
-      </div>
-      {member.notes ? <p className="max-w-prose whitespace-pre-wrap text-table-cell text-ink-2">{member.notes}</p> : null}
+        <Column title="Role">
+          <Line label="Role">{member.crewRole?.name}</Line>
+          <Line label="Department">{member.department}</Line>
+          <Line label="Type">{crewMemberTypeLabels[member.type] || formatLabel(member.type)}</Line>
+          <Line label="Skills">{[...skills.map((sk: { name: string }) => sk.name), ...(member.tags ?? [])].join(" · ") || null}</Line>
+          <Line label="Platform account">{member.user ? member.user.name || member.user.email : <span className="text-muted">Not linked</span>}</Line>
+          <Line label="Address">{member.address}</Line>
+        </Column>
+        <Column title="Availability" links={<LinkButton onClick={() => goTab("availability")}>Availability ›</LinkButton>}>
+          <Line>{member.status === "ON_LEAVE" ? <StatusWord status={{ label: "On leave", intent: "warning" }} /> : activeUnavailable ? <StatusWord status={{ label: "Unavailable now", intent: "warning" }} /> : <><StatusWord status={{ label: "Available", intent: "success" }} /> <span className="text-muted">· no blocks today</span></>}</Line>
+          <Line>{nextBlock ? <span className="text-muted">Unavailable {utcRange(nextBlock.startDate, nextBlock.endDate)}{nextBlock.reason ? ` · ${nextBlock.reason}` : ""}</span> : <span className="text-muted">No leave booked</span>}</Line>
+        </Column>
+      </FactsBand>
+      <OverviewRows
+        title="Upcoming calls"
+        count={upcomingCalls.length}
+        empty="No upcoming calls."
+        action={<LinkButton onClick={() => goTab("calls")}>All calls ›</LinkButton>}
+        rows={upcomingCalls.slice(0, 3).map((a) => ({
+          id: a.id, code: a.project?.projectNumber, title: [a.crewRole?.name, a.project?.name].filter(Boolean).join(" · ") || "Call",
+          meta: [utcRange(a.startDate, a.endDate), a.startTime, a.estimatedHours != null ? hoursText(a.estimatedHours) : null],
+          status: callState(a.status), href: a.project ? `/projects/${a.project.id}?tab=logistics` : `/crew/${id}?tab=calls`,
+        }))}
+      />
+      <LowerBand>
+        <NotesBlock notes={member.notes} canEdit={canUpdate} onEdit={() => router.push(`/crew/${id}?edit=1`)} />
+        <Column title="Emergency contact">
+          <Line>{member.emergencyContactName || <span className="text-muted">—</span>}</Line>
+          <Line><span className="text-muted">{member.emergencyContactPhone}</span></Line>
+        </Column>
+      </LowerBand>
+      <RecentBlock entityType="crew" entityId={id} onHistory={() => goTab("history")} />
     </div>
   );
 
   const tabs: RecordTab[] = [
     { value: "overview", label: "Overview", panel: overview },
-    { value: "calls", label: "Calls", count: assignments.length, panel: <>
-                  <div className="rounded-[var(--r-lg)] bg-card p-5 ring-1 ring-line shadow-[var(--sh-card)] sm:p-6">
-                    <h3 className="text-card-title font-bold text-ink mb-4">Job assignments</h3>
-                      {assignments.length === 0 ? (
-                        <EmptyState
-                          title="No job assignments yet"
-                          description="Assign this crew member to a job from the planner or a job's crew tab."
-                        />
-                      ) : (
-                        <>
-                        <div className="hidden rounded-[var(--r)] border border-line md:block">
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead>Job</TableHead>
-                                <TableHead className="hidden md:table-cell">
-                                  Role
-                                </TableHead>
-                                <TableHead className="hidden md:table-cell">
-                                  Phase
-                                </TableHead>
-                                <TableHead>Dates</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead className="hidden md:table-cell">
-                                  Job status
-                                </TableHead>
-                                <TableHead className="w-[50px]" />
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {assignments.map(
-                                (a: {
-                                  id: string;
-                                  status: string;
-                                  phase: string | null;
-                                  startDate: string | null;
-                                  endDate: string | null;
-                                  project: {
-                                    id: string;
-                                    name: string;
-                                    projectNumber: string;
-                                    status: string;
-                                  };
-                                  crewRole: {
-                                    name: string;
-                                    color: string | null;
-                                  } | null;
-                                }) => {
-                                  const statusTransitions: Record<string, string[]> = {
-                                    PENDING: ["OFFERED", "CONFIRMED", "CANCELLED"],
-                                    OFFERED: ["CONFIRMED", "CANCELLED"],
-                                    ACCEPTED: ["CONFIRMED", "CANCELLED"],
-                                    DECLINED: ["PENDING"],
-                                    CONFIRMED: ["COMPLETED", "CANCELLED"],
-                                    CANCELLED: ["PENDING"],
-                                    COMPLETED: [],
-                                  };
-                                  const availableStatuses = statusTransitions[a.status] || [];
-                                  return (
-                                  <TableRow key={a.id}>
-                                    <TableCell>
-                                      <Link
-                                        href={`/projects/${a.project.id}`}
-                                        className={`font-medium text-ink hover:text-red-text rounded-[var(--r)] ${focusRing}`}
-                                      >
-                                        <div className="flex items-center gap-2">
-                                          <Briefcase className="h-3.5 w-3.5 text-muted" />
-                                          <div>
-                                            <div>{a.project.name}</div>
-                                            <div className="text-caption text-muted font-mono">
-                                              {a.project.projectNumber}
-                                            </div>
-                                          </div>
-                                        </div>
-                                      </Link>
-                                    </TableCell>
-                                    <TableCell className="hidden md:table-cell">
-                                      {a.crewRole ? (
-                                        <Badge
-                                          status="neutral"
-                                          style={
-                                            a.crewRole.color
-                                              ? {
-                                                  color: a.crewRole.color,
-                                                  backgroundColor: `${a.crewRole.color}26`,
-                                                }
-                                              : undefined
-                                          }
-                                        >
-                                          {a.crewRole.name}
-                                        </Badge>
-                                      ) : (
-                                        <span className="text-muted">
-                                          {"\u2014"}
-                                        </span>
-                                      )}
-                                    </TableCell>
-                                    <TableCell className="hidden md:table-cell text-table-cell text-ink-2">
-                                      {a.phase
-                                        ? phaseLabels[a.phase] || a.phase
-                                        : "\u2014"}
-                                    </TableCell>
-                                    <TableCell className="text-table-cell tabular-nums text-ink-2">
-                                      {formatDate(a.startDate)}
-                                      {a.endDate && a.endDate !== a.startDate
-                                        ? ` \u2013 ${formatDate(a.endDate)}`
-                                        : ""}
-                                    </TableCell>
-                                    <TableCell>
-                                      <StatusIndicator
-                                        category="assignment"
-                                        value={a.status}
-                                        variant="pill"
-                                        label={assignmentStatusLabels[a.status] || formatLabel(a.status)}
-                                      />
-                                    </TableCell>
-                                    <TableCell className="hidden md:table-cell">
-                                      <StatusIndicator category="project" value={a.project.status} label={projectStatusLabels[a.project.status] || a.project.status} variant="pill" />
-                                    </TableCell>
-                                    <TableCell>
-                                      <CanDo resource="crew" action="update">
-                                        <DropdownMenu>
-                                          <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="touch-target size-9" aria-label="Assignment actions">
-                                              <MoreHorizontal className="size-5" />
-                                            </Button>
-                                          </DropdownMenuTrigger>
-                                          <DropdownMenuContent align="end">
-                                            <DropdownMenuGroup>
-                                              {a.status === "PENDING" && member.email && (
-                                                <DropdownMenuItem
-                                                  onClick={() => sendOfferMutation.mutate(a.id)}
-                                                >
-                                                  <Send className="mr-2 h-4 w-4" />
-                                                  Send offer
-                                                </DropdownMenuItem>
-                                              )}
-                                              {availableStatuses.map((s) => (
-                                                <DropdownMenuItem
-                                                  key={s}
-                                                  onClick={() =>
-                                                    updateAssignmentStatusMutation.mutate({
-                                                      assignmentId: a.id,
-                                                      status: s,
-                                                    })
-                                                  }
-                                                >
-                                                  {s === "CONFIRMED" && <CheckCircle className="mr-2 h-4 w-4" />}
-                                                  {s === "CANCELLED" && <AlertTriangle className="mr-2 h-4 w-4" />}
-                                                  {!["CONFIRMED", "CANCELLED"].includes(s) && <Briefcase className="mr-2 h-4 w-4" />}
-                                                  {assignmentStatusLabels[s] || formatLabel(s)}
-                                                </DropdownMenuItem>
-                                              ))}
-                                              <CanDo resource="crew" action="delete">
-                                                <ConfirmActionMenuItem
-                                                  icon={<Trash2 className="mr-2 h-4 w-4" />}
-                                                  onConfirm={() => deleteAssignmentMutation.mutate(a.id)}
-                                                >
-                                                  Remove assignment
-                                                </ConfirmActionMenuItem>
-                                              </CanDo>
-                                            </DropdownMenuGroup>
-                                          </DropdownMenuContent>
-                                        </DropdownMenu>
-                                      </CanDo>
-                                    </TableCell>
-                                  </TableRow>
-                                  );
-                                }
-                              )}
-                            </TableBody>
-                          </Table>
-                        </div>
-                        <MobileCardList
-                          className="md:hidden"
-                          data={assignments}
-                          columns={assignmentColumns}
-                          getRowId={(a) => a.id}
-                        />
-                        </>
-                      )}
-                  </div>
-                </> },
-    { value: "timesheets", label: "Timesheets", count: timeEntries?.length ?? 0, panel: <>
-                  <div className="rounded-[var(--r-lg)] bg-card p-5 ring-1 ring-line shadow-[var(--sh-card)] sm:p-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-card-title font-bold text-ink flex items-center gap-2">
-                        <Clock className="h-4 w-4" />
-                        Time entries
-                      </h3>
-                      <div className="flex gap-2">
-                        {timeEntries && timeEntries.length > 0 && (
-                          <Button variant="line" size="sm" asChild>
-                            <a
-                              href={`/api/crew/timesheet?crewMemberId=${id}`}
-                              download
-                            >
-                              <Download className="size-5" />
-                              Export CSV
-                            </a>
-                          </Button>
-                        )}
-                        {/* Bulk submit all drafts */}
-                        {timeEntries &&
-                          timeEntries.filter(
-                            (e: { status: string }) => e.status === "DRAFT"
-                          ).length > 0 && (
-                            <CanDo resource="crew" action="update">
-                              <Button
-                                variant="line"
-                                size="sm"
-                                onClick={() => {
-                                  const draftIds = timeEntries
-                                    .filter(
-                                      (e: { status: string }) =>
-                                        e.status === "DRAFT"
-                                    )
-                                    .map((e: { id: string }) => e.id);
-                                  submitTimeMutation.mutate(draftIds);
-                                }}
-                                loading={submitTimeMutation.isPending}
-                              >
-                                <Send className="size-5" />
-                                Submit all drafts
-                              </Button>
-                            </CanDo>
-                          )}
-                        {/* Bulk approve all submitted */}
-                        {timeEntries &&
-                          timeEntries.filter(
-                            (e: { status: string }) => e.status === "SUBMITTED"
-                          ).length > 0 && (
-                            <CanDo resource="crew" action="update">
-                              <Button
-                                variant="line"
-                                size="sm"
-                                onClick={() => {
-                                  const submittedIds = timeEntries
-                                    .filter(
-                                      (e: { status: string }) =>
-                                        e.status === "SUBMITTED"
-                                    )
-                                    .map((e: { id: string }) => e.id);
-                                  approveTimeMutation.mutate(submittedIds);
-                                }}
-                                loading={approveTimeMutation.isPending}
-                              >
-                                <CheckCircle className="size-5" />
-                                Approve all
-                              </Button>
-                            </CanDo>
-                          )}
-                        <CanDo resource="crew" action="create">
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setEditingTimeEntry(null);
-                              setAddTimeOpen(true);
-                            }}
-                          >
-                            <Plus className="size-5" />
-                            Log time
-                          </Button>
-                        </CanDo>
-                      </div>
-                    </div>
-                      {!timeEntries || timeEntries.length === 0 ? (
-                        <EmptyState
-                          title="No time entries recorded yet"
-                          description="Log time against a job assignment or a general shift."
-                        />
-                      ) : (
-                        <>
-                        <div className="hidden md:block">
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Date</TableHead>
-                              <TableHead>Job</TableHead>
-                              <TableHead>Role</TableHead>
-                              <TableHead>Start</TableHead>
-                              <TableHead>End</TableHead>
-                              <TableHead>Break</TableHead>
-                              <TableHead>Hours</TableHead>
-                              <TableHead>Status</TableHead>
-                              <TableHead className="w-10"></TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {/* eslint-disable @typescript-eslint/no-explicit-any */}
-                            {timeEntries.map((entry: any) => (
-                              <TableRow key={entry.id}>
-                                <TableCell className="text-table-cell tabular-nums text-ink-2">
-                                  {formatDate(entry.date)}
-                                </TableCell>
-                                <TableCell className="text-table-cell text-ink-2">
-                                  {entry.assignment ? (
-                                    <>
-                                      {entry.assignment.project?.projectNumber} —{" "}
-                                      {entry.assignment.project?.name}
-                                    </>
-                                  ) : (
-                                    <span className="text-muted italic">
-                                      {entry.description || "General"}
-                                    </span>
-                                  )}
-                                </TableCell>
-                                <TableCell className="text-table-cell text-muted">
-                                  {entry.assignment?.crewRole?.name || "—"}
-                                </TableCell>
-                                <TableCell className="text-table-cell font-mono tabular-nums text-ink-2">
-                                  {entry.startTime}
-                                </TableCell>
-                                <TableCell className="text-table-cell font-mono tabular-nums text-ink-2">
-                                  {entry.endTime}
-                                </TableCell>
-                                <TableCell className="text-table-cell tabular-nums text-ink-2">
-                                  {entry.breakMinutes > 0
-                                    ? `${entry.breakMinutes}m`
-                                    : "—"}
-                                </TableCell>
-                                <TableCell className="text-table-cell font-mono tabular-nums text-ink">
-                                  {entry.totalHours != null
-                                    ? `${Number(entry.totalHours).toFixed(1)}h`
-                                    : "—"}
-                                </TableCell>
-                                <TableCell>
-                                  <StatusIndicator
-                                    category="timeEntry"
-                                    value={entry.status}
-                                    label={timeEntryStatusLabels[entry.status] ||
-                                      formatLabel(entry.status)}
-                                    variant="pill"
-                                  />
-                                </TableCell>
-                                <TableCell>
-                                  {entry.status !== "EXPORTED" && (
-                                    <DropdownMenu>
-                                      <DropdownMenuTrigger asChild>
-                                        <Button variant="ghost" size="icon" className="touch-target size-9" aria-label="Time entry actions">
-                                          <MoreHorizontal className="size-5" />
-                                        </Button>
-                                      </DropdownMenuTrigger>
-                                      <DropdownMenuContent align="end">
-                                        <DropdownMenuGroup>
-                                          <DropdownMenuItem
-                                            onClick={() => {
-                                              setEditingTimeEntry(entry.id);
-                                              setAddTimeOpen(true);
-                                            }}
-                                          >
-                                            <Pencil className="mr-2 h-4 w-4" />
-                                            Edit
-                                          </DropdownMenuItem>
-                                          {["DRAFT", "DISPUTED"].includes(entry.status) && (
-                                            <DropdownMenuItem
-                                              onClick={() =>
-                                                submitTimeMutation.mutate([entry.id])
-                                              }
-                                            >
-                                              <Send className="mr-2 h-4 w-4" />
-                                              Submit
-                                            </DropdownMenuItem>
-                                          )}
-                                          {["SUBMITTED", "DISPUTED"].includes(entry.status) && (
-                                            <DropdownMenuItem
-                                              onClick={() =>
-                                                approveTimeMutation.mutate([
-                                                  entry.id,
-                                                ])
-                                              }
-                                            >
-                                              <CheckCircle className="mr-2 h-4 w-4" />
-                                              Approve
-                                            </DropdownMenuItem>
-                                          )}
-                                          {["SUBMITTED", "APPROVED"].includes(entry.status) && (
-                                            <DropdownMenuItem
-                                              onClick={() =>
-                                                disputeTimeMutation.mutate(
-                                                  entry.id
-                                                )
-                                              }
-                                            >
-                                              <AlertTriangle className="mr-2 h-4 w-4" />
-                                              Dispute
-                                            </DropdownMenuItem>
-                                          )}
-                                          <ConfirmActionMenuItem
-                                            icon={<Trash2 className="mr-2 h-4 w-4" />}
-                                            onConfirm={() =>
-                                              deleteTimeMutation.mutate(entry.id)
-                                            }
-                                          >
-                                            Delete
-                                          </ConfirmActionMenuItem>
-                                        </DropdownMenuGroup>
-                                      </DropdownMenuContent>
-                                    </DropdownMenu>
-                                  )}
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                        </div>
-                        <MobileCardList
-                          className="md:hidden"
-                          data={timeEntries}
-                          columns={timeEntryColumns}
-                          getRowId={(entry) => entry.id}
-                        />
-                        </>
-                      )}
-                  </div>
-                </> },
-    { value: "availability", label: "Availability", count: availabilityRecords?.length ?? 0, panel: <>
-                  <div className="rounded-[var(--r-lg)] bg-card p-5 ring-1 ring-line shadow-[var(--sh-card)] sm:p-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-card-title font-bold text-ink">Availability blocks</h3>
-                      <CanDo resource="crew" action="update">
-                        <Button
-                          size="sm"
-                          variant="line"
-                          onClick={() => setAddAvailOpen(true)}
-                        >
-                          <Plus className="size-5" />
-                          Add block
-                        </Button>
-                      </CanDo>
-                    </div>
-                      {!availabilityRecords || availabilityRecords.length === 0 ? (
-                        <EmptyState
-                          title="No availability blocks set"
-                          description="Add blocks to indicate when this crew member is unavailable, tentative, or preferred."
-                        />
-                      ) : (
-                        <>
-                        <div className="hidden rounded-[var(--r)] border border-line md:block">
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead>Type</TableHead>
-                                <TableHead>Dates</TableHead>
-                                <TableHead className="hidden md:table-cell">
-                                  Time
-                                </TableHead>
-                                <TableHead className="hidden md:table-cell">
-                                  Reason
-                                </TableHead>
-                                <TableHead className="w-10" />
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {availabilityRecords.map(
-                                (av: {
-                                  id: string;
-                                  type: string;
-                                  startDate: string | Date;
-                                  endDate: string | Date;
-                                  isAllDay: boolean;
-                                  startTime: string | null;
-                                  endTime: string | null;
-                                  reason: string | null;
-                                }) => (
-                                  <TableRow key={av.id}>
-                                    <TableCell>
-                                      <Badge
-                                        status="neutral"
-                                        className={availabilityPill(av.type)}
-                                      >
-                                        <CalendarOff className="mr-1 h-3 w-3" />
-                                        {availabilityTypeLabels[av.type] ||
-                                          formatLabel(av.type)}
-                                      </Badge>
-                                    </TableCell>
-                                    <TableCell className="text-table-cell tabular-nums text-ink-2">
-                                      {formatDate(av.startDate)}
-                                      {av.endDate !== av.startDate
-                                        ? ` \u2013 ${formatDate(av.endDate)}`
-                                        : ""}
-                                    </TableCell>
-                                    <TableCell className="text-table-cell text-muted hidden md:table-cell">
-                                      {av.isAllDay
-                                        ? "All day"
-                                        : `${av.startTime || ""} \u2013 ${av.endTime || ""}`}
-                                    </TableCell>
-                                    <TableCell className="text-table-cell text-muted hidden md:table-cell">
-                                      {av.reason || "\u2014"}
-                                    </TableCell>
-                                    <TableCell>
-                                      <CanDo resource="crew" action="update">
-                                        <Button
-                                          variant="ghost"
-                                          size="icon"
-                                          className="touch-target size-9 text-t-out hover:bg-out-soft"
-                                          aria-label="Remove availability block"
-                                          onClick={() => setRemoveAvailId(av.id)}
-                                        >
-                                          <Trash2 className="size-5" />
-                                        </Button>
-                                      </CanDo>
-                                    </TableCell>
-                                  </TableRow>
-                                )
-                              )}
-                            </TableBody>
-                          </Table>
-                        </div>
-                        <MobileCardList
-                          className="md:hidden"
-                          data={availabilityRecords}
-                          columns={availabilityColumns}
-                          getRowId={(av) => av.id}
-                        />
-                        </>
-                      )}
-                  </div>
-                </> },
+    {
+      value: "calls", label: "Calls", count: assignments.length,
+      panel: <CrewCallsTab calls={assignments as CallSource[]} hasEmail={!!displayEmail} canUpdate={canUpdate} canDelete={canDelete} todayMs={Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())} onChanged={() => void refetchMember()} />,
+    },
+    {
+      value: "timesheets", label: "Timesheets", count: timeEntries?.length ?? 0,
+      panel: (
+        <CrewTimesheetsTab
+          entries={(timeEntries ?? []) as MemberEntrySource[]}
+          crewMemberId={id}
+          memberName={fullName}
+          canUpdate={canUpdate}
+          canCreate={canCreateCrew}
+          canDelete={canDelete}
+          onLogTime={() => { setEditingTimeEntry(null); setAddTimeOpen(true); }}
+          onEdit={(entryId) => { setEditingTimeEntry(entryId); setAddTimeOpen(true); }}
+          onChanged={() => void refetchTimeEntries()}
+        />
+      ),
+    },
+    {
+      value: "availability", label: "Availability", count: availabilityRecords?.length ?? 0,
+      panel: <CrewAvailabilityTab blocks={(availabilityRecords ?? []) as BlockSource[]} firstName={member.firstName} canUpdate={canUpdate} onAdd={() => setAddAvailOpen(true)} onEdit={(blockId) => setEditingBlock(((availabilityRecords ?? []) as BlockSource[]).find((b) => b.id === blockId) ?? null)} onRemove={(blockId) => removeAvailMutation.mutate(blockId)} />,
+    },
     // Absent (not empty) for a caller the visibility rule refuses: the server returned null.
     ...(documents
       ? [{
@@ -1384,11 +481,7 @@ export default function CrewMemberDetailPage({
           panel: <CrewDocumentsTab documents={documents} now={stableNow} canWrite={canUpdate} onAdd={(v, file) => docWrites.add(id, file, v)} onEdit={(did, v) => docWrites.update(id, did, v)} onRemove={(did, label) => docWrites.remove(id, did, label)} />,
         }]
       : []),
-    { value: "history", label: "History", panel: <ActivityTimeline entityType="crew" entityId={id} /> },
-    { value: "calendar", label: "Calendar", panel: <>
-                  {/* The feed URL's token comes only from memberDetail's redacted row (self or crew:update). */}
-                  <CrewIcalFeedCard memberId={id} feedToken={(member as { icalToken?: string | null }).icalToken ?? undefined} onTokenChanged={() => void refetchMember()} />
-                </> },
+    { value: "history", label: "History", panel: <RecordHistory entityType="crew" entityId={id} /> },
   ];
 
   return (
@@ -1397,34 +490,65 @@ export default function CrewMemberDetailPage({
         crumb={{ label: "Crew", href: "/crew" }}
         title={fullName}
         status={statusWord}
-        meta={[member.crewRole?.name ?? "No role assigned", member.department, crewMemberTypeLabels[member.type] || formatLabel(member.type)].filter(Boolean)}
-        banner={isOwnProfile ? <span>You are viewing your own crew profile.</span> : undefined}
+        meta={[member.crewRole?.name ?? "No role assigned", member.department, crewMemberTypeLabels[member.type] || formatLabel(member.type), displayEmail, member.phone].filter(Boolean)}
+        banner={inactive ? (
+          <span>
+            Inactive. Not offered new calls, and left out of the planner&apos;s open list; calls, timesheets and history stay.
+            {canUpdate ? <> <button type="button" className="font-medium underline" onClick={() => setActive(true)}>Reactivate</button></> : null}
+          </span>
+        ) : isOwnProfile ? <span>You are viewing your own crew profile.</span> : undefined}
         onEdit={canUpdate ? () => router.push(`/crew/${id}?edit=1`) : undefined}
+        phonePrimary={canUpdate ? { label: "Edit", onSelect: () => router.push(`/crew/${id}?edit=1`) } : undefined}
         menu={menu}
         tabs={tabs}
-        rail={<Facts title="At a glance" facts={[{ label: "Role", value: member.crewRole?.name }, { label: "Next call", value: nextAssignment?.startDate ? formatDate(nextAssignment.startDate) : null }, { label: "Hours this month", value: hasApprovedHours ? `${hoursThisMonth.toFixed(1)}h` : null }]} />}
+        rail={
+          <>
+            <RailBlock title="This week">
+              <Line><b>{weekCalls.length === 1 ? "1 call" : `${weekCalls.length} calls`}</b>{weekHours > 0 ? <span className="text-muted"> · {hoursText(weekHours)}</span> : null}</Line>
+              {unconfirmedCalls.length > 0 ? <Line><StatusWord status={{ label: `${unconfirmedCalls.length} unconfirmed`, intent: "warning" }} /></Line> : null}
+              {canUpdate && member.email && !inactive ? <LinkButton onClick={() => setMessageOpen(true)}>Message {member.firstName}</LinkButton> : null}
+            </RailBlock>
+            {member.defaultDayRate != null || member.defaultHourlyRate != null || member.overtimeMultiplier != null ? (
+              <RailBlock title="Rates">
+                <Line label="Day">{member.defaultDayRate != null ? <span className="t-mono">{formatCurrency(Number(member.defaultDayRate))}</span> : null}</Line>
+                <Line label="Hourly">{member.defaultHourlyRate != null ? <span className="t-mono">{formatCurrency(Number(member.defaultHourlyRate))}</span> : null}</Line>
+                <Line label="Overtime">{member.overtimeMultiplier != null ? <span className="t-mono">×{Number(member.overtimeMultiplier)}</span> : null}</Line>
+                {canUpdate ? <LinkButton href={`/crew/${id}?edit=1`}>Edit crew member</LinkButton> : null}
+              </RailBlock>
+            ) : null}
+            <RailBlock title="Role">
+              <Line label="Role">{member.crewRole?.name}</Line>
+              <Line label="Type">{crewMemberTypeLabels[member.type] || formatLabel(member.type)}</Line>
+              <Line><span className="text-caption text-muted">{skills.map((sk: { name: string }) => sk.name).join(" · ")}</span></Line>
+            </RailBlock>
+          </>
+        }
       />
-      <DeleteDialog
-        open={!!removeAvailId}
-        onOpenChange={(open) => !open && setRemoveAvailId(null)}
-        title="Remove this availability block?"
-        description="The block is removed from the planner. This does not affect existing assignments."
-        confirmLabel="Remove block"
-        onConfirm={() => {
-          if (removeAvailId) {
-            removeAvailMutation.mutate(removeAvailId);
-            setRemoveAvailId(null);
-          }
-        }}
-        pending={removeAvailMutation.isPending}
-      />
-      {/* Add Availability Dialog */}
-      <AddAvailabilityDialog
+      <Dialog open={feedOpen} onOpenChange={setFeedOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader><DialogTitle>Calendar feed</DialogTitle></DialogHeader>
+          {/* The feed URL's token comes only from memberDetail's redacted row (self or crew:update). */}
+          <CrewIcalFeedCard memberId={id} feedToken={(member as { icalToken?: string | null }).icalToken ?? undefined} onTokenChanged={() => void refetchMember()} />
+        </DialogContent>
+      </Dialog>
+      <AvailabilityBlockDialog
         crewMemberId={id}
-        open={addAvailOpen}
-        onOpenChange={setAddAvailOpen}
+        block={editingBlock}
+        open={addAvailOpen || editingBlock !== null}
+        onOpenChange={(o) => { if (!o) { setAddAvailOpen(false); setEditingBlock(null); } }}
         onSaved={refetchAvailability}
       />
+      <Dialog open={resendTarget !== null} onOpenChange={(o) => !o && setResendTarget(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader><DialogTitle>{resendTarget?.resend ? "Resend the offer?" : "Send the offer?"}</DialogTitle></DialogHeader>
+          <p className="text-table-cell text-ink-2">{member.firstName} gets an email for {resendTarget?.label} with Accept and Decline now. It can&apos;t be unsent, so there is no Undo.</p>
+          <DialogFooter>
+            <Button variant="line" onClick={() => setResendTarget(null)}>Cancel</Button>
+            <Button loading={resendMutation.isPending} onClick={() => { if (resendTarget) resendMutation.mutate(resendTarget.id); setResendTarget(null); }}>{resendTarget?.resend ? "Resend offer" : "Send offer"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <MessageCrewDialog open={messageOpen} onOpenChange={setMessageOpen} recipients={[{ id, firstName: member.firstName, email: member.email ?? null }]} />
 
       {/* Add/Edit Time Entry Dialog */}
       <AddTimeEntryDialog
@@ -1445,143 +569,6 @@ export default function CrewMemberDetailPage({
         }
       />
     </>
-  );
-}
-
-function AddAvailabilityDialog({
-  crewMemberId,
-  open,
-  onOpenChange,
-  onSaved,
-}: {
-  crewMemberId: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onSaved: () => void;
-}) {
-  const form = useForm<CrewAvailabilityFormValues>({
-    resolver: zodResolver(crewAvailabilitySchema),
-    defaultValues: {
-      crewMemberId,
-      type: "UNAVAILABLE",
-      isAllDay: true,
-      reason: "",
-      startTime: "",
-      endTime: "",
-    },
-  });
-
-  const isAllDay = form.watch("isAllDay");
-  const availWrites = useCrewAvailabilityWrites();
-
-  const mutation = useServerMutation({
-    mutationFn: (data: CrewAvailabilityFormValues) => availWrites.add(data),
-    onSuccess: () => {
-      toast.success("Availability block added");
-      onSaved();
-      onOpenChange(false);
-      form.reset({ crewMemberId, type: "UNAVAILABLE", isAllDay: true, reason: "", startTime: "", endTime: "" });
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Add availability block</DialogTitle>
-        </DialogHeader>
-        <form
-          onSubmit={form.handleSubmit((data) => mutation.mutate(data))}
-          className="space-y-4"
-        >
-          <div className="space-y-1.5">
-            <Label>Type</Label>
-            <Select
-              value={form.watch("type")}
-              onValueChange={(v) =>
-                form.setValue("type", v as CrewAvailabilityFormValues["type"])
-              }
-            >
-              <SelectTrigger>
-                <SelectValue>{({"UNAVAILABLE": "Unavailable", "TENTATIVE": "Tentative", "PREFERRED": "Preferred"} as Record<string, string>)[form.watch("type") ?? ""] ?? form.watch("type")}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="UNAVAILABLE">Unavailable</SelectItem>
-                <SelectItem value="TENTATIVE">Tentative</SelectItem>
-                <SelectItem value="PREFERRED">Preferred</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label>Start date *</Label>
-              <Input type="date" {...form.register("startDate")} aria-invalid={!!form.formState.errors.startDate} />
-              {form.formState.errors.startDate && (
-                <p className="text-caption text-t-out">
-                  {form.formState.errors.startDate.message}
-                </p>
-              )}
-            </div>
-            <div className="space-y-1.5">
-              <Label>End date *</Label>
-              <Input type="date" {...form.register("endDate")} aria-invalid={!!form.formState.errors.endDate} />
-              {form.formState.errors.endDate && (
-                <p className="text-caption text-t-out">
-                  {form.formState.errors.endDate.message}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="isAllDay"
-              checked={isAllDay}
-              onCheckedChange={(v) => form.setValue("isAllDay", v === true)}
-            />
-            <Label htmlFor="isAllDay" className="cursor-pointer">
-              All day
-            </Label>
-          </div>
-
-          {!isAllDay && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Start time</Label>
-                <Input type="time" {...form.register("startTime")} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>End time</Label>
-                <Input type="time" {...form.register("endTime")} />
-              </div>
-            </div>
-          )}
-
-          <div className="space-y-1.5">
-            <Label>Reason</Label>
-            <Input
-              placeholder="e.g. Holiday, Another gig, Personal"
-              {...form.register("reason")}
-            />
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="line"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" loading={mutation.isPending}>
-              Add block
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }
 

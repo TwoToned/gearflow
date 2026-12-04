@@ -5,7 +5,8 @@ import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const h = vi.hoisted(() => ({
-  client: { create: vi.fn(), update: vi.fn() },
+  client: { create: vi.fn(), update: vi.fn(), applyContacts: vi.fn(), undoContacts: vi.fn() },
+  stored: undefined as unknown,
   supplier: { create: vi.fn(), update: vi.fn() },
   crew: { create: vi.fn(), update: vi.fn() },
   order: { create: vi.fn(), update: vi.fn() },
@@ -26,6 +27,7 @@ vi.mock("@/hooks/use-native-client-writes", () => ({ useClientWrites: () => h.cl
 vi.mock("@/hooks/use-supplier-writes", () => ({ useSupplierWrites: () => h.supplier }));
 vi.mock("@/hooks/use-crew-writes", () => ({ useCrewWrites: () => h.crew }));
 vi.mock("@/hooks/use-supplier-order-writes", () => ({ useSupplierOrderWrites: () => h.order }));
+vi.mock("@/hooks/use-authed-query", () => ({ useAuthedQuery: () => h.stored }));
 vi.mock("@/hooks/use-org-tags", () => ({ useOrgTags: () => [] }));
 vi.mock("@/hooks/use-crew", () => ({ useCrewRoles: () => [] }));
 vi.mock("@/hooks/use-server-query", () => ({ useServerQuery: () => ({ data: [] }) }));
@@ -117,7 +119,7 @@ describe("crew: Save and add another", () => {
     await waitFor(() => expect((screen.getByPlaceholderText("e.g. John") as HTMLInputElement).value).toBe(""));
     await userEvent.type(screen.getByPlaceholderText("e.g. John"), "Cy");
     await userEvent.type(screen.getByPlaceholderText("e.g. Smith"), "Dee");
-    await click("Create crew member");
+    await click("Add crew member");
     await waitFor(() => expect(h.crew.create).toHaveBeenCalledTimes(2));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -137,6 +139,28 @@ describe("edit: opens with the stored values, saves with the exact field-edit Un
     h.mutation.mockResolvedValueOnce({ restored: ["k1"], kept: [] });
     await a.performUndo();
     expect(h.mutation).toHaveBeenCalledWith(expect.objectContaining({ kind: "client", items: [{ id: "r1", auditId: "a1" }] }));
+  });
+
+  it("client edit: Contacts rows save as ONE contacts write with its own exact Undo, and no client fields are written", async () => {
+    h.stored = [{ id: "p1", name: "Pat", email: "pat@x.com", isPrimary: true }, { id: "p2", name: "Sam", role: "PM" }];
+    h.client.applyContacts.mockResolvedValue({ changed: true, auditId: "ct1" });
+    render(<ClientSheet initialData={clientToFormValues({ id: "k1", name: "Hilton", type: "COMPANY", isActive: true, tags: [] } as never)} onClose={vi.fn()} />);
+    expect(await screen.findByLabelText("Name of Pat")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Remove Sam" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add contact" }));
+    await userEvent.type(screen.getAllByLabelText(/^Name of contact$/)[0], "Kim");
+    await click("Save");
+    await waitFor(() => expect(h.client.applyContacts).toHaveBeenCalled());
+    const [clientId, changes] = h.client.applyContacts.mock.calls[0];
+    expect(clientId).toBe("k1");
+    expect(changes.remove).toEqual(["p2"]);
+    expect(changes.add).toHaveLength(1);
+    expect(h.client.update).not.toHaveBeenCalled();
+    const a = h.announce.mock.calls[0][0] as { title: string; performUndo: () => Promise<unknown> };
+    expect(a.title).toBe("Saved contacts on Hilton");
+    await a.performUndo();
+    expect(h.client.undoContacts).toHaveBeenCalledWith("k1", "ct1");
+    h.stored = undefined;
   });
 
   it("order edit hides the fixed number and type, and its Undo is the order Undo", async () => {

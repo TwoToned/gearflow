@@ -5,7 +5,9 @@ import * as React from "react";
 import { Check, ChevronDown, ChevronRight, Minus } from "lucide-react";
 
 import { useIsMobile } from "@/hooks/use-mobile";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { buildRolesGrid, type GridRow, type RolesGrid } from "@/lib/roles-grid";
+import { previewSettingsAs } from "@/lib/roles-preview";
 import { cn, focusRing } from "@/lib/utils";
 
 function Tick({ granted }: { granted: boolean }) {
@@ -127,9 +129,53 @@ function PhoneRoles({ grid }: { grid: RolesGrid }) {
   );
 }
 
+/** `Preview as role…` (D58): which Settings pages another role opens. Read-only; it never changes the viewer's own access. */
+function RolePreview({ grid }: { grid: RolesGrid }) {
+  const [role, setRole] = React.useState<string | null>(null);
+  const label = grid.roles.find((r) => r.key === role)?.label;
+  const preview = role ? previewSettingsAs(role) : null;
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        <span id="roles-preview-label" className="text-table-cell text-muted">Preview as role…</span>
+        <Select value={role ?? "none"} onValueChange={(v) => setRole(v === "none" ? null : v)}>
+          <SelectTrigger aria-labelledby="roles-preview-label" className="w-44">
+            <SelectValue>{label ?? "Choose a role"}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">None</SelectItem>
+            {grid.roles.map((r) => (
+              <SelectItem key={r.key} value={r.key}>{r.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {preview ? (
+        <div role="status" className="rounded-[var(--r)] border border-line p-3 text-table-cell">
+          <p className="font-medium text-ink">
+            {preview.canOpenSettings ? `${label} opens ${preview.opens.length} of ${preview.opens.length + preview.notShown.length} Settings pages.` : `${label} sees Access denied on Settings.`}
+          </p>
+          {preview.canOpenSettings ? (
+            <>
+              <p className="mt-1 text-ink-2">{preview.opens.map((e) => e.title).join(" · ")}</p>
+              {preview.notShown.length > 0 ? <p className="mt-1 text-muted">Not shown: {preview.notShown.map((e) => e.title).join(" · ")}</p> : null}
+              <p className="mt-1 text-muted">Xero also needs the integration set up for the organisation. This is a preview only: nothing about your own access changes.</p>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** The read-only roles & permissions grid (D58): computed from the real permission tables. */
 export function RolesGridView() {
   const isMobile = useIsMobile();
   const grid = React.useMemo(() => buildRolesGrid(), []);
-  return isMobile ? <PhoneRoles grid={grid} /> : <DesktopGrid grid={grid} />;
+  return (
+    <div className="space-y-3">
+      <RolePreview grid={grid} />
+      {isMobile ? <PhoneRoles grid={grid} /> : <DesktopGrid grid={grid} />}
+    </div>
+  );
 }

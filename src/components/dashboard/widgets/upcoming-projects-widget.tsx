@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatusWord } from "@/components/ui/status-word";
 import { ProjectLockGlyph } from "@/components/projects/project-lock-glyph";
 import { WidgetCount } from "@/components/dashboard/widget-chrome";
+import { HomeJobRowMenu } from "@/components/dashboard/widgets/home-job-row-menu";
 import { jobStatusLabel } from "@/lib/list-views/jobs";
 import { getStatusIntent } from "@/lib/status-colors";
 import { cn, focusRing } from "@/lib/utils";
@@ -28,7 +29,8 @@ function UpcomingRow({ job }: { job: UpcomingJob }) {
   const end = job.rentalEndDate ? formatDateDayMonth(new Date(job.rentalEndDate)) : null;
   const range = start && end && end !== start ? `${start} – ${end}` : start;
   return (
-    <Link href={`/projects/${job.id}`} className={cn("group flex min-h-[52px] items-center gap-3 border-t border-line py-2", focusRing)}>
+    <div className="flex min-h-[52px] items-center gap-1 border-t border-line">
+    <Link href={`/projects/${job.id}`} className={cn("group flex min-w-0 flex-1 items-center gap-3 py-2", focusRing)}>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13.5px] font-semibold text-ink group-hover:underline">
           {job.name}
@@ -44,6 +46,8 @@ function UpcomingRow({ job }: { job: UpcomingJob }) {
         {range && <span className="whitespace-nowrap font-mono text-[12.5px] text-muted">{range}</span>}
       </span>
     </Link>
+    <HomeJobRowMenu jobId={job.id} name={job.name} kind="upcoming" />
+    </div>
   );
 }
 
@@ -69,7 +73,7 @@ export function UpcomingProjectsWidget({ orgId }: { orgId: string | undefined })
     <>
       {/* The read returns one past HOME_UPCOMING_LIMIT: `8+` only when there really are more than 8. */}
       <WidgetCount>{upcoming.length > HOME_UPCOMING_LIMIT ? `${HOME_UPCOMING_LIMIT}+` : upcoming.length}</WidgetCount>
-      <div className="grid gap-x-8 sm:grid-cols-2 [&>a:first-child]:border-t-0 sm:[&>a:nth-child(2)]:border-t-0">
+      <div className="grid gap-x-8 sm:grid-cols-2 [&>div:first-child]:border-t-0 sm:[&>div:nth-child(2)]:border-t-0">
         {upcoming.slice(0, 4).map((p) => (
           <UpcomingRow key={p.id} job={p} />
         ))}

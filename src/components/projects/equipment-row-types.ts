@@ -39,6 +39,8 @@ export interface LineItemData {
    *  the group's collapsed row on client-facing documents (description +
    *  quantity, never a price). See src/lib/group-child-disclosure.ts. */
   showInGroupOnDocs?: boolean;
+  /** BK-E4 — "Charge as extra": billed beside its group's bundle (convex/lib/groupExtra.ts). */
+  chargeAsExtra?: boolean;
   /** #1249 — the operator has excluded this line from revenue allocation, so it
    *  takes no share of its group/kit bundle price and never counts toward model
    *  ROI. Internal only: nothing on a client-facing document changes.
@@ -50,6 +52,8 @@ export interface LineItemData {
   /** Set only when `type === "SALE"` — which stock pool the sale drew from.
    *  Drives the Sale badge's sub-label (equipment-row-descriptors.ts). */
   saleMode?: string | null;
+  /** A new-stock sale the packer has picked (prep progress): its stock source can no longer change. */
+  salePickedAt?: number | null;
   priceBreakdown?: string | null;
   priceOverridden?: boolean;
   /** True when `unitPrice`/`discount` were forced to $0/unset by the server's
@@ -95,6 +99,23 @@ export interface LineItemData {
   /** Child discriminator: KIT (kit member) vs ACCESSORY (permanently attached
    *  to a parent asset). Drives the "Accessory" badge on child rows. */
   childKind?: string | null;
+  /** On an accessory CHILD line: the tier stamped at creation (`DEFAULT` / `OPTIONAL`). */
+  accessoryInclusion?: string | null;
+  /** On an accessory CHILD line that is free text (no asset): its plan key. */
+  customAccessoryKey?: string | null;
+  /** On the PARENT line: the durable accessory selection (what was removed, and why, what was added). */
+  accessoryPlan?: {
+    excluded: string[];
+    added: { bulkAssetId: string; quantityPerParent?: number }[];
+    excludedReasons?: { bulkAssetId: string; reason: string }[];
+    custom?: { key: string; name: string; quantityPerParent: number }[];
+  } | null;
+  /** On the PARENT line: the catalog defaults taken off it, named, with the reason each carries (derived from the plan on read). */
+  removedAccessories?: Array<{ key: string; name: string; reason: string }>;
+  /** On the PARENT line: OPTIONAL catalog accessories of its model it has not taken up (derived on read; absent = none). */
+  optionalNotAdded?: number;
+  /** Legacy sub-hire order number typed on the line. */
+  subhireOrderNumber?: string | null;
   pricingMode?: string | null;
   status?: string;
   prepStatus?: string | null;
@@ -159,6 +180,8 @@ export interface SubHireGroupData {
   quantity: number;
   cost: unknown;
   charge: unknown;
+  /** The group's stored discount, resent by every group write that rewrites it. */
+  discount?: unknown;
   sortOrder: number;
   targetCategoryId: string | null;
   showOnQuote?: boolean;

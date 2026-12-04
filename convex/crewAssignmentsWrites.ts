@@ -13,6 +13,7 @@ import { assertRefInOrg } from "./lib/orgRef";
 import { assertStrLen } from "./lib/fieldGuards";
 import { collectCapped } from "./lib/pagination";
 import { assertWithinUndoWindow } from "./lib/undoWindow";
+import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
 import { recalcProjectTotals, orgDefaultTaxRate } from "./lib/recalc";
 import { recalcServiceCostFromCrew, recalcServiceChargeFromCrew } from "./lib/serviceCost";
 import * as enums from "./lib/validators";
@@ -530,6 +531,88 @@ export const unconfirmManyNative = mutation({
   },
 });
 
+// ─── Mark unconfirmed (BK-P) ───────────────────────────────────────────────────
+//
+// `Mark unconfirmed` on a call's ⋯ (people-records mockup, crew Calls tab): a CONFIRMED call goes back to the last
+// state the CREW MEMBER put it in: ACCEPTED when they said yes (`respondedAt`), OFFERED when the offer went out
+// without an answer, PENDING otherwise. The confirmer stamp is cleared. No mail: nobody is told (the crew member's
+// own yes stands), so it has an exact Undo, `undoMarkUnconfirmedManyNative` (ids + the forward stamp; the prior
+// state is read back from the forward write's own activity rows, never supplied). The transition lives in the ONE
+// table (`canCrewCall(status, "unconfirm")`).
+
+const UNCONFIRM_RECORD_KIND = "crew_assignment_unconfirm";
+
+/** The status a call returns to when its confirmation is withdrawn, from the facts on the row. */
+function statusBeforeConfirm(doc: { respondedAt?: number; offeredAt?: number }): "ACCEPTED" | "OFFERED" | "PENDING" {
+  if (doc.respondedAt != null) return "ACCEPTED";
+  return doc.offeredAt != null ? "OFFERED" : "PENDING";
+}
+
+export const markUnconfirmedManyNative = mutation({
+  returns: v.object({ unconfirmed: v.array(v.string()), skipped: v.array(v.string()) }),
+  args: bulkArgs,
+  handler: async (ctx, a) => {
+    const actor = await guardAssignmentBulk(ctx, a.orgId, a.actor, a.ids.length);
+    const unconfirmed: string[] = [], skipped: string[] = [];
+    for (const id of new Set(a.ids)) {
+      const doc = await findAssignment(ctx, id);
+      if (!doc || doc.organizationId !== a.orgId || !canCrewCall(doc.status, "unconfirm")) { skipped.push(id); continue; }
+      const to = statusBeforeConfirm(doc);
+      await replaceAssignment(ctx, doc, { status: to, updatedAt: a.now }, ["confirmedAt", "confirmedById"]);
+      const { name, pn } = await assignmentLabel(ctx, a.orgId, doc);
+      await logAssignment(ctx, {
+        orgId: a.orgId, actor, auditId: `${a.auditId}:${id}`, now: a.now, action: "STATUS_CHANGE", id, name, projectId: doc.projectId,
+        summary: `Marked ${name}'s call on ${pn} unconfirmed`,
+        metadata: { kind: UNCONFIRM_RECORD_KIND, prevStatus: doc.status, prevConfirmedAt: doc.confirmedAt ?? null, prevConfirmedById: doc.confirmedById ?? null, newStatus: to },
+      });
+      unconfirmed.push(id);
+    }
+    return { unconfirmed, skipped };
+  },
+});
+
+/** The unconfirm write's own activity row for `id` at `stamp` by `userId`. */
+async function unconfirmRecord(ctx: MutationCtx, orgId: string, id: string, stamp: number, userId: string) {
+  const rows = await ctx.db
+    .query("activityLogs")
+    .withIndex("by_organizationId_entityType_entityId", (q) => q.eq("organizationId", orgId).eq("entityType", "crew_assignment").eq("entityId", id))
+    .order("desc")
+    .take(50);
+  const row = rows.find((r) => r.createdAt === stamp && r.userId === userId && (r.metadata as { kind?: string } | undefined)?.kind === UNCONFIRM_RECORD_KIND);
+  return (row?.metadata ?? null) as { prevStatus?: string; prevConfirmedAt?: number | null; prevConfirmedById?: string | null; newStatus?: string } | null;
+}
+
+type UnconfirmPrior = NonNullable<Awaited<ReturnType<typeof unconfirmRecord>>>;
+
+/** One call of an Undo: it must be this org's, marked by this user at this stamp, and still exactly as that write left it. */
+async function unconfirmUndoStep(ctx: MutationCtx, orgId: string, id: string, stamp: number, userId: string): Promise<{ doc: AssignmentDoc; prior: UnconfirmPrior }> {
+  const doc = await findAssignment(ctx, id);
+  if (!doc || doc.organizationId !== orgId) throw new ConvexError("Assignment not found");
+  const prior = await unconfirmRecord(ctx, orgId, id, stamp, userId);
+  if (!prior || prior.prevStatus !== "CONFIRMED") throw new ConvexError("Nothing to undo for this call");
+  if (doc.status !== prior.newStatus || doc.updatedAt !== stamp) throw new ConvexError("This call changed after it was marked unconfirmed, so it can't be undone");
+  return { doc, prior };
+}
+
+/** The exact Undo of `markUnconfirmedManyNative`: refuses the whole Undo if any call moved on since. */
+export const undoMarkUnconfirmedManyNative = mutation({
+  returns: v.object({ count: v.number() }),
+  args: { ...bulkArgs, stamp: v.number() },
+  handler: async (ctx, a) => {
+    const actor = await guardAssignmentBulk(ctx, a.orgId, a.actor, a.ids.length);
+    const ids = [...new Set(a.ids)];
+    const plan: { doc: AssignmentDoc; prior: UnconfirmPrior }[] = [];
+    for (const id of ids) plan.push(await unconfirmUndoStep(ctx, a.orgId, id, a.stamp, actor.userId));
+    for (const { doc, prior } of plan) {
+      await replaceAssignment(ctx, doc, { status: "CONFIRMED", updatedAt: a.now, confirmedAt: prior.prevConfirmedAt ?? undefined, confirmedById: prior.prevConfirmedById ?? undefined },
+        [prior.prevConfirmedAt == null ? "confirmedAt" : "", prior.prevConfirmedById == null ? "confirmedById" : ""].filter(Boolean));
+      const { name, pn } = await assignmentLabel(ctx, a.orgId, doc);
+      await logAssignment(ctx, { orgId: a.orgId, actor, auditId: `${a.auditId}:${doc.id}`, now: a.now, action: "STATUS_CHANGE", id: doc.id, name, projectId: doc.projectId, summary: `Undid marking ${name}'s call on ${pn} unconfirmed` });
+    }
+    return { count: ids.length };
+  },
+});
+
 /**
  * `Cancel n` (spec §9h.3): PENDING/OFFERED/ACCEPTED/CONFIRMED → CANCELLED. The
  * slot reopens (a CANCELLED call no longer fills `crewCountRequired`), time
@@ -754,7 +837,73 @@ async function whyCallStays(ctx: MutationCtx, doc: { id: string; status?: string
   return entry ? "it has time logged" : null;
 }
 
+// ─── Preferred crew (Logistics crew rows' `preferred` tag) ───────────────────
+
+const PREFERRED_FIELDS = ["preferred"] as const;
+
+async function loadCallInOrg(ctx: MutationCtx, id: string, orgId: string) {
+  const doc = await ctx.db.query("crewAssignments").withIndex("by_cuid", (q) => q.eq("id", id)).first();
+  if (!doc || doc.organizationId !== orgId) throw new ConvexError({ code: "NOT_FOUND", message: "Assignment not found." });
+  return doc;
+}
+
+/**
+ * Mark (or un-mark) ONE crew call as `preferred` crew for the job. A pure flag: no pay, no status, no
+ * mail, no recalc. `false` is stored as ABSENT (one representation). Writes the exact-Undo audit row
+ * (`recordFieldEdit`) only when the value actually changed; an unchanged call returns `auditId: null`
+ * and the caller toasts "already preferred" with no Undo. `crew:update`, like every call edit.
+ */
+export const setPreferredNative = mutation({
+  returns: v.object({ id: v.string(), auditId: v.union(v.string(), v.null()) }),
+  args: { id: v.string(), orgId: v.string(), preferred: v.boolean(), now: v.number(), actor: actorValidator, auditId: v.string() },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "crew");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "crew", "update");
+    const actor = await resolveActor(ctx, a.actor);
+    const doc = await loadCallInOrg(ctx, a.id, a.orgId);
+    const m = await ctx.db.query("crewMembers").withIndex("by_cuid", (q) => q.eq("id", doc.crewMemberId)).first();
+    if (!m || m.organizationId !== a.orgId) throw new ConvexError("Crew member not found");
+
+    const next = a.preferred ? true : undefined;
+    const diff = diffFields({ preferred: doc.preferred }, { preferred: next }, PREFERRED_FIELDS);
+    if (!diff) return { id: a.id, auditId: null };
+    await ctx.db.patch(doc._id, { preferred: next, updatedAt: a.now });
+    const name = `${m.firstName} ${m.lastName}`;
+    await recordFieldEdit(ctx, {
+      orgId: a.orgId, entityType: "crew_assignment", entityId: a.id, entityName: name, auditId: a.auditId, actor, now: a.now, diff,
+      summary: `${a.preferred ? "Marked" : "Unmarked"} ${name} as preferred crew on ${await projectNumber(ctx, a.orgId, doc.projectId)}`,
+      links: { projectId: doc.projectId },
+    });
+    return { id: a.id, auditId: a.auditId };
+  },
+});
+
+/** The exact Undo of `setPreferredNative`: ids only (author, server window, once, compare-and-set). */
+export const undoSetPreferredNative = mutation({
+  returns: v.object({ restored: v.array(v.string()) }),
+  args: { id: v.string(), orgId: v.string(), auditId: v.string(), now: v.number(), actor: actorValidator },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "crew");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "crew", "update");
+    const actor = await resolveActor(ctx, a.actor);
+    const doc = await ctx.db.query("crewAssignments").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
+    return undoFieldEdit(ctx, {
+      orgId: a.orgId, entityType: "crew_assignment", entityId: a.id, entityName: doc?.id ?? a.id, auditId: a.auditId, actor, now: a.now,
+      load: async () => (doc && doc.organizationId === a.orgId ? doc : null),
+      apply: async (d, plan) => {
+        const patch = { ...plan.set, ...Object.fromEntries(plan.clear.map((k) => [k, undefined])), updatedAt: a.now };
+        await ctx.db.patch(d._id, patch);
+      },
+    });
+  },
+});
+
 export const agentOps: AgentOpsAnnotations = {
+  // A flag on a crew call: no pay, no mail, no status; exactly reversible.
+  setPreferredNative: { danger: "low" },
+  undoSetPreferredNative: { danger: "low" },
   createManyNative: { danger: "medium" },
   // Deletes only still-PENDING, untouched calls this assign created; names what it kept.
   undoCreateManyNative: { danger: "high" },
@@ -767,6 +916,9 @@ export const agentOps: AgentOpsAnnotations = {
   createNative: { danger: "medium" },
   // The exact Undo of confirmManyNative (same user, same stamp, unchanged since).
   unconfirmManyNative: { danger: "medium" },
+  // CONFIRMED → the crew member's own last state; no mail; exactly reversible.
+  markUnconfirmedManyNative: { danger: "medium" },
+  undoMarkUnconfirmedManyNative: { danger: "medium" },
   deleteNative: { danger: "high" },
   // Deletes existing SCHEDULED shifts and regenerates from the assignment's
   // start/end dates — a derived-data regen, not a delete/archive of the

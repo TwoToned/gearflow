@@ -6,9 +6,11 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { PageMeta } from "@/components/layout/page-meta";
 import { DetailHeader, type DetailHeaderProps } from "@/components/ui/detail-header";
-import { StatusWord } from "@/components/ui/status-word";
 import { TabStrip, type TabStripItem } from "@/components/ui/tab-strip";
 import { Button } from "@/components/ui/button";
+import { PinnedAboveBottomNav } from "@/components/ui/bulk-bar";
+import { RecordBulkProvider } from "@/components/people/record-shell-context";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import type { StatusValue } from "@/lib/primitives/types";
 
@@ -29,7 +31,7 @@ export function resolveRecordTab(requested: string | null | undefined, tabs: { v
   return tabs.find((t) => t.value === requested)?.value ?? tabs[0]?.value ?? "overview";
 }
 
-export function useRecordTab(tabs: { value: string }[]): [string, (next: string) => void] {
+function useRecordTab(tabs: { value: string }[]): [string, (next: string) => void] {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -47,6 +49,11 @@ export function useRecordTab(tabs: { value: string }[]): [string, (next: string)
   return [value, set];
 }
 
+/** The phone identity line from the meta words (`Retail · Priya Shah · 3 jobs`): the text entries only, never a link or an address. */
+function identityOf(meta: React.ReactNode[]): string {
+  return meta.filter((m): m is string => typeof m === "string" && m.length > 0).join(" · ");
+}
+
 export function RecordShell({
   crumb,
   title,
@@ -56,8 +63,10 @@ export function RecordShell({
   onEdit,
   primary,
   menu,
+  phoneIdentity,
   tabs,
   rail,
+  phonePrimary,
 }: {
   /** The list this record lives in: `Clients › name` links back. */
   crumb: { label: string; href: string };
@@ -70,13 +79,20 @@ export function RecordShell({
   /** The one primary action beside Edit (`Record test`), when the record has one. */
   primary?: DetailHeaderProps["primary"];
   menu?: DetailHeaderProps["menu"];
+  /** The phone header's second line; absent = the meta words (`Retail · Priya Shah · 3 jobs`). It also takes this record's ⋯ into the top bar. */
+  phoneIdentity?: string;
   tabs: RecordTab[];
   rail?: React.ReactNode;
+  /** The sticky phone primary above the bottom nav (`Edit`); hidden while a list tab has rows ticked (its BulkBar takes the dock). */
+  phonePrimary?: { label: string; onSelect: () => void };
 }) {
+  const isMobile = useIsMobile();
+  const [bulkActive, setBulkActive] = React.useState(false);
   const [tab, setTab] = useRecordTab(tabs);
   const active = tabs.find((t) => t.value === tab) ?? tabs[0];
   const showRail = !!rail && active.value !== tabs[0].value;
   return (
+    <RecordBulkProvider value={setBulkActive}>
     <div className="flex flex-col gap-4">
       <PageMeta title={title} />
       <nav aria-label="Breadcrumb" className="text-caption text-muted">
@@ -86,13 +102,21 @@ export function RecordShell({
         <span aria-hidden="true"> › </span>
         <span className="text-ink-2">{title}</span>
       </nav>
-      <DetailHeader title={title} status={status} meta={meta} onEdit={onEdit} primary={primary} menu={menu} strip={banner} />
+      <DetailHeader title={title} status={status} meta={meta} onEdit={onEdit} editAsPrimary primary={primary} menu={menu} phoneIdentity={phoneIdentity ?? identityOf(meta)} strip={banner} />
       <TabStrip items={tabs.map(({ panel: _panel, ...item }) => item)} value={active.value} onValueChange={setTab} idPrefix="rec" />
       <div className={cn("grid gap-8", showRail && "lg:grid-cols-[minmax(0,1fr)_260px]")} role="tabpanel" aria-labelledby={`rec-${active.value}`}>
         <div className="min-w-0">{active.panel}</div>
         {showRail ? <aside className="hidden text-table-cell text-ink-2 lg:block">{rail}</aside> : null}
       </div>
+      {isMobile && phonePrimary && !bulkActive ? (
+        <PinnedAboveBottomNav>
+          <Button className="w-full" onClick={phonePrimary.onSelect}>
+            {phonePrimary.label}
+          </Button>
+        </PinnedAboveBottomNav>
+      ) : null}
     </div>
+    </RecordBulkProvider>
   );
 }
 
@@ -161,42 +185,5 @@ export function Facts({ title, facts }: { title: string; facts: { label: string;
   );
 }
 
-export interface RecordRow {
-  id: string;
-  title: React.ReactNode;
-  href?: string;
-  meta?: React.ReactNode[];
-  status?: StatusValue;
-  trailing?: React.ReactNode;
-}
-
-/** A list tab: hairline rows, whole row opens, status as a dot-word, footer count. */
-export function RecordRows({ rows, empty, noun }: { rows: RecordRow[]; empty: string; noun: string }) {
-  if (rows.length === 0) return <p className="py-6 text-table-cell text-muted">{empty}</p>;
-  return (
-    <div>
-      <ul className="divide-y divide-line border-y border-line">
-        {rows.map((r) => (
-          <li key={r.id} className="flex min-h-14 items-center gap-3 py-2">
-            <div className="min-w-0 flex-1">
-              {r.href ? (
-                <Link href={r.href} className="block truncate font-medium text-ink hover:underline">
-                  {r.title}
-                </Link>
-              ) : (
-                <span className="block truncate font-medium text-ink">{r.title}</span>
-              )}
-              {r.meta?.length ? <div className="truncate text-caption text-muted">{r.meta.filter(Boolean).map((m, i) => <span key={i}>{i > 0 ? " · " : ""}{m}</span>)}</div> : null}
-            </div>
-            {r.status ? <StatusWord status={r.status} /> : null}
-            {r.trailing}
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 text-caption text-muted">
-        {rows.length} {noun}
-        {rows.length === 1 ? "" : "s"}
-      </p>
-    </div>
-  );
-}
+// The list tab renderer lives in `record-rows.tsx` (UX fidelity, audit P1); re-exported so every record keeps one import.
+export { RecordRows, type RecordRow } from "@/components/people/record-rows";

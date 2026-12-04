@@ -1,10 +1,13 @@
 import { v, ConvexError } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
-import { deriveGearGrid } from "./lib/gearGrid";
+import { deriveGearGrid, deriveModelRow } from "./lib/gearGrid";
 import { callerMayRead, requireOrgReadFor } from "./lib/auth";
 import { isConfirmedOrLater } from "./lib/availabilityCore";
 import type { Doc } from "./_generated/dataModel";
-import { loadSchedule } from "./lib/scheduleFetch";
+import { liveRows } from "./lib/versionScope";
+import { canSeeJobCost } from "./lib/crewPayVisibility";
+import { loadSchedule, SCHEDULE_LIMITS } from "./lib/scheduleFetch";
+import { loadSubHireRequests } from "./lib/scheduleSubHireRequests";
 import type { JobFacts } from "./lib/scheduleBoard";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 
@@ -78,6 +81,120 @@ export const grid = query({
   },
 });
 
+/**
+ * The model-day sheet's `Sub-hire requested` rows: sub-hire items asked of a supplier (order still
+ * DRAFT or CONFIRMED) whose hire window overlaps the range. Its own guard: it reads `subHire`, so
+ * a role that cannot read sub-hires gets none (never an error: the sheet just has no such section).
+ * No money leaves it (`convex/lib/scheduleSubHireRequests.ts`).
+ */
+export const subHireRequests = query({
+  args: { orgId: v.string(), startMs: v.number(), endMs: v.number() },
+  handler: async (ctx, { orgId, startMs, endMs }) => {
+    await requireOrgReadFor(ctx, orgId, "subHire");
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs || endMs - startMs > MAX_RANGE_DAYS * DAY_MS) {
+      throw new ConvexError({ code: "INVALID_RANGE", message: `The schedule range must be 1 to ${MAX_RANGE_DAYS} days.` });
+    }
+    if (!(await callerMayRead(ctx, orgId, "subHire"))) return { truncated: false, rows: [] };
+    return loadSubHireRequests(ctx, orgId, { startMs, endMs });
+  },
+});
+
+/** The vehicle on the job's Delivery / Pickup service (first one that names one), or null. */
+async function truckOf(ctx: QueryCtx, p: Doc<"projects">): Promise<string | null> {
+  const services = p.liveVersionId ? await liveRows(ctx, p, "projectServices") : [];
+  return services.find((s) => (s.type === "DELIVERY" || s.type === "PICKUP") && s.vehicleDescription)?.vehicleDescription ?? null;
+}
+
+/** The contact the job names, else the client's primary one (org-checked), or null. */
+async function contactOf(ctx: QueryCtx, orgId: string, p: Doc<"projects">): Promise<string | null> {
+  const clientId = p.clientId;
+  if (!clientId) return null;
+  const rows = await ctx.db.query("clientContacts").withIndex("by_clientId", (q) => q.eq("clientId", clientId)).take(50);
+  const mine = rows.filter((c) => c.organizationId === orgId);
+  const picked = (p.clientContactId ? mine.find((c) => c.id === p.clientContactId) : undefined) ?? mine.find((c) => c.isPrimary);
+  return picked?.name ?? null;
+}
+
+/**
+ * The facts the Schedule's JOB SHEET adds to the board row (spec §9o.5 `jobSheet()`): the truck
+ * (the vehicle on a DELIVERY / PICKUP service, if one is booked), the client contact the job names (else the
+ * client's primary contact) and the job's value. A point read for ONE opened job, not a per-row
+ * field on the bounded `jobs` sweep (that would fan out services and contacts across every job in
+ * the window). Value is the quoted total: ABSENT (never zero) for a caller who fails the job-cost
+ * line (`canSeeJobCost`); an unquoted job has no value either.
+ */
+export const jobSheetFacts = query({
+  args: { orgId: v.string(), projectId: v.string() },
+  handler: async (ctx, { orgId, projectId }) => {
+    await requireOrgReadFor(ctx, orgId, "project");
+    if (!(await callerMayRead(ctx, orgId, "project"))) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "You do not have access to jobs." });
+    }
+    const p = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", projectId)).first();
+    if (!p || p.organizationId !== orgId) throw new ConvexError({ code: "NOT_FOUND", message: "Project not found." });
+
+    const truck = await truckOf(ctx, p);
+    const contact = await contactOf(ctx, orgId, p);
+    const value = (await canSeeJobCost(ctx, orgId)) && p.total != null ? { total: p.total } : null;
+    return { truck, contact, ...(value ? { value } : {}) };
+  },
+});
+
+const STRIP_MAX_DAYS = 31;
+
+/**
+ * One model's free count per day (the Model page's `Free units · next 14 days` strip) and who holds it
+ * today (`n held for #job`). It is NOT a second availability formula: it is the Gear grid's own row
+ * (`deriveModelRow`, the same `loadSchedule` read, budget and `stockBackedQty` claim math), asked for a
+ * model whether or not a job claims it. A cell the read could not cover in full is `unknown`, never a
+ * number. No money field. The model is org-checked (`by_cuid` is global).
+ */
+export const modelFree = query({
+  args: { orgId: v.string(), modelId: v.string(), startMs: v.number(), days: v.number() },
+  handler: async (ctx, { orgId, modelId, startMs, days }) => {
+    const span = Math.floor(days);
+    if (!Number.isFinite(span) || span < 1 || span > STRIP_MAX_DAYS) {
+      throw new ConvexError({ code: "INVALID_RANGE", message: `The strip must cover 1 to ${STRIP_MAX_DAYS} days.` });
+    }
+    const first = Math.floor(startMs / DAY_MS) * DAY_MS;
+    const endMs = first + span * DAY_MS - 1;
+    await authorise(ctx, orgId, first, endMs);
+    const model = await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", modelId)).unique();
+    if (!model || model.organizationId !== orgId) throw new ConvexError({ code: "NOT_FOUND", message: "Model not found." });
+
+    const read = await loadSchedule(ctx, orgId, { start: first, end: endMs });
+    const input = { ...read.inputs, unknownModelIds: new Set(read.inputs.unknownModelIds) };
+    if (!input.models.some((m) => m.id === modelId)) {
+      // No job in the window references this model, so the schedule read did not load it: read its units here (capped, else unknown).
+      const cap = SCHEDULE_LIMITS.perModelUnits;
+      const assets = await ctx.db.query("assets").withIndex("by_modelId", (q) => q.eq("modelId", modelId)).take(cap + 1);
+      const bulks = await ctx.db.query("bulkAssets").withIndex("by_modelId", (q) => q.eq("modelId", modelId)).take(cap + 1);
+      input.models = [...input.models, model];
+      if (assets.length > cap || bulks.length > cap) input.unknownModelIds.add(modelId);
+      else {
+        input.assets = [...input.assets, ...assets.filter((a) => a.organizationId === orgId)];
+        input.bulkAssets = [...input.bulkAssets, ...bulks.filter((b) => b.organizationId === orgId)];
+      }
+    }
+    const dayStarts = Array.from({ length: span }, (_, i) => first + i * DAY_MS);
+    const row = deriveModelRow(input, modelId, dayStarts);
+    // Held for a job today = a held claim whose job has not gone out yet (an out job's units are `Out`, not held).
+    const today = dayStarts[0];
+    const heldFor = row.claims
+      .filter((c) => c.layer === "hard" && c.status !== "CHECKED_OUT" && c.startMs <= today + DAY_MS - 1 && c.endMs >= today)
+      .map((c) => ({ projectId: c.projectId, projectNumber: c.projectNumber, name: c.name, qty: c.qty }));
+    return {
+      truncated: read.truncated,
+      dayStarts,
+      owned: row.owned,
+      inService: row.inService,
+      unknown: row.unknown,
+      cells: row.cells.map((c) => (c.unknown ? { unknown: true as const } : { unknown: false as const, free: c.free, held: c.held })),
+      heldFor,
+    };
+  },
+});
+
 export const jobs = query({
   args: { orgId: v.string(), startMs: v.number(), endMs: v.number() },
   handler: async (ctx, { orgId, startMs, endMs }) => {
@@ -94,6 +211,21 @@ export const jobs = query({
 export const agentOps: AgentOpsAnnotations = {
   grid: {
     summary: "The free gear count per model per day over a date range (held and pencilled demand, from the overbooking engine claims).",
+    danger: "low",
+    mcpTier: 3,
+  },
+  subHireRequests: {
+    summary: "Sub-hire items asked of a supplier (order still draft or confirmed) over a date range: model, supplier, quantity, hire window. No money.",
+    danger: "low",
+    mcpTier: 3,
+  },
+  jobSheetFacts: {
+    summary: "One job's truck (transport vehicle), client contact and quoted value (value only with the job-cost line).",
+    danger: "low",
+    mcpTier: 3,
+  },
+  modelFree: {
+    summary: "One model's free unit count per day over the next days, plus which jobs hold it today (the same claim math as the Gear grid).",
     danger: "low",
     mcpTier: 3,
   },

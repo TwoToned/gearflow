@@ -63,8 +63,31 @@ export function buildQuoteHubActions(q: Pick<QuoteSource, "status" | "dismissed"
       pdf === "generate" && verb(ctx.onGeneratePdf, [!draft], { key: "generate", label: "Generate PDF", group: "documents", icon: FilePlus }),
       verb(ctx.onAccept, [sentLike], { key: "accept", label: "Mark accepted…", group: "organise", icon: Check }),
       verb(ctx.onAcknowledge, [q.status === "EXPIRED", !q.dismissed], { key: "ack", label: "Acknowledge expired", group: "organise" }),
-      verb(ctx.onChase, [sentLike], { key: "chase", label: "Chase", group: "reporting", icon: Copy }),
+      verb(ctx.onChase, [sentLike], { key: "chase", label: "Chase · copy a follow-up", group: "reporting", icon: Copy }),
     ]),
+  };
+}
+
+/**
+ * The hub's `+ New ▾` (spec §9j.2): a quote or an invoice is always made FROM a job, so each item opens the kind-aware
+ * job picker. A kind the caller cannot create is absent (never disabled); no items means no button.
+ */
+export function buildFinanceNewMenu(ctx: { onNewQuote?: () => void; onNewInvoice?: () => void }): ActionMenuSpec {
+  return {
+    items: compact([
+      verb(ctx.onNewQuote, [true], { key: "new-quote", label: "New quote…", group: "edit", icon: FileText }),
+      verb(ctx.onNewInvoice, [true], { key: "new-invoice", label: "New invoice…", group: "edit", icon: FilePlus }),
+    ]),
+  };
+}
+
+/** A job still owing a deposit invoice (the Deposit due segment): the raise happens on the job's Finance tab. */
+export function buildToRaiseActions(ctx: { onOpenJob: () => void }): ActionMenuSpec {
+  return {
+    items: [
+      { key: "raise", label: "Raise a deposit invoice…", group: "edit", icon: FilePlus, onSelect: ctx.onOpenJob },
+      { key: "open", label: "Open on the job", group: "edit", icon: ExternalLink, onSelect: ctx.onOpenJob },
+    ],
   };
 }
 
@@ -103,12 +126,13 @@ export function buildInvoiceHubActions(
   return {
     items: compact([
       { key: "open", label: "Open on the job", group: "edit", icon: ExternalLink, onSelect: ctx.onOpenJob },
+      draft && { key: "issue", label: "Issue on the job…", group: "edit", icon: Send, onSelect: ctx.onOpenJob },
       pdf === "open" && verb(ctx.onOpenPdf, [true], { key: "pdf", label: "Open PDF", group: "documents", icon: FileText }),
       pdf === "preview" && verb(ctx.onPreview, [true], { key: "preview", label: "Preview draft", group: "documents", icon: Eye }),
       pdf === "generate" && verb(ctx.onGeneratePdf, [!draft, !voided], { key: "generate", label: "Generate PDF", group: "documents", icon: FilePlus }),
       verb(ctx.onRecordPayment, [unsettled], { key: "pay", label: "Record payment…", group: "organise", icon: Wallet }),
-      verb(ctx.onChase, [unsettled], { key: "chase", label: "Chase", group: "reporting", icon: Copy }),
-      verb(ctx.onPushXero, [needsXero], { key: "xero", label: i.xero?.status === "ERROR" ? "Retry push to Xero" : "Push to Xero", group: "organise", icon: Send }),
+      verb(ctx.onChase, [unsettled], { key: "chase", label: "Chase · copy a follow-up", group: "reporting", icon: Copy }),
+      verb(ctx.onPushXero, [needsXero], { key: "xero", label: i.xero?.status === "ERROR" ? "Retry Xero push" : "Push to Xero", group: "organise", icon: Send }),
       verb(ctx.onVoid, [unsettled, !i.hasPayments], {
         key: "void",
         label: "Void…",

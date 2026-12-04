@@ -49,6 +49,8 @@ vi.mock("@/hooks/use-task-links", () => ({
   useTaskLinks: () => ({ byTask: new Map([["Book truck", LINKS]]), byTarget: new Map(), links: LINKS, truncated: false }),
   useTaskLinkActions: () => linkActions,
 }));
+const JOB_DAYS = { loadIn: "2026-11-26", show: "2026-11-27", loadOut: "2026-11-30" };
+vi.mock("@/hooks/use-job-days", () => ({ useJobDays: () => JOB_DAYS }));
 vi.mock("@/hooks/use-task-due-clock", () => ({ useTaskDueClock: () => ({ now: NOW, timezone: undefined, ready: true }) }));
 vi.mock("@/lib/auth-client", () => ({ useSession: () => ({ data: { user: { id: "u2", name: "Bob" } } }) }));
 let mobile = false;
@@ -93,6 +95,39 @@ describe("TasksSection", () => {
     await user.click(screen.getByRole("button", { name: /Set a due date/ }));
     await user.click(await screen.findByRole("menuitem", { name: "Tomorrow" }));
     expect(actions.patch).toHaveBeenCalledWith(expect.objectContaining({ id: "Book truck" }), { dueDate: "2026-11-25" }, expect.any(String), expect.any(String));
+  });
+
+  it("the Due menu offers the job's own days and Pick a date…; a job day sets that day", async () => {
+    const user = userEvent.setup();
+    render(<TasksSection projectId="p1" />);
+    await user.click(screen.getByRole("button", { name: /Set a due date/ }));
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Today", "Tomorrow", "Load in", "Show day", "Load out", "Pick a date…"]);
+    await user.click(screen.getByRole("menuitem", { name: "Show day" }));
+    expect(actions.patch).toHaveBeenCalledWith(expect.objectContaining({ id: "Book truck" }), { dueDate: "2026-11-27" }, expect.any(String), expect.any(String));
+  });
+
+  it("Pick a date… opens a date dialog and sets exactly that day", async () => {
+    const user = userEvent.setup();
+    render(<TasksSection projectId="p1" />);
+    await user.click(screen.getByRole("button", { name: /Set a due date/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Pick a date…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Pick a date" });
+    const input = within(dialog).getByLabelText("Due date") as HTMLInputElement;
+    await user.type(input, "2026-12-03");
+    await user.click(within(dialog).getByRole("button", { name: "Set date" }));
+    expect(actions.patch).toHaveBeenCalledWith(expect.objectContaining({ id: "Book truck" }), { dueDate: "2026-12-03" }, expect.any(String), expect.any(String));
+  });
+
+  it("the list ⋯ has New task with details…, which opens a blank sheet and adds through the one create write", async () => {
+    const user = userEvent.setup();
+    render(<TasksSection projectId="p1" />);
+    await user.click(screen.getByRole("button", { name: "Tasks actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "New task with details…" }));
+    const sheet = await screen.findByRole("dialog", { name: "New task" });
+    expect(within(sheet).queryByRole("button", { name: /Delete/ })).toBeNull();
+    await user.type(within(sheet).getByLabelText("Title"), "Hire a forklift");
+    await user.click(within(sheet).getByRole("button", { name: "Add task" }));
+    expect(actions.create).toHaveBeenCalledWith("Hire a forklift", expect.objectContaining({ priority: "NORMAL" }));
   });
 
   it("the assignee word is a menu: choosing a crew member assigns crew (user cleared)", async () => {

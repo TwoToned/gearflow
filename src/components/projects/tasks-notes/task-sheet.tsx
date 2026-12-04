@@ -70,96 +70,144 @@ export function TaskSheet({
   onOpenLink,
   onUnlink,
 }: {
-  task: ProjectTaskRow;
+  /** The task to edit; absent = a NEW task with details (the list ⋯ `New task with details…`): `Add task`, no Delete. */
+  task?: ProjectTaskRow;
   assignees: Assignable | undefined;
   onClose: () => void;
   onSave: (data: ProjectTaskInput) => void;
-  onDelete: () => void;
+  onDelete?: () => void;
   /** This task's links (Slice E), each openable and removable. Absent = no Linked section. */
   links?: readonly TaskLink[];
   onOpenLink?: (link: TaskLink) => void;
   onUnlink?: (link: TaskLink) => void;
 }) {
   const isMobile = useIsMobile();
-  const [title, setTitle] = React.useState(task.title);
-  const [description, setDescription] = React.useState(task.description ?? "");
-  const [status, setStatus] = React.useState<ProjectTaskStatus>(task.status);
-  const [priority, setPriority] = React.useState<ProjectTaskPriority>(task.priority);
-  const [dueDate, setDueDate] = React.useState(task.dueDate ? task.dueDate.slice(0, 10) : "");
-  const [assignee, setAssignee] = React.useState(
-    task.assigneeUserId ? `u:${task.assigneeUserId}` : task.assigneeCrewId ? `c:${task.assigneeCrewId}` : NO_ASSIGNEE,
-  );
-  const history = historyLine(task);
+  const draft = useTaskDraft(task);
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
-
-  const save = () =>
-    onSave({
-      title: title.trim(),
-      description: description.trim() || null,
-      status,
-      priority,
-      dueDate: dueDate || null,
-      assigneeUserId: assignee.startsWith("u:") ? assignee.slice(2) : null,
-      assigneeCrewId: assignee.startsWith("c:") ? assignee.slice(2) : null,
-    });
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent side={isMobile ? "bottom" : "right"} className="sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>Task</SheetTitle>
-          <SheetDescription>{history ?? "Edit this task."}</SheetDescription>
+          <SheetTitle>{task ? "Task" : "New task"}</SheetTitle>
+          <SheetDescription>{sheetDescription(task)}</SheetDescription>
         </SheetHeader>
         <div className="space-y-3">
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Title" maxLength={200} className="text-base" />
-          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Notes…" aria-label="Description" rows={3} className="text-base" />
-          <div className="grid grid-cols-2 gap-3">
-            <Select value={status} onValueChange={(v) => setStatus(v as ProjectTaskStatus)}>
-              <SelectTrigger aria-label="Status"><SelectValue>{TASK_STATUS_LABELS[status]}</SelectValue></SelectTrigger>
-              <SelectContent>{TASK_STATUSES.map((s) => <SelectItem key={s} value={s}>{TASK_STATUS_LABELS[s]}</SelectItem>)}</SelectContent>
-            </Select>
-            <Select value={priority} onValueChange={(v) => setPriority(v as ProjectTaskPriority)}>
-              <SelectTrigger aria-label="Priority"><SelectValue>{TASK_PRIORITY_LABELS[priority]}</SelectValue></SelectTrigger>
-              <SelectContent>{TASK_PRIORITIES.map((p) => <SelectItem key={p} value={p}>{TASK_PRIORITY_LABELS[p]}</SelectItem>)}</SelectContent>
-            </Select>
-            <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} aria-label="Due date" className="text-base" />
-            <Select value={assignee} onValueChange={setAssignee}>
-              <SelectTrigger aria-label="Assignee"><SelectValue>{assigneeText(assignee, assignees)}</SelectValue></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_ASSIGNEE}>Unassigned</SelectItem>
-                {assignees?.users.map((u) => <SelectItem key={u.id} value={`u:${u.id}`}>{u.name}</SelectItem>)}
-                {assignees?.crew.map((c) => <SelectItem key={c.id} value={`c:${c.id}`}>{c.firstName} {c.lastName} (crew)</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
+          <TaskFields draft={draft} assignees={assignees} />
           <LinkedList links={links} onOpen={onOpenLink} onRemove={onUnlink} />
         </div>
         <SheetFooter className="mt-2 flex-row justify-between gap-2 sm:justify-between">
-          <Button type="button" variant="ghost" onClick={() => setConfirmingDelete(true)}>
-            <Trash2 className="h-4 w-4" /> Delete
-          </Button>
-          <Button type="button" disabled={!title.trim()} onClick={save}>
-            Save
+          {task && onDelete ? (
+            <Button type="button" variant="ghost" onClick={() => setConfirmingDelete(true)}>
+              <Trash2 className="h-4 w-4" /> Delete
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button type="button" disabled={!draft.title.trim()} onClick={() => onSave(draft.toInput())}>
+            {task ? "Save" : "Add task"}
           </Button>
         </SheetFooter>
         {/* Delete always confirms (the ActionMenu rule has no exception); the toast then offers an exact Undo. */}
-        <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
-          <DialogContent className="max-w-sm">
-            <DialogHeader>
-              <DialogTitle>Delete “{task.title}”?</DialogTitle>
-              <DialogDescription>The task is removed from this job. You can undo it from the toast for a few minutes.</DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button type="button" variant="line" onClick={() => setConfirmingDelete(false)}>
-                Cancel
-              </Button>
-              <Button type="button" onClick={onDelete}>
-                Delete task
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <DeleteTaskDialog open={confirmingDelete && !!task} title={task?.title} onOpenChange={setConfirmingDelete} onDelete={onDelete} />
       </SheetContent>
     </Sheet>
+  );
+}
+
+function sheetDescription(task: ProjectTaskRow | undefined): string {
+  if (!task) return "Add a task with its details.";
+  return historyLine(task) ?? "Edit this task.";
+}
+
+function initialAssignee(task: ProjectTaskRow | undefined): string {
+  if (task?.assigneeUserId) return `u:${task.assigneeUserId}`;
+  if (task?.assigneeCrewId) return `c:${task.assigneeCrewId}`;
+  return NO_ASSIGNEE;
+}
+
+/** The sheet's form state; `toInput()` is the ONE shape a save sends. */
+const BLANK_DRAFT = { title: "", description: "", status: "TODO" as ProjectTaskStatus, priority: "NORMAL" as ProjectTaskPriority, dueDate: "", assignee: NO_ASSIGNEE };
+
+function initialDraft(task: ProjectTaskRow | undefined) {
+  if (!task) return BLANK_DRAFT;
+  return {
+    title: task.title,
+    description: task.description ?? "",
+    status: task.status,
+    priority: task.priority,
+    dueDate: task.dueDate?.slice(0, 10) ?? "",
+    assignee: initialAssignee(task),
+  };
+}
+
+function useTaskDraft(task: ProjectTaskRow | undefined) {
+  const [init] = React.useState(() => initialDraft(task));
+  const [title, setTitle] = React.useState(init.title);
+  const [description, setDescription] = React.useState(init.description);
+  const [status, setStatus] = React.useState(init.status);
+  const [priority, setPriority] = React.useState(init.priority);
+  const [dueDate, setDueDate] = React.useState(init.dueDate);
+  const [assignee, setAssignee] = React.useState(init.assignee);
+  const toInput = (): ProjectTaskInput => ({
+    title: title.trim(),
+    description: description.trim() || null,
+    status,
+    priority,
+    dueDate: dueDate || null,
+    assigneeUserId: assignee.startsWith("u:") ? assignee.slice(2) : null,
+    assigneeCrewId: assignee.startsWith("c:") ? assignee.slice(2) : null,
+  });
+  return { title, setTitle, description, setDescription, status, setStatus, priority, setPriority, dueDate, setDueDate, assignee, setAssignee, toInput };
+}
+type TaskDraft = ReturnType<typeof useTaskDraft>;
+
+function TaskFields({ draft, assignees }: { draft: TaskDraft; assignees: Assignable | undefined }) {
+  const { status, priority, assignee } = draft;
+  return (
+    <>
+      <Input value={draft.title} onChange={(e) => draft.setTitle(e.target.value)} aria-label="Title" maxLength={200} className="text-base" />
+      <Textarea value={draft.description} onChange={(e) => draft.setDescription(e.target.value)} placeholder="Notes…" aria-label="Description" rows={3} className="text-base" />
+      <div className="grid grid-cols-2 gap-3">
+        <Select value={status} onValueChange={(v) => draft.setStatus(v as ProjectTaskStatus)}>
+          <SelectTrigger aria-label="Status"><SelectValue>{TASK_STATUS_LABELS[status]}</SelectValue></SelectTrigger>
+          <SelectContent>{TASK_STATUSES.map((s) => <SelectItem key={s} value={s}>{TASK_STATUS_LABELS[s]}</SelectItem>)}</SelectContent>
+        </Select>
+        <Select value={priority} onValueChange={(v) => draft.setPriority(v as ProjectTaskPriority)}>
+          <SelectTrigger aria-label="Priority"><SelectValue>{TASK_PRIORITY_LABELS[priority]}</SelectValue></SelectTrigger>
+          <SelectContent>{TASK_PRIORITIES.map((p) => <SelectItem key={p} value={p}>{TASK_PRIORITY_LABELS[p]}</SelectItem>)}</SelectContent>
+        </Select>
+        <Input type="date" value={draft.dueDate} onChange={(e) => draft.setDueDate(e.target.value)} aria-label="Due date" className="text-base" />
+        <Select value={assignee} onValueChange={draft.setAssignee}>
+          <SelectTrigger aria-label="Assignee"><SelectValue>{assigneeText(assignee, assignees)}</SelectValue></SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NO_ASSIGNEE}>Unassigned</SelectItem>
+            {assignees?.users.map((u) => <SelectItem key={u.id} value={`u:${u.id}`}>{u.name}</SelectItem>)}
+            {assignees?.crew.map((c) => <SelectItem key={c.id} value={`c:${c.id}`}>{c.firstName} {c.lastName} (crew)</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+    </>
+  );
+}
+
+function DeleteTaskDialog({ open, title, onOpenChange, onDelete }: { open: boolean; title: string | undefined; onOpenChange: (o: boolean) => void; onDelete?: () => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Delete “{title}”?</DialogTitle>
+          <DialogDescription>The task is removed from this job. You can undo it from the toast for a few minutes.</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" variant="line" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="button" onClick={onDelete}>
+            Delete task
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

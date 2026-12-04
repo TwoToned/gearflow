@@ -12,6 +12,28 @@ Condition, Tags. Row ⋯: Open, Edit, Force return (only for a kit that is out; 
 kit that is not out is skipped and the toast says so). Duplicate and Archive arrive with the kit record
 (14b-2): a kit archive releases members and has no exact reverse yet.
 
+## The kit record page (UX fidelity, §9n, `src/components/kits/record/*`)
+`/kits/[id]` is the §4.2 page: `DetailHeader` (name, the DERIVED state dot-word from `kit.state`, `K-0042 ·
+Audio · Warehouse A · 14 items`, Edit the one primary, ⋯), controlled `?tab=` words Overview · Contents ·
+Checks · History · Files and a context rail on every tab but Overview. Rules live in `src/lib/kit-record.ts`
+(health rows, headline `Can't go out / Nearly ready / Ready to go`, members with `Present` / `Missing` taken
+ONLY from `state.missing`, never the stored status) and menus in `src/lib/row-actions/kit-record.ts`. The ⋯
+holds Mark complete (only for the reported-missing marker, exact Undo), Print label…, New kit like this…
+(the copy sheet), Force return… (only when out), Retire kit… / Reinstate and Delete kit… (own dialog).
+Contents rows have a ⋯ (Open, Remove from kit…) and a bulk `Remove n from kit`; `Add items…` / `Add bulk
+item…` reuse the existing dialogs. The Notes section is gone (D79): notes are a sheet field and show in
+Identity. The booking calendar left the page (the booking shows in `Now`).
+**BK-A:** `Check by scanning…` / `Check by scanning ›` and the phone's sticky `Scan` open the Scan page's check form on this kit
+(the one scan pipeline). A member row's `Book a repair…` is the existing Report issue dialog, and the page ⋯ has `Book a repair…` too (BK-A2): a small
+unit picker (`kit-repair-picker.tsx`, tagged members only: a bulk item has no maintenance record) that hands the chosen unit to
+the same dialog; it writes nothing itself and is absent without `maintenance:create` or with no tagged unit. **Retire, Reinstate and Remove from
+kit each have an exact server Undo** (`convex/kitUndoWrites.ts`, ids only): Retire and Remove record what they released in their
+own audit row (`details.kitUndo`, `lib/kitMemberUndo.ts`) and the Undo restores a member only while its asset is exactly as the
+release left it (no kit, the released status, the release's `updatedAt` stamp; bulk stock is re-taken with the guarded
+decrement) and refuses the whole Undo otherwise. Reinstate is its own write (`reinstateNative`, from RETIRED only, a field-edit
+Undo). **Per-item `Mark missing` / `Mark present` is deliberately NOT built**: a kit's state is derived, a stored per-item flag
+would be a second source of truth.
+
 ## Kit state is DERIVED (D75, `convex/lib/kitState.ts`)
 Incomplete is derived from the kit's contents OR the stored `INCOMPLETE` marker (below); Reserved and
 Available are derived. The stored physical statuses (`CHECKED_OUT`, `IN_MAINTENANCE`, `RETIRED`) are still
@@ -56,6 +78,16 @@ and unbookable too.
   (`NOT_UNDOABLE`) when the edit it would reverse touched it. `undoCreateNative` refuses once ANY of `kitSerializedItems`,
   `kitBulkItems`, `projectLineItems`, `kitMedia`, `kitCheckItems`, `groupTemplateItems`, `maintenanceRecords`,
   `checkRecords`, `assetScanLogs` or `kitRevenueAllocations` names the kit.
+- **New kit with its contents (forms, Contents section).** The sheet's search-first `Contents` (create only; an edit
+  manages members on the kit page) saves through `kitWrites.createWithContentsNative`: the kit and every member
+  (serialized assets + bulk stock) in ONE all-or-nothing transaction and ONE CREATE audit row (cap 100 items,
+  `assertBulkSizeOk`, needs `kit:create` and `kit:update`). The member rules are the shared helpers the add-member writes
+  also call (`addSerializedMembers` / `addBulkMember`), never a second copy. Its Undo is the SAME `undoCreateNative`
+  (extended, not forked): the audit row records each member row it added (id, the asset's prior location and stamp,
+  the bulk quantity) and the Undo removes the kit only when every one is still exactly as the create left it and
+  nothing ELSE names the kit; it returns each asset to where it was and the stock to the shelf. Any later change to a
+  member refuses the whole Undo (`contents changed since`). `src/lib/kit-contents.ts` is the picker's one search / quantity /
+  payload logic.
 - **Reads are budgeted.** `kitsList.listPage` / `segmentCounts` draw every member, booking-line and
   member-count read from ONE per-call budget (`convex/lib/readBudget.ts`). A kit the budget cannot cover has
   `state: null` (the row prints a dash, never a guess), and the response says `truncated`. The strip is
@@ -116,7 +148,10 @@ rail + live preview, single clean page, "More details" accordion.
 ## Pricing Modes
 - **KIT_PRICE**: Single price on parent row, children carry no price
 - **ITEMIZED**: Individual prices on each child row; the parent has no price of its own but CARRIES the members'
-  total (below)
+  total (below). The pricing toggle (`kitPricingWrites`, exact Undo) prices members by the same helper and carries the
+  same total; per job, a bulk member's quantity (up to the kit's own quantity) can change and a member can come off
+  (`kitMemberWrites`, exact Undo, refused once picked/prepped/out), both through `syncItemizedKitForLine`;
+  `Sync members` restores the catalogue shape.
 
 ### ITEMIZED kit money: the parent line carries the members' total
 `recalcProjectTotals` never counts an `isKitChild` row (it would double-count a KIT_PRICE kit's contents), so the
@@ -253,3 +288,13 @@ rate changes after the fact — the same "office decides" boundary
 `resyncProjectAccessoriesNative` draws around a kept accessory. Repricing an
 already-quoted child from a catalog-rate change is a distinct, un-designed
 feature, not part of membership resync.
+
+## Kits list, run 3
+- Row ⋯: `Job #n` (the booking's job, `state.booking.projectId`), `Print list`, `Archive…` (red, confirmed; offered only for a
+  kit the server would retire: Available or Incomplete) and `Reinstate` on a retired kit. Archive is the kit RETIRE
+  (`kitWrites.archiveNative` / `kitUndoWrites.undoArchiveNative`: the Undo puts the kit and every released member back and
+  refuses naming why if any moved on); Reinstate is `reinstateNative` (the kit comes back empty).
+- Bulk `Archive n` runs the same write per kit through `runBulk` (a kit that is out is skipped and named) with ONE Undo for
+  the batch. There is no bulk `Duplicate` (a copy needs a tag reserved per kit and a decision on members).
+- `Condition` is a filter word (`kitsList.listPage` `conditionIn`; absent reads GOOD). Page ⋯: `Export this view (CSV)`
+  (`exportKitsView`, no cost) and `Show retired kits`.

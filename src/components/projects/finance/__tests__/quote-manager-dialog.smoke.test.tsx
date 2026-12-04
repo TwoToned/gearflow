@@ -33,6 +33,10 @@ vi.mock("@/hooks/use-native-project-writes", () => ({
   useNativeProjectStatus: vi.fn(() => ({ updateStatus: vi.fn() })),
 }));
 
+vi.mock("@/hooks/use-invoice-writes", () => ({
+  useInvoiceWrites: vi.fn(() => ({ create: vi.fn() })),
+}));
+
 vi.mock("@/hooks/use-quote-writes", () => ({
   useQuoteWrites: vi.fn(() => ({
     send: vi.fn(),

@@ -32,12 +32,12 @@ import { useServerQuery } from "@/hooks/use-server-query";
 import { AlertTriangle } from "lucide-react";
 
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetFooter,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LockedField } from "@/components/ui/locked-field";
@@ -50,6 +50,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { useXeroLinked } from "@/hooks/use-xero-linked";
 import { PlacementFields } from "./placement-fields";
 import { canEditAccessoryPlan } from "@/lib/accessory-plan-eligibility";
+import { canExcludeFromRoi } from "@/lib/roi";
 import {
   SectionTitle,
   Field,
@@ -100,6 +101,9 @@ interface EditLineItemDialogProps {
   /** Opens `EditAccessoryPlanDialog` for this line (the ONE accessory editor).
    *  Omitted hides the Accessories row. */
   onEditAccessories?: (item: LineItemData) => void;
+  /** The Reporting section's `Exclude from ROI` (the same write the row menu runs). Fired from Save, and only when
+   *  the box was changed, exactly like the placement move; omitted hides the section. */
+  onToggleRoi?: (item: LineItemData) => void;
   /** Fired separately from onSubmit only when the placement picker's value
    *  differs from initialCategoryId/initialGroupId — a no-op move is never
    *  sent. Omitted (or the Placement section hidden) when the item is a kit
@@ -114,13 +118,13 @@ interface EditLineItemDialogProps {
 
 export function EditLineItemDialog(props: EditLineItemDialogProps) {
   return (
-    <Dialog open={props.item != null} onOpenChange={(open) => { if (!open) props.onClose(); }}>
-      <DialogContent className="sm:max-w-md">
+    <Sheet open={props.item != null} onOpenChange={(open) => { if (!open) props.onClose(); }}>
+      <SheetContent side="right" className="flex w-full flex-col sm:max-w-md">
         {props.item && (
           <EditLineItemDialogBody key={props.item.id} {...props} item={props.item} />
         )}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -138,6 +142,7 @@ function EditLineItemDialogBody({
   onSubmit,
   onMove,
   onEditAccessories,
+  onToggleRoi,
   locked,
   lockReason,
   onUnlockExit,
@@ -157,6 +162,10 @@ function EditLineItemDialogBody({
   const canEditPlacement = !item.isKitChild && !!onMove && !!categories?.length;
   const [categoryId, setCategoryId] = useState(initialCategoryId ?? "");
   const [groupId, setGroupId] = useState(initialGroupId ?? "");
+
+  // Reporting: ROI is internal attribution only (no client-visible money), so it stays editable on a locked job.
+  const showReporting = !!onToggleRoi && canExcludeFromRoi(item);
+  const [roiExcluded, setRoiExcluded] = useState(!!item.excludeFromRoi);
 
   // Accessories — same eligibility the row ⋯ uses; the server's
   // `assertLineOwnsAccessoryPlan` re-checks regardless (UX only).
@@ -216,6 +225,8 @@ function EditLineItemDialogBody({
     // surface an unhandled rejection.
     void Promise.resolve(written).catch(() => {});
 
+    if (showReporting && roiExcluded !== !!item.excludeFromRoi) onToggleRoi!(item);
+
     if (canEditPlacement) {
       const nextCategoryId = categoryId || null;
       const nextGroupId = groupId || null;
@@ -229,14 +240,15 @@ function EditLineItemDialogBody({
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle>Edit Item</DialogTitle>
-      </DialogHeader>
+      <SheetHeader>
+        <SheetTitle>Edit Item</SheetTitle>
+      </SheetHeader>
 
       <form
         onSubmit={form.handleSubmit(handleSave)}
-        className="space-y-6"
+        className="flex min-h-0 flex-1 flex-col"
       >
+       <div className="flex-1 space-y-6 overflow-y-auto px-4 pb-4">
         {/* Item */}
         <section className="space-y-4">
           <SectionTitle title="Item" hint="Description and how much of it." />
@@ -388,26 +400,9 @@ function EditLineItemDialogBody({
           </section>
         )}
 
-        {/* Placement & options */}
+        {/* Client documents: what the quote does with this line (the mockup's own section) */}
         <section className="space-y-4 border-t border-line pt-5">
-          <SectionTitle title="Placement & options" hint="Where it lands and how it's treated." />
-
-          {canEditPlacement && (
-            <PlacementFields
-              categories={categories!}
-              categoryId={categoryId}
-              groupId={groupId}
-              onChange={({ categoryId, groupId }) => {
-                setCategoryId(categoryId);
-                setGroupId(groupId);
-              }}
-            />
-          )}
-
-          <Field label="Notes" htmlFor="edit-notes">
-            <Textarea id="edit-notes" {...form.register("notes")} rows={2} />
-          </Field>
-
+          <SectionTitle title="Client documents" hint="How this line shows on the quote." />
           <label className="flex cursor-pointer items-center gap-2.5">
             <Controller
               control={form.control}
@@ -422,6 +417,41 @@ function EditLineItemDialogBody({
             />
             <span className="text-ui-text text-ink-2">Optional item (excluded from totals)</span>
           </label>
+        </section>
+
+        {/* Reporting: where this line's revenue counts (internal only) */}
+        {showReporting && (
+          <section className="space-y-4 border-t border-line pt-5">
+            <SectionTitle title="Reporting" hint="Internal only: nothing on a client document changes." />
+            <label className="flex cursor-pointer items-center gap-2.5">
+              <Checkbox id="edit-excludeFromRoi" checked={roiExcluded} onCheckedChange={(c) => setRoiExcluded(c === true)} />
+              <span className="text-ui-text text-ink-2">Exclude from ROI (its group keeps the revenue)</span>
+            </label>
+          </section>
+        )}
+
+        {/* Placement */}
+        {canEditPlacement && (
+          <section className="space-y-4 border-t border-line pt-5">
+            <SectionTitle title="Placement" hint="Where it lands on the job." />
+            <PlacementFields
+              categories={categories!}
+              categoryId={categoryId}
+              groupId={groupId}
+              onChange={({ categoryId, groupId }) => {
+                setCategoryId(categoryId);
+                setGroupId(groupId);
+              }}
+            />
+          </section>
+        )}
+
+        {/* Notes */}
+        <section className="space-y-4 border-t border-line pt-5">
+          <SectionTitle title="Notes" hint="Anything to remember about this line." />
+          <Field label="Notes" htmlFor="edit-notes">
+            <Textarea id="edit-notes" {...form.register("notes")} rows={2} />
+          </Field>
         </section>
 
         {isOverbooked && (
@@ -454,7 +484,8 @@ function EditLineItemDialogBody({
           </div>
         )}
 
-        <DialogFooter>
+       </div>
+        <SheetFooter>
           <Button type="button" variant="line" onClick={onClose}>
             Cancel
           </Button>
@@ -465,7 +496,7 @@ function EditLineItemDialogBody({
           >
             Save
           </Button>
-        </DialogFooter>
+        </SheetFooter>
       </form>
     </>
   );

@@ -11,6 +11,14 @@ size is fixed at 25. Nothing about filters/sort/view is read from localStorage a
 column visibility, `colVis`, stays local). Config + row mapping live in
 `src/lib/list-views/jobs.ts`, row menu in `src/lib/row-actions/job.ts`.
 
+- **Fidelity pass:** default sort is the start date, **newest first** (`rentalStartDate:desc`); the job
+  number is the first thing in the Job cell (mono, `jobNumberLead`; the phone prints `#num · client`
+  in the sub line), dates print mono as `26 – 28 Dec`; flags read `1 blocking` and `18d overdue`
+  (`projects.listPage` returns `overdueDays` per page row from the same `overdueReturnsFromRows` rule as
+  the filter and the Home tile; absent = not overdue). Row ⋯: **Open** · **Warehouse page** (booked
+  jobs only, `warehouse:read`) · Set status… · Duplicate… · Save as template… · Cancel job…. Page ⋯:
+  Templates · Overbookings · Show cancelled. `Assign PM…` (bulk) and `Export this view` are not built (no
+  PM bulk write with an exact Undo; no all-matching-rows read).
 - **Segments** (counts from `projects.segmentCounts`): All (excludes CANCELLED), **Active**
   (D86: Booked + Out, derived from those two lists in `convex/lib/projectSegments.ts`; the same
   set Home's Active jobs tile counts), Quoting, Booked, Out, Done, **Needs you**
@@ -206,8 +214,11 @@ the wizard) with Job · Where · Money sections (no Money for a template).
 
 `/projects/new` → `<NewJobWizard />`: three steps as words, **Who and when · What n ·
 Review** (no Site step, no helper rail). Step one is the shared `ProjectFields` (job +
-schedule), with Site, location and discount folded under it; a dates-and-availability
-line sits under the rental calendar (`projects.windowOverlap`: other jobs whose gear
+schedule): Name · Job code, Client · Contact, a collapsed `Rental dates` field that opens the inline calendar and presets,
+the job window as a `same as rental · Change` word (start/end date and time, `Reset to rental`), Type · Job manager(s), Tags;
+Description, Site and Discount are folded under `Site, description and discount ▾` (`ProjectFields` sections
+`detail` / `where` / `money`; the edit sheet shows `detail` with Job). A dates-and-availability
+line sits under the rental dates (`projects.windowOverlap`: other jobs whose gear
 window overlaps, plus busy-day dots on the calendar via `RangeCalendar`'s optional
 `busyDays`; the gear line reads the draft's own lines).
 - **Draft (D24).** The job row is written the first time it has a valid name
@@ -219,8 +230,15 @@ window overlaps, plus busy-day dots on the calendar via `RangeCalendar`'s option
   then deletes it (delete needs `project:delete`; without it the draft is only
   cancelled); its Undo exists only for a draft with no lines.
 - **What** is the Equipment tab's own `EquipmentAddBar` and write path pointed at the
-  draft, plus the draft's lines (qty inline, price, `short n` / `unpriced`, ⋯, bulk
-  `Remove n`). Sub-hire, custom and sale lines are added from the job's Equipment tab.
+  draft (plus a `Groups` kind: a saved group template applies through `groupTemplatesWrites.applyNative`, a typed name
+  creates an empty group with an exact Undo), and the draft's lines under their category heads with counts and groups as
+  nested heads (`wizard-sections.ts`; qty inline, price, `short n` / `unpriced`, ⋯, bulk `Sub-hire n short` (the Schedule's
+  batch cover dialog on the draft) and `Remove n`, a `n lines · Totals $X · priced for n days` footer, the total being
+  the server's own subtotal). Sub-hire, custom and sale add in place through the Equipment tab's own
+  `UnifiedAddDialog` / `SubHireOrderDialog` pointed at the draft (the same writes). Review prints the managers by name, the job
+  window formatted, the contact in the Job row, the site contact with its phone, an `n unpriced` word, `Starts as ● Quoting ▾`
+  (a dot-word menu), a `Creates` line and the status note. The page ⋯ is there from the first paint (`Manage templates…`,
+  `New template…`, then `Discard draft…` once a draft exists).
 - `?clientId=` pre-picks the client; an org switch resets the wizard (the draft is left).
 - The e2e harness drives it with Next, Next, Create job.
 
@@ -232,7 +250,7 @@ There is no templates page and no separate template wizard. `/projects/templates
 the wizard's own menu).
 - **`Manage templates…`** (`templates/manage-templates-dialog.tsx`): always-on checkboxes with shift
   range, a row ⋯ built by `buildTemplateRowActions` (`Use for a new job` → `/projects/new?template=<id>`,
-  `Edit template…` → the job edit sheet on the template, `Delete…` red), a bulk `Delete n`. Each
+  `Edit template…` → the job edit sheet opened over the dialog (`JobEditSheetOpen`), `Delete…` red), a bulk `Delete n`. Each
   action is absent without its permission (`project:create` / `update` / `delete`). Data:
   `projects.listTemplates` (newest updated first, capped AFTER the filter with `truncated`, gear line
   counts, sell-side only). Usage isn't stored, so the picker is "recently updated".
@@ -1144,16 +1162,114 @@ components (deleted: `GroupRow`, `SubHireGroupRow`, `LineItemRow`, `CategoryRow`
 `src/lib/row-actions/` (one `ActionMenu` per row, absent-not-disabled); selection is `useRowSelection` + `BulkBar`;
 drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop resolution still `use-equipment-dnd.ts`).
 
-- **AddBar replaces `Add ▾`.** Under the list: type to find gear/kits (Enter adds with a blank price, the server
-  auto-prices; Undo on a fresh line); Sub-hire / Custom / Sale open the existing add dialog. `?modelId` still preselects
-  once per mount. New group / New category live in the list's ⋯.
-- **Footer.** `FooterTotals` appears once, from the project's STORED `subtotal/discountAmount/taxAmount/total`
-  (`src/lib/equipment-footer-totals.ts`); hidden on a non-live version; blank is `null`, never $0.
-- **Orders section.** The job's sub-hire orders are `selectable: false` rows pinned at the end of the table
-  (`equipment-orders-section.ts`); ⋯ = Edit order, the next lifecycle step and Cancel, from ONE transition table
-  (`src/lib/sub-hire-transitions.ts`, also used by the order dialog).
-- **Desktop cells** (`cells` slot): per-line discussion badge + serial indicator (Stage cell), inline qty / price / discount
-  (`$ / %`; plain % on sub-hire children). E / M / D hotkeys are driven by the row's own menu `kbd`.
+- **Toolbar (UX fidelity, slice A).** `equipment-toolbar.tsx`: view words · `Find a line` · `Filter ▾` · ⋯ · primary
+  `+ Add`. Find and Filter live in the URL (`?q=`, `?filter=`; `use-equipment-filter.ts`, defaults omitted, junk dropped).
+  Filter is All · Short · Unpriced · Sub-hire · Optional · Hidden on documents · Needs review and the button wears the
+  active word (`Short ▾`); the per-line test is `src/lib/equipment-filter.ts`, reading facts the row already carries (the
+  derived overbooking answer, `isUnpricedLine`, `isLinePriceHidden`, the open review marker). A group with no matching member
+  drops out; the category head's subtotal stays the whole category's. The ⋯ is Expand all · Collapse all · Show/Hide cost &
+  margin · Sync accessories / kits (+ New group / New category).
+- **`+ Add` (`A`) replaces the inline AddBar** on the job: a popover (a bottom sheet on a phone) over the SAME
+  `AddBarCommand`; chips All · Gear · Kits · Sub-hire · Custom · Sale; Enter adds with a blank price (the server auto-prices;
+  Undo on a fresh line); a model already on the job shows `already ×4 here → ×5`; free text also offers `Add "x" as a custom
+  line` / `Sub-hire "x"` (both open the existing add dialog). Phone: a sticky red `+ Add line` bar that the BulkBar replaces
+  while anything is ticked. `?modelId` still preselects once per mount. `EquipmentAddBar` (the inline bar, same
+  `useEquipmentAdd` logic) remains for the new-job wizard's What step only.
+- **Category head.** Count, a derived subtotal right-aligned (`equipment-summary.ts`: the recalc arithmetic, blank when
+  nothing is priced, never stored), `n short` (error), `n unpriced` (warning), `Combined price` (info). ⋯ gains Move up /
+  Move down (the drag's own `reorderCategoriesNative`, absent at the edges) and uses the mockup's words (Show combined price /
+  Show individual prices / Delete category).
+- **Footer.** `EquipmentFooter` (`equipment-footer.tsx`): left `n lines · n short · n unpriced · sub-hire $ · n% margin`
+  (margin only when the server sent every sub-hire group's cost), right `Breakdown` (dialog: Gear and kits, Sub-hire charged
+  on, Sales, Services, Discounts, Total, Sub-hire cost of confirmed orders) and `Total $ ex GST`. The total and Breakdown come
+  from the project's STORED anchors only (`subtotal - discountAmount`, `equipmentRevenue`, `saleRevenue`,
+  `subHireCostTotal`); services is the leftover of the anchors, never summed from rows. A non-live version prints the counts
+  but no total; blank is `null`, never $0. (`equipment-footer-totals.ts` remains for the Client view.)
+- **Bulk bar.** `n lines selected · m in groups`; `Sub-hire N short` (primary; walks the existing shortfall sheet one short
+  line at a time, only with `subHire:create`), Edit…, Move to… (Group… / Category…), Exclude from ROI (the row verb's own
+  `setRoiExclusion` per eligible line, skips named), Delete. `Confirm N orders` (slice B2) is the one verb about
+  selected ORDER rows: the Orders section is selectable, the line verbs read only lines, and with only orders selected the bar
+  offers just that verb (`buildBulkEquipmentActions`). It loops the existing `setStatus(CONFIRMED)` per DRAFT order, names what it
+  skipped, and has no Undo (the status write has no exact reverse).
+- **Orders, Services and the order sheet (slice B2).** The job's sub-hire orders are selectable rows pinned after the lines
+  (`equipment-orders-section.tsx`): `SH-no`, supplier, status word, `PO` / `paid` tags, a `start → end · n items · ref` sub-line,
+  `n lines on the quote` under Availability, charge under Total, cost and margin only under `Show cost & margin`. The head's ⋯
+  has `New sub-hire order`. Words come from `src/lib/sub-hire-order-facts.ts`; ⋯ = Open the order, Add an item, the next
+  lifecycle step, Duplicate and Cancel, from ONE transition table (`src/lib/sub-hire-transitions.ts`). Open the order is
+  `SubHireOrderSheet` (`sub-hire-order-sheet.tsx`: status trail, Cost/Charge/Margin tiles, items, supplier ref, payment), built on
+  `setStatus` / `setPaymentStatus` / `update`; `Edit` / `Add an item` open the existing `SubHireOrderDialog`. `Services on
+  documents` is a pinned collapsible section (`equipment-services-section.ts`, subtotal derived from its rows, a link to
+  Logistics, no cost or pay figure) and replaces the old card. Category subtotals and pills count the FILTERED lines. The
+  shortfall sheet's `Show on quote` / `Show as sub-hired` switches ride in the one `coverShortfallNative` call (always explicit).
+  The add popover has a `to <category>` target and a `Just added` strip (last four, Remove). Still needs backend: PO number /
+  create PO, order file count and attach, availability on add results, Templates chip, asset-tag resolve.
+- **Equipment backend writes (BK-E).** Four server writes sit under the tab, each ONE transaction. **Bulk Exclude from ROI**
+  (`lineItemRoiWrites.setRoiExclusionManyNative`): per changed line a `recordFieldEdit` audit row, then one recalc per project;
+  eligibility is `lineCanExcludeFromRoi`, which a test pins equal to `canExcludeFromRoi`; its Undo `undoRoiExclusionManyNative`
+  takes only `{id, auditId}` pairs (`undoFieldEdit`: author, server window, once, per-field compare-and-set), re-runs the
+  allocation, and names the lines that changed since. **Confirm N orders** (`subHiresWrites.confirmSubHiresManyNative`) runs the
+  same `applySubHireStatus` as the single status write per DRAFT order that has a job; skipped orders are named; NO Undo (CONFIRMED
+  has no way back to DRAFT) and the toast says so. **Duplicate** (`lineItemDuplicateWrites.duplicateLineNative`) copies a
+  model-backed gear line by running `addNative` as a nested sub-transaction (availability, lock default, accessories, recalc) and
+  stores a snapshot in its own audit row; `undoDuplicateLineNative` (ids only) deletes the copy through `removeNative` only while
+  every snapshotted field is unchanged and nothing is prepped or unit-backed. Kit, kit member, sub-hire, sale, case, custom and
+  serial-asset lines are refused (`duplicateRefusal`, mirrored by `canDuplicateLine`, parity-tested). **Sync members** for one kit
+  line is `resyncProjectKitsNative` with an optional `lineItemId` (no Undo). `Mark on hire` is `SUB_HIRE_TRANSITIONS[CONFIRMED].also`
+  (the server already allowed it). Client wiring: `use-equipment-bulk-writes.ts`.
+- **BK-E run 2.** *Create PO* (`subHirePurchaseOrderWrites.createPurchaseOrderNative`): ONE write makes a DRAFT PURCHASE order for the
+  sub-hire's supplier and links it; the number is DERIVED from the order's (`SH-0012` -> `PO-0012`, `-2`, `-3` when taken), it
+  carries no money or lines, and Flow never emails it. Its Undo (`undoCreatePurchaseOrderNative`, ids only, needs
+  `subHire:update` + `supplier:create` + `supplier:delete`) unlinks and deletes the PO only while it is unedited and nothing else
+  references it (`referenceBlocker`). The order files are the PO's own `supplierOrderFiles` (`OrderFilesPanel` in the order sheet's
+  Paperwork); there is no second file table. `equipmentTab.bundle` carries `orderPaperwork` (PO number, PO id, file count; empty
+  without `supplier` read) and `optionalAccessories` (each model's OPTIONAL catalogue keys; empty without `model` read), both derived
+  on read; the row prints `Edit accessories · n optional not added` from `optionalNotAddedCount`. The add popover's `n of m free`
+  is `equipmentAddAvailability.forModels` over the ONE availability core (`loadModelAvailabilityBundle` + `computeModelAvailability`,
+  demand through `stockBackedQty`), and a typed asset tag resolves through `resolveAssetTag`. **Kit pricing**
+  (`kitPricingWrites.setKitPricingModeNative`, the only path that changes `pricingMode`): KIT_PRICE -> ITEMIZED prices each member from
+  its model's day rate x quantity (the same rule as kit add, `lib/kitMemberPricing.ts`; none = blank, never $0), clears the kit price
+  and carries the members' total on the kit line (`lib/kitItemized.ts`, the ONE derivation, pricing-lock aware);
+  ITEMIZED -> KIT_PRICE sets the kit price to the members' `lineTotal` sum and clears member prices. Refused on a pricing-locked job;
+  the Undo (`undoKitPricingModeNative`) reads the forward audit row and refuses after any later edit to a touched field.
+  New row furniture: `LineRowData.link` (an action row: `+ Add to <group>`, the accessories footer) and `titleNode` (custom-line
+  inline name); `Rename` and `Comment` are menu verbs; a group member has a `shown / hidden` eye (the existing `showInGroupOnDocs`).
+  Not built: sale New stock / From fleet switch, kit-member ⋯ + qty, group `Charge as extra`.
+- **The row (UX fidelity, slice B1).** Columns are select · Item · Availability · Qty · Unit · [Cost · Margin under `Show cost
+  & margin`] · Total · ⋯ (`equipmentColumns`): no Stage column (the stage is a dot-word in the Item cell) and no Disc. column
+  (the discount sits under Unit: `+ Discount` on hover, `−10%` once set). Every state is a WORD (D91), never an icon-only
+  glyph (`glyphsFor` is gone): `Optional`, `Price hidden` / `Price shown` (combined category), `ROI excluded`, `Needs review` /
+  `Follow up` (the marker's kind), `Added after lock` (instead of `Unpriced`), `Prepped` / `Out` / `Returned`, the sub-hire
+  order status. Kind tags: Kit · Sub-hire · Custom · Container · `Sale · new stock` / `Sale · from fleet`; a Project Group head
+  says `Group`. **Availability** is derived from the one overbooking sweep (`reconstructOverbookedStatus` fills an optional
+  `stockOut` map with `stockPositionOf(effective, booked)`; `useNativeEquipmentTab` returns it as `stockMap`): `2 of 10 free`,
+  `Short 2`, `External · <supplier>`, `30 to sell`, `All free` (a group), `Free` (a container). **Sub-line** (`subtitleOf`):
+  kit `n items · kit price|itemised`; sub-hire `SH-0012 · via Supplier · n items`; serials (collapsing to `n serials assigned`
+  past two); `→ <planned case>` (labels from `projectContainers.listForProject`, read only with `warehouse:read`);
+  `accessories n`; the note; `price set by hand`. A group head's sub-line is `n members · $bundle − disc · n shown on docs`; a
+  sub-hire group's is `SH-0012 · via X · n items · 23% margin · shown as sub-hired · not on quote` (margin only under Show cost).
+  A sub-hire line shows `cost $` under its charge and its margin in the Margin column (warn under 15%).
+- **Row ⋯ (spec §7.1), each item only when an existing write backs it.** Gear line: Edit (E) · Edit accessories · [Un-sell on a
+  from-fleet sale: `unsellLineItemNative`] · `Sub-hire the shortfall · n` · `Move to…` (ONE item: a parent with Category… /
+  Group… when both apply; M) · Attach to a task · Show/Hide this price · Mark optional / Make it count (a plain `isOptional`
+  patch, Undo in the toast) · Exclude from ROI · Needs review · Follow up · Delete (D). Sub-hire (group head and line): Open
+  the order (E) · Confirm the order (a draft: the existing status write) · Duplicate the order (`duplicateSubHireNative`) ·
+  Take off the quote / Show on quote and Show as sub-hired (`updateSubHireGroupNative`, which full-replaces, so title, quantity
+  and the group's stored discount are resent) · Exclude from ROI · `Remove from the order` (a line; `removeSubHireItemNative`,
+  confirm, last). Group: `Ungroup (keep the lines)` is the old Delete (the write already keeps the lines). Not built (no
+  backing write): Duplicate a line, Serials as a menu entry (the serial indicator still opens it), kit pricing toggle and
+  Sync members (`pricingMode` is immutable on patch; sync is project-wide), the sale New stock / From fleet switch (`saleMode`
+  is immutable), Comment as a menu item (the badge opens the thread), kit-member ⋯ and inline member qty.
+- **Accessory rows (spec §7.2)** under their parent line: an included circle, name, `DEFAULT` / `OPTIONAL`, `×n per unit|kit`,
+  the planned case, qty, `no charge`, `Included` / `Added`, a ⋯, and one struck-through `Removed · <reason>` row per catalog
+  default taken off (`removedAccessories`, derived on read from the parent's `accessoryPlan`). Every change is the parent's ONE
+  plan write (`updateAccessoryPlanNative`, via `src/lib/accessory-plan-row.ts`): the circle on a DEFAULT asks for a reason
+  (`AccessoryRemovalDialog`), on an added OPTIONAL it just un-adds, on a `Removed` row it puts the default back; each toasts
+  an Undo that re-sends the prior plan. Adding a not-yet-added OPTIONAL stays in `Edit accessories` (its catalog is not on the
+  row); a serial accessory is not plan-driven, so only the editor changes it.
+- **Phone rows**: the total bold on the right with `×qty` under it (`LineRowData.phone`), the state words and sub-line under
+  the name, ⋯ always shown.
+- **Desktop cells** (`cells` slot): inline qty / price / discount (`$ / %`; plain % on sub-hire children); the discussion badge
+  and serial indicator follow the title (`titleExtras`). E / M / D hotkeys are driven by the row's own menu `kbd`.
 - **Phone.** A row tap opens `RowEditorSheet` (`equipment-row-editor.tsx`), saved through ONE `patchNative` via
   `computeRowSheetPayload` (the same payload builder as the dialog and the inline cells; the sheet's resolved dollar discount
   is passed through with `discountMode`, never re-derived). It carries what desktop shows in `cells`: the discussion badge
@@ -1165,3 +1281,37 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
 ## Future-Proofing
 - **ROI Tracking**: Asset.purchasePrice supports revenue attribution against rental income — see [42. Asset Utilization](./42-asset-utilization.md)
 - **Xero Integration**: Groups as line items + ungrouped standalone assets as separate line items
+
+### Equipment tab: BK-E3 additions
+- **Sale source** (`saleSourceWrites.setSaleSourceNative` / `undoSaleSourceNative`): a NEW_STOCK sale -> a rental-fleet unit
+  (`Sell from the rental fleet…`, a dialog choosing one asset by tag or one bulk row of the line's own model). Only before the line is
+  prepped (`convex/lib/saleSource.ts`); the pool takes the quantity back per lineage (`applyLineageSourceChange`), the unit is disposed
+  through the add-sale path's own helpers. The way back is the Undo (or Un-sell); a from-fleet -> new-stock forward switch is not built.
+- **Per-job kit members** (`kitMemberWrites`): inline quantity on a bulk member (never above the kit's own quantity), `Remove from this
+  kit on this job` (red, confirmed, absent once started); both with one exact Undo. Money follows `lib/kitItemized.ts`.
+- **Templates chip** in the add popover lists saved group templates (empty-query `browse` chip) and applies one through the existing
+  `groupTemplatesWrites.applyNative` (no exact reverse: the toast says to delete the group).
+- **Accessory `Packs into…`** plans ONE accessory line through the packing tab's `planInto` (open cases only).
+- **Shortfall sheet**: explicit `Add to draft order SH-n` / `New order`, and (BK-E4) a `Lands in <category>, next to this line` note:
+  `coverShortfallNative` now sends the covered item's `targetCategoryId` (the short line's own category unless the caller names
+  another; the nested add re-checks it is on the job).
+- **Group `Charge as extra`** (BK-E4, owner decision 2026-12-01) is built: one optional per-line flag, one derived rule
+  (`convex/lib/groupExtra.ts`), one dedicated write with an exact Undo, refused on a pricing-locked live version. See
+  [74](./74-category-price-rollup-group-disclosure.md#charge-as-extra-a-member-that-bills-beside-the-bundle).
+- **Not built, by finding:** group `+ common items` (not in the prototype; only in the audit text).
+
+## Jobs list, run 2 (bulk Assign PM, No dates yet, Export this view)
+- **Bulk `Assign PM…`** is ONE write over `projects.projectManagerId`: `projectPmBulkWrites.assignManagerManyNative` (the
+  new PM must be a member of this org; none clears it; templates and foreign ids are skipped and NAMED). It records one
+  `recordFieldEdit` audit row per changed job (only `projectManagerId`); its Undo, `undoAssignManagerManyNative`, takes
+  only `{ id, auditId }` pairs and runs the shared `undoFieldEdit` (author, server window, once, per-field compare-and-set),
+  refuses any audit row that touched another field, and keeps (and names) a job whose PM changed since. UI:
+  `use-assign-pm.ts` + the generic member picker (`PackerDialog role="PM"`).
+- **`No dates yet`** is a server filter, not a window: URL `date=none` becomes `projects.listPage`'s `noDates` arg
+  (`matchesJobFilter`: neither a start nor an end date).
+- **Page ⋯**: `Templates n`, `Overbookings n` (hard + pencilled over the board's 30-day horizon), Show cancelled, Columns,
+  `Export this view (CSV)`. `ActionItem.meta` is the trailing muted figure.
+- **`Export this view (CSV)`** (`src/server/list-export.ts`): every row matching the current filters, not the page. The
+  server rebuilds the filters from the URL query through `JOBS_SPEC` / `jobsQueryArgs`, walks the list's own
+  `projects.listPage` (cap 5,000 rows; `truncated` is said in the toast), runs every cell through `toCsv`, and sits behind
+  `project:read`. A job-cost sort key falls back for a caller who cannot see job cost.

@@ -1,6 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { query, mutation } from "./_generated/server";
-import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
+import { callerMayRead, requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
+import { jobFor } from "./assets";
 import { binLabelState, locationFill } from "./lib/locationFacts";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -109,23 +110,49 @@ export const detail = query({
     });
 
     const byTag = (a: { assetTag: string }, b: { assetTag: string }) => (a.assetTag < b.assetTag ? -1 : a.assetTag > b.assetTag ? 1 : 0);
-    const assetsOut = assetsHere.filter((a) => a.isActive !== false).sort(byTag).slice(0, 50)
-      .map((a) => ({ id: a.id, assetTag: a.assetTag, status: a.status ?? "AVAILABLE", model: a.modelId ? { name: modelName.get(a.modelId) ?? "" } : null }));
-    const bulkOut = bulkHere.filter((b) => b.isActive !== false).sort(byTag).slice(0, 50)
-      .map((b) => ({ id: b.id, assetTag: b.assetTag, status: b.status ?? "ACTIVE", model: b.modelId ? { name: modelName.get(b.modelId) ?? "" } : null }));
+    // Contents include the BINS' gear (`binId` / `binName` say which bin; null = stored directly here). The counts above stay "directly here".
+    const binName = new Map(childrenAll.map((c) => [c.id, c.name]));
+    const binOf = (locationId: string | undefined) => (locationId && locationId !== id ? { binId: locationId, binName: binName.get(locationId) ?? null } : { binId: null, binName: null });
+    const seeJobs = await callerMayRead(ctx, orgId, "project");
+    const shownAssets = assets.filter((a) => a.isActive !== false).sort(byTag).slice(0, 50);
+    // `In case` = the kit a unit sits in; `Job` = the job it is out on (project read only; `jobFor` is org-checked end to end).
+    const caseOf = new Map<string, { id: string; assetTag: string } | null>();
+    for (const kitId of new Set(shownAssets.map((a) => a.kitId).filter((k): k is string => !!k))) {
+      const k = await ctx.db.query("kits").withIndex("by_cuid", (q) => q.eq("id", kitId)).first();
+      caseOf.set(kitId, k && k.organizationId === orgId ? { id: k.id, assetTag: k.assetTag } : null);
+    }
+    const assetsOut = [];
+    for (const a of shownAssets) {
+      const job = seeJobs && a.status === "CHECKED_OUT" ? await jobFor(ctx, orgId, a.id) : null;
+      assetsOut.push({
+        id: a.id, assetTag: a.assetTag, status: a.status ?? "AVAILABLE", model: a.modelId ? { name: modelName.get(a.modelId) ?? "" } : null,
+        ...binOf(a.locationId), inCase: a.kitId ? caseOf.get(a.kitId) ?? null : null, job,
+      });
+    }
+    const bulkOut = bulk.filter((b) => b.isActive !== false).sort(byTag).slice(0, 50)
+      .map((b) => ({ id: b.id, assetTag: b.assetTag, status: b.status ?? "ACTIVE", model: b.modelId ? { name: modelName.get(b.modelId) ?? "" } : null, ...binOf(b.locationId) }));
     // A kit's state is DERIVED (convex/lib/kitState.ts): the record prints that, never the stored status.
-    const shownKits = kitsHere.filter((k) => k.isActive !== false).sort(byTag).slice(0, 50);
+    const shownKits = kits.filter((k) => k.isActive !== false).sort(byTag).slice(0, 50);
     const kitStates = await loadKitStates(ctx, orgId, shownKits, Date.now(), new ReadBudget(KIT_STATE_BUDGET));
-    const kitsOut = shownKits.map((k) => ({ id: k.id, assetTag: k.assetTag, name: k.name, status: kitStates.get(k.id)?.key ?? "UNKNOWN" /* the budget bit: unknown, never the stored status */ }));
+    const kitsOut = shownKits.map((k) => ({ id: k.id, assetTag: k.assetTag, name: k.name, status: kitStates.get(k.id)?.key ?? "UNKNOWN" /* the budget bit: unknown, never the stored status */, ...binOf(k.locationId) }));
 
+    // Jobs: those at this place, plus every job this place's gear is out on. `assetsFromHere` = this place's units out on it now.
+    const fromHere = new Map<string, number>();
+    for (const a of assetsOut) if (a.job) fromHere.set(a.job.id, (fromHere.get(a.job.id) ?? 0) + 1);
+    const jobDocs = new Map(projectsHere.map((p) => [p.id, p]));
+    for (const pid of fromHere.keys()) {
+      if (jobDocs.has(pid)) continue;
+      const p = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", pid)).first();
+      if (p && p.organizationId === orgId) jobDocs.set(pid, p);
+    }
     const projectsOut = [];
-    for (const p of [...projectsHere].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)).slice(0, 20)) {
+    for (const p of [...jobDocs.values()].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)).slice(0, 20)) {
       let client: { name: string } | null = null;
       if (p.clientId) {
         const c = await ctx.db.query("clients").withIndex("by_cuid", (q) => q.eq("id", p.clientId as string)).first();
         client = c && c.organizationId === orgId ? { name: c.name } : { name: "" };
       }
-      projectsOut.push({ id: p.id, projectNumber: p.projectNumber, name: p.name, status: p.status ?? "DRAFT", client, createdAt: new Date(p.createdAt ?? 0).toISOString() });
+      projectsOut.push({ id: p.id, projectNumber: p.projectNumber, name: p.name, status: p.status ?? "DRAFT", client, createdAt: new Date(p.createdAt ?? 0).toISOString(), assetsFromHere: fromHere.get(p.id) ?? 0, here: p.locationId === id });
     }
 
     // Media gallery (locationMedia by_locationId, sortOrder asc, file resolved org-scoped).

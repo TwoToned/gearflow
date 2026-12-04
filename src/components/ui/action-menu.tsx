@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MoreHorizontal, ChevronRight, ChevronLeft } from "lucide-react";
+import { Check, MoreHorizontal, ChevronRight, ChevronLeft } from "lucide-react";
 
 import { BottomSheet, BottomSheetItem, BottomSheetSeparator } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
@@ -187,6 +187,8 @@ function DesktopItem({ item, onRun }: { item: ActionItem; onRun: (i: ActionItem)
     <DropdownMenuItem onSelect={() => onRun(item)} className={cn(item.danger && dangerClass)}>
       <ItemIcon item={item} />
       <span className="flex-1">{item.label}</span>
+      {item.current && <Check className="size-3.5" aria-label="Current" />}
+      {item.meta && <span className="t-mono text-caption tabular-nums text-muted">{item.meta}</span>}
       {item.kbd && <Kbd>{item.kbd}</Kbd>}
     </DropdownMenuItem>
   );
@@ -293,7 +295,15 @@ function PhoneItem({
       keepOpen={hasSub}
       danger={item.danger}
       icon={<ItemIcon item={item} />}
-      trailing={hasSub ? <ChevronRight className="size-4 text-muted" aria-hidden="true" /> : undefined}
+      trailing={
+        hasSub ? (
+          <ChevronRight className="size-4 text-muted" aria-hidden="true" />
+        ) : item.current ? (
+          <Check className="size-4" aria-label="Current" />
+        ) : item.meta ? (
+          <span className="t-mono text-caption tabular-nums text-muted">{item.meta}</span>
+        ) : undefined
+      }
       onSelect={() => (hasSub ? onOpenSub(item) : onRun(item))}
     >
       {item.label}

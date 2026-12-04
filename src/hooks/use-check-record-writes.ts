@@ -199,6 +199,8 @@ export function useCheckRecordWrites() {
       checks: Check[];
       condition?: CheckConditionValue;
       notes?: string;
+      /** The check form's own photos (fresh check-photo uploads; the server proves each). */
+      photos?: string[];
     }): Promise<{ success: true; recordIds: string[]; auditId: string; condition: string | null }> => {
       return saveAdHocCheckM({
         orgId: requireOrg(),
@@ -209,6 +211,7 @@ export function useCheckRecordWrites() {
         incidentPlan: buildIncidentPlan(data.checks),
         ...(data.condition ? { condition: data.condition } : {}),
         ...(data.notes ? { notes: data.notes } : {}),
+        ...(data.photos?.length ? { photos: data.photos } : {}),
         auditId: createId(),
         now: Date.now(),
         actor: actor(),

@@ -35,9 +35,13 @@ interface CheckDraft {
   states: CheckStates;
   condition: CheckConditionValue | null;
   notes: string;
+  /** The form's own photos (`/api/files/…`), kept with the check (not tied to one item). */
+  photos: string[];
 }
 
-const EMPTY_DRAFT: CheckDraft = { forAssetId: null, states: {}, condition: null, notes: "" };
+const EMPTY_DRAFT: CheckDraft = { forAssetId: null, states: {}, condition: null, notes: "", photos: [] };
+/** The form-level photo picker reports its upload state under this key in the same map the item photos use. */
+const FORM_PHOTOS_KEY = "__form-photos";
 
 type ScanAsset = NonNullable<ScanCardData["asset"]>;
 
@@ -78,6 +82,9 @@ export function useCheckMode(d: CheckModeDeps) {
     setCondition: (c: CheckConditionValue) => draft.patch({ condition: c }),
     notes: draft.current.notes,
     setNotes: (n: string) => draft.patch({ notes: n }),
+    photos: draft.current.photos,
+    setPhotos: (photos: string[]) => draft.patch({ photos }),
+    onFormPhotosUploadingChange: (uploading: boolean) => draft.onFailPhotoUploadingChange(FORM_PHOTOS_KEY, uploading),
     failCount,
     /** The failed items in words — a maintenance job's prefill. */
     failureReason: checkFailureReason(items ?? [], draft.current.states),
@@ -167,7 +174,7 @@ function useCheckDraft(assetId: string | null) {
     reset: () => setDraft(EMPTY_DRAFT),
     /** After a save: forget the answers only if they are still that asset's (review SF3). */
     resetIfFor: (id: string) => setDraft((prev) => (prev.forAssetId === id ? EMPTY_DRAFT : prev)),
-    dirty: checkStatesDirty(current.states) || current.condition !== null || current.notes !== "",
+    dirty: checkStatesDirty(current.states) || current.condition !== null || current.notes !== "" || current.photos.length > 0,
   };
 }
 
@@ -260,7 +267,7 @@ function useCheckSave(s: CheckModeDeps & {
     const snapshot = s.draft.current;
     const at: SaveAttempt = {
       asset, snapshot, savedTag: s.tag, failed: s.failCount > 0, reason: checkFailureReason(items, snapshot.states),
-      args: { assetId: asset.id, checks: checksPayload(items, snapshot.states), condition: s.condition, notes: snapshot.notes.trim() || undefined },
+      args: { assetId: asset.id, checks: checksPayload(items, snapshot.states), condition: s.condition, notes: snapshot.notes.trim() || undefined, photos: snapshot.photos.length > 0 ? snapshot.photos : undefined },
     };
     setSaving(true);
     try {

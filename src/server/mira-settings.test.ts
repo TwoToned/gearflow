@@ -115,3 +115,28 @@ describe("disconnectMiraOpenRouter", () => {
     expect(convexMock.mutation).not.toHaveBeenCalled();
   });
 });
+
+describe("getMiraAccess / setMiraWriteAccess", () => {
+  it("getMiraAccess gives every member the booleans only, and canManage from the update permission", async () => {
+    const org = await import("@/lib/org-context");
+    const { getMiraAccess } = await import("@/server/mira-settings");
+    convexMock.query.mockResolvedValue({ id: "s1", openRouterKeyEncrypted: "enc(secret)", writeAccessEnabled: true });
+    const res = await getMiraAccess();
+    expect(res).toEqual({ writeAccessEnabled: true, canManage: true });
+    expect(JSON.stringify(res)).not.toContain("secret");
+    vi.mocked(org.requirePermission).mockRejectedValueOnce(new Error("nope"));
+    expect(await getMiraAccess()).toEqual({ writeAccessEnabled: true, canManage: false });
+  });
+
+  it("setMiraWriteAccess patches only the flag, and refuses without a row or the permission", async () => {
+    const org = await import("@/lib/org-context");
+    const { setMiraWriteAccess } = await import("@/server/mira-settings");
+    convexMock.query.mockResolvedValue({ id: "s1", writeAccessEnabled: false });
+    await setMiraWriteAccess(true);
+    expect(convexMock.mutation).toHaveBeenCalledWith("miraOrgSettings.patch", { id: "s1", organizationId: "org_1", writeAccessEnabled: true, updatedById: "user_1" });
+    convexMock.query.mockResolvedValue(null);
+    await expect(setMiraWriteAccess(true)).rejects.toThrow(/Connect Mira/);
+    vi.mocked(org.requirePermission).mockRejectedValueOnce(new Error("no permission"));
+    await expect(setMiraWriteAccess(true)).rejects.toThrow(/no permission/);
+  });
+});

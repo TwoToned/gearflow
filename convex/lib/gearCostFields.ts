@@ -24,11 +24,11 @@ const COST_SORT_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 export const ASSET_SORT_KEYS = [
-  "assetTag", "model", "serialNumber", "customName", "status", "condition", "location",
+  "assetTag", "model", "category", "serialNumber", "customName", "status", "condition", "location",
   "createdAt", "updatedAt", "purchaseDate", "warrantyExpiry", "purchasePrice",
 ] as const;
 export const BULK_ASSET_SORT_KEYS = [
-  "assetTag", "model", "status", "location", "totalQuantity", "availableQuantity",
+  "assetTag", "model", "category", "status", "location", "totalQuantity", "availableQuantity",
   "createdAt", "updatedAt", "purchasePricePerUnit",
 ] as const;
 

@@ -102,11 +102,25 @@ describe("DetailHeader", () => {
   });
 
   it("warehouse variant shows the packer's facts instead of the meta line", () => {
-    setup({ variant: "warehouse", packerFacts: { loadsOut: "Thu 07:00", truck: "T2", packing: ["Sam", "Alex"] } });
+    setup({ variant: "warehouse", packerFacts: { loadsOut: "Thu 07:00", truck: "Truck T2", packing: ["Sam", "Alex"] } });
     expect(screen.getByText("Loads out Thu 07:00")).toBeTruthy();
     expect(screen.getByText("Truck T2")).toBeTruthy();
     expect(screen.getByText("Packing Sam, Alex")).toBeTruthy();
     expect(screen.queryByText("#2341")).toBeNull();
+  });
+
+  it("the warehouse phone head is one row (number · status · truck) with ONE ⋯ holding Documents too", async () => {
+    mockIsMobile = true;
+    const { doc } = setup({
+      variant: "warehouse", number: "#2341", back: { href: "/warehouse", label: "the floor" },
+      packerFacts: { truck: "Truck Tue 06:30" },
+    });
+    expect(screen.getByText("2341")).toBeTruthy();
+    expect(screen.getByText("Truck Tue 06:30")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Documents/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Page actions" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pick list" }));
+    expect(doc).toHaveBeenCalledTimes(1);
   });
 
   it("the quiet strip slot appears only when given", () => {
@@ -148,5 +162,24 @@ describe("DetailHeader", () => {
     const progress = screen.getByRole("list", { name: "Progress" });
     expect(progress.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(button.className).not.toMatch(/w-full/);
+  });
+});
+
+describe("DetailHeader Edit as the red primary (P6)", () => {
+  beforeEach(() => {
+    cleanup();
+    mockIsMobile = false;
+  });
+
+  it("editAsPrimary makes Edit the red primary button; without it (or beside a primary) it stays the quiet line button", () => {
+    const onEdit = vi.fn();
+    const status = { label: "Active", intent: "success" as const };
+    const { rerender } = render(<DetailHeader title="Priya Shah" status={status} onEdit={onEdit} editAsPrimary />);
+    const red = screen.getByRole("button", { name: "Edit" }).className;
+    rerender(<DetailHeader title="Priya Shah" status={status} onEdit={onEdit} />);
+    const quiet = screen.getByRole("button", { name: "Edit" }).className;
+    expect(red).not.toBe(quiet);
+    rerender(<DetailHeader title="Priya Shah" status={status} onEdit={onEdit} editAsPrimary primary={{ label: "Record test", onSelect: vi.fn() }} />);
+    expect(screen.getByRole("button", { name: "Edit" }).className).toBe(quiet);
   });
 });

@@ -13,8 +13,8 @@ import { crewTimeEntrySchema, type CrewTimeEntryFormValues } from "@/lib/validat
 import { TimeEntryFields, type AssignmentOption } from "./time-entry-fields";
 
 /**
- * Log time (§9h.4, the live shape): tick everyone who worked the same hours,
- * then ONE set of hours for all of them (one `createManyNative`). A job can be
+ * Log time (§9h.4): tick everyone who worked the same hours and give ONE set
+ * of hours for all of them, in one sheet (one `createManyNative`). A job can be
  * picked only for a single person (it is that person's call); several people
  * log General time with a description, as live.
  */
@@ -27,18 +27,14 @@ export interface LogTimePerson {
   assignments: AssignmentOption[];
 }
 
-function PickStep({
+function PeoplePicker({
   people,
   picked,
   setPicked,
-  onCancel,
-  onNext,
 }: {
   people: LogTimePerson[];
   picked: string[];
   setPicked: (ids: string[]) => void;
-  onCancel: () => void;
-  onNext: () => void;
 }) {
   const [q, setQ] = React.useState("");
   const needle = q.trim().toLowerCase();
@@ -50,18 +46,14 @@ function PickStep({
   const shownIds = new Set(shown.map((p) => p.id));
   const tickAll = () => setPicked(allOn ? picked.filter((id) => !shownIds.has(id)) : [...new Set([...picked, ...shownIds])]);
   return (
-    <div className="flex flex-col gap-4 p-1">
-      <SheetHeader>
-        <SheetTitle>Log time</SheetTitle>
-        <SheetDescription>Tick everyone who worked the same hours.</SheetDescription>
-      </SheetHeader>
+    <section aria-label="People" className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <Input aria-label="Search people" placeholder="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
         <Button type="button" variant="ghost" size="sm" onClick={tickAll}>
           {allOn ? "Clear" : "Tick all"}
         </Button>
       </div>
-      <div className="max-h-80 overflow-y-auto">
+      <div className="max-h-48 overflow-y-auto">
         {shown.map((p) => (
           <label key={p.id} className="flex min-h-11 cursor-pointer items-center gap-3 border-t border-line text-ui-text first:border-t-0">
             <Checkbox aria-label={p.name} checked={picked.includes(p.id)} onCheckedChange={() => toggle(p.id)} />
@@ -71,53 +63,67 @@ function PickStep({
         ))}
         {shown.length === 0 && <p className="py-4 text-center text-caption text-muted">No crew members found.</p>}
       </div>
-      <SheetFooter>
-        <Button type="button" variant="line" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="button" disabled={picked.length === 0} onClick={onNext}>
-          {picked.length > 0 ? `Next · ${picked.length} ticked` : "Next"}
-        </Button>
-      </SheetFooter>
-    </div>
+    </section>
   );
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-function HoursStep({
+/** One sheet (§9h.4): tick the people, then the shared hours, one `createManyNative`. A job is pickable only for a single person. */
+function LogTimeForm({
   people,
-  onBack,
+  onCancel,
   onSave,
 }: {
   people: LogTimePerson[];
-  onBack: () => void;
-  onSave: (values: CrewTimeEntryFormValues) => Promise<void>;
+  onCancel: () => void;
+  onSave: (values: CrewTimeEntryFormValues, chosen: LogTimePerson[]) => Promise<void>;
 }) {
+  const [picked, setPicked] = React.useState<string[]>([]);
+  const [noneTicked, setNoneTicked] = React.useState(false);
+  const chosen = people.filter((p) => picked.includes(p.id));
   const form = useForm<CrewTimeEntryFormValues>({
     resolver: zodResolver(crewTimeEntrySchema),
-    defaultValues: { assignmentId: "", crewMemberId: people[0]?.id ?? "", description: "", date: today(), startTime: "", endTime: "", breakMinutes: "", notes: "" },
+    defaultValues: { assignmentId: "", crewMemberId: "", description: "", date: today(), startTime: "", endTime: "", breakMinutes: "", notes: "" },
   });
   const [saving, setSaving] = React.useState(false);
+  const setPickedAndSync = (ids: string[]) => {
+    setPicked(ids);
+    setNoneTicked(false);
+    form.setValue("crewMemberId", ids[0] ?? "");
+    if (ids.length !== 1) form.setValue("assignmentId", "");
+  };
   const submit = form.handleSubmit(async (values) => {
     setSaving(true);
-    await onSave(values);
+    await onSave({ ...values, crewMemberId: chosen[0].id }, chosen);
     setSaving(false);
   });
-  const who = people.length === 1 ? people[0].name : `${people.length} people`;
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5 p-1">
+    <form
+      onSubmit={(e) => {
+        // Nobody ticked says so first: the form's own errors would otherwise hide the real reason.
+        if (chosen.length === 0) {
+          e.preventDefault();
+          setNoneTicked(true);
+          return;
+        }
+        void submit(e);
+      }}
+      className="flex flex-col gap-5 p-1"
+    >
       <SheetHeader>
         <SheetTitle>Log time</SheetTitle>
-        <SheetDescription>{who} · the same hours for everyone ticked</SheetDescription>
+        <SheetDescription>Tick everyone who worked the same hours, then the hours.</SheetDescription>
       </SheetHeader>
-      <TimeEntryFields form={form} assignments={people.length === 1 ? people[0].assignments : []} />
+      <PeoplePicker people={people} picked={picked} setPicked={setPickedAndSync} />
+      {noneTicked && <p role="alert" className="text-caption text-t-out">Tick at least one person.</p>}
+      <TimeEntryFields form={form} assignments={chosen.length === 1 ? chosen[0].assignments : []} />
       <SheetFooter>
-        <Button type="button" variant="line" onClick={onBack}>
-          Back
+        <Button type="button" variant="line" onClick={onCancel}>
+          Cancel
         </Button>
         <Button type="submit" loading={saving}>
-          {people.length > 1 ? `Log time · ${people.length}` : "Log time"}
+          {chosen.length > 1 ? `Log time · ${chosen.length}` : "Log time"}
         </Button>
       </SheetFooter>
     </form>
@@ -137,27 +143,15 @@ export function LogTimeSheet({
   onLog: (values: CrewTimeEntryFormValues, people: LogTimePerson[]) => Promise<boolean>;
 }) {
   const isMobile = useIsMobile();
-  const [picked, setPicked] = React.useState<string[]>([]);
-  const [step, setStep] = React.useState<"pick" | "hours">("pick");
-  const change = (next: boolean) => {
-    if (!next) {
-      setPicked([]);
-      setStep("pick");
-    }
-    onOpenChange(next);
-  };
-  const chosen = people.filter((p) => picked.includes(p.id));
   return (
-    <Sheet open={open} onOpenChange={change}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={isMobile ? "bottom" : "right"} className="overflow-y-auto sm:max-w-md">
-        {step === "pick" ? (
-          <PickStep people={people} picked={picked} setPicked={setPicked} onCancel={() => change(false)} onNext={() => setStep("hours")} />
-        ) : (
-          <HoursStep
-            people={chosen}
-            onBack={() => setStep("pick")}
-            onSave={async (values) => {
-              if (await onLog(values, chosen)) change(false);
+        {open && (
+          <LogTimeForm
+            people={people}
+            onCancel={() => onOpenChange(false)}
+            onSave={async (values, chosen) => {
+              if (await onLog(values, chosen)) onOpenChange(false);
             }}
           />
         )}

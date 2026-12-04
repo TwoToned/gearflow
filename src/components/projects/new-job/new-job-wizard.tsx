@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useForm, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ChevronDown } from "lucide-react";
@@ -10,11 +10,14 @@ import { Button } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { PinnedAboveBottomNav } from "@/components/ui/bulk-bar";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { usePhoneHeader } from "@/components/layout/shell-header";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { useProject } from "@/hooks/use-projects";
 import { useProjectWrites, useNativeProjectStatus } from "@/hooks/use-native-project-writes";
 import { useActivationMilestones } from "@/hooks/use-activation-milestones";
 import { projectSchema, type ProjectFormValues } from "@/lib/validations/project";
+import { rentalDayCount } from "@/lib/job-header";
+import { templatesHref } from "@/lib/templates-url";
 import { cn, focusRing } from "@/lib/utils";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
 import {
@@ -22,8 +25,8 @@ import {
 } from "@/components/projects/project-fields";
 import { useJobDraft } from "./use-job-draft";
 import { StartFromTemplate, useTemplateApply } from "./start-from-template";
-import { AvailabilityLine, useWizardAvailability } from "./availability-line";
-import { StepWhat, useWizardLines } from "./step-what";
+import { AvailabilityLine, useWizardAvailability, type Overlap } from "./availability-line";
+import { StepWhat, useWizardLines, type WizardLines } from "./step-what";
 import { StepReview, type StartStatus } from "./step-review";
 import { createJob, discardDraft, type WizardContext } from "./wizard-actions";
 
@@ -81,6 +84,8 @@ function useStepFocus(step: StepKey) {
 
 function WizardBody({ orgId }: { orgId: string | undefined }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
   const isMobile = useIsMobile();
   const writes = useProjectWrites(orgId);
   const status = useNativeProjectStatus(orgId);
@@ -99,6 +104,7 @@ function WizardBody({ orgId }: { orgId: string | undefined }) {
   const data = useWizardLines(draft.draftId, orgId);
   const [month, setMonth] = useState<Date | undefined>();
   const avail = useWizardAvailability(orgId, draft.draftId, v.rentalStartDate as string | undefined, v.rentalEndDate as string | undefined, month);
+  const hireTotal = hireTotalOf(doc, data.total);
   const shortLines = data.lines.filter((l) => (data.overbooked[l.id]?.overBy ?? 0) > 0).length;
   useClientParam(form);
   const tpl = useTemplateApply(draft.draftId, draft.adopt, draft.flush);
@@ -143,7 +149,11 @@ function WizardBody({ orgId }: { orgId: string | undefined }) {
   const back = () => setStep(step === "review" ? "what" : "who");
 
   const named = !!v.name?.trim();
-  const menu = headMenu(draft.draftId ? () => discardDraft(ctx) : undefined, data.lines.length);
+  const menu = headMenu({
+    discard: draft.draftId ? () => discardDraft(ctx) : undefined, lineCount: data.lines.length,
+    openTemplates: (mode) => router.push(templatesHref(pathname, search, mode)),
+  });
+  usePhoneHeader({ identity: draftIdentity(draft.number, step), menu });
   const actions = (
     <WizardActions
       step={step} creating={creating} named={named}
@@ -157,18 +167,15 @@ function WizardBody({ orgId }: { orgId: string | undefined }) {
       availability={{ busyDays: avail.busyDays, onMonthChange: setMonth, footer: <AvailabilityLine hasDates={!!v.rentalStartDate} others={avail.others} shortLines={shortLines} lineCount={data.lines.length} /> }}
     />
   );
-  const reviewStep = (
-    <StepReview
-      values={v} data={data} number={draft.number} others={avail.others}
-      clientName={state.selectedClientName} locationName={state.locationOptions.find((l) => l.value === v.locationId)?.label}
-      managerCount={state.managerIds.length} discountAmount={Number(doc?.discountAmount) || 0}
-      startsAs={startsAs} onStartsAs={setStartsAs} onEdit={setStep}
-    />
-  );
   const bodies: Record<StepKey, React.ReactNode> = {
     who: whoStep,
-    what: <StepWhat draftId={draft.draftId} orgId={orgId} data={data} />,
-    review: reviewStep,
+    what: (
+      <StepWhat
+        draftId={draft.draftId} orgId={orgId} data={data} draftName={v.name ?? ""} draftNumber={draft.number ?? ""}
+        days={rentalDayCount(v.rentalStartDate as string | undefined, v.rentalEndDate as string | undefined)} hireTotal={hireTotal}
+      />
+    ),
+    review: <ReviewBody v={v} state={state} data={{ ...data, total: hireTotal }} doc={doc} number={draft.number} others={avail.others} startsAs={startsAs} onStartsAs={setStartsAs} onEdit={setStep} />,
   };
 
   return (
@@ -179,7 +186,7 @@ function WizardBody({ orgId }: { orgId: string | undefined }) {
           <p className="t-micro text-muted" role="status">{draftStatusLine(draft.phase, draft.number, named)}</p>
         </div>
         {!isMobile && actions}
-        {menu && <ActionMenu spec={menu} label="Wizard actions" />}
+        <ActionMenu spec={menu} label="Wizard actions" className="max-md:hidden" />
       </header>
 
       <StepNav step={step} unlocked={unlocked} whatCount={data.lines.length} onPick={setStep} />
@@ -190,6 +197,35 @@ function WizardBody({ orgId }: { orgId: string | undefined }) {
 
       {isMobile && <PinnedAboveBottomNav><div className="flex items-center justify-between rounded-[var(--r-lg)] border border-line bg-elev px-3 py-2">{actions}</div></PinnedAboveBottomNav>}
     </div>
+  );
+}
+
+/** The server's own subtotal (groups and all) once the draft has one; the lines' own sum until then. */
+function hireTotalOf(doc: { subtotal?: unknown } | null | undefined, fallback: number): number {
+  const server = doc?.subtotal == null ? NaN : Number(doc.subtotal);
+  return Number.isFinite(server) ? server : fallback;
+}
+
+/** Step three: the read-out, with the picked names resolved from the same field state step one used. */
+function ReviewBody({ v, state, data, doc, number, others, startsAs, onStartsAs, onEdit }: {
+  v: ProjectFormValues;
+  state: ReturnType<typeof useProjectFieldsState>;
+  data: WizardLines;
+  doc: { discountAmount?: unknown } | null | undefined;
+  number: string | undefined;
+  others: Overlap | null;
+  startsAs: StartStatus;
+  onStartsAs: (s: StartStatus) => void;
+  onEdit: (step: "who" | "what") => void;
+}) {
+  const labelOf = (options: { value: string; label: string }[], id?: string) => options.find((o) => o.value === id)?.label;
+  return (
+    <StepReview
+      values={v} data={data} number={number} others={others}
+      clientName={state.selectedClientName} contactName={labelOf(state.contactOptions, v.clientContactId)} locationName={labelOf(state.locationOptions, v.locationId)}
+      managerCount={state.managerIds.length} managerNames={state.managerIds.flatMap((id) => labelOf(state.memberOptions, id) ?? [])} discountAmount={Number(doc?.discountAmount) || 0}
+      startsAs={startsAs} onStartsAs={onStartsAs} onEdit={onEdit}
+    />
   );
 }
 
@@ -232,10 +268,11 @@ function WhoStep({
       <ProjectFields form={form} state={state} sections={["job", "schedule"]} schedule={availability} />
       <section>
         <button type="button" aria-expanded={more} onClick={() => setMore((m) => !m)} className={cn("flex min-h-11 items-center gap-1 text-table-cell text-ink-2", focusRing)}>
-          Site, location and discount <ChevronDown className={cn("size-4 transition-transform", more && "rotate-180")} />
+          Site, description and discount <ChevronDown className={cn("size-4 transition-transform", more && "rotate-180")} />
         </button>
-        {more && <div className="mt-3"><ProjectFields form={form} state={state} sections={["where", "money"]} /></div>}
+        {more && <div className="mt-3 space-y-5"><ProjectFields form={form} state={state} sections={["detail", "where", "money"]} /></div>}
       </section>
+      <p className="t-micro text-muted">Next adds gear. You can skip it — Equipment is where gear lives afterwards.</p>
     </form>
   );
 }
@@ -266,6 +303,11 @@ function TextButton({ children, ...rest }: React.ComponentProps<"button">) {
   );
 }
 
+/** The phone header's second line (`Draft #2360 saved · What`). */
+function draftIdentity(number: string | undefined, step: StepKey): string {
+  return `${number ? `Draft ${number} saved` : "Draft"} · ${STEP_TITLES[step]}`;
+}
+
 function draftStatusLine(phase: string, number: string | undefined, named: boolean): string {
   if (phase === "error") return "Couldn't save the draft. It retries on your next change.";
   if (phase === "saving") return "Saving…";
@@ -273,11 +315,17 @@ function draftStatusLine(phase: string, number: string | undefined, named: boole
   return named ? "Draft starts once the job code is set" : "Draft starts when you name the job";
 }
 
-/** The page ⋯: sibling links first, `Discard draft…` red and last (its confirm names what goes). */
-function headMenu(discard: (() => Promise<void>) | undefined, lineCount: number): ActionMenuSpec | null {
-  if (!discard) return null;
-  return {
-    items: [{
+/**
+ * The page ⋯ (shown from the first paint, phone and desktop): the templates dialog and sheet this flow is the
+ * front door to, then `Discard draft…` red and last (its confirm names what goes) once a draft exists.
+ */
+function headMenu({ discard, lineCount, openTemplates }: { discard: (() => Promise<void>) | undefined; lineCount: number; openTemplates: (mode?: "new") => void }): ActionMenuSpec {
+  const items: ActionMenuSpec["items"] = [
+    { key: "templates", label: "Manage templates…", group: "organise", onSelect: () => openTemplates() },
+    { key: "new-template", label: "New template…", group: "organise", onSelect: () => openTemplates("new") },
+  ];
+  if (discard) {
+    items.push({
       key: "discard", label: "Discard draft…", group: "danger", danger: true, onSelect: discard,
       confirm: {
         title: "Discard this draft?",
@@ -286,6 +334,7 @@ function headMenu(discard: (() => Promise<void>) | undefined, lineCount: number)
           : "The empty draft is removed. This can't be undone.",
         confirmLabel: "Discard draft",
       },
-    }],
-  };
+    });
+  }
+  return { items };
 }

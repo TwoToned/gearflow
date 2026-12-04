@@ -47,6 +47,7 @@ vi.mock("sonner", () => ({ toast: { success: (...a: unknown[]) => state.toastSuc
 vi.mock("@/lib/finance-bulk", async (orig) => ({ ...(await orig<typeof import("@/lib/finance-bulk")>()), XERO_PUSH_SPACING_MS: 40 }));
 vi.mock("@/lib/auth-client", () => ({ useActiveOrganization: () => ({ data: { id: "org_1" } }), useSession: () => ({ data: { user: { id: "u", name: "U" } } }) }));
 vi.mock("@/lib/use-permissions", () => ({ useCanDo: (_r: string, a: string) => state.caps[a] === true }));
+vi.mock("@/components/ui/url-saved-views", () => ({ UrlSavedViewsMenu: () => null }));
 vi.mock("@/hooks/use-stable-now", () => ({ useStableNow: () => Date.UTC(2026, 10, 24, 12) }));
 vi.mock("@/hooks/use-xero-linked", () => ({ useXeroIntegration: () => state.xero }));
 vi.mock("@/hooks/use-quote-writes", () => ({ useQuoteWrites: () => ({ acknowledgeExpired: state.ack, markAccepted: vi.fn() }) }));
@@ -110,7 +111,7 @@ describe("Finance hub actions: existing paths only", () => {
     const user = userEvent.setup();
     render(<FinanceHub />);
     await openMenu(user, /INV-1 actions/i);
-    for (const t of ["Open on the job", "Open PDF", "Record payment…", "Chase", "Push to Xero", "Void…"]) expect(await screen.findByText(t)).toBeTruthy();
+    for (const t of ["Open on the job", "Open PDF", "Record payment…", "Chase · copy a follow-up", "Push to Xero", "Void…"]) expect(await screen.findByText(t)).toBeTruthy();
     expect(screen.queryByText("Delete draft…")).toBeNull();
     expect(screen.queryByText("Generate PDF")).toBeNull(); // a stored copy exists: nothing to regenerate
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
@@ -123,9 +124,9 @@ describe("Finance hub actions: existing paths only", () => {
     render(<FinanceHub />);
     await openMenu(user, /INV-1 actions/i);
     expect(await screen.findByText("Open on the job")).toBeTruthy();
-    expect(screen.getByText("Chase")).toBeTruthy();
+    expect(screen.getByText("Chase · copy a follow-up")).toBeTruthy();
     for (const t of ["Record payment…", "Push to Xero", "Void…", "Delete draft…"]) expect(screen.queryByText(t)).toBeNull();
-    expect(screen.queryByRole("button", { name: /^new/i })).toBeNull(); // no create rights, no primary
+    expect(screen.queryByRole("button", { name: /^\+ new/i })).toBeNull(); // no create rights, no primary
   });
 
   it("Open PDF streams the STORED bytes through the existing route (never a render)", async () => {
@@ -165,7 +166,7 @@ describe("Finance hub actions: existing paths only", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: state.clip }, configurable: true });
     render(<FinanceHub />);
     await openMenu(user, /INV-1 actions/i);
-    fireEvent.click(await screen.findByText("Chase"));
+    fireEvent.click(await screen.findByText("Chase · copy a follow-up"));
     const dialog = await screen.findByRole("dialog", { name: /follow-up text/i });
     const text = (within(dialog).getByLabelText("Follow-up text") as HTMLTextAreaElement).value;
     expect(text).toContain("Invoice — INV-1 (#2341)");
@@ -191,7 +192,7 @@ describe("Finance hub actions: existing paths only", () => {
     const user = userEvent.setup();
     render(<FinanceHub />);
     await openMenu(user, /INV-1 actions/i);
-    fireEvent.click(await screen.findByText("Chase"));
+    fireEvent.click(await screen.findByText("Chase · copy a follow-up"));
     const text = (within(await screen.findByRole("dialog")).getByLabelText("Follow-up text") as HTMLTextAreaElement).value;
     expect(text).not.toMatch(/\$/);
   });
@@ -277,15 +278,17 @@ describe("Finance hub actions: existing paths only", () => {
     expect(String(csv).split("\n")[0]).toBe("Invoice,Kind,Job,Client,Status,Issued,Due,Xero,Total,Still owed");
   });
 
-  it("+ New opens a job picker (Invoice / Quote words) and lands on the job's Finance tab", async () => {
+  it("+ New ▾ offers New quote… and New invoice…, each opens the job picker and lands on the job Finance tab", async () => {
     state.caps = ALL;
     setData();
     state.data["projects:listPage"] = { items: [{ id: "pX", projectNumber: "#9", name: "Gala", client: { name: "Hilton" } }], total: 1 };
     const user = userEvent.setup();
     render(<FinanceHub />);
-    await user.click(screen.getByRole("button", { name: /^new/i }));
+    await user.click(screen.getByRole("button", { name: /^\+ new/i }));
+    expect(await screen.findByRole("menuitem", { name: "New quote…" })).toBeTruthy();
+    await user.click(await screen.findByRole("menuitem", { name: "New invoice…" }));
     const dialog = await screen.findByRole("dialog", { name: /new invoice for a job/i });
-    expect(within(dialog).getByRole("radio", { name: "Quote" })).toBeTruthy();
+    expect(within(dialog).queryByRole("radio", { name: "Quote" })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: /#9 · Gala/ }));
     expect(state.push).toHaveBeenCalledWith("/projects/pX?tab=finance");
   });

@@ -348,6 +348,26 @@ this reason — don't revert them to `@base-ui/react/popover`. See FEATUREDOCS/0
   is ABSENT for a `noFinancials` key (`convex/lib/gearCostFields.ts`); `Show cost & payback` is
   only a UI default. Optional money in the model / asset / bulk schemas is `blankableNumber`.
 
+### List pages run 2 — bulk PM, view export, mixed read, one batch sub-hire
+- **Bulk `Assign PM…`** is `projectPmBulkWrites.assignManagerManyNative` with an ids-only Undo built on `fieldEditUndo`;
+  never loop `updateNative` for it. **`No dates yet`** is the `noDates` server filter (`date=none`).
+- **`Export this view (CSV)`** is a server action (`src/server/list-export.ts`) that rebuilds the filters from the URL query
+  through the list's own spec and walks the list's own paginated read; every cell goes through `toCsv`. Never build a
+  client-side CSV of "the page" for it, and never add a cost column (a `noFinancials` key could not see it).
+- **Service next-due and the shelf line are DERIVED** (`convex/lib/assetNextService.ts`, `placeShelf.ts`), never stored.
+- **There is ONE batch sub-hire core**, `convex/lib/subHireCoverBatch.ts` (`coverShortfallManyNative` /
+  `undoShortfallManyNative`), shared by the Schedule and Overbookings. Never write a second.
+
+### List pages run 3 — one mixed Assets table, cost-gated ROI, one view-export walk
+- **The Assets registry is ONE table** (`assetsMixed.listPage`): `Kind` is a filter word, never a dataset swap. A row's menu,
+  href and Retire/Reinstate route by the ROW'S kind (`rowKindOf`); never branch on a page-level kind again. Bulk rows have
+  no `rowExtras` (only serial ids are asked for next-due / job).
+- **The Models `ROI` column is DERIVED and cost-gated** (`roi.modelRoiPercents`: absent rows for a `noFinancials` key or a
+  caller who cannot read reports; never a stored figure; asked for only once the column is on screen). Models / Kits bulk
+  `Archive` reuse the existing exact-Undo writes (`modelWrites.archiveNative`, `kitWrites.archiveNative`): never a second.
+- **Every `Export this view` is a server walk** (`src/server/list-export.ts`, `list-export-gear.ts`, `walkView`): the
+  filters come from the URL through the list's own spec, the read's own gate and redaction apply, no cost column ever.
+
 ### ⚠️ Never regenerate `convex/schema.ts` over itself
 `scripts/generate-convex-schema.cjs` is a **scaffolding** tool, not a source of truth.
 The checked-in schema has diverged on purpose: hand-added `searchIndex`/composite
@@ -612,9 +632,17 @@ revert restores it. Log time's Undo is ONE atomic `undoCreateManyNative({ ids,
 stamp })` that refuses if any entry moved on — never a loop of deletes.
 FEATUREDOCS/31.
 
+### Logistics / Finance backend (BK-L)
+`crewAssignments.preferred` is a job-scoped flag on the CALL (`setPreferredNative`, exact Undo), never the person's PREFERRED
+availability block. `duplicateServiceNative` copies NO crew calls. `Message these crew` is `sendBulkMessage(..., { serviceId })`:
+crew only, confirm first, no Undo. `createNative({ fromRevision })` reads the ACCEPTED revision's frozen snapshot server-side
+(`invoiceRevisionBasis.ts`); Delete draft's exact Undo re-creates the draft from its own audit row. `subHireRevenue` is a slice of
+equipment revenue, derived on read behind the job-cost line, never stored. FEATUREDOCS/84 and 66.
+
 ### The crew planner — one call-verb table, mail has no Undo
 Which planner verb a crew call offers (Offer / Confirm / Cancel) comes from ONE
-table, `convex/lib/crewCallTransitions.ts` (`canCrewCall`): the server gates
+table, `convex/lib/crewCallTransitions.ts` (`canCrewCall`; `Mark unconfirmed` is its `unconfirm` row, CONFIRMED only, no mail,
+exact `undoMarkUnconfirmedManyNative`; `Message <name>…` is `sendCrewMessage`, confirm first, no Undo, crew only): the server gates
 (`confirmManyNative`, `cancelManyNative`, `sendCrewOffers`) and the planner menus
 read it, so add a status there, not in a menu. `sendCrewOffers` refuses a call
 that is not PENDING/OFFERED (it would knock a yes back to OFFERED). Offer and
@@ -690,6 +718,20 @@ on one document — which is also why `buildFinanceLines` needs no counterpart
 (the group still bills as one line). Kit parents are excluded, and expand
 (warehouse) mode ignores the flag entirely — packers need the full list.
 
+**The one exception that bills beside a bundle — `projectLineItems.chargeAsExtra` ("Charge as extra", BK-E4).** A
+priced group's bundle is the whole charge, so a member's own `lineTotal` never reaches revenue; this optional per-line
+flag (absent = inside the bundle, off is an ABSENT field, no backfill) is the ONE way a member bills ON TOP of it. It
+is a flag only: the extra's amount is the line's own `lineTotal`, never stored twice. ONE derived rule,
+`convex/lib/groupExtra.ts` (`billsAsGroupExtra` / `canChargeAsExtra`, pure so `src/` imports it), is read by `recalc`
+(group revenue + tax contributions), `allocation.ts`, `buildFinanceLines`, `suggestedPrice` and the Equipment
+subtotal — never write a second copy of "does this member bill on its own". Documents (collapse mode) print each extra
+as its OWN PRICED row under the group's row and `disclosedGroupChildren` skips it; a disclosed member still never
+prints a price. A custom item in an UNPRICED group still bills without the flag (no double count); a grouped sub-hire
+line bills through its own bucket and a kit parent / member or container can't carry it. It is MONEY: written only by
+`lineItemGroupExtraWrites.setChargeAsExtraNative` (it is in `LINE_IMMUTABLE_ON_PATCH`), refused on a pricing-locked
+LIVE version, with an exact Undo (`undoChargeAsExtraNative`, ids only, re-runs the lock + member gate, restores only
+that field). A copy (duplicate job / template) keeps it. FEATUREDOCS/74.
+
 ### People lists and records (UX Phase 13) — one renderer, derived facts, server-side exact Undos
 `/crew`, `/clients`, `/suppliers` are three configs (`src/lib/list-views/people.ts`) of ONE `PeopleList`
 (`src/components/people/`) over `ListPage`; the crew manager dashboard and the client / supplier stat tiles
@@ -718,6 +760,16 @@ user session, never an API key, never warehouse / viewer, and it covers the expi
 download is `/api/crew/documents/[id]/file`. `crewWrites.deleteNative` refuses a member who is not INACTIVE or ARCHIVED
 (C2) and deletes their documents and files with them. A People list that reads a capped set reads it
 newest-first and shows a figure that the cap could have cut as `at least $X`, never a confident total.
+**A record's History type word (Jobs · Money · Calls · Time · Orders · Status · Files) is DERIVED** from each audit row's
+entity / details (`convex/lib/historyType.ts`, read by `activityLog.recordHistory`), never stored. A client's lifetime /
+quoted / per-job totals come from `clientAccount` (`canSeeJobCost`, the Clients list's own `clientFacts`). A supplier order's
+`Duplicate order` has an untouched-only Undo and never copies assets, dates, files, invoice or the PO number; `Receive the
+gear…` is the header edit to RECEIVED (`orderStatusMachine`), not a second write.
+
+**Record Overview and History are ONE kit** (`src/components/people/record-overview.tsx`, `record-history.tsx`): every
+record composes `OverviewHero` / `FactsBand` / `OverviewRows` / `NotesBlock` / `RecentBlock` and a per-record `RailBlock`
+rail; never hand-build a second Overview. A note is an entity comment thread (`collaboration.createThread`); the crew
+calendar feed is a dialog from ⋯, not a tab. FEATUREDOCS/22 "Record Overview, rail, History…".
 
 ### People create / edit are URL-driven sheets with exact server Undos (UX Phase 13 slice 4)
 Clients, suppliers, crew and supplier orders are created and edited in `src/components/people/sheets/` (`FormSheet`,
@@ -731,6 +783,15 @@ schema-walk test fails until it does), or the Undo would delete a record somethi
 `lib/peopleEditFields.ts` (write, audit and Undo all read it; pay only for `canSeeCrewPay`), never from raw `set` keys.
 An order's status moves only along `lib/orderStatusMachine.ts`, the Undo included. `New job for client…` is `newJobForClientHref` (the wizard's
 `?clientId=`). FEATUREDOCS/22 "People create and edit sheets".
+**The client edit sheet's Contacts rows** save as ONE write, `clientContactWrites.applyChangesNative` (add / edit with set + clear /
+remove / the primary), with ONE exact Undo, `undoChangesNative`: its audit row records the added rows (with their text), each edit's
+before / after, the full snapshot of every removed row and the primary before / after; the Undo is ids only and refuses, changing
+nothing, unless it is the author, in the window, once and every contact it touched (and which one is primary) is still as the save
+left it. `src/lib/client-contacts-edit.ts` is the one diff. The per-contact `addNative` / `updateNative` / `removeNative` stay for the
+client page and have no Undo of their own.
+**A kit created with contents** is `kitWrites.createWithContentsNative` (ONE transaction, ONE audit row that records the members it
+added); its Undo is the existing `undoCreateNative` (it takes those members back exactly, or refuses): never a second create write or
+a second Undo for members.
 
 ### Project status advances itself — add a TRIGGER, never a second patch site
 `convex/lib/projectAutoStatus.ts` is the ONE place a job's status moves as a side
@@ -900,6 +961,27 @@ is the sidebar head (`useOrgSwitch` — ONE `setActive` closure, the Undo toast 
 it); the user menu is personal. Top-bar titles come from `buildTrail`: a detail page
 names its record via `<PageMeta title>`/`useBreadcrumbs`, never a raw id.
 
+**The phone header's identity line and ⋯ are ONE mechanism** (`src/components/layout/shell-header.tsx`): a page publishes
+them with `usePhoneHeader({ identity, menu })` or the same two props on `<PageMeta>`; the top bar renders them
+(`md:hidden`). The menu rides a ref (the page republishes each render, handlers delegate to the latest), only a
+signature is state. A page with nothing to say publishes nothing; the job page (`JobHeader`) publishes
+`Equipment · Confirmed · 12 – 14 Nov` (the range only, `rentalRangeLabel`: the day count is the header's) and its ⋯ and
+hides the row's own ⋯ on a phone (`menuInShellOnPhone`). Every record page publishes too: `DetailHeader`'s
+`phoneIdentity` (RecordShell derives it from its text meta words: client, supplier, order, crew, maintenance, category,
+test & tag; the asset page passes its own) publishes the identity AND the header's ⋯, and the model, kit and location
+pages pass `identity` + `menu` to `<PageMeta>` and hide their own ⋯ with `max-md:hidden`; the new-job wizard publishes
+`Draft #2360 saved · What`. Never render a second ⋯ per page or keep a per-page copy.
+
+**Bulk sub-hire is ONE shared core** (`convex/lib/subHireCoverBatch.ts`): the Schedule's `Sub-hire n short`
+(`subHireShortfallManyWrites`) and any later Overbookings batch call `coverShortfallBatch` / `undoShortfallBatch`,
+which only compose `coverShortfallNative` / `undoShortfallNative` sub-transactions (all-or-nothing, ids-only Undo,
+newest first). Never write a second batch cover. The wizard's New client / New location are inline panels
+(`projects/inline-create.tsx`) over the People create writes and their exact Undo, not dialogs. The wizard's What
+step reuses the Schedule's `SubHireShortDialog` for its `Sub-hire n short` (the draft is the one "job" each short model sits
+on, `new-job/wizard-sections.ts` `shortModels`), and its `Groups` kind adds a saved group template through
+`groupTemplatesWrites.applyNative` (no category, no Undo: the toast says to remove it from the group's ⋯) or a typed
+name through `createGroupNative` (exact Undo).
+
 **ScanTarget registry:** the bottom-nav Scan is global chrome; what a scan MEANS is the
 page's call. A page registers `useScanTarget(handler)` (`components/scanner/scan-target.tsx`)
 and receives the decoded value; with none registered the shell does the one-shot
@@ -939,6 +1021,26 @@ reverse writes for the exact ids it touched (`markUnreadManyNative`, `undismissM
   or kit `locationId`. A new write path that touches `locationId` MUST call it:
   `convex/locationMovementGuard.test.ts` discovers location writes and fails otherwise (add the new file to its
   `EXPECTED_DISCOVERED` map only after it stamps). An absent value prints `—`, never a guess.
+- **A location count is CLIENT state, never a stored record** (BK-A2, owner decision 2026-12-01, FEATUREDOCS/08). Do not add a
+  `stocktakes` table or a count-session field: the session lives in `useLocationCount` and is gone when the dialog closes; the activity
+  log (each resolved line is its own audited write) is the record. It compares against `locationCount.expected` (units that should be
+  ON THE SHELF: `expectedOnShelf`, never a unit out on a job or in maintenance) and resolves a discrepancy only with an existing
+  write that has its own exact Undo: `Move here` is the unit's audited Move (it stamps `lastMovementAt` through the one writer),
+  `Report missing` is `reportIssueNative` as Lost / missing (needs no photo) with `undoReportNative`. Scanning goes through
+  `scanLookup.resolve` and the ScanTarget registry, never a second camera. A place over `COUNT_UNIT_CAP` refuses to count rather
+  than claim things are missing.
+- **An asset's owner is two optional fields, one wording function** (`ownerUserId` an org member, checked with `assertMemberInOrg`;
+  `ownerName` free text; neither = `Owned`): `src/lib/asset-owner.ts` `ownerText` prints it on the page, the rail and the list.
+  Both are in `EDIT_TRACKED_FIELDS`, so the exact edit Undo covers them. The edit sheet's values (`asset-edit-values.ts`) must hold
+  every field the write sets, or an edit clears it (this once cleared the PO number).
+- **Kit member removal has an exact Undo from a snapshot in its own audit row** (BK-A, `convex/lib/kitMemberUndo.ts`,
+  `kitUndoWrites.ts`): `archiveNative` (Retire) and `removeSerializedItemNative` / `removeBulkItemNative` write
+  `details.kitUndo` (what they released); the Undo restores a member only while its asset is exactly as the release left it
+  and refuses the whole Undo otherwise. A new write that releases kit members records the same snapshot. Per-item
+  `Mark missing` is not a verb (state is derived).
+- **The model page's free-units strip is the Gear grid's own row** (`scheduleBoard.modelFree` → `deriveModelRow`, BK-A):
+  never write a second per-day availability formula for a model surface. Model Duplicate copies the accessory plan and checks
+  through `lib/modelDuplicate.ts` with a manifest its Undo checks child by child.
 
 ### Custom accessories — free text, but still a real accessory child
 A not-in-inventory accessory (`modelCustomAccessories` per model, `accessoryPlan.custom` per line,
@@ -1048,7 +1150,10 @@ CHANGED fields through `buildProjectUpdate(parsed, { before })`: a full payload
 puts `discountPercent`/`taxRate` in `set`/`clear`, and `updateNative` refuses ANY
 touch of those on a pricing-locked job, so never go back to sending every field.
 Moving the rental dates carries a set project window by the same calendar-day
-offset (`shiftWindowWithRental`); a blank window stays blank.
+offset (`shiftWindowWithRental`); a blank window stays blank. A WHOLE move (`wholeMoveDays`) also offers
+`Move the services and crew calls with the window`: ONE write, `projectRetimeWrites.retimeNative` (live-version
+services + every crew call and its shifts, whole UTC days), with its own ids-only exact Undo; it never sends crew mail,
+never changes a call's status and never moves logged time. Never add a second retime path.
 
 **Templates are a dialog, not a page (UX Phase 9, D23).** `/projects/templates` and
 `/projects/templates/new` only redirect to `?templates=1|new` on `/projects`; `projects/layout.tsx`
@@ -1060,8 +1165,16 @@ runs `duplicateCore` (`projectWrites.ts`), the same deep copy `duplicateNative` 
 a second copy of how a plan is copied. Its Undo reads its own audit row and refuses if any copied
 row changed.
 
-**The context sidebar (Schedule/Location/Team/Activity) renders on every tab
-EXCEPT Overview** (#1063). Overview composes the schedule, location and team
+**The job context (Readiness/Schedule/Location/Team/Activity) renders on every tab
+EXCEPT Overview** (#1063) as `JobContextRail` (`components/projects/job-context-rail.tsx`):
+at `lg`+ a sticky icon rail plus a 300px drawer that is CLOSED by default (the tab keeps
+the full width), the open panel remembered per tab in component state, never storage; below
+`lg` it is the old stacked sidebar. Its Readiness panel reads the SAME `useProjectReadiness`
++ `readinessVerdict` as Overview (red dot only for a blocking/warning check; `unknown` is
+neither a failure nor clear) and routes fixes through `useReadinessFix`; never a second
+derivation. The phone job header is compact (`DetailHeader`'s opt-in `phone` prop: back,
+title, one meta line, ⋯): Edit, Set status and Documents live in that ⋯
+(`jobPhoneMenuSpec`). Overview composes the schedule, location and team
 facts into its own When · Where · Who columns (`overview/context-cards.tsx`) —
 rendering both would show those facts twice on one tab. Those facts are shaped
 once in `src/lib/project-context.ts` and shared by both renderings; if you add a
@@ -1074,6 +1187,14 @@ and never point Recent back at an unbounded read (`listByEntity` collects).
 A readiness check covering the WORK (services: still `PLANNED`, or below
 `crewCountRequired`) is separate from one covering the PEOPLE (crew assignments
 awaiting a yes) — don't merge them back into one row.
+
+**Paperwork readiness is a stored LIST and a derived verdict** (owner 2026-12-02): `jobTypePaperwork`
+(one row per org + job type, `convex/jobTypePaperwork.ts`, Settings → Job paperwork) holds the file
+categories a type requires; `projectReadiness.forProject`'s `paperwork` section derives `required` /
+`onFile` from the job's Files (`convex/lib/jobPaperwork.ts`), and the row is `unknown` when it is not
+read or the scan was cut with something missing. Never store a per-job "complete" flag; the settings
+write's exact Undo is `undoSetNative` (ids only), and its categories are allow-listed (no `OTHER`,
+`QUOTE`, `INVOICE`).
 
 A readiness check that can't run reports `unknown`, never a pass — a dateless
 project's gear check says "not checked" rather than a false all-clear, and
@@ -1174,20 +1295,58 @@ string); `UrlSavedViewsMenu` converts old `{filters, sortBy}` rows on read, don'
 A row/bulk verb exists only if an existing mutation backs it; bulk writes are per-row gated, name
 what they skipped and share ONE Undo closure (`announceListWrite`).
 
+`LineRowList` / `ListPage` slots (integration, FEATUREDOCS/07): `leadColumn` is a real desktop column before the title (Jobs
+`#`, Logistics `When`: its header and cell are part of the table, so a child row prints the same cell); `expansion`
+(`RowExpansion`) is controlled (`open` set + `onChange`, how Logistics' Expand all / Collapse all work) or just
+`defaultOpen`; `subtitle` may be a node (the phone folds the facts after it); a phone row prints `row.status` as a
+`StatusWord` above the right-side fact (S2). A non-accessory CHILD row opts into its own select box and ⋯ with
+`actioned: true` (plus `lead` / `titleNode`): never add a second per-kind rule in `isSelectableChild`. A CSV builder that
+has a money column takes `seesCost` / `money` as a REQUIRED argument (the caller's `callerSeesJobCost()` or the browser's own
+session read), never inferred from the rows: a service-identity payload always carries money. The job page's phone header is
+the in-page compact head (`DetailHeader` `phone`); every other record publishes its identity line and ⋯ to the shell top bar
+(`phoneIdentity`), and `editAsPrimary` makes `Edit` the red primary on People records (P6).
+
 ### Equipment tab (Phase 2a) — AddBar, one accessories editor, one shortfall mutation
-The Equipment tab is `LineRowList` sections (`equipment-sections.tsx`); `AddBar` under the list **replaces the old
-`Add ▾` menu** (Enter adds a gear/kit line with a blank price, the server auto-prices; sub-hire/custom/sale open the
-existing dialog). **Accessories have ONE editor**, `EditAccessoryPlanDialog`: the row's ⋯ and the Edit Item dialog's
+The Equipment tab is `LineRowList` sections (`equipment-sections.tsx`); the toolbar's primary `+ Add` (`A`; a popover, a sheet
+plus a sticky red `+ Add line` bar on a phone, `equipment-add-bar.tsx` over the generic `AddBarCommand`) **replaces the old
+`Add ▾` menu and the inline bar** (Enter adds a gear/kit line with a blank price, the server auto-prices; sub-hire/custom/sale
+open the existing dialog). Find / Filter are the URL's (`?q=`, `?filter=`, `src/lib/equipment-filter.ts`); the category head's
+subtotal and the footer's counts come from `equipment-summary.ts` (derived, blank-not-$0), the footer total from the stored anchors. **Accessories have ONE editor**, `EditAccessoryPlanDialog`: the row's ⋯ and the Edit Item dialog's
 button both open it; never re-embed a picker in Edit Item. On phone a row tap opens `RowEditorSheet`
 (`equipment-row-editor.tsx`), saved through the shared `computeRowSheetPayload` → ONE `patchNative`; anything
 shown in desktop `cells` (discussion badge, serial indicator) must ALSO live in the sheet's `contextSlot`.
-**Shortfall → sub-hire is ONE mutation**, `subHiresWrites.coverShortfallNative` (nested `ctx.runMutation`
+**The row's words are derived and its menus are builders (slice B1):** states are dot-words from `equipmentRowModel` (never icon-only
+glyphs, never a Stage column), Availability's `n of m free` comes from the same overbooking sweep as `Short n`
+(`stockMap`), and an accessory row's circle / ⋯ edit the parent's plan only through `updateAccessoryPlanNative`
+(`src/lib/accessory-plan-row.ts`): never a second accessory write. A row verb exists only if an existing write backs it
+(FEATUREDOCS/10 lists what is not built). **The Orders and Services sections are pinned after the lines** (`equipment-orders-section.tsx`, `equipment-services-section.ts`); order rows are selectable only for the bar's `Confirm n orders`, and `Open the order` is `SubHireOrderSheet`. **Shortfall → sub-hire is ONE mutation**, `subHiresWrites.coverShortfallNative` (nested `ctx.runMutation`
 sub-transactions: order + item + line trim, all-or-nothing); never reassemble it from client-side `create` / `addItem` /
 quantity writes. Its Undo, `undoShortfallNative`, takes only order + item ids and re-derives everything from the
 `subHireItems.coverage` record the cover wrote (refusing if the order is no longer DRAFT, other items joined, or the line
 was edited); never add client-supplied restore quantities. `coverage` describes ONE cover, so no copy/duplicate path may
 carry it. Rate reads (`getSupplierRateHistory`, `getSupplierModelRate`) need `subHire:read`; the row action needs
-`subHire:create`. Both mutations are `danger: "high"`.
+`subHire:create`. Both mutations are `danger: "high"`. The sheet's order is an explicit choice (`Add to draft order SH-n` /
+`New order`); where the new sub-hire line lands is the ORDER GROUP's placement, not the short line's category (no "lands next
+to the line" promise until the cover write takes a placement).
+
+**`LineRowData.link` and `titleNode` (primitives, `src/lib/primitives/types.ts`).** `link` makes a row an ACTION row, not a
+record: one quiet text button across it (`+ Add to Foh rig`, `Edit accessories · n optional not added`); every other field on that
+row is ignored (no select box, cells or menu), so never put money or state on a `link` row. `titleNode` replaces the plain title
+text on desktop only (an inline-editable name); `title` stays the accessible name and the phone's text, so a row that gives a
+`titleNode` must keep `title` meaningful. Anything shown in desktop `cells` / `titleNode` / `titleExtras` must ALSO live in the
+phone row sheet's context.
+
+**An ITEMIZED kit bills through its OWN line (BK-E3 money fix).** `recalcProjectTotals` excludes every `isKitChild` row, so a
+member never bills on its own: an ITEMIZED kit parent's `lineTotal` IS the sum of its members' `lineTotal`s, DERIVED and written
+only by `convex/lib/kitItemized.ts` (`syncItemizedKitTotal` / `syncItemizedKitForLine`; the pure rule + member price in
+`kitMemberPricing.ts`: the model's day rate x quantity, blank with no rate, never $0). Called from kit add, the pricing toggle,
+a resync, a patch of the kit line or a member, the stale-rate recalculation and a per-job member edit; add a new member-price path
+= call it. It holds the PRICING LOCK itself (a locked live version's carried total stays frozen) and a kit added under the lock
+leaves members unpriced. A client document prints the carried total on the kit row only when its members are hidden.
+**Per-job kit members** (`kitMemberWrites`: a bulk member's quantity up to the kit's own configured quantity, or taking a member
+off; exact Undo; refused once the member / kit line / any unit is picked, prepped, packed or out) never touch the catalogue kit;
+`Sync members` restores its shape. **Sale source** (`saleSourceWrites`): new stock -> a rental-fleet unit only BEFORE the line is
+prepped (`convex/lib/saleSource.ts`, the one predicate), pool + disposal through the same lineage / sale-stock helpers, exact Undo.
 
 ### Packing tab (Phase 8) — one `planInto`, a server-sourced Undo, a seal that locks the PLAN
 `src/components/projects/packing-tab.tsx` plans which case each line travels in (FEATUREDOCS/83).
@@ -1223,8 +1382,10 @@ Versions is a job tab (`?tab=versions`; `V` and ⋯ › Version › Manage versi
   (`versionsPreview.versionRowFacts`: the newest 6 versions, `plannedCount` only for the newest 3, budgeted
   on TOTAL documents, `truncated`/`null` when a cap bites). Never add per-row queries.
 - **Compare is a read-only SHEET** (`compare/compare-sheet.tsx`, a 92% bottom sheet on a phone), not a page
-  mode: it renders `versionsRead.compareVersions` (no second diff) with both side pickers, the money bridge
-  jump and the `n`/`p` stepper. **Make live is ONE dialog** (`versions/make-live-dialog.tsx`: counts-only
+  mode: it renders `versionsRead.compareVersions` (no second diff) as both side pickers, a one-line bridge
+  `$A → $B · +$Δ`, plain Added / Removed / Changed / Services groups (`buildChangeSections`, signed amounts) and a
+  muted `Packing plan · n lines` row (`packingPlanLineCount`, derived from the plan the read already loads, never
+  priced). **Make live is ONE dialog** (`versions/make-live-dialog.tsx`: counts-only
   preview that fails OPEN, Undo only when `conflicts.length === 0`, server-checked via `expectLiveVersionId` AND `undoOfAuditId`: it refuses if ANY newer make-live exists on the
   project, so A→B→A can't be fooled; the reverse flip's own conflicts are surfaced, never discarded).
   `VersionOverlays` hosts both once under `ProjectVersionProvider`; every entry point calls the context's
@@ -1264,9 +1425,22 @@ once per click and adds no guard of its own; never derive a second reverse mutat
   and not shared across packers (that is a schema follow-up).
 - **`prepItems` reports what THIS call packed** (`packedAccessoryUnits` per parent unit,
   `packedAccessoryLineIds`), never a re-read of line state; the deploy gate compares marked vs that set.
+- **The dock draws no mode words**; `Check only` is the page ⋯ toggle + an in-input chip (`CHECK_ONLY_MODE`). The page is
+  ONE `JobCard`. Kit member verify circles on To pick use `ctx.kitVerify`, never `ctx.verify` (that would make
+  accessories selectable there); both write the one `verifiedKitItems` set.
 - **`page.tsx` must stay ≤ 800 lines** (`page-size.test.ts`, a real assertion, no ratchet): put logic in
   `components/warehouse/job/use-*` hooks and dialogs.
 - Phone: `StageActionBar` + `JobRowSheet`; the pinned dock is `PinnedAboveBottomNav` (shared with `BulkBar`).
+- **Row facts are DERIVED by `warehouseDetail.rowFacts`, never stored or recomputed client-side** (shelf, `PO-n due`,
+  skipped accessories, the latest failed check per unit, truck + packer): one `ReadBudget`, a cut means the fact is
+  ABSENT (a unit never checked is `…`, never a pass). A skipped accessory is `accessoryPlan.excluded` +
+  `excludedReasons` written by `setAccessoryExcludedNative` (the Equipment tab's own plan field, no new storage), its
+  Undo reads its own audit row (`accessorySkip` marker) and re-runs the packed gate. A Move-to-case / drag Undo
+  (`undoMoveUnitsNative`) reads `metadata.moves` of the forward row: never accept a "restore to" from the client.
+- **`StageActionBar` is the persistent verbs row (above the table, always present):** `Deploy all · n` /
+  `Receive all · n` / `De-prep all · n` run the existing handlers over every line, `Prep ▾` is disabled with
+  nothing ticked. The Out verb is `Receive`. The active case is chosen by `CaseChips` (never a dropdown in
+  the scan input); a Prepped drop onto a case head is `useMoveToCase().dropOnCase`, the dialog's own write.
 
 ### Fonts are SELF-HOSTED — never `next/font/google`
 The five brand families load through `next/font/local` from `src/fonts/*.woff2`,

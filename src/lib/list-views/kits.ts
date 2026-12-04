@@ -54,15 +54,21 @@ export const KIT_COLUMNS: FactColumn[] = [
   { id: "tags", header: "Tags", optional: true },
 ];
 
+/** A filter word's chosen values (optionally only those in `allowed`), or undefined when none are chosen. */
+const chosen = (values: string[] | undefined, allowed?: readonly string[]): string[] | undefined => {
+  const kept = allowed ? values?.filter((v) => allowed.includes(v)) : values;
+  return kept?.length ? kept : undefined;
+};
+
 export function kitsQueryArgs(state: ListUrlState, now: number) {
   const f = state.filters;
   const segment = state.seg === "all" ? undefined : state.seg;
   return {
     search: state.q.trim() || undefined,
-    categoryIdIn: f.cat?.length ? f.cat : undefined,
-    locationIdIn: f.loc?.length ? f.loc : undefined,
-    tagsHasSome: f.tag?.length ? f.tag : undefined,
-    conditionIn: f.cond?.filter((c) => (CONDITIONS as readonly string[]).includes(c)).length ? f.cond!.filter((c) => (CONDITIONS as readonly string[]).includes(c)) : undefined,
+    categoryIdIn: chosen(f.cat),
+    locationIdIn: chosen(f.loc),
+    tagsHasSome: chosen(f.tag),
+    conditionIn: chosen(f.cond, CONDITIONS),
     segment,
     // Every row's state can be Reserved, which reads the clock, so a mount-time snapshot is always passed.
     now,
@@ -177,18 +183,7 @@ export function kitRowOf(k: KitSource, menu?: ActionMenuSpec): LineRowData {
 
 /** The CSV of `Export this view` (every kit matching the filters): tag, name, state, items, job, location, condition, tags. Cost never leaves. */
 export function kitsViewCsv(rows: KitSource[]): string {
-  return toCsv(
-    ["Tag", "Name", "State", "Items", "On job", "Location", "Category", "Condition", "Tags"],
-    rows.map((k) => [
-      k.assetTag,
-      k.name,
-      kitStatus(k).label,
-      k.itemCount == null ? "" : String(k.itemCount),
-      k.state?.booking ? `${k.state.booking.projectNumber} ${k.state.booking.projectName}` : "",
-      k.location?.name ?? "",
-      k.category?.name ?? "",
-      conditionLabels[k.condition ?? "GOOD"] ?? "",
-      (k.tags ?? []).join("; "),
-    ]),
-  );
+  const jobOf = (k: KitSource) => (k.state?.booking ? `${k.state.booking.projectNumber} ${k.state.booking.projectName}` : "");
+  const row = (k: KitSource): string[] => [k.assetTag, k.name, kitStatus(k).label, String(k.itemCount ?? ""), jobOf(k), k.location?.name ?? "", k.category?.name ?? "", conditionLabels[k.condition ?? "GOOD"] ?? "", (k.tags ?? []).join("; ")];
+  return toCsv(["Tag", "Name", "State", "Items", "On job", "Location", "Category", "Condition", "Tags"], rows.map(row));
 }

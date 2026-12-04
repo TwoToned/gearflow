@@ -24,6 +24,7 @@ import { usePaginatedTableResult } from "@/hooks/use-paginated-table-result";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { useActiveOrganization, useSession } from "@/lib/auth-client";
 import { StatusWord } from "@/components/ui/status-word";
+import type { LineRowData } from "@/lib/primitives/types";
 import { ToneText } from "@/components/ui/list-cells";
 import { downloadCsv } from "@/lib/download-csv";
 import { exportMaintenanceView } from "@/server/list-export-gear";
@@ -46,6 +47,44 @@ import { buildMaintenanceActions, buildMaintenanceBulkActions, buildMaintenanceP
 import { showError } from "@/lib/show-error";
 import { useCanDo } from "@/lib/use-permissions";
 
+/** `Export this view (CSV)`: every record matching the current filters (the server rebuilds them from the URL). */
+async function exportThisView(now: number) {
+  try {
+    const r = await exportMaintenanceView({ query: window.location.search.replace(/^\?/, ""), now });
+    downloadCsv(r.csv, "maintenance-view.csv");
+    toast.success(r.truncated ? `Exported the first ${plural(r.count, "record")} of this view` : `Exported ${plural(r.count, "record")}`);
+  } catch (e) {
+    showError(e, { fallbackTitle: "Could not export" });
+  }
+}
+
+/** The Due cell reads `7d overdue` (red) / `Today` (bold) / `Done 4 Nov` (muted); the status keeps its own word, with the result after it. */
+function maintenanceCells(m: MaintenanceSource, status: LineRowData["status"], now: number): Record<string, React.ReactNode> {
+  const due = dueView(m, now);
+  const result = resultSuffix(m);
+  return {
+    due: <ToneText tone={due.tone} bold={due.bold}>{due.label}</ToneText>,
+    status: status && (
+      <span className="inline-flex items-center gap-1.5">
+        <StatusWord status={status} />
+        {result ? <span className="text-caption text-muted">· {result}</span> : null}
+      </span>
+    ),
+  };
+}
+
+/** `Asset HZ-1`: the first asset the job holds, opening its own page; absent for a job with none. */
+function firstAssetLink(m: MaintenanceSource, push: (href: string) => void) {
+  const first = m.assets[0];
+  return first ? { tag: first.assetTag, onOpen: () => push(`/assets/registry/${first.id}`) } : undefined;
+}
+
+/** The shipped views: `Mine` needs the signed-in user's id. */
+function useBuiltInViews() {
+  const { data: session } = useSession();
+  return maintenanceBuiltInViews(session?.user.id);
+}
+
 /** Keyed by org: the seen-row cache and the selection never leak across an org switch. */
 export function MaintenanceList() {
   const { data: activeOrg } = useActiveOrganization();
@@ -66,7 +105,7 @@ function MaintenanceListInner({ orgId }: { orgId: string | undefined }) {
   const canDelete = useCanDo("maintenance", "delete");
   const writes = useMaintenanceWrites();
   const { options: members } = useMemberRoster(orgId);
-  const { data: session } = useSession();
+  const builtIns = useBuiltInViews();
 
   const page = useAuthedQuery(api.maintenanceList.listPage, orgId ? { orgId, ...maintenanceQueryArgs(state, now) } : "skip");
   const counts = useAuthedQuery(api.maintenanceList.segmentCounts, orgId ? { orgId, now } : "skip");
@@ -138,17 +177,6 @@ function MaintenanceListInner({ orgId }: { orgId: string | undefined }) {
     }
   };
 
-  /** `Export this view (CSV)`: every record matching the current filters (the server rebuilds them from the URL). */
-  const exportThisView = async () => {
-    try {
-      const r = await exportMaintenanceView({ query: window.location.search.replace(/^\?/, ""), now });
-      downloadCsv(r.csv, "maintenance-view.csv");
-      toast.success(r.truncated ? `Exported the first ${plural(r.count, "record")} of this view` : `Exported ${plural(r.count, "record")}`);
-    } catch (e) {
-      showError(e, { fallbackTitle: "Could not export" });
-    }
-  };
-
   const rows = items.map((m) => {
     const row = maintenanceRowOf(
       m,
@@ -156,7 +184,7 @@ function MaintenanceListInner({ orgId }: { orgId: string | undefined }) {
         title: m.title,
         onOpen: () => router.push(`/maintenance/${m.id}`),
         onEdit: canUpdate ? () => router.push(`/maintenance/${m.id}?edit=1`) : undefined,
-        asset: m.assets[0] ? { tag: m.assets[0].assetTag, onOpen: () => router.push(`/assets/registry/${m.assets[0].id}`) } : undefined,
+        asset: firstAssetLink(m, router.push),
         onMarkDone: canUpdate && isOpenMaintenance(m.status) ? () => setMarkingDone(m.id) : undefined,
         onCheckOff: canUpdate && m.type === "PREVENTATIVE" && isOpenMaintenance(m.status) ? () => openDialog("checkoff", m.id) : undefined,
         onReschedule: canUpdate ? () => setRescheduling([m.id]) : undefined,
@@ -165,21 +193,7 @@ function MaintenanceListInner({ orgId }: { orgId: string | undefined }) {
       }),
       now,
     );
-    // The Due cell reads `7d overdue` (red) / `Today` (bold) / `Done 4 Nov` (muted); the status keeps its own word, with the result after it.
-    const due = dueView(m, now);
-    const result = resultSuffix(m);
-    return {
-      ...row,
-      cells: {
-        due: <ToneText tone={due.tone} bold={due.bold}>{due.label}</ToneText>,
-        status: row.status && (
-          <span className="inline-flex items-center gap-1.5">
-            <StatusWord status={row.status} />
-            {result ? <span className="text-caption text-muted">· {result}</span> : null}
-          </span>
-        ),
-      },
-    };
+    return { ...row, cells: maintenanceCells(m, row.status, now) };
   });
   const primary: ListPrimary | undefined = canCreate ? { label: "+ Log maintenance", onSelect: openNew } : undefined;
 
@@ -203,7 +217,7 @@ function MaintenanceListInner({ orgId }: { orgId: string | undefined }) {
         itemHeader={MAINTENANCE_ITEM_HEADER}
         itemSortKey={MAINTENANCE_ITEM_SORT_KEY}
         primary={primary}
-        pageMenu={buildMaintenancePageMenu({ onCheckoff: () => openDialog("checkoff"), onSchedules: () => openDialog("schedules"), onExport: () => void exportThisView() })}
+        pageMenu={buildMaintenancePageMenu({ onCheckoff: () => openDialog("checkoff"), onSchedules: () => openDialog("schedules"), onExport: () => void exportThisView(now) })}
         notice={(page as { truncated?: boolean } | undefined)?.truncated ? "Showing the first records only: narrow the list to see the rest." : undefined}
         bulk={(ids) =>
           buildMaintenanceBulkActions({
@@ -212,7 +226,7 @@ function MaintenanceListInner({ orgId }: { orgId: string | undefined }) {
           })
         }
         empty={{ title: "No maintenance records", description: "Repairs, inspections and scheduled servicing appear here once you log them.", action: primary }}
-        toolbarExtra={<UrlSavedViewsMenu tableId="maintenance" spec={MAINTENANCE_SPEC} state={state} setState={setState} builtIns={maintenanceBuiltInViews(session?.user.id)} />}
+        toolbarExtra={<UrlSavedViewsMenu tableId="maintenance" spec={MAINTENANCE_SPEC} state={state} setState={setState} builtIns={builtIns} />}
       />
       {canCreate && <MaintenanceSheetHost mode="new" />}
       <CheckoffDialog open={dialog === "checkoff"} onOpenChange={(o) => !o && closeDialog()} orgId={orgId} recordId={params.get("record")} />

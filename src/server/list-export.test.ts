@@ -43,21 +43,26 @@ describe("exportJobsView", () => {
 });
 
 describe("exportAssetsView", () => {
-  it("exports the serial view with the shelf split from its parent place", async () => {
+  it("walks the mixed read: a serial unit with the shelf split from its parent place, and a bulk line as `bulk` with its counts", async () => {
     query.mockResolvedValueOnce({
-      assets: [{ id: "a1", assetTag: "A-1", modelId: "m", status: "AVAILABLE", condition: "GOOD", model: { name: "Par", category: { name: "Lighting" } }, location: { name: "Shelf B3" }, locationParentName: "Warehouse A", tags: ["led"] }],
-      total: 1,
+      rows: [
+        { kind: "serialized", id: "a1", assetTag: "A-1", modelId: "m", status: "AVAILABLE", condition: "GOOD", model: { name: "Par", category: { name: "Lighting" } }, location: { name: "Shelf B3" }, locationParentName: "Warehouse A", tags: ["led"] },
+        { kind: "bulk", id: "b1", assetTag: "B-1", modelId: "m2", status: "ACTIVE", totalQuantity: 48, availableQuantity: 37, model: { name: "Gaffer" } },
+      ],
+      total: 2,
     });
     const r = await exportAssetsView({ query: "loc=wh", now: NOW });
-    const [head, row] = r.csv.split("\n");
-    expect(head).toBe("Tag,Model,Category,Serial,Status,Condition,Location,Shelf,Tags");
-    expect(row).toBe("A-1,Par,Lighting,,Available,Good,Warehouse A,Shelf B3,led");
+    const [head, serial, bulk] = r.csv.split("\n");
+    expect(head).toBe("Tag,Model,Category,Serial,Available,Total,Status,Condition,Location,Shelf,Tags");
+    expect(serial).toBe("A-1,Par,Lighting,,,,Available,Good,Warehouse A,Shelf B3,led");
+    expect(bulk).toBe("B-1,Gaffer,,bulk,37,48,Active,,,,");
     expect(requirePermission).toHaveBeenCalledWith("asset", "read");
+    expect(query.mock.calls[0][1]).toMatchObject({ locationIdIn: ["wh"] });
   });
 
-  it("kind=bulk reads the bulk list", async () => {
-    query.mockResolvedValueOnce({ bulkAssets: [{ id: "b1", assetTag: "B-1", modelId: "m", status: "ACTIVE", totalQuantity: 48, availableQuantity: 37, model: { name: "Gaffer" } }], total: 1 });
-    const r = await exportAssetsView({ query: "kind=bulk", now: NOW });
-    expect(r.csv.split("\n")[1]).toBe("B-1,Gaffer,,37,48,Active,,");
+  it("kind=bulk narrows the mixed read to bulk lines", async () => {
+    query.mockResolvedValueOnce({ rows: [], total: 0 });
+    await exportAssetsView({ query: "kind=bulk", now: NOW });
+    expect(query.mock.calls[0][1]).toMatchObject({ kind: "bulk" });
   });
 });

@@ -111,7 +111,8 @@ const inList = (list: string[] | undefined, value: string | undefined): boolean 
 function matchesModelFilters(m: Doc<"models">, f: ModelFilterArgs): boolean {
   const tagOk = !f.tagsHasSome?.length || (m.tags ?? []).some((t) => f.tagsHasSome!.includes(t));
   const searchOk = !f.search || matchesSearch([m.name, m.manufacturer, m.modelNumber, m.sku], f.search);
-  return inList(f.categoryIdIn, m.categoryId) && inList(f.assetTypeIn, m.assetType ?? "SERIALIZED") && inList(f.manufacturerIn, m.manufacturer?.trim() || undefined) && tagOk && searchOk;
+  const wordsOk = [inList(f.categoryIdIn, m.categoryId), inList(f.assetTypeIn, m.assetType ?? "SERIALIZED"), inList(f.manufacturerIn, m.manufacturer?.trim() || undefined)];
+  return wordsOk.every(Boolean) && tagOk && searchOk;
 }
 
 interface SortCtx {

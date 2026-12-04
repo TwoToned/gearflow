@@ -67,6 +67,25 @@ async function exportThisView(now: number) {
   }
 }
 
+/**
+ * The page ⋯: Categories is a link anyone who reads models may follow; `Export this view` is for every reader; the
+ * whole-registry CSV and the imports need model:create (rate import: model:update). Columns is merged in by ListPage.
+ */
+function modelsPageMenu(o: { canCreate: boolean; canUpdate: boolean; push: (href: string) => void; now: number; setDialog: (d: Dialog) => void }): ActionMenuSpec {
+  const categoriesLink = { key: "categories", label: "Categories", group: "edit" as const, onSelect: () => o.push("/assets/categories") };
+  const viewExport = { key: "export-view", label: "Export this view (CSV)", group: "reporting" as const, icon: Download, onSelect: () => void exportThisView(o.now) };
+  if (!o.canCreate) return { items: [categoriesLink, viewExport] };
+  return {
+    items: [
+      categoriesLink,
+      viewExport,
+      { key: "export", label: "Export all models (CSV)", group: "reporting", icon: Download, onSelect: () => void exportModels() },
+      { key: "import", label: "Import CSV", group: "organise", icon: Upload, onSelect: () => o.setDialog("import") },
+      ...(o.canUpdate ? [{ key: "import-rates", label: "Import rates…", group: "organise" as const, icon: DollarSign, onSelect: () => o.setDialog("rates-import") }] : []),
+    ],
+  };
+}
+
 type RoiRows = Record<string, { roiPct: number | null; truncated: boolean }>;
 
 /** The ROI column asks for its figures only once it is on screen: its cells call `want` when they mount. */
@@ -143,21 +162,7 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
     setDialog(kind);
   };
   const primary: ListPrimary | undefined = canCreate ? { label: "+ New model", onSelect: () => router.push("/assets/models?new-model=1") } : undefined;
-  // Categories is a link anyone who reads models may follow (the menu is no longer absent for a viewer); the CSV verbs need model:create.
-  const categoriesLink = { key: "categories", label: "Categories", group: "edit" as const, onSelect: () => router.push("/assets/categories") };
-  // `Export this view` is for anyone who reads models; the whole-registry CSV and the imports need model:create.
-  const viewExport = { key: "export-view", label: "Export this view (CSV)", group: "reporting" as const, icon: Download, onSelect: () => void exportThisView(now) };
-  const pageMenu: ActionMenuSpec = canCreate
-    ? {
-        items: [
-          categoriesLink,
-          viewExport,
-          { key: "export", label: "Export all models (CSV)", group: "reporting", icon: Download, onSelect: () => void exportModels() },
-          { key: "import", label: "Import CSV", group: "organise", icon: Upload, onSelect: () => setDialog("import") },
-          ...(canUpdate ? [{ key: "import-rates", label: "Import rates…", group: "organise" as const, icon: DollarSign, onSelect: () => setDialog("rates-import") }] : []),
-        ],
-      }
-    : { items: [categoriesLink, viewExport] };
+  const pageMenu = modelsPageMenu({ canCreate, canUpdate, push: router.push, now, setDialog });
 
   return (
     <RoiContext.Provider value={roiContext}>

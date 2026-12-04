@@ -42,6 +42,42 @@ import { showError } from "@/lib/show-error";
 import { useCanDo } from "@/lib/use-permissions";
 import { toast } from "sonner";
 
+/** The Parent word offers every place that has something inside it. */
+function parentOptions(list: Array<{ id: string; name: string; parentId?: string | null }> | undefined): { id: string; name: string }[] {
+  const all = list ?? [];
+  const ids = new Set(all.flatMap((l) => (l.parentId ? [l.parentId] : [])));
+  return all.filter((l) => ids.has(l.id)).map((l) => ({ id: l.id, name: l.name }));
+}
+
+/** The page ⋯: `Print bin labels for this view` (the same sheet the row and bulk verbs open) and `Export this view (CSV)`, both server walks of the view in the URL. */
+function locationsPageMenu(o: { canLabels: boolean; now: number; setLabels: (l: BinLabel[]) => void }): ActionMenuSpec {
+  const input = () => ({ query: window.location.search.replace(/^\?/, ""), now: o.now });
+  const exportThisView = async () => {
+    try {
+      const r = await exportLocationsView(input());
+      downloadCsv(r.csv, "locations-view.csv");
+      toast.success(r.truncated ? `Exported the first ${plural(r.count, "location")} of this view` : `Exported ${plural(r.count, "location")}`);
+    } catch (e) {
+      showError(e, { fallbackTitle: "Could not export" });
+    }
+  };
+  const printViewLabels = async () => {
+    try {
+      const r = await labelsLocationsView(input());
+      if (r.truncated) toast.message(`Showing the first ${r.labels.length} labels of this view`);
+      o.setLabels(r.labels);
+    } catch (e) {
+      showError(e, { fallbackTitle: "Could not load the labels" });
+    }
+  };
+  return {
+    items: [
+      ...(o.canLabels ? [{ key: "labels", label: "Print bin labels for this view", group: "reporting" as const, icon: Printer, onSelect: () => void printViewLabels() }] : []),
+      { key: "export", label: "Export this view (CSV)", group: "reporting", icon: Download, onSelect: () => void exportThisView() },
+    ],
+  };
+}
+
 /** Keyed by org: the seen-row cache and the selection never leak across an org switch. */
 export function LocationsList() {
   const { data: activeOrg } = useActiveOrganization();
@@ -128,38 +164,8 @@ function LocationsListInner({ orgId }: { orgId: string | undefined }) {
     return { ...row, cells: { capacity: <FillBar used={l.stored} capacity={l.capacity} /> } };
   });
 
-  /** `Export this view (CSV)`: every location matching the current filters (the server rebuilds them from the URL). */
-  const exportThisView = async () => {
-    try {
-      const r = await exportLocationsView({ query: window.location.search.replace(/^\?/, ""), now });
-      downloadCsv(r.csv, "locations-view.csv");
-      toast.success(r.truncated ? `Exported the first ${plural(r.count, "location")} of this view` : `Exported ${plural(r.count, "location")}`);
-    } catch (e) {
-      showError(e, { fallbackTitle: "Could not export" });
-    }
-  };
-  /** `Print bin labels for this view`: the same label sheet the row and bulk verbs open, over every location in the view. */
-  const printViewLabels = async () => {
-    try {
-      const r = await labelsLocationsView({ query: window.location.search.replace(/^\?/, ""), now });
-      if (r.truncated) toast.message(`Showing the first ${r.labels.length} labels of this view`);
-      setLabels(r.labels);
-    } catch (e) {
-      showError(e, { fallbackTitle: "Could not load the labels" });
-    }
-  };
-  const pageMenu: ActionMenuSpec = {
-    items: [
-      ...(canUpdate ? [{ key: "labels", label: "Print bin labels for this view", group: "reporting" as const, icon: Printer, onSelect: () => void printViewLabels() }] : []),
-      { key: "export", label: "Export this view (CSV)", group: "reporting", icon: Download, onSelect: () => void exportThisView() },
-    ],
-  };
-  // The Parent word offers every place that has something inside it.
-  const parents = React.useMemo(() => {
-    const list = allLocations ?? [];
-    const ids = new Set(list.flatMap((l) => (l.parentId ? [l.parentId] : [])));
-    return list.filter((l) => ids.has(l.id)).map((l) => ({ id: l.id, name: l.name }));
-  }, [allLocations]);
+  const pageMenu = locationsPageMenu({ canLabels: canUpdate, now, setLabels });
+  const parents = parentOptions(allLocations);
   const primary: ListPrimary | undefined = canCreate ? { label: "+ New location", onSelect: openNew } : undefined;
 
   return (

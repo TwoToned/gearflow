@@ -65,7 +65,7 @@ export function JobLink({ id, number, name }: { id: string; number: string; name
 }
 
 /** The share of a thing used, past which the bar turns amber (the prototype's `.bar.hi`). */
-export const FILL_WARN_PCT = 85;
+const FILL_WARN_PCT = 85;
 
 /**
  * `412 / 600` in mono over a 56px fill bar (amber past 85%): the Locations capacity cell. A null (or zero)

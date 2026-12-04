@@ -47,6 +47,17 @@ import type { LineRowData } from "@/lib/primitives/types";
 import { useCanDo } from "@/lib/use-permissions";
 import type { OrgSettings } from "@/lib/org-settings-types";
 
+/** `Export registry (CSV)`: every item matching the current filters (the server rebuilds them from the URL). */
+async function exportRegistry(now: number) {
+  try {
+    const r = await exportTestTagView({ query: window.location.search.replace(/^\?/, ""), now });
+    downloadCsv(r.csv, "test-and-tag.csv");
+    toast.success(r.truncated ? `Exported the first ${plural(r.count, "item")} of this view` : `Exported ${plural(r.count, "item")}`);
+  } catch (e) {
+    showError(e, { fallbackTitle: "Could not export" });
+  }
+}
+
 /** Keyed by org: the seen-row cache and the selection never leak across an org switch. */
 export function TestTagList() {
   const { data: activeOrg } = useActiveOrganization();
@@ -114,17 +125,6 @@ function TestTagListInner({ orgId }: { orgId: string | undefined }) {
     }
   };
 
-  /** `Export registry (CSV)`: every item matching the current filters (the server rebuilds them from the URL). */
-  const exportRegistry = async () => {
-    try {
-      const r = await exportTestTagView({ query: window.location.search.replace(/^\?/, ""), now });
-      downloadCsv(r.csv, "test-and-tag.csv");
-      toast.success(r.truncated ? `Exported the first ${plural(r.count, "item")} of this view` : `Exported ${plural(r.count, "item")}`);
-    } catch (e) {
-      showError(e, { fallbackTitle: "Could not export" });
-    }
-  };
-
   const rows = items.map((t) => {
     const row = testTagRowOf(
       t,
@@ -165,7 +165,7 @@ function TestTagListInner({ orgId }: { orgId: string | undefined }) {
         onSync: canCreate ? () => void sync() : undefined,
         onQuickTest: canCreate ? () => router.push("/scan?mode=tt") : undefined,
         onReports: canReport ? () => setReportsOpen(true) : undefined,
-        onExport: () => void exportRegistry(),
+        onExport: () => void exportRegistry(now),
       })}
       bulk={(ids) =>
         buildTestTagBulkActions({

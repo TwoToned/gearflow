@@ -340,18 +340,24 @@ export const exportFilename = (kind: AssetKind | undefined) => (kind === "bulk" 
  * prints that are not cost, every cell through `toCsv`'s formula guard. Cost never leaves: a `noFinancials` key
  * could not see it and the table shows it only when opted in.
  */
+/** Serial / Available / Total / Condition: the cells that differ between a unit and a stock line. */
+function kindCells(a: AssetSource): Array<string | null | undefined> {
+  if (rowKindOf(a) === "bulk") return ["bulk", String(a.availableQuantity ?? 0), String(a.totalQuantity ?? 0), ""];
+  return [a.serialNumber, "", "", conditionLabels[a.condition ?? "GOOD"]];
+}
+
 function csvRow(a: AssetSource): string[] {
   const kind = rowKindOf(a);
-  const bulk = kind === "bulk";
+  const [serial, available, total, condition] = kindCells(a);
   const cells = [
     a.assetTag,
     a.model?.name,
     a.model?.category?.name,
-    bulk ? "bulk" : a.serialNumber,
-    bulk ? String(a.availableQuantity ?? 0) : "",
-    bulk ? String(a.totalQuantity ?? 0) : "",
-    assetStatusLabel(kind, a.status ?? (bulk ? "ACTIVE" : "AVAILABLE")),
-    bulk ? "" : conditionLabels[a.condition ?? "GOOD"],
+    serial,
+    available,
+    total,
+    assetStatusLabel(kind, a.status ?? (kind === "bulk" ? "ACTIVE" : "AVAILABLE")),
+    condition,
     a.locationParentName ?? a.location?.name,
     shelfOf(a),
     (a.tags ?? []).join("; "),

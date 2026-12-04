@@ -47,6 +47,17 @@ import { buildKitActions, buildKitBulkActions } from "@/lib/row-actions/kit";
 import { showError } from "@/lib/show-error";
 import { useCanDo } from "@/lib/use-permissions";
 
+/** `Export this view (CSV)`: every kit matching the current filters (the server rebuilds them from the URL). */
+async function exportKitsViewCsv(now: number) {
+  try {
+    const r = await exportKitsView({ query: window.location.search.replace(/^\?/, ""), now });
+    downloadViewCsv(r.csv, "kits-view.csv");
+    toast.success(r.truncated ? `Exported the first ${plural(r.count, "kit")} of this view` : `Exported ${plural(r.count, "kit")}`);
+  } catch (e) {
+    showError(e, { fallbackTitle: "Could not export" });
+  }
+}
+
 /** Keyed by org: the seen-row cache and the selection never leak across an org switch. */
 export function KitsList() {
   const { data: activeOrg } = useActiveOrganization();
@@ -158,17 +169,6 @@ function KitsListInner({ orgId }: { orgId: string | undefined }) {
     }
   };
 
-  /** `Export this view (CSV)`: every kit matching the current filters (the server rebuilds them from the URL). */
-  const exportThisView = async () => {
-    try {
-      const r = await exportKitsView({ query: window.location.search.replace(/^\?/, ""), now });
-      downloadViewCsv(r.csv, "kits-view.csv");
-      toast.success(r.truncated ? `Exported the first ${plural(r.count, "kit")} of this view` : `Exported ${plural(r.count, "kit")}`);
-    } catch (e) {
-      showError(e, { fallbackTitle: "Could not export" });
-    }
-  };
-
   const openNew = () => router.push("/kits?new=1");
   useKeyboardShortcut("n", () => canCreate && openNew());
 
@@ -200,7 +200,7 @@ function KitsListInner({ orgId }: { orgId: string | undefined }) {
   // Export this view and Show retired kits are for anyone who reads kits; Columns is merged in by ListPage.
   const pageMenu: ActionMenuSpec = {
     items: [
-      { key: "export", label: "Export this view (CSV)", group: "reporting", icon: Download, onSelect: () => void exportThisView() },
+      { key: "export", label: "Export this view (CSV)", group: "reporting", icon: Download, onSelect: () => void exportKitsViewCsv(now) },
       { key: "retired", label: "Show retired kits", group: "reporting", onSelect: () => setState(withPatch(state, { seg: "retired", page: 1 })) },
     ],
   };

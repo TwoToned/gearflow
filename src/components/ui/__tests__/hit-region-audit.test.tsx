@@ -26,7 +26,9 @@ it.each(["checkbox", "switch", "dialog close"])(
     expect(classes.some((token) => token.startsWith("after:bg-"))).toBe(false);
     if (control === "checkbox") {
       expect(classes).toEqual(expect.arrayContaining(["relative", "min-h-11", "min-w-11", "rounded-[8px]"]));
-      expect(root.querySelector("span.size-5")).not.toBeNull();
+      // The VISIBLE box is the prototype's 15px square (22px on a phone); the 44px root is only the hit region.
+      const box = root.querySelector("[data-checkbox-box]")!;
+      expect(box.className.split(/\s+/)).toEqual(expect.arrayContaining(["size-[15px]", "rounded-[4px]", "max-md:size-[22px]", "max-md:rounded-[6px]"]));
     } else if (control === "switch") {
       expect(classes).toEqual(expect.arrayContaining(["relative", "min-h-11", "w-11", "rounded-full", "before:h-6", "before:inset-x-0", "before:rounded-full"]));
     } else {

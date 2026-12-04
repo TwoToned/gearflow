@@ -1241,8 +1241,12 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
   (the discount sits under Unit: `+ Discount` on hover, `−10%` once set). Every state is a WORD (D91), never an icon-only
   glyph (`glyphsFor` is gone): `Optional`, `Price hidden` / `Price shown` (combined category), `ROI excluded`, `Needs review` /
   `Follow up` (the marker's kind), `Added after lock` (instead of `Unpriced`), `Prepped` / `Out` / `Returned`, the sub-hire
-  order status. Kind tags: Kit · Sub-hire · Custom · Container · `Sale · new stock` / `Sale · from fleet`; a Project Group head
-  says `Group`. **Availability** is derived from the one overbooking sweep (`reconstructOverbookedStatus` fills an optional
+  order status. Kind tags (`RowKindTag`, one renderer `KindTag`, a tinted tag right after the title, prototype `.tag-kit` /
+  `.tag-grp` / `.tag-sub`, so a kit never reads like a group): `Kit` (amber), `Sub-hire` (purple), `Custom` · `Container` ·
+  `Sale · new stock` (neutral), `Sale · from fleet` (amber); a Project Group head says `Group · n` (blue) and a sub-hire
+  order head `Sub-hire`. A Project Group head is a line in its category (its box in the same select column, no band); its
+  members render one level in (`↳`, indented, quieter), as kit members and accessories do under their line, and a kit
+  member of a kit-priced kit prints `in kit` under Unit and Total. **Availability** is derived from the one overbooking sweep (`reconstructOverbookedStatus` fills an optional
   `stockOut` map with `stockPositionOf(effective, booked)`; `useNativeEquipmentTab` returns it as `stockMap`): `2 of 10 free`,
   `Short 2`, `External · <supplier>`, `30 to sell`, `All free` (a group), `Free` (a container). **Sub-line** (`subtitleOf`):
   kit `n items · kit price|itemised`; sub-hire `SH-0012 · via Supplier · n items`; serials (collapsing to `n serials assigned`

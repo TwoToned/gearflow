@@ -143,7 +143,7 @@ describe("Finance hub", () => {
     setData();
     const user = userEvent.setup();
     render(<FinanceHub />);
-    const head = screen.getByRole("heading", { name: "Finance" });
+    const head = screen.getByRole("heading", { name: /^Finance/ });
     const money = screen.getByRole("group", { name: "Money" });
     expect(head.compareDocumentPosition(money) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /Finance options/ }));

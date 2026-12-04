@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { buildInvoiceHubActions, buildQuoteHubActions, hubPreviewHref, invoiceHubBulk, pdfVerb, quoteHubBulk, VOID_INVOICE_COPY } from "./finance";
+import { buildFinanceNewMenu, buildInvoiceHubActions, buildQuoteHubActions, hubPreviewHref, invoiceHubBulk, pdfVerb, quoteHubBulk, VOID_INVOICE_COPY } from "./finance";
 
 const noop = () => {};
 const keys = (s: { items: { key: string }[] }) => s.items.map((i) => i.key);
@@ -8,6 +8,14 @@ type QRow = Parameters<typeof buildQuoteHubActions>[0];
 type IRow = Parameters<typeof buildInvoiceHubActions>[0];
 const q = (o: Partial<QRow> = {}) => ({ status: "SENT", dismissed: false, hasPdf: true, ...o }) as QRow;
 const inv = (o: Partial<IRow> = {}) => ({ pill: "ISSUED", hasPdf: true, kind: "FULL", xero: null, invoiceNumber: "INV-1", ...o }) as IRow;
+
+describe("the hub's + New menu", () => {
+  test("a kind the caller cannot create is absent, never disabled", () => {
+    expect(keys(buildFinanceNewMenu({ onNewQuote: noop, onNewInvoice: noop }))).toEqual(["new-quote", "new-invoice"]);
+    expect(keys(buildFinanceNewMenu({ onNewInvoice: noop }))).toEqual(["new-invoice"]);
+    expect(buildFinanceNewMenu({}).items).toEqual([]);
+  });
+});
 
 describe("pdfVerb: Generate only fills an empty slot", () => {
   test("stored -> open, draft -> preview, sent without a copy -> generate", () => {

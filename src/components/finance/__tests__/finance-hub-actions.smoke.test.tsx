@@ -278,15 +278,17 @@ describe("Finance hub actions: existing paths only", () => {
     expect(String(csv).split("\n")[0]).toBe("Invoice,Kind,Job,Client,Status,Issued,Due,Xero,Total,Still owed");
   });
 
-  it("+ New opens a job picker (Invoice / Quote words) and lands on the job's Finance tab", async () => {
+  it("+ New ▾ offers New quote… and New invoice…, each opens the job picker and lands on the job Finance tab", async () => {
     state.caps = ALL;
     setData();
     state.data["projects:listPage"] = { items: [{ id: "pX", projectNumber: "#9", name: "Gala", client: { name: "Hilton" } }], total: 1 };
     const user = userEvent.setup();
     render(<FinanceHub />);
     await user.click(screen.getByRole("button", { name: /^\+ new/i }));
+    expect(await screen.findByRole("menuitem", { name: "New quote…" })).toBeTruthy();
+    await user.click(await screen.findByRole("menuitem", { name: "New invoice…" }));
     const dialog = await screen.findByRole("dialog", { name: /new invoice for a job/i });
-    expect(within(dialog).getByRole("radio", { name: "Quote" })).toBeTruthy();
+    expect(within(dialog).queryByRole("radio", { name: "Quote" })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: /#9 · Gala/ }));
     expect(state.push).toHaveBeenCalledWith("/projects/pX?tab=finance");
   });

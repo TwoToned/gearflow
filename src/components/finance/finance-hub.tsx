@@ -24,7 +24,7 @@ import { useActiveOrganization } from "@/lib/auth-client";
 import { downloadCsv } from "@/lib/download-csv";
 import { invoicesCsv, quotesCsv } from "@/lib/finance-export";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
-import { buildToRaiseActions } from "@/lib/row-actions/finance";
+import { buildFinanceNewMenu, buildToRaiseActions } from "@/lib/row-actions/finance";
 import {
   hubFilters,
   hubHeadWords,
@@ -193,7 +193,7 @@ function FinanceHubInner({ orgId }: { orgId: string | undefined }) {
   const canXeroManage = useCanDo("invoice", "xero_manage");
   const xero = useXeroIntegration();
   const { config } = useFormatters();
-  const [pickerOpen, setPickerOpen] = React.useState(false);
+  const [pickerKind, setPickerKind] = React.useState<"quote" | "invoice" | null>(null);
   const [xeroSyncOpen, setXeroSyncOpen] = React.useState(false);
   const canXeroPush = useCanDo("invoice", "xero_push");
   const canNewInvoice = useCanDo("invoice", "create");
@@ -207,7 +207,10 @@ function FinanceHubInner({ orgId }: { orgId: string | undefined }) {
     timeZone: page?.timezone,
   });
   const list = hubListProps(tab, state.seg, counts, page, { known: xero !== undefined, connected: xero?.isConnected === true });
-  const kinds = ([canNewInvoice ? "invoice" : null, canNewQuote ? "quote" : null].filter(Boolean) as ("invoice" | "quote")[]);
+  const newMenu = buildFinanceNewMenu({
+    onNewQuote: canNewQuote ? () => setPickerKind("quote") : undefined,
+    onNewInvoice: canNewInvoice ? () => setPickerKind("invoice") : undefined,
+  });
   const toRaise = page?.kind === "toRaise";
   const pageMenu = hubPageMenu({
     tab,
@@ -232,7 +235,7 @@ function FinanceHubInner({ orgId }: { orgId: string | undefined }) {
         rows={rowsOf(tab, page, actions, page?.timezone, config, (id) => router.push(`/projects/${id}?tab=finance`))}
         total={page?.total ?? 0}
         loading={page === undefined}
-        primary={kinds.length > 0 ? { label: "+ New", onSelect: () => setPickerOpen(true) } : undefined}
+        primary={newMenu.items.length > 0 ? { label: "+ New", menu: newMenu } : undefined}
         pageMenu={pageMenu}
         columnsKey={`finance-${tab}`}
         toolbarExtra={<UrlSavedViewsMenu tableId={`finance-${tab}`} spec={specFor(tab)} state={state} setState={setState} builtIns={[...HUB_BUILT_INS[tab]]} />}
@@ -242,7 +245,7 @@ function FinanceHubInner({ orgId }: { orgId: string | undefined }) {
       />
       {actions.dialogs}
       <XeroSyncDialog open={xeroSyncOpen} onOpenChange={setXeroSyncOpen} tenantName={xero?.tenantName} counts={counts?.xero} approx={counts?.approx.invoices === true} />
-      {kinds.length > 0 ? <JobPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} orgId={orgId} kinds={kinds} /> : null}
+      {pickerKind ? <JobPickerDialog key={pickerKind} open onOpenChange={(o) => !o && setPickerKind(null)} orgId={orgId} kinds={[pickerKind]} /> : null}
     </div>
   );
 }

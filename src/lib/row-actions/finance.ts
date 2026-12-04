@@ -68,6 +68,19 @@ export function buildQuoteHubActions(q: Pick<QuoteSource, "status" | "dismissed"
   };
 }
 
+/**
+ * The hub's `+ New ▾` (spec §9j.2): a quote or an invoice is always made FROM a job, so each item opens the kind-aware
+ * job picker. A kind the caller cannot create is absent (never disabled); no items means no button.
+ */
+export function buildFinanceNewMenu(ctx: { onNewQuote?: () => void; onNewInvoice?: () => void }): ActionMenuSpec {
+  return {
+    items: compact([
+      verb(ctx.onNewQuote, [true], { key: "new-quote", label: "New quote…", group: "edit", icon: FileText }),
+      verb(ctx.onNewInvoice, [true], { key: "new-invoice", label: "New invoice…", group: "edit", icon: FilePlus }),
+    ]),
+  };
+}
+
 /** A job still owing a deposit invoice (the Deposit due segment): the raise happens on the job's Finance tab. */
 export function buildToRaiseActions(ctx: { onOpenJob: () => void }): ActionMenuSpec {
   return {

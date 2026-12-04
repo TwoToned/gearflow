@@ -143,7 +143,9 @@ test.describe("harness: primary revenue path", () => {
       await page.goto("/assets/registry/new");
       await page.getByRole("button", { name: "Select a model" }).click();
       await page.getByPlaceholder("Type a model, Enter picks the top result").fill(modelName);
-      await page.keyboard.press("Enter"); // search-first picker: Enter selects the top result (each result also prints the next tag, so no exact-name click)
+      // Enter does nothing while the filtered list is empty (the just-created model may not have reached the lookups yet): wait for its option first.
+      await page.getByRole("button", { name: new RegExp(modelName) }).first().waitFor({ timeout: 40000 });
+      await page.keyboard.press("Enter");
       await page.getByRole("button", { name: "Create asset" }).click();
       await expect(page).toHaveURL(/\/assets\/registry\/(?!new$)[^/]+$/, { timeout: 20000 });
     });

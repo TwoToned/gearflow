@@ -244,7 +244,7 @@ test.describe("harness: primary revenue path", () => {
 
       await clickRacingAssignDialog(page, stage(/Prepped$/));
       await clickRacingAssignDialog(page, tickAll);
-      await clickRacingAssignDialog(page, page.getByRole("button", { name: /^Deploy \(\d+\)$/ }));
+      await clickRacingAssignDialog(page, page.getByRole("button", { name: /^Deploy \d+$/ }));
       await resolveAssignAssetsDialogIfPresent(page);
 
       await expect(stage(/^1 Out$/)).toBeVisible();
@@ -254,7 +254,7 @@ test.describe("harness: primary revenue path", () => {
       const stage = (word: RegExp) => page.getByRole("toolbar", { name: "Job stage" }).getByRole("button", { name: word });
       await clickRacingAssignDialog(page, stage(/Out$/));
       await clickRacingAssignDialog(page, page.getByRole("checkbox", { name: /^Select all in/ }).first());
-      await clickRacingAssignDialog(page, page.getByRole("button", { name: /^Return \(\d+\)$/ }));
+      await clickRacingAssignDialog(page, page.getByRole("button", { name: /^Receive \d+$/ }));
       // The return check (spec §9.5) opens first: condition defaults to "Good", so the happy path just confirms it.
       const returnCheck = page.getByRole("dialog");
       await expect(returnCheck.getByRole("radio", { name: "Good" })).toBeChecked();

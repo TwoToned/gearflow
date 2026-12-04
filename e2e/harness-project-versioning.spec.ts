@@ -195,7 +195,7 @@ test.describe("harness: project versioning v2", () => {
       await page.getByRole("button", { name: /^Prep( \d+)?( \+ accessories)?$/ }).click();
       await stage(/Prepped$/).click();
       await tickAll.click();
-      await page.getByRole("button", { name: /^Deploy \(\d+\)$/ }).click();
+      await page.getByRole("button", { name: /^Deploy \d+$/ }).click();
       await expect(stage(/^1 Out$/)).toBeVisible({ timeout: 20000 });
     });
 

@@ -1,19 +1,21 @@
 "use client";
 // use-client: reads the route param and drives tab / dialog state (R-8.1.1)
 
-import { use, useMemo } from "react";
+import { use, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useConvex, useConvexAuth, useMutation } from "convex/react";
 import { createId } from "@paralleldrive/cuid2";
-import { Archive, FilePlus, Mail, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, FilePlus, Mail, Pencil, RotateCcw, Trash2, Truck, Upload, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
 import { api } from "../../../../../convex/_generated/api";
-import { orderHireState, returnLateDays } from "../../../../../convex/lib/orderHireState";
+import { isOnHire, orderHireState, returnLateDays } from "../../../../../convex/lib/orderHireState";
 
-import { ActivityTimeline } from "@/components/activity/activity-timeline";
 import { RequirePermission } from "@/components/auth/require-permission";
-import { Facts, HealthRows, Headline, RecordRows, RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
+import { Column, FactsBand, Line, LinkButton, LowerBand, NotesBlock, OverviewHero, OverviewRows, RailBlock, RecentBlock } from "@/components/people/record-overview";
+import { RecordHistory } from "@/components/people/record-history";
+import { RecordRows, RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
+import { StatusWord } from "@/components/ui/status-word";
 import { AddressDisplay } from "@/components/ui/address-display";
 import { FadeIn } from "@/components/ui/motion";
 import { DetailPageSkeleton } from "@/components/ui/skeleton";
@@ -21,6 +23,10 @@ import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { ContactsTab, DocumentsTab, documentHealthItems, type ContactRow, type DocumentRow } from "@/components/suppliers/record/people-tabs";
 import { useSupplierRecordWrites } from "@/components/suppliers/record/use-supplier-record-writes";
+import { HireDateDialog, type HireMode } from "@/components/suppliers/orders/hire-dialogs";
+import { useDuplicateOrder } from "@/components/suppliers/orders/use-duplicate-order";
+import { buildSubHireRowActions, buildSupplierOrderRowActions } from "@/lib/row-actions/people-record";
+import { copyText } from "@/lib/copy-text";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { useSupplierWrites } from "@/hooks/use-supplier-writes";
 import { useSupplierOrdersBySupplier } from "@/hooks/use-supplier-orders";
@@ -44,7 +50,14 @@ export default function SupplierDetailPage({ params }: { params: Promise<{ id: s
   );
 }
 
-type OrderRow = { id: string; orderNumber: string; type: string; status: string; returnDueDate?: number | null; returnedDate?: number | null; project: { id: string; projectNumber: string; name: string } | null; _count: { items: number }; total: number | null };
+type OrderRow = { id: string; orderNumber: string; type: string; status: string; returnDueDate?: number | null; returnedDate?: number | null; orderDate?: number | null; expectedDate?: number | null; units?: number; project: { id: string; projectNumber: string; name: string } | null; _count: { items: number }; total: number | null };
+
+/** `3 Nov – 14 Nov` for a hire, the order day otherwise. */
+function orderDates(o: OrderRow): string | null {
+  const from = o.orderDate ? day(o.orderDate) : "";
+  if (o.returnDueDate) return `${from} – ${day(o.returnDueDate)}`;
+  return from || null;
+}
 
 function orderStatus(o: OrderRow): StatusValue {
   const s = orderHireState({ type: o.type, status: o.status, returnDueDate: o.returnDueDate, returnedDate: o.returnedDate });
@@ -84,6 +97,8 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
     enabled: !!supplier && !!orgId && isAuthenticated,
   });
   const recordWrites = useSupplierRecordWrites(orgId);
+  const duplicateOrder = useDuplicateOrder(orgId);
+  const [hire, setHire] = useState<{ order: OrderRow; mode: HireMode } | null>(null);
   const contacts = (useAuthedQuery(api.supplierRecord.contacts, orgId && supplier ? { orgId, supplierId: id } : "skip") ?? []) as ContactRow[];
   const documents = (useAuthedQuery(api.supplierRecord.documents, orgId && supplier ? { orgId, supplierId: id } : "skip") ?? []) as DocumentRow[];
   const orders = useMemo(() => (ordersData?.orders ?? []) as unknown as OrderRow[], [ordersData]);
@@ -106,49 +121,85 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
   const canRemove = canDelete && !active && orders.length === 0;
   const menu: ActionMenuSpec = {
     items: [
-      ...(canCreate && active ? [{ key: "new-order", label: "New order", group: "organise" as const, icon: FilePlus, onSelect: () => router.push(`/suppliers/${id}?new-order=1`) }] : []),
+      ...(canUpdate ? [{ key: "edit", label: "Edit supplier…", group: "edit" as const, icon: Pencil, onSelect: () => router.push(`/suppliers/${id}?edit=1`) }] : []),
+      ...(canCreate && active ? [{ key: "new-order", label: "New order…", group: "edit" as const, icon: FilePlus, onSelect: () => router.push(`/suppliers/${id}?new-order=1`) }] : []),
+      ...(canUpdate && active ? [{ key: "add-contact", label: "Add contact…", group: "edit" as const, icon: UserPlus, onSelect: () => router.push(`/suppliers/${id}?tab=contacts&add=1`) }, { key: "upload-doc", label: "Upload document…", group: "edit" as const, icon: Upload, onSelect: () => router.push(`/suppliers/${id}?tab=documents&add=1`) }] : []),
       ...(supplier.email ? [{ key: "email", label: "Email supplier", group: "reporting" as const, icon: Mail, onSelect: () => { window.location.href = `mailto:${supplier.email}`; } }] : []),
-      ...(canUpdate && !active ? [{ key: "reactivate", label: "Reactivate", group: "organise" as const, icon: RotateCcw, onSelect: () => setActive(true) }] : []),
+      { key: "list", label: "Suppliers", group: "reporting" as const, icon: Truck, onSelect: () => router.push("/suppliers") },
+      ...(canUpdate && !active ? [{ key: "reactivate", label: "Restore supplier", group: "organise" as const, icon: RotateCcw, onSelect: () => setActive(true) }] : []),
       ...(canUpdate && active
-        ? [{ key: "archive", label: "Archive…", group: "danger" as const, icon: Archive, danger: true, onSelect: () => setActive(false), confirm: { title: `Archive ${supplier.name}?`, body: "The supplier leaves pickers and the active list. Its orders, sub-hires and history stay as they were, and you can reactivate it.", confirmLabel: "Archive" } }]
+        ? [{ key: "archive", label: "Archive supplier…", group: "danger" as const, icon: Archive, danger: true, onSelect: () => setActive(false), confirm: { title: `Archive ${supplier.name}?`, body: "The supplier leaves pickers and the active list. Its orders, sub-hires and history stay as they were, and you can reactivate it.", confirmLabel: "Archive" } }]
         : []),
       ...(canRemove
-        ? [{ key: "delete", label: "Delete…", group: "danger" as const, icon: Trash2, danger: true, onSelect: () => void writes.remove(id).then(() => { toast.success("Supplier deleted"); router.push("/suppliers"); }).catch((e: Error) => toast.error(e.message)), confirm: { title: `Delete ${supplier.name}?`, body: "This permanently removes the supplier and its rates. It cannot be undone, and it is only possible because it has no orders.", confirmLabel: "Delete supplier" } }]
+        ? [{ key: "delete", label: "Delete supplier…", group: "danger" as const, icon: Trash2, danger: true, onSelect: () => void writes.remove(id).then(() => { toast.success("Supplier deleted"); router.push("/suppliers"); }).catch((e: Error) => toast.error(e.message)), confirm: { title: `Delete ${supplier.name}?`, body: "This permanently removes the supplier and its rates. It cannot be undone, and it is only possible because it has no orders.", confirmLabel: "Delete supplier" } }]
         : []),
     ],
   };
 
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const unitsOf = (o: OrderRow) => o.units ?? 0;
+  const unitsOnHire = onHire.reduce((n, o) => n + unitsOf(o), 0);
+  const orderHref = (o: OrderRow) => `/suppliers/${id}/orders/${o.id}`;
+  const nextDeliveries = orders.filter((o) => o.status === "ORDERED" && o.expectedDate != null && o.expectedDate >= now).sort((a, b) => (a.expectedDate as number) - (b.expectedDate as number)).slice(0, 2);
   const health: HealthItem[] = [
     ...late.map(({ o, days }) => ({
-      key: o.id, tone: "error" as const, text: `${o.orderNumber} return ${days}d overdue`, action: { label: "Extend or return", onSelect: () => router.push(`/suppliers/${id}/orders/${o.id}`) },
+      key: o.id, tone: "error" as const, text: `${o.orderNumber} return ${days}d overdue · ${plural(unitsOf(o), "unit")}${o.project ? ` for ${o.project.projectNumber}` : ""}`, action: { label: "Extend or return", onSelect: () => router.push(orderHref(o)) },
     })),
+    ...nextDeliveries.map((o) => ({
+      key: `del-${o.id}`, tone: "neutral" as const, text: `${o.orderNumber} delivers ${day(o.expectedDate as number)} · ${plural(unitsOf(o), "unit")}${o.project ? ` for ${o.project.projectNumber}` : ""}`, action: { label: "Order", onSelect: () => router.push(orderHref(o)) },
+    })),
+    ...(contacts.length === 0 && !supplier.contactName ? [{ key: "no-contact", tone: "neutral" as const, text: "No contact on file", action: { label: "Contacts", onSelect: () => router.push(`/suppliers/${id}?tab=contacts`) } }] : []),
     ...documentHealthItems(documents, now, () => router.push(`/suppliers/${id}?tab=documents`)),
   ];
-  const units = onHire.length;
+  const jobsUsed = new Set(subhires.map((s) => s.project?.id).filter(Boolean)).size;
+  const tagLine = supplier.tags.length ? supplier.tags.join(" · ") : null;
+  const goHistory = () => router.replace(`/suppliers/${id}?tab=history`, { scroll: false });
+  const goTab = (t: string) => router.replace(`/suppliers/${id}?tab=${t}`, { scroll: false });
+  const spendOrders = supplier._count?.orders ?? orders.length;
 
   const overview = (
     <div className="flex flex-col gap-8">
-      <Headline sub={`${openOrders.length} open order${openOrders.length === 1 ? "" : "s"}`}>
-        {units > 0 ? `${units} order${units === 1 ? "" : "s"} on hire` : `${openOrders.length} open order${openOrders.length === 1 ? "" : "s"}`}
-      </Headline>
-      <HealthRows items={health} allClear="Nothing needs a look." />
-      <div className="grid gap-8 md:grid-cols-3">
-        <Facts title="Contact" facts={[
-          { label: "Name", value: supplier.contactName },
-          { label: "Email", value: supplier.email ? <a className="hover:underline" href={`mailto:${supplier.email}`}>{supplier.email}</a> : null },
-          { label: "Phone", value: supplier.phone },
-          { label: "Website", value: supplier.website },
-        ]} />
-        <Facts title="Address" facts={[{ label: "Address", value: supplier.address ? <AddressDisplay address={supplier.address} latitude={supplier.latitude} longitude={supplier.longitude} label={supplier.name} compact /> : null }]} />
-        <Facts title="Account" facts={[
-          { label: "Account #", value: supplier.accountNumber },
-          { label: "Terms", value: supplier.paymentTerms },
-          { label: "Lead time", value: supplier.defaultLeadTime },
-          // Spend is the job-cost line: absent (not zero) without it.
-          { label: "Spend", value: supplier.spend ? formatCurrency(supplier.spend.totalSpend) : null },
-        ]} />
-      </div>
-      {supplier.notes ? <p className="max-w-prose whitespace-pre-wrap text-table-cell text-ink-2">{supplier.notes}</p> : null}
+      <OverviewHero
+        overline="On hire now"
+        headline={`${unitsOnHire > 0 ? plural(unitsOnHire, "unit") + " on hire" : "Nothing on hire"} · ${plural(openOrders.length, "open order")}`}
+        lead={[jobsUsed > 0 ? `Used on ${plural(jobsUsed, "job")}` : null, tagLine ?? "no tags"].filter(Boolean).join(" · ")}
+        items={health}
+        allClear="Nothing needs a look."
+      />
+      <FactsBand>
+        {/* Spend is the job-cost line: the whole column is absent (not zero) without it. */}
+        {supplier.spend ? (
+          <Column title="Spend" links={<LinkButton onClick={() => goTab("orders")}>Orders ›</LinkButton>}>
+            <Line><b className="t-mono">{formatCurrency(supplier.spend.totalSpend)}</b> <span className="text-muted">· committed</span></Line>
+            <Line><span className="text-muted">{plural(spendOrders, "order")}{spendOrders > 0 ? ` · ${formatCurrency(supplier.spend.totalSpend / spendOrders)} average` : ""}</span></Line>
+          </Column>
+        ) : null}
+        <Column title="Account">
+          <Line label="Account #">{supplier.accountNumber}</Line>
+          <Line label="Payment terms">{supplier.paymentTerms || "Org default"}</Line>
+          <Line label="Lead time">{supplier.defaultLeadTime}</Line>
+        </Column>
+        <Column title="Address" links={<LinkButton onClick={() => goTab("contacts")}>{plural(contacts.length, "contact")} ›</LinkButton>}>
+          <Line>{supplier.address ? <AddressDisplay address={supplier.address} latitude={supplier.latitude} longitude={supplier.longitude} label={supplier.name} compact /> : null}</Line>
+          <Line>{supplier.website}</Line>
+        </Column>
+      </FactsBand>
+      <OverviewRows
+        title="Open orders"
+        count={openOrders.length}
+        empty="No open orders."
+        action={canCreate && active ? <LinkButton onClick={() => router.push(`/suppliers/${id}?new-order=1`)}>+ New order</LinkButton> : undefined}
+        rows={openOrders.slice(0, 5).map((o) => ({
+          id: o.id, code: o.orderNumber, title: o.project?.name ?? supplierOrderTypeLabels[o.type] ?? o.type,
+          meta: [o.returnDueDate ? `to ${day(o.returnDueDate)}` : o.orderDate ? day(o.orderDate) : null, plural(unitsOf(o), "unit")],
+          status: orderStatus(o), amount: o.total != null ? formatCurrency(o.total) : null, href: orderHref(o),
+        }))}
+      />
+      <LowerBand>
+        <NotesBlock notes={supplier.notes} canEdit={canUpdate} onEdit={() => router.push(`/suppliers/${id}?edit=1`)} />
+        <Column title="Tags"><Line>{tagLine ?? <span className="text-muted">None</span>}</Line></Column>
+      </LowerBand>
+      <RecentBlock entityType="supplier" entityId={id} onHistory={goHistory} />
     </div>
   );
 
@@ -156,22 +207,47 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
     { value: "overview", label: "Overview", panel: overview },
     {
       value: "orders", label: "Orders", count: orders.length,
-      panel: <RecordRows noun="order" empty="No orders yet. Purchase and sub-hire orders appear here." rows={orders.map((o) => {
-        const lateDays = returnLateDays(o, today);
-        return {
-          id: o.id, title: o.orderNumber, href: `/suppliers/${id}/orders/${o.id}`,
-          meta: [supplierOrderTypeLabels[o.type] ?? o.type, o.project?.projectNumber, `${o._count.items} line${o._count.items === 1 ? "" : "s"}`, lateDays > 0 ? `return ${lateDays}d overdue` : null],
-          status: orderStatus(o),
-          trailing: o.total != null ? <span className="t-data text-ink-2">{formatCurrency(o.total)}</span> : undefined,
-        };
-      })} />,
+      panel: (
+        <RecordRows
+          noun="order"
+          itemHeader="Order"
+          empty="No orders yet. Purchase and sub-hire orders appear here."
+          words={[{ key: "open", label: "Open" }, { key: "overdue", label: "Overdue" }]}
+          action={canCreate && active ? { label: "+ New order", onSelect: () => router.push(`/suppliers/${id}?new-order=1`) } : undefined}
+          footer={supplier.spend ? `Spend ${formatCurrency(supplier.spend.totalSpend)} · ${orders.length} order${orders.length === 1 ? "" : "s"}` : undefined}
+          rows={orders.map((o) => {
+            const lateDays = returnLateDays(o, today);
+            return {
+              id: o.id, title: o.project ? `${o.orderNumber} · ${o.project.name}` : o.orderNumber, href: `/suppliers/${id}/orders/${o.id}`,
+              meta: [supplierOrderTypeLabels[o.type] ?? o.type, o.project?.projectNumber, orderDates(o), plural(unitsOf(o), "unit"), lateDays > 0 ? `return ${lateDays}d overdue` : null],
+              status: orderStatus(o),
+              amount: o.total ?? undefined,
+              words: [...(["DRAFT", "ORDERED", "PARTIAL"].includes(o.status) ? ["open"] : []), ...(lateDays > 0 ? ["overdue"] : [])],
+              menu: buildSupplierOrderRowActions({
+                onOpen: () => router.push(`/suppliers/${id}/orders/${o.id}`),
+                onEdit: canUpdate ? () => router.push(`/suppliers/${id}/orders/${o.id}?edit=1`) : undefined,
+                onExtendHire: canUpdate && isOnHire(o) ? () => setHire({ order: o, mode: "extend" }) : undefined,
+                onMarkReturned: canUpdate && isOnHire(o) ? () => setHire({ order: o, mode: "return" }) : undefined,
+                onDuplicate: canCreate ? () => void duplicateOrder(o, (copy) => router.push(`/suppliers/${id}/orders/${copy.id}`)) : undefined,
+                onCopyNumber: () => void copyText(o.orderNumber, "order number"),
+              }),
+            };
+          })}
+        />
+      ),
     },
     {
       value: "subhires", label: "Sub-hires", count: subhires.length,
       panel: <RecordRows noun="sub-hire" empty="No sub-hire orders from this supplier." rows={subhires.map((s) => ({
-        id: s.id, title: s.orderNumber, href: s.project ? `/projects/${s.project.id}` : undefined,
-        meta: [s.project?.projectNumber, s.linkedOrder ? `PO ${s.linkedOrder.orderNumber}` : null, s.totalCost != null ? `cost ${formatCurrency(s.totalCost)}` : null, s.margin != null ? `margin ${formatCurrency(s.margin)}` : null],
+        // Charge on the right; cost and margin only when the read sent them (the job-cost line).
+        id: s.id, title: s.project ? `${s.project.projectNumber} · ${s.project.name}` : s.orderNumber, href: s.project ? `/projects/${s.project.id}` : undefined,
+        meta: [s.orderNumber, s.linkedOrder ? `PO ${s.linkedOrder.orderNumber}` : null, s.totalCost != null ? `cost ${formatCurrency(s.totalCost)}` : null, s.margin != null ? `margin ${formatCurrency(s.margin)}` : null],
         status: { label: supplierOrderStatusLabels[s.status] ?? s.status, intent: "neutral" } as StatusValue,
+        amount: s.totalCharge ?? undefined,
+        menu: buildSubHireRowActions({
+          onOpenOrder: s.linkedOrder ? () => router.push(`/suppliers/${id}/orders/${s.linkedOrder!.id}`) : undefined,
+          onOpenJob: s.project ? () => router.push(`/projects/${s.project!.id}`) : undefined,
+        }),
       }))} />,
     },
     {
@@ -183,26 +259,45 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
     },
     {
       value: "contacts", label: "Contacts", count: contacts.length,
-      panel: <ContactsTab contacts={contacts} canUpdate={canUpdate} onAdd={(v) => recordWrites.addContact(id, v)} onEdit={(cid, v) => recordWrites.updateContact(id, cid, v)} onRemove={(cid, label) => recordWrites.removeContact(id, cid, label)} />,
+      panel: <ContactsTab contacts={contacts} canUpdate={canUpdate} onAdd={(v) => recordWrites.addContact(id, v)} onEdit={(cid, v) => recordWrites.updateContact(id, cid, v)} onMakePrimary={(cid, label) => recordWrites.makePrimary(id, cid, label)} onRemove={(cid, label) => recordWrites.removeContact(id, cid, label)} />,
     },
     {
       value: "documents", label: "Documents", count: documents.length,
       panel: <DocumentsTab documents={documents} now={now} canUpdate={canUpdate} onAdd={(v, file) => recordWrites.addDocument(id, file, v)} onEdit={(did, v) => recordWrites.updateDocument(id, did, v)} onRemove={(did, name) => recordWrites.removeDocument(id, did, name)} />,
     },
-    { value: "history", label: "History", panel: <ActivityTimeline entityType="supplier" entityId={id} limit={25} /> },
+    { value: "history", label: "History", panel: <RecordHistory entityType="supplier" entityId={id} /> },
   ];
 
   return (
+    <>
     <RecordShell
       crumb={{ label: "Suppliers", href: "/suppliers" }}
       title={supplier.name}
       status={active ? { label: "Active", intent: "success" } : { label: "Archived", intent: "neutral", outline: true }}
-      meta={[supplier.contactName, `${openOrders.length} open order${openOrders.length === 1 ? "" : "s"}`].filter(Boolean)}
+      meta={[supplier.contactName, supplier.email, supplier.phone, supplier.website].filter(Boolean)}
       banner={!active ? <span>Archived. Hidden from pickers; its orders, sub-hires and history stay as they were.</span> : undefined}
       onEdit={canUpdate ? () => router.push(`/suppliers/${id}?edit=1`) : undefined}
+      phonePrimary={canUpdate ? { label: "Edit", onSelect: () => router.push(`/suppliers/${id}?edit=1`) } : undefined}
       menu={menu}
       tabs={tabs}
-      rail={<Facts title="At a glance" facts={[{ label: "Contact", value: supplier.contactName }, { label: "Terms", value: supplier.paymentTerms }, { label: "On hire", value: units > 0 ? String(units) : null }]} />}
+      rail={
+        <>
+          <RailBlock title="On hire">
+            <Line><b>{plural(unitsOnHire, "unit")}</b> <span className="text-muted">· {plural(openOrders.length, "open order")}</span></Line>
+            {late.length > 0 ? <Line><StatusWord status={{ label: `Return ${Math.max(...late.map((l) => l.days))}d overdue`, intent: "error" }} /></Line> : null}
+          </RailBlock>
+          <RailBlock title="Account">
+            <Line label="Account #">{supplier.accountNumber}</Line>
+            <Line label="Terms">{supplier.paymentTerms}</Line>
+            <Line label="Lead time">{supplier.defaultLeadTime}</Line>
+            <Line label="Spend">{supplier.spend ? formatCurrency(supplier.spend.totalSpend) : null}</Line>
+            {canUpdate ? <LinkButton href={`/suppliers/${id}?edit=1`}>Edit supplier</LinkButton> : null}
+          </RailBlock>
+          {supplier.address ? <RailBlock title="Address"><Line><AddressDisplay address={supplier.address} latitude={supplier.latitude} longitude={supplier.longitude} label={supplier.name} compact /></Line></RailBlock> : null}
+        </>
+      }
     />
+    <HireDateDialog mode={hire?.mode ?? null} onOpenChange={(o) => !o && setHire(null)} orgId={orgId} order={{ id: hire?.order.id ?? "", orderNumber: hire?.order.orderNumber ?? "", returnDueDate: hire?.order.returnDueDate ?? null }} />
+    </>
   );
 }

@@ -297,3 +297,86 @@ A client, supplier, crew member and supplier order are each created and edited i
   wizard presets the client.
 - Tests: `convex/peopleCreateUndo.test.ts`, `convex/sheetEditUndo.test.ts`, `sheets/__tests__/people-sheets.smoke.test.tsx`
   (each sheet rendered open) and `people-sheet-hosts.test.tsx`.
+
+## Record list tabs (UX fidelity, spec §4.1 / §9m)
+
+Every People record's list tab (and the Maintenance, Test & tag and Category records') renders through ONE
+`RecordRows` (`src/components/people/record-rows.tsx`, re-exported from `record-shell.tsx`), a thin config layer over
+`LineRowList`, never a hand-built list:
+- **Words** (`All 14 · Open 3 · Completed 11`): a row joins a word by listing its key in `row.words`; `All` is implicit.
+- **Checkboxes + BulkBar**: only when the tab passes `bulk(ids)`, and only for verbs an existing write backs (the
+  client Jobs / Quotes & invoices tabs have `Copy n numbers`; the crew tabs use the planner's and the timesheet
+  builders). The record's phone dock holds ONE thing: the sticky `Edit` (`RecordShell` `phonePrimary`) or the
+  BulkBar (`record-shell-context.tsx` reports the selection to the shell).
+- **Row ⋯**: `row.menu`, an `ActionMenuSpec` from a pure builder in `src/lib/row-actions/` (absent-not-disabled,
+  red last with a confirm). `trailing` is the legacy inline control (contacts / documents keep it).
+- **Footer and Show more**: `footer` (totals, hours, `Outstanding $… · n overdue`) replaces the `n nouns` default;
+  `Show 25 more · n left` pages locally.
+- **Money columns**: `amount` is a money fact (`null` is blank, never $0). A tab shows one only when the read
+  carries it behind the right line: the client Jobs tab shows no per-job amount (the jobs read carries none), the
+  Quotes & invoices amount is the invoice total (the whole tab is absent without the job-cost line), and a supplier
+  order's total is whatever `supplierOrders` returns.
+Client: **Jobs** (`Open · Completed`, dates, ⋯ Open / Equipment / Finance / Copy job number, `+ New job`) and **Quotes &
+invoices** (ONE list, `Quotes · Invoices · Overdue`; ⋯ Open in Finance / Open PDF only when `hasPdf` / Copy number).
+Supplier: **Orders** (`Open · Overdue`, ⋯ Open / Edit order… / Copy order number, `+ New order`, Spend footer behind
+the job-cost line). Order record: ⋯ gains Attach / Replace supplier invoice… (opens Files) and the job links, health
+`Supplier invoice not attached` has `Attach ›`, and the Overview job fact links to the job's Equipment.
+
+### Record Overview, rail, History, Contacts and Files (UX fidelity run 2, spec §9m)
+
+- **One Overview kit** (`src/components/people/record-overview.tsx`): `OverviewHero` (overline, headline, lead, health
+  rows), `FactsBand` / `Column`, `OverviewRows` (`Open jobs n · All 14 jobs ›`, `Open orders`, `Upcoming calls`),
+  `NotesBlock` (`Edit notes` / `Add a note`), `RecentBlock` (the newest four audit rows, `History ›`), and `RailBlock` /
+  `Line` for the per-record rail. A pay or money fact is passed only when the page has it (absent, never zero).
+- **Rails are tailored**: Client = Account (outstanding, invoiced · jobs), Billing, Billing address; Crew = This week
+  (calls · h, unconfirmed, `Message first`), Rates (pay line only), Role; Supplier = On hire (units, worst overdue),
+  Account (+ Spend behind the job-cost line), Address; Order = Total, Hire, Supplier, Job.
+- **History** (`record-history.tsx`) is the Discussion rendering: a one-line composer (`Leave a note for the team`,
+  Post) that creates an entity comment thread (`collaboration.createThread`, the write the old Comments button used),
+  words `All · Notes · Changes`, day headings, `time who what`, `Show 25 more`, `n events · newest first`. A thread's own
+  `started a discussion` audit row is dropped so a note never shows twice.
+- **Client**: Overview lead `n jobs · k open · $X invoiced` (invoiced = non-void invoice totals; a quote total needs
+  backend); health rows add `Not mapped to a Xero contact` (`Map ›`, Xero-linked orgs only), `No primary contact`, and
+  `Chase ›` on an overdue invoice. Contacts is a record list over the existing `clientContactWrites` (`Edit… · Make
+  primary · Email · Remove…`, `+ Add contact`); Files is a record list (`Open · Download · Remove…` without Undo,
+  `Upload`, bulk `Download n`). ⋯ is Edit client… · New job for this client · Change Xero mapping… / Map to Xero… (Xero
+  orgs) · Merge · Clients · Archive client… / Restore client. `Sync now` has no write yet.
+- **Supplier**: headline counts UNITS on hire (`supplierOrders.listBySupplier` now returns `units` and `expectedDate`,
+  derived from the items it already reads), health adds the next delivery and `No contact on file`, Overview lists Open
+  orders, Tags, Spend (job-cost line). Sub-hires rows lead with the job, charge on the right, ⋯ Open order / Open job.
+  Contacts / Documents use the shared row builders (`Email`, `Download`, `Change expiry…`, `Upload`, bulk `Download n`,
+  expiring-within-30-days footer); ⋯ gains Add contact… / Upload document… (they land on the tab with `?add=1`).
+  A supplier contact has no primary, so `Make primary` stays absent.
+- **Order**: Lines is a record list (qty on the right, line total behind the cost line) with linked assets under it;
+  Files is ONE list with the supplier invoice as a row of its own kind; Delete order uses the menu's own confirm (the
+  separate dialog is gone). Overview adds Terms (the supplier's), the order number as the Purchase order fact (there is
+  no separate PO field), a Lines summary, Files summary, Recent, and the health row's `still needed on #job until
+  <date>` (`getDetail` now returns the job's `rentalEndDate`). Receive the gear…, Duplicate order and per-row Extend /
+  Mark returned stay absent (need backend).
+
+### People record backend (BK-P)
+
+- **Duplicate order** (`supplierOrdersWrites.duplicateNative`, `supplier:create`): a DRAFT copy of the header and its lines
+  named `<number> (copy)`; lines keep description / quantity / price / model / notes but not the asset link; dates, hire
+  dates, invoice, files and the PO number do not travel. Its Undo (`undoDuplicateNative`, ids only, author + window + once)
+  deletes the copy only while it is exactly as created (header `updatedAt` unchanged, the same lines unedited, nothing
+  linked). It is on the order page ⋯ and the supplier Orders row ⋯.
+- **Extend hire… / Mark returned…** are Orders-row verbs over the existing `extendHireNative` / `markReturnedNative` (shown
+  only for an order on hire, `isOnHire`); the dialog is the order page's `HireDateDialog`.
+- **Receive the gear…** is NOT a new write: it is the header edit (`updateNative`) moving the status to RECEIVED (legal
+  moves from `orderStatusMachine`), with the other header fields resent unchanged and the existing exact
+  `undoHireChangeNative`. Shown while `canReceiveOrder(status)`.
+- **PO number**: `supplierOrders.poNumber` (optional, <= 100), set on the order sheet, shown as the `PO number` fact, covered
+  by the edit's field-diff Undo. Our own `orderNumber` is unchanged; a duplicate does not copy it.
+- **Supplier contact Make primary** (`supplierRecordWrites.makeContactPrimaryNative`): `supplierContacts.isPrimary` is
+  exclusive (absent = false); the Undo (`undoMakeContactPrimaryNative`, ids only) restores the previous primary and refuses
+  once another contact became primary.
+- **Client totals** (`clientRecord.clientAccount`, behind `canSeeJobCost`, so the whole read is `null` for a noFinancials
+  key): `jobTotals` (a job's stored `total`; no entry when it has none), each quote's frozen `snapshot.total`, and `facts`
+  `{ quoted, lifetime }` from the Clients list's own `clientFacts` (never a second formula).
+- **History type words** (`activityLog.recordHistory`, `convex/lib/historyType.ts`): a client / crew / supplier / order's own
+  audit rows plus its jobs' and invoices' / calls' and time entries' / orders' rows, bounded and newest first, each with a
+  type DERIVED from its own entity / details (Jobs · Money, Calls · Time, Orders, Status · Files). Never a stored word. A
+  client's invoice rows exist only for a caller who sees job cost.
+- **Not built**: Xero `Sync now` on a client (the integration only syncs payments org-wide and pushes one invoice; no
+  per-client sync exists).

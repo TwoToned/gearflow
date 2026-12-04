@@ -43,14 +43,14 @@ export function OrderSheet({ supplierId, supplierName, initialData, onClose, onS
   const [saving, setSaving] = useState(false);
   const form = useForm<SupplierOrderFormValues>({
     resolver: zodResolver(supplierOrderSchema),
-    defaultValues: initialData ?? { supplierId, orderNumber: "", type: "PURCHASE", status: "DRAFT", orderDate: "", expectedDate: "", notes: "" },
+    defaultValues: initialData ?? { supplierId, orderNumber: "", type: "PURCHASE", status: "DRAFT", orderDate: "", expectedDate: "", poNumber: "", notes: "" },
   });
 
   const submit = form.handleSubmit(async (data) => {
     setSaving(true);
     try {
       const saved = initialData
-        ? await orderWrites.update(initialData.id, { status: data.status, orderDate: data.orderDate, expectedDate: data.expectedDate, notes: data.notes })
+        ? await orderWrites.update(initialData.id, { status: data.status, orderDate: data.orderDate, expectedDate: data.expectedDate, poNumber: data.poNumber, notes: data.notes })
         : await orderWrites.create(data);
       if (initialData) announce.updated("order", data.orderNumber, saved);
       else announce.created("order", data.orderNumber, saved);
@@ -113,6 +113,7 @@ export function OrderSheet({ supplierId, supplierName, initialData, onClose, onS
           </div>
         </SmartFormSection>
         <SmartFormSection title="Notes" hint="Anything else worth recording.">
+          <SmartFormField label="PO number" error={form.formState.errors.poNumber?.message}><Input {...form.register("poNumber")} placeholder="The number you quote to the supplier (optional)" /></SmartFormField>
           <SmartFormField label="Notes"><Textarea {...form.register("notes")} placeholder="Order notes…" rows={3} /></SmartFormField>
         </SmartFormSection>
       </div>

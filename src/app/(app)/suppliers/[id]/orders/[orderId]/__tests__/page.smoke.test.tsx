@@ -103,8 +103,9 @@ describe("SupplierOrderDetailPage (smoke)", () => {
     orderFiles = [{ id: "of1", kind: "DOCKET", name: "Delivery docket", createdAt: 1, file: { id: "f9", fileName: "docket.pdf", fileSize: 1024, mimeType: "application/pdf", url: "/api/files/k9" } }];
     await renderPage();
     expect(screen.getAllByText("invoice.pdf").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Replace invoice").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Delivery docket").length).toBeGreaterThan(0); // a B3 order file sits above the invoice slot
+    // The invoice is a row of the one Files list (kind "Supplier invoice"), beside the PO / docket rows.
+    expect(screen.getAllByText(/Supplier invoice/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Delivery docket").length).toBeGreaterThan(0);
     orderFiles = [];
     tab = "";
   });

@@ -32,6 +32,8 @@ export function useCrewAssignmentWrites() {
   const cancelManyM = useMutation(api.crewAssignmentsWrites.cancelManyNative);
   const setPreferredM = useMutation(api.crewAssignmentsWrites.setPreferredNative);
   const undoSetPreferredM = useMutation(api.crewAssignmentsWrites.undoSetPreferredNative);
+  const markUnconfirmedManyM = useMutation(api.crewAssignmentsWrites.markUnconfirmedManyNative);
+  const undoMarkUnconfirmedManyM = useMutation(api.crewAssignmentsWrites.undoMarkUnconfirmedManyNative);
 
   const actor = () => ({ userId: session?.user.id ?? "", userName: session?.user.name ?? "" });
   const requireOrg = (): string => { if (!orgId) throw new Error("No active organization"); return orgId; };
@@ -106,6 +108,17 @@ export function useCrewAssignmentWrites() {
     unconfirmMany: async (result: { confirmed: string[]; stamp: number }): Promise<{ count: number }> => {
       const org = requireOrg();
       return await unconfirmManyM({ orgId: org, ids: result.confirmed, stamp: result.stamp, now: Date.now(), actor: actor(), auditId: createId() });
+    },
+    /** `Mark unconfirmed` (CONFIRMED back to the crew member's own last state). Returns the `stamp` its Undo needs. No mail. */
+    markUnconfirmedMany: async (ids: string[]): Promise<{ unconfirmed: string[]; skipped: string[]; stamp: number }> => {
+      const org = requireOrg();
+      const stamp = Date.now();
+      return { ...(await markUnconfirmedManyM({ orgId: org, ids, now: stamp, actor: actor(), auditId: createId() })), stamp };
+    },
+    /** The exact Undo of one `markUnconfirmedMany` call: its own `unconfirmed` ids + `stamp`. */
+    undoMarkUnconfirmedMany: async (result: { unconfirmed: string[]; stamp: number }): Promise<{ count: number }> => {
+      const org = requireOrg();
+      return await undoMarkUnconfirmedManyM({ orgId: org, ids: result.unconfirmed, stamp: result.stamp, now: Date.now(), actor: actor(), auditId: createId() });
     },
     /** Planner `Cancel n`. `toTell` are the calls whose crew member must get the cancellation mail. No Undo. */
     cancelMany: async (ids: string[]): Promise<{ cancelled: string[]; toTell: string[]; skipped: string[] }> => {

@@ -101,6 +101,17 @@ describe("ListPage", () => {
     expect(screen.getAllByRole("button", { name: "New job" })).toHaveLength(1);
   });
 
+  it("toolbar: filter words wrap (never slide under the Views slot), the trailing slot never shrinks, the table scrolls in its own frame", () => {
+    const { container } = render(<Page toolbarExtra={<button type="button">Views</button>} />);
+    const filters = container.querySelector('[data-slot="list-filters"]')!;
+    expect(filters.className).toContain("md:flex-wrap");
+    expect(filters.className).toContain("no-scrollbar");
+    const extra = container.querySelector('[data-slot="list-toolbar-extra"]')!;
+    expect(extra.className).toContain("shrink-0");
+    expect(within(extra as HTMLElement).getByRole("button", { name: "Views" })).toBeTruthy();
+    expect(container.querySelector('[data-slot="list-scroll"] table')).toBeTruthy();
+  });
+
   it("segment, sort header and pager push URL state; defaults are omitted", async () => {
     const user = userEvent.setup();
     render(<Page />);

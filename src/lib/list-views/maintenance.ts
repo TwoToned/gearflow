@@ -188,24 +188,23 @@ export function maintenanceRowOf(m: MaintenanceSource, menu?: ActionMenuSpec, no
 
 // ─── Export ──────────────────────────────────────────────────────────────
 
-/** The CSV of `Export this view` (every record matching the filters). Cost is included only when the server sent it (job-cost line). */
-export function maintenanceViewCsv(rows: MaintenanceSource[]): string {
-  const seesCost = rows.some((m) => "cost" in m);
+/** The CSV of `Export this view` (every record matching the filters). The Cost column exists only for a caller on the job-cost line. */
+export const MAINTENANCE_MONEY_SORTS: readonly string[] = ["cost"];
+
+/** A record without its cost: ABSENT, never zero. */
+export function withoutMaintenanceCost(m: MaintenanceSource): MaintenanceSource {
+  const out = { ...m };
+  delete out.cost;
+  return out;
+}
+
+/** `seesCost` is the caller's job-cost visibility (a server action passes `callerSeesJobCost()`, never a guess from the rows). */
+export function maintenanceViewCsv(rows: MaintenanceSource[], seesCost: boolean = rows.some((m) => "cost" in m)): string {
   const head = ["Job", "Type", "Status", "Result", "Due", "Completed", "Assets", "Assigned", "Reported by", "Tags", ...(seesCost ? ["Cost"] : [])];
-  return toCsv(
-    head,
-    rows.map((m) => [
-      m.title,
-      maintenanceTypeLabels[m.type] ?? m.type,
-      maintenanceStatusLabels[m.status] ?? m.status,
-      m.result ? (maintenanceResultLabels[m.result] ?? m.result) : "",
-      m.scheduledDate != null ? day(m.scheduledDate) : "",
-      m.completedDate != null ? day(m.completedDate) : "",
-      m.assets.map((a) => a.assetTag).join("; "),
-      m.assignedTo ?? "",
-      m.reportedBy ?? "",
-      m.tags.join("; "),
-      ...(seesCost ? [m.cost != null ? String(m.cost) : ""] : []),
-    ]),
-  );
+  const dayOf = (ms: number | null) => (ms == null ? "" : day(ms));
+  const row = (m: MaintenanceSource): string[] => {
+    const cells = [m.title, maintenanceTypeLabels[m.type] ?? m.type, maintenanceStatusLabels[m.status] ?? m.status, m.result ? (maintenanceResultLabels[m.result] ?? m.result) : "", dayOf(m.scheduledDate), dayOf(m.completedDate), m.assets.map((a) => a.assetTag).join("; "), m.assignedTo ?? "", m.reportedBy ?? "", m.tags.join("; ")];
+    return seesCost ? [...cells, String(m.cost ?? "")] : cells;
+  };
+  return toCsv(head, rows.map(row));
 }

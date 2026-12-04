@@ -7,6 +7,8 @@ import { api } from "../../convex/_generated/api";
 import { getProjectByIdMapped } from "@/lib/projects-read";
 import { buildDocumentLineItemData } from "@/lib/project-line-item-read";
 import { getLocationMap } from "@/lib/locations-read";
+import { readOrgSettingsBlob } from "@/lib/org-settings-read";
+import { priceBreakdownOnDocs } from "@/lib/pdfme/line-item-format";
 import { getProjectServicesForVersion } from "@/lib/project-services-read";
 import { DOCUMENT_LAYOUTS } from "@/lib/pdfme/document-layouts";
 import { serializeDecimals, enrichDocumentLineItems, buildBillableServiceRows } from "@/lib/pdfme/document-line-items";
@@ -54,10 +56,11 @@ export async function getEquipmentClientView(input: EquipmentClientViewArgs): Pr
     : null;
   const scopedVersionId = versionContext?.versionId ?? undefined;
 
-  const [docData, locationMap, services] = await Promise.all([
+  const [docData, locationMap, services, orgSettings] = await Promise.all([
     buildDocumentLineItemData(projectId, organizationId, scopedVersionId),
     getLocationMap(organizationId),
     getProjectServicesForVersion(organizationId, projectId, scopedVersionId),
+    readOrgSettingsBlob(organizationId),
   ]);
 
   const serialized = serializeDecimals({
@@ -73,10 +76,15 @@ export async function getEquipmentClientView(input: EquipmentClientViewArgs): Pr
   );
   lineItems.push(...buildBillableServiceRows(services, { combine: false }));
 
-  const model = buildLineItemsTableModel(lineItems, QUOTE_TABLE_CONFIG);
+  // Same opt-in the quote PDF reads (`show_price_breakdown` in buildDocumentData).
+  const tableConfig = {
+    ...QUOTE_TABLE_CONFIG,
+    showPriceBreakdown: priceBreakdownOnDocs(orgSettings.documents),
+  };
+  const model = buildLineItemsTableModel(lineItems, tableConfig);
   const money = versionContext ?? project;
   return serialize({
-    sections: toClientViewSections(model, QUOTE_TABLE_CONFIG),
+    sections: toClientViewSections(model, tableConfig),
     totals: {
       subtotal: money.subtotal ?? null,
       discountAmount: money.discountAmount ?? null,

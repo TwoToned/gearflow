@@ -7,11 +7,12 @@
  * across days; only the first list prints a header row (spec 8 narrower-desktop
  * note: six columns, nothing wraps per word).
  */
-import { LineRowList } from "@/components/ui/line-row";
+import { LineRowList, type RowExpansion } from "@/components/ui/line-row";
 import { dayChargeTotal, dayLabel, filledOf, crewShort, type DayGroup } from "@/lib/logistics-model";
 import { formatCurrency } from "@/lib/formatters";
 import type { FactColumn, LineRowData, RowSelection } from "@/lib/primitives/types";
 import { cn } from "@/lib/utils";
+import { logisticsLeadColumn } from "./service-rows";
 import { TypeGlyph } from "./service-cells";
 import { TransportStopRow } from "./transport-stop-row";
 
@@ -55,7 +56,7 @@ function DayHeader({ group, note }: { group: DayGroup; note: string }) {
 }
 
 export function Timeline({
-  groups, rowFor, columns, selection, loadInDay, loadOutDay, onOpenOrder,
+  groups, rowFor, columns, selection, loadInDay, loadOutDay, onOpenOrder, expansion,
 }: {
   onOpenOrder: (subHireId: string) => void;
   groups: DayGroup[];
@@ -64,6 +65,7 @@ export function Timeline({
   selection: RowSelection;
   loadInDay: string;
   loadOutDay: string;
+  expansion?: RowExpansion;
 }) {
   const typeById = new Map(groups.flatMap((g) => g.services).map((s) => [s.id, s.type]));
   const glyph = (row: LineRowData) => {
@@ -82,9 +84,11 @@ export function Timeline({
               selection={selection}
               itemHeader="Service"
               leading={glyph}
+              leadColumn={logisticsLeadColumn}
+              expansion={expansion}
               className={cn(
                 "table-fixed",
-                "[&_td:nth-child(3)]:w-28 [&_td:nth-child(4)]:w-64 [&_td:nth-child(5)]:w-36 [&_td:nth-last-child(2)]:w-40 [&_td:nth-last-child(1)]:w-12",
+                "[&_td:nth-child(2)]:w-28 [&_td:nth-child(4)]:w-64 [&_td:nth-child(5)]:w-36 [&_td:nth-last-child(2)]:w-40 [&_td:nth-last-child(1)]:w-12",
                 i > 0 && "[&_thead]:hidden",
               )}
             />

@@ -90,9 +90,13 @@ function serviceBulk(c: ActionsCtx): BulkAction[] {
   });
 }
 
-/** The bulk verbs for whichever list is showing. */
+/**
+ * The bulk verbs for whichever list is showing. In the service timeline a crew call under a service has its own
+ * select box (L1): ticked alone it takes the crew verbs, ticked with services the services win (one verb set per bar).
+ */
 export function buildBulk(c: ActionsCtx): BulkAction[] {
-  return c.ui.view === "people" ? crewBulk(c) : serviceBulk(c);
+  if (c.ui.view === "people") return crewBulk(c);
+  return c.selectedServices.length === 0 && c.selectedCrew.length > 0 ? crewBulk(c) : serviceBulk(c);
 }
 
 /** The days on the timeline a service can be moved to, labelled for the menu. */

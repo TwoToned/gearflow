@@ -11,7 +11,7 @@ import userEvent from "@testing-library/user-event";
 import type { LogisticsService } from "@/lib/logistics-model";
 import { crewActions } from "@/lib/row-actions/crew";
 import { LineRowList } from "@/components/ui/line-row";
-import { logisticsColumns, serviceRow } from "../service-rows";
+import { logisticsColumns, logisticsLeadColumn, serviceRow } from "../service-rows";
 import { serviceCells } from "../service-cells";
 import { crewChildRows } from "../crew-children";
 import { ProjectCrewSection, projectCrewSummary } from "../project-crew";
@@ -52,7 +52,7 @@ function Harness({ s, canEdit = true, onSetStatus = vi.fn(), onAddCrew = vi.fn()
       onRequestAvailability: canEdit ? () => {} : undefined,
     }),
   });
-  return <LineRowList rows={[row]} columns={logisticsColumns()} itemHeader="Service" />;
+  return <LineRowList rows={[row]} columns={logisticsColumns()} leadColumn={logisticsLeadColumn} itemHeader="Service" />;
 }
 
 describe("crew rows under a service", () => {
@@ -88,11 +88,11 @@ describe("crew rows under a service", () => {
     expect(onSetStatus).toHaveBeenCalledWith(expect.objectContaining({ id: "a2" }), "OFFERED");
   });
 
-  it("the ⋯ carries the call verbs: a PENDING call can be sent an offer, removal is last", async () => {
+  it("the crew row ⋯ (its own column, not the status cell) carries the call verbs: a PENDING call can be sent an offer, removal is last", async () => {
     const user = userEvent.setup();
     render(<Harness s={service()} />);
     await user.click(screen.getByRole("button", { name: "Expand" }));
-    await user.click(screen.getByRole("button", { name: "Sam K status actions" }));
+    await user.click(screen.getByRole("button", { name: "Sam K actions" }));
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByRole("menuitem", { name: /Send offer/ })).toBeTruthy();
     const items = within(menu).getAllByRole("menuitem");

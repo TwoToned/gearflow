@@ -11,8 +11,9 @@ import { LineRowList } from "@/components/ui/line-row";
 import { dayRangeLabel, daySpanLabel, type LogisticsService } from "@/lib/logistics-model";
 import { logisticsPageMenu, type LogisticsPageCtx } from "@/lib/row-actions/logistics-page";
 import { ChargeCell, TypeGlyph, WhenCell, serviceCells } from "../service-cells";
-import { logisticsColumns, serviceRow, whereLine } from "../service-rows";
-import { useExpandAll } from "../use-expand-all";
+import { logisticsColumns, logisticsLeadColumn, serviceRow, whereLine } from "../service-rows";
+import { useServiceExpansion } from "../logistics-state";
+import { whereSubtitle } from "../where-subtitle";
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
@@ -78,17 +79,30 @@ describe("facts labels", () => {
   });
 });
 
+describe("where-line node (L8)", () => {
+  it("prints the same words as the plain subtitle, with a Directions link when the service has coordinates", () => {
+    const withGeo = svc({ latitude: -33.8, longitude: 151.2 } as never);
+    render(<>{whereSubtitle(withGeo, true)}</>);
+    expect(screen.getByRole("link", { name: "Directions" }).getAttribute("href")).toContain("-33.8,151.2");
+    expect(document.body.textContent).toContain(whereLine(withGeo, { truck: false }));
+  });
+
+  it("is absent with no address and no note, and has no link without coordinates", () => {
+    expect(whereSubtitle(svc({ address: "", notes: "", vehicleDescription: "" } as never), true)).toBeUndefined();
+    render(<>{whereSubtitle(svc({ latitude: null, longitude: null } as never), true)}</>);
+    expect(screen.queryByRole("link", { name: "Directions" })).toBeNull();
+  });
+});
+
 function ExpandHarness() {
-  const { ref, expandAll, collapseAll } = useExpandAll();
   const s = svc({ crewAssignments: [{ id: "a1", status: "CONFIRMED", estimatedCost: 450, resolvedRate: 450, resolvedRateType: "DAILY", crewMember: { id: "m1", firstName: "Priya", lastName: "K", image: null } }] });
   const row = serviceRow(s, { showCost: false });
+  const { expansion, expandAll: all } = useServiceExpansion([s]);
   return (
     <div>
-      <button onClick={expandAll}>expand</button>
-      <button onClick={collapseAll}>collapse</button>
-      <div ref={ref}>
-        <LineRowList rows={[row]} columns={logisticsColumns()} itemHeader="Service" />
-      </div>
+      <button onClick={all.expandAll}>expand</button>
+      <button onClick={all.collapseAll}>collapse</button>
+      <LineRowList rows={[row]} columns={logisticsColumns()} leadColumn={logisticsLeadColumn} itemHeader="Service" expansion={expansion} />
     </div>
   );
 }

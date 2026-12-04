@@ -278,7 +278,8 @@ function ChildDesktop({ child, columns, span, selection, wrapChild, leadColumn }
   const tr = (
     <tr data-child-row data-row-id={wrapChild ? child.id : undefined} className="h-11 bg-paper-2/40">
       <td className="pl-2">{selection && isSelectableChild(child) && <SelectBox row={child} selection={selection} size="sm" />}</td>
-      <td colSpan={leadColumn ? 2 : 1} className="pl-8 text-table-cell text-ink-2">
+      {leadColumn && <td className={cn("px-2", leadColumn.className)}>{leadColumn.cell(child)}</td>}
+      <td className="pl-8 text-table-cell text-ink-2">
         <span className="inline-flex min-w-0 items-center gap-2">
           {child.lead}
           <span className={cn("font-medium", child.struck && "text-muted line-through")}>{child.titleNode ?? child.title}</span>

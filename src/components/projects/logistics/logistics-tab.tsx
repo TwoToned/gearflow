@@ -32,14 +32,14 @@ import { Input } from "@/components/ui/input";
 import { LogisticsContent } from "./logistics-content";
 import { LogisticsDialogs } from "./logistics-dialogs";
 import { buildBulk, buildCrewMenu, buildPageMenu, buildServiceMenu, dayTargetsOf, offerRowsFor, type ActionsCtx } from "./logistics-actions";
-import { useLogisticsState } from "./logistics-state";
+import { useLogisticsState, useServiceExpansion } from "./logistics-state";
 import { crewRow } from "./people-view";
 import { useFormatters } from "@/components/providers/format-provider";
 import { PrintRunsheet } from "./print-runsheet";
 import { scheduleFromProject, siteFromProject } from "./schedule-from-project";
 import { logisticsColumns, logisticsCostView, logisticsTotalLines, serviceRow } from "./service-rows";
 import { useLogisticsData } from "./use-logistics-data";
-import { useExpandAll } from "./use-expand-all";
+import { whereSubtitle } from "./where-subtitle";
 import { useLogisticsWrites } from "./use-logistics-writes";
 import { useQuickAdd } from "./use-quick-add";
 
@@ -80,7 +80,7 @@ function useBodyModel(projectId: string, data: Data) {
   };
   const w = useLogisticsWrites(projectId);
   const ui = useLogisticsState();
-  const expandAll = useExpandAll();
+  const { expansion, expandAll } = useServiceExpansion(data.services);
   // What the server sent decides the cost view (job cost for the footer, pay for the rows).
   const cost = logisticsCostView(data.summary, data.services, ui.showCost);
 
@@ -126,7 +126,7 @@ function useBodyModel(projectId: string, data: Data) {
   });
   usePrintOnArrival(true);
   return {
-    crewShown, can, w, ui, expandRef: expandAll.ref, schedule, site, loadInDay, loadOutDay, where, groups, selection, actions, quick, pageMenu,
+    crewShown, can, w, ui, schedule, site, loadInDay, loadOutDay, where, groups, selection, actions, quick, pageMenu, expansion,
     showCost: cost.rows,
     showFooterCost: cost.footer,
   };
@@ -176,6 +176,7 @@ function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
       menu: serviceMenu(s),
       showCost: m.showCost,
       onOpen: () => ui.setEditId(s.id),
+      subtitle: whereSubtitle(s, true),
       cells: serviceCells(s, { onSetStatus: m.can.project ? (st) => void m.w.setServiceStatus([s], st) : undefined, showCost: m.showCost }),
       crewChildren: crewChildRows(s, {
         crewById,
@@ -213,8 +214,8 @@ function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
             </>
           }
         />
-        <div ref={m.expandRef}>
         <LogisticsContent
+          expansion={m.expansion}
           view={ui.view}
           hasServices={data.services.length > 0 || data.stops.length > 0}
           hasDates={!!m.loadInDay}
@@ -251,7 +252,6 @@ function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
           onOpenService={(s) => ui.setEditId(s.id)}
           onOpenOrder={ui.setOrderId}
         />
-        </div>
         <ListFooter m={m} data={data} />
       </div>
       <PhoneBar m={m} data={data} />

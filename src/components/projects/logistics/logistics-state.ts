@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import type { Lane } from "@/lib/logistics-model";
+import type { RowExpansion } from "@/components/ui/line-row";
 import type { LogisticsView } from "./lane-bar";
 
 /** Every piece of UI state the tab owns (view, lane, day, which dialog is open). State only, no logic. */
@@ -39,3 +40,24 @@ export function useLogisticsState() {
 }
 
 export type LogisticsState = ReturnType<typeof useLogisticsState>;
+
+/**
+ * Which service rows show their crew: the list's controlled `RowExpansion`, so the page menu's `Expand all` /
+ * `Collapse all` are real state (a row's own toggle reports through `onChange` too), not presses on the DOM.
+ */
+export function useServiceExpansion(services: readonly { id: string }[]) {
+  const [open, setOpen] = React.useState<ReadonlySet<string>>(() => new Set());
+  const expansion: RowExpansion = {
+    open,
+    onChange: (id, next) =>
+      setOpen((prev) => {
+        const out = new Set(prev);
+        if (next) out.add(id);
+        else out.delete(id);
+        return out;
+      }),
+  };
+  const expandAll = React.useCallback(() => setOpen(new Set(services.map((s) => s.id))), [services]);
+  const collapseAll = React.useCallback(() => setOpen(new Set()), []);
+  return { expansion, expandAll: { expandAll, collapseAll } };
+}

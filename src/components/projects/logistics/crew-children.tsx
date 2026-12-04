@@ -42,13 +42,13 @@ function windowText(row: CrewAssignmentRow | undefined): string {
   return [row.phase ? (phaseLabels[row.phase] ?? row.phase) : "", times].filter(Boolean).join(" · ");
 }
 
-function WhoCell({ a, row }: { a: LogisticsAssignment; row?: CrewAssignmentRow }) {
-  return (
-    <span className="inline-flex items-center gap-2">
-      <PersonAvatar name={personName(a)} src={a.crewMember.image ?? undefined} className="size-6" />
-      <span className="t-mono text-caption text-muted">{windowText(row) || "—"}</span>
-    </span>
-  );
+/** The crew member's avatar, the child row's leading slot (L1). */
+function CrewAvatar({ a }: { a: LogisticsAssignment }) {
+  return <PersonAvatar name={personName(a)} src={a.crewMember.image ?? undefined} className="size-6" />;
+}
+
+function WhoCell({ row }: { row?: CrewAssignmentRow }) {
+  return <span className="t-mono text-caption text-muted">{windowText(row) || "—"}</span>;
 }
 
 /** The call's cost fact; ABSENT when the server sent no pay (never a blank or `$0` standing in). */
@@ -73,11 +73,15 @@ function crewChildRow(s: LogisticsService, a: LogisticsAssignment, d: CrewChildD
     id: a.id,
     kind: "crew",
     title: personName(a),
+    // L1: the avatar leads, the call has its own select box and its verbs in the row ⋯ (not inside the status cell).
+    lead: <CrewAvatar a={a} />,
+    actioned: true,
+    menu: row ? d.menuFor(row) : undefined,
     tags: crewChildTags(row, d.conflicts[a.id]),
     facts: crewCostFacts(a, status.label),
     status,
     cells: {
-      when: <WhoCell a={a} row={row} />,
+      when: <WhoCell row={row} />,
       crew: <span className="text-table-cell text-ink-2">{row?.crewRole?.name ?? s.crewRole?.name ?? ""}</span>,
       // The rate per unit; a call with pay withheld (or none resolved) prints nothing, never `$0`.
       charge: <span className="font-mono text-table-cell tabular-nums text-ink-2">{rate ?? ""}</span>,
@@ -87,7 +91,6 @@ function crewChildRow(s: LogisticsService, a: LogisticsAssignment, d: CrewChildD
           options={STATUS_OPTIONS.filter((o) => o.key !== a.status)}
           onSelect={d.onSetStatus ? (k) => d.onSetStatus!(a, k) : undefined}
           label={`${personName(a)} status`}
-          menu={row ? d.menuFor(row) : undefined}
         />
       ),
     },

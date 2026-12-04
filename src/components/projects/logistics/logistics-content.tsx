@@ -2,6 +2,7 @@
 
 /** The list area: empty state, By person, phone day mode, or the desktop timeline. */
 import { EmptyState } from "@/components/ui/empty-state";
+import type { RowExpansion } from "@/components/ui/line-row";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { DayGroup, LogisticsService } from "@/lib/logistics-model";
 import type { ActionMenuSpec, FactColumn, LineRowData, RowSelection } from "@/lib/primitives/types";
@@ -36,6 +37,8 @@ export interface ContentProps {
   dayFooter?: React.ReactNode;
   /** Phone: change a crew call's status from the day's crew list (absent = a plain word). */
   onSetCrewStatus?: (assignmentId: string, current: string, status: string) => void;
+  /** The service rows' controlled expansion (Expand all / Collapse all). */
+  expansion?: RowExpansion;
 }
 
 export function LogisticsContent(p: ContentProps) {
@@ -92,6 +95,7 @@ export function LogisticsContent(p: ContentProps) {
         loadInDay={p.loadInDay}
         loadOutDay={p.loadOutDay}
         onOpenOrder={p.onOpenOrder}
+        expansion={p.expansion}
       />
       {p.projectCrew}
     </>

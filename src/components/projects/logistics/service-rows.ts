@@ -11,23 +11,30 @@ import {
   type LogisticsAssignment, type LogisticsService,
 } from "@/lib/logistics-model";
 import { shortDaysText } from "@/lib/crew-short-days";
+import type { LeadColumn } from "@/components/ui/line-row";
+import { factText } from "@/lib/primitives/facts";
 import type { ReactNode } from "react";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, StatusValue, TotalLine } from "@/lib/primitives/types";
 import { getStatusIntent } from "@/lib/status-colors";
 import { assignmentStatusLabels } from "@/lib/status-labels";
 
 /**
- * When · Crew · Charge · Status. Item is the title column. The cost and margin
+ * Crew · Charge · Status. When is the LEAD column before the title (L3, `timeline.tsx`); Item is the title column. The cost and margin
  * live UNDER the charge (`cost $380 · 37%`), not in columns of their own.
  */
 export function logisticsColumns(): FactColumn[] {
   return [
-    { id: "when", header: "When" },
     { id: "crew", header: "Crew" },
     { id: "charge", header: "Charge", align: "end" },
     { id: "status", header: "Status" },
   ];
 }
+
+/** When is the FIRST column (L3): a service's own When cell, and a crew child's window. Phone has no columns. */
+export const logisticsLeadColumn: LeadColumn = {
+  header: "When",
+  cell: (row) => row.cells?.when ?? (row.facts.when ? factText(row.facts.when) : null),
+};
 
 export const serviceStatusValue = (s: LogisticsService): StatusValue => ({
   label: SERVICE_STATUS_LABELS[s.status] ?? s.status,
@@ -137,6 +144,8 @@ type RowOpts = {
   cells?: Record<string, ReactNode>;
   /** Replaces the plain crew children (the interactive ones, with their menus and footer). */
   crewChildren?: LineRowData[];
+  /** Replaces the plain-text where-line (the pin and Directions link version). */
+  subtitle?: ReactNode;
 };
 
 /** When · Crew · Charge, plus Cost and Margin only when asked for AND the server sent the cost. */
@@ -164,7 +173,7 @@ export function serviceRow(s: LogisticsService, opts: RowOpts): LineRowData {
     id: s.id,
     kind: "service",
     title: s.title,
-    subtitle: serviceSubtitle(s, !!opts.cells?.when),
+    subtitle: opts.subtitle !== undefined ? opts.subtitle : serviceSubtitle(s, !!opts.cells?.when),
     tags: typeTag(s),
     // `n needed` lives in the crew cell on desktop; the flag by the title is the fallback when there is none.
     flags: short && !opts.cells?.crew ? [{ label: `${short} needed`, tone: "error" }] : undefined,

@@ -77,8 +77,8 @@ export async function createModel(page: Page, modelName: string): Promise<void> 
 export async function createAssetForModel(page: Page, modelName: string): Promise<void> {
   await page.goto("/assets/registry/new");
   await page.getByRole("button", { name: "Select a model" }).click();
-  await page.getByPlaceholder("Search models").fill(modelName);
-  await page.getByRole("button", { name: modelName, exact: true }).click();
+  await page.getByPlaceholder("Type a model, Enter picks the top result").fill(modelName);
+  await page.keyboard.press("Enter"); // search-first picker: Enter selects the top result (each result also prints the next tag, so no exact-name click)
   await page.getByRole("button", { name: "Create asset" }).click();
   await page.waitForURL(/\/assets\/registry\/(?!new$)[^/]+$/, { timeout: 20000 });
 }

@@ -36,6 +36,10 @@ export interface OrgDocumentSettings {
   /** Off by default — an invoice already carries its own payment terms/due
    *  date; T&Cs is opt-in there rather than always-on like the quote. */
   showTermsAndConditionsOnInvoice?: boolean;
+  /** Off by default — the per-line rate breakdown ("1 d @ $20.00") under an
+   *  item on the quote / invoice. Opt-in: the line total already says what
+   *  was charged. Absent or `false` = hidden. */
+  showPriceBreakdownOnDocs?: boolean;
   /** Org-authored plain text (no tokens) — bank name, BSB, account number,
    *  reference, etc. Rendered on the invoice only, directly after the totals
    *  block, omitted entirely when unset (same convention as T&Cs). */

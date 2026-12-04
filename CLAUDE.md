@@ -1295,6 +1295,17 @@ string); `UrlSavedViewsMenu` converts old `{filters, sortBy}` rows on read, don'
 A row/bulk verb exists only if an existing mutation backs it; bulk writes are per-row gated, name
 what they skipped and share ONE Undo closure (`announceListWrite`).
 
+`LineRowList` / `ListPage` slots (integration, FEATUREDOCS/07): `leadColumn` is a real desktop column before the title (Jobs
+`#`, Logistics `When`: its header and cell are part of the table, so a child row prints the same cell); `expansion`
+(`RowExpansion`) is controlled (`open` set + `onChange`, how Logistics' Expand all / Collapse all work) or just
+`defaultOpen`; `subtitle` may be a node (the phone folds the facts after it); a phone row prints `row.status` as a
+`StatusWord` above the right-side fact (S2). A non-accessory CHILD row opts into its own select box and ⋯ with
+`actioned: true` (plus `lead` / `titleNode`): never add a second per-kind rule in `isSelectableChild`. A CSV builder that
+has a money column takes `seesCost` / `money` as a REQUIRED argument (the caller's `callerSeesJobCost()` or the browser's own
+session read), never inferred from the rows: a service-identity payload always carries money. The job page's phone header is
+the in-page compact head (`DetailHeader` `phone`); every other record publishes its identity line and ⋯ to the shell top bar
+(`phoneIdentity`), and `editAsPrimary` makes `Edit` the red primary on People records (P6).
+
 ### Equipment tab (Phase 2a) — AddBar, one accessories editor, one shortfall mutation
 The Equipment tab is `LineRowList` sections (`equipment-sections.tsx`); the toolbar's primary `+ Add` (`A`; a popover, a sheet
 plus a sticky red `+ Add line` bar on a phone, `equipment-add-bar.tsx` over the generic `AddBarCommand`) **replaces the old

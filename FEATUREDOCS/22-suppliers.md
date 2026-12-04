@@ -324,6 +324,10 @@ the job-cost line). Order record: ⋯ gains Attach / Replace supplier invoice…
 
 ### Record Overview, rail, History, Contacts and Files (UX fidelity run 2, spec §9m)
 
+- **`Edit` is the red primary on every People record** (P6, integration): `RecordShell` passes `editAsPrimary` to `DetailHeader`, so
+  `Edit` is the one red button in the head, and a record that has its own primary (`Record test`) keeps `Edit` as the quiet line
+  button beside it. The phone keeps the sticky `Edit` above the bottom nav.
+
 - **One Overview kit** (`src/components/people/record-overview.tsx`): `OverviewHero` (overline, headline, lead, health
   rows), `FactsBand` / `Column`, `OverviewRows` (`Open jobs n · All 14 jobs ›`, `Open orders`, `Upcoming calls`),
   `NotesBlock` (`Edit notes` / `Add a note`), `RecentBlock` (the newest four audit rows, `History ›`), and `RailBlock` /

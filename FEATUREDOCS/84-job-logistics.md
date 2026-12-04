@@ -111,12 +111,17 @@ Schema: additive only (two union members, three optional fields, two phase membe
   where-line also prints the contact phone.
 - **Charge cell** (`ChargeCell`): the price, an `on quote` micro-label, and with `Show cost` and a
   server-sent cost, `cost $380 · 37%` (margin % of the charge, red when negative) UNDER it. There are
-  no Cost / Margin columns any more; the columns are `When · Crew · Charge · Status`. An unpriced
+  no Cost / Margin columns any more; the table reads `When` (the list's `leadColumn`, before the title: `logisticsLeadColumn`) then `Crew · Charge · Status`. An unpriced
   service with a cost reads `internal`, never `$0`. Cost is absent below the pay line, so the line is.
 - **Type glyph** (`TypeGlyph`, lucide icon per type) through `LineRowList`'s `leading` slot.
-- **Expand all / Collapse all** in the page menu (only when some service has crew rows).
-  `LineRow` owns each row's expansion, so `use-expand-all.ts` presses the rows' own toggles inside the
-  timeline container. A `defaultExpanded` / controlled `expanded` prop on `LineRow` would replace it.
+- **Expand all / Collapse all** in the page menu (only when some service has crew rows) are real state: `useServiceExpansion`
+  (`logistics-state.ts`) owns the controlled `RowExpansion` handed to the timeline's `LineRowList`; `use-expand-all.ts` (the DOM-click
+  workaround) is gone.
+- **Where-line node** (L8, `where-subtitle.tsx`): a pin, the same `whereLine` words and a `Directions` link when the service has
+  coordinates, as the row's node `subtitle`.
+- **Crew rows** (L1): each call is an `actioned` child: the avatar is the `lead`, its window prints in the When column, it has its
+  own select box and its verbs in the row ⋯ (not inside the status cell). A crew call ticked alone takes the crew bulk verbs
+  (`buildBulk`); ticked with services, the services win.
 - **Project timeline PDF** in the page menu (`/api/documents/timeline/<id>`).
 - **Facts strip**: `Thu 12 – Sat 14 Nov` with a `3 days` sub-line; Load in / out carry the weekday.
 

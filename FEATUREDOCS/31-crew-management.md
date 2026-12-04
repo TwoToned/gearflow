@@ -1220,5 +1220,4 @@ does not rewrite crew times — only an actual schedule change does.
   The read also returns `jobs` (the Job filter's options). Rate header is `Rate`.
 - Edit entry's footer has a two-step `Delete entry` (hidden for Exported); Log time is one sheet (people ticks + the shared hours, `createManyNative`, one Undo).
 - The planner's page ⋯ gains `Export this week` (the server timesheet CSV for the seven days on screen, pay columns decided server-side) and `Print` (`plannerReportingItems`).
-  The roles sheet row is Role (with department) / Rate type / Cost / Charge with a `/day` or `/h` unit. Not built: `N people` under a role (no per-role count in the list read) and the
-  single timesheets footer totals line (it needs `ListPage`'s footer).
+  The roles sheet row is Role (with department) / Rate type / Cost / Charge with a `/day` or `/h` unit. Not built: `N people` under a role (no per-role count in the list read). The single timesheets totals line (`Totals · 361h · $16,962`, pay only for a pay-visible caller) is `ListPage`'s `footer` slot (integration).

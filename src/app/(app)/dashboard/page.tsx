@@ -92,6 +92,9 @@ export default function DashboardPage() {
     <div className="space-y-6 max-md:pb-20">
       <FadeIn>
         <PageHeader
+          // One row at every width: on a phone the only action is the ⋯, so it sits right of the greeting
+          // (prototype phone head) instead of stacking under the date as a row of its own.
+          className="flex-row items-start justify-between"
           title={homeTitle(now, myHome?.userName)}
           description={[formatDateLong(now), (activeOrg as { name?: string } | undefined)?.name].filter(Boolean).join(" · ")}
           actions={

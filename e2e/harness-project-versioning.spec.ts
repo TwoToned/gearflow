@@ -89,6 +89,8 @@ test.describe("harness: project versioning v2", () => {
       // Enter does nothing while the filtered list is empty (the just-created model may not have reached the lookups yet): wait for its option first.
       await page.getByRole("button", { name: new RegExp(modelName) }).first().waitFor({ timeout: 40000 });
       await page.keyboard.press("Enter");
+      // The tag is required and prefilled asynchronously: Create before it lands fails validation.
+      await expect(page.locator("#asset-tag")).not.toHaveValue("", { timeout: 20000 });
       await page.getByRole("button", { name: "Create asset" }).click();
       await expect(page).toHaveURL(/\/assets\/registry\/(?!new$)[^/]+$/, { timeout: 20000 });
     });
@@ -188,13 +190,13 @@ test.describe("harness: project versioning v2", () => {
       // Stage strip (StageFilter toggles named "<word> <count>") + the section's "Select all in …" box.
       const stage = (word: RegExp) => page.getByRole("toolbar", { name: "Job stage" }).getByRole("button", { name: word });
       const tickAll = page.getByRole("checkbox", { name: /^Select all in/ }).first();
-      await stage(/^To pick/).click();
+      await stage(/To pick$/).click();
       await tickAll.click();
       await page.getByRole("button", { name: /^Prep( \d+)?( \+ accessories)?$/ }).click();
-      await stage(/^Prepped/).click();
+      await stage(/Prepped$/).click();
       await tickAll.click();
       await page.getByRole("button", { name: /^Deploy \(\d+\)$/ }).click();
-      await expect(stage(/^Out 1$/)).toBeVisible({ timeout: 20000 });
+      await expect(stage(/^1 Out$/)).toBeVisible({ timeout: 20000 });
     });
 
     await test.step("create a new version that removes the checked-out line", async () => {
@@ -225,7 +227,7 @@ test.describe("harness: project versioning v2", () => {
 
     await test.step("the checked-out gear stays on the job (still shown as deployed in the warehouse)", async () => {
       await openJobWarehouse(page);
-      await expect(page.getByRole("toolbar", { name: "Job stage" }).getByRole("button", { name: /^Out 1$/ })).toBeVisible({ timeout: 20000 });
+      await expect(page.getByRole("toolbar", { name: "Job stage" }).getByRole("button", { name: /^1 Out$/ })).toBeVisible({ timeout: 20000 });
     });
   });
 

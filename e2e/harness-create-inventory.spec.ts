@@ -84,6 +84,8 @@ test.describe("harness: create inventory", () => {
       // Enter does nothing while the filtered list is empty (the just-created model may not have reached the lookups yet): wait for its option first.
       await page.getByRole("button", { name: new RegExp(modelName) }).first().waitFor({ timeout: 40000 });
       await page.keyboard.press("Enter");
+      // The tag is required and prefilled asynchronously: Create before it lands fails validation.
+      await expect(page.locator("#asset-tag")).not.toHaveValue("", { timeout: 20000 });
       await page.getByRole("button", { name: "Create asset" }).click();
       await expect(page).toHaveURL(/\/assets\/registry\/(?!new$)[^/]+$/, { timeout: 20000 });
 

@@ -146,6 +146,8 @@ test.describe("harness: primary revenue path", () => {
       // Enter does nothing while the filtered list is empty (the just-created model may not have reached the lookups yet): wait for its option first.
       await page.getByRole("button", { name: new RegExp(modelName) }).first().waitFor({ timeout: 40000 });
       await page.keyboard.press("Enter");
+      // The tag is required and prefilled asynchronously: Create before it lands fails validation.
+      await expect(page.locator("#asset-tag")).not.toHaveValue("", { timeout: 20000 });
       await page.getByRole("button", { name: "Create asset" }).click();
       await expect(page).toHaveURL(/\/assets\/registry\/(?!new$)[^/]+$/, { timeout: 20000 });
     });
@@ -235,22 +237,22 @@ test.describe("harness: primary revenue path", () => {
       const stage = (word: RegExp) => page.getByRole("toolbar", { name: "Job stage" }).getByRole("button", { name: word });
       const tickAll = page.getByRole("checkbox", { name: /^Select all in/ }).first();
 
-      await clickRacingAssignDialog(page, stage(/^To pick/));
+      await clickRacingAssignDialog(page, stage(/To pick$/));
       await clickRacingAssignDialog(page, tickAll);
       await clickRacingAssignDialog(page, page.getByRole("button", { name: /^Prep( \d+)?( \+ accessories)?$/ }));
       await resolveAssignAssetsDialogIfPresent(page);
 
-      await clickRacingAssignDialog(page, stage(/^Prepped/));
+      await clickRacingAssignDialog(page, stage(/Prepped$/));
       await clickRacingAssignDialog(page, tickAll);
       await clickRacingAssignDialog(page, page.getByRole("button", { name: /^Deploy \(\d+\)$/ }));
       await resolveAssignAssetsDialogIfPresent(page);
 
-      await expect(stage(/^Out 1$/)).toBeVisible();
+      await expect(stage(/^1 Out$/)).toBeVisible();
     });
 
     await test.step("return the gear (flow 9)", async () => {
       const stage = (word: RegExp) => page.getByRole("toolbar", { name: "Job stage" }).getByRole("button", { name: word });
-      await clickRacingAssignDialog(page, stage(/^Out/));
+      await clickRacingAssignDialog(page, stage(/Out$/));
       await clickRacingAssignDialog(page, page.getByRole("checkbox", { name: /^Select all in/ }).first());
       await clickRacingAssignDialog(page, page.getByRole("button", { name: /^Return \(\d+\)$/ }));
       // The return check (spec §9.5) opens first: condition defaults to "Good", so the happy path just confirms it.
@@ -258,8 +260,8 @@ test.describe("harness: primary revenue path", () => {
       await expect(returnCheck.getByRole("radio", { name: "Good" })).toBeChecked();
       await returnCheck.getByRole("button", { name: "Return", exact: true }).click();
 
-      await expect(stage(/^Returned 1$/)).toBeVisible();
-      await expect(stage(/^Out 0$/)).toBeVisible();
+      await expect(stage(/^1 Returned$/)).toBeVisible();
+      await expect(stage(/^0 Out$/)).toBeVisible();
     });
   });
 });

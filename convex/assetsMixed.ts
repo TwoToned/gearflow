@@ -81,8 +81,8 @@ function printRow(r: MixedRow, cat: MixedCatalog, g: Guards) {
 async function loadCatalog(ctx: QueryCtx, orgId: string): Promise<MixedCatalog> {
   const [models, categories, locations] = await Promise.all([
     ctx.db.query("models").withIndex("by_organizationId", (q) => q.eq("organizationId", orgId)).collect(), // r9.8-ok: bounded per-org catalog/config map (list enrichment) — see docs/exceptions.md R-8.3.3
-    ctx.db.query("categories").withIndex("by_organizationId", (q) => q.eq("organizationId", orgId)).collect(), // r9.8-ok: same
-    ctx.db.query("locations").withIndex("by_organizationId", (q) => q.eq("organizationId", orgId)).collect(), // r9.8-ok: same
+    ctx.db.query("categories").withIndex("by_organizationId", (q) => q.eq("organizationId", orgId)).collect(), // r9.8-ok: same, see docs/exceptions.md R-8.3.3
+    ctx.db.query("locations").withIndex("by_organizationId", (q) => q.eq("organizationId", orgId)).collect(), // r9.8-ok: same, see docs/exceptions.md R-8.3.3
   ]);
   return {
     models: new Map(models.map((m) => [m.id, m])),
@@ -122,7 +122,7 @@ export const listPage = query({
     const cat = await loadCatalog(ctx, a.orgId);
     const [assets, bulks] = await Promise.all([
       ctx.db.query("assets").withIndex("by_organizationId", (q) => q.eq("organizationId", a.orgId)).collect(), // r9.8-ok: server-side filter/sort/paginate over the org set, as assets.listPage — see docs/exceptions.md R-8.3.3
-      canBulk ? ctx.db.query("bulkAssets").withIndex("by_organizationId", (q) => q.eq("organizationId", a.orgId)).collect() : Promise.resolve([]), // r9.8-ok: same (also feeds the strip's All / Retired counts)
+      canBulk ? ctx.db.query("bulkAssets").withIndex("by_organizationId", (q) => q.eq("organizationId", a.orgId)).collect() : Promise.resolve([]), // r9.8-ok: same (also feeds the strip's All / Retired counts), see docs/exceptions.md R-8.3.3
     ]);
     const rows = selectRows({ assets, bulks }, { f: a, cat, key, due, now, active, kind: a.kind, bulkReadable: canBulk });
     const sorted = sortMixed(rows, mixedSortKey(a.sortBy), a.sortOrder === "desc" ? -1 : 1, cat);

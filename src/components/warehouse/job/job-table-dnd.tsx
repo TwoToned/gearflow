@@ -4,6 +4,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { GripVertical } from "lucide-react";
+import { ROW_GRIP_CLASS, ROW_GRIP_SPACER_CLASS } from "@/components/ui/row-grip";
 import { cn } from "@/lib/utils";
 import type { LineRowData, RowSelection } from "@/lib/primitives/types";
 import type { JobSection } from "@/lib/warehouse-job-rows";
@@ -35,10 +36,10 @@ function DraggableRow({ row, holdAnywhere, children }: { row: LineRowData; holdA
   return <RowDragContext.Provider value={{ attributes: attributes as unknown as DragValue["attributes"], listeners, setActivatorNodeRef }}>{el}</RowDragContext.Provider>;
 }
 
-/** The grip in a row's select cell. Blank space for a row that cannot be dragged. */
+/** The grip in a row's title cell, before the chevron. Blank space for a row that cannot be dragged. */
 function JobRowGrip() {
   const ctx = React.useContext(RowDragContext);
-  if (!ctx) return <span aria-hidden="true" className="inline-block size-6" />;
+  if (!ctx) return <span aria-hidden="true" className={ROW_GRIP_SPACER_CLASS} />;
   /* eslint-disable react-hooks/refs -- dnd-kit's activator ref callback, passed through context */
   return (
     <button
@@ -47,9 +48,9 @@ function JobRowGrip() {
       {...ctx.attributes}
       {...(ctx.listeners as React.HTMLAttributes<HTMLButtonElement>)}
       aria-label="Drag to move to a case"
-      className="grid size-6 shrink-0 cursor-grab touch-none place-items-center text-muted hover:text-ink"
+      className={ROW_GRIP_CLASS}
     >
-      <GripVertical className="size-4" aria-hidden="true" />
+      <GripVertical className="size-3.5" aria-hidden="true" />
     </button>
   );
   /* eslint-enable react-hooks/refs */

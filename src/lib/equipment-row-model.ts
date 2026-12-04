@@ -13,7 +13,7 @@
 import type { LineItemData } from "@/components/projects/equipment-row-types";
 import { describeRow } from "@/components/projects/equipment-row-descriptors";
 import type { OverbookedInfo, StockPosition } from "@/lib/overbooking-core";
-import type { Fact, FactColumn, RowFlag, RowKind } from "@/lib/primitives/types";
+import type { Fact, FactColumn, RowFlag, RowKind, RowKindTag } from "@/lib/primitives/types";
 import { getStatusIntent } from "@/lib/status-colors";
 import { subHireStatusLabels } from "@/lib/status-labels";
 import { GEAR_STAGE_LABELS, type GearStageKey } from "@/lib/vocabulary";
@@ -24,10 +24,10 @@ import { GEAR_STAGE_LABELS, type GearStageKey } from "@/lib/vocabulary";
  * Unit). `equipmentColumns(showCost)` in the sections module adds Cost · Margin.
  */
 export const EQUIPMENT_COLUMNS: FactColumn[] = [
-  { id: "availability", header: "Availability" },
-  { id: "qty", header: "Qty", align: "end" },
-  { id: "unit", header: "Unit", align: "end" },
-  { id: "total", header: "Total", align: "end" },
+  { id: "availability", header: "Availability", nowrap: true },
+  { id: "qty", header: "Qty", align: "end", nowrap: true },
+  { id: "unit", header: "Unit", align: "end", nowrap: true },
+  { id: "total", header: "Total", align: "end", nowrap: true },
 ];
 
 /** What the row needs from its surroundings; everything is optional. */
@@ -66,22 +66,22 @@ export function rowKind(item: LineItemData): RowKind {
   return "gear";
 }
 
-const KIND_TAG: Partial<Record<RowKind, string>> = {
-  kit: "Kit",
-  subhire: "Sub-hire",
-  custom: "Custom",
-  sale: "Sale",
-  container: "Container",
+/** Each kind's tag (prototype `.tag-kit` / `.tag-sub` / `.tag`); a Project Group's `Group · n` is on its own head. */
+const KIND_TAG: Partial<Record<RowKind, RowKindTag>> = {
+  kit: { label: "Kit", tone: "amber" },
+  subhire: { label: "Sub-hire", tone: "purple" },
+  custom: { label: "Custom", tone: "neutral" },
+  sale: { label: "Sale", tone: "neutral" },
+  container: { label: "Container", tone: "neutral" },
 };
 
-/** Kind tags: `Kit`, `Sale · new stock` / `Sale · from fleet`, ... (a Project Group says `Group` on its own head). */
-function tagsFor(item: LineItemData, kind: RowKind): string[] {
+/** The kind tag after the title: `Kit`, `Sub-hire`, `Custom`, `Sale · new stock` / `Sale · from fleet` (fleet gear is amber, as in the prototype). */
+export function kindTagFor(item: LineItemData, kind: RowKind): RowKindTag | undefined {
   const base = KIND_TAG[kind];
-  if (!base) return [];
-  if (kind !== "sale") return [base];
-  if (item.saleMode === "FROM_RENTAL_STOCK") return [base, "from fleet"];
-  if (item.saleMode === "NEW_STOCK") return [base, "new stock"];
-  return [base];
+  if (!base || kind !== "sale") return base;
+  if (item.saleMode === "FROM_RENTAL_STOCK") return { label: `${base.label} · from fleet`, tone: "amber" };
+  if (item.saleMode === "NEW_STOCK") return { label: `${base.label} · new stock`, tone: "neutral" };
+  return base;
 }
 
 /** Serial tags assigned to the line, e.g. `["LX-01", "LX-02"]`. */
@@ -218,7 +218,8 @@ export interface EquipmentRowModel {
   kind: RowKind;
   title: string;
   subtitle?: string;
-  tags: string[];
+  /** The kind, as a tinted tag right after the title (`Kit`, `Sub-hire`, `Sale · from fleet`). */
+  kindTag?: RowKindTag;
   flags: RowFlag[];
   facts: Record<string, Fact>;
   /** The phone card: the total bold on the right with `×qty` under it (spec §7.1, phone). */
@@ -239,7 +240,7 @@ export function equipmentRowModel(item: LineItemData, ctx: EquipmentRowCtx = {})
     kind,
     title: item.description || item.model?.name || "Item",
     subtitle: subtitleOf(item, ctx, kind),
-    tags: tagsFor(item, kind),
+    kindTag: kindTagFor(item, kind),
     flags: flagsFor(item, ctx),
     facts,
     phone: { right: facts.total, under: `×${item.quantity}`, hide: ["qty", "unit", "total"] },

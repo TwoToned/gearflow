@@ -10,7 +10,7 @@ import {
 } from "@/components/warehouse/warehouse-types";
 import { isRelocatedLineId } from "@/components/warehouse/relocate-accessories";
 import { deriveItemStage, type WarehouseStageKey } from "@/components/warehouse/warehouse-stages";
-import type { ActionMenuSpec, LineRowData, LineRowSectionData, StateGlyph } from "@/lib/primitives/types";
+import type { ActionMenuSpec, LineRowData, LineRowSectionData, RowKindTag, StateGlyph } from "@/lib/primitives/types";
 import { accessoryFacts, casesText, lineTag, statusFlagsFor, subLineFor, tagsText, unitChipsFor } from "@/lib/warehouse-job-row-facts";
 import type { RowFacts, SkippedAccessory } from "@/lib/warehouse-row-facts-view";
 import { getStatusIntent } from "@/lib/status-colors";
@@ -100,6 +100,14 @@ function kindOf(li: LineItem): LineRowData["kind"] {
   return li.isCustomItem ? "custom" : "gear";
 }
 
+/** The kind tag after the title (prototype `.tag-kit`): a kit says `Kit`, a sub-hired line `Sub-hire`; the same look as Equipment. */
+function kindTagOf(li: LineItem): RowKindTag | undefined {
+  const kind = kindOf(li);
+  if (kind === "kit") return { label: "Kit", tone: "amber" };
+  if (kind === "subhire") return { label: "Sub-hire", tone: "purple" };
+  return undefined;
+}
+
 function tagsOf(li: LineItem): string[] {
   const tags = [li.asset?.assetTag ?? li.bulkAsset?.assetTag, li.kit?.assetTag, li.subHireId && li.supplier?.name ? `via ${li.supplier.name}` : null];
   return tags.filter((t): t is string => !!t);
@@ -184,7 +192,7 @@ export function buildJobRow(li: LineItem, ctx: JobRowsCtx, packWithParent: (acce
   const members = memberVerify ? kitMemberRows(li, memberVerify) : [];
   const children = members.concat(accessoryRows(li, packWithParent, (a) => { const id = resolveItemContainerId(a); return id ? ctx.containerLabelById.get(id) ?? null : null; }, ctx.verify, ctx), skippedRows(li, ctx));
   return {
-    id: li.id, kind: kindOf(li), title: modelDisplayName(li), tags: tagsOf(li),
+    id: li.id, kind: kindOf(li), title: modelDisplayName(li), tags: tagsOf(li), kindTag: kindTagOf(li),
     glyphs: glyphsFor(li, ctx),
     facts: { qty: { kind: "qty", value: stageQuantity(li, ctx.stage) }, ...(place ? { place: { kind: "place" as const, label: place } } : {}) },
     status: stageStatus(ctx.stage),

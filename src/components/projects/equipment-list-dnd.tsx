@@ -6,6 +6,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 
+import { ROW_GRIP_CLASS, ROW_GRIP_SPACER_CLASS } from "@/components/ui/row-grip";
 import { cn } from "@/lib/utils";
 import { dropHighlightClass, type DropHighlight } from "./equipment-row-types";
 
@@ -89,10 +90,10 @@ export function SortableWrap(props: {
   );
 }
 
-/** The grip in a row's select cell (desktop). Blank space for rows that cannot be dragged. */
+/** The grip in a row's title cell, before the chevron (desktop). Blank space for rows that cannot be dragged. */
 export function DragGrip() {
   const ctx = React.useContext(RowDragContext);
-  if (!ctx) return <span aria-hidden="true" className="inline-block size-6" />;
+  if (!ctx) return <span aria-hidden="true" className={ROW_GRIP_SPACER_CLASS} />;
   /* eslint-disable react-hooks/refs -- dnd-kit's activator ref callback + listeners from useSortable, passed through context; not a React ref read */
   return (
     <button
@@ -101,9 +102,9 @@ export function DragGrip() {
       {...ctx.attributes}
       {...(ctx.listeners as React.HTMLAttributes<HTMLButtonElement>)}
       aria-label="Drag to reorder"
-      className="grid size-6 shrink-0 cursor-grab touch-none place-items-center text-muted hover:text-ink"
+      className={ROW_GRIP_CLASS}
     >
-      <GripVertical className="size-4" aria-hidden="true" />
+      <GripVertical className="size-3.5" aria-hidden="true" />
     </button>
   );
   /* eslint-enable react-hooks/refs */

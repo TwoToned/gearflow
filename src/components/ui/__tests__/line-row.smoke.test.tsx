@@ -104,7 +104,8 @@ describe("LineRow", () => {
     expect(card.textContent).not.toContain("$10.00"); // no cents in lists
     const more = screen.getAllByRole("button", { name: /actions$/ })[0];
     expect(more.className).toContain("size-10");
-    expect(screen.getAllByRole("checkbox")[0].className).toContain("[&>span]:size-[22px]");
+    // The Checkbox owns its phone size (22px box, prototype `.lrow .cb`), not a per-list override.
+    expect(screen.getAllByRole("checkbox")[0].querySelector("[data-checkbox-box]")!.className).toContain("max-md:size-[22px]");
     await waitFor(() => expect(screen.getAllByRole("button", { name: /actions$/ })).toHaveLength(3));
   });
 
@@ -223,12 +224,14 @@ describe("LineRowSection", () => {
     expect(screen.getByRole("button", { name: "Lighting actions" })).toBeTruthy();
   });
 
-  it("depth 1 indents the title and lightens the band", () => {
-    render(<table><tbody><LineRowSection section={{ ...section, depth: 1 }} columns={columns} /></tbody></table>);
+  it("depth 1 is a line in its category: no band, its box in the same 48px select column as every row", () => {
+    render(<table><tbody><LineRowSection section={{ ...section, depth: 1, selectState: "none" }} columns={columns} /></tbody></table>);
     const tr = document.querySelector("tr[data-section-id='s']")!;
     expect(tr.getAttribute("data-depth")).toBe("1");
-    expect(tr.className).toContain("bg-paper-2/20");
-    expect(tr.querySelector("div")!.className).toContain("pl-6");
+    expect(tr.className).not.toContain("bg-paper-2");
+    const slot = screen.getByRole("checkbox", { name: "Select all in Lighting" }).parentElement!;
+    expect(slot.className).toContain("w-12");
+    expect(tr.querySelector("div")!.className).not.toContain("pl-6");
   });
 
   it("desktop cells: aligned column cells, ⋯ in its own cell, amount omitted, wrapSection reaches the <tr>; phone ignores cells", async () => {
@@ -463,5 +466,107 @@ describe("selectable accessory children", () => {
     await user.click(screen.getByRole("checkbox", { name: "Select Par" }));
     await user.keyboard("{/Shift}");
     expect(screen.getByTestId("sel").textContent).toBe("p,acc1,q");
+  });
+});
+
+describe("LineRow: nesting and kind tags (prototype `tr.child`, `.tag-kit` / `.tag-grp`)", () => {
+  const cat = { id: "cat", title: "Wireless Mics", selectState: "none" as const, onToggleSelect: vi.fn() };
+  const grp = { id: "grp", title: "16 CH EW", depth: 1 as const, kindTag: { label: "Group · 2", tone: "blue" as const }, selectState: "none" as const, onToggleSelect: vi.fn() };
+  const loose: LineRowData = {
+    id: "kit", kind: "kit", title: "RF Kit", kindTag: { label: "Kit", tone: "amber" }, facts: {},
+    children: [{ id: "kit-m", kind: "gear", title: "Receiver", facts: {} }],
+  };
+  const members: LineRowData[] = [
+    { id: "m1", kind: "gear", title: "EW-DX SK", facts: {} },
+    { id: "m2", kind: "gear", title: "EW-DX SKM", facts: {} },
+  ];
+  const sections: LineRowListSection[] = [
+    { section: cat, rows: [loose] },
+    { section: grp, rows: members },
+  ];
+
+  function Nested() {
+    const selection = useRowSelection(visibleRowIds(sections));
+    return <LineRowList sections={sections} columns={columns} selection={selection} dragHandle={() => <span data-testid="grip" />} />;
+  }
+
+  beforeEach(() => {
+    mobile.value = false;
+  });
+
+  it("desktop: a group's members are indented, marked ↳ and quieter; a top-level line is not", () => {
+    render(<Nested />);
+    const member = document.querySelector("tr[data-row-id='m1']")!;
+    expect(member.getAttribute("data-depth")).toBe("1");
+    expect(member.querySelector("[data-child-glyph]")?.textContent).toBe("↳");
+    const titleCell = member.querySelectorAll("td")[1];
+    expect(titleCell.className).toContain("pl-10");
+    expect(within(member as HTMLElement).getByText("EW-DX SK").className).toContain("text-ink-2");
+    const top = document.querySelector("tr[data-row-id='kit']")!;
+    expect(top.hasAttribute("data-depth")).toBe(false);
+    expect(top.querySelector("[data-child-glyph]")).toBeNull();
+    // members keep their own box (selection semantics unchanged)
+    expect(screen.getByRole("checkbox", { name: "Select EW-DX SK" })).toBeTruthy();
+  });
+
+  it("desktop: a kit member under its kit is indented and marked ↳ too", async () => {
+    render(<Nested />);
+    await userEvent.click(screen.getByRole("button", { name: "Expand" }));
+    const child = document.querySelector("tr[data-child-row][data-depth='1']")!;
+    expect(child.textContent).toContain("Receiver");
+    expect(child.querySelector("[data-child-glyph]")).not.toBeNull();
+    expect(child.querySelectorAll("td")[1].className).toContain("pl-10");
+  });
+
+  it("desktop: a kit and a group carry different tinted kind tags", () => {
+    render(<Nested />);
+    expect(screen.getByText("Kit").getAttribute("data-kind-tag")).toBe("amber");
+    expect(screen.getByText("Group · 2").getAttribute("data-kind-tag")).toBe("blue");
+  });
+
+  it("desktop: the header, category, group and row boxes all sit in the one 48px select column; the grip is in the title cell", () => {
+    render(<Nested />);
+    const cellOf = (name: string) => screen.getByRole("checkbox", { name }).parentElement!;
+    expect(cellOf("Select page").className).toContain("w-12 pl-1 pr-0");
+    expect(cellOf("Select RF Kit").className).toContain("w-12 pl-1 pr-0");
+    expect(cellOf("Select all in Wireless Mics").className).toContain("w-12");
+    expect(cellOf("Select all in 16 CH EW").className).toContain("w-12");
+    const grip = document.querySelector("tr[data-row-id='kit'] [data-testid='grip']")!;
+    expect(grip.closest("td")).toBe(document.querySelector("tr[data-row-id='kit']")!.querySelectorAll("td")[1]);
+  });
+
+  it("phone: a member card is indented and marked ↳", () => {
+    mobile.value = true;
+    render(<Nested />);
+    const card = document.querySelector("[data-row-id='m1']")!;
+    expect(card.getAttribute("data-depth")).toBe("1");
+    expect(card.querySelector("[data-child-glyph]")).not.toBeNull();
+  });
+});
+
+describe("LineRow: one-line cells (status, money, qty, availability, tags); the item cell truncates", () => {
+  beforeEach(() => {
+    mobile.value = false;
+  });
+
+  it("a nowrap column keeps its cells on one line; figures and availability are one line anyway; the title cell fills and truncates", () => {
+    const cols: FactColumn[] = [
+      { id: "availability", header: "Availability", nowrap: true },
+      { id: "tag", header: "Asset tag · case" },
+      { id: "qty", header: "Qty", align: "end" },
+    ];
+    const row: LineRowData = {
+      id: "r", kind: "gear", title: "A very long item name", facts: { availability: { kind: "availability", state: "ok", free: 0, of: 1 }, qty: { kind: "qty", value: 3 } },
+      tagsCell: { tags: "TTP00016, TTP00017, TTP00018", cases: "Tactix Case" },
+    };
+    render(<LineRowList rows={[row]} columns={cols} />);
+    const tds = document.querySelector("tr[data-row-id='r']")!.querySelectorAll("td");
+    expect(tds[1].className).toContain("max-w-0");
+    expect(tds[2].className).toContain("whitespace-nowrap");
+    expect(screen.getByText("0 of 1 free").className).toContain("whitespace-nowrap");
+    expect(screen.getByText("3").className).toContain("whitespace-nowrap");
+    const tag = screen.getByTitle("TTP00016, TTP00017, TTP00018 · Tactix Case");
+    expect(tag.className).toContain("truncate");
+    expect(tag.className).toContain("min-w-40");
   });
 });

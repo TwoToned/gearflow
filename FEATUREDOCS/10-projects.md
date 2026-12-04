@@ -433,7 +433,9 @@ untouched. An auto-priced line instead stores:
 - `priceBreakdown = JSON.stringify({ weeks, days, weeklyRate, dailyRate, capped })`
   — the previously-dead `projectLineItems.priceBreakdown` field, now
   populated. Rendered in the UI/PDFs as e.g. `"2 wk @ $150.00 + 3 d @ $30.00"`
-  or `"charged as 1 wk (capped)"` (`formatPriceBreakdown`).
+  or `"charged as 1 wk (capped)"` (`formatPriceBreakdown`). On the quote /
+  invoice only when the org opts in (`documents.showPriceBreakdownOnDocs`,
+  FEATUREDOCS/13).
 
 Auto-pricing triggers in `addLineItemSmartNative` on ANY model-backed line
 with no manual `unitPrice` set — the old auto-pricing only fired for

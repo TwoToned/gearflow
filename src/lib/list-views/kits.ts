@@ -45,12 +45,12 @@ export const KIT_ITEM_SORT_KEY = "assetTag";
 
 /** Items / Complete / On job / Location by default; Value (what was paid), Condition and Tags are opt-in (D43). */
 export const KIT_COLUMNS: FactColumn[] = [
-  { id: "items", header: "Items", align: "end" },
-  { id: "complete", header: "Complete", sortKey: "state" },
+  { id: "items", header: "Items", align: "end", nowrap: true },
+  { id: "complete", header: "Complete", sortKey: "state", nowrap: true },
   { id: "onJob", header: "On job" },
   { id: "location", header: "Location", sortKey: "location" },
-  { id: "value", header: "Value", align: "end", sortKey: "purchasePrice", optional: true },
-  { id: "condition", header: "Condition", sortKey: "condition", optional: true },
+  { id: "value", header: "Value", align: "end", sortKey: "purchasePrice", optional: true, nowrap: true },
+  { id: "condition", header: "Condition", sortKey: "condition", optional: true, nowrap: true },
   { id: "tags", header: "Tags", optional: true },
 ];
 

@@ -155,11 +155,11 @@ export const ASSET_ITEM_SORT_KEY = "assetTag";
 /** One column set for the mixed table: a bulk line prints `bulk` as its Serial and `37 of 48 in` under its model. */
 export const ASSET_COLUMNS: FactColumn[] = [
   { id: "model", header: "Model", sortKey: "model" },
-  { id: "serial", header: "Serial", sortKey: "serialNumber" },
-  { id: "status", header: "Status", sortKey: "status" },
-  { id: "condition", header: "Condition", sortKey: "condition" },
+  { id: "serial", header: "Serial", sortKey: "serialNumber", nowrap: true },
+  { id: "status", header: "Status", sortKey: "status", nowrap: true },
+  { id: "condition", header: "Condition", sortKey: "condition", nowrap: true },
   { id: "location", header: "Location", sortKey: "location" },
-  { id: "nextDue", header: "Next due" },
+  { id: "nextDue", header: "Next due", nowrap: true },
   { id: "onJob", header: "On job" },
   // Opt-in from the page ⋯ › Columns. Value is cost: absent for a `noFinancials` key (the server omits it).
   { id: "value", header: "Value", align: "end", optional: true },

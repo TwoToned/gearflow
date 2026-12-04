@@ -82,11 +82,11 @@ export function crewFilters(roles: { id: string; name: string }[], departments: 
 
 export function crewColumns(payVisible: boolean): FactColumn[] {
   return [
-    { id: "status", header: "Status", sortKey: "status" },
-    { id: "next", header: "Next call", sortKey: "next" },
-    { id: "week", header: "This week", sortKey: "week", align: "end" },
-    ...(payVisible ? [{ id: "rate", header: "Rate /day", sortKey: "rate", align: "end" as const }] : []),
-    { id: "phone", header: "Phone", sortKey: "phone" },
+    { id: "status", header: "Status", sortKey: "status", nowrap: true },
+    { id: "next", header: "Next call", sortKey: "next", nowrap: true },
+    { id: "week", header: "This week", sortKey: "week", align: "end", nowrap: true },
+    ...(payVisible ? [{ id: "rate", header: "Rate /day", sortKey: "rate", align: "end" as const, nowrap: true }] : []),
+    { id: "phone", header: "Phone", sortKey: "phone", nowrap: true },
     { id: "email", header: "Email", sortKey: "email", optional: true },
     { id: "type", header: "Type", sortKey: "type", optional: true },
     { id: "department", header: "Department", sortKey: "department", optional: true },
@@ -214,13 +214,13 @@ export const clientFilters = (): ListFilterDef[] => [{ key: "type", label: "Type
 
 export function clientColumns(moneyVisible: boolean): FactColumn[] {
   return [
-    { id: "openJobs", header: "Open jobs", sortKey: "openJobs" },
-    ...(moneyVisible ? [{ id: "quoted", header: "Quoted", sortKey: "quoted", align: "end" as const }, { id: "outstanding", header: "Outstanding", sortKey: "outstanding", align: "end" as const }] : []),
-    { id: "lastJob", header: "Last job", sortKey: "lastJob" },
-    { id: "xero", header: "Xero" },
+    { id: "openJobs", header: "Open jobs", sortKey: "openJobs", nowrap: true },
+    ...(moneyVisible ? [{ id: "quoted", header: "Quoted", sortKey: "quoted", align: "end" as const, nowrap: true }, { id: "outstanding", header: "Outstanding", sortKey: "outstanding", align: "end" as const, nowrap: true }] : []),
+    { id: "lastJob", header: "Last job", sortKey: "lastJob", nowrap: true },
+    { id: "xero", header: "Xero", nowrap: true },
     { id: "type", header: "Type", sortKey: "type", optional: true },
     { id: "email", header: "Email", optional: true },
-    ...(moneyVisible ? [{ id: "lifetime", header: "Lifetime", sortKey: "lifetime", align: "end" as const, optional: true }] : []),
+    ...(moneyVisible ? [{ id: "lifetime", header: "Lifetime", sortKey: "lifetime", align: "end" as const, optional: true, nowrap: true }] : []),
     { id: "tags", header: "Tags", optional: true },
   ];
 }
@@ -362,12 +362,12 @@ export const supplierSegments = (counts: Record<string, number> | undefined): Li
 
 export function supplierColumns(moneyVisible: boolean): FactColumn[] {
   return [
-    { id: "openOrders", header: "Open orders", sortKey: "openOrders", align: "end" },
-    { id: "onHire", header: "On hire now", sortKey: "onHire", align: "end" },
-    { id: "dueBack", header: "Due back", sortKey: "dueBack" },
-    ...(moneyVisible ? [{ id: "spend", header: "Spend YTD", sortKey: "spend", align: "end" as const }] : []),
-    { id: "phone", header: "Phone", sortKey: "phone", optional: true },
-    { id: "accountNumber", header: "Account #", sortKey: "accountNumber", optional: true },
+    { id: "openOrders", header: "Open orders", sortKey: "openOrders", align: "end", nowrap: true },
+    { id: "onHire", header: "On hire now", sortKey: "onHire", align: "end", nowrap: true },
+    { id: "dueBack", header: "Due back", sortKey: "dueBack", nowrap: true },
+    ...(moneyVisible ? [{ id: "spend", header: "Spend YTD", sortKey: "spend", align: "end" as const, nowrap: true }] : []),
+    { id: "phone", header: "Phone", sortKey: "phone", optional: true, nowrap: true },
+    { id: "accountNumber", header: "Account #", sortKey: "accountNumber", optional: true, nowrap: true },
     { id: "email", header: "Email", sortKey: "email", optional: true },
     { id: "tags", header: "Tags", optional: true },
   ];

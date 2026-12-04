@@ -183,23 +183,23 @@ export function moneyWords(money: HubMoney | undefined, approx?: Partial<Record<
 export function quoteColumns(moneyVisible: boolean): FactColumn[] {
   return [
     { id: "job", header: "Job", sortKey: "job" },
-    { id: "status", header: "Status", sortKey: "status" },
-    { id: "sent", header: "Sent", sortKey: "sent" },
+    { id: "status", header: "Status", sortKey: "status", nowrap: true },
+    { id: "sent", header: "Sent", sortKey: "sent", nowrap: true },
     { id: "contact", header: "Contact", optional: true },
     { id: "pm", header: "PM", optional: true },
-    ...(moneyVisible ? [{ id: "total", header: "Total", sortKey: "total", align: "end" as const }] : []),
+    ...(moneyVisible ? [{ id: "total", header: "Total", sortKey: "total", align: "end" as const, nowrap: true }] : []),
   ];
 }
 
 export function invoiceColumns(moneyVisible: boolean, xeroConnected: boolean): FactColumn[] {
   return [
     { id: "job", header: "Job", sortKey: "job" },
-    { id: "status", header: "Status", sortKey: "status" },
-    { id: "issued", header: "Issued", sortKey: "issued" },
+    { id: "status", header: "Status", sortKey: "status", nowrap: true },
+    { id: "issued", header: "Issued", sortKey: "issued", nowrap: true },
     { id: "contact", header: "Contact", optional: true },
     { id: "pm", header: "PM", optional: true },
     ...(xeroConnected ? [{ id: "xero", header: "Xero" }] : []),
-    ...(moneyVisible ? [{ id: "total", header: "Total", sortKey: "total", align: "end" as const }] : []),
+    ...(moneyVisible ? [{ id: "total", header: "Total", sortKey: "total", align: "end" as const, nowrap: true }] : []),
   ];
 }
 

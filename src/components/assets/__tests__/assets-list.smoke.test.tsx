@@ -125,6 +125,15 @@ describe("AssetsList (smoke)", () => {
     expect(extraIds).toEqual(["a1"]);
   });
 
+  it("a row with no photo prints its category's initials in a quiet tile, never a missing-image glyph; Location is one line", () => {
+    const { container } = render(<AssetsList />);
+    const tiles = screen.getAllByTestId("asset-initial-tile");
+    expect(tiles.map((t) => t.textContent)).toEqual(["LI", ""]);
+    expect(container.querySelector("svg.lucide-image")).toBeNull();
+    const place = screen.getByTitle("Warehouse");
+    expect(place.className).toContain("truncate");
+  });
+
   it("derives the query from the URL, dropping unknown values; the T&T segments carry a stable now", () => {
     nav.search = "seg=due&status=AVAILABLE,NOPE&condition=BOGUS&loc=l1&tag=blue";
     render(<AssetsList />);

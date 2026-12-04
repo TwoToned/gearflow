@@ -158,8 +158,9 @@ quote/invoicing cards and the money strip; the tab strip becomes underlined word
   models list): route them through `src/lib/csv.ts`. Jobs and Assets are already done.
 - **Next.js security advisory:** 16.4.3 → ≥ 16.4.5. Upgrade with plain `pnpm install` after a
   package.json edit, and check the lockfile kept every `hasBin` line (CLAUDE.md).
-- **Logistics "+ Add service" sticky bar** sits about 80 px above the new phone nav (5a's
-  offset stacked on the 6a shell).
+- ~~**Logistics "+ Add service" sticky bar** sits about 80 px above the new phone nav~~ Fixed
+  2026-12-04: it is now a solid bar pinned above the nav (`AddServicePhoneBar` in
+  `PinnedAboveBottomNav`, the Equipment tab's dock).
 - **Desktop BulkBar** is inline at the list footer, so on a 25-row page you must scroll to
   see it. Pinning it needs a shell-level sticky container.
 - **`setPlannedContainerNative`** does not check that a line and its target case are on the

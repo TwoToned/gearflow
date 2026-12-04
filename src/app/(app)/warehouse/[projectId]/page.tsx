@@ -27,9 +27,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { RequirePermission } from "@/components/auth/require-permission";
 import { FadeIn } from "@/components/ui/motion";
-import { StageCard, stageFromParams, type JobStageKey } from "@/components/warehouse/job/stage-card";
+import { StageCard, CHECK_ONLY_MODE, stageFromParams, type JobStageKey } from "@/components/warehouse/job/stage-card";
+import { JobCard } from "@/components/warehouse/job/job-card";
 import { PickStage } from "@/components/warehouse/job/pick-stage";
 import { MovingStage } from "@/components/warehouse/job/moving-stage";
+import { JobToolbar } from "@/components/warehouse/job/job-toolbar";
+import { PackIntoContext } from "@/components/warehouse/job/case-chips";
+import { JobFooter } from "@/components/warehouse/job/job-footer";
+import { jobFooterText } from "@/lib/warehouse-job-footer";
+import { truckLine } from "@/lib/warehouse-job-header";
+import { useRowVerbs } from "@/components/warehouse/job/use-row-verbs";
+import { needsYouIds } from "@/lib/warehouse-job-needs";
 import { CheckFlowSheet } from "@/components/warehouse/job/check-flow-sheet";
 import { DeployGateDialog } from "@/components/warehouse/job/deploy-gate-dialog";
 import { KitConfirmDialog } from "@/components/warehouse/job/kit-confirm-dialog";
@@ -54,6 +62,7 @@ import { useJobStages } from "@/components/warehouse/job/use-job-stages";
 import { usePickStage } from "@/components/warehouse/job/use-pick-stage";
 import { usePickExtras } from "@/components/warehouse/job/use-pick-extras";
 import { modelDisplayName, type LineItem } from "@/components/warehouse/warehouse-types";
+import { stageQuantity, type JobStage } from "@/lib/warehouse-job-rows";
 import { relocateAccessories } from "@/components/warehouse/relocate-accessories";
 import { ReportIssueDialog } from "@/components/warehouse/report-issue-dialog";
 import { PullSheetDialog } from "@/components/warehouse/pull-sheet-dialog";
@@ -72,7 +81,6 @@ const statusLabels: Record<string, string> = {
 const TAB_FOR_STAGE: Record<JobStageKey, string> = {
   pick: "pick-prep", prepped: "check-out", out: "check-in", returned: "deprep", deprepped: "deprepped", closeout: "close-out",
 };
-const NEW_CASE = "__new-case";
 
 export default function WarehouseProjectPageWrapper({ params }: { params: Promise<{ projectId: string }> }) {
   return (
@@ -87,6 +95,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   const searchParams = useSearchParams();
   const router = useRouter();
   const { formatDateDayMonth } = useFormatters();
+  const formatDay = useCallback((ms: number) => formatDateDayMonth(new Date(ms)), [formatDateDayMonth]);
   // The job's stage (spec §9.2): `?stage=` wins, the old `?tab=` deep links alias onto it.
   const [stage, setStageState] = useState<JobStageKey>(() => stageFromParams(searchParams));
   const setStage = useCallback((next: JobStageKey) => {
@@ -159,22 +168,40 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   const overbookedMap = useWarehouseOverbooked(orgId, projectId, lineItems);
   const extras = usePickExtras(projectId, warehouseWrites);
   const items = useJobItems(placed, cases.containerLabelById);
+  // `n need you` + Find (J14): ONE filter pair feeds every stage's sections.
+  const [find, setFind] = useState("");
+  const [onlyNeeds, setOnlyNeeds] = useState(false);
+  // Derived row facts (shelf, PO due, failed checks, skipped accessories) + the verbs / overlays built over them.
+  const rowVerbs = useRowVerbs(orgId, projectId, formatDay);
+  const needsIds = needsYouIds(items.equipmentItems, new Map(Object.entries(overbookedMap).map(([id, o]) => [id, o.overBy])), rowVerbs.extras.facts);
+  const filter = { query: find, onlyIds: onlyNeeds ? needsIds : undefined };
   const pick = usePickStage({
     projectId, dockMode, lineItems, equipmentItems: items.equipmentItems, overbookedMap, cases, gates, checkFlow, prep, scanPrep, stageActions,
-    scanFeedback, invalidate: move.invalidate,
+    scanFeedback, invalidate: move.invalidate, move, onReportIssue: setReportIssueTarget, filter, extras: rowVerbs.extras,
   });
   const stages = useJobStages({
     projectId, stage, dockMode, lineItems, items, cases, gates, move, mutations, stageActions, deploy, scanFeedback,
     captureDeployScan, captureReturnScan, onReportIssue: setReportIssueTarget, onReturn: (keys) => setReturnDialog({ keys }),
-    clearContainer: (label) => mutations.clearContainerMutation.mutate(label),
+    clearContainer: (label) => mutations.clearContainerMutation.mutate(label), prep, filter, extras: rowVerbs.extras,
   });
+  const caseChips = cases.realContainers.map((c) => ({ id: c.id, label: c.label, packed: c.unitCount, sealed: c.sealedAt != null }));
+  // The phone row sheet's `Pack into` chips read the SAME choice the toolbar sets (To pick and Prepped only).
+  const packInto = stage === "pick" || stage === "prepped"
+    ? { cases: caseChips, choice: cases.activeContainerId, onChoose: (next: Parameters<typeof cases.handleSelectContainer>[0]) => cases.handleSelectContainer(next), onNew: () => cases.setNewContainerSheetOpen(true) }
+    : null;
+  const toolbar = (
+    <JobToolbar
+      stage={stage}
+      cases={caseChips}
+      choice={cases.activeContainerId}
+      onChoose={(next) => cases.handleSelectContainer(next)}
+      onNewCase={() => cases.setNewContainerSheetOpen(true)}
+      needs={{ count: needsIds.size, on: onlyNeeds, toggle: () => setOnlyNeeds((v) => !v) }}
+      find={{ value: find, onChange: setFind }}
+      checks={{ mode: scanPrep.scanCheckMode, onModeChange: scanPrep.setScanCheckMode, pending: scanPrep.scanBatch.length, onRun: scanPrep.finishScanBatch }}
+    />
+  );
   const durableStrip = intakeToStripEntries(durable.entries, durable.retry, { error: durable.error, unsaved: durable.unsaved ? { raw: durable.unsaved } : null });
-  const caseTarget = {
-    verb: "Prep",
-    current: cases.activeContainerId ? { id: cases.activeContainerId, label: cases.containerLabelById.get(cases.activeContainerId) ?? "Case" } : { id: "", label: "Loose" },
-    options: [{ id: "", label: "Loose" }, ...cases.realContainers.map((c) => ({ id: c.id, label: c.label })), { id: NEW_CASE, label: "New case…" }],
-    onChange: (id: string) => (id === NEW_CASE ? cases.setNewContainerSheetOpen(true) : cases.handleSelectContainer(id || null)),
-  };
 
   // --- Header (spec §5.9): the page computes the strings, warehouseHeaderProps shapes them ---
   // Only the job's start is fed (when gear leaves): there is no truck or packer source on the project summary.
@@ -184,12 +211,20 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
     openPullSheet: jobDocs.openPullSheet,
     overrides: jobDocs.overrides,
     loadsOut: jobStart?.date ? `${formatDateDayMonth(jobStart.date)}${jobStart.time ? ` ${jobStart.time}` : ""}` : undefined,
+    truck: truckLine(rowVerbs.extras.facts.truckLine, formatDay),
+    packing: rowVerbs.extras.facts.packerName ? [rowVerbs.extras.facts.packerName] : undefined,
     name: project?.name ?? "",
     status: project?.status ?? "",
     statusLabel: statusLabels[project?.status] || project?.status || "",
     openDocument: (type) => window.open(`/api/documents/${projectId}?type=${type}`, "_blank"),
     hasContainers: cases.realContainers.length > 0,
     onViewProject: () => router.push(`/projects/${projectId}`),
+    onOpenEquipment: () => router.push(`/projects/${projectId}?tab=equipment`),
+    needs: { on: onlyNeeds, toggle: () => setOnlyNeeds((v) => !v) },
+    checkOnly: stage === "pick" || stage === "prepped" || stage === "out" || stage === "returned"
+      ? { on: dockMode === CHECK_ONLY_MODE, toggle: () => setDockMode((m) => (m === CHECK_ONLY_MODE ? "prep" : CHECK_ONLY_MODE)) }
+      : undefined,
+    number: project?.projectNumber ? `#${String(project.projectNumber).replace(/^#/, "")}` : undefined,
     feedback: scanFeedback,
   });
   const kitLabelIndex = useLabelIndex(projectId, "kit-label", true);
@@ -229,35 +264,50 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
 
   const { sections, selection } = stages;
   const emptyFor = {
-    returned: { title: "Nothing to de-prep", description: "Gear scanned back in waits here; de-prep puts it back into inventory." },
-    deprepped: { title: "Nothing de-prepped yet", description: "Gear you de-prep from Returned lands here, back in inventory." },
-    prepped: { title: "Nothing prepped", description: "Gear you prep on To pick waits here to be deployed." },
-    out: { title: "Nothing out on this job", description: "Gear that is out shows here, ready to scan back in." },
+    returned: { title: "Nothing in Returned", description: "Receive gear from Out first." },
+    deprepped: { title: "Nothing in De-prepped", description: "De-prep gear from Returned first." },
+    prepped: { title: "Nothing in Prepped", description: "Pick and prep items first." },
+    out: { title: `Nothing in ${OUT_LABEL}`, description: "Deploy prepped gear first." },
+  };
+  const stageCounts = { pick: items.pickPrepItems.length, prepped: items.preppedItems.length, out: items.checkedOutItems.length, returned: items.returnedItems.length, deprepped: items.deprepedItems.length };
+  // The progress bar weighs UNITS (a 20-unit line is 20), the strip words keep counting lines.
+  const unitsIn = (list: LineItem[], s: JobStage) => list.reduce((n, li) => n + stageQuantity(li, s), 0);
+  const unitCounts = {
+    pick: unitsIn(items.pickPrepItems, "pick"), prepped: unitsIn(items.preppedItems, "prepped"), out: unitsIn(items.checkedOutItems, "out"),
+    returned: unitsIn(items.returnedItems, "returned"), deprepped: unitsIn(items.deprepedItems, "deprepped"),
   };
   const gate = gates.accessoryGate;
   return (
     <RequirePermission resource="warehouse" action="read">
+    <PackIntoContext.Provider value={packInto}>
     <FadeIn>
     <div className="space-y-6">
       <DetailHeader {...headerProps} />
 
+      <JobCard>
       <StageCard
         stage={stage}
-        counts={{ pick: items.pickPrepItems.length, prepped: items.preppedItems.length, out: items.checkedOutItems.length, returned: items.returnedItems.length, deprepped: items.deprepedItems.length }}
+        counts={stageCounts}
+        unitCounts={unitCounts}
         onStageChange={setStage}
         onScan={(raw) => void (stage === "pick" ? pick.scan.scan(raw) : stage === "returned" ? stages.returnedScan.scan(raw) : stages.movingScan(raw))}
         mode={dockMode}
         onModeChange={setDockMode}
-        caseTarget={stage === "pick" ? caseTarget : undefined}
         entries={stage === "pick" ? pick.scan.entries : stage === "returned" ? stages.returnedScan.entries : durableStrip}
         showDock={stage === "pick" || stage === "prepped" || stage === "out" || stage === "returned"}
         disabledScan={(stage === "prepped" || stage === "out") && durable.busy}
       />
-      {stage === "returned" && <MovingStage sections={sections.returned} selection={selection.returned} actions={stages.returnedActions} empty={emptyFor.returned} />}
-      {stage === "deprepped" && <MovingStage sections={sections.deprepped} selection={selection.deprepped} actions={stages.depreppedActions} empty={emptyFor.deprepped} />}
-      {stage === "prepped" && <MovingStage sections={sections.prepped} selection={selection.prepped} actions={stages.preppedActions} sectionMenu={stages.preppedCaseMenu} empty={emptyFor.prepped} />}
+      {stage === "returned" && <MovingStage sections={sections.returned} selection={selection.returned} actions={stages.returnedActions} empty={emptyFor.returned} toolbar={toolbar} />}
+      {stage === "deprepped" && <MovingStage sections={sections.deprepped} selection={selection.deprepped} actions={stages.depreppedActions} empty={emptyFor.deprepped} toolbar={toolbar} />}
+      {stage === "prepped" && (
+        <MovingStage
+          sections={sections.prepped} selection={selection.prepped} actions={stages.preppedActions} empty={emptyFor.prepped} toolbar={toolbar}
+          sectionMenu={stages.preppedCaseMenu} sectionFlags={stages.preppedCaseFlags} dnd={stages.preppedDnd}
+          hint={{ desktop: "drag a line onto a case to move it", phone: "tick lines to deploy some, or deploy all" }}
+        />
+      )}
       {stage === "out" && (
-        <MovingStage sections={sections.out} selection={selection.out} actions={stages.outActions} empty={emptyFor.out}>
+        <MovingStage sections={sections.out} selection={selection.out} actions={stages.outActions} empty={emptyFor.out} toolbar={toolbar}>
           <p className="text-caption text-muted">
             Received scans save as <span className="font-medium text-ink">{returnCheck.condition.toLowerCase()}</span>.{" "}
             <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => setReturnDialog("scan")}>Change</button>
@@ -269,6 +319,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
         {stage === "pick" && (
           <PickStage
             sections={pick.sections}
+            toolbar={toolbar}
             selection={pick.selection}
             prepInfo={prepSelectionInfo(lineItems, pick.selection.selected)}
             prepHandlers={pick.prepHandlers}
@@ -296,9 +347,17 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
           pending={move.moveIsPending}
         />
         <TabsContent value="close-out">
-          <CloseOutTab projectId={projectId} onChanged={() => {}} />
+          <CloseOutTab projectId={projectId} counts={stageCounts} onChanged={() => {}} />
         </TabsContent>
       </Tabs>
+      {stage !== "closeout" && (
+        <JobFooter
+          text={jobFooterText(stageCounts, items.equipmentItems, rowVerbs.extras.facts.skippedTotal)}
+          onPullSlip={() => window.open(`/api/documents/${projectId}?type=pull-slip`, "_blank")}
+          onCaseLabels={cases.realContainers.length > 0 ? () => window.open(`/api/documents/${projectId}?type=container-label`, "_blank") : undefined}
+        />
+      )}
+      </JobCard>
 
       {gates.kitConfirm && (
         <KitConfirmDialog
@@ -386,8 +445,10 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
         assetId={reportIssueTarget?.assetId ?? undefined}
       />
       <PullSheetDialog projectIds={jobDocs.pullSheetIds} onClose={jobDocs.closePullSheet} />
+      {rowVerbs.overlays}
     </div>
     </FadeIn>
+    </PackIntoContext.Provider>
     </RequirePermission>
   );
 }

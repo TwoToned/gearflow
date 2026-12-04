@@ -24,25 +24,36 @@ export interface PickStageProps {
     onConvert: (lineItemId: string) => void;
     onConvertBack: (lineItemId: string) => void;
   };
+  /** Toolbar row 1 (Packing into chips, needs-you, Find), above the verbs. */
+  toolbar?: React.ReactNode;
   /** The prep-check mode (as I scan / bulk after) and the scans held for "bulk after scanning". */
   batch: { mode: ScanCheckMode; onModeChange: (m: ScanCheckMode) => void; names: string[]; onFinish: () => void; onClear: () => void };
 }
 
-/** The To pick body (spec §9.2): category sections, one `Prep ▾`, and the panels that were on the old tab. */
-export function PickStage({ sections, selection, prepInfo, prepHandlers, saleItems, customUnits, batch }: PickStageProps) {
+/** The note after `n selected` for ONE ticked line (prototype `prepInfo.note`): what Prep will also do. */
+function prepNote(i: PrepSelectionInfo): string | undefined {
+  if (i.count !== 1) return undefined;
+  if (i.parentUnits > 0 && i.accessoryLines > 0) return `${i.accessoryLines} accessor${i.accessoryLines === 1 ? "y" : "ies"} to pack with it`;
+  if (i.parentUnits === 0 && i.packedParents > 0) return "parent already packed";
+  return undefined;
+}
+
+/** The To pick body (spec §9.2): the toolbar, the persistent `Prep ▾` row, category sections, and the panels that were on the old tab. */
+export function PickStage({ sections, selection, prepInfo, prepHandlers, saleItems, customUnits, batch, toolbar }: PickStageProps) {
   return (
     <div className="flex flex-col gap-3" data-testid="pick-stage">
-      <ScanModeBar mode={batch.mode} onModeChange={batch.onModeChange} batchNames={batch.names} onFinish={batch.onFinish} onClear={batch.onClear} />
+      <ScanModeBar batchNames={batch.names} onFinish={batch.onFinish} onClear={batch.onClear} />
       <SaleItemsToPrep {...saleItems} />
       <CustomUnitPanel {...customUnits} />
+      {toolbar}
+      <StageActionBar selection={selection} hint="select lines, or scan" selectedNote={prepNote(prepInfo)}>
+        <PrepSplitButton selection={prepInfo} handlers={prepHandlers} />
+      </StageActionBar>
       {sections.length === 0 ? (
         <EmptyState title="All items prepped" description="Everything is packed. Open Prepped to send it out." />
       ) : (
         <JobTable sections={sections} selection={selection} />
       )}
-      <StageActionBar selection={selection}>
-        <PrepSplitButton selection={prepInfo} handlers={prepHandlers} />
-      </StageActionBar>
     </div>
   );
 }

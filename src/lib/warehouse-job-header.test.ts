@@ -25,6 +25,15 @@ describe("warehouse header props", () => {
     expect(openPullSheet).toHaveBeenCalled();
     expect(warehouseHeaderProps(base()).documents!.items.map((i) => i.key)).not.toContain("pull-sheet");
   });
+  it("Check only is a ⋯ toggle that flips its words, absent with no dock (J15)", () => {
+    const toggle = vi.fn();
+    const item = (on: boolean) => warehouseHeaderProps({ ...base(), checkOnly: { on, toggle } }).menu!.items.find((i) => i.key === "check-only")!;
+    expect(item(false).label).toMatch(/^Check only/);
+    expect(item(true).label).toBe("Scan to prep again");
+    void item(false).onSelect();
+    expect(toggle).toHaveBeenCalled();
+    expect(warehouseHeaderProps(base()).menu!.items.some((i) => i.key === "check-only")).toBe(false);
+  });
   it("admin overrides are danger items that confirm; absent when none", () => {
     const run = vi.fn();
     const p = warehouseHeaderProps({ ...base(), overrides: [{ key: "mark-out", label: "Mark deployed", title: "Mark deployed?", body: "Ignores item state.", run }] });

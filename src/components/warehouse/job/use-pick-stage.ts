@@ -1,6 +1,9 @@
 "use client";
 
 import { useWarehouseScan } from "@/hooks/use-warehouse-scan";
+import { rowMenus } from "./row-menus";
+import type { RowExtras } from "./use-row-verbs";
+import type { useMoveToCase } from "./use-move-to-case";
 import { useRowSelection } from "@/lib/primitives/use-row-selection";
 import { buildJobSections, type JobSection } from "@/lib/warehouse-job-rows";
 import { keysForRowIds, prepRowIds } from "@/lib/warehouse-job-keys";
@@ -25,13 +28,32 @@ export function usePickStage(deps: {
   projectId: string; dockMode: string; lineItems: LineItem[]; equipmentItems: LineItem[]; overbookedMap: Record<string, { overBy: number }>;
   cases: CaseSelection; gates: JobGates; checkFlow: CheckFlow; prep: PrepActions; scanPrep: ScanPrep; stageActions: StageActions;
   scanFeedback: Feedback; invalidate: () => void;
+  move: ReturnType<typeof useMoveToCase>; onReportIssue: (li: LineItem) => void;
+  /** Find text and the `n need you` set; one pair shared with every stage. */
+  filter: { query: string; onlyIds?: ReadonlySet<string> };
+  /** Derived server facts + the verbs / overlays built over them (`use-row-verbs`). */
+  extras: RowExtras;
 }) {
-  const { projectId, dockMode, lineItems, equipmentItems, overbookedMap, cases, gates, checkFlow, prep, scanPrep, stageActions, scanFeedback, invalidate } = deps;
+  const { projectId, dockMode, lineItems, equipmentItems, overbookedMap, cases, gates, checkFlow, prep, scanPrep, stageActions, scanFeedback, invalidate, move, onReportIssue, filter, extras } = deps;
   const sections: JobSection[] = buildJobSections(equipmentItems, {
     stage: "pick",
+    facts: extras.facts, formatDay: extras.formatDay,
+    query: filter.query,
+    onlyIds: filter.onlyIds,
     containerLabelById: cases.containerLabelById,
     categoryOf: (li) => (li.model as { category?: { name?: string } | null } | null)?.category?.name ?? "Equipment",
     shortById: new Map(Object.entries(overbookedMap).map(([id, o]) => [id, o.overBy])),
+    // Kit members show their verify circles here too (J8); the Prep kit confirm already reads this same set.
+    kitVerify: {
+      verified: gates.verifiedKitItems,
+      toggle: (id) => gates.setVerifiedKitItems((p) => { const n = new Set(p); if (!n.delete(id)) n.add(id); return n; }),
+    },
+    // A unit chip scans that tag through the one pipeline below (read lazily: `scan` is declared after).
+    onScanUnit: (tag) => void scan.scan(tag),
+    menus: rowMenus({
+      lineItems, stage: "pick", stageActions, prep, move, onReportIssue, verbs: extras.verbs,
+      activeCaseLabel: cases.activeContainerId ? cases.containerLabelById.get(cases.activeContainerId) : undefined,
+    }),
   });
   const selection = useRowSelection(jobRowIds(sections));
   // The live `prepActionAvailability` gate: parent verbs never see a packed parent, accessory verbs only do.

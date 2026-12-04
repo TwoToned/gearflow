@@ -23,6 +23,7 @@ export function useProjectContainerWrites() {
   const updateM = useMutation(api.projectContainersWrites.updateNative);
   const deleteM = useMutation(api.projectContainersWrites.deleteNative);
   const moveUnitsM = useMutation(api.projectContainersWrites.moveUnitsNative);
+  const undoMoveUnitsM = useMutation(api.projectContainerPlanWrites.undoMoveUnitsNative);
   const unpackM = useMutation(api.projectContainersWrites.unpackNative);
   const setPlannedContainerM = useMutation(api.projectContainersWrites.setPlannedContainerNative);
   const restorePlannedM = useMutation(api.projectContainerPlanWrites.restorePlannedContainersNative);
@@ -76,8 +77,16 @@ export function useProjectContainerWrites() {
       return { ...res, batchAuditId };
     },
 
-    moveUnits: async (unitIds: string[], toContainerId: string | null): Promise<{ moved: number }> => {
-      return moveUnitsM({ orgId: requireOrg(), unitIds, toContainerId, auditId: createId(), now: Date.now(), actor: actor() });
+    /** `auditId` is the handle `undoMoveUnits` takes (the server reads each unit's previous case from that row). */
+    moveUnits: async (unitIds: string[], toContainerId: string | null): Promise<{ moved: number; auditId: string }> => {
+      const auditId = createId();
+      const res = await moveUnitsM({ orgId: requireOrg(), unitIds, toContainerId, auditId, now: Date.now(), actor: actor() });
+      return { ...res, auditId };
+    },
+
+    /** The exact Undo of `moveUnits`: ids only; refuses once the units moved again. */
+    undoMoveUnits: async (moveAuditId: string): Promise<{ restored: number; skipped: number }> => {
+      return undoMoveUnitsM({ orgId: requireOrg(), moveAuditId, now: Date.now(), actor: actor() });
     },
 
     unpack: async (id: string): Promise<{ unpacked: number }> => {

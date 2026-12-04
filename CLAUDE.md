@@ -1347,9 +1347,22 @@ once per click and adds no guard of its own; never derive a second reverse mutat
   and not shared across packers (that is a schema follow-up).
 - **`prepItems` reports what THIS call packed** (`packedAccessoryUnits` per parent unit,
   `packedAccessoryLineIds`), never a re-read of line state; the deploy gate compares marked vs that set.
+- **The dock draws no mode words**; `Check only` is the page ⋯ toggle + an in-input chip (`CHECK_ONLY_MODE`). The page is
+  ONE `JobCard`. Kit member verify circles on To pick use `ctx.kitVerify`, never `ctx.verify` (that would make
+  accessories selectable there); both write the one `verifiedKitItems` set.
 - **`page.tsx` must stay ≤ 800 lines** (`page-size.test.ts`, a real assertion, no ratchet): put logic in
   `components/warehouse/job/use-*` hooks and dialogs.
 - Phone: `StageActionBar` + `JobRowSheet`; the pinned dock is `PinnedAboveBottomNav` (shared with `BulkBar`).
+- **Row facts are DERIVED by `warehouseDetail.rowFacts`, never stored or recomputed client-side** (shelf, `PO-n due`,
+  skipped accessories, the latest failed check per unit, truck + packer): one `ReadBudget`, a cut means the fact is
+  ABSENT (a unit never checked is `…`, never a pass). A skipped accessory is `accessoryPlan.excluded` +
+  `excludedReasons` written by `setAccessoryExcludedNative` (the Equipment tab's own plan field, no new storage), its
+  Undo reads its own audit row (`accessorySkip` marker) and re-runs the packed gate. A Move-to-case / drag Undo
+  (`undoMoveUnitsNative`) reads `metadata.moves` of the forward row: never accept a "restore to" from the client.
+- **`StageActionBar` is the persistent verbs row (above the table, always present):** `Deploy all · n` /
+  `Receive all · n` / `De-prep all · n` run the existing handlers over every line, `Prep ▾` is disabled with
+  nothing ticked. The Out verb is `Receive`. The active case is chosen by `CaseChips` (never a dropdown in
+  the scan input); a Prepped drop onto a case head is `useMoveToCase().dropOnCase`, the dialog's own write.
 
 ### Fonts are SELF-HOSTED — never `next/font/google`
 The five brand families load through `next/font/local` from `src/fonts/*.woff2`,

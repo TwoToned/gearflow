@@ -31,7 +31,7 @@ const MAX_SERVICES_SCANNED = 200;
  * filtered BEFORE they can end the scan (org, type, not cancelled), and
  * `by_versionId_date` is a GLOBAL index — org-check every row (R-8.4.3).
  */
-async function outboundFor(ctx: QueryCtx, versionId: string, orgId: string) {
+export async function outboundFor(ctx: QueryCtx, versionId: string, orgId: string) {
   const candidates: OutboundServiceLike[] = [];
   let firstDate: number | null = null;
   let scanned = 0;

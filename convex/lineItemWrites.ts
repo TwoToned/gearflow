@@ -13,6 +13,7 @@ import { assertDiscountMode, assertLineMoneyFields } from "./lib/moneyGuards";
 import { assertStrLen, assertArrayMax, assertNumRange } from "./lib/fieldGuards";
 import { roundCurrency, computeLineTotal } from "./lib/lineTotal";
 import { writeActivityLog } from "./lib/audit";
+import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
 import { recalcProjectTotals } from "./lib/recalc";
 import { resolveOrgDefaultTaxRate } from "./lib/orgSettings";
 import { assertRefInOrg } from "./lib/orgRef";
@@ -1792,6 +1793,31 @@ function assertLineOwnsAccessoryPlan(
   }
 }
 
+/** Store a line's accessory plan (`null` clears it) and reconcile its accessory children to it: the ONE place a plan
+ *  write lands, shared by "Edit accessories", the warehouse Skip / Pack anyway verb and that verb's Undo. Reconciled
+ *  children stay in the parent's OWN version (#1221 follow-up), never re-derived from "live". */
+async function patchAndReconcileAccessoryPlan(
+  ctx: MutationCtx,
+  line: Doc<"projectLineItems">,
+  plan: AccessoryPlan | null,
+  now: number,
+): Promise<void> {
+  await ctx.db.patch(line._id, { accessoryPlan: plan ?? undefined, updatedAt: now });
+  await reconcileLineAccessoryChildren(ctx, {
+    id: line.id,
+    assetId: line.assetId,
+    modelId: line.modelId,
+    quantity: line.quantity ?? 1,
+    categoryId: line.categoryId,
+    groupId: line.groupId,
+    duration: line.duration,
+    pricingType: line.pricingType,
+    organizationId: line.organizationId,
+    projectId: line.projectId,
+    versionId: line.versionId,
+  }, plan);
+}
+
 export const updateAccessoryPlanNative = mutation({
   returns: v.object({ ok: v.boolean() }),
   args: {
@@ -1812,24 +1838,7 @@ export const updateAccessoryPlanNative = mutation({
     const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", id)).unique();
     assertLineOwnsAccessoryPlan(line, organizationId);
 
-    await ctx.db.patch(line._id, { accessoryPlan, updatedAt: now });
-    await reconcileLineAccessoryChildren(ctx, {
-      id: line.id,
-      assetId: line.assetId,
-      modelId: line.modelId,
-      quantity: line.quantity ?? 1,
-      categoryId: line.categoryId,
-      groupId: line.groupId,
-      duration: line.duration,
-      pricingType: line.pricingType,
-      organizationId,
-      projectId: line.projectId,
-      // #1221 follow-up — reconciled children must stay in the SAME version
-      // as the parent line they belong to (the line's own already-stamped
-      // versionId), never re-derived from "live".
-      versionId: line.versionId,
-    }, accessoryPlan);
-
+    await patchAndReconcileAccessoryPlan(ctx, line, accessoryPlan, now);
     await writeActivityLog(ctx, {
       id: auditId,
       organizationId,
@@ -1851,6 +1860,169 @@ export const updateAccessoryPlanNative = mutation({
     const orgDefaultTaxRate = await resolveOrgDefaultTaxRate(ctx, organizationId);
     await recalcProjectTotals(ctx, line.projectId, organizationId, orgDefaultTaxRate, now);
     return { ok: true };
+  },
+});
+
+/** `a` with `key` out of `plan.excluded` / `.excludedReasons` (and out of `.added` when `alsoAdded`). */
+function planWithout(plan: AccessoryPlan, key: string, alsoAdded: boolean): AccessoryPlan {
+  return {
+    ...plan,
+    excluded: plan.excluded.filter((k) => k !== key),
+    added: alsoAdded ? plan.added.filter((a) => a.bulkAssetId !== key) : plan.added,
+    excludedReasons: (plan.excludedReasons ?? []).filter((r) => r.bulkAssetId !== key),
+  };
+}
+
+/** The plan after leaving ONE catalog accessory behind for this job (`reason` kept beside it) or packing it after all. */
+export function nextAccessoryPlan(
+  current: AccessoryPlan | null | undefined,
+  key: string,
+  exclude: boolean,
+  reason: string | undefined,
+  inclusion: "DEFAULT" | "OPTIONAL",
+): AccessoryPlan {
+  const base: AccessoryPlan = { excluded: current?.excluded ?? [], added: current?.added ?? [], excludedReasons: current?.excludedReasons, custom: current?.custom };
+  return exclude ? planLeavingBehind(base, key, reason ?? "") : planPackingAfterAll(base, key, inclusion);
+}
+
+function planLeavingBehind(base: AccessoryPlan, key: string, reason: string): AccessoryPlan {
+  const cleared = planWithout(base, key, true);
+  return { ...cleared, excluded: [...cleared.excluded, key], excludedReasons: [...(cleared.excludedReasons ?? []), { bulkAssetId: key, reason }] };
+}
+
+/** An OPTIONAL accessory only rides when the plan opts it IN; a DEFAULT rides once it is no longer excluded. */
+function planPackingAfterAll(base: AccessoryPlan, key: string, inclusion: "DEFAULT" | "OPTIONAL"): AccessoryPlan {
+  const cleared = planWithout(base, key, false);
+  const optedIn = cleared.added.some((a) => a.bulkAssetId === key);
+  return { ...cleared, added: inclusion === "OPTIONAL" && !optedIn ? [...cleared.added, { bulkAssetId: key }] : cleared.added };
+}
+
+/** Org-checked parent line a Skip / Pack anyway may edit (the same legality rule as "Edit accessories"). */
+async function loadSkipTarget(ctx: MutationCtx, id: string, organizationId: string): Promise<Doc<"projectLineItems">> {
+  const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", id)).unique();
+  assertLineOwnsAccessoryPlan(line, organizationId);
+  return line;
+}
+
+/** Which model-level accessory `accessoryId` is on this line: its inclusion tier, or a refusal. */
+async function requireCatalogAccessory(ctx: MutationCtx, line: Doc<"projectLineItems">, accessoryId: string): Promise<"DEFAULT" | "OPTIONAL"> {
+  const row = line.modelId
+    ? await ctx.db.query("modelBulkAccessories").withIndex("by_modelId", (q) => q.eq("modelId", line.modelId!)).collect()
+    : [];
+  const m = row.find((r) => r.organizationId === line.organizationId && r.bulkAssetId === accessoryId);
+  if (!m) throw new ConvexError({ code: "NOT_SKIPPABLE", message: "Only an accessory from the model's own list can be left behind for this job." });
+  return m.inclusion ?? "DEFAULT";
+}
+
+/**
+ * setAccessoryExcludedNative — the warehouse's `Skip for this job…` / `Pack anyway` (mockup warehouse-job `accmenu`).
+ * NO new storage: it writes the parent line's existing `accessoryPlan.excluded` + `excludedReasons` (the same plan
+ * "Edit accessories" writes) and reconciles the children through the one `patchAndReconcileAccessoryPlan`. The
+ * skipped state is DERIVED from that plan on read (`warehouseDetail.rowFacts`), never stored beside it.
+ * Refuses an accessory already packed (unpack it first), one the model's list does not hold, and a parent that has
+ * deployed. Its ONE exact Undo is `undoSetAccessoryExcludedNative` (a `fieldEditUndo` of the whole `accessoryPlan`).
+ * RBAC(project, manage_line_items): the warehouse UI gates the item on the same permission.
+ */
+export const setAccessoryExcludedNative = mutation({
+  returns: v.object({ ok: v.boolean(), changed: v.boolean() }),
+  args: {
+    id: v.string(),
+    organizationId: v.string(),
+    /** The accessory's bulk asset id (a catalog accessory of the line's model). */
+    accessoryId: v.string(),
+    exclude: v.boolean(),
+    /** Required when leaving it behind (1-500 chars, the office-side rule); ignored on Pack anyway. */
+    reason: v.optional(v.string()),
+    actor: actorValidator,
+    auditId: v.string(),
+    now: v.number(),
+  },
+  handler: async (ctx, { id, organizationId, accessoryId, exclude, reason, actor: suppliedActor, auditId, now }) => {
+    await assertWritesEnabled(ctx, "lineItem");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, organizationId, "project", "manage_line_items");
+    const actor = await resolveActor(ctx, suppliedActor);
+    assertStrLen(accessoryId, "accessoryId", { min: 1, max: 64 });
+    const trimmed = reason?.trim();
+    if (exclude) assertStrLen(trimmed ?? "", "reason", { min: 1, max: 500 });
+
+    const line = await loadSkipTarget(ctx, id, organizationId);
+    const inclusion = await requireCatalogAccessory(ctx, line, accessoryId);
+    const current = (line.accessoryPlan as AccessoryPlan | undefined) ?? null;
+    if (exclude) await assertAccessoryNotPacked(ctx, line, accessoryId);
+    const next = nextAccessoryPlan(current, accessoryId, exclude, trimmed, inclusion);
+    const diff = diffFields({ accessoryPlan: current }, { accessoryPlan: next }, ["accessoryPlan"]);
+    if (!diff) return { ok: true, changed: false };
+
+    await patchAndReconcileAccessoryPlan(ctx, line, next, now);
+    await assertAccessoryOutcome(ctx, line, accessoryId, exclude);
+    await recordFieldEdit(ctx, {
+      orgId: organizationId, entityType: "lineItem", entityId: line.id, entityName: line.description || "Line item",
+      auditId, actor, now, diff, links: { projectId: line.projectId },
+      summary: exclude ? `Left an accessory behind for this job: ${trimmed}` : "Packed a skipped accessory after all",
+      // The marker `undoSetAccessoryExcludedNative` requires: an Undo can only be pointed at THIS write's audit row.
+      extraDetails: { accessorySkip: true },
+    });
+    const orgDefaultTaxRate = await resolveOrgDefaultTaxRate(ctx, organizationId);
+    await recalcProjectTotals(ctx, line.projectId, organizationId, orgDefaultTaxRate, now);
+    return { ok: true, changed: true };
+  },
+});
+
+/** A packed accessory cannot be skipped: dropping its child would delete the packing the floor already did. */
+async function assertAccessoryNotPacked(ctx: MutationCtx, line: Doc<"projectLineItems">, accessoryId: string): Promise<void> {
+  const child = (await accessoryChildrenOf(ctx, line.organizationId, line.id)).find((c) => c.bulkAssetId === accessoryId);
+  if (!child) return;
+  const units = await ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", child.id)).collect();
+  if (units.some((u) => u.prepStatus === "PACKED" || u.status === "CHECKED_OUT" || u.status === "RETURNED")) {
+    throw new ConvexError({ code: "ACCESSORY_PACKED", message: "That accessory is already packed. Unpack it first, then skip it." });
+  }
+}
+
+/** The reconcile must have really done it: an asset-level accessory ignores `excluded`, so a skip that left its child
+ *  standing is refused (the transaction rolls back) rather than reported as done. */
+async function assertAccessoryOutcome(ctx: MutationCtx, line: Doc<"projectLineItems">, accessoryId: string, excluded: boolean): Promise<void> {
+  const present = (await accessoryChildrenOf(ctx, line.organizationId, line.id)).some((c) => c.bulkAssetId === accessoryId);
+  if (present === excluded) throw new ConvexError({ code: "NOT_SKIPPABLE", message: excluded ? "That accessory is fixed to this unit and cannot be left behind." : "That accessory could not be added back." });
+}
+
+/**
+ * undoSetAccessoryExcludedNative — the exact reverse of `setAccessoryExcludedNative`. Ids only: the prior
+ * `accessoryPlan` is read from the forward write's own audit row, and the Undo refuses (changing nothing) unless the
+ * plan still equals what that write left, the caller is its author, it is inside the server window and unused
+ * (`fieldEditUndo`). The children are reconciled to the restored plan.
+ */
+export const undoSetAccessoryExcludedNative = mutation({
+  returns: v.object({ restored: v.array(v.string()) }),
+  args: { id: v.string(), organizationId: v.string(), auditId: v.string(), actor: actorValidator, now: v.number() },
+  handler: async (ctx, { id, organizationId, auditId, actor: suppliedActor, now }) => {
+    await assertWritesEnabled(ctx, "lineItem");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, organizationId, "project", "manage_line_items");
+    const actor = await resolveActor(ctx, suppliedActor);
+    const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", id)).unique();
+    // Only the audit row of a `setAccessoryExcludedNative` write is undoable here (by_cuid is global: org + entity too).
+    const row = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", auditId)).first();
+    const own = row && row.organizationId === organizationId && row.entityType === "lineItem" && row.entityId === id
+      && (row.details as { accessorySkip?: unknown } | undefined)?.accessorySkip === true;
+    if (!own) throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone here." });
+    return undoFieldEdit(ctx, {
+      orgId: organizationId, entityType: "lineItem", entityId: id, entityName: line?.description || "Line item", auditId, actor, now,
+      load: async () => (line && line.organizationId === organizationId ? line : null),
+      apply: async (doc, plan) => {
+        // The snapshot must hold the accessory plan and NOTHING else.
+        const keys = [...Object.keys(plan.set), ...plan.clear];
+        if (keys.length !== 1 || keys[0] !== "accessoryPlan") throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone here." });
+        assertLineOwnsAccessoryPlan(doc, organizationId);
+        const prior = (plan.set.accessoryPlan as AccessoryPlan | undefined) ?? null;
+        // Restoring a plan that newly leaves an accessory behind would delete its child: the forward gate applies here too.
+        const nowExcluded = new Set(((doc.accessoryPlan as AccessoryPlan | undefined)?.excluded) ?? []);
+        for (const key of prior?.excluded ?? []) if (!nowExcluded.has(key)) await assertAccessoryNotPacked(ctx, doc, key);
+        await patchAndReconcileAccessoryPlan(ctx, doc, prior, now);
+        const orgDefaultTaxRate = await resolveOrgDefaultTaxRate(ctx, organizationId);
+        await recalcProjectTotals(ctx, doc.projectId, organizationId, orgDefaultTaxRate, now);
+      },
+    });
   },
 });
 
@@ -2955,4 +3127,6 @@ export const agentOps: AgentOpsAnnotations = {
   resyncProjectKitsNative: { danger: "medium" },
   unsellLineItemNative: { danger: "medium" },
   updateAccessoryPlanNative: { danger: "medium" },
+  setAccessoryExcludedNative: { danger: "medium" },
+  undoSetAccessoryExcludedNative: { danger: "medium" },
 };

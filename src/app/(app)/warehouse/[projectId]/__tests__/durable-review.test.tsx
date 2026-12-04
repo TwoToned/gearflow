@@ -16,6 +16,7 @@ vi.mock('@/hooks/use-check-record-writes',()=>({useCheckRecordWrites:()=>({})}))
 vi.mock('@/hooks/use-project-container-writes',()=>({useProjectContainerWrites:()=>({})}));
 vi.mock('@/hooks/use-scan-feedback',()=>({useScanFeedback:()=>({play:io.play,entries:[],history:[],clearHistory:vi.fn(),enabled:false,setEnabled:vi.fn()})}));
 vi.mock('@/hooks/use-server-query',()=>({useServerQuery:()=>({data:[],isLoading:false})}));
+vi.mock('@/components/warehouse/job/use-row-verbs',()=>({useRowVerbs:()=>({extras:{facts:{shelfOf:()=>undefined,poOf:()=>undefined,skippedOf:()=>[],unitCheck:()=>undefined,failedUnits:()=>0,skippedTotal:0},verbs:{},formatDay:(n:number)=>String(n)},overlays:null})}));
 import Page from '../page';
 import {prepItemsBatch as prepItemsBatchReal} from '@/server/check-records';
 const prepItemsBatch=vi.mocked(prepItemsBatchReal);

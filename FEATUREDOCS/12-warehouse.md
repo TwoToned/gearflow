@@ -50,8 +50,97 @@ same name. `?stage=` selects a stage; the old `?tab=` links (emails, bookmarks) 
   for the dock). The old `ReturnConditionBar` is gone.
 - **Phone pack mode (§9.4).** A row tap opens `JobRowSheet` (status + case, tags, count, accessories first
   with their own action, a tick action, the row's menu under ⋯). The stage verbs sit in `StageActionBar`,
-  pinned above the bottom nav (`PinnedAboveBottomNav`, shared with `BulkBar`). Not yet built: `Pack into`
-  case chips and unit chips in the sheet.
+  pinned above the bottom nav (`PinnedAboveBottomNav`, shared with `BulkBar`) and ALWAYS present (see "Stage
+  verbs row"). Not yet built: `Pack into` case chips and unit chips in the sheet.
+- **Stage verbs row, toolbar and strip (UX fidelity, slice B).** Above the table, in order: toolbar row 1
+  (`JobToolbar`: `Packing into` `CaseChips` with packed counts + `New` on To pick / Prepped, the `n need you`
+  chip and `Find`), then the PERSISTENT verbs row (`StageActionBar`, shown with nothing ticked): To pick
+  `Prep ▾` (disabled until lines are ticked, hint `select lines, or scan`), Prepped `Deploy all · n` +
+  `Move to…` + `Move to Pick` (the last two disabled until ticked), Out `Receive all · n` (the Out verb is
+  `Receive`, not `Return`), Returned `De-prep all · n`. Ticking narrows the forward verb to the selection
+  (`Deploy 3`); sideways moves (`Move to Out`, `Move to case…`, `Report issue`) appear only while ticked
+  (`StageAction.when`). `… all` runs the SAME handlers and gates over every top-level line of the stage
+  (`scopeOf` in `use-job-stages.ts`); it never bypasses the deploy gate. The old dropdown inside the scan
+  input is gone: the chips choose the active case (click the active one again to clear it, a sealed case
+  can't be active). `n need you` = `needsYouIds` (`src/lib/warehouse-job-needs.ts`): lines with `Short n`
+  (To pick), missing accessories or damaged units, derived from the row's own red-chip facts (a failed prep
+  check has no data here); `Find` feeds `buildJobSections`' `ctx.query`; both filters are one pair shared by
+  every stage and by the header ⋯ `Only what needs me`. The strip (`JobStageStrip`) is icon + mono count +
+  word per stage, Close-out last with no count, stages before the active one counted green, and a thin
+  progress bar (the share of lines that have left To pick, `stageProgress`). A footer line (`JobFooter`,
+  `jobFooterText`): `19 of 30 prepped · accessories: n packed · n to pick` + `Print pull slip · Case labels`.
+  Header: back chevron, `#number`, `View project ↗` button, `Job overview ↗` / `Equipment tab ↗` /
+  `Only what needs me` in ⋯, `Packing list` in Documents ▾. The truck line, packer name, case kind, shelf
+  ordering, skipped count and failed checks come from `warehouseDetail.rowFacts` (see "Derived row facts").
+- **The card, the dock, the phone head, Close-out, kit members on To pick (UX fidelity, slice W3).**
+  *One card (J16):* the stage row, the dock + result strip, both toolbars, the table and the footer sit in
+  `JobCard` (`job/job-card.tsx`): bordered and lit on desktop, borderless on a phone. It is NOT
+  `overflow-hidden` (sticky bar, portaled menus). *Dock (J15):* the dock draws no mode words. `Check only`
+  (resolve a tag, write nothing; `CHECK_ONLY_MODE`, the page's `dockMode`) is switched from the page ⋯
+  (`Check only (scans change nothing)` / `Scan to prep again`, `warehouseHeaderProps({ checkOnly })`) and is
+  worn inside the input as a removable chip (`ScanDock` `modeChip`) while on; the chip's ✕ turns it off. One
+  state, so the menu and the chip never disagree. *Phone head (J27):* `DetailHeader` `variant="warehouse"` on a
+  phone is `WarehousePhoneHead`: one 56px row `‹ title / 2341 · status · truck line`, ONE ⋯ holding the page
+  menu plus Documents (View project is `Job overview ↗`). The truck phrase is printed as given by `truckLine`
+  (it used to print `Truck Truck …`). *Close-out (J32):* `CloseOutTab` is the prototype's stage body: the five
+  stage-count tiles (the strip's own counts, `closeOutTiles`), one notice from the server's `pendingCount`
+  (`closeOutNotice`), the damaged / missing lines reported on return (`closeOutReported`, from the summary's
+  exceptions, with a link to the job's Finance tab to charge for them) and `Close out job` (a confirmed move,
+  no Undo; blocked with a sentence until everything is back). The model is `src/lib/warehouse-close-out.ts`.
+  *Kit members on To pick (J8):* `JobRowsCtx.kitVerify` (NOT `verify`) gives To pick the kit's member rows
+  with `Verify` circles. It writes the same `verifiedKitItems` set the Prep kit confirm (`Verify first · Prep
+  anyway`, `prepKits` / `actKit`) already reads, so the deploy gate checks exactly what it did; accessories
+  deliberately keep `verify` off there (still `Pack n with parent`, not selectable).
+- **Prepped case heads and drag (J18/J19).** A case head reads `LX-04 · 12 packed` (`containerPacked` from
+  the container read's `unitCount`) with `Packing` / `Sealed` and `Active` dot-words; Loose reads `n lines`
+  and "drop here to take out of a case". The case ⋯ is `buildWarehouseCaseActions`
+  (`src/lib/row-actions/warehouse-case.ts`): Deploy this case · Seal / Unseal · Make active (never on a
+  sealed or the active case) · Print label · Unpack everything · Remove case (red, confirmed; the server
+  refuses a case with gear in it and says so). Seal / Unseal / Print label / Remove are
+  `usePackingCaseWrites` (the Packing tab's closures and Undos). On desktop a Prepped row (grip handle) or an
+  expanded accessory row (hold anywhere) drags onto a case head or Loose: `JobDnd` (`job-table-dnd.tsx`)
+  plugs dnd-kit into `LineRowList`'s `wrapRow` / `wrapChild` / `wrapSection` / `dragHandle`;
+  `dropRowIds` decides what moves (the ticked selection when the dragged row is in it) and
+  `useMoveToCase().dropOnCase` runs the SAME `moveUnits` write the `Move to case…` dialog runs (no Undo,
+  like the dialog). A phone has no drag: `Move to case…` stays in the row ⋯.
+- **The job table's columns and row facts (UX fidelity, slice A).** Desktop columns are select · Item ·
+  `Asset tag · case` · Qty · Status · ⋯ (`JOB_COLUMNS`, `job-table.tsx`). Everything per row is DERIVED on
+  read in `src/lib/warehouse-job-row-facts.ts`, never stored: the tag cell (`SK-0012 … SK-0017` for 3+, `a · b`
+  for 2, then `· LX-04` for packed units), the Status cell (the stage word, replaced by red dot-words `Short n`
+  (To pick) / `n missing` (accessory units returned MISSING) / `n damaged` (units returned DAMAGED)), the
+  sub-line (`n serialised|bulk · check on prep · n short · accessories n of m packed · Batt in LX-04`, each part
+  only when its data exists) and the unit chips under an expanded serialised line (tag · case, tinted by the
+  unit's own stage via the `gearStage` intent; a click calls the stage's ONE scan, `useWarehouseScan`).
+  `LineRow` gained three additive fields for this (`tagsCell`, `statusFlags`, `chips`); with a `tag` column the
+  title no longer prints `tags` inline. On a phone the red chips ride the title line and the kit tag leads the sub-line.
+- **Row ⋯ menus.** Every line row and accessory row carries a ⋯ (also the phone sheet's `More…`), built by
+  `buildWarehouseLineActions` / `buildWarehouseAccessoryActions` (`src/lib/row-actions/warehouse-*.ts`) over the
+  SAME handlers the action bar calls, narrowed to the row (`job/row-menus.ts`): `Prep n + accessories` / `Prep
+  parent only` (To pick), `Move to case…`, `Unpack · back to pick` (Prepped; later stages keep `Move to <stage>`),
+  accessory `Pack with the parent` / `Pack into <active case>` / `Mark verified` / `Report a fault`, and the
+  backend-lane verbs below.
+- **Derived row facts and the backend-lane verbs (BK-W).** ONE bounded live read beside the bundle,
+  `warehouseDetail.rowFacts` (`ReadBudget`, `truncated`), feeds the row builders through `RowFacts`
+  (`src/lib/warehouse-row-facts-view.ts`): `shelf <location>` (the units' assets' `locationId`, `A3-14 +1` for
+  several; To pick sorts lines by it), `PO-118 due 14 Nov` (the open sub-hire order covering the short line's model:
+  its linked PO's number / expected date, else the sub-hire's own; needs `subHire:read`), `n skipped`, a
+  `n failed check` red chip and the ✕ / ✓ / … glyph on a unit chip (the unit's LATEST check run, grouped by the
+  records' shared `performedAt`; a unit never checked is `…`, never a pass; it also feeds `n need you`), and the
+  header's truck line + packer name. All derived, nothing stored.
+  - **`Skip for this job…` / `Pack anyway`** write the parent line's EXISTING `accessoryPlan.excluded` +
+    `excludedReasons` through `lineItemWrites.setAccessoryExcludedNative` (needs `project:manage_line_items`, so the item
+    is absent for a packer without it; a reason is required; a packed accessory must be unpacked first; an accessory fixed
+    to the unit, not from the model's list, is refused). Skipped rows are derived from the plan (`Skipped · reason`, no
+    child line exists). Its Undo is `undoSetAccessoryExcludedNative`, ids only, on `fieldEditUndo` (author, window, once,
+    compare-and-set on the whole plan, refuses a snapshot that is not an accessory-skip row or that would newly exclude a
+    packed accessory).
+  - **`Where it has been`** is `activityLog.assetHistory` (the asset's audit rows + the jobs it was on, bounded, money
+    redacted like every activity read) in a read-only sheet from the row (a one-asset line) and each unit chip ⋯.
+    **`Run the check only`** opens the Scan page's Check mode on the tag (`/scan?mode=check&tag=`, its own exact Undo).
+  - **Move to case / a drag now has an exact Undo:** `moveUnitsNative` records each unit's previous case in its audit
+    row; `projectContainerPlanWrites.undoMoveUnitsNative` takes ids only and restores only units still where the move
+    left them (author, 10-minute server window, once, partial = counted `skipped`).
+  - `projectContainers.listForProject` returns `typeLabel` (the model of the asset that is the case: `Road case`).
 - **No localStorage pick list.** The online pick list and its tick persistence are deleted; "picked" is the
   `To pick → Prepped` move (the pull sheet document remains under Documents).
 

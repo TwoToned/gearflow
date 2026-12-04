@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { announceListWrite, plural } from "@/lib/list-write-toast";
 import { useProjectContainerWrites } from "@/hooks/use-project-container-writes";
 import { relocateAccessories, takeAccessorySelection } from "@/components/warehouse/relocate-accessories";
 import {
@@ -29,27 +30,66 @@ export function useMoveToCase(placed: ReturnType<typeof relocateAccessories>) {
   /** Post-write reset of the legacy selection sets (the native subscription refreshes the data itself). */
   const invalidate = useCallback(() => { setSelectedOut(none()); setSelectedIn(none()); }, []);
 
+  // Accessory keys name their own units; everything else resolves against `placed.items`.
+  const resolve = useCallback((keys: Set<string>, isRelevant: Parameters<typeof resolveSelectionToUnitIds>[2]) => {
+    const { rest, unitIds } = takeAccessorySelection(keys, placed, isRelevant);
+    return [...new Set([...unitIds, ...resolveSelectionToUnitIds(new Set(rest), placed.items, isRelevant)])];
+  }, [placed]);
+
+  /** ONE toast with the exact Undo (`undoMoveUnitsNative`, ids only): shared by a drag and `Move to case…`. */
+  const announceMove = (moved: number, auditId: string) => {
+    announceListWrite({
+      title: `Moved ${plural(moved, "item")}`,
+      undoneTitle: "Move undone",
+      performUndo: async () => {
+        const { restored, skipped } = await containerWrites.undoMoveUnits(auditId);
+        return skipped > 0 ? `${plural(restored, "item")} put back, ${skipped} had moved again and stayed` : undefined;
+      },
+    });
+  };
+
+  /**
+   * A drop on a Prepped case head (or the Loose head): the SAME `moveUnits` write the dialog runs, resolved
+   * for the deploy stage. Returns how many units moved (0 = nothing to move, nothing toasted).
+   */
+  const dropOnCase = async (keys: Set<string>, toContainerId: string | null): Promise<number> => {
+    const unitIds = resolve(keys, isMoveableAtDeployStage);
+    if (unitIds.length === 0) return 0;
+    try {
+      const { moved, auditId } = await containerWrites.moveUnits(unitIds, toContainerId);
+      announceMove(moved, auditId);
+      return moved;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to move");
+      return 0;
+    }
+  };
+
+  /** A unit chip's `Move to case…`: that ONE unit (its id), through the same dialog and write. */
+  const [unitOverride, setUnitOverride] = useState<string[] | null>(null);
+  const setDialogFor = useCallback((next: MoveFor | null) => {
+    if (next === null) setUnitOverride(null);
+    setMoveDialogFor(next);
+  }, []);
+  const openMoveForUnit = useCallback((unitId: string) => { setUnitOverride([unitId]); setMoveDialogFor("deploy"); }, []);
+
   const moveDialogUnitIds = useMemo(() => {
-    // Accessory keys name their own units; everything else resolves against `placed.items`.
-    const resolve = (keys: Set<string>, isRelevant: Parameters<typeof resolveSelectionToUnitIds>[2]) => {
-      const { rest, unitIds } = takeAccessorySelection(keys, placed, isRelevant);
-      return [...new Set([...unitIds, ...resolveSelectionToUnitIds(new Set(rest), placed.items, isRelevant)])];
-    };
+    if (unitOverride && moveDialogFor) return unitOverride;
     if (moveDialogFor === "deploy") return resolve(selectedOut, isMoveableAtDeployStage);
     if (moveDialogFor === "deprep") return resolve(selectedDeprep, isMoveableAtDeprepStage);
     if (moveDialogFor === "return") return resolve(selectedIn, isMoveableAtReturnStage);
     return [];
-  }, [moveDialogFor, selectedOut, selectedDeprep, selectedIn, placed]);
+  }, [moveDialogFor, unitOverride, selectedOut, selectedDeprep, selectedIn, resolve]);
 
   const handleConfirmMove = async (toContainerId: string | null) => {
     const forTab = moveDialogFor;
     if (moveDialogUnitIds.length === 0 || !forTab) return;
     setMoveIsPending(true);
     try {
-      const { moved } = await containerWrites.moveUnits(moveDialogUnitIds, toContainerId);
-      toast.success(`Moved ${moved} item${moved === 1 ? "" : "s"}`);
+      const { moved, auditId } = await containerWrites.moveUnits(moveDialogUnitIds, toContainerId);
+      announceMove(moved, auditId);
       ({ deploy: setSelectedOut, deprep: setSelectedDeprep, return: setSelectedIn })[forTab](none());
-      setMoveDialogFor(null);
+      setDialogFor(null);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to move");
     } finally {
@@ -58,8 +98,8 @@ export function useMoveToCase(placed: ReturnType<typeof relocateAccessories>) {
   };
 
   return {
-    setSelectedOut, setSelectedIn, setSelectedDeprep, moveDialogFor, setMoveDialogFor, moveIsPending,
-    moveDialogUnitIds, handleConfirmMove, invalidate,
+    setSelectedOut, setSelectedIn, setSelectedDeprep, moveDialogFor, setMoveDialogFor: setDialogFor, openMoveForUnit, moveIsPending,
+    moveDialogUnitIds, handleConfirmMove, invalidate, dropOnCase,
     clear: { out: () => setSelectedOut(none()), in: () => setSelectedIn(none()), deprep: () => setSelectedDeprep(none()) },
   };
 }

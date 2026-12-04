@@ -102,11 +102,25 @@ describe("DetailHeader", () => {
   });
 
   it("warehouse variant shows the packer's facts instead of the meta line", () => {
-    setup({ variant: "warehouse", packerFacts: { loadsOut: "Thu 07:00", truck: "T2", packing: ["Sam", "Alex"] } });
+    setup({ variant: "warehouse", packerFacts: { loadsOut: "Thu 07:00", truck: "Truck T2", packing: ["Sam", "Alex"] } });
     expect(screen.getByText("Loads out Thu 07:00")).toBeTruthy();
     expect(screen.getByText("Truck T2")).toBeTruthy();
     expect(screen.getByText("Packing Sam, Alex")).toBeTruthy();
     expect(screen.queryByText("#2341")).toBeNull();
+  });
+
+  it("the warehouse phone head is one row (number · status · truck) with ONE ⋯ holding Documents too", async () => {
+    mockIsMobile = true;
+    const { doc } = setup({
+      variant: "warehouse", number: "#2341", back: { href: "/warehouse", label: "the floor" },
+      packerFacts: { truck: "Truck Tue 06:30" },
+    });
+    expect(screen.getByText("2341")).toBeTruthy();
+    expect(screen.getByText("Truck Tue 06:30")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Documents/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Page actions" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pick list" }));
+    expect(doc).toHaveBeenCalledTimes(1);
   });
 
   it("the quiet strip slot appears only when given", () => {

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronLeft, Lock } from "lucide-react";
+import { ChevronDown, ChevronLeft, ExternalLink, Lock } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { StatusWord } from "@/components/ui/status-word";
@@ -40,6 +40,12 @@ export interface DetailHeaderProps {
   lock?: { label: string; summary: string; menu: ActionMenuSpec };
   /** Job variant: number · client · dates · days, joined with a middle dot. */
   meta?: React.ReactNode[];
+  /** Warehouse variant: a back chevron before the title (`‹ The floor`). */
+  back?: { href: string; label: string };
+  /** Warehouse variant: the job number, mono, before the title. */
+  number?: string;
+  /** Warehouse variant: a visible line button before `Documents ▾` (`View project ↗`). */
+  link?: { label: string; onSelect: () => void };
   /** Warehouse variant: the packer's facts replace the meta line. */
   variant?: "job" | "warehouse";
   packerFacts?: PackerFacts;
@@ -117,7 +123,7 @@ function LockGlyph({ lock }: { lock: NonNullable<DetailHeaderProps["lock"]> }) {
 function PackerFactsLine({ facts }: { facts: PackerFacts }) {
   const parts = [
     facts.loadsOut ? `Loads out ${facts.loadsOut}` : null,
-    facts.truck ? `Truck ${facts.truck}` : null,
+    facts.truck ?? null, // already a phrase (`Truck 11 Nov 06:30 · Van 2`, `Client collects 11 Nov`), see truckLine
     facts.packing?.length ? `Packing ${facts.packing.join(", ")}` : null,
   ].filter((p): p is string => !!p);
   return <MetaLine parts={parts} />;
@@ -186,11 +192,19 @@ function TitleBlock({
   meta,
   variant,
   packerFacts,
-}: Pick<DetailHeaderProps, "title" | "status" | "lock" | "meta" | "variant" | "packerFacts">) {
+  back,
+  number,
+}: Pick<DetailHeaderProps, "title" | "status" | "lock" | "meta" | "variant" | "packerFacts" | "back" | "number">) {
   const facts = variant === "warehouse" && packerFacts ? <PackerFactsLine facts={packerFacts} /> : null;
   return (
     <div className="min-w-0 flex-1 basis-80">
       <div className="flex flex-wrap items-center gap-2.5">
+        {back ? (
+          <Link href={back.href} aria-label={`Back to ${back.label}`} title={back.label} className="inline-flex size-8 items-center justify-center rounded-full text-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red">
+            <ChevronLeft className="size-5" aria-hidden="true" />
+          </Link>
+        ) : null}
+        {number ? <span className="t-mono text-table-cell text-muted">{number}</span> : null}
         <h1 className="font-display text-page-title font-extrabold leading-tight tracking-tight text-ink">{title}</h1>
         <StatusWord status={status} />
         {lock ? <LockGlyph lock={lock} /> : null}
@@ -215,10 +229,17 @@ function ActionRow({
   onEdit,
   menu,
   menuInShellOnPhone,
-}: Pick<DetailHeaderProps, "primary" | "documents" | "onDocumentsOpenChange" | "onEdit" | "menu" | "menuInShellOnPhone">) {
+  link,
+}: Pick<DetailHeaderProps, "primary" | "documents" | "onDocumentsOpenChange" | "onEdit" | "menu" | "menuInShellOnPhone" | "link">) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {primary ? <PrimaryButton primary={primary} /> : null}
+      {link ? (
+        <Button type="button" size="sm" variant="line" onClick={link.onSelect}>
+          {link.label}
+          <ExternalLink className="size-3" aria-hidden="true" />
+        </Button>
+      ) : null}
       {documents?.items.length ? (
         <ActionMenu
           spec={documents}
@@ -279,6 +300,48 @@ function PhoneHeader({
   );
 }
 
+/**
+ * The warehouse job's phone head (prototype `.phonehead`, J27): one 56px row, `‹`, the title over a mono number ·
+ * status word · truck line, and ONE ⋯. Documents ▾ and View project fold into that ⋯ (the page menu), so nothing
+ * the desktop header offers is lost.
+ */
+function phoneFactsLine(f: PackerFacts | undefined): string | undefined {
+  if (f?.truck) return f.truck;
+  return f?.loadsOut ? `Loads out ${f.loadsOut}` : undefined;
+}
+
+/** The page menu with Documents folded in (a phone head has one ⋯); the page's own keys win. */
+function mergeMenus(menu: ActionMenuSpec | undefined, documents: ActionMenuSpec | undefined): ActionMenuSpec {
+  const own = menu?.items ?? [];
+  return { items: [...own, ...(documents?.items ?? []).filter((d) => !own.some((m) => m.key === d.key))] };
+}
+
+function WarehousePhoneHead({
+  title, status, number, back, packerFacts, documents, menu,
+}: Pick<DetailHeaderProps, "title" | "status" | "number" | "back" | "packerFacts" | "documents" | "menu">) {
+  const truck = phoneFactsLine(packerFacts);
+  const merged = mergeMenus(menu, documents);
+  return (
+    <header data-slot="phone-head" className="-mx-4 flex h-14 items-center gap-2 border-b border-line pr-2 pl-1">
+      {back ? (
+        <Link href={back.href} aria-label={`Back to ${back.label}`} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red">
+          <ChevronLeft className="size-5" aria-hidden="true" />
+        </Link>
+      ) : null}
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate font-display text-[16px] font-extrabold leading-tight text-ink">{title}</h1>
+        <div className="flex items-center gap-1.5 truncate text-badge text-muted">
+          {number ? <span className="t-mono">{number.replace(/^#/, "")}</span> : null}
+          <span aria-hidden="true">{number ? "·" : null}</span>
+          <StatusWord status={status} className="text-badge" />
+          {truck ? <><span aria-hidden="true">·</span><span className="truncate">{truck}</span></> : null}
+        </div>
+      </div>
+      {merged.items.length ? <ActionMenu spec={merged} label="Page actions" /> : null}
+    </header>
+  );
+}
+
 export function DetailHeader({ progress, strip, className, variant = "job", phonePrimaryBelowProgress, phoneIdentity, phone, ...rest }: DetailHeaderProps) {
   const isMobile = useIsMobile();
   // A record publishes its identity line + ⋯ to the shell's top bar; the job page instead owns an in-page
@@ -287,6 +350,7 @@ export function DetailHeader({ progress, strip, className, variant = "job", phon
   if (phone && isMobile) {
     return <PhoneHeader phone={phone} progress={progress} strip={strip} className={className} title={rest.title} lock={rest.lock} primary={rest.primary} />;
   }
+  if (variant === "warehouse" && isMobile) return <WarehousePhoneHead {...rest} />;
   const primaryBelow = !!(phonePrimaryBelowProgress && isMobile && rest.primary);
   return (
     <header className={cn("flex flex-col gap-3", className)}>

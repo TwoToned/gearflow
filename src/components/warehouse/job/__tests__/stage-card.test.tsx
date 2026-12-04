@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { StageCard, stageOptions, dockConfigFor, stageFromParams } from "@/components/warehouse/job/stage-card";
+import { StageCard, CHECK_ONLY_MODE, stageOptions, dockConfigFor, stageFromParams } from "@/components/warehouse/job/stage-card";
 import { CaseChips, nextCaseChoice } from "@/components/warehouse/job/case-chips";
 
 vi.mock("@/components/scanner/scan-button", () => ({ ScanButton: () => <button type="button">Camera</button> }));
@@ -27,7 +27,17 @@ describe("stage card", () => {
   });
   it("dock verb follows the stage", () => {
     expect(dockConfigFor("out").placeholder).toMatch(/receive/);
-    expect(dockConfigFor("returned").modes[0].label).toBe("De-prep as I scan");
+    expect(dockConfigFor("returned").placeholder).toMatch(/de-prep/);
+  });
+  it("the dock draws no mode words; Check only is worn as a chip while on and clears on click (J15)", async () => {
+    const onMode = vi.fn();
+    const { rerender } = render(<StageCard stage="pick" counts={counts} onStageChange={() => {}} onScan={() => {}} mode="prep" onModeChange={onMode} entries={[]} />);
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByText("Prep as I scan")).toBeNull();
+    expect(screen.queryByText("Check only")).toBeNull();
+    rerender(<StageCard stage="pick" counts={counts} onStageChange={() => {}} onScan={() => {}} mode={CHECK_ONLY_MODE} onModeChange={onMode} entries={[]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Check only, turn off" }));
+    expect(onMode).toHaveBeenCalledWith("prep");
   });
   it("clicking a stage word changes the stage; the dock scans through onScan", async () => {
     const onStage = vi.fn(); const onScan = vi.fn();

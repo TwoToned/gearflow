@@ -137,6 +137,22 @@ export interface RowFlag {
   tone: "error" | "warning" | "info" | "primary" | "success" | "neutral";
 }
 
+/** One small tinted chip under an expanded row (a unit: `SK-0012 · LX-04`); click is the caller's verb. */
+export interface RowChip {
+  id: string;
+  label: string;
+  /** Muted text after the label (`· LX-04`). */
+  note?: string;
+  intent: ColorIntent;
+  /** Trailing state glyph (`✓`, `✕`, `…`). */
+  glyph?: string;
+  /** Hover/title text (`1 check failed: Lens clean`). */
+  title?: string;
+  onSelect?: () => void | Promise<void>;
+  /** The unit's own ⋯ (spec §9.4: Move to case… · Run the check only · Where it has been · Report a fault). */
+  menu?: ActionMenuSpec;
+}
+
 export interface LineRowData {
   id: string;
   kind: RowKind;
@@ -149,6 +165,18 @@ export interface LineRowData {
   /** Keyed by the parent's column ids. */
   facts: Record<string, Fact>;
   status?: StatusValue;
+  /**
+   * Desktop `status` column only: red dot-words that REPLACE the status word while any exist
+   * (`Short 2`, `1 damaged`). Never stored; the caller derives them.
+   */
+  statusFlags?: RowFlag[];
+  /**
+   * Desktop `tag` column only: the mono tag text and, muted after a dot, the case(s). When a list has a
+   * `tag` column the title no longer prints `tags` inline (the column carries them).
+   */
+  tagsCell?: { tags: string; cases?: string };
+  /** Chips shown under the row when it is expanded (units of a serialised line), before `children`. */
+  chips?: RowChip[];
   menu?: ActionMenuSpec;
   /** ONLY for kind "accessory" (§9.5 `Pack n with parent`); never on other kinds
    *  (playbook §10). One quiet text button; `LineRow` ignores it elsewhere. */
@@ -208,8 +236,12 @@ export interface LineRowSectionData {
   extras?: ReactNode;
   /** Derived subtotal; `null` is BLANK (never $0), `undefined` omits it. Never stored. */
   amount?: number | null;
+  /** Muted words after the count (`12 packed`). */
+  note?: string;
   /** Dot-words after the count (`Sealed`, `Packing`, `Active`), same look as row flags. */
   flags?: RowFlag[];
+  /** Muted right-aligned words in place of a ⋯ (`drop here to take out of a case`). */
+  hint?: string;
   menu?: ActionMenuSpec;
   /** Tri-state "tick all in this section", driven by the caller. Absent = no box. */
   selectState?: "none" | "some" | "all";

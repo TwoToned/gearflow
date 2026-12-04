@@ -8,6 +8,11 @@ The page is a `ListPage` (`src/components/overbookings/overbookings-list.tsx`, c
 answers with ONE reactive bundle (`overbookingBoard.bundle`, one window); the module flattens it into rows
 (`flattenBoard`), filters by Kind, sorts and pages in memory. Nothing re-derives what is short: the board's own
 computations stand.
+- **Fidelity pass:** columns are Model (the kind is an inline red/amber dot-word after the name) · Short by ·
+  Jobs (links) · Dates · Sub-hire (`reorder instead` for sale stock, `n/a` for crew; a gear row's `Requested ·
+  <supplier>` is not on the board yet). The primary `Sub-hire n short` (n = hard gear rows, needs `subHire:create`)
+  narrows the list to `Kind: Overbooked`, where each row offers `Sub-hire…`: that dialog opens one job's Equipment
+  tab, so there is no batch write and no bulk verb. `This week` prints red when non-zero.
 - **Strip = the window**: `This week` (7 days, the default) · `Next 30 days` · `All` (90 days), in the URL (`?seg=`).
   Only the open window is loaded, so only it carries a count. The old `?days=` link is an alias (7 becomes the
   week, 30 the month, longer or odd the All word) rewritten into `?seg=` and dropped; the `overbookings.rangeDays`
@@ -292,3 +297,19 @@ shortage:
 `src/lib/pdfme/build-document-data.ts` already filtered through
 `isHardOverbooked` correctly and needed no change — it's what made the
 pattern discoverable as "the two outliers," not a guess.
+
+## List run 2: cover, strip counts, batch Sub-hire
+- Each HARD gear row carries `cover` (the requested sub-hire items for that model whose window overlaps the row's span:
+  `loadSubHireRequests`, the Schedule's own read; only for a caller who may read sub-hire) and `jobShorts` (each job's OWN
+  shortfall from the sweep, summing to `qty`). The Sub-hire column prints `Requested · <supplier>`; a covered row is not
+  counted by `Sub-hire n short`.
+- `overbookingBoard.windowCounts` runs the SAME board computation for 7, 30 and 90 days so every strip word prints a count.
+- **`Sub-hire n short`** (primary and bulk) is the Schedule's batch: `subHireShortfallManyWrites.coverShortfallManyNative`,
+  the all-or-nothing core in `convex/lib/subHireCoverBatch.ts` (one core, never a second), through the Schedule's
+  `SubHireShortDialog`. Per-job quantity is the board's own `jobShorts`. One toast, one exact Undo. Bulk `Open n jobs`
+  opens each distinct job in its own tab.
+
+## List run 3: Job filter and page menu
+- `Job` is a filter word over the board's own rows (`jobOptions`, `filterByJob`, in-memory like `Kind`). The page ⋯ holds
+  `Schedule` (`/availability`), `Crew planner` (`/crew/planner`), `Export this view (CSV)` (the filtered rows through `toCsv`)
+  and `Print sheet` (the browser's print). Bulk `Open n jobs` still opens up to n tabs (owner question pending).

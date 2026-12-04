@@ -322,3 +322,7 @@ row `Overdue` badge is `isOverdueMaintenance`; Home's `maintenanceDue`
   docs were deleted along with the code (`chore: remove Workshop kanban tab`,
   `chore: remove Damage Capture feature`). No replacement docs exist — Damage
   Capture's role is now covered by FEATUREDOCS/64's "Report Issue" flow.
+
+## List run 3
+- The Maintenance list's Due cell, status-with-result, `Asset <tag>` verb, `Assigned` filter (`assignedToIdIn`), `Mine` /
+  `Awaiting parts` views and `Export this view (CSV)` (cost column only when the read sent it, i.e. the job-cost line).

@@ -11,6 +11,14 @@ size is fixed at 25. Nothing about filters/sort/view is read from localStorage a
 column visibility, `colVis`, stays local). Config + row mapping live in
 `src/lib/list-views/jobs.ts`, row menu in `src/lib/row-actions/job.ts`.
 
+- **Fidelity pass:** default sort is the start date, **newest first** (`rentalStartDate:desc`); the job
+  number is the first thing in the Job cell (mono, `jobNumberLead`; the phone prints `#num · client`
+  in the sub line), dates print mono as `26 – 28 Dec`; flags read `1 blocking` and `18d overdue`
+  (`projects.listPage` returns `overdueDays` per page row from the same `overdueReturnsFromRows` rule as
+  the filter and the Home tile; absent = not overdue). Row ⋯: **Open** · **Warehouse page** (booked
+  jobs only, `warehouse:read`) · Set status… · Duplicate… · Save as template… · Cancel job…. Page ⋯:
+  Templates · Overbookings · Show cancelled. `Assign PM…` (bulk) and `Export this view` are not built (no
+  PM bulk write with an exact Undo; no all-matching-rows read).
 - **Segments** (counts from `projects.segmentCounts`): All (excludes CANCELLED), **Active**
   (D86: Booked + Out, derived from those two lists in `convex/lib/projectSegments.ts`; the same
   set Home's Active jobs tile counts), Quoting, Booked, Out, Done, **Needs you**
@@ -1291,3 +1299,19 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
   (`convex/lib/groupExtra.ts`), one dedicated write with an exact Undo, refused on a pricing-locked live version. See
   [74](./74-category-price-rollup-group-disclosure.md#charge-as-extra-a-member-that-bills-beside-the-bundle).
 - **Not built, by finding:** group `+ common items` (not in the prototype; only in the audit text).
+
+## Jobs list, run 2 (bulk Assign PM, No dates yet, Export this view)
+- **Bulk `Assign PM…`** is ONE write over `projects.projectManagerId`: `projectPmBulkWrites.assignManagerManyNative` (the
+  new PM must be a member of this org; none clears it; templates and foreign ids are skipped and NAMED). It records one
+  `recordFieldEdit` audit row per changed job (only `projectManagerId`); its Undo, `undoAssignManagerManyNative`, takes
+  only `{ id, auditId }` pairs and runs the shared `undoFieldEdit` (author, server window, once, per-field compare-and-set),
+  refuses any audit row that touched another field, and keeps (and names) a job whose PM changed since. UI:
+  `use-assign-pm.ts` + the generic member picker (`PackerDialog role="PM"`).
+- **`No dates yet`** is a server filter, not a window: URL `date=none` becomes `projects.listPage`'s `noDates` arg
+  (`matchesJobFilter`: neither a start nor an end date).
+- **Page ⋯**: `Templates n`, `Overbookings n` (hard + pencilled over the board's 30-day horizon), Show cancelled, Columns,
+  `Export this view (CSV)`. `ActionItem.meta` is the trailing muted figure.
+- **`Export this view (CSV)`** (`src/server/list-export.ts`): every row matching the current filters, not the page. The
+  server rebuilds the filters from the URL query through `JOBS_SPEC` / `jobsQueryArgs`, walks the list's own
+  `projects.listPage` (cap 5,000 rows; `truncated` is said in the toast), runs every cell through `toCsv`, and sits behind
+  `project:read`. A job-cost sort key falls back for a caller who cannot see job cost.

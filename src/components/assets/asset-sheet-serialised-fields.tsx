@@ -8,6 +8,7 @@ import { SheetField, SheetSection } from "@/components/ui/sheet-parts";
 import { AssetTagInput } from "@/components/ui/asset-tag-input";
 import { ComboboxPicker } from "@/components/ui/combobox-picker";
 import { Input } from "@/components/ui/input";
+import { binOptionsFor, joinPlace, splitPlace } from "@/lib/location-bin";
 import { TagInput } from "@/components/ui/tag-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CustomFieldsInput } from "@/components/custom-fields/custom-fields-input";
@@ -23,7 +24,14 @@ export type SheetDialogKey = "location" | "supplier" | "order";
 const STATUS_ORDER = ["AVAILABLE", "CHECKED_OUT", "IN_MAINTENANCE", "RESERVED", "LOST"] as const;
 const CONDITION_ORDER = ["NEW", "GOOD", "FAIR", "POOR", "DAMAGED"] as const;
 
-const modelOption = (m: Lookups["models"][number]) => ({ value: m.id, label: `${m.manufacturer ? `${m.manufacturer} ` : ""}${m.name}`, description: m.modelNumber || undefined });
+/** `nextTag` (create only): every result prints the tag the new unit would get. The tag counter is org-wide, so it is the same for each model. */
+const modelOption = (nextTag?: string) => (m: Lookups["models"][number]) => ({
+  value: m.id,
+  label: `${m.manufacturer ? `${m.manufacturer} ` : ""}${m.name}`,
+  description: m.modelNumber || undefined,
+  // A badge, not the description: the description is searchable, and every model would match its own next tag.
+  badge: nextTag ? <span className="t-mono text-caption text-muted">{nextTag}</span> : undefined,
+});
 const locationOption = (l: Lookups["locations"][number]) => ({ value: l.id, label: l.parent ? `${l.parent.name} → ${l.name}` : l.name, description: l.type });
 
 const dateText =(d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : (d as string | undefined));
@@ -38,9 +46,9 @@ export function IdentityFields({ form, lookups, editing, taken, onCheckTag, onTa
       <div data-tour-anchor="tour-asset-model-field">
         <SheetField label="Equipment model" required error={errors.modelId?.message}>
           <Controller control={form.control} name="modelId" render={({ field }) => (
-            <ComboboxPicker value={field.value || ""} onChange={field.onChange} options={lookups.models.map(modelOption)}
-              placeholder="Select a model…" searchPlaceholder="Search models…" emptyMessage="No models found."
-              onCreateNew={onNewModel} createNewLabel="New model" />
+            <ComboboxPicker value={field.value || ""} onChange={field.onChange} options={lookups.models.map(modelOption(editing ? undefined : form.watch("assetTag") || undefined))}
+              placeholder="Select a model…" searchPlaceholder="Type a model, Enter picks the top result" emptyMessage="No models found."
+              enterPicksFirst onCreateNew={onNewModel} createNewLabel="New model" />
           )} />
         </SheetField>
       </div>
@@ -87,14 +95,52 @@ export function ConditionFields({ form, lookups, onNewLocation }: { form: Form; 
           )} />
         </SheetField>
       </div>
+      <LocationBinFields form={form} lookups={lookups} onNewLocation={onNewLocation} />
+    </SheetSection>
+  );
+}
+
+/** Location and Bin are two selects over the ONE stored `locationId` (a bin is a child location): the bin when picked, else the location. */
+function LocationBinFields({ form, lookups, onNewLocation }: { form: Form; lookups: Lookups; onNewLocation: () => void }) {
+  const stored = form.watch("locationId");
+  const { locationId, binId } = splitPlace(lookups.locations, stored || undefined);
+  const roots = lookups.locations.filter((l) => !l.parentId);
+  const bins = binOptionsFor(lookups.locations, locationId);
+  const set = (loc: string, bin: string) => form.setValue("locationId", joinPlace(loc, bin), { shouldDirty: true });
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
       <SheetField label="Location">
-        <Controller control={form.control} name="locationId" render={({ field }) => (
-          <ComboboxPicker value={field.value || ""} onChange={field.onChange} options={lookups.locations.map(locationOption)}
-            placeholder="No location" searchPlaceholder="Search locations…" emptyMessage="No locations found."
-            onCreateNew={onNewLocation} createNewLabel="New location" allowClear />
+        <ComboboxPicker value={locationId} onChange={(v) => set(v, "")} options={roots.map(locationOption)}
+          placeholder="No location" searchPlaceholder="Search locations…" emptyMessage="No locations found."
+          onCreateNew={onNewLocation} createNewLabel="New location" allowClear />
+      </SheetField>
+      <SheetField label="Bin" hint={locationId && bins.length === 0 ? "This location has no bins." : undefined}>
+        <ComboboxPicker value={binId} onChange={(v) => set(locationId, v)}
+          options={bins.map((b) => ({ value: b.id, label: b.label }))}
+          placeholder={locationId ? "No bin" : "Pick a location first"} searchPlaceholder="Search bins…" emptyMessage="No bins here."
+          allowClear />
+      </SheetField>
+    </div>
+  );
+}
+
+/** Owner: an org member OR free text (the prototype's `Owned` / `Sub-hire (Chameleon)`); both blank means Owned. */
+function OwnerFields({ form, lookups }: { form: Form; lookups: Lookups }) {
+  const { errors } = form.formState;
+  const member = form.watch("ownerUserId");
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <SheetField label="Owner" hint="Blank means Owned.">
+        <Controller control={form.control} name="ownerUserId" render={({ field }) => (
+          <ComboboxPicker value={field.value || ""} onChange={(v) => { field.onChange(v); if (v) form.setValue("ownerName", "", { shouldDirty: true }); }}
+            options={lookups.members.map((m) => ({ value: m.id, label: m.name }))}
+            placeholder="Owned" searchPlaceholder="Search team…" emptyMessage="No team members." allowClear />
         )} />
       </SheetField>
-    </SheetSection>
+      <SheetField label="Or someone else" htmlFor="asset-owner-name" error={errors.ownerName?.message as string | undefined} hint="e.g. Sub-hire (Chameleon).">
+        <Input id="asset-owner-name" disabled={!!member} maxLength={200} {...form.register("ownerName")} placeholder="Owner name" />
+      </SheetField>
+    </div>
   );
 }
 
@@ -145,6 +191,7 @@ export function PurchaseFields({ form, lookups, initial, supplierId, onOpen }: {
           <Input id="asset-warranty" type="date" defaultValue={dateText(initial.warrantyExpiry)} {...form.register("warrantyExpiry")} />
         </SheetField>
       </div>
+      <OwnerFields form={form} lookups={lookups} />
       <Controller name="customFieldValues" control={form.control} render={({ field }) => (
         <CustomFieldsInput entityType="ASSET" values={(field.value as Record<string, string>) ?? {}} onChange={field.onChange} />
       )} />

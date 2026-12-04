@@ -13,6 +13,8 @@ import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useListUrlState } from "@/hooks/use-list-url-state";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { useActiveOrganization } from "@/lib/auth-client";
+import { viewExportMenu } from "@/components/people/view-export-menu";
+import { exportClientsView } from "@/server/list-export-gear";
 import {
   CLIENTS_SPEC,
   CLIENT_ITEM_HEADER,
@@ -93,6 +95,7 @@ function ClientsListInner({ orgId }: { orgId: string | undefined }) {
     itemSortKey: CLIENT_ITEM_SORT_KEY,
     subline: clientSubline(markTruncated(counts, page) as Parameters<typeof clientSubline>[0]),
     primary: create,
+    pageMenu: viewExportMenu({ run: exportClientsView, filename: "clients-view.csv", noun: "client", now }),
     bulk: (ids) =>
       clientBulkActions({
         onAddTag: canUpdate ? () => setTagIds(ids) : undefined,

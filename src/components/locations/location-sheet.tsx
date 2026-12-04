@@ -48,8 +48,8 @@ const EMPTY: LocationFormValues = {
   name: "", address: "", latitude: null, longitude: null, type: "WAREHOUSE", isDefault: false, notes: "", parentId: null, tags: [], capacity: undefined,
 };
 
-function valuesOf(l?: LocationSheetInitial): LocationFormValues {
-  if (!l) return EMPTY;
+function valuesOf(l?: LocationSheetInitial, parentId?: string | null): LocationFormValues {
+  if (!l) return parentId ? { ...EMPTY, parentId } : EMPTY;
   return {
     name: l.name, address: l.address ?? "", latitude: l.latitude ?? null, longitude: l.longitude ?? null,
     type: (l.type ?? "WAREHOUSE") as LocationFormValues["type"], isDefault: l.isDefault ?? false, notes: l.notes ?? "",
@@ -72,6 +72,10 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** Absent = create. */
   location?: LocationSheetInitial;
+  /** Create only: the place the new location goes inside (`+ Add bin…` from a location); the sheet then stays on that page. */
+  parentId?: string | null;
+  /** Called after a create or edit saved (a page holding a one-shot read refetches). */
+  onSaved?: () => void;
 }
 
 /**
@@ -80,7 +84,7 @@ interface Props {
  * create, open on edit). Create offers `Save and add another` (keeps parent and type). Every save toasts
  * what happened with Undo from ONE closure; an edit that changed nothing says so and offers none.
  */
-export function LocationSheet({ open, onOpenChange, location }: Props) {
+export function LocationSheet({ open, onOpenChange, location, parentId, onSaved }: Props) {
   const router = useRouter();
   const editing = !!location;
   const { data: activeOrg } = useActiveOrganization();
@@ -94,11 +98,11 @@ export function LocationSheet({ open, onOpenChange, location }: Props) {
   const [showCreateParent, setShowCreateParent] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
 
-  const form = useForm<LocationFormValues>({ resolver: zodResolver(locationSchema), defaultValues: valuesOf(location) });
+  const form = useForm<LocationFormValues>({ resolver: zodResolver(locationSchema), defaultValues: valuesOf(location, parentId) });
   // A different location (or reopening) starts from its own values.
   const key = location?.id ?? "new";
   React.useEffect(() => {
-    if (open) form.reset(valuesOf(location));
+    if (open) form.reset(valuesOf(location, parentId));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the sheet opens or the target changes
   }, [open, key]);
   const v = form.watch();
@@ -115,6 +119,7 @@ export function LocationSheet({ open, onOpenChange, location }: Props) {
       });
     }
     onOpenChange(false);
+    onSaved?.();
   };
 
   const saveCreate = async (values: LocationFormValues, another: boolean) => {
@@ -130,6 +135,7 @@ export function LocationSheet({ open, onOpenChange, location }: Props) {
       return;
     }
     onOpenChange(false);
+    if (parentId) return void onSaved?.(); // added from a location: stay on it
     router.push(`/locations/${r.id}`);
   };
 

@@ -5,6 +5,7 @@
  */
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
 import { formatDate } from "@/lib/formatters";
+import { toCsv } from "@/lib/csv";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, StatusValue } from "@/lib/primitives/types";
 import { applianceTypeLabels, equipmentClassLabels } from "@/lib/status-labels";
@@ -32,7 +33,7 @@ export const TEST_TAG_SPEC: ListUrlSpec = {
 };
 
 export function testTagSegments(counts: Record<string, number | boolean> | undefined): ListSegment[] {
-  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: typeof counts?.[s.key] === "number" ? (counts[s.key] as number) : undefined }));
+  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, alert: s.key === "overdue", count: typeof counts?.[s.key] === "number" ? (counts[s.key] as number) : undefined }));
 }
 
 export function testTagFilters(profiles: { id: string; name: string }[]): ListFilterDef[] {
@@ -117,6 +118,11 @@ function nextDueFact(t: TestTagSource): Fact {
   return t.state === "FAILED" && t.nextDueDate == null ? { kind: "text", label: "After repair" } : dateFact(t.nextDueDate);
 }
 
+/** Whole days an OVERDUE item is past its next-due date (never below 1); undefined for any other state. */
+export function overdueDays(t: Pick<TestTagSource, "state" | "nextDueDate">, now: number): number | undefined {
+  return t.state === "OVERDUE" && t.nextDueDate != null ? Math.max(1, Math.floor((now - t.nextDueDate) / 86_400_000)) : undefined;
+}
+
 export function testTagRowOf(t: TestTagSource, menu?: ActionMenuSpec): LineRowData {
   const facts: Record<string, Fact> = {
     lastTest: dateFact(t.lastTestDate),
@@ -129,4 +135,26 @@ export function testTagRowOf(t: TestTagSource, menu?: ActionMenuSpec): LineRowDa
     asset: textFact(t.linkedAsset?.assetTag),
   };
   return { id: t.id, kind: "asset", title: t.description, subtitle: t.testTagId, facts, status: testTagStatus(t), menu, href: `/test-and-tag/${t.id}` };
+}
+
+// ─── Export ──────────────────────────────────────────────────────────────
+
+/** The CSV of `Export registry (CSV)` (every item matching the filters): the table's columns, the state as its word. */
+export function testTagViewCsv(rows: TestTagSource[]): string {
+  const day = (ms: number | null) => (ms == null ? "" : formatDate(new Date(ms)));
+  return toCsv(
+    ["Tag ID", "Description", "Class", "Appliance type", "Profile", "Result", "Last test", "Next due", "Tester", "Linked asset"],
+    rows.map((t) => [
+      t.testTagId,
+      t.description,
+      t.equipmentClass ? (equipmentClassLabels[t.equipmentClass] ?? t.equipmentClass) : "",
+      t.applianceType ? (applianceTypeLabels[t.applianceType] ?? t.applianceType) : "",
+      t.profile ?? "",
+      STATE_STATUS[t.state].label,
+      day(t.lastTestDate),
+      day(t.nextDueDate),
+      t.tester ?? "",
+      t.linkedAsset?.assetTag ?? "",
+    ]),
+  );
 }

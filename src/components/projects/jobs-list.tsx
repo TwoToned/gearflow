@@ -3,7 +3,8 @@
 import { useFormatters } from "@/components/providers/format-provider";
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, FileStack, TriangleAlert } from "lucide-react";
+import { Download, Eye, EyeOff, FileStack, TriangleAlert } from "lucide-react";
+import { toast } from "sonner";
 
 import { api } from "../../../convex/_generated/api";
 import { ConfirmStatusImpactDialog } from "@/components/projects/confirm-status-impact-dialog";
@@ -11,7 +12,10 @@ import { DuplicateProjectDialog } from "@/components/projects/duplicate-project-
 import { ProjectBoard } from "@/components/projects/project-board";
 import { ProjectLockGlyph } from "@/components/projects/project-lock-glyph";
 import { useJobListWrites } from "@/components/projects/use-job-list-writes";
+import { PackerDialog } from "@/components/warehouse/floor/packer-dialog";
 import { ListPage } from "@/components/ui/list-page";
+import { ToneText } from "@/components/ui/list-cells";
+import { factText } from "@/lib/primitives/facts";
 import type { ListFilterDef, ListPrimary } from "@/components/ui/list-page-parts";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
 import { StatusWord } from "@/components/ui/status-word";
@@ -19,6 +23,7 @@ import { TagPromptDialog } from "@/components/ui/tag-prompt-dialog";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useClients } from "@/hooks/use-clients";
 import { useListUrlState } from "@/hooks/use-list-url-state";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useMemberRoster } from "@/hooks/use-member-roster";
 import { usePaginatedTableResult } from "@/hooks/use-paginated-table-result";
 import { useServerQuery } from "@/hooks/use-server-query";
@@ -32,6 +37,7 @@ import {
   jobFilters,
   jobRowOf,
   jobSegments,
+  JOB_SEGMENT_EMPTY,
   jobsQueryArgs,
   jobsBuiltInViews,
   type JobSource,
@@ -40,7 +46,11 @@ import { setFilter, type ListUrlState } from "@/lib/list-url-state";
 import type { ActionItem, ActionMenuSpec, LineRowData } from "@/lib/primitives/types";
 import { buildJobActions, buildJobBulkActions, type JobActionCtx } from "@/lib/row-actions/job";
 import { useCanDo } from "@/lib/use-permissions";
+import { downloadCsv } from "@/lib/download-csv";
+import { plural } from "@/lib/list-write-toast";
+import { showError } from "@/lib/show-error";
 import { getProjectIssueFlags } from "@/server/projects";
+import { exportJobsView } from "@/server/list-export";
 
 type Dialog = { mode: "duplicate" | "template"; project: JobSource } | null;
 
@@ -66,6 +76,15 @@ function useJobsPage(orgId: string | undefined, now: number, args: ReturnType<ty
   return { items: data as JobSource[], total, isLoading, counts };
 }
 
+/** The page ⋯'s two counts: templates (`projects.listTemplates`) and overbookings (`overbookingBoard.counts`, the board's 30-day horizon). */
+function usePageMenuCounts(orgId: string | undefined, now: number) {
+  const templates = useAuthedQuery(api.projects.listTemplates, orgId ? { orgId } : "skip") as { total: number } | undefined;
+  const board = useAuthedQuery(api.overbookingBoard.counts, orgId ? { orgId, rangeStart: now, rangeEnd: now + 30 * 86_400_000 } : "skip") as
+    | { hardCount: number; pencilledCount: number }
+    | undefined;
+  return { templates: templates?.total, overbookings: board ? board.hardCount + board.pencilledCount : undefined };
+}
+
 /** Project managers by user id, from the org roster the members page already reads (no new query). */
 const usePmRoster = useMemberRoster;
 
@@ -73,16 +92,36 @@ interface Perms {
   update: boolean;
   create: boolean;
   remove: boolean;
+  warehouse: boolean;
 }
 
-function rowCtxFor(p: JobSource, perms: Perms, w: ReturnType<typeof useJobListWrites>, setDialog: (d: Dialog) => void): JobActionCtx {
+/** Statuses before a job is booked have nothing to pick: no Warehouse page entry for them. */
+const PRE_BOOKING = new Set(["ENQUIRY", "QUOTING", "QUOTED", "CANCELLED"]);
+
+function rowCtxFor(
+  p: JobSource,
+  perms: Perms,
+  w: ReturnType<typeof useJobListWrites>,
+  setDialog: (d: Dialog) => void,
+  push: (href: string) => void,
+): JobActionCtx {
   return {
+    onOpen: () => push(`/projects/${p.id}`),
+    onOpenWarehouse: perms.warehouse && !PRE_BOOKING.has(p.status ?? "ENQUIRY") ? () => push(`/warehouse/${p.id}`) : undefined,
     onSetStatus: perms.update ? (s) => w.setStatusOne(p.id, s) : undefined,
     onDuplicate: perms.create ? () => setDialog({ mode: "duplicate", project: p }) : undefined,
     onSaveAsTemplate: perms.create ? () => setDialog({ mode: "template", project: p }) : undefined,
     onCancel: perms.update ? () => void w.cancelOne(p.id) : undefined,
     onDelete: perms.remove ? () => void w.deleteOne(p.id) : undefined,
   };
+}
+
+/** The job number, mono and fixed width, leading the Job cell (desktop; the phone prints it in the sub line). */
+function jobNumberLead(numbers: ReadonlyMap<string, string>) {
+  const Lead = (row: LineRowData) => (
+    <span className="hidden w-[76px] shrink-0 truncate text-ui-text tabular-nums text-muted t-mono md:inline-block">{numbers.get(row.id)}</span>
+  );
+  return Lead;
 }
 
 function statusCell(row: LineRowData, p: JobSource) {
@@ -107,7 +146,13 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
   const router = useRouter();
   const now = useStableNow();
   const { state, setState } = useListUrlState(JOBS_SPEC);
-  const perms: Perms = { update: useCanDo("project", "update"), create: useCanDo("project", "create"), remove: useCanDo("project", "delete") };
+  const perms: Perms = {
+    update: useCanDo("project", "update"),
+    create: useCanDo("project", "create"),
+    remove: useCanDo("project", "delete"),
+    warehouse: useCanDo("warehouse", "read"),
+  };
+  const isMobile = useIsMobile();
 
   const { items, total, isLoading, counts } = useJobsPage(orgId, now, jobsQueryArgs(state, now));
   const { issues, blocking } = useJobExtras(orgId, items);
@@ -123,25 +168,29 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
   const w = useJobListWrites(orgId, seen);
   const [dialog, setDialog] = React.useState<Dialog>(null);
   const [tagIds, setTagIds] = React.useState<string[] | null>(null);
+  const [pmIds, setPmIds] = React.useState<string[] | null>(null);
+  const menuCounts = usePageMenuCounts(orgId, now);
 
   const pms = usePmRoster(orgId);
   const { config } = useFormatters();
   const { data: session } = useSession();
   const userId = session?.user.id;
   const builtInViews = React.useMemo(() => jobsBuiltInViews(userId), [userId]);
+  const numbers = new Map(items.map((p) => [p.id, p.projectNumber]));
   const rows = items.map((p) => {
-    const menu = buildJobActions({ title: p.name, status: p.status }, rowCtxFor(p, perms, w, setDialog));
+    const menu = buildJobActions({ title: p.name, status: p.status }, rowCtxFor(p, perms, w, setDialog, router.push));
     const pmName = p.projectManagerId ? pms.nameOf.get(p.projectManagerId) : undefined;
-    const row = jobRowOf(p, { issues: issues?.[p.id] ?? null, blocking: blocking?.[p.id] ?? 0, pmName }, menu, config);
-    return { ...row, cells: { status: statusCell(row, p) } };
+    const row = jobRowOf(p, { issues: issues?.[p.id] ?? null, blocking: blocking?.[p.id] ?? 0, pmName, phone: isMobile }, menu, config);
+    const dates = row.facts.dates;
+    return { ...row, cells: { status: statusCell(row, p), ...(dates ? { dates: <ToneText mono>{factText(dates)}</ToneText> } : {}) } };
   });
 
   // The board honours search only: in board view every segment, filter word and saved view is hidden.
   const board = state.view === "board";
-  const pageMenu = jobsPageMenu(state, setState, router.push, board);
+  const pageMenu = jobsPageMenu({ state, setState, push: router.push, board, counts: menuCounts, now });
 
   const goNew = () => router.push("/projects/new");
-  const primary: ListPrimary | undefined = perms.create ? { label: "New job", onSelect: goNew } : undefined;
+  const primary: ListPrimary | undefined = perms.create ? { label: "+ New job", onSelect: goNew } : undefined;
   const filters: ListFilterDef[] = jobFilters(
     (clients ?? []).map((c) => ({ id: c.id, name: c.name })),
     { value: clientSearch, onChange: setClientSearch },
@@ -155,8 +204,12 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
         title="Jobs"
         noun="jobs"
         bulkNoun="job"
-        searchPlaceholder="Search name, job #, client or location"
+        subline="Every job from enquiry to invoice"
+        count={(counts as Record<string, number> | undefined)?.all}
+        searchPlaceholder="Search job, number or client"
         segments={board ? [] : jobSegments(counts as Record<string, number> | undefined)}
+        segmentEmpty={JOB_SEGMENT_EMPTY}
+        leading={jobNumberLead(numbers)}
         filters={board ? [] : filters}
         columnsKey="jobs"
         views={[
@@ -171,7 +224,7 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
         itemSortKey={JOB_ITEM_SORT_KEY}
         primary={primary}
         pageMenu={pageMenu}
-        bulk={(ids) => jobsBulk(ids, perms, w, setTagIds)}
+        bulk={(ids) => jobsBulk(ids, perms, w, setTagIds, setPmIds)}
         empty={{
           title: "No jobs yet",
           description: "Gigs, shows and events appear here from enquiry to invoice.",
@@ -185,6 +238,14 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
         renderView={(view) => (view === "board" ? <ProjectBoard search={state.q} /> : null)}
       />
       <JobsDialogs w={w} dialog={dialog} setDialog={setDialog} tagIds={tagIds} setTagIds={setTagIds} />
+      <PackerDialog
+        role="PM"
+        jobIds={pmIds}
+        members={pms.options}
+        current={null}
+        onClose={() => setPmIds(null)}
+        onPick={(userId) => pmIds && void w.bulkAssignPm(pmIds, userId, userId ? (pms.nameOf.get(userId) ?? "the PM") : "")}
+      />
     </>
   );
 }
@@ -231,13 +292,28 @@ function JobsDialogs({
   );
 }
 
-/** The page ⋯: Show/Hide cancelled (the `show=cancelled` URL param), Templates, Overbookings. */
-function jobsPageMenu(
-  state: ListUrlState,
-  setState: (s: ListUrlState) => void,
-  push: (href: string) => void,
-  board: boolean,
-): ActionMenuSpec {
+/** `Export this view (CSV)`: every job matching the current filters (the server rebuilds them from the URL), not the page on screen. */
+async function exportThisView(now: number) {
+  try {
+    const r = await exportJobsView({ query: window.location.search.replace(/^\?/, ""), now });
+    downloadCsv(r.csv, "jobs.csv");
+    toast.success(r.truncated ? `Exported the first ${plural(r.count, "job")} of this view` : `Exported ${plural(r.count, "job")}`);
+  } catch (e) {
+    showError(e, { fallbackTitle: "Could not export" });
+  }
+}
+
+interface JobsPageMenuArgs {
+  state: ListUrlState;
+  setState: (s: ListUrlState) => void;
+  push: (href: string) => void;
+  board: boolean;
+  counts: { templates?: number; overbookings?: number };
+  now: number;
+}
+
+/** The page ⋯: Templates n · Overbookings n, Show/Hide cancelled (the `show=cancelled` URL param), Columns, Export this view. */
+function jobsPageMenu({ state, setState, push, board, counts, now }: JobsPageMenuArgs): ActionMenuSpec {
   const showCancelled = !!state.filters.show?.includes("cancelled");
   const toggleCancelled: ActionItem = {
     key: "show-cancelled",
@@ -246,18 +322,21 @@ function jobsPageMenu(
     icon: showCancelled ? EyeOff : Eye,
     onSelect: () => setState(setFilter(state, "show", showCancelled ? [] : ["cancelled"])),
   };
+  const meta = (n: number | undefined) => (n == null ? undefined : String(n));
   return {
     items: [
+      { key: "templates", label: "Templates", group: "edit", icon: FileStack, meta: meta(counts.templates), onSelect: () => push("/projects/templates") },
+      { key: "overbookings", label: "Overbookings", group: "edit", icon: TriangleAlert, meta: meta(counts.overbookings), onSelect: () => push("/overbookings") },
       ...(board ? [] : [toggleCancelled]),
-      { key: "templates", label: "Templates", group: "organise", icon: FileStack, onSelect: () => push("/projects/templates") },
-      { key: "overbookings", label: "Overbookings", group: "reporting", icon: TriangleAlert, onSelect: () => push("/overbookings") },
+      ...(board ? [] : [{ key: "export-view", label: "Export this view (CSV)", group: "reporting" as const, icon: Download, onSelect: () => exportThisView(now) }]),
     ],
   };
 }
 
-function jobsBulk(ids: string[], perms: Perms, w: ReturnType<typeof useJobListWrites>, setTagIds: (ids: string[]) => void) {
+function jobsBulk(ids: string[], perms: Perms, w: ReturnType<typeof useJobListWrites>, setTagIds: (ids: string[]) => void, setPmIds: (ids: string[]) => void) {
   return buildJobBulkActions({
     onSetStatus: perms.update ? (s) => void w.bulkStatus(ids, s) : undefined,
+    onAssignPm: perms.update ? () => setPmIds(ids) : undefined,
     onAddTag: perms.update ? () => setTagIds(ids) : undefined,
     onExport: () => w.bulkExport(ids),
     onCancel: perms.update ? () => void w.bulkCancel(ids) : undefined,

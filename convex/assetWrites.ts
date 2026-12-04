@@ -12,7 +12,7 @@ import { registerAssetTestTag, backfillTestTagAssetsCore } from "./lib/testtagBa
 import { assertNoRetireBypass, retireAssetCore, type RetiredTestTag } from "./lib/assetRetire";
 import { assetHistoryReason, assetHistoryText } from "./lib/assetHistory";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
-import { assertRefInOrg } from "./lib/orgRef";
+import { assertMemberInOrg, assertRefInOrg } from "./lib/orgRef";
 import { LocationMovements, stampLocationMovement } from "./lib/locationMovement";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -65,6 +65,7 @@ function assertAssetFields(f: {
   customName?: string;
   purchaseSupplier?: string;
   purchaseOrderNumber?: string;
+  ownerName?: string;
   notes?: string;
   barcode?: string;
   purchasePrice?: number;
@@ -77,6 +78,7 @@ function assertAssetFields(f: {
   assertStrLen(f.customName, "customName", { max: 200 });
   assertStrLen(f.purchaseSupplier, "purchaseSupplier", { max: 200 });
   assertStrLen(f.purchaseOrderNumber, "purchaseOrderNumber", { max: 100 });
+  assertStrLen(f.ownerName, "ownerName", { max: 200 });
   assertStrLen(f.notes, "notes", { max: 2000 });
   assertStrLen(f.barcode, "barcode", { max: 100 });
   assertNumRange(f.purchasePrice, "purchasePrice", { min: 0 });
@@ -371,6 +373,8 @@ const assetSet = v.object({
   supplierId: v.optional(v.string()),
   purchaseOrderNumber: v.optional(v.string()),
   supplierOrderId: v.optional(v.string()),
+  ownerUserId: v.optional(v.string()),
+  ownerName: v.optional(v.string()),
   warrantyExpiry: v.optional(v.number()),
   notes: v.optional(v.string()),
   locationId: v.optional(v.string()),
@@ -422,6 +426,8 @@ export const createNative = mutation({
     supplierId: v.optional(v.string()),
     purchaseOrderNumber: v.optional(v.string()),
     supplierOrderId: v.optional(v.string()),
+    ownerUserId: v.optional(v.string()),
+    ownerName: v.optional(v.string()),
     warrantyExpiry: v.optional(v.number()),
     notes: v.optional(v.string()),
     locationId: v.optional(v.string()),
@@ -473,6 +479,7 @@ export const createNative = mutation({
     if (fields.locationId) await assertRefInOrg(ctx, "locations", fields.locationId, fields.organizationId);
     if (fields.supplierId) await assertRefInOrg(ctx, "suppliers", fields.supplierId, fields.organizationId);
     if (fields.supplierOrderId) await assertRefInOrg(ctx, "supplierOrders", fields.supplierOrderId, fields.organizationId);
+    if (fields.ownerUserId) await assertMemberInOrg(ctx, fields.organizationId, fields.ownerUserId);
     if (fields.parentAssetId) await assertRefInOrg(ctx, "assets", fields.parentAssetId, fields.organizationId);
     if (fields.kitId) await assertRefInOrg(ctx, "kits", fields.kitId, fields.organizationId);
 
@@ -561,6 +568,7 @@ export const updateNative = mutation({
     if (typeof set.locationId === "string") await assertRefInOrg(ctx, "locations", set.locationId, orgId);
     if (typeof set.supplierId === "string") await assertRefInOrg(ctx, "suppliers", set.supplierId, orgId);
     if (typeof set.supplierOrderId === "string") await assertRefInOrg(ctx, "supplierOrders", set.supplierOrderId, orgId);
+    if (typeof set.ownerUserId === "string") await assertMemberInOrg(ctx, orgId, set.ownerUserId);
     if (typeof set.parentAssetId === "string") await assertRefInOrg(ctx, "assets", set.parentAssetId, orgId);
     if (typeof set.kitId === "string") await assertRefInOrg(ctx, "kits", set.kitId, orgId);
 
@@ -620,7 +628,7 @@ export const updateNative = mutation({
 /** The fields an edit can change and an Undo can restore (not system stamps or links). */
 const EDIT_TRACKED_FIELDS = [
   "assetTag", "serialNumber", "customName", "status", "condition", "purchaseDate", "purchasePrice",
-  "purchaseSupplier", "supplierId", "purchaseOrderNumber", "supplierOrderId", "warrantyExpiry", "notes",
+  "purchaseSupplier", "supplierId", "purchaseOrderNumber", "supplierOrderId", "ownerUserId", "ownerName", "warrantyExpiry", "notes",
   "locationId", "customFieldValues", "barcode", "images", "tags", "isActive",
 ] as const;
 
@@ -692,6 +700,8 @@ export const createManyNative = mutation({
       supplierId: v.optional(v.string()),
       purchaseOrderNumber: v.optional(v.string()),
       supplierOrderId: v.optional(v.string()),
+      ownerUserId: v.optional(v.string()),
+      ownerName: v.optional(v.string()),
       warrantyExpiry: v.optional(v.number()),
       notes: v.optional(v.string()),
       locationId: v.optional(v.string()),
@@ -723,6 +733,7 @@ export const createManyNative = mutation({
       if (a.locationId) await assertRefInOrg(ctx, "locations", a.locationId, orgId);
       if (a.supplierId) await assertRefInOrg(ctx, "suppliers", a.supplierId, orgId);
       if (a.supplierOrderId) await assertRefInOrg(ctx, "supplierOrders", a.supplierOrderId, orgId);
+      if (a.ownerUserId) await assertMemberInOrg(ctx, orgId, a.ownerUserId);
       const { auditId: _auditId, ...assetFields } = a;
       const fields = { ...assetFields, organizationId: orgId, createdAt: now, updatedAt: now };
       await ctx.db.insert("assets", fields);

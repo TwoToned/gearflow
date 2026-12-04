@@ -11,6 +11,8 @@ export interface TabStripItem {
   count?: string | number;
   /** A problem count shown in `error` red after the count (e.g. `2 overdue`). */
   alert?: string;
+  /** An exception word (`Needs you`): the whole word and its count print red while the count is above 0. */
+  danger?: boolean;
 }
 
 /**
@@ -77,6 +79,7 @@ export function TabStrip({
               phonePills
                 ? "md:data-[state=active]:border-ink data-[state=active]:text-ink"
                 : "data-[state=active]:border-ink data-[state=active]:text-ink",
+              t.danger && typeof t.count === "number" && t.count > 0 && "text-error data-[state=active]:text-error",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red focus-visible:ring-offset-2 focus-visible:ring-offset-paper",
               phonePills &&
                 "max-md:mb-0 max-md:rounded-full max-md:border max-md:border-b max-md:border-line-2 max-md:px-3 max-md:py-1.5 max-md:text-table-cell max-md:font-semibold max-md:text-ink-2 max-md:data-[state=active]:border-control-line max-md:data-[state=active]:bg-elev",
@@ -86,7 +89,9 @@ export function TabStrip({
             {t.count !== undefined ? (
               <>
                 {" "}
-                <span className="text-muted tabular-nums">{t.count}</span>
+                <span className={cn("tabular-nums", t.danger && typeof t.count === "number" && t.count > 0 ? "text-error" : "text-muted")}>
+                  {t.count}
+                </span>
               </>
             ) : null}
             {t.alert ? (

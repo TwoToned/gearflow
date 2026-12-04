@@ -14,9 +14,10 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (765 agent-reachable)
+## Operations (782 agent-reachable)
 
 ### (uncategorised)
+- `assetsMixed.listPage` (query, scope: asset:read,bulkAsset:read)
 - `categorySlotsWrites.moveSubHireGroupToCategory` (mutation, scope: project:manage_line_items,subHire:update)
 - `categorySlotsWrites.reorderMixedGroupsInCategory` (mutation, scope: project:manage_line_items,subHire:update)
 - `clientMergeWrites.mergeClientsNative` (mutation, scope: client:update,invoice:update)
@@ -91,6 +92,8 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `assetWrites.undoUpdateNative` (mutation, scope: asset:update)
 - `assetWrites.updateNative` (mutation, scope: asset:update)
 - `assetWrites.updateNotesNative` (mutation, scope: asset:update)
+- `locationCount.expected` (query, scope: asset:read)
+- `locationCount.unit` (query, scope: asset:read)
 
 ### bulkAsset
 - `assetBulkChildren.listByParentAssetId` (query, scope: bulkAsset:read)
@@ -295,6 +298,10 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `kitsList.bookingGate` (query, scope: kit:read)
 - `kitsList.listPage` (query, scope: kit:read)
 - `kitsList.segmentCounts` (query, scope: kit:read)
+- `kitUndoWrites.reinstateNative` (mutation, scope: kit:update)
+- `kitUndoWrites.undoArchiveNative` (mutation, scope: kit:delete)
+- `kitUndoWrites.undoReinstateNative` (mutation, scope: kit:update)
+- `kitUndoWrites.undoRemoveNative` (mutation, scope: kit:update)
 - `kitWrites.addBulkItemNative` (mutation, scope: kit:update)
 - `kitWrites.addSerializedItemsNative` (mutation, scope: kit:update)
 - `kitWrites.archiveNative` (mutation, scope: kit:delete)
@@ -332,6 +339,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 
 ### maintenance
 - `incidentWrites.reportIssueNative` (mutation, scope: maintenance:create)
+- `incidentWrites.undoReportNative` (mutation, scope: maintenance:create)
 - `maintenanceBulkWrites.bulkAssignNative` (mutation, scope: maintenance:update)
 - `maintenanceBulkWrites.bulkRescheduleNative` (mutation, scope: maintenance:update)
 - `maintenanceBulkWrites.undoBulkEditNative` (mutation, scope: maintenance:update)
@@ -339,8 +347,10 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `maintenanceCheckoffWrites.checkOffUnit` (mutation, scope: maintenance:update)
 - `maintenanceEditWrites.editNative` (mutation, scope: maintenance:update)
 - `maintenanceEditWrites.undoEditNative` (mutation, scope: maintenance:update)
+- `maintenanceLifecycleWrites.bulkCompleteNative` (mutation, scope: maintenance:update)
 - `maintenanceLifecycleWrites.completeNative` (mutation, scope: maintenance:update)
 - `maintenanceLifecycleWrites.reopenNative` (mutation, scope: maintenance:update)
+- `maintenanceLifecycleWrites.undoBulkCompleteNative` (mutation, scope: maintenance:update)
 - `maintenanceLifecycleWrites.undoNative` (mutation, scope: maintenance:update)
 - `maintenanceList.listPage` (query, scope: maintenance:read)
 - `maintenanceList.segmentCounts` (query, scope: maintenance:read)
@@ -500,6 +510,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `overbookingBoard.confirmImpact` (query, scope: project:read)
 - `overbookingBoard.counts` (query, scope: project:read)
 - `overbookingBoard.dateMoveImpact` (query, scope: project:read)
+- `overbookingBoard.windowCounts` (query, scope: project:read)
 - `projectCategories.getById` (query, scope: project:read)
 - `projectCategories.list` (query, scope: project:read)
 - `projectCategories.listByProject` (query, scope: project:read)
@@ -552,6 +563,8 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `projectManagersWrites.removeNative` (mutation, scope: project:manage)
 - `projectManagersWrites.setNative` (mutation, scope: project:manage)
 - `projectMedia.list` (query, scope: project:read)
+- `projectPmBulkWrites.assignManagerManyNative` (mutation, scope: project:update)
+- `projectPmBulkWrites.undoAssignManagerManyNative` (mutation, scope: project:update)
 - `projectPricingLockWrites.lockPricingNative` (mutation, scope: project:update)
 - `projectPricingLockWrites.undoUnlockPricingNative` (mutation, scope: project:update)
 - `projectPricingLockWrites.unlockPricingNative` (mutation, scope: project:update)
@@ -602,6 +615,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `scheduleBoard.grid` (query, scope: project:read)
 - `scheduleBoard.jobs` (query, scope: project:read)
 - `scheduleBoard.jobSheetFacts` (query, scope: project:read)
+- `scheduleBoard.modelFree` (query, scope: project:read)
 - `versions.createNative` (mutation, scope: project:update)
 - `versions.deleteNative` (mutation, scope: project:update)
 - `versions.makeLiveNative` (mutation, scope: project:update)
@@ -619,6 +633,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `roi.fleetInventory` (query, scope: reports:read)
 - `roi.fleetRevenue` (query, scope: reports:read)
 - `roi.getModelRoi` (query, scope: reports:read)
+- `roi.modelRoiPercents` (query, scope: reports:read)
 - `roi.zeroPricedGroups` (query, scope: reports:read)
 
 ### self
@@ -766,6 +781,8 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 
 ### warehouse
 - `agentRevert.revertAgentWindow` (mutation, scope: warehouse:check_in)
+- `assetScanWrites.confirmNative` (mutation, scope: warehouse:check_in)
+- `assetScanWrites.undoConfirmNative` (mutation, scope: warehouse:check_in)
 - `checkRecordWrites.completeCheckAndDeprep` (mutation, scope: warehouse:check_out)
 - `checkRecordWrites.completeCheckAndFlag` (mutation, scope: warehouse:check_out)
 - `checkRecordWrites.completeCheckAndPack` (mutation, scope: warehouse:check_out)

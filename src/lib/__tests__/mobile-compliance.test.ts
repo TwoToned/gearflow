@@ -155,7 +155,6 @@ describe("DESIGN.md §15 — max 2 columns on mobile", () => {
   // Grids that are genuinely N-across by nature, verified legible at 375px.
   const ALLOWED = new Map<string, string>([
     ["app/(app)/availability/page.tsx", "month calendar — 7 days is the correct rendering"],
-    ["components/bookings/booking-calendar.tsx", "month calendar"],
     ["components/ui/range-calendar.tsx", "month calendar"],
     ["components/admin/icon-picker.tsx", "icon swatch grid, not content columns"],
     ["components/ui/photo-grid-input.tsx", "thumbnail grid, not content columns"],

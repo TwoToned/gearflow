@@ -6,6 +6,7 @@ import { assetHistoryReason, assetHistoryText } from "./lib/assetHistory";
 import { getAuthContext, isAgentNoFinancials, redactFields, requireOrgPermission } from "./lib/auth";
 import { canSeeJobCost } from "./lib/crewPayVisibility";
 import { withoutCost } from "./lib/maintenanceLabour";
+import { pickLastScan } from "./lib/lastScan";
 import { ASSET_COST_FIELDS, MODEL_COST_FIELDS } from "./lib/gearCostFields";
 import { pick, FILE_META_FIELDS } from "./lib/dto";
 
@@ -57,11 +58,10 @@ async function readHealthFacts(
 
   const { lastServiceAt, openRepairs } = maintenanceFacts(a.maintLinks, a.maintenanceRecords);
   const prepOrReturn = checks.filter((c) => c.context === "PREP" || c.context === "RETURN");
-  const newest = (xs: number[]) => (xs.length ? Math.max(...xs) : null);
-  const lastScanAt = newest([
-    ...scans.filter((s) => s.organizationId === orgId).map((s) => s.scannedAt ?? 0),
-    ...checks.map((c) => c.performedAt ?? 0),
-  ].filter((n) => n > 0));
+  const last = pickLastScan(scans.filter((s) => s.organizationId === orgId), checks);
+  const lastScanAt = last?.at ?? null;
+  const who = last ? await ctx.db.query("users").withIndex("by_cuid", (q) => q.eq("id", last.byId)).unique() : null;
+  const lastScan = last ? { at: last.at, by: who?.name ?? null, where: last.where, what: last.what } : null;
 
   // Out on a job: the job's end date is when the unit is due back.
   const active = a.lineItems.find((li) => li.status === "CHECKED_OUT" && !li.returnedAt);
@@ -77,6 +77,8 @@ async function readHealthFacts(
     hasPrepOrReturnCheck: prepOrReturn.length > 0,
     lastCheckResult: prepOrReturn[0]?.result ?? null,
     lastScanAt,
+    /** When, who, where and what of the newest scan or check (A9), derived on read. */
+    lastScan,
     dueBackAt,
     /** The Delete gate, answered by the server's one rule (`assetHistoryReason`), the same one `deleteNative` enforces. */
     canDelete: history == null,

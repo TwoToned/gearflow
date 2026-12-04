@@ -151,6 +151,7 @@ export const STABLE_CONTRACT: Record<string, { reachable: boolean; fields: reado
       "dateFrom",
       "dateTo",
       "includeCancelled",
+      "noDates",
       "now",
       "orgId",
       "overdue",

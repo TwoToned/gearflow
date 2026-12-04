@@ -21,6 +21,8 @@ export type AssetSheetState =
       kind: "serialized" | "bulk";
       /** Prefill: a model's `New asset`, `New asset like this…`, or the Scan page's unknown tag. Never a serial. */
       defaults?: { assetTag?: string; modelId?: string; locationId?: string; condition?: AssetFormValues["condition"]; supplierId?: string };
+      /** The model page's SHORT serialised sheet: the model is fixed (named here), no kind words, only the unit's own fields. */
+      short?: { modelName: string; requiresTestAndTag: boolean };
     };
 
 export interface AssetSheetProps {
@@ -80,11 +82,11 @@ function CreateSheet({ state, onClose, onSaved, onImportCsv }: { state: Created;
   const [kind, setKind] = useState(state.kind);
   const d = state.defaults ?? {};
   const shared = sharedPreset(d, kind === state.kind ? (d.modelId ?? "") : "");
-  const common = { mode: "create" as const, onClose, onImportCsv, words: <KindWords kind={kind} onChange={setKind} /> };
+  const common = { mode: "create" as const, onClose, onImportCsv, words: state.short ? undefined : <KindWords kind={kind} onChange={setKind} /> };
   if (kind === "bulk") {
     return <BulkStockSheet key="create-bulk" {...common} values={{ ...BULK_DEFAULTS, ...shared }} onSaved={asKind("bulk", onSaved)} />;
   }
-  return <SerialisedSheet key="create-serialised" {...common} values={{ ...SERIALISED_DEFAULTS, ...shared, ...serialisedPreset(d) }} onSaved={asKind("serialized", onSaved)} />;
+  return <SerialisedSheet key="create-serialised" {...common} short={state.short} values={{ ...SERIALISED_DEFAULTS, ...shared, ...serialisedPreset(d) }} onSaved={asKind("serialized", onSaved)} />;
 }
 
 export function AssetSheet({ state, onClose, onSaved, onImportCsv }: AssetSheetProps) {

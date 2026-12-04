@@ -6,9 +6,12 @@ import { LocationMovements, stampLocationMovement } from "./lib/locationMovement
 import { matchesSearch, compareValues, paginateItems } from "./lib/listQuery";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
-import { assetInSegment, dueAssetMap, parseAssetSegment } from "./lib/assetAttention";
+import { assetInSegment, assetSegmentCounts, dueAssetMap, parseAssetSegment } from "./lib/assetAttention";
 import { resolveNow } from "./lib/projectSegments";
 import { assetCostGuard } from "./lib/gearCostRedact";
+import { returnDueAt } from "./lib/overdueReturns";
+import { nextServiceFor } from "./lib/assetNextService";
+import { placeParentName } from "./lib/placeShelf";
 
 /**
  * Thin CRUD for Asset (Convex table "assets"). GENERATED — Phase 2/5.
@@ -99,6 +102,7 @@ export const listPage = query({
     const modelNameFor = (id: string) => modelMap.get(id)?.name;
     const categoryFor = (id: string) => modelMap.get(id)?.categoryId;
     const locationNameFor = (id: string | null) => (id ? locationMap.get(id)?.name : null);
+    const categoryNameFor = (id: string) => categoryMap.get(categoryFor(id) ?? "")?.name ?? "";
 
     const filtered = rows.filter((r) => {
       const status = r.status ?? "AVAILABLE";
@@ -121,6 +125,7 @@ export const listPage = query({
     });
     const keyFn = (r: typeof rows[number]): unknown => {
       if (sortBy === "model") return modelNameFor(r.modelId);
+      if (sortBy === "category") return categoryNameFor(r.modelId);
       if (sortBy === "location") return locationNameFor(r.locationId ?? null);
       if (sortBy === "status") return A_STATUS_RANK[r.status ?? "AVAILABLE"];
       if (sortBy === "condition") return A_CONDITION_RANK[r.condition ?? "GOOD"];
@@ -135,10 +140,18 @@ export const listPage = query({
         ...cost.row(r),
         model: model ? { ...cost.model(model), category: model.categoryId ? categoryMap.get(model.categoryId) ?? null : null } : null,
         location: r.locationId ? locationMap.get(r.locationId) ?? null : null,
+        // The shelf line: a unit stored in a place that sits inside another prints the parent as its
+        // location and its own place as the shelf. Derived from `locationId` alone, never stored.
+        locationParentName: placeParentName(r.locationId, locationMap),
       };
     });
+    // The strip's counts (one per segment, A1): the SAME `assetInSegment` the filter uses, over the whole
+    // org (Retired over the retired units, every other over the active ones). The due set is the one
+    // capped indexed read, shared with the filter when a due segment is open.
+    const countDue = needsDue ? dueRead : await dueAssetMap(ctx, a.orgId, now);
+    const segmentCounts = assetSegmentCounts(rows, countDue.due, now);
     // `dueCap` is set only when the due set was cut short: the segment is then "the first n", not complete.
-    return { assets, total, page, pageSize, totalPages, dueCap: dueRead.truncated ? dueRead.cap : null };
+    return { assets, total, page, pageSize, totalPages, dueCap: countDue.truncated ? countDue.cap : null, segmentCounts };
   },
 });
 
@@ -153,19 +166,23 @@ const TT_SCHEDULES_PER_ASSET = 5;
  * org yields no entry.
  */
 export const rowExtras = query({
-  args: { orgId: v.string(), ids: v.array(v.string()) },
-  handler: async (ctx, { orgId, ids }) => {
+  args: { orgId: v.string(), ids: v.array(v.string()), now: v.optional(v.number()) },
+  handler: async (ctx, { orgId, ids, now: nowArg }) => {
     await requireOrgReadFor(ctx, orgId, "asset");
+    const now = resolveNow(nowArg);
     // Each sub-field is gated on its OWN resource (RBAC + agent scope): a caller who cannot
     // read projects / test-and-tag simply gets that field omitted, never an error.
     const canJob = await canRead(ctx, orgId, "project");
     const canDue = await canRead(ctx, orgId, "testTag");
-    const out: Record<string, { nextDue?: number | null; job?: { id: string; name: string; number: string } | null }> = {};
+    const canService = await canRead(ctx, orgId, "maintenance");
+    const out: Record<string, { nextDue?: number | null; nextService?: { date: number; name: string } | null; job?: { id: string; name: string; number: string; overdue?: boolean } | null }> = {};
     for (const id of new Set(ids.slice(0, ROW_EXTRAS_MAX_IDS))) {
       const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", id)).first();
       if (!asset || asset.organizationId !== orgId) continue;
       out[id] = {
         ...(canDue ? { nextDue: await nextDueFor(ctx, orgId, id) } : {}),
+        // The service half of `Next due` (`Service 5d overdue`): derived from the model's schedules, gated on maintenance:read.
+        ...(canService ? { nextService: await nextServiceFor(ctx, orgId, asset.modelId, id, now) } : {}),
         ...(canJob ? { job: await jobFor(ctx, orgId, id) } : {}),
       };
     }
@@ -179,7 +196,7 @@ export const rowExtras = query({
  * Only a ConvexError (the auth failure itself) means "cannot read": anything else is a real
  * fault and propagates.
  */
-async function canRead(ctx: QueryCtx, orgId: string, resource: "project" | "testTag"): Promise<boolean> {
+async function canRead(ctx: QueryCtx, orgId: string, resource: "project" | "testTag" | "maintenance"): Promise<boolean> {
   try {
     await requireOrgReadFor(ctx, orgId, resource);
     await requireOrgPermission(ctx, orgId, resource, "read");
@@ -201,7 +218,8 @@ async function nextDueFor(ctx: QueryCtx, orgId: string, assetId: string): Promis
   return dates.length > 0 ? Math.min(...dates) : null;
 }
 
-async function jobFor(ctx: QueryCtx, orgId: string, assetId: string) {
+/** The job a unit is out on right now (org-checked end to end); `locations.detail`'s Contents `job` column reads it too. */
+export async function jobFor(ctx: QueryCtx, orgId: string, assetId: string) {
   const unit = await ctx.db
     .query("projectLineItemUnits")
     .withIndex("by_organizationId_assetId_status", (q) => q.eq("organizationId", orgId).eq("assetId", assetId).eq("status", "CHECKED_OUT"))
@@ -211,7 +229,9 @@ async function jobFor(ctx: QueryCtx, orgId: string, assetId: string) {
   if (!line || line.organizationId !== orgId) return null;
   const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", line.projectId)).first();
   if (!project || project.organizationId !== orgId) return null;
-  return { id: project.id, name: project.name, number: project.projectNumber };
+  // `overdue`: this unit is still out past the job's end date (the same end-date rule as `lib/overdueReturns.ts`).
+  const due = returnDueAt(project);
+  return { id: project.id, name: project.name, number: project.projectNumber, ...(due != null && due < Date.now() ? { overdue: true } : {}) };
 }
 
 /**
@@ -366,9 +386,10 @@ export const listByModelIds = query({
  * never returned. Order is NOT guaranteed (callers key by id).
  */
 export const listByIds = query({
-  args: { orgId: v.string(), ids: v.array(v.string()) },
-  handler: async (ctx, { orgId, ids }) => {
-    await requireOrgReadFor(ctx, orgId, "asset"); // Phase 5 domain slice (#1001)
+  args: { orgId: v.string(), ids: v.array(v.string()), now: v.optional(v.number()) },
+  handler: async (ctx, { orgId, ids, now: nowArg }) => {
+    await requireOrgReadFor(ctx, orgId, "asset");
+    const now = resolveNow(nowArg); // Phase 5 domain slice (#1001)
     // Dedupe + cap: this is user-callable, so an unbounded id array would fan out
     // arbitrarily many point-reads. 1000 is comfortable headroom over any real
     // detail composite's member count.

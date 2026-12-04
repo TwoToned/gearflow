@@ -68,7 +68,7 @@ export const CREW_SPEC: ListUrlSpec = {
 };
 
 export const crewSegments = (counts: Record<string, number> | undefined): ListSegment[] =>
-  CREW_SEGMENTS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key] }));
+  CREW_SEGMENTS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key], alert: s.key === "unconfirmed" }));
 
 export function crewFilters(roles: { id: string; name: string }[], departments: string[]): ListFilterDef[] {
   return [
@@ -207,7 +207,7 @@ export const CLIENTS_SPEC: ListUrlSpec = {
 
 /** `Overdue invoices` is dropped without the invoice line (the server reads it as `all`). */
 export function clientSegments(counts: Record<string, number | null> | undefined, moneyVisible: boolean): ListSegment[] {
-  return CLIENT_SEGMENTS.filter((s) => s.key !== "overdue" || moneyVisible).map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key] ?? undefined }));
+  return CLIENT_SEGMENTS.filter((s) => s.key !== "overdue" || moneyVisible).map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key] ?? undefined, alert: s.key === "overdue" }));
 }
 
 export const clientFilters = (): ListFilterDef[] => [{ key: "type", label: "Type", options: Object.entries(CLIENT_TYPE_LABELS).map(([value, label]) => ({ value, label })) }];
@@ -319,8 +319,24 @@ function clientCsvRow(c: ClientSource, money: boolean): string[] {
   ];
 }
 
-export function clientsCsv(rows: ClientSource[]): string {
-  const money = rows.some((r) => r.outstanding != null);
+/** Client sort keys that are money (an order by them leaks the figure): refused for a caller without the job-cost line. */
+export const CLIENT_MONEY_SORTS: readonly string[] = ["outstanding", "lifetime", "quoted"];
+
+/** A client row without its money (`quoted`, `outstanding`, `lifetime`, the overdue-invoice days): ABSENT, never zero. */
+export function withoutClientMoney(c: ClientSource): ClientSource {
+  const out = { ...c };
+  delete out.quoted;
+  delete out.outstanding;
+  delete out.lifetime;
+  delete out.overdueDays;
+  return out;
+}
+
+/**
+ * `money` is decided by the caller (a server action passes `callerSeesJobCost()`; never derive it from the rows,
+ * which a service-identity read always fills). Without it the file has no money columns at all.
+ */
+export function clientsCsv(rows: ClientSource[], money: boolean = rows.some((r) => r.outstanding != null)): string {
   const head = ["Client", "Type", "Contact", "Email", "Open jobs", "Last job", "Status", ...(money ? ["Quoted", "Outstanding", "Lifetime"] : []), "Tags"];
   return toCsv(head, rows.map((c) => clientCsvRow(c, money)));
 }
@@ -342,7 +358,7 @@ export const SUPPLIERS_SPEC: ListUrlSpec = {
 };
 
 export const supplierSegments = (counts: Record<string, number> | undefined): ListSegment[] =>
-  SUPPLIER_SEGMENTS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key] }));
+  SUPPLIER_SEGMENTS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key], alert: s.key === "overdue" }));
 
 export function supplierColumns(moneyVisible: boolean): FactColumn[] {
   return [
@@ -423,8 +439,19 @@ function supplierCsvRow(s: SupplierSource, money: boolean): string[] {
   ];
 }
 
-export function suppliersCsv(rows: SupplierSource[]): string {
-  const money = rows.some((r) => r.spendYtd != null);
+/** Supplier sort keys that are money: refused for a caller without the job-cost line. */
+export const SUPPLIER_MONEY_SORTS: readonly string[] = ["spend"];
+
+/** A supplier row without its spend (`spendYtd`, `spendPartial`): ABSENT, never zero. */
+export function withoutSupplierMoney(s: SupplierSource): SupplierSource {
+  const out = { ...s };
+  delete out.spendYtd;
+  delete out.spendPartial;
+  return out;
+}
+
+/** `money` is the caller's job-cost visibility (see `clientsCsv`). */
+export function suppliersCsv(rows: SupplierSource[], money: boolean = rows.some((r) => r.spendYtd != null)): string {
   const head = ["Supplier", "Contact", "Email", "Phone", "Account #", "Open orders", "Status", ...(money ? ["Spend YTD"] : []), "Tags"];
   return toCsv(head, rows.map((s) => supplierCsvRow(s, money)));
 }

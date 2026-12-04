@@ -211,8 +211,7 @@ function inView(r: GearRow, dayStarts: number[]): boolean {
   return r.claims.some((c) => c.startMs <= to && c.endMs >= from);
 }
 
-/** One row per model that has a held or pencilled claim in the days shown, cells per day. */
-export function deriveGearGrid(input: ScheduleFlagInput & { projects: GearProject[]; models: GearModel[] }, dayStarts: number[]): GearRow[] {
+function buildGrid(input: ScheduleFlagInput & { projects: GearProject[]; models: GearModel[] }, dayStarts: number[]) {
   const alive = candidateBoardProjects(input.projects, input.range) as GearProject[];
   const byId = new Map(alive.map((p) => [p.id, p]));
   const byModel = aggregateDemandByModel(input.range, input.lines, byId);
@@ -226,8 +225,24 @@ export function deriveGearGrid(input: ScheduleFlagInput & { projects: GearProjec
     byId,
     dayStarts,
   };
+  return { byModel, ctx };
+}
+
+/** One row per model that has a held or pencilled claim in the days shown, cells per day. */
+export function deriveGearGrid(input: ScheduleFlagInput & { projects: GearProject[]; models: GearModel[] }, dayStarts: number[]): GearRow[] {
+  const { byModel, ctx } = buildGrid(input, dayStarts);
   return [...byModel]
     .map(([modelId, agg]) => rowFor(modelId, agg, ctx))
     .filter((r) => inView(r, dayStarts))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * ONE model's row over the days shown, whether or not any job claims it (the Model page's 14-day strip).
+ * The same `rowFor` the grid uses, so the strip and the Schedule's Gear view cannot disagree: a model with
+ * no claim in the window is simply a row with no demand (every day free = effective stock).
+ */
+export function deriveModelRow(input: ScheduleFlagInput & { projects: GearProject[]; models: GearModel[] }, modelId: string, dayStarts: number[]): GearRow {
+  const { byModel, ctx } = buildGrid(input, dayStarts);
+  return rowFor(modelId, byModel.get(modelId) ?? { hardClaims: new Map(), pencilledClaims: new Map() }, ctx);
 }

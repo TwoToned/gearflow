@@ -1,427 +1,187 @@
 "use client";
 
 import { useState } from "react";
-import { useServerMutation } from "@/hooks/use-server-mutation";
-import {
-  Plus,
-  Trash2,
-  ClipboardCheck,
-  CheckCircle2,
-  FileText,
-  Ruler,
-  ListChecks,
-} from "lucide-react";
-import { toast } from "sonner";
 import Link from "next/link";
+import { toast } from "sonner";
 
+import { BulkBar } from "@/components/ui/bulk-bar";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { LineRowList, visibleRowIds } from "@/components/ui/line-row";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCheckItemWrites } from "@/hooks/use-check-item-writes";
 import { useModelCheckItems } from "@/hooks/use-check-item-assignments";
 import { useCheckItems } from "@/hooks/use-check-items";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { useCanDo } from "@/lib/use-permissions";
+import { useRowSelection } from "@/lib/primitives/use-row-selection";
+import type { LineRowData } from "@/lib/primitives/types";
+import { buildModelCheckActions, buildModelCheckBulkActions } from "@/lib/row-actions/model-tabs";
+import { showError } from "@/lib/show-error";
+import { plural } from "@/lib/list-write-toast";
+import { cn, disabledState, focusRing } from "@/lib/utils";
+import { linkBtn } from "@/components/assets/model-record/model-facts";
+import { useModelFailures, useReportSelection } from "@/components/assets/model-record/use-model-record";
 
-import { Button } from "@/components/ui/button";
-import { DeleteDialog } from "@/components/ui/delete-dialog";
-import { Badge } from "@/components/ui/badge";
-import { MobileCardList, type ColumnDef } from "@/components/ui/data-table";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { cn, focusRing, disabledState } from "@/lib/utils";
+const TYPE_LABELS: Record<string, string> = { PASS_FAIL: "Pass / Fail", NOTES: "Notes", MEASUREMENT: "Measurement", DROPDOWN: "Dropdown" };
+const typeLabel = (t: unknown) => TYPE_LABELS[t as string] ?? String(t ?? "");
 
-type CheckItemType = "PASS_FAIL" | "NOTES" | "MEASUREMENT" | "DROPDOWN";
+interface CheckLike {
+  id: string;
+  label: string;
+  description?: string | null;
+  type?: string;
+  category?: string | null;
+}
 
-const TYPE_LABELS: Record<CheckItemType, string> = {
-  PASS_FAIL: "Pass / Fail",
-  NOTES: "Notes",
-  MEASUREMENT: "Measurement",
-  DROPDOWN: "Dropdown",
-};
-
-const TYPE_ICONS: Record<CheckItemType, typeof CheckCircle2> = {
-  PASS_FAIL: CheckCircle2,
-  NOTES: FileText,
-  MEASUREMENT: Ruler,
-  DROPDOWN: ListChecks,
-};
-
-const TYPE_STATUS: Record<CheckItemType, "ok" | "warn" | "neutral"> = {
-  PASS_FAIL: "ok",
-  NOTES: "neutral",
-  MEASUREMENT: "warn",
-  DROPDOWN: "neutral",
-};
-
+/**
+ * The model's Checks (§9e): the checklist as rows (number, label, description, type word, ⋯ with
+ * Move up / Move down / Remove…, select-all and a bulk Remove), `+ Add check` opening a picker that
+ * stays open, and `Failure rates` as thin bars with a `high` flag from 25%. Remove leaves past
+ * responses alone and has no Undo (it only unassigns; confirmed).
+ */
 export function ModelChecksTab({ modelId }: { modelId: string }) {
-  const { data: activeOrg } = useActiveOrganization();
-  const orgId = activeOrg?.id;
+  const { data: org } = useActiveOrganization();
+  const orgId = org?.id;
   const canEdit = useCanDo("checkItem", "update");
-
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [removeTarget, setRemoveTarget] = useState<{ id: string; label: string } | null>(null);
-
-  // Reactive list straight from Convex — add / remove / reorder via the
-  // dual-write server actions push a live update, no manual invalidation.
-  const modelCheckItems = useModelCheckItems(orgId, modelId);
-  const isLoading = modelCheckItems === undefined;
+  const assigned = useModelCheckItems(orgId, modelId);
   const writes = useCheckItemWrites();
 
-  const removeMutation = useServerMutation({
-    mutationFn: (checkItemId: string) =>
-      writes.removeCheckItemFromModel(modelId, checkItemId),
-    onSuccess: () => {
-      toast.success("Check item removed");
-    },
-    onError: (e) => toast.error(e.message),
-  });
+  const items = (assigned ?? []).map((a) => a.checkItem as CheckLike | null).filter((c): c is CheckLike => !!c);
 
-  const items = (modelCheckItems ?? []) as Record<string, unknown>[];
-
-  // Drag reorder via move up/down buttons (simpler than DnD for now)
-  const reorderMutation = useServerMutation({
-    mutationFn: (orderedIds: string[]) =>
-      writes.reorderModelCheckItems(modelId, orderedIds),
-    onError: (e) => toast.error(e.message),
-  });
-
-  function moveItem(index: number, direction: "up" | "down") {
-    const ids = items.map((i) => {
-      const ci = i.checkItem as Record<string, unknown>;
-      return ci.id as string;
-    });
-    const swapIdx = direction === "up" ? index - 1 : index + 1;
-    if (swapIdx < 0 || swapIdx >= ids.length) return;
-    [ids[index], ids[swapIdx]] = [ids[swapIdx], ids[index]];
-    reorderMutation.mutate(ids);
+  async function guard(fn: () => Promise<unknown>, title: string) {
+    try { await fn(); } catch (e) { showError(e, { fallbackTitle: title }); }
   }
+  const removeMany = (ids: string[]) =>
+    guard(async () => {
+      for (const id of ids) await writes.removeCheckItemFromModel(modelId, id);
+      toast.success(`Removed ${plural(ids.length, "check")}`);
+    }, "Couldn't remove the check");
+  const move = (i: number, by: -1 | 1) => {
+    const ids = items.map((c) => c.id);
+    [ids[i], ids[i + by]] = [ids[i + by], ids[i]];
+    return guard(() => writes.reorderModelCheckItems(modelId, ids), "Couldn't reorder");
+  };
 
-  // Mobile card layout for the checklist editor (rendered below `md`). The
-  // reorder ▲▼ arrows are intentionally dropped on mobile — reordering is a
-  // desktop-only affordance (matching the equipment editor). The remove control
-  // is kept in `actions`.
-  const cols: ColumnDef<Record<string, unknown>>[] = [
-    {
-      id: "label",
-      header: "Check item",
-      mobile: "title",
-      cell: (mci) => {
-        const ci = mci.checkItem as Record<string, unknown>;
-        return (
-          <div>
-            <span className="font-medium text-ink">{ci.label as string}</span>
-            {ci.description ? (
-              <p className="mt-0.5 text-caption text-muted line-clamp-1">
-                {ci.description as string}
-              </p>
-            ) : null}
-          </div>
-        );
-      },
-    },
-    {
-      id: "type",
-      header: "Type",
-      mobile: "badge",
-      cell: (mci) => {
-        const ci = mci.checkItem as Record<string, unknown>;
-        const type = ci.type as CheckItemType;
-        const Icon = TYPE_ICONS[type];
-        return (
-          <Badge status={TYPE_STATUS[type]} className="gap-1">
-            <Icon className="h-3 w-3" />
-            {TYPE_LABELS[type]}
-          </Badge>
-        );
-      },
-    },
-  ];
-  if (canEdit) {
-    cols.push({
-      id: "actions",
-      header: "Actions",
-      mobile: "actions",
-      cell: (mci) => {
-        const ci = mci.checkItem as Record<string, unknown>;
-        return (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-t-out"
-            onClick={() =>
-              setRemoveTarget({
-                id: ci.id as string,
-                label: ci.label as string,
-              })
-            }
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        );
-      },
-    });
-  }
+  const rows: LineRowData[] = items.map((c, i) => ({
+    id: c.id,
+    kind: "custom",
+    title: c.label,
+    subtitle: c.description || undefined,
+    facts: { type: { kind: "text", label: typeLabel(c.type) } },
+    menu: buildModelCheckActions({
+      label: c.label, isFirst: i === 0, isLast: i === items.length - 1,
+      onMoveUp: canEdit ? () => void move(i, -1) : undefined,
+      onMoveDown: canEdit ? () => void move(i, 1) : undefined,
+      onRemove: canEdit ? () => void removeMany([c.id]) : undefined,
+    }),
+  }));
+  const selection = useRowSelection(visibleRowIds([{ section: { id: "checks", title: "" }, rows, headless: true }]));
+  useReportSelection(selection.count);
+  const numbered = new Map(items.map((c, i) => [c.id, i + 1]));
 
-  if (isLoading) {
-    return (
-      <div className="space-y-3">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="h-12 w-full animate-pulse rounded-[var(--r)] bg-elev" />
-        ))}
-      </div>
-    );
-  }
+  if (assigned === undefined) return <Skeleton className="h-40 w-full" />;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-table-cell text-muted">
-          Check items assigned to this model will appear during warehouse prep &amp; return.
-        </p>
-        {canEdit && (
-          <Button size="sm" onClick={() => setPickerOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Add check
-          </Button>
-        )}
-      </div>
-
-      {items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-[var(--r-lg)] border-2 border-dashed border-border py-12 text-center">
-          <ClipboardCheck className="mb-2 h-8 w-8 text-muted" />
-          <p className="text-ui-text font-medium text-ink-2">No check items assigned</p>
-          <p className="mt-1 text-caption text-muted">
-            Add check items from the{" "}
-            <Link href="/settings/check-items" className={cn("text-link hover:underline rounded-sm", focusRing)}>
-              library
-            </Link>{" "}
-            to enable quality checks for this model.
+    <div className="space-y-8">
+      <section aria-label="Checks">
+        <div className="mb-1 flex items-baseline gap-3 border-b border-line pb-1">
+          <h3 className="text-card-title font-bold text-ink">Checks</h3>
+          <span className="text-muted tabular-nums">{items.length}</span>
+          <span className="flex-1" />
+          {canEdit ? <button type="button" className={linkBtn} onClick={() => setPickerOpen(true)}>+ Add check</button> : null}
+        </div>
+        <p className="mb-2 text-caption text-muted">These appear during warehouse prep and return, in this order.</p>
+        {rows.length === 0 ? (
+          <p className="py-4 text-table-cell text-muted">
+            No checks assigned. Add check items from the <Link href="/settings/check-items" className={cn("text-link hover:underline", focusRing)}>library</Link> to run quality checks on this model during prep and return.
           </p>
-        </div>
-      ) : (
-        <>
-        <div className="hidden rounded-[var(--r)] border border-line bg-card shadow-[var(--sh-card)] overflow-hidden md:block">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {canEdit && <TableHead className="w-10" />}
-                <TableHead className="w-8">#</TableHead>
-                <TableHead>Check item</TableHead>
-                <TableHead>Type</TableHead>
-                {canEdit && <TableHead className="w-[60px]" />}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((mci, index) => {
-                const ci = mci.checkItem as Record<string, unknown>;
-                const type = ci.type as CheckItemType;
-                const Icon = TYPE_ICONS[type];
-                return (
-                  <TableRow key={mci.id as string}>
-                    {canEdit && (
-                      <TableCell className="pr-0">
-                        <div className="flex flex-col">
-                          <button
-                            type="button"
-                            disabled={index === 0}
-                            className={cn("text-muted hover:text-ink p-0.5 rounded-sm transition-colors", focusRing, disabledState)}
-                            onClick={() => moveItem(index, "up")}
-                            aria-label="Move up"
-                          >
-                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                              <path d="M6 3L10 8H2L6 3Z" fill="currentColor" />
-                            </svg>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={index === items.length - 1}
-                            className={cn("text-muted hover:text-ink p-0.5 rounded-sm transition-colors", focusRing, disabledState)}
-                            onClick={() => moveItem(index, "down")}
-                            aria-label="Move down"
-                          >
-                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                              <path d="M6 9L2 4H10L6 9Z" fill="currentColor" />
-                            </svg>
-                          </button>
-                        </div>
-                      </TableCell>
-                    )}
-                    <TableCell className="text-muted text-table-cell t-data">{index + 1}</TableCell>
-                    <TableCell>
-                      <div>
-                        <span className="font-medium text-ink">{ci.label as string}</span>
-                        {ci.description ? (
-                          <p className="mt-0.5 text-caption text-muted line-clamp-1">
-                            {ci.description as string}
-                          </p>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge status={TYPE_STATUS[type]} className="gap-1">
-                        <Icon className="h-3 w-3" />
-                        {TYPE_LABELS[type]}
-                      </Badge>
-                    </TableCell>
-                    {canEdit && (
-                      <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-t-out"
-                          onClick={() =>
-                            setRemoveTarget({
-                              id: ci.id as string,
-                              label: ci.label as string,
-                            })
-                          }
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </TableCell>
-                    )}
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-        <MobileCardList
-          className="md:hidden"
-          data={items}
-          columns={cols}
-          getRowId={(r) => r.id as string}
-        />
-        </>
-      )}
+        ) : (
+          <LineRowList
+            rows={rows}
+            columns={[{ id: "type", header: "Type" }]}
+            selection={selection}
+            itemHeader="Check"
+            leading={(r) => <span className="t-mono mr-2 inline-block min-w-5 text-muted">{numbered.get(r.id)}</span>}
+          />
+        )}
+        {selection.count > 0 ? <BulkBar selection={selection} actions={buildModelCheckBulkActions(canEdit ? () => void removeMany([...selection.selected]).then(selection.clear) : undefined)} noun="check" /> : null}
+      </section>
 
-      <CheckItemPicker
-        open={pickerOpen}
-        onOpenChange={setPickerOpen}
-        modelId={modelId}
-        existingCheckItemIds={items.map((i) => {
-          const ci = i.checkItem as Record<string, unknown>;
-          return ci.id as string;
-        })}
-      />
-      <DeleteDialog
-        open={!!removeTarget}
-        onOpenChange={(open) => !open && setRemoveTarget(null)}
-        title={`Remove "${removeTarget?.label ?? ""}" from this model?`}
-        description="The check item is removed from this model's checklist template. Past check responses on previous jobs are preserved."
-        confirmLabel="Remove check"
-        onConfirm={() => {
-          if (removeTarget) {
-            removeMutation.mutate(removeTarget.id);
-            setRemoveTarget(null);
-          }
-        }}
-        pending={removeMutation.isPending}
-      />
+      <FailureRates orgId={orgId} modelId={modelId} />
+
+      <CheckItemPicker open={pickerOpen} onOpenChange={setPickerOpen} modelId={modelId} existingIds={items.map((c) => c.id)} />
     </div>
   );
 }
 
-// ─── Check Item Picker Dialog ───────────────────────────────────────────────
-
-function CheckItemPicker({
-  open,
-  onOpenChange,
-  modelId,
-  existingCheckItemIds,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  modelId: string;
-  existingCheckItemIds: string[];
-}) {
-  const { data: activeOrg } = useActiveOrganization();
-  const orgId = activeOrg?.id;
-
-  const allCheckItems = useCheckItems(orgId);
-  const isLoading = allCheckItems === undefined;
-  const writes = useCheckItemWrites();
-
-  const addMutation = useServerMutation({
-    mutationFn: (checkItemId: string) =>
-      writes.addCheckItemToModel(modelId, checkItemId),
-    onSuccess: () => {
-      toast.success("Check item added");
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  const items = (allCheckItems ?? []) as Record<string, unknown>[];
-  const available = items.filter(
-    (i) => !existingCheckItemIds.includes(i.id as string)
+/** `Failure rates`: a thin bar per check with a `high` flag from 25%. */
+function FailureRates({ orgId, modelId }: { orgId: string | undefined; modelId: string }) {
+  const { failures, isLoading } = useModelFailures(orgId, modelId);
+  return (
+    <section aria-label="Failure rates">
+      <div className="mb-1 flex items-baseline gap-3 border-b border-line pb-1">
+        <h3 className="text-card-title font-bold text-ink">Failure rates</h3>
+        {failures.length ? <span className="text-muted">{plural(failures.length, "check")} with data</span> : null}
+      </div>
+      {isLoading ? <Skeleton className="mt-2 h-16 w-full" /> : <FailureList failures={failures} />}
+    </section>
   );
+}
+
+function FailureList({ failures }: { failures: ReturnType<typeof useModelFailures>["failures"] }) {
+  if (failures.length === 0) return <p className="py-4 text-table-cell text-muted">No check data yet. Failure rates appear after checks are run on units of this model.</p>;
+  return (
+    <ul>
+      {failures.map((f) => (
+        <li key={f.id} className="py-2.5">
+          <div className="flex items-baseline gap-3">
+            <span className="min-w-0 flex-1 truncate text-table-cell font-medium text-ink">{f.label}</span>
+            {f.pct >= 25 ? <span className="text-caption text-t-out">● high</span> : null}
+            <span className="t-mono text-caption text-muted">{f.pct}% · {f.failed} of {f.of}</span>
+          </div>
+          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-line-2" aria-hidden="true">
+            <div className={cn("h-full rounded-full", f.pct >= 25 ? "bg-red" : "bg-ink-2")} style={{ width: `${Math.max(f.pct, 2)}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The library picker. It stays open after each add so several checks go in at once. */
+function CheckItemPicker({ open, onOpenChange, modelId, existingIds }: { open: boolean; onOpenChange: (o: boolean) => void; modelId: string; existingIds: string[] }) {
+  const { data: org } = useActiveOrganization();
+  const library = useCheckItems(org?.id);
+  const writes = useCheckItemWrites();
+  const [busy, setBusy] = useState(false);
+  const all = (library ?? []) as unknown as CheckLike[];
+  const available = all.filter((i) => !existingIds.includes(i.id));
+
+  async function add(id: string) {
+    setBusy(true);
+    try { await writes.addCheckItemToModel(modelId, id); toast.success("Check added"); } catch (e) { showError(e, { fallbackTitle: "Couldn't add the check" }); } finally { setBusy(false); }
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[70vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Add check items</DialogTitle>
-        </DialogHeader>
-
-        {isLoading ? (
-          <div className="space-y-2 py-2">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-12 w-full animate-pulse rounded-[var(--r)] bg-elev" />
-            ))}
-          </div>
-        ) : available.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-8 text-center">
-            <ClipboardCheck className="mb-2 h-6 w-6 text-muted" />
-            <p className="text-table-cell text-ink-2">
-              {items.length === 0
-                ? "No check items in library yet."
-                : "All check items already assigned."}
-            </p>
-            {items.length === 0 && (
-              <Link
-                href="/settings/check-items"
-                className={cn("mt-2 text-caption text-link hover:underline rounded-sm", focusRing)}
-              >
-                Create check items in Settings
-              </Link>
-            )}
-          </div>
+      <DialogContent className="max-h-[70vh] max-w-md overflow-y-auto">
+        <DialogHeader><DialogTitle>Add checks</DialogTitle></DialogHeader>
+        {library === undefined ? <Skeleton className="h-24 w-full" /> : available.length === 0 ? (
+          <p className="py-6 text-center text-table-cell text-ink-2">
+            {all.length === 0 ? <>No check items in the library yet. <Link href="/settings/check-items" className="text-link hover:underline">Create some in Settings</Link>.</> : "Every check in the library is already assigned."}
+          </p>
         ) : (
           <div className="space-y-1">
-            {available.map((item) => {
-              const type = item.type as CheckItemType;
-              const Icon = TYPE_ICONS[type];
-              return (
-                <button
-                  key={item.id as string}
-                  type="button"
-                  onClick={() => addMutation.mutate(item.id as string)}
-                  disabled={addMutation.isPending}
-                  className={cn("flex w-full items-center gap-3 rounded-[var(--r)] px-3 py-2.5 text-left transition-colors hover:bg-paper-2", focusRing, disabledState)}
-                >
-                  <Icon className="h-4 w-4 shrink-0 text-muted" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-table-cell font-medium text-ink truncate">{item.label as string}</p>
-                    {item.category ? (
-                      <p className="text-caption text-muted">{item.category as string}</p>
-                    ) : null}
-                  </div>
-                  <Badge status={TYPE_STATUS[type]} className="shrink-0">
-                    {TYPE_LABELS[type]}
-                  </Badge>
-                </button>
-              );
-            })}
+            {available.map((item) => (
+              <button key={item.id} type="button" disabled={busy} onClick={() => void add(item.id)} className={cn("flex w-full items-center gap-3 rounded-[var(--r)] px-3 py-2.5 text-left hover:bg-paper-2", focusRing, disabledState)}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-table-cell font-medium text-ink">{item.label}</span>
+                  {item.category ? <span className="block text-caption text-muted">{item.category}</span> : null}
+                </span>
+                <span className="shrink-0 text-caption text-muted">{typeLabel(item.type)}</span>
+              </button>
+            ))}
           </div>
         )}
       </DialogContent>

@@ -26,6 +26,9 @@ export function resolveAssetTab(raw: string | null | undefined, available: reado
 }
 
 export interface AssetTabCounts {
+  availability?: number;
+  checks?: number;
+  notes?: number;
   maintenance?: number;
   history?: number;
   /** Photos + model documents. */
@@ -36,6 +39,9 @@ export interface AssetTabCounts {
 export function assetTabItems(counts: AssetTabCounts): TabStripItem[] {
   const count = (n: number | undefined) => (n && n > 0 ? n : undefined);
   const counted: Partial<Record<AssetTabKey, number | undefined>> = {
+    availability: count(counts.availability),
+    checks: count(counts.checks),
+    notes: count(counts.notes),
     maintenance: count(counts.maintenance),
     history: count(counts.history),
     files: count(counts.files),

@@ -38,6 +38,8 @@ export function useMaintenanceWrites() {
   const rescheduleM = useMutation(api.maintenanceBulkWrites.bulkRescheduleNative);
   const assignM = useMutation(api.maintenanceBulkWrites.bulkAssignNative);
   const undoBulkM = useMutation(api.maintenanceBulkWrites.undoBulkEditNative);
+  const bulkCompleteM = useMutation(api.maintenanceLifecycleWrites.bulkCompleteNative);
+  const undoBulkCompleteM = useMutation(api.maintenanceLifecycleWrites.undoBulkCompleteNative);
 
   const actor = () => ({ userId: session?.user.id ?? "", userName: session?.user.name ?? "" });
   const requireOrg = (): string => {
@@ -139,6 +141,14 @@ export function useMaintenanceWrites() {
     /** Bulk `Assign…` (`null` unassigns). */
     bulkAssign: async (ids: string[], assignedToId: string | null): Promise<{ count: number; skipped: number; auditIds: string[] }> => {
       return await assignM({ orgId: requireOrg(), ids, assignedToId, now: Date.now(), actor: actor(), auditId: createId() });
+    },
+    /** Bulk `Mark done`: the default-disposition completion for each open job; returns what it did and skipped (+ each audit id for the one Undo). */
+    bulkComplete: async (ids: string[], result: "PASS" | "FAIL" | "CONDITIONAL", completedDate: number) => {
+      return await bulkCompleteM({ orgId: requireOrg(), items: ids.map((id) => ({ id, auditId: createId() })), result, completedDate, now: Date.now(), actor: actor() });
+    },
+    /** Exactly reverses a bulk Mark done as a whole (refused if any job or asset changed since). */
+    undoBulkComplete: async (items: { id: string; auditId: string }[]): Promise<{ restored: number }> => {
+      return await undoBulkCompleteM({ orgId: requireOrg(), items, now: Date.now(), actor: actor() });
     },
     /** Exactly reverses a bulk reschedule or assign (ids only; refuses the whole batch if any record changed since). */
     undoBulkEdit: async (auditIds: string[]): Promise<{ restored: number }> => {

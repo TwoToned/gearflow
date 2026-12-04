@@ -51,12 +51,13 @@ interface KitFilterArgs {
   categoryIdIn?: string[];
   locationIdIn?: string[];
   tagsHasSome?: string[];
+  conditionIn?: string[];
 }
 
 function matchesKitFilters(k: Doc<"kits">, f: KitFilterArgs): boolean {
   const tagOk = !f.tagsHasSome?.length || (k.tags ?? []).some((t) => f.tagsHasSome!.includes(t));
   const searchOk = !f.search || matchesSearch([k.assetTag, k.name, k.description], f.search);
-  return inList(f.categoryIdIn, k.categoryId) && inList(f.locationIdIn, k.locationId) && tagOk && searchOk;
+  return inList(f.categoryIdIn, k.categoryId) && inList(f.locationIdIn, k.locationId) && inList(f.conditionIn, k.condition ?? "GOOD") && tagOk && searchOk;
 }
 
 interface KitSortCtx {
@@ -104,6 +105,8 @@ export const listPage = query({
     categoryIdIn: v.optional(v.array(v.string())),
     locationIdIn: v.optional(v.array(v.string())),
     tagsHasSome: v.optional(v.array(v.string())),
+    /** The `Condition` filter word (the kit's own stored condition; an absent one reads GOOD). */
+    conditionIn: v.optional(v.array(v.string())),
     segment: v.optional(v.string()),
     /** The clock the reservation read uses (clamped to the server's). */
     now: v.optional(v.number()),

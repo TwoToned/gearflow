@@ -39,9 +39,9 @@ async function loadStoredCounts(ctx: QueryCtx, orgId: string): Promise<{ stored:
 
 const inList = (list: string[] | undefined, value: string | undefined): boolean => !list?.length || (value != null && list.includes(value));
 
-function matchesLocationFilters(l: Doc<"locations">, f: { search?: string; typeIn?: string[]; tagsHasSome?: string[] }): boolean {
+function matchesLocationFilters(l: Doc<"locations">, f: { search?: string; typeIn?: string[]; tagsHasSome?: string[]; parentIdIn?: string[] }): boolean {
   const tagOk = !f.tagsHasSome?.length || (l.tags ?? []).some((t) => f.tagsHasSome!.includes(t));
-  return inList(f.typeIn, l.type ?? "OFFSITE") && tagOk && (!f.search || matchesSearch([l.name, l.address], f.search));
+  return inList(f.typeIn, l.type ?? "OFFSITE") && inList(f.parentIdIn, l.parentId) && tagOk && (!f.search || matchesSearch([l.name, l.address], f.search));
 }
 
 interface SortCtx {
@@ -86,6 +86,8 @@ export const listPage = query({
     search: v.optional(v.string()),
     typeIn: v.optional(v.array(v.string())),
     tagsHasSome: v.optional(v.array(v.string())),
+    /** The `Parent` filter word: only the places directly inside one of these. */
+    parentIdIn: v.optional(v.array(v.string())),
     segment: v.optional(v.string()),
     page: v.optional(v.number()),
     pageSize: v.optional(v.number()),

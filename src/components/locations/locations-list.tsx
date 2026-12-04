@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { api } from "../../../convex/_generated/api";
 import { BinLabelsDialog, type BinLabel } from "@/components/locations/bin-labels-dialog";
 import { MoveContentsDialog, moveTitle, type MoveSource } from "@/components/locations/move-contents-dialog";
+import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import type { ListPrimary } from "@/components/ui/list-page-parts";
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
@@ -18,6 +19,12 @@ import { useLocations } from "@/hooks/use-locations";
 import { useOrgTags } from "@/hooks/use-org-tags";
 import { usePaginatedTableResult } from "@/hooks/use-paginated-table-result";
 import { useActiveOrganization } from "@/lib/auth-client";
+import { Download, Printer } from "lucide-react";
+import { FillBar } from "@/components/ui/list-cells";
+import { useStableNow } from "@/hooks/use-stable-now";
+import { downloadCsv } from "@/lib/download-csv";
+import { exportLocationsView, labelsLocationsView } from "@/server/list-export-gear";
+import type { ActionMenuSpec } from "@/lib/primitives/types";
 import {
   LOCATIONS_SPEC,
   LOCATION_COLUMNS,
@@ -36,6 +43,42 @@ import { showError } from "@/lib/show-error";
 import { useCanDo } from "@/lib/use-permissions";
 import { toast } from "sonner";
 
+/** The Parent word offers every place that has something inside it. */
+function parentOptions(list: Array<{ id: string; name: string; parentId?: string | null }> | undefined): { id: string; name: string }[] {
+  const all = list ?? [];
+  const ids = new Set(all.flatMap((l) => (l.parentId ? [l.parentId] : [])));
+  return all.filter((l) => ids.has(l.id)).map((l) => ({ id: l.id, name: l.name }));
+}
+
+/** The page ⋯: `Print bin labels for this view` (the same sheet the row and bulk verbs open) and `Export this view (CSV)`, both server walks of the view in the URL. */
+function locationsPageMenu(o: { canLabels: boolean; now: number; setLabels: (l: BinLabel[]) => void }): ActionMenuSpec {
+  const input = () => ({ query: window.location.search.replace(/^\?/, ""), now: o.now });
+  const exportThisView = async () => {
+    try {
+      const r = await exportLocationsView(input());
+      downloadCsv(r.csv, "locations-view.csv");
+      toast.success(r.truncated ? `Exported the first ${plural(r.count, "location")} of this view` : `Exported ${plural(r.count, "location")}`);
+    } catch (e) {
+      showError(e, { fallbackTitle: "Could not export" });
+    }
+  };
+  const printViewLabels = async () => {
+    try {
+      const r = await labelsLocationsView(input());
+      if (r.truncated) toast.message(`Showing the first ${r.labels.length} labels of this view`);
+      o.setLabels(r.labels);
+    } catch (e) {
+      showError(e, { fallbackTitle: "Could not load the labels" });
+    }
+  };
+  return {
+    items: [
+      ...(o.canLabels ? [{ key: "labels", label: "Print bin labels for this view", group: "reporting" as const, icon: Printer, onSelect: () => void printViewLabels() }] : []),
+      { key: "export", label: "Export this view (CSV)", group: "reporting", icon: Download, onSelect: () => void exportThisView() },
+    ],
+  };
+}
+
 /** Keyed by org: the seen-row cache and the selection never leak across an org switch. */
 export function LocationsList() {
   const { data: activeOrg } = useActiveOrganization();
@@ -45,6 +88,7 @@ export function LocationsList() {
 function LocationsListInner({ orgId }: { orgId: string | undefined }) {
   const { config } = useFormatters();
   const router = useRouter();
+  const now = useStableNow();
   const { state, setState } = useListUrlState(LOCATIONS_SPEC);
   const canCreate = useCanDo("location", "create");
   const canUpdate = useCanDo("location", "update");
@@ -105,8 +149,8 @@ function LocationsListInner({ orgId }: { orgId: string | undefined }) {
     }
   };
 
-  const rows = items.map((l) =>
-    locationRowOf(
+  const rows = items.map((l) => {
+    const row = locationRowOf(
       l,
       buildLocationActions({
         title: l.name,
@@ -116,21 +160,29 @@ function LocationsListInner({ orgId }: { orgId: string | undefined }) {
         onPrintLabel: canUpdate ? () => setLabels(labelsFor([l.id])) : undefined,
         onDelete: canDelete ? () => void remove(l.id, l.name) : undefined,
       }),
+      now,
       config,
-    ),
-  );
-  const primary: ListPrimary | undefined = canCreate ? { label: "New location", onSelect: openNew } : undefined;
+    );
+    // The capacity cell is a bar on desktop; the phone folds the row's `412 / 600 · 69%` text fact.
+    return { ...row, cells: { capacity: <FillBar used={l.stored} capacity={l.capacity} /> } };
+  });
+
+  const pageMenu = locationsPageMenu({ canLabels: canUpdate, now, setLabels });
+  const parents = parentOptions(allLocations);
+  const primary: ListPrimary | undefined = canCreate ? { label: "+ New location", onSelect: openNew } : undefined;
 
   return (
     <>
       <ListPage
         spec={LOCATIONS_SPEC}
         title="Locations"
+        titleMenu={gearListSwitchMenu("locations", router.push)}
+        subline="Warehouses, vehicles, venues and the bins inside them"
         noun="locations"
         bulkNoun="location"
         searchPlaceholder="Search name or address"
         segments={locationSegments(counts as Record<string, number> | undefined)}
-        filters={locationFilters(tags)}
+        filters={locationFilters(tags, parents)}
         columns={LOCATION_COLUMNS}
         columnsKey="locations"
         rows={rows}
@@ -139,6 +191,7 @@ function LocationsListInner({ orgId }: { orgId: string | undefined }) {
         itemHeader={LOCATION_ITEM_HEADER}
         itemSortKey={LOCATION_ITEM_SORT_KEY}
         primary={primary}
+        pageMenu={pageMenu}
         bulk={(ids) =>
           buildLocationBulkActions({
             onMoveContents: canMove ? () => setMoveFrom(sourcesFor(ids)) : undefined,

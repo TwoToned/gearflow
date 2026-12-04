@@ -65,6 +65,8 @@ interface ComboboxPickerProps {
    * chosen item's name instead of a blank/raw id.
    */
   selectedLabel?: string
+  /** Search-first pickers: Enter selects the TOP result (default: only an exact or the single match). */
+  enterPicksFirst?: boolean
 }
 
 const POPUP_CLASS =
@@ -89,6 +91,7 @@ function ComboboxPicker({
   onSearchChange,
   loading = false,
   selectedLabel,
+  enterPicksFirst = false,
 }: ComboboxPickerProps) {
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
@@ -208,8 +211,8 @@ function ComboboxPicker({
                     setOpen(false)
                     return
                   }
-                  // If there's exactly one filtered result, select it
-                  if (filtered.length === 1) {
+                  // If there's exactly one filtered result (or, search-first, any), select the top one
+                  if (filtered.length === 1 || (enterPicksFirst && filtered.length > 1)) {
                     onChange(filtered[0].value)
                     setOpen(false)
                   }

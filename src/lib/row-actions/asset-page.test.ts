@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import { buildAssetPageActions, type AssetPageCtx } from "./asset";
 
 const all = (): Required<AssetPageCtx> => ({
-  onScan: vi.fn(), onMove: vi.fn(), onScheduleService: vi.fn(), onReportIssue: vi.fn(),
+  onScan: vi.fn(), onEdit: vi.fn(), onMove: vi.fn(), onScheduleService: vi.fn(), onReportIssue: vi.fn(),
   onPrintLabel: vi.fn(), onNewLike: vi.fn(), onForceReturn: vi.fn(), onRetire: vi.fn(), onReinstate: vi.fn(),
 });
 const keys = (status: string, ctx: AssetPageCtx) => buildAssetPageActions({ status }, ctx).items.map((i) => i.key);
@@ -11,7 +11,7 @@ const keys = (status: string, ctx: AssetPageCtx) => buildAssetPageActions({ stat
 describe("buildAssetPageActions", () => {
   it("an available unit: Scan first, Retire last and red, no Force return, no Reinstate", () => {
     const spec = buildAssetPageActions({ status: "AVAILABLE" }, all());
-    expect(spec.items.map((i) => i.key)).toEqual(["scan", "move", "schedule", "new-like", "report", "print", "retire"]);
+    expect(spec.items.map((i) => i.key)).toEqual(["scan", "edit", "move", "schedule", "report", "print", "new-like", "retire"]);
     expect(spec.items[0]).toMatchObject({ label: "Scan a tag…", kbd: "/" });
     expect(spec.items.at(-1)).toMatchObject({ key: "retire", label: "Retire…", group: "danger", danger: true });
     // Retire opens its own dialog (which names the effects and holds Delete): no second confirm

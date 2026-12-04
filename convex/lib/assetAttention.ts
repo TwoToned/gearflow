@@ -74,3 +74,22 @@ const SEGMENT_TESTS: Record<AssetSegmentKey, SegmentTest> = {
 export function assetInSegment(r: SegmentRow, segment: AssetSegmentKey, due: Map<string, number>, now: number): boolean {
   return SEGMENT_TESTS[segment](r, due, now);
 }
+
+interface CountRow extends SegmentRow {
+  isActive?: boolean | null;
+}
+
+/**
+ * One number per segment for the strip: `retired` counts the retired (inactive) units, every other
+ * key the active ones. Uses `assetInSegment`, so a count can never disagree with the list it opens.
+ */
+export function assetSegmentCounts(rows: readonly CountRow[], due: Map<string, number>, now: number): Record<AssetSegmentKey, number> {
+  const counts = Object.fromEntries(ASSET_SEGMENT_KEYS.map((k) => [k, 0])) as Record<AssetSegmentKey, number>;
+  for (const r of rows) {
+    const active = r.isActive ?? true;
+    for (const key of ASSET_SEGMENT_KEYS) {
+      if ((key === "retired") === !active && assetInSegment(r, key, due, now)) counts[key] += 1;
+    }
+  }
+  return counts;
+}

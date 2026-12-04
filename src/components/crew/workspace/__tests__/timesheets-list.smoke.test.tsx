@@ -120,7 +120,7 @@ beforeEach(() => {
 describe("TimesheetsList (smoke)", () => {
   it("renders the Crew head with its words, the strip counts, rows and the Log time primary", () => {
     render(<TimesheetsList />);
-    expect(screen.getByRole("heading", { name: "Crew" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Crew/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Timesheets" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("tab", { name: /Submitted 10/ })).toBeTruthy();
     expect(screen.getByRole("tab", { name: /Queried 1/ })).toBeTruthy();

@@ -32,9 +32,16 @@ const SEGMENT_DEFS = [
   { key: "needs", label: "Needs you" },
 ] as const;
 
+/** The empty sentence for a segment with nothing in it (shown when no search or filter is active). */
+export const JOB_SEGMENT_EMPTY: Record<string, { title: string; description?: string }> = {
+  needs: { title: "Nothing needs you", description: "No blocking comments, overdue returns, overbooked jobs or stale quotes." },
+  quoting: { title: "Nothing is being quoted" },
+  out: { title: "Nothing is out", description: "Jobs with gear out on site show here." },
+};
+
 /** The strip: counts come from `projects.segmentCounts` (absent while loading). */
 export function jobSegments(counts: Record<string, number> | undefined): ListSegment[] {
-  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key] }));
+  return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.key], alert: s.key === "needs" }));
 }
 
 // ─── URL spec ────────────────────────────────────────────────────────────
@@ -48,7 +55,8 @@ export const JOBS_SPEC: ListUrlSpec = {
   // `overdue` carries `1`: overdue returns only (the shared rule in convex/lib/overdueReturns.ts).
   filters: ["status", "type", "client", "pm", "date", "overdue", "show"],
   sorts: ["projectNumber", "name", "status", "rentalStartDate", "type", "total", "client"],
-  defaultSort: "rentalStartDate:asc",
+  // §9b.3: newest start date first (the work you are about to do or just did is on top).
+  defaultSort: "rentalStartDate:desc",
   views: ["table", "board"],
 };
 
@@ -76,12 +84,16 @@ export function jobStatusLabel(status: string): string {
   return status === "CHECKED_OUT" ? OUT_LABEL : (projectStatusLabels[status] ?? status);
 }
 
+/** The `No dates yet` date word: a server filter (`noDates`), not a window. */
+const NO_DATES = "none";
+
 const DATE_PRESETS = [
   { value: "this-week", label: "This week" },
   { value: "next-7", label: "Next 7 days" },
   { value: "this-month", label: "This month" },
   { value: "next-30", label: "Next 30 days" },
   { value: "past-30", label: "Past 30 days" },
+  { value: NO_DATES, label: "No dates yet" },
 ] as const;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -138,8 +150,8 @@ export function jobFilters(
       options: shown.slice(0, 100).map((c) => ({ value: c.id, label: c.name })),
       search: { ...clientSearch, placeholder: "Search clients" },
     },
-    { key: "pm", label: "PM", options: pms.map((m) => ({ value: m.id, label: m.name })) },
     { key: "date", label: "Dates", single: true, options: DATE_PRESETS.map((p) => ({ ...p })) },
+    { key: "pm", label: "PM", options: pms.map((m) => ({ value: m.id, label: m.name })) },
     // D86: reads `Returns: Overdue ✕` when set (Home's Overdue returns tile links here).
     { key: "overdue", label: "Returns", single: true, options: [{ value: OVERDUE_ON, label: "Overdue" }] },
   ];
@@ -147,8 +159,12 @@ export function jobFilters(
 
 // ─── Columns ─────────────────────────────────────────────────────────────
 
+/**
+ * `#` is the first thing in the Job cell (mono, fixed width: `JobNumberLead` in the page), not a
+ * column after it; the sort allow-list still has `projectNumber`. The phone prints it first in the
+ * sub line (`jobRowOf({ phone })`).
+ */
 export const JOB_COLUMNS: FactColumn[] = [
-  { id: "number", header: "#", sortKey: "projectNumber" },
   { id: "status", header: "Status", sortKey: "status" },
   { id: "dates", header: "Dates", sortKey: "rentalStartDate" },
   { id: "type", header: "Type", sortKey: "type" },
@@ -184,6 +200,7 @@ export function jobsQueryArgs(state: ListUrlState, now: number) {
     includeCancelled: f.show?.includes("cancelled") ? true : undefined,
     overdue: f.overdue?.includes(OVERDUE_ON) ? true : undefined,
     ...resolveDatePreset(preset, now),
+    noDates: preset === NO_DATES ? true : undefined,
     page: state.page,
     pageSize: LIST_PAGE_SIZE,
     sortBy: state.sortBy,
@@ -207,20 +224,35 @@ export interface JobSource {
   tags?: string[] | null;
   projectManagerId?: string | null;
   client?: { name: string | null } | null;
+  /** Whole days past the end date with gear still out (`projects.listPage`, the Home tile's definition); absent = not overdue. */
+  overdueDays?: number;
 }
 
 /** Page-scoped derived flags: the same two queries the old table used. */
 export interface JobExtras {
   issues?: { hasOverbooked: boolean; hasReducedStock: boolean } | null;
   blocking?: number;
+  /** Whole days an overdue return is past its end date (from the row's `overdueDays`). */
+  overdueDays?: number;
   /** The project manager's name, resolved from `projectManagerId` through the org roster. */
   pmName?: string;
+  /** Phone: the number leads the sub line (`#2341 · Client · 26 – 28 Dec`); on desktop it leads the Job cell. */
+  phone?: boolean;
+}
+
+/** `26 – 28 Dec` inside one month, `30 Nov – 2 Dec` across two (the prototype's mono range). */
+function rangeParts(s: number, e: number, config: FormatConfig): { start: string; end: string } {
+  const dayMonth = (ms: number) => formatDateDayMonth(ms, config);
+  const a = new Date(s);
+  const b = new Date(e);
+  const sameMonth = a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+  return { start: sameMonth ? String(a.getDate()) : dayMonth(s), end: dayMonth(e) };
 }
 
 function dateFact(p: JobSource, config: FormatConfig): Fact | undefined {
   const dayMonth = (ms: number) => formatDateDayMonth(ms, config);
   const { rentalStartDate: s, rentalEndDate: e } = p;
-  if (s && e) return { kind: "dateRange", start: dayMonth(s), end: dayMonth(e) };
+  if (s && e) return { kind: "dateRange", ...rangeParts(s, e, config) };
   if (s) return { kind: "text", label: `From ${dayMonth(s)}` };
   if (e) return { kind: "text", label: `Until ${dayMonth(e)}` };
   return undefined;
@@ -231,26 +263,37 @@ export function jobFlags(extras: JobExtras): RowFlag[] {
   const flags: RowFlag[] = [];
   if (extras.issues?.hasOverbooked) flags.push({ label: "Overbooked", tone: "error" });
   else if (extras.issues?.hasReducedStock) flags.push({ label: "Reduced stock", tone: "warning" });
-  if (extras.blocking && extras.blocking > 0) flags.push({ label: `Blocked ${extras.blocking}`, tone: "error" });
+  if (extras.blocking && extras.blocking > 0) flags.push({ label: `${extras.blocking} blocking`, tone: "error" });
+  if (extras.overdueDays && extras.overdueDays > 0) flags.push({ label: `${extras.overdueDays}d overdue`, tone: "error" });
   return flags;
 }
 
-export function jobRowOf(p: JobSource, extras: JobExtras, menu?: ActionMenuSpec, config: FormatConfig = DEFAULT_FORMAT_CONFIG): LineRowData {
-  const status = p.status ?? "ENQUIRY";
-  const facts: Record<string, Fact> = { number: { kind: "text", label: p.projectNumber }, total: { kind: "money", amount: p.total ?? null } };
+/** The client; the phone leads with the number (`#2341 · Client`), desktop shows it in the Job cell instead. */
+function jobSubtitle(p: JobSource, extras: JobExtras): string | undefined {
+  const client = p.client?.name ?? undefined;
+  return extras.phone ? [`#${p.projectNumber}`, client].filter(Boolean).join(" · ") : client;
+}
+
+function jobFacts(p: JobSource, extras: JobExtras, config: FormatConfig): Record<string, Fact> {
+  const facts: Record<string, Fact> = { total: { kind: "money", amount: p.total ?? null } };
   const dates = dateFact(p, config);
   if (dates) facts.dates = dates;
   if (p.type) facts.type = { kind: "text", label: TYPE_LABELS[p.type] ?? p.type };
   if (extras.pmName) facts.pm = { kind: "text", label: extras.pmName };
   if (p.tags?.length) facts.tags = { kind: "text", label: p.tags.join(", ") };
+  return facts;
+}
+
+export function jobRowOf(p: JobSource, extras: JobExtras, menu?: ActionMenuSpec, config: FormatConfig = DEFAULT_FORMAT_CONFIG): LineRowData {
+  const status = p.status ?? "ENQUIRY";
   return {
     id: p.id,
     kind: "job",
     title: p.name,
-    subtitle: p.client?.name ?? undefined,
+    subtitle: jobSubtitle(p, extras),
     tags: p.tags?.length ? p.tags : undefined,
-    flags: jobFlags(extras),
-    facts,
+    flags: jobFlags({ ...extras, overdueDays: extras.overdueDays ?? p.overdueDays }),
+    facts: jobFacts(p, extras, config),
     status: { label: jobStatusLabel(status), intent: getStatusIntent("project", status) },
     menu,
     href: `/projects/${p.id}`,

@@ -48,6 +48,19 @@ async function seed(t: T) {
 }
 const tags = (r: { items: { id: string }[] }) => r.items.map((i) => i.id);
 
+describe("maintenanceList assigned filter", () => {
+  test("assignedToIdIn lists only the jobs assigned to those users, never another org's", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      const late = await ctx.db.query("maintenanceRecords").filter((q) => q.eq(q.field("id"), "late")).first();
+      await ctx.db.patch(late!._id, { assignedToId: "user_2" } as never);
+    });
+    const r = await t.withIdentity(asUser).query(api.maintenanceList.listPage, { orgId: ORG, segment: "all", now: NOW, assignedToIdIn: ["user_2"] });
+    expect(tags(r)).toEqual(["late"]);
+  });
+});
+
 describe("maintenanceList", () => {
   test("the strip words are the shared definitions; held work is open but not overdue; foreign rows never appear", async () => {
     const t = makeT();

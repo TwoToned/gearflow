@@ -97,6 +97,8 @@ export interface DetailHeaderProps {
   };
   /** The one quiet strip, only when it matters (a viewed non-live version). */
   strip?: React.ReactNode;
+  /** A small picture left of the title (the asset page's 46px thumbnail). */
+  leading?: React.ReactNode;
   className?: string;
 }
 
@@ -342,7 +344,7 @@ function WarehousePhoneHead({
   );
 }
 
-export function DetailHeader({ progress, strip, className, variant = "job", phonePrimaryBelowProgress, phoneIdentity, phone, ...rest }: DetailHeaderProps) {
+export function DetailHeader({ progress, strip, className, variant = "job", phonePrimaryBelowProgress, phoneIdentity, phone, leading, ...rest }: DetailHeaderProps) {
   const isMobile = useIsMobile();
   // A record publishes its identity line + ⋯ to the shell's top bar; the job page instead owns an in-page
   // compact head (`phone`), which carries its own ⋯, so it publishes nothing (one ⋯, not two).
@@ -355,6 +357,7 @@ export function DetailHeader({ progress, strip, className, variant = "job", phon
   return (
     <header className={cn("flex flex-col gap-3", className)}>
       <div className="flex flex-wrap items-start gap-4">
+        {leading}
         <TitleBlock {...rest} variant={variant} />
         <ActionRow {...rest} menuInShellOnPhone={rest.menuInShellOnPhone || phoneIdentity !== undefined} primary={primaryBelow ? undefined : rest.primary} />
       </div>

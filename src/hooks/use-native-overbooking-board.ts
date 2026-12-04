@@ -19,6 +19,18 @@ interface OverbookingGearRow {
   spanStart: number;
   spanEnd: number;
   projects: OverbookingProjectRef[];
+  /** Each job's own shortfall on this row (sums to `qty`). */
+  jobShorts?: { projectId: string; qty: number }[];
+  /** Hard rows only: the sub-hire items already requested that cover this model in this window. */
+  cover?: OverbookingCover[];
+}
+
+export interface OverbookingCover {
+  orderId: string;
+  orderNumber: string;
+  status: "DRAFT" | "CONFIRMED";
+  supplierName: string | null;
+  quantity: number;
 }
 
 /** WS11 (#950) — `contributingSaleLines` supersedes the old per-bulk-asset-row
@@ -101,4 +113,13 @@ export function useNativeOverbookingBoard(
     enabled ? { orgId: orgId!, rangeStart: nowBucket, rangeEnd } : "skip",
   ) as OverbookingBoardData | undefined;
   return { data, isLoading: enabled && data === undefined };
+}
+
+/**
+ * The strip's counts per window (`overbookingBoard.windowCounts`: the same board computed for 7, 30 and 90 days),
+ * keyed by day count. `rangeStart` is minute-bucketed like the bundle, so the subscription key is stable.
+ */
+export function useOverbookingWindowCounts(orgId: string | undefined): Record<string, number> | undefined {
+  const rangeStart = orgId ? Math.floor(Date.now() / MINUTE) * MINUTE : 0;
+  return useAuthedQuery(api.overbookingBoard.windowCounts, orgId ? { orgId, rangeStart } : "skip") as Record<string, number> | undefined;
 }

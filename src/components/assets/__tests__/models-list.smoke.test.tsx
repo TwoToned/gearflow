@@ -23,6 +23,11 @@ vi.mock("next/navigation", () => ({
 }));
 const org = vi.hoisted(() => ({ id: "org1" }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
+const verbs = vi.hoisted(() => ({ archiveMany: vi.fn() }));
+vi.mock("@/hooks/use-model-verbs", () => ({ useModelVerbs: () => ({ archive: vi.fn(), restore: vi.fn(), archiveMany: verbs.archiveMany }) }));
+const exp = vi.hoisted(() => ({ exportModelsView: vi.fn(), downloadCsv: vi.fn() }));
+vi.mock("@/server/list-export-gear", () => ({ exportModelsView: exp.exportModelsView }));
+vi.mock("@/lib/download-csv", () => ({ downloadCsv: exp.downloadCsv }));
 vi.mock("@/lib/auth-client", () => ({
   useActiveOrganization: () => ({ data: { id: org.id } }),
   useSession: () => ({ data: { user: { id: "user1", name: "Alice" } } }),
@@ -65,6 +70,7 @@ const PAGE = {
 };
 
 let lastArgs: Record<string, unknown> | undefined;
+let roiArgs: Record<string, unknown> | undefined;
 vi.mock("@/hooks/use-authed-query", async () => {
   const { getFunctionName } = await import("convex/server");
   return {
@@ -75,7 +81,11 @@ vi.mock("@/hooks/use-authed-query", async () => {
         lastArgs = args as Record<string, unknown>;
         return PAGE;
       }
-      if (name === "modelsList:segmentCounts") return { all: 1, stock: 1, nostock: 0, due: 0, archived: 0 };
+      if (name === "modelsList:segmentCounts") return { all: 1, stock: 1, nostock: 0, due: 0, archived: 0, manufacturers: ["Martin"] };
+      if (name === "roi:modelRoiPercents") {
+        roiArgs = args as Record<string, unknown>;
+        return { rows: { m1: { roiPct: 214, truncated: false } } };
+      }
       return undefined;
     },
   };
@@ -87,6 +97,7 @@ beforeEach(() => {
   nav.search = "";
   nav.push.mockClear();
   lastArgs = undefined;
+  roiArgs = undefined;
   org.id = "org1";
   localStorage.clear();
 });
@@ -120,16 +131,46 @@ describe("ModelsList (smoke)", () => {
     await user.click(screen.getByRole("button", { name: "MAC Aura actions" }));
     expect(await screen.findByText("Open")).toBeTruthy();
     expect(screen.getByText("Edit")).toBeTruthy();
+    expect(screen.getByText("Edit rates…")).toBeTruthy();
+    expect(screen.getByText("Duplicate model…")).toBeTruthy();
+    expect(screen.getByText("Archive…")).toBeTruthy();
   });
 
   it("the page menu holds Export, Import, Import rates and Columns (Value is opt-in)", async () => {
     const user = userEvent.setup();
     render(<ModelsList />);
     await user.click(screen.getByRole("button", { name: "Models options" }));
-    expect(await screen.findByText("Export CSV")).toBeTruthy();
+    expect(await screen.findByText("Export this view (CSV)")).toBeTruthy();
+    expect(screen.getByText("Export all models (CSV)")).toBeTruthy();
     expect(screen.getByText("Import CSV")).toBeTruthy();
     expect(screen.getByText("Import rates…")).toBeTruthy();
     expect(screen.getByText("Columns")).toBeTruthy();
+  });
+
+  it("Export this view (CSV) asks the server for the whole view from the URL and downloads it", async () => {
+    exp.exportModelsView.mockResolvedValueOnce({ csv: "Name\nAura", count: 40, truncated: false });
+    const user = userEvent.setup();
+    render(<ModelsList />);
+    await user.click(screen.getByRole("button", { name: "Models options" }));
+    await user.click(await screen.findByText("Export this view (CSV)"));
+    await vi.waitFor(() => expect(exp.downloadCsv).toHaveBeenCalledWith("Name\nAura", "models-view.csv"));
+    expect(exp.exportModelsView).toHaveBeenCalledWith({ query: expect.any(String), now: expect.any(Number) });
+  });
+
+  it("the Manufacturer word maps to the read, and ROI is asked for only once its column is switched on", async () => {
+    nav.search = "mfr=Martin";
+    const user = userEvent.setup();
+    render(<ModelsList />);
+    expect(lastArgs).toMatchObject({ manufacturerIn: ["Martin"] });
+    expect(roiArgs).toBeUndefined();
+    await user.click(screen.getByRole("button", { name: "Models options" }));
+    // Keyboard-open the submenu: pointer grace-area logic is not reliable in jsdom.
+    (await screen.findByRole("menuitem", { name: /Columns/ })).focus();
+    await user.keyboard("{ArrowRight}");
+    (await screen.findByRole("menuitem", { name: "Show ROI" })).focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText("214%")).toBeTruthy();
+    expect(roiArgs).toMatchObject({ orgId: "org1", modelIds: ["m1"] });
   });
 
   it("selecting a model opens the bulk bar; Edit rates and Assign checks open their dialogs", async () => {
@@ -149,5 +190,14 @@ describe("ModelsList (smoke)", () => {
     org.id = "org2";
     rerender(<ModelsList />);
     expect(screen.queryByText("1 model selected")).toBeNull();
+  });
+
+  it("bulk Archive confirms, then archives the selected models in one batch", async () => {
+    const user = userEvent.setup();
+    render(<ModelsList />);
+    await user.click(screen.getByRole("checkbox", { name: "Select MAC Aura" }));
+    await user.click(await screen.findByRole("button", { name: /Archive 1/ }));
+    await user.click(await screen.findByRole("button", { name: "Archive models" }));
+    expect(verbs.archiveMany).toHaveBeenCalledWith([expect.objectContaining({ id: "m1", name: "MAC Aura" })]);
   });
 });

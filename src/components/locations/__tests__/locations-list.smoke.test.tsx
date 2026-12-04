@@ -44,6 +44,9 @@ vi.mock("sonner", () => ({
   toast: { success: (title: string, opts?: { action?: { onClick: () => void } }) => void (toasts.last = { title, opts }), error: vi.fn() },
 }));
 vi.mock("react-qr-code", () => ({ default: () => <svg data-testid="qr" /> }));
+const exp = vi.hoisted(() => ({ exportLocationsView: vi.fn(), labelsLocationsView: vi.fn(), downloadCsv: vi.fn() }));
+vi.mock("@/server/list-export-gear", () => ({ exportLocationsView: exp.exportLocationsView, labelsLocationsView: exp.labelsLocationsView }));
+vi.mock("@/lib/download-csv", () => ({ downloadCsv: exp.downloadCsv }));
 
 const PAGE = {
   items: [
@@ -83,11 +86,11 @@ beforeEach(() => {
 });
 
 describe("LocationsList (smoke)", () => {
-  it("prints capacity with fill, 'not set' without one, and a dash for a location that never recorded a movement", () => {
+  it("prints capacity as a fill bar, a dash without one, and a dash for a location that never recorded a movement", () => {
     render(<LocationsList />);
-    expect(screen.getByText("412 / 600 · 69%")).toBeTruthy();
-    expect(screen.getByText("not set")).toBeTruthy();
-    expect(screen.getByText("—")).toBeTruthy();
+    expect(screen.getByText("412 / 600")).toBeTruthy();
+    expect(screen.getAllByTestId("fill-bar").length).toBe(1);
+    expect(screen.getAllByText("—").length).toBe(2); // Van 2's capacity and Warehouse A's last movement
     expect(screen.getByText(/11 bins/)).toBeTruthy();
     expect(lastArgs).toMatchObject({ orgId: "org1", sortBy: "name" });
   });
@@ -132,5 +135,25 @@ describe("LocationsList (smoke)", () => {
     expect(screen.getByRole("radio", { name: /Unprinted only \(1\)/ })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Print 1" }));
     expect(writes.setLabelsPrinted).toHaveBeenCalledWith(["v"]);
+  });
+
+  it("the Parent word maps to the read and offers the places that have something inside", () => {
+    nav.search = "parent=w";
+    render(<LocationsList />);
+    expect(lastArgs).toMatchObject({ parentIdIn: ["w"] });
+    expect(screen.getAllByRole("button", { name: /Parent/ }).length).toBeGreaterThan(0);
+  });
+
+  it("the page menu: Export this view downloads the whole view; Print bin labels for this view opens the label sheet", async () => {
+    exp.exportLocationsView.mockResolvedValueOnce({ csv: "Location\nWarehouse A", count: 2, truncated: false });
+    exp.labelsLocationsView.mockResolvedValueOnce({ labels: [{ id: "w", name: "Warehouse A", printed: false }], truncated: false });
+    const user = userEvent.setup();
+    render(<LocationsList />);
+    await user.click(screen.getByRole("button", { name: "Locations options" }));
+    await user.click(await screen.findByText("Export this view (CSV)"));
+    await vi.waitFor(() => expect(exp.downloadCsv).toHaveBeenCalledWith("Location\nWarehouse A", "locations-view.csv"));
+    await user.click(screen.getByRole("button", { name: "Locations options" }));
+    await user.click(await screen.findByText("Print bin labels for this view"));
+    expect(await screen.findByRole("button", { name: /Print 1/ })).toBeTruthy();
   });
 });

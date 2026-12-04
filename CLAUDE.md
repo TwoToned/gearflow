@@ -348,6 +348,26 @@ this reason — don't revert them to `@base-ui/react/popover`. See FEATUREDOCS/0
   is ABSENT for a `noFinancials` key (`convex/lib/gearCostFields.ts`); `Show cost & payback` is
   only a UI default. Optional money in the model / asset / bulk schemas is `blankableNumber`.
 
+### List pages run 2 — bulk PM, view export, mixed read, one batch sub-hire
+- **Bulk `Assign PM…`** is `projectPmBulkWrites.assignManagerManyNative` with an ids-only Undo built on `fieldEditUndo`;
+  never loop `updateNative` for it. **`No dates yet`** is the `noDates` server filter (`date=none`).
+- **`Export this view (CSV)`** is a server action (`src/server/list-export.ts`) that rebuilds the filters from the URL query
+  through the list's own spec and walks the list's own paginated read; every cell goes through `toCsv`. Never build a
+  client-side CSV of "the page" for it, and never add a cost column (a `noFinancials` key could not see it).
+- **Service next-due and the shelf line are DERIVED** (`convex/lib/assetNextService.ts`, `placeShelf.ts`), never stored.
+- **There is ONE batch sub-hire core**, `convex/lib/subHireCoverBatch.ts` (`coverShortfallManyNative` /
+  `undoShortfallManyNative`), shared by the Schedule and Overbookings. Never write a second.
+
+### List pages run 3 — one mixed Assets table, cost-gated ROI, one view-export walk
+- **The Assets registry is ONE table** (`assetsMixed.listPage`): `Kind` is a filter word, never a dataset swap. A row's menu,
+  href and Retire/Reinstate route by the ROW'S kind (`rowKindOf`); never branch on a page-level kind again. Bulk rows have
+  no `rowExtras` (only serial ids are asked for next-due / job).
+- **The Models `ROI` column is DERIVED and cost-gated** (`roi.modelRoiPercents`: absent rows for a `noFinancials` key or a
+  caller who cannot read reports; never a stored figure; asked for only once the column is on screen). Models / Kits bulk
+  `Archive` reuse the existing exact-Undo writes (`modelWrites.archiveNative`, `kitWrites.archiveNative`): never a second.
+- **Every `Export this view` is a server walk** (`src/server/list-export.ts`, `list-export-gear.ts`, `walkView`): the
+  filters come from the URL through the list's own spec, the read's own gate and redaction apply, no cost column ever.
+
 ### ⚠️ Never regenerate `convex/schema.ts` over itself
 `scripts/generate-convex-schema.cjs` is a **scaffolding** tool, not a source of truth.
 The checked-in schema has diverged on purpose: hand-added `searchIndex`/composite
@@ -1001,6 +1021,26 @@ reverse writes for the exact ids it touched (`markUnreadManyNative`, `undismissM
   or kit `locationId`. A new write path that touches `locationId` MUST call it:
   `convex/locationMovementGuard.test.ts` discovers location writes and fails otherwise (add the new file to its
   `EXPECTED_DISCOVERED` map only after it stamps). An absent value prints `—`, never a guess.
+- **A location count is CLIENT state, never a stored record** (BK-A2, owner decision 2026-12-01, FEATUREDOCS/08). Do not add a
+  `stocktakes` table or a count-session field: the session lives in `useLocationCount` and is gone when the dialog closes; the activity
+  log (each resolved line is its own audited write) is the record. It compares against `locationCount.expected` (units that should be
+  ON THE SHELF: `expectedOnShelf`, never a unit out on a job or in maintenance) and resolves a discrepancy only with an existing
+  write that has its own exact Undo: `Move here` is the unit's audited Move (it stamps `lastMovementAt` through the one writer),
+  `Report missing` is `reportIssueNative` as Lost / missing (needs no photo) with `undoReportNative`. Scanning goes through
+  `scanLookup.resolve` and the ScanTarget registry, never a second camera. A place over `COUNT_UNIT_CAP` refuses to count rather
+  than claim things are missing.
+- **An asset's owner is two optional fields, one wording function** (`ownerUserId` an org member, checked with `assertMemberInOrg`;
+  `ownerName` free text; neither = `Owned`): `src/lib/asset-owner.ts` `ownerText` prints it on the page, the rail and the list.
+  Both are in `EDIT_TRACKED_FIELDS`, so the exact edit Undo covers them. The edit sheet's values (`asset-edit-values.ts`) must hold
+  every field the write sets, or an edit clears it (this once cleared the PO number).
+- **Kit member removal has an exact Undo from a snapshot in its own audit row** (BK-A, `convex/lib/kitMemberUndo.ts`,
+  `kitUndoWrites.ts`): `archiveNative` (Retire) and `removeSerializedItemNative` / `removeBulkItemNative` write
+  `details.kitUndo` (what they released); the Undo restores a member only while its asset is exactly as the release left it
+  and refuses the whole Undo otherwise. A new write that releases kit members records the same snapshot. Per-item
+  `Mark missing` is not a verb (state is derived).
+- **The model page's free-units strip is the Gear grid's own row** (`scheduleBoard.modelFree` → `deriveModelRow`, BK-A):
+  never write a second per-day availability formula for a model surface. Model Duplicate copies the accessory plan and checks
+  through `lib/modelDuplicate.ts` with a manifest its Undo checks child by child.
 
 ### Custom accessories — free text, but still a real accessory child
 A not-in-inventory accessory (`modelCustomAccessories` per model, `accessoryPlan.custom` per line,

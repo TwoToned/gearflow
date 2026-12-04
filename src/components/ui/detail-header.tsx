@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown, Lock } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, ChevronLeft, Lock } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { StatusWord } from "@/components/ui/status-word";
@@ -70,6 +71,23 @@ export interface DetailHeaderProps {
     subLabel?: string;
     /** e.g. a `Set status ▾` text link, rendered under the line. */
     action?: React.ReactNode;
+  };
+  /**
+   * Opt-in compact phone header (job page, §6b + prototype `.phonehead`): back
+   * chevron, title, ONE meta line and a single ⋯ top right. The inline
+   * Documents / Edit / primary-in-row buttons are dropped on a phone (their
+   * entries live in `phone.menu`); the progress line, a below-progress primary
+   * and the strip still follow. Desktop is unchanged.
+   */
+  phone?: {
+    backHref: string;
+    backLabel: string;
+    summary: string;
+    menu: ActionMenuSpec;
+    /** Rendered right under the compact head (the tab pills). */
+    tabs?: React.ReactNode;
+    /** Progress line + primary show only when true (the Overview tab), under `tabs`. */
+    showProgress: boolean;
   };
   /** The one quiet strip, only when it matters (a viewed non-live version). */
   strip?: React.ReactNode;
@@ -224,9 +242,51 @@ function ActionRow({
   );
 }
 
-export function DetailHeader({ progress, strip, className, variant = "job", phonePrimaryBelowProgress, phoneIdentity, ...rest }: DetailHeaderProps) {
+function PhoneHead({ title, lock, phone }: Pick<DetailHeaderProps, "title" | "lock"> & { phone: NonNullable<DetailHeaderProps["phone"]> }) {
+  return (
+    <div className="flex items-center gap-1 [@media(pointer:coarse)]:min-h-11">
+      <Link
+        href={phone.backHref}
+        aria-label={phone.backLabel}
+        className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-elev focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+      >
+        <ChevronLeft className="size-5" aria-hidden="true" />
+      </Link>
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate font-display text-base font-extrabold leading-tight text-ink">{title}</h1>
+        <p data-slot="phone-summary" className="truncate text-badge text-muted">{phone.summary}</p>
+      </div>
+      {lock ? <LockGlyph lock={lock} /> : null}
+      <ActionMenu spec={phone.menu} label="More actions" />
+    </div>
+  );
+}
+
+/** The compact phone header has no action row, so the primary is always full-width under the progress line. */
+function PhoneHeader({
+  phone, progress, strip, className, title, lock, primary,
+}: Pick<DetailHeaderProps, "progress" | "strip" | "className" | "title" | "lock" | "primary"> & {
+  phone: NonNullable<DetailHeaderProps["phone"]>;
+}) {
+  return (
+    <header className={cn("flex flex-col gap-3", className)}>
+      <PhoneHead title={title} lock={lock} phone={phone} />
+      {strip ? <div className="flex flex-wrap items-center gap-3 rounded-[12px] bg-paper-2 px-3.5 py-2.5 text-table-cell text-ink-2">{strip}</div> : null}
+      {phone.tabs}
+      {phone.showProgress && progress ? <Progress progress={progress} /> : null}
+      {phone.showProgress && primary ? <PrimaryButton primary={primary} className="h-11 w-full" /> : null}
+    </header>
+  );
+}
+
+export function DetailHeader({ progress, strip, className, variant = "job", phonePrimaryBelowProgress, phoneIdentity, phone, ...rest }: DetailHeaderProps) {
   const isMobile = useIsMobile();
+  // A record publishes its identity line + ⋯ to the shell's top bar; the job page instead owns an in-page
+  // compact head (`phone`), which carries its own ⋯, so it publishes nothing (one ⋯, not two).
   usePhoneHeader({ identity: phoneIdentity, menu: phoneIdentity === undefined ? undefined : rest.menu });
+  if (phone && isMobile) {
+    return <PhoneHeader phone={phone} progress={progress} strip={strip} className={className} title={rest.title} lock={rest.lock} primary={rest.primary} />;
+  }
   const primaryBelow = !!(phonePrimaryBelowProgress && isMobile && rest.primary);
   return (
     <header className={cn("flex flex-col gap-3", className)}>

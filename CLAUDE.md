@@ -1069,7 +1069,10 @@ CHANGED fields through `buildProjectUpdate(parsed, { before })`: a full payload
 puts `discountPercent`/`taxRate` in `set`/`clear`, and `updateNative` refuses ANY
 touch of those on a pricing-locked job, so never go back to sending every field.
 Moving the rental dates carries a set project window by the same calendar-day
-offset (`shiftWindowWithRental`); a blank window stays blank.
+offset (`shiftWindowWithRental`); a blank window stays blank. A WHOLE move (`wholeMoveDays`) also offers
+`Move the services and crew calls with the window`: ONE write, `projectRetimeWrites.retimeNative` (live-version
+services + every crew call and its shifts, whole UTC days), with its own ids-only exact Undo; it never sends crew mail,
+never changes a call's status and never moves logged time. Never add a second retime path.
 
 **Templates are a dialog, not a page (UX Phase 9, D23).** `/projects/templates` and
 `/projects/templates/new` only redirect to `?templates=1|new` on `/projects`; `projects/layout.tsx`
@@ -1081,8 +1084,16 @@ runs `duplicateCore` (`projectWrites.ts`), the same deep copy `duplicateNative` 
 a second copy of how a plan is copied. Its Undo reads its own audit row and refuses if any copied
 row changed.
 
-**The context sidebar (Schedule/Location/Team/Activity) renders on every tab
-EXCEPT Overview** (#1063). Overview composes the schedule, location and team
+**The job context (Readiness/Schedule/Location/Team/Activity) renders on every tab
+EXCEPT Overview** (#1063) as `JobContextRail` (`components/projects/job-context-rail.tsx`):
+at `lg`+ a sticky icon rail plus a 300px drawer that is CLOSED by default (the tab keeps
+the full width), the open panel remembered per tab in component state, never storage; below
+`lg` it is the old stacked sidebar. Its Readiness panel reads the SAME `useProjectReadiness`
++ `readinessVerdict` as Overview (red dot only for a blocking/warning check; `unknown` is
+neither a failure nor clear) and routes fixes through `useReadinessFix`; never a second
+derivation. The phone job header is compact (`DetailHeader`'s opt-in `phone` prop: back,
+title, one meta line, ⋯): Edit, Set status and Documents live in that ⋯
+(`jobPhoneMenuSpec`). Overview composes the schedule, location and team
 facts into its own When · Where · Who columns (`overview/context-cards.tsx`) —
 rendering both would show those facts twice on one tab. Those facts are shaped
 once in `src/lib/project-context.ts` and shared by both renderings; if you add a
@@ -1095,6 +1106,14 @@ and never point Recent back at an unbounded read (`listByEntity` collects).
 A readiness check covering the WORK (services: still `PLANNED`, or below
 `crewCountRequired`) is separate from one covering the PEOPLE (crew assignments
 awaiting a yes) — don't merge them back into one row.
+
+**Paperwork readiness is a stored LIST and a derived verdict** (owner 2026-12-02): `jobTypePaperwork`
+(one row per org + job type, `convex/jobTypePaperwork.ts`, Settings → Job paperwork) holds the file
+categories a type requires; `projectReadiness.forProject`'s `paperwork` section derives `required` /
+`onFile` from the job's Files (`convex/lib/jobPaperwork.ts`), and the row is `unknown` when it is not
+read or the scan was cut with something missing. Never store a per-job "complete" flag; the settings
+write's exact Undo is `undoSetNative` (ids only), and its categories are allow-listed (no `OTHER`,
+`QUOTE`, `INVOICE`).
 
 A readiness check that can't run reports `unknown`, never a pass — a dateless
 project's gear check says "not checked" rather than a false all-clear, and
@@ -1244,8 +1263,10 @@ Versions is a job tab (`?tab=versions`; `V` and ⋯ › Version › Manage versi
   (`versionsPreview.versionRowFacts`: the newest 6 versions, `plannedCount` only for the newest 3, budgeted
   on TOTAL documents, `truncated`/`null` when a cap bites). Never add per-row queries.
 - **Compare is a read-only SHEET** (`compare/compare-sheet.tsx`, a 92% bottom sheet on a phone), not a page
-  mode: it renders `versionsRead.compareVersions` (no second diff) with both side pickers, the money bridge
-  jump and the `n`/`p` stepper. **Make live is ONE dialog** (`versions/make-live-dialog.tsx`: counts-only
+  mode: it renders `versionsRead.compareVersions` (no second diff) as both side pickers, a one-line bridge
+  `$A → $B · +$Δ`, plain Added / Removed / Changed / Services groups (`buildChangeSections`, signed amounts) and a
+  muted `Packing plan · n lines` row (`packingPlanLineCount`, derived from the plan the read already loads, never
+  priced). **Make live is ONE dialog** (`versions/make-live-dialog.tsx`: counts-only
   preview that fails OPEN, Undo only when `conflicts.length === 0`, server-checked via `expectLiveVersionId` AND `undoOfAuditId`: it refuses if ANY newer make-live exists on the
   project, so A→B→A can't be fooled; the reverse flip's own conflicts are surfaced, never discarded).
   `VersionOverlays` hosts both once under `ProjectVersionProvider`; every entry point calls the context's

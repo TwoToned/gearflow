@@ -168,6 +168,7 @@ export const STABLE_CONTRACT: Record<string, { reachable: boolean; fields: reado
   "projectWrites.createNative": {
     "reachable": true,
     "fields": [
+      "accessNote",
       "actor",
       "auditId",
       "autoNumber",

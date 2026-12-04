@@ -1417,6 +1417,7 @@ export default defineSchema({
     siteContactName: v.optional(v.string()),
     siteContactPhone: v.optional(v.string()),
     siteContactEmail: v.optional(v.string()),
+    accessNote: v.optional(v.string()),
     loadInDate: v.optional(v.number()),
     loadInTime: v.optional(v.string()),
     eventStartDate: v.optional(v.number()),
@@ -1677,6 +1678,7 @@ export default defineSchema({
     siteContactName: v.optional(v.string()),
     siteContactPhone: v.optional(v.string()),
     siteContactEmail: v.optional(v.string()),
+    accessNote: v.optional(v.string()),
     type: v.optional(enums.ProjectType),
     description: v.optional(v.string()),
     crewNotes: v.optional(v.string()),
@@ -2343,6 +2345,20 @@ export default defineSchema({
     .index("by_projectId", ["projectId"])
     .index("by_fileId", ["fileId"])
     .index("by_projectId_fileId", ["projectId", "fileId"]),
+
+  // JobTypePaperwork — the file categories a job TYPE requires before it is
+  // paperwork-ready (owner decision 2026-12-02). One row per (org, type) that
+  // has a list; an absent row = no requirement. The readiness row on the job's
+  // Overview is DERIVED from this list against the job's Files (never stored).
+  jobTypePaperwork: defineTable({
+    organizationId: v.string(),
+    projectType: enums.ProjectType,
+    categories: v.array(enums.ProjectMediaType),
+    createdAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_organizationId", ["organizationId"])
+    .index("by_organizationId_projectType", ["organizationId", "projectType"]),
 
   // ClientMedia
   clientMedia: defineTable({
@@ -3769,7 +3785,7 @@ export default defineSchema({
     id: v.string(),
     organizationId: v.string(),
     taskId: v.string(),
-    linkedKind: v.union(v.literal("lineItem"), v.literal("file"), v.literal("discussion")),
+    linkedKind: v.union(v.literal("lineItem"), v.literal("file"), v.literal("discussion"), v.literal("service")),
     linkedId: v.string(),
     createdById: v.string(),
     createdAt: v.number(),

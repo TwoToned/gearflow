@@ -59,6 +59,7 @@ export const DIRECT_TABLES = [
   "groupTemplates",
   "invitations",
   "invoices",
+  "jobTypePaperwork",
   // #1004 follow-up — per-org Mira LLM settings (OpenRouter key, encrypted at
   // rest, + model + writeAccessEnabled). Same posture as xeroIntegrations/
   // wooCommerceIntegrations: real admin-configured integration state worth
@@ -300,7 +301,9 @@ export const CLASSIFIED_TABLES: string[] = [...EXPORTED_TABLES, ...EXCLUDED_TABL
 // has no by_organizationId index).
 // UX Phase 14 14b-3 (D76): +1 — maintenanceParts (DIRECT — a part on a maintenance record, has its own
 // by_organizationId index).
-export const EXPECTED_TABLE_COUNT = 134;
+// Job paperwork (owner decision 2026-12-02): +1 — jobTypePaperwork (DIRECT, the file categories a job type
+// requires; has its own by_organizationId index).
+export const EXPECTED_TABLE_COUNT = 135;
 
 /**
  * Assert the classification is internally consistent (no dupes, expected total).

@@ -1,4 +1,5 @@
 import { isPastPrep } from "@/lib/job-lifecycle";
+import { fileCategoryLabel } from "@/lib/file-category";
 import { shortDaysText, type ShortDaysRun } from "@/lib/crew-short-days";
 
 /**
@@ -40,7 +41,8 @@ export type ReadinessCheckId =
   | "pricing"
   | "packing"
   | "incidents"
-  | "tasks";
+  | "tasks"
+  | "paperwork";
 
 /**
  * Where a row's link goes — the surface that OWNS the fix. A tab key is the
@@ -50,6 +52,8 @@ export type ReadinessCheckId =
  */
 export type ReadinessFix =
   | { kind: "tab"; tab: "equipment" | "labour" | "packing" | "tasks" }
+  /** The Files section of the Tasks & notes tab (where a missing document is added). */
+  | { kind: "files" }
   | { kind: "edit" }
   | { kind: "warehouse" }
   | { kind: "discussion" };
@@ -108,6 +112,14 @@ interface ReadinessIncidentInput {
   truncated: boolean;
 }
 
+/** `projectReadiness.forProject`'s paperwork section: what the job's type requires and what its Files already cover. */
+interface ReadinessPaperworkInput {
+  required: string[];
+  onFile: string[];
+  /** The scan of the job's Files hit its cap; a missing category may be further back. */
+  truncated: boolean;
+}
+
 interface ReadinessTasksInput {
   overdueCount: number;
   /** The scan hit its cap; `overdueCount` is a floor. */
@@ -133,6 +145,11 @@ export interface BuildChecksInput {
    * older response shape, the row is dropped.
    */
   tasks?: ReadinessTasksInput | null;
+  /**
+   * The job type's required file categories against the job's Files. `null` = not read yet
+   * (reported as not checked, never a pass); `undefined` = an older response shape, the row is dropped.
+   */
+  paperwork?: ReadinessPaperworkInput | null;
   /** Open blocking discussions; `null` while the count is loading. */
   blockingCount?: number | null;
   /** The job's status — a row's words can depend on it (past prep, a blocker holds send-out, not prep). */
@@ -269,6 +286,38 @@ function tasksCheck(tasks: ReadinessTasksInput | null | undefined): ReadinessChe
   }
   const count = tasks.truncated ? `${n}+` : String(n);
   return { id: "tasks", severity: "warning", title: `${count} overdue ${plural(n, "task")}`, actionLabel: "Open tasks", fix };
+}
+
+/** `Risk assessment, Site map and Client PO`: the category words, in the order the type lists them. */
+function categoryWords(categories: string[]): string {
+  const words = categories.map((c) => fileCategoryLabel(c));
+  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+
+/**
+ * Paperwork (owner decision 2026-12-02): the file categories this job's TYPE requires, each needing at
+ * least one file on the job. A `warning`, never `blocking` (a missing document does not stop gear leaving).
+ * `null` input (not read yet) or a scan cut short with something still missing is `unknown`, never a pass.
+ * No requirement for the type = no row at all.
+ */
+function paperworkCheck(p: ReadinessPaperworkInput | null | undefined): ReadinessCheck | null {
+  if (p === undefined) return null;
+  const fix: ReadinessFix = { kind: "files" };
+  if (p === null) return { id: "paperwork", severity: "unknown", title: "Paperwork not checked yet", actionLabel: "Files", fix };
+  if (p.required.length === 0) return null;
+  const missing = p.required.filter((c) => !p.onFile.includes(c));
+  if (missing.length === 0) return { id: "paperwork", severity: "pass", title: `${categoryWords(p.required)} on file` };
+  if (p.truncated) {
+    return {
+      id: "paperwork",
+      severity: "unknown",
+      title: "Paperwork not fully checked",
+      detail: `This job has more files than one check reads; ${categoryWords(missing)} ${missing.length === 1 ? "was" : "were"} not among the newest.`,
+      actionLabel: "Open Files",
+      fix,
+    };
+  }
+  return { id: "paperwork", severity: "warning", title: `Missing: ${categoryWords(missing)}`, actionLabel: "Open Files", fix };
 }
 
 /** UX Phase 7 — open incidents on this job's gear (Report Issue / a check FAIL). */
@@ -418,6 +467,7 @@ export function buildReadinessChecks(input: BuildChecksInput): ReadinessCheck[] 
     crewCheck(input.crew),
     pricingCheck(input.pricing),
     packingCheck(input.packing),
+    paperworkCheck(input.paperwork),
     tasksCheck(input.tasks),
     incidentsCheck(input.incidents),
   ].filter((c): c is ReadinessCheck => c !== null);

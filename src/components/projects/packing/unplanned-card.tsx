@@ -44,7 +44,14 @@ export function UnplannedCard({
         <span className={cn("text-ui-text font-semibold text-ink", count === 0 && "pl-2")}>{UNPLANNED_LABEL}</span>
         <span className="t-mono ml-auto text-muted">{count}</span>
       </header>
-      {count === 0 ? <p className="px-3 py-4 text-caption text-muted">{emptyText}</p> : rows}
+      {count === 0 ? (
+        <p className="px-3 py-4 text-caption text-muted">{emptyText}</p>
+      ) : (
+        <>
+          <p className="hidden px-3 pb-1 pt-2 text-caption text-muted md:block">Drag a line onto a case, or tick lines and use Plan into…</p>
+          {rows}
+        </>
+      )}
     </section>
   );
 }

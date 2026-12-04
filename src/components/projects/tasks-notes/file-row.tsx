@@ -93,13 +93,13 @@ export function FileRow({
               spec={{ items: categoryItems }}
               label={`Category of ${name}`}
               trigger={
-                <button type="button" className={cn("rounded-sm text-muted hover:text-ink hover:underline", focusRing)} aria-label={`Category: ${fileCategoryLabel(file.type)}`}>
+                <button type="button" className={cn("rounded-sm hover:underline", file.type === "OTHER" ? "text-warn" : "text-muted hover:text-ink", focusRing)} aria-label={`Category: ${fileCategoryLabel(file.type)}`}>
                   {fileCategoryLabel(file.type)}
                 </button>
               }
             />
           ) : (
-            <span>{fileCategoryLabel(file.type)}</span>
+            <span className={file.type === "OTHER" ? "text-warn" : undefined}>{fileCategoryLabel(file.type)}</span>
           )}
           <span>{meta}</span>
         </div>

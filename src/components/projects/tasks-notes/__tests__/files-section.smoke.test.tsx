@@ -87,6 +87,8 @@ describe("FilesSection", () => {
     expect(screen.queryByText("rider.pdf")).toBeNull();
     expect(screen.getByText("stage.jpg")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "All" }));
+    // Collapsed by default: `Show 1 on other tabs ›` opens the read-only list.
+    await user.click(screen.getByRole("button", { name: /Show 1 on other tabs/ }));
     const also = screen.getByText("Also on this job").parentElement as HTMLElement;
     expect(within(also).getByText("Quote v2.pdf")).toBeTruthy();
     expect(within(also).getByRole("link", { name: /Open/ }).getAttribute("href")).toBe("/api/finance/quote/q1/pdf");

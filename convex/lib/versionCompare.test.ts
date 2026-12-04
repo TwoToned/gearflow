@@ -3,7 +3,7 @@ import { convexTest } from "convex-test";
 import { describe, test, expect } from "vitest";
 import schema from "../schema";
 import { loadTotalsBundle } from "./recalc";
-import { classifyCompareRows, buildMoneyBridge, assertBridgeIntegrity, type MoneyBridge } from "./versionCompare";
+import { classifyCompareRows, countPlanMoves, buildMoneyBridge, assertBridgeIntegrity, type MoneyBridge } from "./versionCompare";
 
 const modules = import.meta.glob("../**/*.ts");
 const ORG = "org_1";
@@ -248,5 +248,24 @@ describe("versionCompare — assertBridgeIntegrity catches a broken fixture", ()
       segments: [{ key: "s1", state: "changed", kind: "line", categoryId: null, amount: 40, rowKeys: ["l1"] }],
     };
     expect(() => assertBridgeIntegrity(broken)).toThrow(/sum to/);
+  });
+});
+
+describe("versionCompare — countPlanMoves (Packing plan · n lines)", () => {
+  const li = (id: string, plannedContainerId?: string, over: Record<string, unknown> = {}) =>
+    ({ id, lineageId: id.replace(/-b$/, ""), isKitChild: false, isOptional: false, status: "CONFIRMED", plannedContainerId, ...over }) as never;
+  const caseA = [{ id: "ca", lineageId: "case" }, { id: "cb", lineageId: "other" }];
+  const caseB = [{ id: "ca-b", lineageId: "case" }, { id: "cb-b", lineageId: "other" }];
+
+  test("counts only lines whose case differs, matching cases by lineage across versions", () => {
+    const a = [li("l1", "ca"), li("l2", "ca"), li("l3"), li("l4", "ca")];
+    const b = [li("l1-b", "ca-b"), li("l2-b", "cb-b"), li("l3-b"), li("l4-b"), li("new-b", "cb-b")];
+    // l1 same case (by lineage); l2 moved; l3 unplanned both; l4 unplanned now; the new line has no counterpart.
+    expect(countPlanMoves(a, b, caseA, caseB)).toBe(2);
+  });
+  test("ignores kit children and cancelled lines", () => {
+    const a = [li("l1", "ca", { isKitChild: true }), li("l2", "ca", { status: "CANCELLED" })];
+    const b = [li("l1-b", "cb-b", { isKitChild: true }), li("l2-b", "cb-b", { status: "CANCELLED" })];
+    expect(countPlanMoves(a, b, caseA, caseB)).toBe(0);
   });
 });

@@ -19,7 +19,7 @@ import {
 export type ProjectContextRailProject = ProjectContextProject;
 
 
-function ScheduleSection({ project }: { project: ProjectContextRailProject }) {
+export function ScheduleSection({ project }: { project: ProjectContextRailProject }) {
   const scheduleRows = projectScheduleRows(project);
 
   return (
@@ -73,7 +73,7 @@ function SiteContact({ project }: { project: ProjectContextRailProject }) {
   );
 }
 
-function LocationSection({ project }: { project: ProjectContextRailProject }) {
+export function LocationSection({ project }: { project: ProjectContextRailProject }) {
   const loc = project.location;
   const directions = directionsHref(project);
   return (
@@ -134,35 +134,42 @@ export function ProjectContextRail({
     <>
       {!project.isTemplate && <ScheduleSection project={project} />}
       <LocationSection project={project} />
-
-      {/* Team — client + project managers (drop the nested PM panel's
-          own divider so only the section rule shows) */}
-      <SidebarSection title="Team" className="[&_>div:last-child]:border-b-0 [&_>div:last-child]:pb-0">
-        {project.client ? (
-          <Link
-            href={`/clients/${project.client.id}`}
-            className={cn("font-medium text-ink hover:text-link hover:underline rounded-sm text-ui-text", focusRing)}
-          >
-            {project.client.name}
-          </Link>
-        ) : (
-          <p className="text-caption text-muted">No client</p>
-        )}
-        <ProjectManagersPanel projectId={projectId} managers={project.projectManagers ?? []} />
-      </SidebarSection>
-
-      {/* Activity — realtime collaboration feed */}
-      {orgId && !project.isTemplate && (
-        <SidebarSection title="Activity" divider={false}>
-          <ProjectActivityFeed
-            orgId={orgId}
-            entityType="project"
-            entityId={projectId}
-            limit={20}
-            emptyText="No collaboration activity yet."
-          />
-        </SidebarSection>
-      )}
+      <TeamSection projectId={projectId} project={project} />
+      {orgId && !project.isTemplate && <ActivitySection projectId={projectId} orgId={orgId} />}
     </>
+  );
+}
+
+/** Team — client + project managers (drop the nested PM panel's own divider so only the section rule shows). */
+export function TeamSection({ projectId, project }: { projectId: string; project: ProjectContextRailProject }) {
+  return (
+    <SidebarSection title="Team" className="[&_>div:last-child]:border-b-0 [&_>div:last-child]:pb-0">
+      {project.client ? (
+        <Link
+          href={`/clients/${project.client.id}`}
+          className={cn("font-medium text-ink hover:text-link hover:underline rounded-sm text-ui-text", focusRing)}
+        >
+          {project.client.name}
+        </Link>
+      ) : (
+        <p className="text-caption text-muted">No client</p>
+      )}
+      <ProjectManagersPanel projectId={projectId} managers={project.projectManagers ?? []} />
+    </SidebarSection>
+  );
+}
+
+/** Activity — realtime collaboration feed. */
+export function ActivitySection({ projectId, orgId }: { projectId: string; orgId: string }) {
+  return (
+    <SidebarSection title="Activity" divider={false}>
+      <ProjectActivityFeed
+        orgId={orgId}
+        entityType="project"
+        entityId={projectId}
+        limit={20}
+        emptyText="No collaboration activity yet."
+      />
+    </SidebarSection>
   );
 }

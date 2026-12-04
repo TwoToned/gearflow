@@ -26,7 +26,7 @@ const REQUIRED_KEYS = ["projectNumber", "name", "type"] as const;
 /** Written as `set` when present, `clear` when blank. */
 const OPTIONAL_KEYS = [
   "clientId", "clientContactId", "description", "locationId",
-  "siteContactName", "siteContactPhone", "siteContactEmail",
+  "siteContactName", "siteContactPhone", "siteContactEmail", "accessNote",
   "loadInDate", "loadInTime", "eventStartDate", "eventStartTime",
   "eventEndDate", "eventEndTime", "loadOutDate", "loadOutTime",
   "projectStartDate", "projectStartTime", "projectEndDate", "projectEndTime",

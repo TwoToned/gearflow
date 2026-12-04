@@ -44,5 +44,5 @@ export const listForProject = query({
 });
 
 export const agentOps: AgentOpsAnnotations = {
-  listForProject: { summary: "Every task link on a job (task to line item / file / discussion), with each target's label (bounded).", danger: "low", mcpTier: 3 },
+  listForProject: { summary: "Every task link on a job (task to line item / service / file / discussion), with each target's label (bounded).", danger: "low", mcpTier: 3 },
 };

@@ -47,6 +47,7 @@ export const projectSchema = z.object({
     .max(200)
     .optional()
     .or(z.literal("")),
+  accessNote: z.string().max(500).optional(),
   loadInDate: z.union([z.literal(""), z.coerce.date()]).optional().transform((v) => (v === "" ? undefined : v)),
   loadInTime: z.union([z.literal(""), z.string()]).optional().transform((v) => (v === "" ? undefined : v)),
   eventStartDate: z.union([z.literal(""), z.coerce.date()]).optional().transform((v) => (v === "" ? undefined : v)),
@@ -105,5 +106,6 @@ export const projectSchedulePatchSchema = z.object({
   siteContactName: z.string().max(200).optional(),
   siteContactPhone: z.string().max(50).optional(),
   siteContactEmail: z.string().max(200).optional(),
+  accessNote: z.string().max(500).optional(),
 });
 export type ProjectSchedulePatch = z.input<typeof projectSchedulePatchSchema>;

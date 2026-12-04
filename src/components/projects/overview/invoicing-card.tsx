@@ -12,10 +12,10 @@ import { formatCurrency, formatDate } from "@/lib/formatters";
 import {
   clientDepositPercent,
   deriveInvoicingState,
-  INVOICING_HEADLINE_LABEL,
   type InvoiceLike,
   type InvoicingState,
 } from "@/lib/project-invoicing-state";
+import { invoicingMoneyWords } from "@/lib/project-invoicing-words";
 import { CanDo } from "@/components/auth/permission-gate";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CreatePartialInvoiceDialog } from "@/components/projects/finance/create-partial-invoice-dialog";
@@ -63,39 +63,19 @@ function deriveInvoicingView(
 }
 
 /**
- * The derivation's own words (UX Phase 7 renders EXACTLY what
- * `deriveInvoicingState` says; merging it with `computePaymentProgress` and
- * adding `Deposit paid` is Phase 10's), and exactly what the #1061 card
- * printed: the headline label, the OUTSTANDING figure (whatever its sign —
- * `0.00` included, as before), invoiced to date, paid only when non-zero, not
- * yet raised only past half a cent.
+ * The line's words, the prototype's (`Deposit paid · $5,970 of $23,880`,
+ * `$17,910 outstanding · INV-0042 due Thu 20 Nov`): `invoicingMoneyWords`, read-only
+ * over the ONE derivation, so nothing here is stored (R-3.1).
  */
-function invoicingStateWords(view: InvoicingView): { line: string; detail: string | null } {
-  const { state, clientName, depositPercent } = view;
-  const headline = INVOICING_HEADLINE_LABEL[state.headline];
-  if (state.liveInvoices.length === 0) {
-    return { line: headline, detail: `${clientName ?? "This client"}'s partial invoices default to ${depositPercent}%. Nothing raised yet.` };
-  }
-  const figures = [
-    `${money(state.invoicedTotal)} invoiced to date`,
-    state.paidTotal > 0 ? `${money(state.paidTotal)} paid` : null,
-    state.notYetInvoiced != null && state.notYetInvoiced > 0.005 ? `${money(state.notYetInvoiced)} not yet raised` : null,
-  ];
-  return { line: `${headline} · ${money(state.outstanding)} outstanding`, detail: figures.filter(Boolean).join(" · ") };
-}
-
-/** Under the state: the last invoice out, and why nothing more can be raised when that's the case. */
-function invoicingNextWords(state: InvoicingState): string | null {
-  const parts: string[] = [];
-  const last = state.latestIssued;
-  if (last) {
-    const issued = last.issuedAt ? ` issued ${formatDate(new Date(last.issuedAt))}` : "";
-    parts.push(`Last: ${last.invoiceNumber ?? "—"} ${last.kind.toLowerCase()}${issued}`);
-  }
-  if (state.partialStep.kind === "NONE" && state.remainingStep.kind === "NONE" && state.liveInvoices.length > 0) {
-    parts.push(state.partialStep.reason);
-  }
-  return parts.length ? parts.join(" · ") : null;
+function invoicingWords(view: InvoicingView, total: number | null) {
+  return invoicingMoneyWords({
+    state: view.state,
+    clientName: view.clientName,
+    depositPercent: view.depositPercent,
+    total,
+    money,
+    date: (ms) => formatDate(new Date(ms)),
+  });
 }
 
 /** Raise the next invoice as a DRAFT. Issuing it stays a separate, deliberate
@@ -128,12 +108,16 @@ function payTargetFor(inv: InvoiceLike): PayTarget {
 /** `+ Invoice ▾` (partial / remaining balance), shown only while something is left to raise. */
 function InvoiceMenu({
   state,
+  depositPercent,
   onCreatePartial,
   onCreateInvoice,
+  onOpenFinance,
 }: {
   state: InvoicingState;
+  depositPercent: number;
   onCreatePartial: () => void;
   onCreateInvoice: (kind: "FULL" | "BALANCE") => void;
+  onOpenFinance: () => void;
 }) {
   const { partialStep, remainingStep } = state;
   if (partialStep.kind === "NONE" && remainingStep.kind === "NONE") return null;
@@ -144,26 +128,35 @@ function InvoiceMenu({
           <OverviewTextButton>+ Invoice ▾</OverviewTextButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          {partialStep.kind === "DEPOSIT" && <DropdownMenuItem onClick={onCreatePartial}>Partial balance…</DropdownMenuItem>}
-          {remainingStep.kind !== "NONE" && (
-            <DropdownMenuItem onClick={() => onCreateInvoice(remainingStep.kind as "FULL" | "BALANCE")}>Remaining balance</DropdownMenuItem>
+          {partialStep.kind === "DEPOSIT" && (
+            <DropdownMenuItem onClick={onCreatePartial}>
+              Partial balance…<span className="ml-auto pl-3 text-caption text-muted">{depositPercent}% default</span>
+            </DropdownMenuItem>
           )}
+          {remainingStep.kind !== "NONE" && (
+            <DropdownMenuItem onClick={() => onCreateInvoice(remainingStep.kind as "FULL" | "BALANCE")}>
+              Remaining balance
+              {state.notYetInvoiced != null ? <span className="ml-auto pl-3 text-caption text-muted">{money(state.notYetInvoiced)}</span> : null}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem onClick={onOpenFinance}>Issue &amp; send on Finance</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </CanDo>
   );
 }
 
-function InvoicingBody({ view, onCreatePartial, onCreateInvoice, onRecordPayment, onManage, onOpenFinance }: {
+function InvoicingBody({ view, total, onCreatePartial, onCreateInvoice, onRecordPayment, onManage, onOpenFinance }: {
   view: InvoicingView;
+  total: number | null;
   onCreatePartial: () => void;
   onCreateInvoice: (kind: "FULL" | "BALANCE") => void;
   onRecordPayment: (inv: InvoiceLike) => void;
   onManage: () => void;
   onOpenFinance: () => void;
 }) {
-  const words = invoicingStateWords(view);
-  const next = invoicingNextWords(view.state);
+  const words = invoicingWords(view, total);
+  const next = words.next;
   const unpaid = view.state.firstUnpaidIssued;
   return (
     <>
@@ -173,7 +166,7 @@ function InvoicingBody({ view, onCreatePartial, onCreateInvoice, onRecordPayment
       </OverviewLine>
       {next ? <OverviewLine muted>{next}</OverviewLine> : null}
       <OverviewLinks>
-        <InvoiceMenu state={view.state} onCreatePartial={onCreatePartial} onCreateInvoice={onCreateInvoice} />
+        <InvoiceMenu state={view.state} depositPercent={view.depositPercent} onCreatePartial={onCreatePartial} onCreateInvoice={onCreateInvoice} onOpenFinance={onOpenFinance} />
         {unpaid ? (
           <CanDo resource="invoice" action="update">
             <OverviewTextButton onClick={() => onRecordPayment(unpaid)}>Record payment</OverviewTextButton>
@@ -217,6 +210,7 @@ export function InvoicingMoneyLine({ projectId, orgId, projectNumber, projectSta
         <>
           <InvoicingBody
             view={view}
+            total={total}
             onCreatePartial={() => setPartialOpen(true)}
             onCreateInvoice={(kind) => void createInvoiceDraft(invoiceWrites, projectId, clientId, kind)}
             onRecordPayment={(inv) => setPayTarget(payTargetFor(inv))}

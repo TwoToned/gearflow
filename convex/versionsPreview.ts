@@ -220,8 +220,12 @@ const ROW_FACTS = v.object({
       removed: v.number(),
       changed: v.number(),
       totalDelta: v.number(),
+      /** True when any service differs between the two versions (a service row added, removed or changed). */
+      servicesChanged: v.boolean(),
     }),
   ),
+  /** Who created the version (the `users` mirror's name); `null` when the mirror has no row. */
+  authorName: v.union(v.string(), v.null()),
 });
 
 type RowFacts = Infer<typeof ROW_FACTS>;
@@ -272,7 +276,8 @@ export const versionRowFacts = query({
       const prevBundle = bundles[i + 1];
       let diff: RowFacts["diff"] = null;
       if (prevBundle) {
-        const states = classifyCompareRows(prevBundle, bundle).filter((r) => r.kind === "line");
+        const compareRows = classifyCompareRows(prevBundle, bundle);
+        const states = compareRows.filter((r) => r.kind === "line");
         const count = (s: string) => states.filter((r) => r.state === s).length;
         diff = {
           vsNumber: versions[i + 1].number,
@@ -280,6 +285,7 @@ export const versionRowFacts = query({
           removed: count("removed"),
           changed: count("changed") + count("moved"),
           totalDelta: Math.round((total - computeTotals(prevBundle).total) * 100) / 100,
+          servicesChanged: compareRows.some((r) => r.kind === "service" && r.state !== "unchanged"),
         };
       }
       rows.push({
@@ -289,6 +295,7 @@ export const versionRowFacts = query({
         total,
         quoteStatus: quote ? effectiveQuoteStatus(quote, now ?? Date.now()) : null,
         diff,
+        authorName: (await ctx.db.query("users").withIndex("by_cuid", (q) => q.eq("id", ver.createdById)).first())?.name ?? null,
       });
     }
     // `truncated` = any version lacks full facts: older ones beyond the cap, a

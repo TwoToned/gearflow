@@ -26,8 +26,19 @@ interface CaseHeaderProps {
   onCheckedChange: (on: boolean) => void;
 }
 
+const countsText = (lineCount: number, packedCount: number) => `${lineCount} ${lineCount === 1 ? "line" : "lines"} · ${packedCount} packed`;
+
+function SealedWord() {
+  return (
+    <span className="inline-flex items-center gap-1 text-caption font-medium text-ink-2">
+      <Lock className="h-3 w-3" aria-hidden="true" />
+      Sealed
+    </span>
+  );
+}
+
 function CaseHeader({ label, kind, parentLabel, sealed, lineCount, packedCount, menu, checked, onCheckedChange }: CaseHeaderProps) {
-  const counts = `${lineCount} ${lineCount === 1 ? "line" : "lines"} · ${packedCount} packed`;
+  const counts = countsText(lineCount, packedCount);
   return (
     <header className="flex min-h-11 items-center gap-1 bg-paper-2/60 py-1 pl-1 pr-1">
       {/* A sealed card's lines cannot move, so the card offers nothing to tick. */}
@@ -37,12 +48,7 @@ function CaseHeader({ label, kind, parentLabel, sealed, lineCount, packedCount, 
         {kind && <span className="text-caption text-muted">{CONTAINER_KIND_WORDS[kind]}</span>}
         {parentLabel && <span className="text-caption text-muted">· in {parentLabel}</span>}
         <span className="t-mono text-muted">{counts}</span>
-        {sealed && (
-          <span className="inline-flex items-center gap-1 text-caption font-medium text-ink-2">
-            <Lock className="h-3 w-3" aria-hidden="true" />
-            Sealed
-          </span>
-        )}
+        {sealed && <SealedWord />}
       </div>
       {menu && menu.items.length > 0 && <ActionMenu spec={menu} label={`${label} actions`} />}
     </header>
@@ -93,7 +99,7 @@ export function CaseCard({
       className={cn("overflow-hidden rounded-[var(--r-lg)] border border-line transition-colors", dropClasses(dragging, isOver, header.sealed))}
     >
       <CaseHeader {...header} />
-      {header.lineCount === 0 ? <p className="px-3 py-3 text-caption text-muted">Nothing planned in this case</p> : shown}
+      {header.lineCount === 0 ? <p className="px-3 py-3 text-caption text-muted">{header.sealed ? "Sealed and empty." : "Drop lines here, or tick lines and use Plan into…"}</p> : shown}
       {header.lineCount > 0 && collapsible && (
         <button
           type="button"

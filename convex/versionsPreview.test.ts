@@ -120,7 +120,9 @@ describe("versionsPreview.versionRowFacts", () => {
     const r2 = res.rows.find((r) => r.versionId === v2.id);
     const r1 = res.rows.find((r) => r.versionId === "v1");
     expect(r2).toMatchObject({ lineCount: 2, plannedCount: 1, quoteStatus: null });
-    expect(r2?.diff).toMatchObject({ vsNumber: 1, added: 1, removed: 0 });
+    expect(r2?.diff).toMatchObject({ vsNumber: 1, added: 1, removed: 0, servicesChanged: false });
+    // The author is the `users` mirror's name, `null` when the mirror has no row for the creator.
+    expect(r2?.authorName === null || typeof r2?.authorName === "string").toBe(true);
     expect(r1?.diff).toBeNull();
   });
 

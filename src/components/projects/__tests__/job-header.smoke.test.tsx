@@ -232,7 +232,7 @@ describe("JobHeader", () => {
     lock = { ...lock, pricingLocked: true, canUnlockPricing: false };
     setup();
     await userEvent.click(screen.getByRole("button", { name: "Pricing locked" }));
-    expect(await screen.findByRole("menuitem", { name: "Quotes and invoices" })).toBeTruthy();
+    expect(await screen.findByRole("menuitem", { name: "Why is it locked?" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "Unlock pricing" })).toBeNull();
   });
 
@@ -300,5 +300,50 @@ describe("JobHeader", () => {
     expect(advance.className).toMatch(/w-full/);
     await userEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(await screen.findByRole("button", { name: "Runsheet" })).toBeTruthy();
+  });
+
+  it("on a phone: compact header (back, title, one meta line, ⋯) with Documents, Edit and Set status inside the ⋯", async () => {
+    mockIsMobile = true;
+    setup();
+    expect(screen.getByRole("link", { name: "Back to jobs" }).getAttribute("href")).toBe("/projects");
+    expect(screen.getByRole("heading", { name: "Hilton gala" })).toBeTruthy();
+    expect(document.querySelector('[data-slot="phone-summary"]')?.textContent).toMatch(/^#2341 · Confirmed · Thu,? 12 – Sat,? 14 Nov · v3 live$/);
+    // Nothing inline but the ⋯ and the primary.
+    expect(screen.queryByRole("button", { name: /^Documents/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set status" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Hilton" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("button", { name: "Edit job" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Manifest" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Set status/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Runsheet" })).toBeTruthy();
+  });
+
+  it("on a phone: pills sit under the head; progress and Advance show only under Overview's pills", () => {
+    mockIsMobile = true;
+    const mk = (tab: "overview" | "equipment") => (
+      <JobHeader project={PROJECT} orgId="org1" onOpenTab={vi.fn()} onOpenVersions={vi.fn()} onMakeLive={vi.fn()} onOpenDiscussion={vi.fn()}
+        phoneTabs={<div data-testid="pills" />} activeTab={tab} />
+    );
+    const view = render(mk("equipment"));
+    expect(screen.getByTestId("pills")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Progress" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Advance to Prep" })).toBeNull();
+    view.rerender(mk("overview"));
+    const pills = screen.getByTestId("pills");
+    const progress = screen.getByRole("list", { name: "Progress" });
+    expect(pills.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Advance to Prep" })).toBeTruthy();
+  });
+
+  it("on a phone: without project:update, Edit and Set status are absent from the ⋯", async () => {
+    mockIsMobile = true;
+    perms = { "project:update": false };
+    setup();
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("button", { name: "Runsheet" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit job" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Set status/ })).toBeNull();
   });
 });

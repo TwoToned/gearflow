@@ -109,8 +109,14 @@ Reads in [`convex/projectTasks.ts`](../convex/projectTasks.ts); browser-direct w
   `Also on this job` (`projectFiles.alsoOnJob`) lists, read-only, the files that live on other
   tabs (sent quote and issued invoice documents, sub-hire attachments, incident photos), each
   with its origin and an open link, gated per source by `callerMayRead`.
+- **Task Due menus and the list ⋯** (BK-J): every Due menu (row, add row, bulk) offers Today · Tomorrow · the job's own
+  days · Pick a date… · No date. The job days (`src/lib/task-job-days.ts`) are DERIVED from the project window and
+  rental dates (load in = window start, show day = first rental day, load out = window end; a repeated day is offered
+  once) and tag a due label (`Today · load in`). `Tasks ⋯` has `New task with details…` (the task sheet in create
+  mode, through the one create write), `Select tasks…` and `Show done`. Link kinds include `service`
+  (`Link a file, service or line…`). On a phone the sticky `+ Add task` yields to the BulkBar while tasks are selected.
 - **Task links** (UX Phase 10 Slice E; owner-approved, 2026-11-24): the table
-  `projectTaskLinks` (`id, organizationId, taskId, linkedKind: lineItem | file | discussion,
+  `projectTaskLinks` (`id, organizationId, taskId, linkedKind: lineItem | file | discussion | service,
   linkedId, createdById, createdAt`; indexes `by_cuid`, `by_taskId`, `by_linked`) is a bare
   POINTER from a task to something on its own job. Nothing about the target is copied, so a
   renamed line or file never goes stale. It is NOT the retired `workItemLinks` (no typed
@@ -157,3 +163,20 @@ deliverable; a server-side sender (a job that signs a Web Push request per subsc
 and calls the push service, on a `notifications`-table event) is a follow-up big enough to
 deserve its own pass rather than being rushed into an already-large phase. `worker/index.ts`'s
 `push` handler has no effect until that sender exists.
+
+## UX fidelity pass (2026-11-30)
+
+- **Task row ⋯** (`buildTaskRowActions`): Edit… · Link a file or line… · Duplicate · Move to top · Mark done/Reopen ·
+  Mark in progress / Back to "To do" · Mark cancelled · Due ▸ · Delete. All existing writes: status verbs are
+  `useTaskActions().patch`, Duplicate is `create` (`<title> (copy)`, same notes/priority/due/assignee), Move to top is
+  `reorder` within the group (absent when already first), Link opens `LinkToTaskDialog` (files + equipment lines
+  through the ONE link write and its exact Undo). Service links do not exist (`projectTaskLinks` kinds are lineItem /
+  file / discussion): needs backend.
+- **Due label** (`taskDueLabel`): `Today` / `Tomorrow` / `Fri 7 Nov`, then `· overdue`; a done/cancelled row is muted
+  (`done Fri 6 Nov` / `cancelled`, no assignee/due menus).
+- **Section heading counts** (`section-meta.tsx`): `TASKS · 5 open · 1 overdue`, `FILES · 6 · 1 without a category`,
+  `DISCUSSION · 2 open · 1 blocking`, read from the sections' own subscriptions.
+- **Discussion** renders `discussion-threads.tsx` (composer on top that opens in place, author name, age,
+  `● Blocking · holds prep`, `n replies ›`, `Resolve` / `Block prep`, `Show n resolved ›`) over the SAME
+  `useCollaborationWrites` the Sheet's `CommentThreadBody` uses, which stays for every other consumer.
+- **Phone**: the section nav is a filled chip row (active chip dark) and a sticky `+ Add task` focuses the add row.

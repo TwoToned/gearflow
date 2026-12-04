@@ -63,6 +63,11 @@ function FilterChips({ value, onChange }: { value: FileFilter; onChange: (f: Fil
   );
 }
 
+/** A text control in the section's heading row (the mockup's `lnk`), not a bordered button. */
+function TextControl({ className, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type="button" className={cn("inline-flex items-center gap-1 rounded-sm text-ui-text text-ink hover:underline disabled:opacity-50 [@media(pointer:coarse)]:min-h-11", focusRing, className)} {...rest} />;
+}
+
 function DropStrip({ onFiles, uploading }: { onFiles: (files: File[]) => void; uploading: boolean }) {
   const input = React.useRef<HTMLInputElement>(null);
   const camera = React.useRef<HTMLInputElement>(null);
@@ -79,18 +84,20 @@ function DropStrip({ onFiles, uploading }: { onFiles: (files: File[]) => void; u
         setOver(false);
         onFiles(Array.from(e.dataTransfer.files));
       }}
-      className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--r)] border border-dashed border-line px-3 py-2 text-caption text-muted", over && "border-ink bg-paper-2")}
+      className={cn("flex flex-wrap items-center justify-end gap-x-4 gap-y-1 rounded-[var(--r)] text-caption text-muted", over && "bg-paper-2 ring-1 ring-ink")}
     >
       <input ref={input} type="file" multiple accept={ACCEPT} className="hidden" aria-label="Upload files" onChange={(e) => onFiles(Array.from(e.target.files ?? []))} />
       {/* A plain `capture` input: the phone camera app, no second camera engine (the WASM scanner rule is about decoding). */}
       <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" aria-label="Take a photo" onChange={(e) => onFiles(Array.from(e.target.files ?? []))} />
-      <Button type="button" variant="line" size="sm" loading={uploading} onClick={() => input.current?.click()}>
+      <TextControl onClick={() => input.current?.click()} disabled={uploading}>
         <Upload className="size-3.5" /> Upload
-      </Button>
-      <Button type="button" variant="line" size="sm" className="md:hidden" onClick={() => camera.current?.click()}>
-        <Camera className="size-3.5" /> Take a photo
-      </Button>
-      <span>Drop files here · {ACCEPT_WORDS} · up to {MAX_MB} MB each</span>
+      </TextControl>
+      <TextControl className="md:hidden" onClick={() => camera.current?.click()}>
+        <Camera className="size-3.5" /> Photo
+      </TextControl>
+      <span className="hidden md:inline" title={`${ACCEPT_WORDS} · up to ${MAX_MB} MB each`}>
+        or drop files here
+      </span>
     </div>
   );
 }
@@ -119,11 +126,15 @@ function RenameDialog({ file, onClose, onSave }: { file: JobFile; onClose: () =>
 
 function AlsoOnJob({ projectId, orgId }: { projectId: string; orgId: string | undefined }) {
   const other = useAuthedQuery(api.projectFiles.alsoOnJob, orgId ? { orgId, projectId } : "skip");
+  const [open, setOpen] = React.useState(false);
   if (!other || other.items.length === 0) return null;
   return (
     <div className="mt-4">
-      <h3 className="mb-1 text-overline uppercase tracking-wide text-muted">Also on this job</h3>
-      <ul>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn("rounded-sm text-ui-text text-muted hover:text-ink", focusRing)}>
+        {open ? "Hide" : "Show"} {other.items.length} on other tabs {open ? "▾" : "›"}
+      </button>
+      {open && <h3 className="mb-1 mt-2 text-overline uppercase tracking-wide text-muted">Also on this job</h3>}
+      <ul hidden={!open}>
         {other.items.map((i) => (
           <li key={i.key} className="flex items-center justify-between gap-3 border-b border-line py-1.5 text-caption last:border-b-0">
             <span className="min-w-0 truncate text-ink-2">{i.name}</span>

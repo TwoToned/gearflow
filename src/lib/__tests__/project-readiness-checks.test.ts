@@ -409,3 +409,35 @@ describe("overdue tasks check (UX Phase 10)", () => {
     expect(buildReadinessChecks(input({})).some((c) => c.id === "tasks")).toBe(false);
   });
 });
+
+describe("paperwork check (owner decision 2026-12-02)", () => {
+  const row = (paperwork: BuildChecksInput["paperwork"]) => buildReadinessChecks(input({ paperwork })).find((c) => c.id === "paperwork");
+
+  test("every required category on file passes, in words", () => {
+    const c = row({ required: ["RISK_ASSESSMENT", "CONTRACT"], onFile: ["RISK_ASSESSMENT", "CONTRACT"], truncated: false })!;
+    expect(c.severity).toBe("pass");
+    expect(c.title).toBe("Risk assessment and Contract · PO on file");
+  });
+
+  test("a missing category warns (never blocks), names what is missing and links to Files", () => {
+    const c = row({ required: ["RISK_ASSESSMENT", "SITE_MAP", "CONTRACT"], onFile: ["CONTRACT"], truncated: false })!;
+    expect(c.severity).toBe("warning");
+    expect(c.title).toBe("Missing: Risk assessment and Site map");
+    expect(c.fix).toEqual({ kind: "files" });
+  });
+
+  test("a scan cut short with something missing is unknown, never a pass or a warning", () => {
+    expect(row({ required: ["CAD"], onFile: [], truncated: true })!.severity).toBe("unknown");
+    expect(row({ required: ["CAD"], onFile: ["CAD"], truncated: true })!.severity).toBe("pass");
+  });
+
+  test("not read yet is unknown; no requirement or an older response shape drops the row", () => {
+    expect(row(null)!.severity).toBe("unknown");
+    expect(row({ required: [], onFile: [], truncated: false })).toBeUndefined();
+    expect(row(undefined)).toBeUndefined();
+  });
+
+  test("an unknown paperwork row is never an all-clear", () => {
+    expect(summariseReadiness(buildReadinessChecks(input({ paperwork: null }))).allClear).toBe(false);
+  });
+});

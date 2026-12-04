@@ -34,6 +34,8 @@ export interface PackingCaseCtx {
   onUnseal?: () => void;
   onToggleExpanded?: () => void;
   onDelete?: () => void;
+  /** Opens the `can't be deleted yet` dialog; offered instead of the confirm when gear is packed in the case. */
+  onDeleteBlocked?: () => void;
 }
 
 type Entry = ActionItem | false | undefined | null;
@@ -82,8 +84,19 @@ function openCaseEntries(row: PackingCaseRow, ctx: PackingCaseCtx): Entry[] {
 }
 
 function sealEntry(row: PackingCaseRow, ctx: PackingCaseCtx): Entry {
-  if (row.sealed) return ctx.onUnseal && { key: "unseal", label: "Unseal", group: "organise", icon: LockOpen, onSelect: ctx.onUnseal };
-  return ctx.onSeal && { key: "seal", label: "Seal · lock the plan, print label", group: "organise", icon: Lock, onSelect: ctx.onSeal };
+  if (row.sealed) return ctx.onUnseal && { key: "unseal", label: "Unseal case", group: "organise", icon: LockOpen, onSelect: ctx.onUnseal };
+  return ctx.onSeal && { key: "seal", label: "Seal case", group: "organise", icon: Lock, onSelect: ctx.onSeal };
+}
+
+/** The delete confirm's sentence: what the server will refuse, or what goes back to Unplanned. */
+function deleteBody(row: PackingCaseRow): string {
+  const lines = row.plannedOnlyCount;
+  if (row.hasNestedCase) return `${row.label} has another case packed inside it. The delete will be refused until that case is moved out.`;
+  if (row.packedCount > 0) {
+    return `${row.label} still has ${row.packedCount} packed ${row.packedCount === 1 ? "line" : "lines"}. Move or unpack them in the warehouse first; the delete will be refused until then.`;
+  }
+  if (lines > 0) return `${lines} ${lines === 1 ? "line" : "lines"} planned into ${row.label} go back to Unplanned. Nothing physical moves.`;
+  return `${row.label} has nothing planned in it. Nothing else changes.`;
 }
 
 /** Delete is red and last. The confirm names the downstream effect; a packed
@@ -91,14 +104,11 @@ function sealEntry(row: PackingCaseRow, ctx: PackingCaseCtx): Entry {
 function deleteEntry(row: PackingCaseRow, ctx: PackingCaseCtx): Entry {
   // Deleting a case inside a sealed one is refused too (it would change what the seal vouches for).
   if (row.sealed || row.parent?.sealed || !ctx.onDelete) return false;
-  const lines = row.plannedOnlyCount;
-  const body = row.hasNestedCase
-    ? `${row.label} has another case packed inside it. The delete will be refused until that case is moved out.`
-    : row.packedCount > 0
-      ? `${row.label} still has ${row.packedCount} packed ${row.packedCount === 1 ? "line" : "lines"}. Move or unpack them in the warehouse first; the delete will be refused until then.`
-      : lines > 0
-        ? `${lines} ${lines === 1 ? "line" : "lines"} planned into ${row.label} go back to Unplanned. Nothing physical moves.`
-        : `${row.label} has nothing planned in it. Nothing else changes.`;
+  // Gear packed in it: the server would refuse, so say so up front with the way out (no confirm, no write).
+  if (row.packedCount > 0 && !row.hasNestedCase && ctx.onDeleteBlocked) {
+    return { key: "delete", label: "Delete case…", group: "danger", icon: Trash2, danger: true, onSelect: ctx.onDeleteBlocked };
+  }
+  const body = deleteBody(row);
   return {
     key: "delete",
     label: "Delete case…",

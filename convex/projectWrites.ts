@@ -106,6 +106,7 @@ function assertProjectFields(f: {
   siteContactName?: string | null;
   siteContactPhone?: string | null;
   siteContactEmail?: string | null;
+  accessNote?: string | null;
   crewNotes?: string | null;
   internalNotes?: string | null;
   clientNotes?: string | null;
@@ -115,6 +116,7 @@ function assertProjectFields(f: {
   assertStrLen(f.description, "description", { max: 2000 });
   assertStrLen(f.siteContactName, "siteContactName", { max: 200 });
   assertStrLen(f.siteContactPhone, "siteContactPhone", { max: 50 });
+  assertStrLen(f.accessNote, "accessNote", { max: 500 });
   // No shared email-format primitive in fieldGuards.ts — small local inline check
   // (mirrors projectSchema's `.email().max(200)`, empty string allowed — the schema's
   // `.or(z.literal(""))` escape hatch for "no contact email set").
@@ -601,6 +603,7 @@ export const updateNative = mutation({
       siteContactName: typeof setObj.siteContactName === "string" ? setObj.siteContactName : undefined,
       siteContactPhone: typeof setObj.siteContactPhone === "string" ? setObj.siteContactPhone : undefined,
       siteContactEmail: typeof setObj.siteContactEmail === "string" ? setObj.siteContactEmail : undefined,
+      accessNote: typeof setObj.accessNote === "string" ? setObj.accessNote : undefined,
       crewNotes: typeof setObj.crewNotes === "string" ? setObj.crewNotes : undefined,
       internalNotes: typeof setObj.internalNotes === "string" ? setObj.internalNotes : undefined,
       clientNotes: typeof setObj.clientNotes === "string" ? setObj.clientNotes : undefined,
@@ -879,6 +882,7 @@ export const createNative = mutation({
       siteContactName: fields.siteContactName,
       siteContactPhone: fields.siteContactPhone,
       siteContactEmail: fields.siteContactEmail,
+      accessNote: fields.accessNote,
       crewNotes: fields.crewNotes,
       internalNotes: fields.internalNotes,
       clientNotes: fields.clientNotes,
@@ -1315,30 +1319,28 @@ export const deleteTemplateNative = mutation({
  *  back to null (the org-default path). */
 const finiteOrNull = (n: number | null): number | null => (n != null && Number.isFinite(n) ? n : null);
 
+const DUPLICATED_TEXT_SCALARS = [
+  "type", "clientId", "description", "locationId", "siteContactName", "siteContactPhone", "siteContactEmail",
+  "accessNote", "crewNotes", "internalNotes", "clientNotes",
+] as const;
+const DUPLICATED_NUMBER_SCALARS = ["discountPercent", "taxRate"] as const;
+
 /** Copy the project SCALARS a duplicate carries forward (parity with the server
  *  createWithUniqueNumber call in duplicateProject). Dates / depositPaid /
  *  invoicedTotal / notes-money are deliberately NOT copied. */
 function duplicateProjectScalars(source: {
   type?: string; clientId?: string; description?: string; locationId?: string;
-  siteContactName?: string; siteContactPhone?: string; siteContactEmail?: string;
+  siteContactName?: string; siteContactPhone?: string; siteContactEmail?: string; accessNote?: string;
   crewNotes?: string; internalNotes?: string; clientNotes?: string;
   discountPercent?: number;
   taxRate?: number;
   tags?: string[];
 }): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of DUPLICATED_TEXT_SCALARS) if (source[k]) out[k] = source[k];
+  for (const k of DUPLICATED_NUMBER_SCALARS) if (source[k] != null) out[k] = source[k];
   return {
-    ...(source.type ? { type: source.type } : {}),
-    ...(source.clientId ? { clientId: source.clientId } : {}),
-    ...(source.description ? { description: source.description } : {}),
-    ...(source.locationId ? { locationId: source.locationId } : {}),
-    ...(source.siteContactName ? { siteContactName: source.siteContactName } : {}),
-    ...(source.siteContactPhone ? { siteContactPhone: source.siteContactPhone } : {}),
-    ...(source.siteContactEmail ? { siteContactEmail: source.siteContactEmail } : {}),
-    ...(source.crewNotes ? { crewNotes: source.crewNotes } : {}),
-    ...(source.internalNotes ? { internalNotes: source.internalNotes } : {}),
-    ...(source.clientNotes ? { clientNotes: source.clientNotes } : {}),
-    ...(source.discountPercent != null ? { discountPercent: source.discountPercent } : {}),
-    ...(source.taxRate != null ? { taxRate: source.taxRate } : {}),
+    ...out,
     tags: source.tags ?? [],
     // billingWeeksOverride/billingDaysOverride deliberately NOT copied — a
     // duplicated project starts with fresh (unset) dates, so a copied override
@@ -1758,6 +1760,7 @@ export const saveAsTemplateNative = mutation({
       ...(source.siteContactName ? { siteContactName: source.siteContactName } : {}),
       ...(source.siteContactPhone ? { siteContactPhone: source.siteContactPhone } : {}),
       ...(source.siteContactEmail ? { siteContactEmail: source.siteContactEmail } : {}),
+      ...(source.accessNote ? { accessNote: source.accessNote } : {}),
       ...(source.crewNotes ? { crewNotes: source.crewNotes } : {}),
       ...(source.internalNotes ? { internalNotes: source.internalNotes } : {}),
       ...(source.clientNotes ? { clientNotes: source.clientNotes } : {}),

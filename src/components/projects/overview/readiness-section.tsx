@@ -28,14 +28,14 @@ const HEADLINE_TONE: Record<ReadinessVerdict["tone"], string> = {
   state: "text-ink",
 };
 
-const DOT: Record<ReadinessCheck["severity"], string> = {
+const DOT:Record<ReadinessCheck["severity"], string> = {
   blocking: "bg-action-red",
   warning: "bg-warn",
   unknown: "border-[1.5px] border-dashed border-muted",
   pass: "bg-ok",
 };
 
-function ReadinessRow({ check, onFix }: { check: ReadinessCheck; onFix: (fix: ReadinessFix) => void }) {
+export function ReadinessRow({ check, onFix }: { check: ReadinessCheck; onFix: (fix: ReadinessFix) => void }) {
   const fix = check.fix;
   return (
     <li className="border-t border-line">

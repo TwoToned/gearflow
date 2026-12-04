@@ -5,8 +5,10 @@ import * as React from "react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import type { ProjectTaskInput } from "@/hooks/use-project-tasks-writes";
 import type { ActionItem } from "@/lib/primitives/types";
-import { dueShortcutDate } from "@/lib/project-task-groups";
+import { PickDueDateDialog } from "@/components/projects/tasks-notes/pick-due-date-dialog";
 import type { Assignable, AssignTarget } from "@/lib/row-actions/task-bulk";
+import { dueShortcutItems } from "@/lib/row-actions/task-row";
+import { dueChoiceDate, type DueChoice, type JobDays } from "@/lib/task-job-days";
 import { cn, focusRing } from "@/lib/utils";
 
 /**
@@ -20,23 +22,26 @@ export function TaskAddRow({
   assignees,
   now,
   timezone,
+  jobDays,
   onAdd,
 }: {
   assignees: Assignable | undefined;
   now: number;
   timezone: string | undefined;
+  jobDays?: JobDays;
   onAdd: (title: string, extra: ProjectTaskInput) => void;
 }) {
   const [title, setTitle] = React.useState("");
   const [due, setDue] = React.useState<{ label: string; date: string } | null>(null);
   const [who, setWho] = React.useState<{ label: string; target: AssignTarget } | null>(null);
 
-  const dueItems: ActionItem[] = (["today", "tomorrow", "nextWeek"] as const).map((w) => ({
-    key: w,
-    label: w === "today" ? "Today" : w === "tomorrow" ? "Tomorrow" : "Next week",
-    group: "edit",
-    onSelect: () => setDue({ label: w === "today" ? "Today" : w === "tomorrow" ? "Tomorrow" : "Next week", date: dueShortcutDate(w, now, timezone)! }),
-  }));
+  const [picking, setPicking] = React.useState(false);
+  // The same choices as a row's Due menu (Today · Tomorrow · job days · Pick a date…), minus "No date" (nothing is set yet).
+  const dueItems: ActionItem[] = dueShortcutItems(false, (when) => {
+    if (when === "pick") return setPicking(true);
+    const date = dueChoiceDate(when, { now, timezone, jobDays });
+    if (date) setDue({ label: dueChoiceLabel(when), date });
+  }, jobDays);
   const whoItems: ActionItem[] = [
     ...(assignees?.users ?? []).map((u) => ({ key: `u-${u.id}`, label: u.name, group: "edit" as const, onSelect: () => setWho({ label: u.name, target: { userId: u.id } }) })),
     ...(assignees?.crew ?? []).map((c) => ({
@@ -90,6 +95,19 @@ export function TaskAddRow({
           </button>
         }
       />
+      {picking && (
+        <PickDueDateDialog
+          subject="the new task"
+          onClose={() => setPicking(false)}
+          onPick={(day) => {
+            setDue({ label: day, date: day });
+            setPicking(false);
+          }}
+        />
+      )}
     </form>
   );
 }
+
+const DUE_CHOICE_LABEL: Partial<Record<DueChoice, string>> = { today: "Today", tomorrow: "Tomorrow", loadIn: "Load in", show: "Show day", loadOut: "Load out" };
+const dueChoiceLabel = (when: DueChoice): string => DUE_CHOICE_LABEL[when] ?? "";

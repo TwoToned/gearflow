@@ -38,6 +38,8 @@ export interface ActionItem {
   confirm?: ActionConfirm;
   /** One level of sub-items (e.g. Move to ▸ case). */
   children?: ActionItem[];
+  /** A tick on the choice that is current (`Set status`: the status the job is in). Selecting it is the builder's no-op. */
+  current?: boolean;
 }
 
 /**

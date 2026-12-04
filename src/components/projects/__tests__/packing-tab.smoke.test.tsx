@@ -262,8 +262,8 @@ describe("Case ⋯, seal, delete", () => {
     expect(within(screen.getByRole("region", { name: "Case SEAL-01" })).getByText("Sealed")).toBeTruthy();
     const items = await openMenu(user, "SEAL-01 actions");
     const names = items.map((i) => i.textContent);
-    expect([...names].sort()).toEqual(["Print case label", "Unseal"]);
-    await user.click(screen.getByRole("menuitem", { name: "Unseal" }));
+    expect([...names].sort()).toEqual(["Print case label", "Unseal case"]);
+    await user.click(screen.getByRole("menuitem", { name: "Unseal case" }));
     await waitFor(() => expect(writes.unseal).toHaveBeenCalledWith("sl"));
   });
 
@@ -411,18 +411,25 @@ describe("Planning: row ⋯, bulk, one Undo", () => {
     const user = setup();
     render(<PackingTab projectId="p1" orgId="o1" />);
     await openMenu(user, "MAC Aura actions");
-    await user.click(screen.getByRole("menuitem", { name: "Unplan" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Unplan/ }));
     await waitFor(() => expect(writes.setPlannedContainer).toHaveBeenCalledWith(["aura"], null));
     expect(toastMock.success).toHaveBeenCalledWith("1 line → Unplanned", expect.anything());
   });
 
-  it("a packed line and a line inside a sealed case have no ⋯ and no drag grip", () => {
+  it("a packed line and a line inside a sealed case keep a ⋯ with ONLY the links (no plan verbs) and no drag grip", async () => {
+    const user = setup();
     render(<PackingTab projectId="p1" orgId="o1" />);
-    expect(screen.queryByRole("button", { name: "Rogue wash actions" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Drag Rogue wash" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Strobe actions" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Drag Strobe" })).toBeNull();
     expect(screen.getByRole("button", { name: "Drag Par Can" })).toBeTruthy();
+    const packed = await openMenu(user, "Rogue wash actions");
+    expect(packed.map((i) => i.textContent)).toEqual(["Move it in the warehouse"]);
+    await user.click(packed[0]);
+    expect(routerPush).toHaveBeenCalledWith("/warehouse/p1");
+    const sealed = await openMenu(user, "Strobe actions");
+    expect(sealed.map((i) => i.textContent)).toEqual(["Show on Equipment", "Open the warehouse page"]);
+    await user.click(sealed[0]);
+    expect(routerPush).toHaveBeenCalledWith("/projects/p1?tab=equipment");
   });
 
   it("ticking lines shows the bulk bar; 'Plan 2 into…' plans both in ONE write; packed lines are skipped with a reason", async () => {
@@ -457,7 +464,7 @@ describe("Planning: row ⋯, bulk, one Undo", () => {
     const user = setup();
     render(<PackingTab projectId="p1" orgId="o1" />);
     await openMenu(user, "MAC Aura actions");
-    await user.click(screen.getByRole("menuitem", { name: "Unplan" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Unplan/ }));
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("1 line → Unplanned", expect.anything()));
     const undo = lastUndo();
     toastMock.success.mockClear();
@@ -471,7 +478,7 @@ describe("Planning: row ⋯, bulk, one Undo", () => {
     const user = setup();
     render(<PackingTab projectId="p1" orgId="o1" />);
     await openMenu(user, "MAC Aura actions");
-    await user.click(screen.getByRole("menuitem", { name: "Unplan" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Unplan/ }));
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("1 line → Unplanned", expect.anything()));
     lastUndo()();
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Undone · 1 line changed since, left as is"));
@@ -482,7 +489,7 @@ describe("Planning: row ⋯, bulk, one Undo", () => {
     const user = setup();
     render(<PackingTab projectId="p1" orgId="o1" />);
     await openMenu(user, "MAC Aura actions");
-    await user.click(screen.getByRole("menuitem", { name: "Unplan" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Unplan/ }));
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("1 line → Unplanned", expect.anything()));
     lastUndo()();
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("LX-02 is sealed. Unseal it to undo this."));
@@ -549,12 +556,12 @@ describe("Tab ⋯, Add case, phone", () => {
   it("the Category and Status filters OPEN and filter the lines", async () => {
     const user = setup();
     render(<PackingTab projectId="p1" orgId="o1" />);
-    await user.click(screen.getByRole("combobox", { name: "Category" }));
-    await user.click(await screen.findByRole("option", { name: "Video" }));
+    await user.click(screen.getByRole("button", { name: "Category" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Video" }));
     expect(screen.getByText("LED panel")).toBeTruthy();
     expect(screen.queryByText("Par Can")).toBeNull();
-    await user.click(screen.getByRole("combobox", { name: "Status" }));
-    await user.click(await screen.findByRole("option", { name: "Packed" }));
+    await user.click(screen.getByRole("button", { name: "Status" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Packed" }));
     expect(screen.getByText("Moved box")).toBeTruthy();
     expect(screen.queryByText("LED panel")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Clear" }));
@@ -576,7 +583,8 @@ describe("Tab ⋯, Add case, phone", () => {
     expect(await screen.findByText(/Unpack · lines go unplanned/)).toBeTruthy();
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Par Can actions" }));
-    expect(await screen.findByText(/Plan into/)).toBeTruthy();
+    expect((await screen.findAllByText(/Plan into/)).length).toBeGreaterThan(0);
+    expect(screen.getByText("Show on Equipment")).toBeTruthy();
     await user.keyboard("{Escape}");
     await user.click(row("par"));
     expect(screen.queryByRole("button", { name: "Add case" })).toBeNull();

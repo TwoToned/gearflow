@@ -40,6 +40,8 @@ async function seed(t: T) {
     await ctx.db.insert("projectLineItems", { id: "li1", organizationId: ORG, projectId: "P1", description: "Transport", quantity: 1 } as never);
     await ctx.db.insert("projectLineItems", { id: "li2", organizationId: ORG, projectId: "P2", description: "Other job line", quantity: 1 } as never);
     await ctx.db.insert("projectLineItems", { id: "liX", organizationId: OTHER, projectId: "PX", description: "Foreign line", quantity: 1 } as never);
+    await ctx.db.insert("projectServices", { id: "sv1", organizationId: ORG, projectId: "P1", type: "DELIVERY", title: "Truck, Thu am" } as never);
+    await ctx.db.insert("projectServices", { id: "sv2", organizationId: ORG, projectId: "P2", type: "DELIVERY", title: "Other job truck" } as never);
     await ctx.db.insert("fileUploads", { id: "f1", organizationId: ORG, fileName: "rider.pdf", fileSize: 10, mimeType: "application/pdf", url: "u", storageKey: "k", uploadedById: USER, createdAt: NOW } as never);
     await ctx.db.insert("projectMedia", { id: "pm1", organizationId: ORG, projectId: "P1", fileId: "f1", type: "OTHER", createdAt: NOW });
   });
@@ -59,6 +61,15 @@ describe("linkNative", () => {
     expect((await links(t)).map((l) => [l.linkedKind, l.linkedId])).toEqual([["lineItem", "li1"], ["file", "pm1"]]);
     expect((await auditRow(t, "a1"))?.summary).toBe('Linked task "Book truck" to line item "Transport"');
     expect((await events(t)).map((e) => e.action)).toEqual(["task_linked", "task_linked"]);
+  });
+
+  test("links a service on the job, labelled by its title; another job's service is refused", async () => {
+    const t = makeT(); await seed(t);
+    expect(await link(t, { linkedKind: "service", linkedId: "sv1" })).toEqual({ id: "l1", created: true });
+    expect((await auditRow(t, "a1"))?.summary).toBe('Linked task "Book truck" to service "Truck, Thu am"');
+    await expect(link(t, { id: "l2", auditId: "a2", linkedKind: "service", linkedId: "sv2" })).rejects.toThrow(/not on this job/);
+    const read = await t.withIdentity(asUser).query(api.projectTaskLinks.listForProject, { orgId: ORG, projectId: "P1" });
+    expect(read.links).toEqual([expect.objectContaining({ kind: "service", label: "Truck, Thu am" })]);
   });
 
   test("links a discussion thread on the job", async () => {

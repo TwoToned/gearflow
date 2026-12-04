@@ -1,4 +1,4 @@
-import { PackageOpen, PackagePlus } from "lucide-react";
+import { ExternalLink, PackageOpen, PackagePlus, Warehouse } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction, RowActionBuilder } from "@/lib/primitives/types";
 
@@ -15,17 +15,21 @@ export interface PackingLineCtx {
   /** Every case, with its seal state; the builder drops sealed ones and the current one. */
   cases: Array<{ id: string; label: string; sealed: boolean }>;
   onPlanInto: (caseId: string | null, caseLabel: string | null) => void;
+  /** Plain navigation, no write: this line on the Equipment tab / the job's warehouse page. */
+  onShowOnEquipment: () => void;
+  onOpenWarehouse: () => void;
 }
 
 /**
- * The line ⋯ (§7b.3): `Plan into… ▸` (every open case except the current one)
- * and `Unplan` (back to Unplanned). Absent, never disabled: a packed line has
- * no ⋯ items at all, and a line inside a SEALED case cannot be planned out
- * (the server refuses with `CASE_SEALED`), so it has none either.
+ * The line ⋯ (§7b.3): `Plan into… ▸` (every open case except the current one),
+ * `Unplan (back from X)`, then the links `Show on Equipment` (`Move it in the
+ * warehouse` for a packed line) and `Open the warehouse page`. Absent, never
+ * disabled: a packed line, or one inside a SEALED case (the server refuses
+ * with `CASE_SEALED`), keeps only the links, so its ⋯ is never empty.
  */
 export const buildPackingLineActions: RowActionBuilder<PackingLineRow, PackingLineCtx> = (row, ctx): ActionMenuSpec => {
-  if (!row.canPlan || row.plannedCase?.sealed) return { items: [] };
-  const targets = ctx.cases.filter((c) => !c.sealed && c.id !== row.plannedCase?.id);
+  const planLocked = !row.canPlan || row.plannedCase?.sealed;
+  const targets = planLocked ? [] : ctx.cases.filter((c) => !c.sealed && c.id !== row.plannedCase?.id);
   const items: ActionItem[] = [];
   if (targets.length > 0) {
     items.push({
@@ -37,8 +41,24 @@ export const buildPackingLineActions: RowActionBuilder<PackingLineRow, PackingLi
       children: targets.map((c) => ({ key: `plan-into-${c.id}`, label: c.label, group: "organise", onSelect: () => ctx.onPlanInto(c.id, c.label) })),
     });
   }
-  if (row.plannedCase) {
-    items.push({ key: "unplan", label: "Unplan", group: "organise", icon: PackageOpen, onSelect: () => ctx.onPlanInto(null, null) });
+  if (!planLocked && row.plannedCase) {
+    items.push({
+      key: "unplan",
+      label: `Unplan (back from ${row.plannedCase.label})`,
+      group: "organise",
+      icon: PackageOpen,
+      onSelect: () => ctx.onPlanInto(null, null),
+    });
+  }
+  items.push({
+    key: row.canPlan ? "show-equipment" : "move-in-warehouse",
+    label: row.canPlan ? "Show on Equipment" : "Move it in the warehouse",
+    group: "reporting",
+    icon: row.canPlan ? ExternalLink : Warehouse,
+    onSelect: row.canPlan ? ctx.onShowOnEquipment : ctx.onOpenWarehouse,
+  });
+  if (row.canPlan) {
+    items.push({ key: "open-warehouse", label: "Open the warehouse page", group: "reporting", icon: Warehouse, onSelect: ctx.onOpenWarehouse });
   }
   return { items };
 };

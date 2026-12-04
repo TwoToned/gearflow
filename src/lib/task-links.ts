@@ -4,7 +4,7 @@
  * the target's label. ONE shape and ONE index for every surface (task row chips, the
  * task sheet, a file's back-reference, the `Attach to a task` picker).
  */
-export type TaskLinkKind = "lineItem" | "file" | "discussion";
+export type TaskLinkKind = "lineItem" | "file" | "discussion" | "service";
 
 export interface TaskLink {
   id: string;
@@ -16,7 +16,7 @@ export interface TaskLink {
   label: string;
 }
 
-export const TASK_LINK_KIND_LABEL: Record<TaskLinkKind, string> = { lineItem: "Line item", file: "File", discussion: "Discussion" };
+export const TASK_LINK_KIND_LABEL: Record<TaskLinkKind, string> = { lineItem: "Line item", file: "File", discussion: "Discussion", service: "Service" };
 
 /** The key a target is looked up by (`file:pm1`). */
 export const linkTargetKey = (kind: TaskLinkKind, linkedId: string): string => `${kind}:${linkedId}`;

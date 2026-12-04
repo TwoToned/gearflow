@@ -21,6 +21,8 @@ const canPublish = vi.hoisted(() => ({ value: true }));
 const canUpdate = vi.hoisted(() => ({ value: true }));
 vi.mock("@/lib/use-permissions", () => ({ useCanDo: (resource: string) => (resource === "invoice" ? canPublish.value : canUpdate.value) }));
 vi.mock("@/hooks/use-stable-now", () => ({ useStableNow: () => 1_700_000_000_000 }));
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast: toastMock }));
 
@@ -87,12 +89,28 @@ describe("Versions tab", () => {
     render(<VersionsTab projectId="p1" orgId="o1" />);
     const rows = within(screen.getByRole("list", { name: "Versions" })).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
-    expect(within(rows[0]).getByText("v3 · Live · Hilton revision")).toBeTruthy();
+    expect(within(rows[0]).getByText("v3 · Hilton revision")).toBeTruthy(); // Live is its own word, never printed twice
+    expect(within(rows[0]).getByText("Live")).toBeTruthy();
     expect(within(rows[0]).getByText("44 lines · 36 planned · quote sent")).toBeTruthy();
     expect(within(rows[0]).getByText("vs v2: +2 lines · −1 line · 3 lines changed · +$1,970")).toBeTruthy();
     expect(within(rows[0]).getByText("$23,880")).toBeTruthy();
-    expect(within(rows[1]).getByText("42 lines")).toBeTruthy(); // plannedCount null: not claimed
+    expect(within(rows[1]).getByText("42 lines · never sent")).toBeTruthy(); // plannedCount null: not claimed
     expect(within(rows[2]).getByText("v1")).toBeTruthy(); // no facts: title and date only
+  });
+
+  it("has a Versions n heading with a ⋯ (Compare two versions…, Finance) and the live-version footer sentence", async () => {
+    const user = setup();
+    render(<VersionsTab projectId="p1" orgId="o1" />);
+    expect(screen.getByRole("heading", { name: /Versions\s*3/ })).toBeTruthy();
+    expect(screen.getByText(/v3 is live — the warehouse, availability and invoices follow it\. Every other version is a draft you can open, edit and make live\./)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Versions actions" }));
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(["Compare two versions…", "Quotes and invoices in Finance"]);
+    await user.click(items[0]);
+    expect(ctx.openCompare).toHaveBeenCalledWith({ kind: "version", number: null }, { kind: "version", number: 2 });
+    await user.click(screen.getByRole("button", { name: "Versions actions" }));
+    await user.click((await screen.findAllByRole("menuitem"))[1]);
+    expect(router.push).toHaveBeenCalledWith("/projects/p1?tab=finance");
   });
 
   it("clicking a row opens (views) that version; the live row returns to live", async () => {

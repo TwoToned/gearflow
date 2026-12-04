@@ -91,6 +91,7 @@ export function useProjectReadiness(
       packing: readiness.packing,
       incidents: readiness.incidents,
       tasks: readiness.tasks,
+      paperwork: readiness.paperwork,
       conflicts,
       blockingCount: blocking?.count ?? null,
       status,

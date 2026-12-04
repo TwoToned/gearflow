@@ -6,9 +6,9 @@ import type { DetailHeaderProps } from "@/components/ui/detail-header";
 import type { ActionItem, ActionMenuSpec } from "@/lib/primitives/types";
 import type { LabelIndexEntry } from "@/lib/pdfme/container-labels";
 import { getStatusIntent } from "@/lib/status-colors";
-import { formatDateDayMonth } from "@/lib/formatters";
+import { formatDateDayMonth, formatWeekday, formatWeekdayDayMonth } from "@/lib/formatters";
 import { labelGroup } from "@/lib/warehouse-label-items";
-import { nextStage, progressFor, projectStatusLabel } from "@/lib/job-lifecycle";
+import { ALL_PROJECT_STATUSES, nextStage, progressFor, projectStatusLabel } from "@/lib/job-lifecycle";
 
 /**
  * Header props for the job page's `DetailHeader` (spec §6b, D92): title ·
@@ -148,7 +148,7 @@ const UNLOCK_CONFIRM = {
 function jobLockProps(i: JobHeaderInput): DetailHeaderProps["lock"] {
   if (!i.lock || i.isTemplate) return undefined;
   const items: ActionItem[] = [
-    { key: "lock-finance", label: "Quotes and invoices", group: "organise", icon: Lock, onSelect: i.on.openFinance },
+    { key: "lock-finance", label: "Why is it locked?", group: "organise", icon: Lock, onSelect: i.on.openFinance },
   ];
   if (i.can.update && i.lock.canUnlockPricing) {
     items.unshift({ key: "unlock", label: "Unlock pricing", group: "edit", icon: LockOpen, onSelect: i.on.unlock, confirm: UNLOCK_CONFIRM });
@@ -181,6 +181,62 @@ export function jobHeaderProps(i: JobHeaderInput): Omit<DetailHeaderProps, "meta
   };
 }
 
+/**
+ * `Set status ▾` entries (mockup `statusmenu`): every live status with a tick on the current one
+ * (choosing it does nothing), then `Cancel job…` in red with its confirm. A cancelled job shows no
+ * tick and no Cancel (its way back is any status above). The desktop link and the phone ⋯ both
+ * read this (R-3.1).
+ */
+export function setStatusItems(status: string, onPick: (next: string) => void): ActionItem[] {
+  const live: ActionItem[] = ALL_PROJECT_STATUSES.filter((s) => s !== "CANCELLED").map((s) => ({
+    key: s,
+    label: projectStatusLabel(s),
+    group: "edit",
+    current: s === status,
+    onSelect: () => {
+      if (s !== status) onPick(s);
+    },
+  }));
+  if (status === "CANCELLED") return live;
+  return [...live, { key: "CANCELLED", label: "Cancel job…", group: "danger", danger: true, onSelect: () => onPick("CANCELLED"), confirm: CANCEL_CONFIRM }];
+}
+
+/**
+ * The phone header's single ⋯ (mockup `jobmenu`): the buttons the desktop header
+ * shows inline (Edit, Set status ▾, Documents) fold into it so every action stays
+ * reachable. Each is absent when the desktop one is (edit only with `project:update`;
+ * Documents only on a live job). Documents entries sit flat in their own group (the
+ * label lists keep their one sub-level); the danger verb stays last.
+ */
+export function jobPhoneMenuSpec(input: {
+  props: Pick<DetailHeaderProps, "documents" | "menu" | "onEdit">;
+  status: string;
+  /** Present only with `project:update` (a status move needs it). */
+  onSetStatus?: (next: string) => void;
+}): ActionMenuSpec {
+  const { props, status, onSetStatus } = input;
+  const head: ActionItem[] = [];
+  if (props.onEdit) head.push({ key: "edit", label: "Edit job", group: "edit", onSelect: props.onEdit });
+  if (onSetStatus) {
+    head.push({ key: "set-status", label: "Set status", group: "edit", onSelect: () => {}, children: setStatusItems(status, onSetStatus) });
+  }
+  return { items: [...head, ...(props.documents?.items ?? []), ...(props.menu?.items ?? [])] };
+}
+
+/** The phone header's one meta line: `#2341 · Confirmed · 12 Nov – 14 Nov · v3 live`. */
+export function jobPhoneSummary(i: {
+  projectNumber: string;
+  statusLabel: string;
+  start: string | null | undefined;
+  end: string | null | undefined;
+  liveVersionNumber?: number | null;
+}): string {
+  const dates = rentalDatesLabel(i.start, i.end)?.split(" · ")[0];
+  return [i.projectNumber, i.statusLabel, dates, i.liveVersionNumber != null ? `v${i.liveVersionNumber} live` : null]
+    .filter((p): p is string => !!p)
+    .join(" · ");
+}
+
 const DAY_MS = 86_400_000;
 
 /** Calendar days, start and end inclusive, read in local time (a hire day is a date, not 24 h). */
@@ -190,11 +246,15 @@ function inclusiveDays(start: Date, end: Date): number {
   return Math.max(1, Math.round((b - a) / DAY_MS) + 1);
 }
 
-/** The meta line's dates: `12 Oct – 14 Oct · 3 days`, `12 Oct · 1 day`, or null with no rental dates. */
+/** The meta line's dates: `Wed 12 – Fri 14 Nov · 3 days` (the month once when it is shared), `Wed 12 Nov · 1 day`, or null with no rental dates. */
 export function rentalDatesLabel(start: string | null | undefined, end: string | null | undefined): string | null {
-  const span = rentalRangeLabel(start, end);
-  const days = rentalDayCount(start, end);
-  return span && days ? `${span} · ${days} ${days === 1 ? "day" : "days"}` : null;
+  const range = parseRange(start, end);
+  if (!range) return null;
+  const { s, e, days } = range;
+  const sameMonth = s.getFullYear() === e.getFullYear() && s.getMonth() === e.getMonth();
+  const from = sameMonth ? `${formatWeekday(s)} ${s.getDate()}` : formatWeekdayDayMonth(s);
+  const span = days === 1 ? formatWeekdayDayMonth(s) : `${from} – ${formatWeekdayDayMonth(e)}`;
+  return `${span} · ${days} ${days === 1 ? "day" : "days"}`;
 }
 
 /** The dates alone: `12 Oct – 14 Oct`, `12 Oct`, or null with no rental dates (the phone identity line, the Review's window). */

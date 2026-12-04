@@ -25,15 +25,15 @@ import { useProjectPricingLock } from "@/hooks/use-project-lock";
 import { useCanDo } from "@/lib/use-permissions";
 import { resolveLockCopy } from "@/lib/lock-copy";
 import { fireConfettiFromElement } from "@/lib/confetti";
-import { jobHeaderProps, rentalDatesLabel, rentalRangeLabel, type JobHeaderInput, type LabelDocType } from "@/lib/job-header";
-import { ALL_PROJECT_STATUSES, CELEBRATED_STATUSES, projectStatusLabel } from "@/lib/job-lifecycle";
+import {
+  jobHeaderProps, jobPhoneMenuSpec, jobPhoneSummary, rentalDatesLabel, setStatusItems,
+  type JobHeaderInput, type LabelDocType,
+} from "@/lib/job-header";
+import { CELEBRATED_STATUSES, projectStatusLabel } from "@/lib/job-lifecycle";
+import { useIsMobile } from "@/hooks/use-mobile";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
-import { jobTabLabel, type JobTabKey } from "@/lib/job-tabs";
-import { jobIdentityLine } from "@/lib/job-identity";
-import { usePhoneHeader } from "@/components/layout/shell-header";
+import { type JobTabKey } from "@/lib/job-tabs";
 import { cn, focusRing } from "@/lib/utils";
-import { formatLabel } from "@/lib/formatters";
-import { PROJECT_TYPE_LABELS } from "@/lib/project-type-labels";
 import { api } from "../../../convex/_generated/api";
 
 export interface JobHeaderProject {
@@ -99,14 +99,7 @@ function useStatusConfetti(status: string, root: React.RefObject<HTMLDivElement 
 
 /** `Set status ▾`: every status, through the same gate as Advance. Present only with `project:update`. */
 function SetStatusMenu({ status, onPick }: { status: string; onPick: (next: string) => void }) {
-  const spec: ActionMenuSpec = {
-    items: ALL_PROJECT_STATUSES.filter((s) => s !== status).map((s) => ({
-      key: s,
-      label: projectStatusLabel(s),
-      group: "edit",
-      onSelect: () => onPick(s),
-    })),
-  };
+  const spec: ActionMenuSpec = { items: setStatusItems(status, onPick) };
   return (
     <ActionMenu
       spec={spec}
@@ -135,7 +128,6 @@ function useHeaderLabels(projectId: string, enabled: boolean): JobHeaderInput["l
 function metaParts(project: JobHeaderProject): React.ReactNode[] {
   return [
     <span key="n" className="t-mono text-ink-2">{project.projectNumber}</span>,
-    ...(project.type ? [<span key="t">{PROJECT_TYPE_LABELS[project.type] ?? formatLabel(project.type)}</span>] : []),
     ...(project.client
       ? [<Link key="c" href={`/clients/${project.client.id}`} className={linkClass}>{project.client.name}</Link>]
       : []),
@@ -143,12 +135,25 @@ function metaParts(project: JobHeaderProject): React.ReactNode[] {
   ];
 }
 
-/** The top bar's phone identity line (`Equipment · Confirmed · 12 – 14 Nov`) and the job's ⋯. */
-function useJobPhoneHeader(project: JobHeaderProject, activeTab: JobTabKey | undefined, menu: ActionMenuSpec | undefined) {
-  // The prototype's identity line carries the range only (`12 – 14 Nov`): the day count is the page header's.
-  const dates = rentalRangeLabel(project.rentalStartDate, project.rentalEndDate);
-  const identity = activeTab ? jobIdentityLine({ tab: jobTabLabel(activeTab), status: projectStatusLabel(project.status), dates }) : undefined;
-  usePhoneHeader({ identity, menu });
+/** The compact phone header's facts: back link, one meta line, and the single ⋯ (every inline action folded in). */
+function phoneHeader(
+  project: JobHeaderProject,
+  props: ReturnType<typeof jobHeaderProps>,
+  liveVersionNumber: number | null,
+  onSetStatus: ((next: string) => void) | undefined,
+) {
+  return {
+    backHref: "/projects",
+    backLabel: "Back to jobs",
+    summary: jobPhoneSummary({
+      projectNumber: project.projectNumber,
+      statusLabel: props.status.label,
+      start: project.rentalStartDate,
+      end: project.rentalEndDate,
+      liveVersionNumber,
+    }),
+    menu: jobPhoneMenuSpec({ props, status: project.status, onSetStatus }),
+  };
 }
 
 function CancelledNotice({ onSetStatus, canUpdate, onDelete, status }: {
@@ -248,6 +253,46 @@ function JobHeaderDialogs({ project, writes, state }: {
   );
 }
 
+/** The progress line (with Set status on desktop) and the phone head. Phone: Set status lives in the header ⋯ (`jobPhoneMenuSpec`), not under the progress line. */
+function headerChrome(a: {
+  project: JobHeaderProject;
+  props: ReturnType<typeof jobHeaderProps>;
+  live: boolean;
+  isMobile: boolean;
+  canUpdate: boolean;
+  versionNumber: number | null;
+  requestStatus: (next: string) => void;
+  phoneTabs: React.ReactNode;
+  activeTab: JobTabKey | undefined;
+}) {
+  const setStatus = a.canUpdate && !a.isMobile ? <SetStatusMenu status={a.project.status} onPick={a.requestStatus} /> : null;
+  const progress = a.props.progress ? { ...a.props.progress, action: setStatus } : undefined;
+  const head = phoneHeader(a.project, a.props, a.live ? a.versionNumber : null, a.canUpdate && a.live ? a.requestStatus : undefined);
+  return { progress, phone: { ...head, tabs: a.phoneTabs, showProgress: showsPhoneProgress(a.activeTab) } };
+}
+
+const showsPhoneProgress =(tab: JobTabKey | undefined) => tab === undefined || tab === "overview";
+
+/** Under the header, live (non-template) jobs only: the cancelled notice, the payment strip and the discussion badge. */
+function LiveNotices(p: {
+  projectId: string;
+  orgId: string | undefined;
+  status: string;
+  now: number;
+  canUpdate: boolean;
+  onSetStatus: (next: string) => void;
+  onDelete: () => void;
+  onOpenDiscussion: () => void;
+}) {
+  return (
+    <>
+      {p.status === "CANCELLED" && <CancelledNotice status={p.status} canUpdate={p.canUpdate} onSetStatus={p.onSetStatus} onDelete={p.onDelete} />}
+      <PaymentProgressStrip projectId={p.projectId} orgId={p.orgId} status={p.status} now={p.now} />
+      <DiscussionBadge projectId={p.projectId} orgId={p.orgId} onOpen={p.onOpenDiscussion} />
+    </>
+  );
+}
+
 export function JobHeader({
   project,
   orgId,
@@ -255,10 +300,13 @@ export function JobHeader({
   onOpenVersions,
   onMakeLive,
   onOpenDiscussion,
+  phoneTabs,
   activeTab,
 }: {
   project: JobHeaderProject;
-  /** The open tab, for the phone header's identity line (`Equipment · Confirmed · 12 – 14 Nov`). */
+  /** Phone only: the tab pills, rendered under the compact head. */
+  phoneTabs?: React.ReactNode;
+  /** Progress, Advance and Set status show on a phone only under the Overview pills. */
   activeTab?: JobTabKey;
   orgId: string | undefined;
   onOpenTab: (tab: JobTabKey) => void;
@@ -280,7 +328,8 @@ export function JobHeader({
   const now = useStableNow();
 
   const pricingLock = useProjectPricingLock(id, orgId);
-  const { isViewingVersion } = useProjectVersion();
+  const { isViewingVersion, liveVersion } = useProjectVersion();
+  const versionNumber = liveVersion?.number ?? null;
   const blockingCount = useBlockingCount(orgId, id, isTemplate);
 
   const writes = useJobHeaderWrites({ projectId: id, orgId, blockingCount, pricingLock, openComments: onOpenDiscussion });
@@ -321,28 +370,32 @@ export function JobHeader({
     },
   });
 
-  // The phone header (top bar) carries the job's identity line and its ⋯; the row's own ⋯ hides on a phone (one ⋯, not two).
-  useJobPhoneHeader(project, activeTab, props.menu);
-
-  const setStatus = can.update ? <SetStatusMenu status={status} onPick={requestStatus} /> : null;
-  const progress = props.progress ? { ...props.progress, action: setStatus } : undefined;
+  const isMobile = useIsMobile();
   const live = !isTemplate;
+  const { progress, phone } = headerChrome({ project, props, live, isMobile, canUpdate: can.update, versionNumber, requestStatus, phoneTabs, activeTab });
 
   return (
     <div ref={rootRef} id={JOB_HEADER_ID} className="flex flex-col gap-3">
       <DetailHeader
         {...props}
         meta={metaParts(project)}
-        menuInShellOnPhone
         progress={progress}
+        phone={phone}
         onDocumentsOpenChange={(o) => o && setDocsOpened(true)}
         strip={isViewingVersion && live ? <JobVersionStrip onMakeLive={onMakeLive} /> : undefined}
       />
-      {status === "CANCELLED" && live ? (
-        <CancelledNotice status={status} canUpdate={can.update} onSetStatus={requestStatus} onDelete={() => setDeleteOpen(true)} />
-      ) : null}
-      {live ? <PaymentProgressStrip projectId={id} orgId={orgId} status={status} now={now} /> : null}
-      {live ? <DiscussionBadge projectId={id} orgId={orgId} onOpen={onOpenDiscussion} /> : null}
+      {live && (
+        <LiveNotices
+          projectId={id}
+          orgId={orgId}
+          status={status}
+          now={now}
+          canUpdate={can.update}
+          onSetStatus={requestStatus}
+          onDelete={() => setDeleteOpen(true)}
+          onOpenDiscussion={onOpenDiscussion}
+        />
+      )}
       <JobHeaderDialogs
         project={project}
         writes={writes}

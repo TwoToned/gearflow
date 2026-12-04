@@ -334,9 +334,9 @@ export function withoutClientMoney(c: ClientSource): ClientSource {
 
 /**
  * `money` is decided by the caller (a server action passes `callerSeesJobCost()`; never derive it from the rows,
- * which a service-identity read always fills). Without it the file has no money columns at all.
+ * which a service-identity read always fills). REQUIRED, with no default: no export may infer money from its rows.
  */
-export function clientsCsv(rows: ClientSource[], money: boolean = rows.some((r) => r.outstanding != null)): string {
+export function clientsCsv(rows: ClientSource[], money: boolean): string {
   const head = ["Client", "Type", "Contact", "Email", "Open jobs", "Last job", "Status", ...(money ? ["Quoted", "Outstanding", "Lifetime"] : []), "Tags"];
   return toCsv(head, rows.map((c) => clientCsvRow(c, money)));
 }
@@ -451,7 +451,7 @@ export function withoutSupplierMoney(s: SupplierSource): SupplierSource {
 }
 
 /** `money` is the caller's job-cost visibility (see `clientsCsv`). */
-export function suppliersCsv(rows: SupplierSource[], money: boolean = rows.some((r) => r.spendYtd != null)): string {
+export function suppliersCsv(rows: SupplierSource[], money: boolean): string {
   const head = ["Supplier", "Contact", "Email", "Phone", "Account #", "Open orders", "Status", ...(money ? ["Spend YTD"] : []), "Tags"];
   return toCsv(head, rows.map((s) => supplierCsvRow(s, money)));
 }

@@ -50,8 +50,8 @@ describe("maintenance list view", () => {
   });
 
   it("the CSV carries Cost only when the server sent it", () => {
-    expect(maintenanceViewCsv([rec()]).split("\n")[0]).not.toContain("Cost");
-    expect(maintenanceViewCsv([rec({ cost: 120 })]).split("\n")[0]).toContain("Cost");
+    expect(maintenanceViewCsv([rec()], false).split("\n")[0]).not.toContain("Cost");
+    expect(maintenanceViewCsv([rec({ cost: 120 })], true).split("\n")[0]).toContain("Cost");
   });
 });
 

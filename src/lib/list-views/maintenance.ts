@@ -199,7 +199,7 @@ export function withoutMaintenanceCost(m: MaintenanceSource): MaintenanceSource 
 }
 
 /** `seesCost` is the caller's job-cost visibility (a server action passes `callerSeesJobCost()`, never a guess from the rows). */
-export function maintenanceViewCsv(rows: MaintenanceSource[], seesCost: boolean = rows.some((m) => "cost" in m)): string {
+export function maintenanceViewCsv(rows: MaintenanceSource[], seesCost: boolean): string {
   const head = ["Job", "Type", "Status", "Result", "Due", "Completed", "Assets", "Assigned", "Reported by", "Tags", ...(seesCost ? ["Cost"] : [])];
   const dayOf = (ms: number | null) => (ms == null ? "" : day(ms));
   const row = (m: MaintenanceSource): string[] => {

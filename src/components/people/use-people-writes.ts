@@ -151,7 +151,8 @@ export function useClientListWrites(orgId: string | undefined, seen: Seen<Client
     bulkTag: bulk.addTag,
     bulkExport(ids: string[]) {
       const rows = pick(ids);
-      downloadCsv(clientsCsv(rows), "clients.csv");
+      // These rows are the browser's own session read (already redacted for this user), never a service-identity payload.
+      downloadCsv(clientsCsv(rows, rows.some((r) => r.outstanding != null)), "clients.csv");
       toast.success(`Exported ${plural(rows.length, "client")}`);
     },
   };
@@ -168,7 +169,7 @@ export function useSupplierListWrites(orgId: string | undefined, seen: Seen<Supp
     bulkTag: bulk.addTag,
     bulkExport(ids: string[]) {
       const rows = pick(ids);
-      downloadCsv(suppliersCsv(rows), "suppliers.csv");
+      downloadCsv(suppliersCsv(rows, rows.some((r) => r.spendYtd != null)), "suppliers.csv");
       toast.success(`Exported ${plural(rows.length, "supplier")}`);
     },
   };

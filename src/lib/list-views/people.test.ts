@@ -123,12 +123,12 @@ describe("clientRowOf", () => {
 
 describe("exports go through the CSV formula guard", () => {
   it("a client named =cmd is quoted as text", () => {
-    expect(clientsCsv([client({ name: "=HYPERLINK(1)" })])).toContain("'=HYPERLINK(1)");
+    expect(clientsCsv([client({ name: "=HYPERLINK(1)" })], false)).toContain("'=HYPERLINK(1)");
   });
   it("supplier export includes Spend YTD only when present", () => {
     const s: SupplierSource = { id: "s", name: "Scene", contactName: null, email: null, phone: null, accountNumber: null, tags: ["a"], isActive: true, openOrders: 2 };
-    expect(suppliersCsv([s]).split("\n")[0]).not.toContain("Spend");
-    expect(suppliersCsv([{ ...s, spendYtd: 99 }]).split("\n")[0]).toContain("Spend YTD");
+    expect(suppliersCsv([s], false).split("\n")[0]).not.toContain("Spend");
+    expect(suppliersCsv([{ ...s, spendYtd: 99 }], true).split("\n")[0]).toContain("Spend YTD");
     expect(supplierRowOf({ ...s, spendYtd: 0 }).facts.spend).toEqual({ kind: "money", amount: null });
   });
   it("a truncated read shows spend as `at least`, never a confident total", () => {
@@ -136,7 +136,7 @@ describe("exports go through the CSV formula guard", () => {
     const partial = { ...s, spendYtd: 1200, spendPartial: true };
     expect(supplierRowOf(partial).facts.spend).toEqual({ kind: "text", label: "at least $1,200" });
     expect(supplierRowOf({ ...partial, spendPartial: false }).facts.spend).toEqual({ kind: "money", amount: 1200 });
-    expect(suppliersCsv([partial])).toContain("at least 1200");
+    expect(suppliersCsv([partial], true)).toContain("at least 1200");
     expect(supplierSubline({ open: 1, openOrders: 2, spendYtd: 1200, truncated: 1, spendPartial: 1 })).toContain("at least $1,200 this year");
   });
   it("dayLabel is UTC", () => {

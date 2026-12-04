@@ -149,11 +149,34 @@ export function PositionTiles({ readOnly = false, ...props }: TilesProps & {
   );
 }
 
+/**
+ * `$784.71 of $3,138.85`: the figure large, the `of …` reference smaller and muted on
+ * the same line (the prototype's `.num` + `.t-micro.muted`). On a phone it WRAPS
+ * rather than truncating: money is never cut off. Desktop keeps the one-line,
+ * single-weight headline it had. Presentation only: the words are `financePositionTiles`'.
+ */
+export function TileHeadline({ headline }: { headline: string }) {
+  const at = headline.indexOf(" of ");
+  const figure = at > 0 ? headline.slice(0, at) : headline;
+  const reference = at > 0 ? headline.slice(at + 1) : null;
+  return (
+    <dd className="text-[20px] font-semibold leading-tight tabular-nums text-ink max-md:break-words md:truncate">
+      {figure}
+      {reference ? (
+        <>
+          {" "}
+          <span className="max-md:text-caption max-md:font-normal max-md:text-muted">{reference}</span>
+        </>
+      ) : null}
+    </dd>
+  );
+}
+
 function Tile({ tile: t, children }: { tile: PositionTile; children?: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <dt className="t-overline text-fg-4">{t.label}</dt>
-      <dd className="truncate text-[20px] font-semibold leading-tight tabular-nums text-ink">{t.headline}</dd>
+      <TileHeadline headline={t.headline} />
       {t.pill ? (
         <dd>
           <StatusWord status={{ label: t.pill.label, intent: t.pill.intent }} />

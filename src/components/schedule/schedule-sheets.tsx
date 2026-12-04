@@ -14,6 +14,8 @@ import { intentStyles, getStatusIntent } from "@/lib/status-colors";
 import { moveSkipReason } from "@/lib/schedule-move";
 import { projectStatusLabels } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
+import { useFormatters } from "@/components/providers/format-provider";
+import type { JobSheetFacts } from "./use-schedule-extras";
 
 /**
  * The Schedule's two side sheets (spec §9o.3): the JOB sheet (a bar or label
@@ -45,24 +47,20 @@ function gearLine(j: ScheduleJob): string {
   return `${models} · ${units} · ${lines}`;
 }
 
-function ClashRows({ job }: { job: ScheduleJob }) {
-  if (job.clash === "unknown") {
-    return (
-      <p className="text-ui-text text-muted">
-        Not checked. This job&apos;s gear is more than the Schedule reads at once, so a clash can&apos;t be ruled out. Open the job to see it.
-      </p>
-    );
-  }
-  if (job.clashes.length === 0) return null;
+/** A clash row opens the model-day sheet of its first day in view (`onOpenClash(modelId, startMs)`); absent handler = plain text. */
+function ClashList({ title, rows, onOpenClash }: { title: string; rows: ScheduleJob["clashes"]; onOpenClash?: ClashOpener }) {
+  if (rows.length === 0) return null;
   return (
-    <section aria-label="Clashes" className="flex flex-col gap-2">
-      <h3 className="text-caption font-medium uppercase tracking-wide text-muted">Clashes</h3>
-      <ul className="flex flex-col gap-1.5">
-        {job.clashes.map((r) => {
+    <section aria-label={title} className="flex flex-col gap-2">
+      <h3 className="text-caption font-medium uppercase tracking-wide text-muted">
+        {title} <span className="font-mono normal-case">{rows.length}</span>
+      </h3>
+      <ul className="flex flex-col divide-y divide-line">
+        {rows.map((r) => {
           const word = r.layer === "hard" ? "short" : "would be short";
           const others = r.with.map((w) => w.projectNumber).join(", ");
-          return (
-            <li key={`${r.modelId}-${r.startMs}-${r.layer}`} className="text-ui-text text-ink">
+          const text = (
+            <>
               <span className={cn("font-medium", r.layer === "hard" ? intentStyles.error.text : intentStyles.warning.text)}>
                 {word} {r.short}
               </span>
@@ -71,6 +69,21 @@ function ClashRows({ job }: { job: ScheduleJob }) {
               {others && ` · with ${others}`}
               {" · "}
               <span className="text-muted">{span(keyOfMs(r.startMs), keyOfMs(r.endMs))}</span>
+            </>
+          );
+          return (
+            <li key={`${r.modelId}-${r.startMs}-${r.layer}`}>
+              {onOpenClash ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenClash(r.modelId, r.startMs)}
+                  className="min-h-11 w-full py-2 text-left text-ui-text text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+                >
+                  {text}
+                </button>
+              ) : (
+                <p className="py-2 text-ui-text text-ink">{text}</p>
+              )}
             </li>
           );
         })}
@@ -79,21 +92,66 @@ function ClashRows({ job }: { job: ScheduleJob }) {
   );
 }
 
-function Facts({ job, pmName }: { job: ScheduleJob; pmName: string | undefined }) {
+/** Hard shortfalls first (`Clashes`), then the pencilled ones as their own section (`Would clash if confirmed`). */
+function ClashRows({ job, onOpenClash }: { job: ScheduleJob; onOpenClash?: ClashOpener }) {
+  if (job.clash === "unknown") {
+    return (
+      <p className="text-ui-text text-muted">
+        Not checked. This job&apos;s gear is more than the Schedule reads at once, so a clash can&apos;t be ruled out. Open the job to see it.
+      </p>
+    );
+  }
+  return (
+    <>
+      <ClashList title="Clashes" rows={job.clashes.filter((r) => r.layer === "hard")} onOpenClash={onOpenClash} />
+      <ClashList title="Would clash if confirmed" rows={job.clashes.filter((r) => r.layer === "pencilled")} onOpenClash={onOpenClash} />
+    </>
+  );
+}
+
+type ClashOpener = (modelId: string, startMs: number) => void;
+
+/** `Wed 12 Nov – Fri 14 Nov · 3 days` (the job's rental days, both ends in the org's date format). */
+function whenLine(job: ScheduleJob): string {
+  const from = jobFrom(job);
+  const to = jobTo(job);
+  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+  const range = from === to ? formatWeekdayDayMonth(displayDate(from)) : `${formatWeekdayDayMonth(displayDate(from))} – ${formatWeekdayDayMonth(displayDate(to))}`;
+  return `${range} · ${days} ${days === 1 ? "day" : "days"}`;
+}
+
+function Facts({ job, pmName, facts }: { job: ScheduleJob; pmName: string | undefined; facts?: JobSheetFacts }) {
+  const { formatCurrency } = useFormatters();
   return (
     <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-2 text-ui-text">
       <dt className="text-muted">When</dt>
-      <dd className="text-ink">{span(jobFrom(job), jobTo(job))}</dd>
+      <dd className="text-ink">{whenLine(job)}</dd>
+      {facts?.truck && (
+        <>
+          <dt className="text-muted">Truck</dt>
+          <dd className="font-mono text-ink">{facts.truck}</dd>
+        </>
+      )}
       {job.clientName && (
         <>
           <dt className="text-muted">Client</dt>
-          <dd className="text-ink">{job.clientName}</dd>
+          <dd className="text-ink">
+            {job.clientName}
+            {facts?.contact && <span className="text-muted"> · {facts.contact}</span>}
+          </dd>
         </>
       )}
       {pmName && (
         <>
           <dt className="text-muted">PM</dt>
           <dd className="text-ink">{pmName}</dd>
+        </>
+      )}
+      {/* Absent (never $0) for a caller below the job-cost line; an unquoted job has no value to show. */}
+      {facts?.value && (
+        <>
+          <dt className="text-muted">Value</dt>
+          <dd className="font-mono text-ink">{formatCurrency(facts.value.total)}</dd>
         </>
       )}
       <dt className="text-muted">Gear</dt>
@@ -118,7 +176,22 @@ function LockedDates({ job }: { job: ScheduleJob }) {
   return why ? <p className="text-ui-text text-muted">{why}</p> : null;
 }
 
-export function JobSheet({ job, pmName, onClose, verbs }: { job: ScheduleJob | null; pmName: string | undefined; onClose: () => void; verbs?: JobSheetVerbs }) {
+export function JobSheet({
+  job,
+  facts,
+  pmName,
+  onClose,
+  verbs,
+  onOpenClash,
+}: {
+  job: ScheduleJob | null;
+  /** Truck, client contact and value (the opened job's point read); absent while it loads or for a role without them. */
+  facts?: JobSheetFacts;
+  pmName: string | undefined;
+  onClose: () => void;
+  verbs?: JobSheetVerbs;
+  onOpenClash?: ClashOpener;
+}) {
   const side = useSheetSide();
   const word = job ? clashWord(job) : null;
   return (
@@ -136,12 +209,18 @@ export function JobSheet({ job, pmName, onClose, verbs }: { job: ScheduleJob | n
                 {word && job.clash !== "unknown" && <span className={cn("font-medium", intentStyles[word.intent].text)}>{word.label}</span>}
               </SheetDescription>
             </SheetHeader>
-            <Facts job={job} pmName={pmName} />
-            <ClashRows job={job} />
+            <Facts job={job} pmName={pmName} facts={facts} />
+            <ClashRows job={job} onOpenClash={onOpenClash} />
             <LockedDates job={job} />
             <SheetFooter className="flex-col gap-2 sm:flex-col">
               <Button asChild>
                 <Link href={jobHref(job.id)}>Open job</Link>
+              </Button>
+              <Button asChild variant="line">
+                <Link href={jobHref(job.id, "equipment")}>Equipment ›</Link>
+              </Button>
+              <Button asChild variant="line">
+                <Link href={jobHref(job.id, "logistics")}>Logistics ›</Link>
               </Button>
               {verbs?.confirm && (
                 <Button type="button" variant="line" onClick={() => verbs.confirm!(job)}>
@@ -153,12 +232,6 @@ export function JobSheet({ job, pmName, onClose, verbs }: { job: ScheduleJob | n
                   Move dates…
                 </Button>
               )}
-              <Button asChild variant="line">
-                <Link href={jobHref(job.id, "equipment")}>Equipment ›</Link>
-              </Button>
-              <Button asChild variant="line">
-                <Link href={jobHref(job.id, "logistics")}>Logistics ›</Link>
-              </Button>
             </SheetFooter>
           </div>
         )}
@@ -167,7 +240,28 @@ export function JobSheet({ job, pmName, onClose, verbs }: { job: ScheduleJob | n
   );
 }
 
-export function DaySheet({ day, jobs, onOpenJob, onClose }: { day: string | null; jobs: ScheduleJob[]; onOpenJob: (id: string) => void; onClose: () => void }) {
+export interface ShortModel {
+  modelId: string;
+  name: string;
+  short: number;
+}
+
+export function DaySheet({
+  day,
+  jobs,
+  shortModels,
+  onOpenJob,
+  onOpenModel,
+  onClose,
+}: {
+  day: string | null;
+  jobs: ScheduleJob[];
+  /** Every model short that day (from the Gear read); absent while it loads. Each opens its model-day sheet. */
+  shortModels?: ShortModel[];
+  onOpenJob: (id: string) => void;
+  onOpenModel?: (modelId: string, day: string) => void;
+  onClose: () => void;
+}) {
   const side = useSheetSide();
   const on = day ? jobsOnDay(jobs, day) : [];
   return (
@@ -200,6 +294,27 @@ export function DaySheet({ day, jobs, onOpenJob, onClose }: { day: string | null
                 );
               })}
             </ul>
+            {shortModels && shortModels.length > 0 && onOpenModel && (
+              <section aria-label="Short" className="flex flex-col gap-2">
+                <h3 className="text-caption font-medium uppercase tracking-wide text-muted">
+                  Short <span className="font-mono normal-case">{shortModels.length}</span>
+                </h3>
+                <ul className="flex flex-col divide-y divide-line">
+                  {shortModels.map((m) => (
+                    <li key={m.modelId}>
+                      <button
+                        type="button"
+                        onClick={() => onOpenModel(m.modelId, day!)}
+                        className="flex min-h-11 w-full items-center gap-2 py-2 text-left text-ui-text text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+                      >
+                        <span className="min-w-0 flex-1 truncate">{m.name}</span>
+                        <span className={cn("shrink-0 font-medium", intentStyles.error.text)}>short {m.short}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
         )}
       </SheetContent>

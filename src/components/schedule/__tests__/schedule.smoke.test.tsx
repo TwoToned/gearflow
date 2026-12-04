@@ -49,7 +49,7 @@ vi.mock("@/hooks/use-native-project-writes", () => ({
   useNativeProjectStatus: () => ({ updateStatus: vi.fn() }),
   useProjectWrites: () => ({ updateSchedule: vi.fn(), undoUpdate: vi.fn() }),
 }));
-vi.mock("convex/react", () => ({ useConvex: () => ({ query: vi.fn() }) }));
+vi.mock("convex/react", () => ({ useConvex: () => ({ query: vi.fn() }), useMutation: () => vi.fn() }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 const ms = (d: string) => Date.parse(`${d}T00:00:00.000Z`);
@@ -93,6 +93,10 @@ vi.mock("@/hooks/use-authed-query", async () => {
         q.jobsCalled += 1;
         q.args = args;
         return { truncated: q.truncated, models: [{ id: "m1", name: "EM4 receiver", categoryId: "cat1" }], jobs: q.jobs ?? jobs };
+      }
+      if (getFunctionName(f) === "scheduleBoard:jobSheetFacts") return { truck: "NXT-482 · 6 t", contact: "Pia Picked", value: { total: 4200 } };
+      if (getFunctionName(f) === "scheduleBoard:subHireRequests") {
+        return { truncated: false, rows: [{ modelId: "m1", orderId: "o1", orderNumber: "SH-0001", status: "DRAFT", supplierName: "Scene Change", quantity: 2, startMs: ms("2026-11-10"), endMs: ms("2026-11-12") }] };
       }
       return undefined;
     },
@@ -177,6 +181,24 @@ describe("Schedule (smoke)", () => {
     expect(within(sheet).getByRole("link", { name: "Open job" }).getAttribute("href")).toBe("/projects/2337");
     expect(within(sheet).getByRole("link", { name: "Equipment ›" }).getAttribute("href")).toBe("/projects/2337?tab=equipment");
     expect(within(sheet).getByRole("link", { name: "Logistics ›" }).getAttribute("href")).toBe("/projects/2337?tab=logistics");
+  });
+
+  it("a job sheet's facts carry the weekday range and day count; a clash row opens the model-day sheet", async () => {
+    nav.search = "job=2337";
+    render(<SchedulePage />);
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText("Tue, 10 Nov – Thu, 12 Nov · 3 days")).toBeTruthy();
+    const row = within(within(sheet).getByRole("region", { name: "Clashes" })).getByRole("button");
+    await userEvent.setup().click(row);
+    expect(nav.push).toHaveBeenLastCalledWith("/availability?cell=m1%3A2026-11-11", { scroll: false });
+  });
+
+  it("a pencilled job's clash rows are their own section, Would clash if confirmed", async () => {
+    nav.search = "job=2350";
+    render(<SchedulePage />);
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).queryByRole("region", { name: "Clashes" })).toBeNull();
+    expect(within(sheet).getByRole("region", { name: "Would clash if confirmed" })).toBeTruthy();
   });
 
   it("a pencilled job's sheet says it holds nothing and what it would be short; an unchecked one says so in words", async () => {
@@ -327,6 +349,22 @@ describe("Schedule, Gear view (D81)", () => {
     expect(within(screen.getByRole("table")).getAllByText("1 short")).toHaveLength(1);
   });
 
+  it("the job sheet adds Truck, the client contact and Value; the model-day sheet lists Sub-hire requested", async () => {
+    nav.search = "job=2337";
+    const first = render(<SchedulePage />);
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText("NXT-482 · 6 t")).toBeTruthy();
+    expect(within(sheet).getByText(/Pia Picked/)).toBeTruthy();
+    expect(within(sheet).getByText("Value")).toBeTruthy();
+    first.unmount();
+    nav.search = "view=gear&cell=m1%3A2026-11-11";
+    render(<SchedulePage />);
+    const gear = await screen.findByRole("dialog");
+    expect(within(gear).getByText("Sub-hire requested")).toBeTruthy();
+    expect(within(gear).getByText("Scene Change")).toBeTruthy();
+    expect(within(gear).getByText(/shortfall stays until the gear arrives/)).toBeTruthy();
+  });
+
   it("Month shrinks a cell to the number, -2 for a shortfall", () => {
     nav.search = "view=gear&zoom=month&date=2026-11-01";
     q.rows = gearRows.slice(0, 1).map((r) => ({ ...r, cells: Array.from({ length: 30 }, (_, i) => (i === 10 ? cell({ free: -2, short: 2, held: 14 }) : cell({ free: 12 }))) }));
@@ -345,7 +383,9 @@ describe("Schedule, Gear view (D81)", () => {
     nav.search = "view=gear&cell=m1:2026-11-11";
     render(<SchedulePage />);
     const sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByText("Serviceable").nextSibling?.textContent).toBe("11");
+    expect(within(sheet).getByText("Serviceable").nextSibling?.textContent).toBe("11 · 1 in service");
+    expect(within(sheet).getByText("Audio")).toBeTruthy(); // the category kicker
+    expect(within(sheet).getByText("short 2")).toBeTruthy(); // the head's word
     expect(within(sheet).getByText("Held").nextSibling?.textContent).toBe("14");
     expect(within(sheet).getByText("Free").nextSibling?.textContent).toBe("-2");
     const heldBy = within(sheet).getByRole("region", { name: "Held by" });
@@ -436,7 +476,7 @@ describe("Schedule, Gear view (D81)", () => {
     const list = screen.getByRole("list", { name: /Gear on 2026-11-11/ });
     expect(within(list).getByText("short 2")).toBeTruthy();
     expect(within(list).getByText("not checked")).toBeTruthy();
-    await user.click(within(list).getByRole("button", { name: /EM4 receiver/ }));
+    await user.click(within(list).getByRole("button", { name: /^EM4 receiver(?! actions)/ }));
     expect(nav.push).toHaveBeenCalledWith("/availability?view=gear&cell=m1%3A2026-11-11", { scroll: false });
     await user.click(screen.getByRole("tab", { name: /Fri 13/ }));
     expect(nav.push).toHaveBeenLastCalledWith("/availability?view=gear&day=2026-11-13", { scroll: false });

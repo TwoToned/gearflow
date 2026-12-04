@@ -202,8 +202,10 @@ describe("More sheet", () => {
     expect(within(dialog).getByText("Plan")).toBeTruthy();
   });
 
-  it("holds Theme and Sign out; Organisation › appears only with 2+ memberships and switches", async () => {
+  it("the head reads `Role · Org ▾` and opens the account menu: Theme and Sign out; Organisation › appears only with 2+ memberships and switches", async () => {
     let dialog = await open();
+    expect(within(dialog).queryByRole("button", { name: "Light" })).toBeNull(); // not inline any more
+    fireEvent.click(within(dialog).getByLabelText("Account menu"));
     expect(within(dialog).getByRole("button", { name: "Light" })).toBeTruthy();
     expect(within(dialog).queryByText("Organisation")).toBeNull();
     fireEvent.click(within(dialog).getByText("Sign out"));
@@ -216,6 +218,8 @@ describe("More sheet", () => {
       { id: "org_2", name: "Hire Co", slug: "hc", role: "viewer" },
     ];
     dialog = await open();
+    expect(within(dialog).getByText("Owner · Two Toned ▾")).toBeTruthy();
+    fireEvent.click(within(dialog).getByLabelText("Account menu"));
     fireEvent.click(within(dialog).getByText("Organisation"));
     fireEvent.click(within(dialog).getByText("Hire Co"));
     expect(switchTo).toHaveBeenCalledWith("org_2");

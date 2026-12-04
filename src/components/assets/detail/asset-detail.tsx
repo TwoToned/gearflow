@@ -138,6 +138,7 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
         meta={meta}
         onEdit={may.update ? openEdit : undefined}
         menu={menu}
+        phoneIdentity={[assetStatusLabels[asset.status] ?? formatLabel(asset.status), asset.model?.name, asset.location?.name].filter(Boolean).join(" · ")}
       />
       <TabStrip
         items={assetTabItems({ maintenance: asset.maintenanceLinks.length, history: asset.lineItems.length, files: photoCount(asset) })}

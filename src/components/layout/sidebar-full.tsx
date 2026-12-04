@@ -79,7 +79,7 @@ function ModuleRow({ item, ctx }: { item: NavItem; ctx: RowCtx }) {
             navTone(item.hue, active),
           )}
         >
-          <Icon className="size-4 shrink-0" />
+          <Icon className={cn("size-4 shrink-0", navHueText(item.hue))} />
           <span className="truncate">{item.label}</span>
         </NavLink>
         {subs.length > 0 && !active && (

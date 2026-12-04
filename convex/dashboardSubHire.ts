@@ -27,11 +27,16 @@ export const bundle = query({
       .filter((sh) => sh.status !== "CANCELLED" && sh.hireStart != null && (sh.hireStart as number) >= monthStart)
       .reduce((sum, sh) => sum + (sh.totalCost ?? 0), 0);
 
-    const overdueReturns = subHires.filter(
-      (sh) => sh.status === "ON_HIRE" && sh.hireEnd != null && (sh.hireEnd as number) < now,
-    ).length;
+    const overdue = subHires
+      .filter((sh) => sh.status === "ON_HIRE" && sh.hireEnd != null && (sh.hireEnd as number) < now)
+      .sort((a, b) => (a.hireEnd as number) - (b.hireEnd as number));
+    const overdueReturns = overdue.length;
+    // The longest-overdue order, for Home's `SH-0012 Scene Change` detail line (no money).
+    const first = overdue[0];
+    const supplier = first ? await ctx.db.query("suppliers").withIndex("by_cuid", (q) => q.eq("id", first.supplierId)).first() : null;
+    const firstOverdue = first ? { orderNumber: first.orderNumber, supplierName: supplier && supplier.organizationId === orgId ? supplier.name : null } : null;
 
-    return { activeSubHires, monthlySubHireCost, overdueReturns };
+    return { activeSubHires, monthlySubHireCost, overdueReturns, firstOverdue };
   },
 });
 

@@ -4,7 +4,12 @@ import type { ReactNode } from "react";
 import { useFormatters } from "@/components/providers/format-provider";
 import { cn } from "@/lib/utils";
 import { PROJECT_TYPE_LABELS } from "@/lib/project-type-labels";
-import { rentalDatesLabel } from "@/lib/job-header";
+import { rentalDayCount, rentalRangeLabel, rentalDatesLabel } from "@/lib/job-header";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { StatusWord } from "@/components/ui/status-word";
+import { getStatusIntent } from "@/lib/status-colors";
+import type { ActionMenuSpec } from "@/lib/primitives/types";
+import { categoryCount, unpricedCount } from "./wizard-sections";
 import type { ProjectFormValues } from "@/lib/validations/project";
 import { AvailabilityLine, type Overlap } from "./availability-line";
 import type { WizardLines } from "./step-what";
@@ -22,12 +27,16 @@ const STARTS: { value: StartStatus; label: string }[] = [
  * derived totals and the discount is the server's `discountAmount` (no cents).
  */
 export function StepReview({
-  values, clientName, locationName, managerCount, number, data, discountAmount, others, startsAs, onStartsAs, onEdit,
+  values, clientName, contactName, locationName, managerCount, managerNames, number, data, discountAmount, others, startsAs, onStartsAs, onEdit,
 }: {
   values: ProjectFormValues;
   clientName?: string;
+  /** The picked client contact's name. */
+  contactName?: string;
   locationName?: string;
   managerCount: number;
+  /** The managers' names, when the wizard resolved them (else the count prints). */
+  managerNames?: string[];
   number?: string;
   data: WizardLines;
   discountAmount: number;
@@ -44,9 +53,9 @@ export function StepReview({
       <Section title="Job" onEdit={() => onEdit("who")}>
         <Row label="Name" value={values.name} />
         <Row label="Code" value={number ?? values.projectNumber} mono />
-        <Row label="Client" value={clientName} />
+        <Row label="Client" value={[clientName, contactName].filter(Boolean).join(" · ") || undefined} />
         <Row label="Type" value={values.type ? PROJECT_TYPE_LABELS[values.type] : undefined} />
-        <Row label="Managers" value={managerCount ? `${managerCount} assigned` : undefined} />
+        <Row label="Managers" value={managerNames?.length ? managerNames.join(", ") : managerCount ? `${managerCount} assigned` : undefined} />
         <Row label="Tags" value={values.tags?.length ? values.tags.join(", ") : undefined} />
       </Section>
       <Section title="When" onEdit={() => onEdit("who")}>
@@ -56,30 +65,48 @@ export function StepReview({
       </Section>
       <Section title="Where" onEdit={() => onEdit("who")}>
         <Row label="Location" value={locationName} />
-        <Row label="Site contact" value={values.siteContactName} />
+        <Row label="Site contact" value={[values.siteContactName, values.siteContactPhone].filter(Boolean).join(" · ") || undefined} />
       </Section>
       <Section title={`What ${data.lines.length}`} onEdit={() => onEdit("what")}>
-        <WhatBody data={data} discountAmount={discountAmount} />
+        <WhatBody data={data} discountAmount={discountAmount} days={rentalDayCount(values.rentalStartDate as string | undefined, values.rentalEndDate as string | undefined)} />
       </Section>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-table-cell" role="group" aria-label="Starts as">
-        <span className="text-muted">Starts as</span>
-        {STARTS.map((s) => (
-          <button
-            key={s.value}
-            type="button"
-            aria-pressed={startsAs === s.value}
-            onClick={() => onStartsAs(s.value)}
-            className={cn("min-h-11 border-b-2 px-1 md:min-h-8", startsAs === s.value ? "border-red font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink")}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
+      <StartsAs value={startsAs} onChange={onStartsAs} />
+      <p className="t-micro text-muted">Status moves on from the Overview stepper once the job exists.</p>
+      <p className="text-table-cell text-ink-2">
+        <span className="text-muted">Creates</span> Job {number ?? values.projectNumber ?? ""} as {STARTS.find((s) => s.value === startsAs)?.label} · {data.lines.length} line
+        {data.lines.length === 1 ? "" : "s"}
+        {managerCount > 0 ? ` · ${managerCount} manager${managerCount === 1 ? "" : "s"}` : ""}. Finishes the draft you already have.
+      </p>
     </div>
   );
 }
 
-function WhatBody({ data, discountAmount }: { data: WizardLines; discountAmount: number }) {
+/** `Starts as ● Quoting ▾`: the status as a dot-word, its menu the two statuses a new job can start as. */
+function StartsAs({ value, onChange }: { value: StartStatus; onChange: (s: StartStatus) => void }) {
+  const spec: ActionMenuSpec = {
+    items: STARTS.map((s) => ({ key: s.value, label: s.label, group: "edit" as const, onSelect: () => onChange(s.value) })),
+  };
+  const current = STARTS.find((s) => s.value === value) ?? STARTS[0];
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-table-cell">
+      <span className="text-muted">Starts as</span>
+      <ActionMenu
+        spec={spec}
+        label="Starts as"
+        trigger={
+          <button type="button" aria-label={`Starts as ${current.label}`} className="inline-flex min-h-11 items-center gap-1 md:min-h-8">
+            <StatusWord status={{ label: current.label, intent: getStatusIntent("project", current.value) }} />
+            <span aria-hidden="true" className="text-faint">▾</span>
+          </button>
+        }
+      />
+    </div>
+  );
+}
+
+function WhatBody({ data, discountAmount, days }: { data: WizardLines; discountAmount: number; days: number | null }) {
+  const unpriced = unpricedCount(data.lines);
+  const cats = categoryCount(data.sections);
   const { formatCurrency } = useFormatters();
   const money = (n: number) => formatCurrency(n, { cents: false });
   return (
@@ -88,6 +115,10 @@ function WhatBody({ data, discountAmount }: { data: WizardLines; discountAmount:
         <p className="text-ui-text text-muted">No gear yet. You can add it from the job after it is created.</p>
       ) : (
         <>
+          <p className="text-ui-text text-ink-2">
+            {data.lines.length} line{data.lines.length === 1 ? "" : "s"} in {cats} categor{cats === 1 ? "y" : "ies"}
+            {unpriced > 0 && <> · <span className="text-warn">{unpriced} unpriced</span></>}
+          </p>
           <ul className="text-ui-text text-ink">
             {data.lines.slice(0, 8).map((l) => (
               <li key={l.id} className="truncate">{l.quantity} × {l.description}</li>
@@ -95,7 +126,7 @@ function WhatBody({ data, discountAmount }: { data: WizardLines; discountAmount:
             {data.lines.length > 8 && <li className="text-muted">+{data.lines.length - 8} more</li>}
           </ul>
           <p className="mt-2 font-mono text-table-cell text-ink-2">
-            Hire {money(data.total)} · Discount {money(discountAmount)} · Total ex GST {money(data.total - discountAmount)}
+            Hire{days ? ` (${days} day${days === 1 ? "" : "s"})` : ""} {money(data.total)} · Discount {money(discountAmount)} · Total ex GST {money(data.total - discountAmount)}
           </p>
         </>
       )}
@@ -105,7 +136,9 @@ function WhatBody({ data, discountAmount }: { data: WizardLines; discountAmount:
 }
 
 const windowText = (v: ProjectFormValues) =>
-  v.projectStartDate || v.projectEndDate ? `${v.projectStartDate ?? "…"} – ${v.projectEndDate ?? "…"}` : "Same as rental";
+  v.projectStartDate || v.projectEndDate
+    ? (rentalRangeLabel(v.projectStartDate as string | undefined, (v.projectEndDate || v.projectStartDate) as string | undefined) ?? `${v.projectStartDate ?? "…"} – ${v.projectEndDate ?? "…"}`)
+    : "Same as rental";
 
 function Section({ title, onEdit, children }: { title: string; onEdit: () => void; children: ReactNode }) {
   return (

@@ -15,11 +15,14 @@ import type { ProjectSchedulePatch } from "@/lib/validations/project";
 /** The most jobs one bulk Confirm or Move acts on (the server's agent cap is 50; each row is still gated server-side). */
 export const MAX_SCHEDULE_BULK = 50;
 
-/** `Move by`: a week or a day either way. */
+/** `Move by` (§9o.5): a week, two days or a day earlier; one, two or three days or a week later. */
 export const MOVE_OPTIONS = [
   { days: -7, label: "1 week earlier" },
+  { days: -2, label: "2 days earlier" },
   { days: -1, label: "1 day earlier" },
   { days: 1, label: "1 day later" },
+  { days: 2, label: "2 days later" },
+  { days: 3, label: "3 days later" },
   { days: 7, label: "1 week later" },
 ] as const;
 

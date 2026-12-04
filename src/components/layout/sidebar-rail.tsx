@@ -32,7 +32,7 @@ function RailFace({ item }: { item: NavItem }) {
   const Icon = NAV_ICONS[item.icon];
   return (
     <>
-      <Icon className="size-5" />
+      <Icon className={cn("size-5", navHueText(item.hue))} />
       <span className="text-[10.5px] font-medium leading-none">{item.label}</span>
     </>
   );

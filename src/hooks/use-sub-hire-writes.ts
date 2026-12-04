@@ -96,6 +96,8 @@ export function useSubHireWrites() {
   const unlinkOrderM = useMutation(api.subHiresWrites.unlinkSubHireFromSupplierOrderNative);
   const coverShortfallM = useMutation(api.subHiresWrites.coverShortfallNative);
   const undoShortfallM = useMutation(api.subHiresWrites.undoShortfallNative);
+  const coverShortfallManyM = useMutation(api.subHireShortfallManyWrites.coverShortfallManyNative);
+  const undoShortfallManyM = useMutation(api.subHireShortfallManyWrites.undoShortfallManyNative);
 
   const actor = () => ({
     userId: session?.user.id ?? "",
@@ -257,6 +259,37 @@ export function useSubHireWrites() {
         });
       };
       return { orderId: r.orderId, itemId: r.itemId, createdOrder: r.createdOrder, undo };
+    },
+
+    /**
+     * Cover several models' shortfalls across several jobs in ONE all-or-nothing write (the Schedule's
+     * bulk `Sub-hire n short`; `convex/lib/subHireCoverBatch.ts`). The server resolves each job's stock
+     * line, draft order and charge; only the per-model supplier, cost, pricing and duration come from here.
+     * Returns the ONE undo closure (a guarded reverse that refuses if anything moved on).
+     */
+    coverShortfallMany: async (
+      models: {
+        modelId: string;
+        supplierId: string;
+        pricingType: SubHireItemInput["pricingType"];
+        unitCost: number;
+        duration: number;
+        jobs: { projectId: string; quantity: number }[];
+      }[],
+    ): Promise<{ covers: { orderId: string; itemId: string; createdOrder: boolean }[]; undo: () => Promise<void> }> => {
+      const org = requireOrg();
+      const r = await coverShortfallManyM({
+        orgId: org,
+        models: models.map((m) => ({ ...m, jobs: m.jobs.map((j) => ({ ...j, newOrderId: createId(), itemId: createId() })) })),
+        now: Date.now(),
+        actor: actor(),
+        auditId: createId(),
+      });
+      const covers = r.covers.map((c) => ({ orderId: c.orderId, itemId: c.itemId, createdOrder: c.createdOrder }));
+      const undo = async () => {
+        await undoShortfallManyM({ orgId: org, covers: covers.map((c) => ({ orderId: c.orderId, itemId: c.itemId })), now: Date.now(), actor: actor(), auditId: createId() });
+      };
+      return { covers, undo };
     },
 
     removeItem: async (itemId: string): Promise<void> => {

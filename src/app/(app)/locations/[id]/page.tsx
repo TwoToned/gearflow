@@ -286,9 +286,18 @@ function LocationDetailContent({ params }: { params: Promise<{ id: string }> }) 
     },
   ];
 
+  // The phone header carries this ⋯ and the identity line (`12 stored here · 2 out`); the hero's own ⋯ hides on a phone.
+  const pageMenu = buildLocationActions({
+    title: location.name,
+    onMoveContents: canMove ? () => setMoveOpen(true) : undefined,
+    onPrintLabel: canUpdate ? () => setLabelsOpen(true) : undefined,
+    onDelete: canDelete ? () => deleteMutation.mutate() : undefined,
+  });
+  const identity = [`${here.stored} stored here`, here.deployed > 0 ? `${here.deployed} out on a job` : null].filter(Boolean).join(" · ");
+
   return (
     <>
-      <PageMeta title={location.name} />
+      <PageMeta title={location.name} identity={identity} menu={pageMenu} />
       <FadeIn>
         <div className="space-y-6">
           {/* ── Hero card (breadcrumb + identity + actions) ──────────── */}
@@ -375,15 +384,7 @@ function LocationDetailContent({ params }: { params: Promise<{ id: string }> }) 
                     <span className="hidden sm:inline">Edit</span>
                   </Button>
                 )}
-                <ActionMenu
-                  label="Location actions"
-                  spec={buildLocationActions({
-                    title: location.name,
-                    onMoveContents: canMove ? () => setMoveOpen(true) : undefined,
-                    onPrintLabel: canUpdate ? () => setLabelsOpen(true) : undefined,
-                    onDelete: canDelete ? () => deleteMutation.mutate() : undefined,
-                  })}
-                />
+                <ActionMenu label="Location actions" spec={pageMenu} className="max-md:hidden" />
               </div>
             </div>
 

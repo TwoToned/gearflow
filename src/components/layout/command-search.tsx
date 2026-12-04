@@ -84,7 +84,7 @@ export function CommandSearch() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           aria-describedby={undefined}
-          className={`gap-0 overflow-hidden p-0 [&>button:last-child]:hidden [&>[data-radix-dialog-close]]:hidden ${isMobile ? "flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col rounded-none border-0" : "sm:max-w-lg"}`}
+          className={`gap-0 overflow-hidden p-0 [&>button:last-child]:hidden [&>[data-radix-dialog-close]]:hidden ${isMobile ? "flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col rounded-none border-0" : "sm:max-w-[660px]"}`}
           style={isMobile ? { paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" } : undefined}
         >
           <DialogTitle className="sr-only">Search or jump to</DialogTitle>

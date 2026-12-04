@@ -224,6 +224,14 @@ export function formatDateWithTime(
   });
 }
 
+/** Clock time only, 24 hour (e.g. "09:14") \u2014 a transcript or feed row's mono time. */
+export function formatClockTime(
+  date: string | Date | number | null | undefined,
+  config: FormatConfig = DEFAULT_FORMAT_CONFIG,
+): string {
+  return formatDateWithOptions(date == null ? date : new Date(date), config, { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
 /** Month + year only \u2014 calendar headers (e.g. "July 2024"). */
 export function formatMonthYear(
   date: string | Date | null | undefined,

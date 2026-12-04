@@ -12,7 +12,7 @@ import {
 } from "./lib/searchScore";
 import { getPrimaryContact, type ClientContactLike } from "./lib/clientContactCore";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
-import { filterReadable, readableSearchTypes, type SearchResultType as LibSearchResultType } from "./lib/searchResultResource";
+import { filterReadable, jobDates, readableSearchTypes, type SearchResultType as LibSearchResultType } from "./lib/searchResultResource";
 
 /**
  * Native global search — the LIVE-Convex replacement for the frozen-Postgres
@@ -71,6 +71,8 @@ export type SearchResult = {
   relevance: number;
   isChild?: boolean;
   status?: string;
+  /** A job's rental window (ms), so the palette can print its dates. Absent for a job with none. */
+  dates?: { startMs: number; endMs: number };
 };
 
 // Convex's per-table index typing can't express "scan by_organizationId across an
@@ -552,7 +554,8 @@ export const search = query({
         results.push({
           id: str(a.id), type: "asset", isChild: true,
           title: str(a.assetTag) + (a.customName ? ` — ${str(a.customName)}` : ""),
-          subtitle: str(a.status) + (a.serialNumber ? ` · SN: ${str(a.serialNumber)}` : ""),
+          // The status is its own dot-word on the palette row, so the sub keeps only the serial.
+          subtitle: a.serialNumber ? `SN: ${str(a.serialNumber)}` : null, status: str(a.status),
           href: `/assets/registry/${str(a.id)}`, relevance: 0,
         });
       }
@@ -588,7 +591,7 @@ export const search = query({
       results.push({
         id: a.id, type: "asset",
         title: a.assetTag + (a.customName ? ` — ${a.customName}` : ""),
-        subtitle: a.modelName + (a.serialNumber ? ` · SN: ${a.serialNumber}` : ""),
+        subtitle: a.modelName + (a.serialNumber ? ` · SN: ${a.serialNumber}` : ""), status: a.status,
         href: `/assets/registry/${a.id}`, relevance: a.q,
       });
     }
@@ -614,7 +617,7 @@ export const search = query({
         results.push({
           id: str(p.id), type: "project", isChild: true,
           title: `${str(p.projectNumber)} — ${str(p.name)}`, subtitle: str(p.status),
-          href: `/projects/${str(p.id)}`, relevance: 0, status: str(p.status),
+          href: `/projects/${str(p.id)}`, relevance: 0, status: str(p.status), dates: jobDates(p),
         });
       }
     }
@@ -624,7 +627,7 @@ export const search = query({
       results.push({
         id: p.id, type: "project",
         title: `${p.projectNumber} — ${p.name}`, subtitle: p.clientName || p.status || null,
-        href: `/projects/${p.id}`, relevance: p.q, status: p.status,
+        href: `/projects/${p.id}`, relevance: p.q, status: p.status, dates: jobDates(p),
       });
     }
 
@@ -655,7 +658,7 @@ export const search = query({
         results.push({
           id: str(a.id), type: "asset", isChild: true,
           title: str(a.assetTag) + (a.customName ? ` — ${str(a.customName)}` : ""),
-          subtitle: a.modelId ? modelById.get(str(a.modelId))?.name ?? "" : "",
+          subtitle: a.modelId ? modelById.get(str(a.modelId))?.name ?? "" : "", status: str(a.status),
           href: `/assets/registry/${str(a.id)}`, relevance: 0,
         });
       }

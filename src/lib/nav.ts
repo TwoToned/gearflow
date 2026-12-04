@@ -122,7 +122,7 @@ export const NAV: readonly NavItem[] = [
   // Group 2 — "More". No hue: these are lookups, not workspaces.
   { key: "clients", label: "Clients", url: "/clients", icon: "clients", hue: null, group: 2, moreGroup: "people", resource: "client", count: "clients" },
   { key: "suppliers", label: "Suppliers", url: "/suppliers", icon: "suppliers", hue: null, group: 2, moreGroup: "people", resource: "supplier", count: "suppliers" },
-  { key: "locations", label: "Locations", url: "/locations", icon: "locations", hue: null, group: 2, moreGroup: "people", resource: "location", count: "locations" },
+  { key: "locations", label: "Locations", url: "/locations", icon: "locations", hue: null, group: 2, moreGroup: "gear", resource: "location", count: "locations" },
   { key: "activity", label: "Activity", url: "/activity", icon: "activity", hue: null, group: 2, moreGroup: "account", resource: "reports" },
 ];
 
@@ -216,11 +216,25 @@ export function bottomNavActive(pathname: string): BottomNavKey | "more" | null 
   return (BOTTOM_NAV_KEYS as readonly string[]).includes(item.key) ? (item.key as BottomNavKey) : "more";
 }
 
+/** The More sheet's row order per group (prototype `moreItems()`, §6d.6); a key not listed keeps NAV order after these. */
+const MORE_ROW_ORDER: Record<MoreGroup, readonly string[]> = {
+  plan: ["schedule", "finance", "overbookings", "job-templates"],
+  gear: ["crew", "assets", "test-and-tag", "maintenance", "locations", "warehouse-returns"],
+  people: ["clients", "suppliers"],
+  account: [],
+};
+const rank = (order: readonly string[], key: string): number => {
+  const i = order.indexOf(key);
+  return i < 0 ? order.length : i;
+};
+
 export interface MoreRow {
   key: string;
   label: string;
   url: string;
   icon: NavIconKey;
+  /** The module's hue: the row's icon wears it (the prototype's `.moresheet .mi .ic`). */
+  hue: NavHue | null;
   /** Drill-down targets (`Open X ›` + these). Empty = a plain link. */
   subs: readonly NavSub[];
   /** The trailing count, from the NAV row. */
@@ -240,11 +254,17 @@ export function moreSheetGroups(items: readonly NavItem[]): { group: MoreGroup; 
     const rows = byGroup.get(item.moreGroup)!;
     if ((BOTTOM_NAV_KEYS as readonly string[]).includes(item.key)) {
       for (const s of item.subs ?? []) {
-        rows.push({ key: s.key, label: s.moreLabel ?? s.label, url: s.url, icon: s.icon, subs: [], count: s.count });
+        // Scan is the raised bottom-bar circle already: no second row for it in More (§6d.6).
+        if (s.key === "warehouse-scan") continue;
+        rows.push({ key: s.key, label: s.moreLabel ?? s.label, url: s.url, icon: s.icon, hue: item.hue, subs: [], count: s.count });
       }
     } else {
-      rows.push({ key: item.key, label: item.label, url: item.url, icon: item.icon, subs: item.subs ?? [], count: item.count });
+      rows.push({ key: item.key, label: item.label, url: item.url, icon: item.icon, hue: item.hue, subs: item.subs ?? [], count: item.count });
     }
+  }
+  for (const [group, rows] of byGroup) {
+    const order = MORE_ROW_ORDER[group];
+    rows.sort((a, b) => rank(order, a.key) - rank(order, b.key));
   }
   return MORE_GROUP_ORDER.map((group) => ({ group, label: MORE_GROUP_LABELS[group], rows: byGroup.get(group)! })).filter(
     (g) => g.rows.length > 0,

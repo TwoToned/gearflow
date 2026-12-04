@@ -1,4 +1,4 @@
-import { CheckCircle2, Copy, ExternalLink, Pencil, Printer, RotateCcw } from "lucide-react";
+import { CheckCircle2, Copy, ExternalLink, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 
@@ -10,7 +10,8 @@ import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/ty
  * no exact reverse until the kit record's snapshot design lands.
  */
 export interface KitActionCtx {
-  onOpen: () => void;
+  /** The list row's `Open`; absent on the kit's own page (it is already open). */
+  onOpen?: () => void;
   onEdit?: () => void;
   /** Opens the Kit sheet pre-filled with this kit's own fields (members are not copied). */
   onDuplicate?: () => void;
@@ -18,13 +19,15 @@ export interface KitActionCtx {
   onMarkComplete?: () => void;
   /** Present only for a kit that is out. */
   onForceReturn?: () => void;
+  /** The kit page's own Delete (its dialog confirms); the list has no delete verb. */
+  onDelete?: () => void;
 }
 
 type Entry = ActionItem | false | undefined | null;
 
 export function buildKitActions(title: string, ctx: KitActionCtx): ActionMenuSpec {
   const entries: Entry[] = [
-    { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
+    ctx.onOpen && { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
     ctx.onEdit && { key: "edit", label: "Edit", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
     ctx.onDuplicate && { key: "duplicate", label: "Duplicate…", group: "organise", icon: Copy, onSelect: ctx.onDuplicate },
     ctx.onMarkComplete && { key: "mark-complete", label: "Mark complete", group: "organise", icon: CheckCircle2, onSelect: ctx.onMarkComplete },
@@ -41,6 +44,7 @@ export function buildKitActions(title: string, ctx: KitActionCtx): ActionMenuSpe
         confirmLabel: "Force return",
       },
     },
+    ctx.onDelete && { key: "delete", label: "Delete…", group: "danger", icon: Trash2, danger: true, onSelect: ctx.onDelete },
   ];
   return { items: entries.filter((e): e is ActionItem => !!e) };
 }

@@ -8,6 +8,8 @@ import { useStableNow } from "@/hooks/use-stable-now";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusWord } from "@/components/ui/status-word";
 import { WidgetCount } from "@/components/dashboard/widget-chrome";
+import { HomeJobRowMenu } from "@/components/dashboard/widgets/home-job-row-menu";
+import { useCanDo } from "@/lib/use-permissions";
 import { floorBackText } from "@/lib/home-rows";
 import { jobStatusLabel } from "@/lib/list-views/jobs";
 import { getStatusIntent } from "@/lib/status-colors";
@@ -23,10 +25,14 @@ interface LiveJob {
 }
 
 function LiveJobRow({ job, now }: { job: LiveJob; now: number }) {
+  const canFloor = useCanDo("warehouse", "read");
   const back = floorBackText(job.rentalEndDate ? new Date(job.rentalEndDate).getTime() : null, now);
   const sub = job.client?.name ?? "";
+  // The row opens the floor (§6c.2); the job is one ⋯ away. Without warehouse read the floor is closed, so the job.
+  const floorHref = canFloor ? `/warehouse/${job.id}` : `/projects/${job.id}`;
   return (
-    <Link href={`/projects/${job.id}`} className={cn("group flex min-h-[52px] items-center gap-3 border-t border-line py-2", focusRing)}>
+    <div className="flex min-h-[52px] items-center gap-1 border-t border-line">
+    <Link href={floorHref} className={cn("group flex min-w-0 flex-1 items-center gap-3 py-2", focusRing)}>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13.5px] font-semibold text-ink group-hover:underline">
           {job.name}
@@ -40,6 +46,8 @@ function LiveJobRow({ job, now }: { job: LiveJob; now: number }) {
         {back && <span className={cn("whitespace-nowrap text-[12.5px]", back.late ? "text-t-out" : "text-muted")}>{back.text}</span>}
       </span>
     </Link>
+    <HomeJobRowMenu jobId={job.id} name={job.name} kind="floor" />
+    </div>
   );
 }
 
@@ -66,7 +74,7 @@ export function OnTheFloorNowWidget({ orgId }: { orgId: string | undefined }) {
   return (
     <>
       <WidgetCount>{page.total} live</WidgetCount>
-      <div className="grid gap-x-8 sm:grid-cols-2 [&>a:first-child]:border-t-0 sm:[&>a:nth-child(2)]:border-t-0">
+      <div className="grid gap-x-8 sm:grid-cols-2 [&>div:first-child]:border-t-0 sm:[&>div:nth-child(2)]:border-t-0">
         {live.map((p) => (
           <LiveJobRow key={p.id} job={p} now={now} />
         ))}

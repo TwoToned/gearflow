@@ -8,6 +8,7 @@ import { AddBar, type AddBarResult } from "@/components/ui/add-bar";
 import { useLineItemWrites } from "@/hooks/use-line-item-writes";
 import { lineItemSchema } from "@/lib/validations/line-item";
 import { api } from "../../../convex/_generated/api";
+import type { GroupTemplateView } from "@/hooks/use-group-templates";
 import type { UnifiedAddKind } from "./unified-add-dialog";
 
 /**
@@ -26,6 +27,44 @@ const ADD_KINDS = [
   { key: "custom", label: "Custom" },
   { key: "sale", label: "Sale" },
 ];
+
+/** The `Groups` kind (the wizard's What step): the org's saved group templates, or a typed name as a new empty group. */
+export interface GroupAddSource {
+  templates: GroupTemplateView[];
+  add: (pick: { templateId?: string; title: string }) => Promise<void>;
+}
+
+const GROUP_NEW = "group-new:";
+
+/** Group results for a query: templates whose name matches (all of them when empty), then a typed name as a new group. */
+function groupResults(source: GroupAddSource, query: string, only: boolean): AddBarResult[] {
+  const q = query.trim().toLowerCase();
+  const hits = source.templates.filter((t) => !q || t.name.toLowerCase().includes(q)).slice(0, only ? 8 : 3);
+  const out: AddBarResult[] = hits.map((t) => ({
+    id: `group:${t.id}`,
+    kind: "group",
+    title: t.name,
+    subtitle: "Group",
+    detail: `group of ${t.items.length}${t.items.length ? ` · ${t.items.map((i) => i.model?.name ?? i.kit?.name ?? "item").slice(0, 3).join(", ")}` : ""}`,
+  }));
+  if (only && query.trim()) out.push({ id: `${GROUP_NEW}${query.trim()}`, kind: "group", title: `Add "${query.trim()}" as a new group`, detail: "Empty: add gear to it after" });
+  return out;
+}
+
+/** The catalog search, plus the group templates under `Groups` (alone) or after a typed query (with no kind picked). */
+async function searchWithGroups(
+  groups: GroupAddSource | undefined, query: string, kind: string | null, catalog: (query: string, kind: string | null) => Promise<AddBarResult[]>,
+): Promise<AddBarResult[]> {
+  if (kind === "group") return groups ? groupResults(groups, query, true) : [];
+  const base = await catalog(query, kind);
+  return groups && !kind && query.trim() ? [...base, ...groupResults(groups, query, false)] : base;
+}
+
+/** A picked group result: a template applies, a typed name creates an empty group. */
+function addGroupResult(groups: GroupAddSource | undefined, r: AddBarResult): void {
+  const fresh = r.id.startsWith(GROUP_NEW);
+  void groups?.add(fresh ? { title: r.id.slice(GROUP_NEW.length) } : { templateId: r.id.slice("group:".length), title: r.title });
+}
 
 const DIALOG_KINDS: Record<string, UnifiedAddKind> = { "sub-hire": "sub-hire", custom: "custom", sale: "sale" };
 const DIALOG_NOUN: Record<string, string> = { "sub-hire": "sub-hire item", custom: "custom item", sale: "sale item" };
@@ -56,6 +95,7 @@ export function EquipmentAddBar({
   disabledReason,
   invalidate,
   onOpenDialog,
+  groups,
 }: {
   projectId: string;
   orgId?: string;
@@ -63,12 +103,14 @@ export function EquipmentAddBar({
   disabledReason?: string;
   invalidate: () => void;
   onOpenDialog: (kind: UnifiedAddKind, modelId?: string) => void;
+  /** Present on the wizard: adds the Groups kind. */
+  groups?: GroupAddSource;
 }) {
   const convex = useConvex();
   const writes = useLineItemWrites();
   const labels = React.useRef(new Map<string, string>());
 
-  const search = React.useCallback(
+  const catalogSearch = React.useCallback(
     async (query: string, kind: string | null): Promise<AddBarResult[]> => {
       if (kind && DIALOG_KINDS[kind]) {
         return [{ id: `dialog:${kind}`, kind, title: `Add "${query}" as a ${DIALOG_NOUN[kind]}`, detail: "Opens the form" }];
@@ -99,8 +141,12 @@ export function EquipmentAddBar({
     },
     [convex, orgId],
   );
+  const search = React.useCallback(
+    (query: string, kind: string | null) => searchWithGroups(groups, query, kind, catalogSearch),
+    [groups, catalogSearch],
+  );
 
-  const add = React.useCallback(
+  const catalogAdd = React.useCallback(
     async (r: AddBarResult) => {
       if (DIALOG_KINDS[r.kind]) return onOpenDialog(dialogKindFor(r));
       if (!writes.enabled) return void toast.error("Not ready, try again in a moment.");
@@ -135,10 +181,11 @@ export function EquipmentAddBar({
     },
     [writes, projectId, versionId, invalidate, onOpenDialog],
   );
+  const add = React.useCallback((r: AddBarResult) => (r.kind === "group" ? addGroupResult(groups, r) : catalogAdd(r)), [groups, catalogAdd]);
 
   return (
     <AddBar
-      kinds={ADD_KINDS}
+      kinds={groups ? [...ADD_KINDS, { key: "group", label: "Groups" }] : ADD_KINDS}
       search={search}
       onAdd={add}
       onOpenEditor={(r) => onOpenDialog(dialogKindFor(r), r.kind === "gear" ? r.id : undefined)}

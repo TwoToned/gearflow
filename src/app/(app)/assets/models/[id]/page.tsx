@@ -345,10 +345,24 @@ function ModelDetailContent({ params }: { params: Promise<{ id: string }> }) {
     },
   ];
 
+  // The phone header carries this ⋯ and the identity line (`Lighting · $85.00/day`); the row's own ⋯ hides on a phone.
+  const pageMenu = buildModelPageActions(
+    { name: model.name, isActive: model.isActive, labelCount: labels.length },
+    {
+      onNewAsset: canEditAssets ? () => router.push(`/assets/registry?new=${model.assetType === "SERIALIZED" ? "serialized" : "bulk"}&modelId=${model.id}`) : undefined,
+      onEdit: canUpdateModel ? () => router.replace(`/assets/models/${id}?edit-model=${id}`) : undefined,
+      onDuplicate: canCreateModel ? () => void verbs.duplicate(model.id) : undefined,
+      onPrintLabels: () => setLabelsOpen(true),
+      onArchive: canArchiveModel ? () => void verbs.archive(model.id, model.name) : undefined,
+      onRestore: canUpdateModel ? () => void verbs.restore(model.id, model.name) : undefined,
+    },
+  );
+  const identity = [model.category?.name, model.dailyRate ? `$${Number(model.dailyRate).toFixed(2)}/day` : null].filter(Boolean).join(" · ");
+
   return (
     <>
     <FadeIn>
-      <PageMeta title={model?.name} />
+      <PageMeta title={model?.name} identity={identity} menu={pageMenu} />
       <div className="space-y-6">
         {/* ── Header (full width) ────────────────────────────────── */}
         <div>
@@ -387,20 +401,7 @@ function ModelDetailContent({ params }: { params: Promise<{ id: string }> }) {
                 </p>
               </div>
             </div>
-            <ActionMenu
-              label="Model actions"
-              spec={buildModelPageActions(
-                { name: model.name, isActive: model.isActive, labelCount: labels.length },
-                {
-                  onNewAsset: canEditAssets ? () => router.push(`/assets/registry?new=${model.assetType === "SERIALIZED" ? "serialized" : "bulk"}&modelId=${model.id}`) : undefined,
-                  onEdit: canUpdateModel ? () => router.replace(`/assets/models/${id}?edit-model=${id}`) : undefined,
-                  onDuplicate: canCreateModel ? () => void verbs.duplicate(model.id) : undefined,
-                  onPrintLabels: () => setLabelsOpen(true),
-                  onArchive: canArchiveModel ? () => void verbs.archive(model.id, model.name) : undefined,
-                  onRestore: canUpdateModel ? () => void verbs.restore(model.id, model.name) : undefined,
-                },
-              )}
-            />
+            <ActionMenu label="Model actions" spec={pageMenu} className="max-md:hidden" />
           </div>
         </div>
 

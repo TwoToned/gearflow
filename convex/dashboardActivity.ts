@@ -131,7 +131,7 @@ export const bundle = query({
           id: r.id,
           testDate: r.testDate ?? null,
           result: r.result ?? null,
-          testTagAsset: tta ? { testTagId: tta.testTagId, description: tta.description ?? null } : null,
+          testTagAsset: tta ? { id: tta.id, testTagId: tta.testTagId, description: tta.description ?? null } : null,
           testedBy: users.get(r.testedById) ?? null,
         };
       }),

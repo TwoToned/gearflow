@@ -186,6 +186,7 @@ export interface NativeOverbookingCounts {
   hardCount: number;
   pencilledCount: number;
   saleStockCount: number;
+  firstPencilledJobs?: string[];
 }
 
 /**
@@ -241,6 +242,7 @@ export interface NativeSubHireStats {
   activeSubHires: number;
   monthlySubHireCost: number;
   overdueReturns: number;
+  firstOverdue?: { orderNumber: string; supplierName: string | null } | null;
 }
 
 /**

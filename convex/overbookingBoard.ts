@@ -223,6 +223,8 @@ export const counts = query({
       hardCount: gear.hard.length,
       pencilledCount: gear.pencilled.length,
       saleStockCount: saleStockToProcure.length,
+      // The jobs of the first pencilled collision (`#2350 vs #2341` on Home's Needs attention); absent when none.
+      ...(gear.pencilled[0] ? { firstPencilledJobs: gear.pencilled[0].projects.slice(0, 2).map((p) => p.projectNumber) } : {}),
     };
   },
 });

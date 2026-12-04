@@ -13,7 +13,8 @@ import { useCurrentRole } from "@/lib/use-permissions";
 import { useFormatters } from "@/components/providers/format-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusWord } from "@/components/ui/status-word";
-import { WidgetCount, useBoardHas } from "@/components/dashboard/widget-chrome";
+import { WidgetCount, useBoardHas, useWidgetColumns } from "@/components/dashboard/widget-chrome";
+import { hasTopRule, needsAttentionColumns } from "@/lib/dashboard-widget-layout";
 import { buildNeedsAttentionLines, type NeedsAttentionLine, type NeedsAttentionTone } from "@/lib/needs-attention";
 import { canOpenLink } from "@/lib/dashboard-links";
 import { canReadResource } from "@/lib/permission-reach";
@@ -44,10 +45,11 @@ function useNeedsAttentionSources(orgId: string | undefined) {
   const projectOrg = gated(orgId, permissions, "project");
   const stats = useNativeDashboardStats(projectOrg);
   // Counted under subHire, opened on Suppliers: the read runs only when both are open.
-  const subHireOverdue = useNativeSubHireStats(gated(orgId, permissions, "subHire", "supplier"))?.overdueReturns;
+  const subHireStats = useNativeSubHireStats(gated(orgId, permissions, "subHire", "supplier"));
+  const subHireOverdue = subHireStats?.overdueReturns;
   const overbookings = useNativeOverbookingCounts(projectOrg);
   const finance = useNativeOrgFinanceCounts(gated(orgId, permissions, "invoice"));
-  const blockers = useNativeBlocking(projectOrg) as { projectId: string }[] | undefined;
+  const blockers = useNativeBlocking(projectOrg) as { projectId: string; projectNumber?: string; projectName?: string }[] | undefined;
   const crewOffers = useNativePendingCrewOffers(gated(orgId, permissions, "project", "crew"));
   const canMaintenance = gated(orgId, permissions, "maintenance") !== undefined;
   return {
@@ -56,6 +58,7 @@ function useNeedsAttentionSources(orgId: string | undefined) {
     stats: stats.data,
     maintenance: canMaintenance ? stats.data : undefined,
     subHireOverdue,
+    subHireFirst: subHireStats?.firstOverdue,
     overbookings,
     // null = the server says this role can't read invoices: no line, never a crash.
     finance: finance ?? undefined,
@@ -64,12 +67,12 @@ function useNeedsAttentionSources(orgId: string | undefined) {
   };
 }
 
-function LineRow({ line }: { line: NeedsAttentionLine }) {
+function LineRow({ line, rule }: { line: NeedsAttentionLine; rule: boolean }) {
   return (
     <Link
       href={line.link.href}
       title={line.link.tip}
-      className={cn("group flex min-h-11 items-center gap-2.5 border-t border-line py-1 text-[13.5px] text-ink", focusRing)}
+      className={cn("group flex min-h-11 items-center gap-2.5 py-1 text-[13.5px] text-ink", rule && "border-t border-line", focusRing)}
     >
       <span className="min-w-0 flex-1 group-hover:underline">
         <StatusWord
@@ -88,6 +91,7 @@ export function NeedsAttentionWidget({ orgId }: { orgId: string | undefined }) {
   const { loading, permissions, ...sources } = useNeedsAttentionSources(orgId);
   const { formatCurrency } = useFormatters();
   const overdueTileOnBoard = useBoardHas("statOverdueReturns");
+  const columns = needsAttentionColumns(useWidgetColumns());
 
   if (loading) {
     return (
@@ -113,9 +117,9 @@ export function NeedsAttentionWidget({ orgId }: { orgId: string | undefined }) {
   return (
     <>
       <WidgetCount>{lines.length}</WidgetCount>
-      <div className="[&>a:first-child]:border-t-0">
-        {lines.map((l) => (
-          <LineRow key={l.key} line={l} />
+      <div className={cn("grid gap-x-8", columns === 2 ? "grid-cols-2" : "grid-cols-1")}>
+        {lines.map((l, i) => (
+          <LineRow key={l.key} line={l} rule={hasTopRule(i, columns)} />
         ))}
       </div>
     </>

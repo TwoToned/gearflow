@@ -109,6 +109,14 @@ describe("searchSections (§6d.3: grouped, best group first, four rows each)", (
     expect(jobs.rows[0]).toMatchObject({ mono: "2341", title: "Hilton gala", status: "CONFIRMED", recent: { type: "project", id: "p1" } });
   });
 
+  it("an asset row carries its status as an asset dot-word; a client row carries none", () => {
+    const withStatus = [res("asset", "a9", "AURA-09 — Spare", { status: "IN_MAINTENANCE" }), res("client", "c1", "Hilton Sydney", { status: "ACTIVE" })];
+    const g = [{ type: "asset" as const, total: 1, truncated: false }, { type: "client" as const, total: 1, truncated: false }];
+    const rows = searchSections(withStatus, g, "x", new Set()).flatMap((s) => s.rows);
+    expect(rows.find((r) => r.id === "asset-a9")).toMatchObject({ status: "IN_MAINTENANCE", statusKind: "asset" });
+    expect(rows.find((r) => r.id === "client-c1")?.status).toBeUndefined();
+  });
+
   it("children ride with their parent and only count as rows while shown", () => {
     const s = searchSections(results, groups, "aura", new Set());
     expect(s[0].rows[0].children?.map((c) => c.mono)).toEqual(["AURA-01"]);

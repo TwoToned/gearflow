@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ChevronDown, Search, X } from "lucide-react";
 
+import { useFormatters } from "@/components/providers/format-provider";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -140,10 +141,11 @@ function HeadWordLinks({ headWords }: { headWords: HeadWords }) {
 
 /** The title; with a `switcher` (the phone's `People ▾`) it opens that menu as a bottom sheet. */
 function HeadTitle({ title, switcher, count }: { title: string; switcher?: ActionMenuSpec; count?: number | string }) {
+  const { formatNumber } = useFormatters();
   const cnt =
     count === undefined ? null : (
       <span className="ml-2 align-baseline text-ui-text font-normal tabular-nums text-muted t-mono" data-testid="head-count">
-        {typeof count === "number" ? count.toLocaleString("en-AU") : count}
+        {typeof count === "number" ? formatNumber(count) : count}
       </span>
     );
   if (!switcher || switcher.items.length === 0) {

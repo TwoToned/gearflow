@@ -266,29 +266,38 @@ function ChildActions({ child }: { child: LineRowData }) {
 /** A child row is ticked on its own when it is an accessory or `actioned` (unless `selectable: false`), or an `actioned` child (a Logistics crew call). */
 const isSelectableChild = (c: LineRowData) => (c.kind === "accessory" || c.actioned === true) && c.selectable !== false;
 
+/** A child row's title cell: lead, title (or node), flags, tags, extras, then the sub-line. */
+function ChildTitleCell({ child, columns }: { child: LineRowData; columns: FactColumn[] }) {
+  return (
+    <td className="pl-8 text-table-cell text-ink-2">
+      <span className="inline-flex min-w-0 items-center gap-2">
+        {child.lead}
+        <span className={cn("font-medium", child.struck && "text-muted line-through")}>{child.titleNode ?? child.title}</span>
+        {child.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+        <Tags tags={child.tags} hidden={hasTagColumn(columns)} />
+        {child.titleExtras}
+      </span>
+      {child.subtitle && <div className="truncate text-caption text-muted">{child.subtitle}</div>}
+    </td>
+  );
+}
+
+function ChildLinkRow({ child, span }: { child: LineRowData & { link: NonNullable<LineRowData["link"]> }; span: number }) {
+  return (
+    <tr data-child-row data-link-row className="h-9 bg-paper-2/40">
+      <td />
+      <td colSpan={span - 1} className="pl-8"><LinkButton link={child.link} /></td>
+    </tr>
+  );
+}
+
 function ChildDesktop({ child, columns, span, selection, wrapChild, leadColumn }: { child: LineRowData; columns: FactColumn[]; span: number; selection?: RowSelection; wrapChild?: WrapRow; leadColumn?: LeadColumn }) {
-  if (child.link) {
-    return (
-      <tr data-child-row data-link-row className="h-9 bg-paper-2/40">
-        <td />
-        <td colSpan={span - 1 + (leadColumn ? 1 : 0)} className="pl-8"><LinkButton link={child.link} /></td>
-      </tr>
-    );
-  }
+  if (child.link) return <ChildLinkRow child={child as LineRowData & { link: NonNullable<LineRowData["link"]> }} span={span + (leadColumn ? 1 : 0)} />;
   const tr = (
     <tr data-child-row data-row-id={wrapChild ? child.id : undefined} className="h-11 bg-paper-2/40">
       <td className="pl-2">{selection && isSelectableChild(child) && <SelectBox row={child} selection={selection} size="sm" />}</td>
       {leadColumn && <td className={cn("px-2", leadColumn.className)}>{leadColumn.cell(child)}</td>}
-      <td className="pl-8 text-table-cell text-ink-2">
-        <span className="inline-flex min-w-0 items-center gap-2">
-          {child.lead}
-          <span className={cn("font-medium", child.struck && "text-muted line-through")}>{child.titleNode ?? child.title}</span>
-          {child.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
-          <Tags tags={child.tags} hidden={hasTagColumn(columns)} />
-          {child.titleExtras}
-        </span>
-        {child.subtitle && <div className="truncate text-caption text-muted">{child.subtitle}</div>}
-      </td>
+      <ChildTitleCell child={child} columns={columns} />
       {columns.map((c) => (
         <td key={c.id} className={cn("px-2", c.align === "end" && "text-right")}>
           <Cell row={child} id={c.id} />
@@ -314,10 +323,28 @@ function LeadingSlot({ row, leading }: { row: LineRowData; leading?: (row: LineR
   return leading ? <>{leading(row)}</> : null;
 }
 
+/** A top-level row's title cell: toggle, leading slot, title, flags, glyphs, tags, extras and the sub-line. */
+function RowTitleCell({ row, columns, leading, linkRef, toggle }: { row: LineRowData; columns: FactColumn[]; leading?: RowProps["leading"]; linkRef: React.Ref<HTMLAnchorElement>; toggle: React.ReactNode }) {
+  return (
+    <td className="min-w-0 py-1.5 pr-3">
+      <div className="flex min-w-0 items-center gap-2">
+        {toggle}
+        <LeadingSlot row={row} leading={leading} />
+        <Title row={row} linkRef={linkRef} />
+        {row.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+        <StateGlyphs glyphs={row.glyphs} />
+        <Tags tags={row.tags} hidden={hasTagColumn(columns)} />
+        {row.titleExtras}
+      </div>
+      {row.subtitle && <div className="truncate text-caption text-muted">{row.subtitle}</div>}
+    </td>
+  );
+}
+
 function DesktopRow({ row, columns, selection, wrapRow, wrapChild, dragHandle, leading, leadColumn, expansion }: RowProps) {
   const [expanded, setExpanded] = useRowExpansion(row.id, expansion);
   const { linkRef, open, openable } = useWholeRowOpen(row);
-  const hasChildren = hasExpansion(row);
+  const toggle = hasExpansion(row) ? <ExpandToggle open={expanded} onToggle={() => setExpanded(!expanded)} /> : null;
   const tr = (
       <tr
         data-row-id={row.id}
@@ -331,18 +358,7 @@ function DesktopRow({ row, columns, selection, wrapRow, wrapChild, dragHandle, l
           </span>
         </td>
         {leadColumn && <td className={cn("px-2 py-1.5", leadColumn.className)}>{leadColumn.cell(row)}</td>}
-        <td className="min-w-0 py-1.5 pr-3">
-          <div className="flex min-w-0 items-center gap-2">
-            {hasChildren && <ExpandToggle open={expanded} onToggle={() => setExpanded(!expanded)} />}
-            <LeadingSlot row={row} leading={leading} />
-            <Title row={row} linkRef={linkRef} />
-            {row.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
-            <StateGlyphs glyphs={row.glyphs} />
-            <Tags tags={row.tags} hidden={hasTagColumn(columns)} />
-            {row.titleExtras}
-          </div>
-          {row.subtitle && <div className="truncate text-caption text-muted">{row.subtitle}</div>}
-        </td>
+        <RowTitleCell row={row} columns={columns} leading={leading} linkRef={linkRef} toggle={toggle} />
         {columns.map((c) => (
           <td key={c.id} className={cn("px-2", c.align === "end" && "text-right")}>
             <Cell row={row} id={c.id} />
@@ -798,18 +814,18 @@ export function LineRowSection({
   };
   const withCells = !isMobile && !!section.cells && Object.keys(section.cells).length > 0;
   const head = <SectionHead section={section} collapsed={isCollapsed} onToggle={toggle} withCells={withCells} />;
-  if (isMobile) {
-    const el = <div data-section-id={section.id} className={sectionBand(section)}>{head}</div>;
-    return wrapSection ? wrapSection(el) : el;
-  }
-  const tr = withCells ? (
-    sectionCellsRow({ section, columns, head, leadColumn })
-  ) : (
+  const el = isMobile ? <div data-section-id={section.id} className={sectionBand(section)}>{head}</div> : sectionRow({ section, columns, head, leadColumn, withCells });
+  return wrapSection ? wrapSection(el) : el;
+}
+
+/** The desktop section head row: column mode (cells per column) or one full-width cell. */
+function sectionRow({ section, columns, head, leadColumn, withCells }: { section: LineRowSectionData; columns: FactColumn[]; head: React.ReactNode; leadColumn?: LeadColumn; withCells: boolean }) {
+  if (withCells) return sectionCellsRow({ section, columns, head, leadColumn });
+  return (
     <tr data-section-id={section.id} data-depth={section.depth ?? 0} className={sectionBand(section)}>
       <td colSpan={columns.length + 3 + (leadColumn ? 1 : 0)} className="p-0">
         {head}
       </td>
     </tr>
   );
-  return wrapSection ? wrapSection(tr) : tr;
 }

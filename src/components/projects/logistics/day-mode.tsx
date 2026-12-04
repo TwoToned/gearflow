@@ -8,6 +8,7 @@
  * beneath. This REPLACES the old `/runsheet` page: one rendering of one data
  * set, and there is no read-only fork of it.
  */
+import { useFormatters } from "@/components/providers/format-provider";
 import { PersonAvatar } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ActionMenu } from "@/components/ui/action-menu";
@@ -25,7 +26,8 @@ import { cn } from "@/lib/utils";
 import { crewText, personName, serviceStatusValue, whereLine } from "./service-rows";
 import { TransportStopRow } from "./transport-stop-row";
 
-const longDay = new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+/** `Tuesday 11 November`: the day heading, in the org's locale (UTC: a service day is a date, not an instant). */
+const longDayOf = (key: string, locale: string): string => new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(key));
 
 export function directionsHref(s: LogisticsService): string | null {
   if (s.latitude == null || s.longitude == null) return null;
@@ -140,6 +142,7 @@ export function DayMode({
   menuFor: (s: LogisticsService) => ActionMenuSpec | undefined;
   onOpen: (s: LogisticsService) => void;
 }) {
+  const { config } = useFormatters();
   const current = groups.find((g) => g.key === day) ?? groups[0];
   if (!current) return null;
   return (
@@ -150,7 +153,7 @@ export function DayMode({
         ))}
       </div>
       <h2 className="t-overline px-1 pt-3 text-ink">
-        {current.key ? longDay.format(new Date(current.key)) : "Unscheduled"}
+        {current.key ? longDayOf(current.key, config.locale) : "Unscheduled"}
         <span className="font-normal text-muted">{` · ${current.services.length} ${current.services.length === 1 ? "service" : "services"}`}</span>
       </h2>
       {current.services.length === 0 && !current.stops?.length && <p className="p-4 text-muted">Nothing on this day.</p>}

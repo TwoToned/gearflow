@@ -72,6 +72,16 @@ function usePrintOnArrival(ready: boolean) {
 type Data = ReturnType<typeof useLogisticsData>;
 
 /** Everything the body derives from the loaded data, the viewer's rights and the UI state. */
+/** What the current view, lane, search and held-only switch show: the day groups, the crew and the ids select-page covers. */
+function visibleModel(data: Data, ui: ReturnType<typeof useLogisticsState>) {
+  // Sub-hire stops are transport: they ride the All and Transport lanes only.
+  const stops = ui.lane === "all" || ui.lane === "transport" ? data.stops : [];
+  const groups = mergeStops(groupByDay(data.services.filter((s) => inLane(s, ui.lane) && matchesQuery(s, ui.q))), stops);
+  const crewShown = ui.heldOnly ? data.crew.filter((a) => a.status === "CONFIRMED" || a.status === "OFFERED") : data.crew;
+  const visibleIds = ui.view === "people" ? crewShown.map((a) => a.id) : groups.flatMap((g) => g.services.map((s) => s.id));
+  return { groups, crewShown, visibleIds };
+}
+
 function useBodyModel(projectId: string, data: Data) {
   const can = {
     project: useCanDo("project", "update"),
@@ -96,11 +106,7 @@ function useBodyModel(projectId: string, data: Data) {
     ? { address: counterLoc.address ?? "", latitude: counterLoc.latitude ?? null, longitude: counterLoc.longitude ?? null }
     : null;
 
-  // Sub-hire stops are transport: they ride the All and Transport lanes only.
-  const stops = ui.lane === "all" || ui.lane === "transport" ? data.stops : [];
-  const groups = mergeStops(groupByDay(data.services.filter((s) => inLane(s, ui.lane) && matchesQuery(s, ui.q))), stops);
-  const crewShown = ui.heldOnly ? data.crew.filter((a) => a.status === "CONFIRMED" || a.status === "OFFERED") : data.crew;
-  const visibleIds = ui.view === "people" ? crewShown.map((a) => a.id) :groups.flatMap((g) => g.services.map((s) => s.id));
+  const { groups, crewShown, visibleIds } = visibleModel(data, ui);
   const selection = useRowSelection(visibleIds);
   const { clear, selected } = selection;
   const { view, lane } = ui;

@@ -14,7 +14,8 @@
  */
 import { Button } from "@/components/ui/button";
 import { LineRowList } from "@/components/ui/line-row";
-import { formatCurrency } from "@/lib/formatters";
+import { useFormatters } from "@/components/providers/format-provider";
+import { formatCurrency, formatDateDayMonth, type FormatConfig } from "@/lib/formatters";
 import { rateText, type LogisticsService } from "@/lib/logistics-model";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData } from "@/lib/primitives/types";
 import { CREW_STATUSES } from "@/lib/row-actions/crew";
@@ -26,12 +27,11 @@ import type { Conflict } from "./use-logistics-data";
 
 const STATUS_OPTIONS = CREW_STATUSES.map((s) => ({ key: s, label: assignmentStatusLabels[s] }));
 
-const shortDay = (v?: string | null) =>
-  v ? new Date(v).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
+const shortDay = (v: string | null | undefined, config: FormatConfig) => (v ? formatDateDayMonth(new Date(v), config, "UTC") : "");
 
-function whenOf(a: CrewAssignmentRow): string {
-  const to = a.endDate && a.endDate !== a.startDate ? shortDay(a.endDate) : "";
-  const days = [shortDay(a.startDate), to].filter(Boolean).join(" – ");
+function whenOf(a: CrewAssignmentRow, config: FormatConfig): string {
+  const to = a.endDate && a.endDate !== a.startDate ? shortDay(a.endDate, config) : "";
+  const days = [shortDay(a.startDate, config), to].filter(Boolean).join(" – ");
   const times = [a.startTime, a.endTime].filter(Boolean).join(" – ");
   return [days, times].filter(Boolean).join(" · ") || "—";
 }
@@ -75,11 +75,11 @@ function availabilityClass(conflict?: Conflict): string {
   return conflict.severity === "hard" ? "text-table-cell font-medium text-t-out" : "text-table-cell font-medium text-warn";
 }
 
-function crewRowFacts(a: CrewAssignmentRow, o: { conflict?: Conflict; rate: string | null; showRate: boolean }): Record<string, Fact> {
+function crewRowFacts(a: CrewAssignmentRow, o: { conflict?: Conflict; rate: string | null; showRate: boolean; config: FormatConfig }): Record<string, Fact> {
   return {
     role: { kind: "text", label: a.crewRole?.name ?? "" },
     service: { kind: "text", label: a.service?.title ?? "No service" },
-    when: { kind: "time", at: whenOf(a) },
+    when: { kind: "time", at: whenOf(a, o.config) },
     availability: { kind: "text", label: availabilityText(a, o.conflict) },
     ...(o.showRate ? { rate: { kind: "text" as const, label: o.rate ?? "" } } : {}),
   };
@@ -91,6 +91,7 @@ function projectCrewRow(
     conflict?: Conflict;
     rate: string | null;
     showRate: boolean;
+    config: FormatConfig;
     menu?: ActionMenuSpec;
     onSetStatus?: (status: string) => void;
     onOpen?: () => void;
@@ -152,6 +153,7 @@ export function ProjectCrewSection({
   onRequestAvailability?: () => void;
   onCallSheet: () => void;
 }) {
+  const { config } = useFormatters();
   if (crew.length === 0) return null;
   const rates = new Map(services.flatMap((s) => s.crewAssignments.map((a) => [a.id, rateText(a)] as const)));
   // The Rate column exists only when the server sent pay for every row.
@@ -180,6 +182,7 @@ export function ProjectCrewSection({
                 conflict: conflicts[a.id],
                 rate: rates.get(a.id) ?? null,
                 showRate,
+                config,
                 menu: menuFor(a),
                 onSetStatus: onSetStatus ? (st) => onSetStatus(a, st) : undefined,
                 onOpen: () => onOpen(a),

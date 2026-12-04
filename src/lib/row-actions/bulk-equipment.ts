@@ -40,21 +40,31 @@ export function bulkEquipmentDetail(rows: BulkEquipmentRow[]): string | undefine
   return n > 0 ? `${n} in groups` : undefined;
 }
 
-/**
- * The Equipment tab's bulk verbs (spec §7.5: `Sub-hire N short` · Edit… · Move to… · Exclude from
- * ROI · Delete); each absent when the caller has no handler or no row qualifies. `Confirm N orders`
- * is the one verb about selected ORDER rows (the Orders section is selectable); every other verb reads only the lines.
- */
-export const buildBulkEquipmentActions: BulkActionBuilder<BulkEquipmentRow, BulkEquipmentCtx> = (rows, ctx) => {
-  const shortUnits = ctx.subHireShortCount ?? rows.reduce((n, r) => n + (r.shortUnits && r.shortUnits > 0 ? r.shortUnits : 0), 0);
-  const excludable = rows.filter((r) => canExcludeFromRoi(r) && !r.excludeFromRoi).length;
-  const moveEntries: Array<BulkAction | false | undefined> = [
+/** `Move to…` and its two children; absent when the caller can do neither. */
+function moveVerb(ctx: BulkEquipmentCtx): BulkAction | false {
+  const entries: Array<BulkAction | false | undefined> = [
     ctx.onMoveToGroup && { key: "move-group", group: "organise", icon: ArrowLeftRight, label: () => "Group…", onSelect: ctx.onMoveToGroup },
     ctx.onMoveToCategory && { key: "move-category", group: "organise", icon: FolderTree, label: () => "Category…", onSelect: ctx.onMoveToCategory },
   ];
-  const move = moveEntries.filter((a): a is BulkAction => !!a);
-  const drafts = ctx.draftOrders ?? 0;
-  const out: Array<BulkAction | false | undefined> = [
+  const children = entries.filter((a): a is BulkAction => !!a);
+  // A parent with children never runs its own handler.
+  return children.length > 0 && { key: "move", group: "organise", label: () => "Move to…", children, onSelect: () => undefined };
+}
+
+/** `Exclude from ROI`, counting only the rows it can still change. */
+function excludeVerb(rows: BulkEquipmentRow[], ctx: BulkEquipmentCtx): BulkAction | false | undefined {
+  const excludable = rows.filter((r) => canExcludeFromRoi(r) && !r.excludeFromRoi).length;
+  return ctx.onExcludeFromRoi && excludable > 0 && {
+    key: "exclude-roi", group: "reporting", icon: TrendingDown,
+    label: () => (excludable === rows.length ? "Exclude from ROI" : `Exclude ${excludable} from ROI`),
+    onSelect: ctx.onExcludeFromRoi,
+  };
+}
+
+/** The two primary verbs: `Confirm n orders` (selected order rows) and `Sub-hire n short`. */
+function primaryVerbs(rows: BulkEquipmentRow[], ctx: BulkEquipmentCtx, drafts: number): Array<BulkAction | false | undefined> {
+  const shortUnits = ctx.subHireShortCount ?? rows.reduce((n, r) => n + (r.shortUnits && r.shortUnits > 0 ? r.shortUnits : 0), 0);
+  return [
     ctx.onConfirmOrders && drafts > 0 && {
       key: "confirm-orders", group: "edit", icon: CheckCircle2, emphasis: "primary",
       label: () => `Confirm ${drafts} order${drafts === 1 ? "" : "s"}`, onSelect: ctx.onConfirmOrders,
@@ -62,17 +72,21 @@ export const buildBulkEquipmentActions: BulkActionBuilder<BulkEquipmentRow, Bulk
     ctx.onSubHireShort && shortUnits > 0 && {
       key: "sub-hire-short", group: "edit", icon: Truck, emphasis: "primary", label: () => `Sub-hire ${shortUnits} short`, onSelect: ctx.onSubHireShort,
     },
+  ];
+}
+
+/**
+ * The Equipment tab's bulk verbs (spec §7.5: `Sub-hire N short` · Edit… · Move to… · Exclude from
+ * ROI · Delete); each absent when the caller has no handler or no row qualifies. `Confirm N orders`
+ * is the one verb about selected ORDER rows (the Orders section is selectable); every other verb reads only the lines.
+ */
+export const buildBulkEquipmentActions: BulkActionBuilder<BulkEquipmentRow, BulkEquipmentCtx> = (rows, ctx) => {
+  const drafts = ctx.draftOrders ?? 0;
+  const out: Array<BulkAction | false | undefined> = [
+    ...primaryVerbs(rows, ctx, drafts),
     ctx.onEdit && { key: "edit", group: "edit", icon: Pencil, label: () => "Edit…", onSelect: ctx.onEdit },
-    move.length > 0 && {
-      key: "move", group: "organise", label: () => "Move to…", children: move,
-      // A parent with children never runs its own handler.
-      onSelect: () => undefined,
-    },
-    ctx.onExcludeFromRoi && excludable > 0 && {
-      key: "exclude-roi", group: "reporting", icon: TrendingDown,
-      label: () => (excludable === rows.length ? "Exclude from ROI" : `Exclude ${excludable} from ROI`),
-      onSelect: ctx.onExcludeFromRoi,
-    },
+    moveVerb(ctx),
+    excludeVerb(rows, ctx),
     ctx.onDelete && { key: "delete", group: "danger", danger: true, icon: Trash2, label: () => "Delete", onSelect: ctx.onDelete },
   ];
   const present = out.filter((a): a is BulkAction => !!a);

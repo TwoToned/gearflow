@@ -208,6 +208,24 @@ function freeTextOffers(query: string): AddBarResult[] {
   ];
 }
 
+/** The add toast: a merge says so (and has no Undo: it would delete the line it merged into); a fresh line gets Undo and feeds `Just added`. */
+function announceAdded(
+  title: string,
+  res: { id: string; merged?: boolean },
+  h: { remove: (id: string) => Promise<unknown>; invalidate: () => void; onAdded?: (entry: JustAdded) => void },
+): void {
+  const merged = !!res.merged;
+  if (!merged) h.onAdded?.({ lineId: res.id, title });
+  toast.success(merged ? `${title}: combined with an existing line` : `Added ${title}`, {
+    action: merged
+      ? undefined
+      : {
+          label: "Undo",
+          onClick: () => void h.remove(res.id).then(h.invalidate).catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Could not undo")),
+        },
+  });
+}
+
 function useEquipmentAdd({
   projectId,
   orgId,
@@ -304,21 +322,7 @@ function useEquipmentAdd({
                 { allowOverbook: false, forceSeparate: false, includeAccessories: true, versionId },
               );
         invalidate();
-        const merged = "merged" in res && res.merged;
-        if (!merged) onAdded?.({ lineId: res.id, title: r.title });
-        toast.success(merged ? `${r.title}: combined with an existing line` : `Added ${r.title}`, {
-          // Undoing a merge would delete the line it merged into, so only a fresh line gets Undo.
-          action: merged
-            ? undefined
-            : {
-                label: "Undo",
-                onClick: () =>
-                  void writes
-                    .remove(res.id)
-                    .then(invalidate)
-                    .catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Could not undo")),
-              },
-        });
+        announceAdded(r.title, res, { remove: writes.remove, invalidate, onAdded });
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Could not add. Press Enter again to open the form.");
       }

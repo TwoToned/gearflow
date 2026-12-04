@@ -33,8 +33,9 @@ export interface KitActionCtx {
 
 type Entry = ActionItem | false | undefined | null;
 
-export function buildKitActions(title: string, ctx: KitActionCtx): ActionMenuSpec {
-  const entries: Entry[] = [
+/** The non-destructive verbs, in menu order. */
+function plainEntries(ctx: KitActionCtx): Entry[] {
+  return [
     ctx.onOpen && { key: "open", label: "Open", group: "edit", icon: ExternalLink, onSelect: ctx.onOpen },
     ctx.onEdit && { key: "edit", label: "Edit", group: "edit", icon: Pencil, kbd: "E", onSelect: ctx.onEdit },
     ctx.job && { key: "job", label: `Job #${ctx.job.number}`, group: "edit", icon: ExternalLink, onSelect: ctx.job.onOpen },
@@ -42,6 +43,12 @@ export function buildKitActions(title: string, ctx: KitActionCtx): ActionMenuSpe
     ctx.onPrintList && { key: "print-list", label: "Print list", group: "documents", icon: Printer, onSelect: ctx.onPrintList },
     ctx.onMarkComplete && { key: "mark-complete", label: "Mark complete", group: "organise", icon: CheckCircle2, onSelect: ctx.onMarkComplete },
     ctx.onReinstate && { key: "reinstate", label: "Reinstate", group: "organise", icon: RotateCcw, onSelect: ctx.onReinstate },
+  ];
+}
+
+/** Force return, Delete and Archive: the red verbs, last, each with its confirm. */
+function dangerEntries(title: string, ctx: KitActionCtx): Entry[] {
+  return [
     ctx.onForceReturn && {
       key: "force-return",
       label: "Force return…",
@@ -70,6 +77,10 @@ export function buildKitActions(title: string, ctx: KitActionCtx): ActionMenuSpe
       },
     },
   ];
+}
+
+export function buildKitActions(title: string, ctx: KitActionCtx): ActionMenuSpec {
+  const entries = [...plainEntries(ctx), ...dangerEntries(title, ctx)];
   return { items: entries.filter((e): e is ActionItem => !!e) };
 }
 

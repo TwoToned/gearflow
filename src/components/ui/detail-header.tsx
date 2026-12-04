@@ -347,22 +347,33 @@ function WarehousePhoneHead({
   );
 }
 
+/** The phone-only heads: the job's compact head (`phone`) or the warehouse job's head; null = the standard header. */
+function phoneHeadFor(p: Pick<DetailHeaderProps, "phone" | "variant" | "progress" | "strip" | "className">, rest: Omit<DetailHeaderProps, "phone" | "variant" | "progress" | "strip" | "className">): React.ReactElement | null {
+  if (p.phone) return <PhoneHeader phone={p.phone} progress={p.progress} strip={p.strip} className={p.className} title={rest.title} lock={rest.lock} primary={rest.primary} />;
+  return p.variant === "warehouse" ? <WarehousePhoneHead {...rest} /> : null;
+}
+
 export function DetailHeader({ progress, strip, className, variant = "job", phonePrimaryBelowProgress, phoneIdentity, phone, leading, ...rest }: DetailHeaderProps) {
   const isMobile = useIsMobile();
   // A record publishes its identity line + ⋯ to the shell's top bar; the job page instead owns an in-page
   // compact head (`phone`), which carries its own ⋯, so it publishes nothing (one ⋯, not two).
   usePhoneHeader({ identity: phoneIdentity, menu: phoneIdentity === undefined ? undefined : rest.menu });
-  if (phone && isMobile) {
-    return <PhoneHeader phone={phone} progress={progress} strip={strip} className={className} title={rest.title} lock={rest.lock} primary={rest.primary} />;
-  }
-  if (variant === "warehouse" && isMobile) return <WarehousePhoneHead {...rest} />;
+  const phoneHead = isMobile ? phoneHeadFor({ phone, variant, progress, strip, className }, rest) : null;
+  if (phoneHead) return phoneHead;
   const primaryBelow = !!(phonePrimaryBelowProgress && isMobile && rest.primary);
+  return <StandardHeader {...rest} variant={variant} leading={leading} progress={progress} strip={strip} className={className} primaryBelow={primaryBelow} menuInShell={rest.menuInShellOnPhone || phoneIdentity !== undefined} />;
+}
+
+type StandardHeaderProps = Omit<DetailHeaderProps, "phone" | "phoneIdentity" | "phonePrimaryBelowProgress"> & { primaryBelow: boolean; menuInShell: boolean };
+
+/** The standard header: title block and action row, then the progress line, a below-progress primary and the strip. */
+function StandardHeader({ leading, progress, strip, className, variant, primaryBelow, menuInShell, ...rest }: StandardHeaderProps) {
   return (
     <header className={cn("flex flex-col gap-3", className)}>
       <div className="flex flex-wrap items-start gap-4">
         {leading}
         <TitleBlock {...rest} variant={variant} />
-        <ActionRow {...rest} menuInShellOnPhone={rest.menuInShellOnPhone || phoneIdentity !== undefined} primary={primaryBelow ? undefined : rest.primary} />
+        <ActionRow {...rest} menuInShellOnPhone={menuInShell} primary={primaryBelow ? undefined : rest.primary} />
       </div>
       {progress ? <Progress progress={progress} /> : null}
       {primaryBelow ? <PrimaryButton primary={rest.primary!} className="h-11 w-full" /> : null}

@@ -150,6 +150,10 @@ export function EquipmentClientViewBody({ view, versionNumber }: { view: ClientV
         view.sections.map((s) => <Section key={s.key} section={s} />)
       )}
       <FooterTotals lines={buildEquipmentFooterTotals(view.totals)} className="mt-3" />
+      <p className="mt-3 text-caption text-muted">
+        This is the quote exactly as it prints. Cost, margin, ROI exclusions, internal notes, markers and any price you hid never appear on it.
+        Services print as their own lines.
+      </p>
     </div>
   );
 }

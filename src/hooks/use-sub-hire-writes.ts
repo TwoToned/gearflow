@@ -79,6 +79,7 @@ export function useSubHireWrites() {
   const updateM = useMutation(api.subHiresWrites.updateSubHireNative);
   const deleteM = useMutation(api.subHiresWrites.deleteSubHireNative);
   const statusM = useMutation(api.subHiresWrites.updateSubHireStatusNative);
+  const confirmManyM = useMutation(api.subHiresWrites.confirmSubHiresManyNative);
   const paymentM = useMutation(api.subHiresWrites.updateSubHirePaymentStatusNative);
   const addItemM = useMutation(api.subHiresWrites.addSubHireItemNative);
   const updateItemM = useMutation(api.subHiresWrites.updateSubHireItemNative);
@@ -98,6 +99,8 @@ export function useSubHireWrites() {
   const undoShortfallM = useMutation(api.subHiresWrites.undoShortfallNative);
   const coverShortfallManyM = useMutation(api.subHireShortfallManyWrites.coverShortfallManyNative);
   const undoShortfallManyM = useMutation(api.subHireShortfallManyWrites.undoShortfallManyNative);
+  const createPoM = useMutation(api.subHirePurchaseOrderWrites.createPurchaseOrderNative);
+  const undoCreatePoM = useMutation(api.subHirePurchaseOrderWrites.undoCreatePurchaseOrderNative);
 
   const actor = () => ({
     userId: session?.user.id ?? "",
@@ -154,6 +157,13 @@ export function useSubHireWrites() {
     setStatus: async (subHireId: string, status: "DRAFT" | "CONFIRMED" | "ON_HIRE" | "RETURNED" | "CANCELLED"): Promise<void> => {
       await statusM({ id: subHireId, orgId: requireOrg(), status, now: Date.now(), actor: actor(), auditId: createId() });
     },
+
+    /** `Confirm N orders`: the one status transition per draft, in ONE transaction. Skipped orders come back
+     *  named; a confirm has no exact reverse, so there is no Undo. */
+    confirmMany: async (
+      subHireIds: string[],
+    ): Promise<{ confirmed: string[]; skipped: { id: string; name: string; reason: string }[] }> =>
+      confirmManyM({ orgId: requireOrg(), items: subHireIds.map((id) => ({ id, auditId: createId() })), now: Date.now(), actor: actor() }),
 
     setPaymentStatus: async (subHireId: string, paymentStatus: "UNPAID" | "PARTIALLY_PAID" | "PAID"): Promise<void> => {
       await paymentM({ id: subHireId, orgId: requireOrg(), paymentStatus, now: Date.now(), actor: actor(), auditId: createId() });
@@ -242,6 +252,9 @@ export function useSubHireWrites() {
         pricingType: item.pricingType,
         duration: item.duration,
         discount: item.discount,
+        // Sent explicitly, defaults included, so what the sheet shows is exactly what is stored.
+        showOnQuote: item.showOnQuote,
+        showOnDocs: item.showOnDocs,
         trimLine: input.trimLine,
         now: Date.now(),
         actor: actor(),
@@ -290,6 +303,21 @@ export function useSubHireWrites() {
         await undoShortfallManyM({ orgId: org, covers: covers.map((c) => ({ orderId: c.orderId, itemId: c.itemId })), now: Date.now(), actor: actor(), auditId: createId() });
       };
       return { covers, undo };
+    },
+
+    /**
+     * `Create PO`: ONE write makes a draft purchase order for the order's supplier and links it (numbered from the
+     * order's own number; it never emails). `undo` takes ids only: the server reads the forward audit row and
+     * refuses once the PO was edited or anything else points at it.
+     */
+    createPurchaseOrder: async (subHireId: string): Promise<{ id: string; orderNumber: string; undo: () => Promise<void> }> => {
+      const org = requireOrg();
+      const auditId = createId();
+      const r = await createPoM({ id: subHireId, orgId: org, purchaseOrderId: createId(), now: Date.now(), actor: actor(), auditId });
+      const undo = async () => {
+        await undoCreatePoM({ id: subHireId, orgId: org, forwardAuditId: auditId, now: Date.now(), actor: actor() });
+      };
+      return { id: r.id, orderNumber: r.orderNumber, undo };
     },
 
     removeItem: async (itemId: string): Promise<void> => {

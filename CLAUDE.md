@@ -690,6 +690,20 @@ on one document — which is also why `buildFinanceLines` needs no counterpart
 (the group still bills as one line). Kit parents are excluded, and expand
 (warehouse) mode ignores the flag entirely — packers need the full list.
 
+**The one exception that bills beside a bundle — `projectLineItems.chargeAsExtra` ("Charge as extra", BK-E4).** A
+priced group's bundle is the whole charge, so a member's own `lineTotal` never reaches revenue; this optional per-line
+flag (absent = inside the bundle, off is an ABSENT field, no backfill) is the ONE way a member bills ON TOP of it. It
+is a flag only: the extra's amount is the line's own `lineTotal`, never stored twice. ONE derived rule,
+`convex/lib/groupExtra.ts` (`billsAsGroupExtra` / `canChargeAsExtra`, pure so `src/` imports it), is read by `recalc`
+(group revenue + tax contributions), `allocation.ts`, `buildFinanceLines`, `suggestedPrice` and the Equipment
+subtotal — never write a second copy of "does this member bill on its own". Documents (collapse mode) print each extra
+as its OWN PRICED row under the group's row and `disclosedGroupChildren` skips it; a disclosed member still never
+prints a price. A custom item in an UNPRICED group still bills without the flag (no double count); a grouped sub-hire
+line bills through its own bucket and a kit parent / member or container can't carry it. It is MONEY: written only by
+`lineItemGroupExtraWrites.setChargeAsExtraNative` (it is in `LINE_IMMUTABLE_ON_PATCH`), refused on a pricing-locked
+LIVE version, with an exact Undo (`undoChargeAsExtraNative`, ids only, re-runs the lock + member gate, restores only
+that field). A copy (duplicate job / template) keeps it. FEATUREDOCS/74.
+
 ### People lists and records (UX Phase 13) — one renderer, derived facts, server-side exact Undos
 `/crew`, `/clients`, `/suppliers` are three configs (`src/lib/list-views/people.ts`) of ONE `PeopleList`
 (`src/components/people/`) over `ListPage`; the crew manager dashboard and the client / supplier stat tiles
@@ -1215,19 +1229,46 @@ A row/bulk verb exists only if an existing mutation backs it; bulk writes are pe
 what they skipped and share ONE Undo closure (`announceListWrite`).
 
 ### Equipment tab (Phase 2a) — AddBar, one accessories editor, one shortfall mutation
-The Equipment tab is `LineRowList` sections (`equipment-sections.tsx`); `AddBar` under the list **replaces the old
-`Add ▾` menu** (Enter adds a gear/kit line with a blank price, the server auto-prices; sub-hire/custom/sale open the
-existing dialog). **Accessories have ONE editor**, `EditAccessoryPlanDialog`: the row's ⋯ and the Edit Item dialog's
+The Equipment tab is `LineRowList` sections (`equipment-sections.tsx`); the toolbar's primary `+ Add` (`A`; a popover, a sheet
+plus a sticky red `+ Add line` bar on a phone, `equipment-add-bar.tsx` over the generic `AddBarCommand`) **replaces the old
+`Add ▾` menu and the inline bar** (Enter adds a gear/kit line with a blank price, the server auto-prices; sub-hire/custom/sale
+open the existing dialog). Find / Filter are the URL's (`?q=`, `?filter=`, `src/lib/equipment-filter.ts`); the category head's
+subtotal and the footer's counts come from `equipment-summary.ts` (derived, blank-not-$0), the footer total from the stored anchors. **Accessories have ONE editor**, `EditAccessoryPlanDialog`: the row's ⋯ and the Edit Item dialog's
 button both open it; never re-embed a picker in Edit Item. On phone a row tap opens `RowEditorSheet`
 (`equipment-row-editor.tsx`), saved through the shared `computeRowSheetPayload` → ONE `patchNative`; anything
 shown in desktop `cells` (discussion badge, serial indicator) must ALSO live in the sheet's `contextSlot`.
-**Shortfall → sub-hire is ONE mutation**, `subHiresWrites.coverShortfallNative` (nested `ctx.runMutation`
+**The row's words are derived and its menus are builders (slice B1):** states are dot-words from `equipmentRowModel` (never icon-only
+glyphs, never a Stage column), Availability's `n of m free` comes from the same overbooking sweep as `Short n`
+(`stockMap`), and an accessory row's circle / ⋯ edit the parent's plan only through `updateAccessoryPlanNative`
+(`src/lib/accessory-plan-row.ts`): never a second accessory write. A row verb exists only if an existing write backs it
+(FEATUREDOCS/10 lists what is not built). **The Orders and Services sections are pinned after the lines** (`equipment-orders-section.tsx`, `equipment-services-section.ts`); order rows are selectable only for the bar's `Confirm n orders`, and `Open the order` is `SubHireOrderSheet`. **Shortfall → sub-hire is ONE mutation**, `subHiresWrites.coverShortfallNative` (nested `ctx.runMutation`
 sub-transactions: order + item + line trim, all-or-nothing); never reassemble it from client-side `create` / `addItem` /
 quantity writes. Its Undo, `undoShortfallNative`, takes only order + item ids and re-derives everything from the
 `subHireItems.coverage` record the cover wrote (refusing if the order is no longer DRAFT, other items joined, or the line
 was edited); never add client-supplied restore quantities. `coverage` describes ONE cover, so no copy/duplicate path may
 carry it. Rate reads (`getSupplierRateHistory`, `getSupplierModelRate`) need `subHire:read`; the row action needs
-`subHire:create`. Both mutations are `danger: "high"`.
+`subHire:create`. Both mutations are `danger: "high"`. The sheet's order is an explicit choice (`Add to draft order SH-n` /
+`New order`); where the new sub-hire line lands is the ORDER GROUP's placement, not the short line's category (no "lands next
+to the line" promise until the cover write takes a placement).
+
+**`LineRowData.link` and `titleNode` (primitives, `src/lib/primitives/types.ts`).** `link` makes a row an ACTION row, not a
+record: one quiet text button across it (`+ Add to Foh rig`, `Edit accessories · n optional not added`); every other field on that
+row is ignored (no select box, cells or menu), so never put money or state on a `link` row. `titleNode` replaces the plain title
+text on desktop only (an inline-editable name); `title` stays the accessible name and the phone's text, so a row that gives a
+`titleNode` must keep `title` meaningful. Anything shown in desktop `cells` / `titleNode` / `titleExtras` must ALSO live in the
+phone row sheet's context.
+
+**An ITEMIZED kit bills through its OWN line (BK-E3 money fix).** `recalcProjectTotals` excludes every `isKitChild` row, so a
+member never bills on its own: an ITEMIZED kit parent's `lineTotal` IS the sum of its members' `lineTotal`s, DERIVED and written
+only by `convex/lib/kitItemized.ts` (`syncItemizedKitTotal` / `syncItemizedKitForLine`; the pure rule + member price in
+`kitMemberPricing.ts`: the model's day rate x quantity, blank with no rate, never $0). Called from kit add, the pricing toggle,
+a resync, a patch of the kit line or a member, the stale-rate recalculation and a per-job member edit; add a new member-price path
+= call it. It holds the PRICING LOCK itself (a locked live version's carried total stays frozen) and a kit added under the lock
+leaves members unpriced. A client document prints the carried total on the kit row only when its members are hidden.
+**Per-job kit members** (`kitMemberWrites`: a bulk member's quantity up to the kit's own configured quantity, or taking a member
+off; exact Undo; refused once the member / kit line / any unit is picked, prepped, packed or out) never touch the catalogue kit;
+`Sync members` restores its shape. **Sale source** (`saleSourceWrites`): new stock -> a rental-fleet unit only BEFORE the line is
+prepped (`convex/lib/saleSource.ts`, the one predicate), pool + disposal through the same lineage / sale-stock helpers, exact Undo.
 
 ### Packing tab (Phase 8) — one `planInto`, a server-sourced Undo, a seal that locks the PLAN
 `src/components/projects/packing-tab.tsx` plans which case each line travels in (FEATUREDOCS/83).

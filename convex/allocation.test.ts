@@ -1190,3 +1190,40 @@ describe("stability", () => {
     expect(sumOf(r, ["a", "b", "c"])).toBe(90);
   });
 });
+
+// ── "Charge as extra" (BK-E4) ────────────────────────────────────────────────
+
+describe("groups — a member charged as an extra", () => {
+  const groups = [{ id: "g1", price: 400, quantity: 1 }];
+
+  test("takes no share of the bundle and earns its own line total; the other gear splits the whole pool", () => {
+    const r = run(
+      [
+        L("a", { groupId: "g1", modelId: "m1", lineTotal: 10, sortOrder: 1 }),
+        L("b", { groupId: "g1", modelId: "m2", lineTotal: 10, sortOrder: 2 }),
+        L("extra", { groupId: "g1", modelId: "m3", lineTotal: 90, sortOrder: 3, chargeAsExtra: true }),
+      ],
+      { groups, models: models(M("m1", { dailyRate: 10 }), M("m2", { dailyRate: 10 }), M("m3", { dailyRate: 10 })) },
+    );
+    expect(rev(r, "extra")).toBe(90);
+    expect(basis(r, "extra")).toBe("DIRECT");
+    expect(sumOf(r, ["a", "b"])).toBe(400);
+  });
+
+  test("a priced custom extra does not consume the pool either", () => {
+    const r = run(
+      [
+        L("a", { groupId: "g1", modelId: "m1", lineTotal: 10, sortOrder: 1 }),
+        L("hazer", { groupId: "g1", isCustomItem: true, lineTotal: 120, sortOrder: 2, chargeAsExtra: true }),
+      ],
+      { groups, models: models(M("m1", { dailyRate: 10 })) },
+    );
+    expect(rev(r, "a")).toBe(400);
+    expect(basis(r, "hazer")).toBe("EXCLUDED_NON_GEAR");
+  });
+
+  test("a stale flag on a line with no group changes nothing", () => {
+    const r = run([L("loose", { modelId: "m1", lineTotal: 75, chargeAsExtra: true })], { models: models(M("m1", { dailyRate: 10 })) });
+    expect(rev(r, "loose")).toBe(75);
+  });
+});

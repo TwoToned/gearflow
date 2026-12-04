@@ -116,7 +116,10 @@ rail + live preview, single clean page, "More details" accordion.
 ## Pricing Modes
 - **KIT_PRICE**: Single price on parent row, children carry no price
 - **ITEMIZED**: Individual prices on each child row; the parent has no price of its own but CARRIES the members'
-  total (below)
+  total (below). The pricing toggle (`kitPricingWrites`, exact Undo) prices members by the same helper and carries the
+  same total; per job, a bulk member's quantity (up to the kit's own quantity) can change and a member can come off
+  (`kitMemberWrites`, exact Undo, refused once picked/prepped/out), both through `syncItemizedKitForLine`;
+  `Sync members` restores the catalogue shape.
 
 ### ITEMIZED kit money: the parent line carries the members' total
 `recalcProjectTotals` never counts an `isKitChild` row (it would double-count a KIT_PRICE kit's contents), so the

@@ -10,7 +10,7 @@ import {
   reconstructUncategorizedSubHireGroups,
   reconstructUncategorizedProjectGroups,
   reconstructProjectSubHires,
-  reconstructOverbookedRecord,
+  reconstructEquipmentAvailability,
   type ProjectSubHireSummary,
 } from "@/lib/equipment-tab-reconstruct";
 import type {
@@ -19,7 +19,7 @@ import type {
   SubHireGroupData,
   LineItemData,
 } from "@/components/projects/equipment-rows";
-import type { OverbookedInfo } from "@/lib/overbooking-core";
+import type { OverbookedInfo, StockPosition } from "@/lib/overbooking-core";
 import { getProjectWindow } from "@/lib/project-window";
 import {
   applyOptimisticEdits,
@@ -40,6 +40,8 @@ export interface NativeEquipmentTab {
   uncategorizedSubHireGroups: SubHireGroupData[];
   uncategorizedProjectGroups: GroupData[];
   overbookedMap: Record<string, OverbookedInfo>;
+  /** Per line `free of total` usable units, from the same sweep as `overbookedMap` (the Availability cell). */
+  stockMap: Record<string, StockPosition>;
   projectSubHires: ProjectSubHireSummary[];
   isLoading: boolean;
 }
@@ -183,17 +185,17 @@ export function useNativeEquipmentTab(
     () => (bundle ? reconstructProjectSubHires(bundle) : []),
     [bundle],
   );
-  const overbookedMap = useMemo(
+  const availability = useMemo(
     () =>
       bundle && projectId
-        ? reconstructOverbookedRecord(
+        ? reconstructEquipmentAvailability(
             bundle,
             overbooking ?? undefined,
             toDate(availabilityWindow.start),
             toDate(availabilityWindow.end),
             projectId,
           )
-        : {},
+        : { overbooked: {}, stock: {} },
     [bundle, overbooking, availabilityWindow, projectId],
   );
 
@@ -202,7 +204,8 @@ export function useNativeEquipmentTab(
     uncategorizedItems,
     uncategorizedSubHireGroups,
     uncategorizedProjectGroups,
-    overbookedMap,
+    overbookedMap: availability.overbooked,
+    stockMap: availability.stock,
     projectSubHires,
     isLoading: enabled && bundle === undefined,
   };

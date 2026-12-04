@@ -231,6 +231,19 @@ export function useLineItemWrites() {
   const patchManyM = useMutation(api.lineItemWrites.patchManyNative);
   const reorderM = useMutation(api.lineItemWrites.reorderNative);
   const unsellM = useMutation(api.lineItemWrites.unsellLineItemNative);
+  const roiManyM = useMutation(api.lineItemRoiWrites.setRoiExclusionManyNative);
+  const undoRoiManyM = useMutation(api.lineItemRoiWrites.undoRoiExclusionManyNative);
+  const chargeAsExtraM = useMutation(api.lineItemGroupExtraWrites.setChargeAsExtraNative);
+  const undoChargeAsExtraM = useMutation(api.lineItemGroupExtraWrites.undoChargeAsExtraNative);
+  const duplicateM = useMutation(api.lineItemDuplicateWrites.duplicateLineNative);
+  const undoDuplicateM = useMutation(api.lineItemDuplicateWrites.undoDuplicateLineNative);
+  const kitPricingM = useMutation(api.kitPricingWrites.setKitPricingModeNative);
+  const undoKitPricingM = useMutation(api.kitPricingWrites.undoKitPricingModeNative);
+  const kitMemberQtyM = useMutation(api.kitMemberWrites.setKitMemberQuantityNative);
+  const kitMemberRemoveM = useMutation(api.kitMemberWrites.removeKitMemberNative);
+  const kitMemberUndoM = useMutation(api.kitMemberWrites.undoKitMemberChangeNative);
+  const saleSourceM = useMutation(api.saleSourceWrites.setSaleSourceNative);
+  const undoSaleSourceM = useMutation(api.saleSourceWrites.undoSaleSourceNative);
 
   const actor = () => ({
     userId: session?.user.id ?? "",
@@ -409,10 +422,12 @@ export function useLineItemWrites() {
      *  why this is never automatic, and for how a newly-added member gets priced. */
     resyncProjectKits: async (
       projectId: string,
+      lineItemId?: string,
     ): Promise<{ linesChecked: number; linesUpdated: number; childrenAdded: number; childrenRemoved: number; unpricedChildrenAdded: number }> => {
       try {
         return await resyncProjectKitsM({
           projectId,
+          lineItemId,
           organizationId: requireOrg(),
           actor: actor(),
           auditId: createId(),
@@ -538,6 +553,125 @@ export function useLineItemWrites() {
           emitSideEffects: true,
           now: Date.now(),
         });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    /** Bulk `Exclude from ROI` / `Include in ROI`: ONE write, one audit row per changed line. The skipped come
+     *  back NAMED. Its Undo takes only the returned `changed` pairs (server-side exact, see lineItemRoiWrites). */
+    setRoiExclusionMany: async (
+      ids: string[],
+      excluded: boolean,
+    ): Promise<{ changed: { id: string; auditId: string }[]; skipped: { id: string; name: string; reason: string }[] }> => {
+      try {
+        return await roiManyM({
+          ids: ids.map((id) => ({ id, auditId: createId() })),
+          orgId: requireOrg(),
+          excluded,
+          actor: actor(),
+          now: Date.now(),
+        });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    undoRoiExclusionMany: async (
+      items: { id: string; auditId: string }[],
+    ): Promise<{ restored: string[]; kept: { id: string; reason: string }[] }> => {
+      try {
+        return await undoRoiManyM({ items, orgId: requireOrg(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    /** `Charge as extra` / `Include in bundle` on a Project Group member: ONE dedicated write (money: refused on a
+     *  pricing-locked live version) with an exact server-side Undo (ids only). See convex/lineItemGroupExtraWrites.ts. */
+    setChargeAsExtra: async (id: string, extra: boolean): Promise<{ auditId: string; changed: boolean }> => {
+      try {
+        return await chargeAsExtraM({ orgId: requireOrg(), id, extra, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    undoChargeAsExtra: async (id: string, forwardAuditId: string): Promise<{ id: string }> => {
+      try {
+        return await undoChargeAsExtraM({ orgId: requireOrg(), id, forwardAuditId, actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    /** `Duplicate`: a copy of one gear line (model-backed, not a kit / sub-hire / sale / serial line). */
+    duplicate: async (id: string): Promise<{ id: string; auditId: string }> => {
+      try {
+        return await duplicateM({ orgId: requireOrg(), id, newId: createId(), auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    /** The exact Undo of `duplicate`: takes only the copy's id and the forward audit id. */
+    undoDuplicate: async (id: string, auditId: string): Promise<{ removed: string }> => {
+      try {
+        return await undoDuplicateM({ orgId: requireOrg(), id, auditId, actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    /** A kit line's pricing mode (ITEMIZED <-> KIT_PRICE), the ONLY path that changes it: one write with recalc. */
+    setKitPricingMode: async (id: string, to: "ITEMIZED" | "KIT_PRICE"): Promise<{ auditId: string; pricingMode: "ITEMIZED" | "KIT_PRICE" }> => {
+      try {
+        return await kitPricingM({ orgId: requireOrg(), id, to, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    /** The exact Undo of `setKitPricingMode`: ids only, read back from the forward audit row. */
+    undoKitPricingMode: async (id: string, forwardAuditId: string): Promise<{ projectId: string }> => {
+      try {
+        return await undoKitPricingM({ orgId: requireOrg(), id, forwardAuditId, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    /** A kit member on THIS job: a bulk member's quantity, or taking a member off. Each has the one exact Undo below. */
+    setKitMemberQuantity: async (id: string, quantity: number): Promise<{ auditId: string }> => {
+      try {
+        return await kitMemberQtyM({ orgId: requireOrg(), id, quantity, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    removeKitMember: async (id: string): Promise<{ auditId: string }> => {
+      try {
+        return await kitMemberRemoveM({ orgId: requireOrg(), id, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    undoKitMemberChange: async (id: string, forwardAuditId: string): Promise<{ projectId: string }> => {
+      try {
+        return await kitMemberUndoM({ orgId: requireOrg(), id, forwardAuditId, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    /** A new-stock sale's source -> the rental fleet (before it is prepped), one write with an exact Undo. */
+    setSaleSource: async (id: string, choice: { assetId?: string; bulkAssetId?: string }): Promise<{ auditId: string; warning?: string }> => {
+      try {
+        return await saleSourceM({ orgId: requireOrg(), id, to: "FROM_RENTAL_STOCK", ...choice, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    /** The exact Undo of `setSaleSource`: ids only, read back from the forward audit row. */
+    undoSaleSource: async (id: string, forwardAuditId: string): Promise<{ projectId: string }> => {
+      try {
+        return await undoSaleSourceM({ orgId: requireOrg(), id, forwardAuditId, auditId: createId(), actor: actor(), now: Date.now() });
       } catch (e) {
         throw mapNativeWriteError(e);
       }

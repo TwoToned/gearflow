@@ -90,7 +90,7 @@ function whatSections(writes: LineWrites, data: WizardLines, onRemoveLine: (id: 
     const edit = (patch: LinePatch) => editLine(writes, item, patch);
     return {
       id: item.id, kind: model.kind, title: model.title, subtitle: model.subtitle, tags: model.tags,
-      glyphs: model.glyphs, flags: model.flags, facts: model.facts,
+      flags: model.flags, facts: model.facts,
       cells: {
         qty: <InlineEditableQuantity value={item.quantity} onSave={(next, allowOverbook) => edit({ field: "quantity", value: next, allowOverbook })} />,
         unit: <InlineEditablePrice value={num(item.unitPrice)} onSave={(next) => edit({ field: "unitPrice", value: next })} />,
@@ -241,7 +241,8 @@ function WhatBody({ draftId, orgId, data, draftName = "", draftNumber = "", days
         noun="line"
         selection={selection}
         actions={buildBulkEquipmentActions([], {
-          subHireShort: cover.canSubHire ? { count: cover.units, onSelect: () => setCoverOpen(true) } : undefined,
+          onSubHireShort: cover.canSubHire ? () => setCoverOpen(true) : undefined,
+          subHireShortCount: cover.units,
           onDelete: () => removals.askLines([...selection.selected]),
         })}
       />

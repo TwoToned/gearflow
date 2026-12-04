@@ -1,6 +1,7 @@
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { applyProjectAllocation } from "./allocation";
+import { billsAsGroupExtra } from "./groupExtra";
 import { marginExGst, taxableFrom } from "./margin";
 import { deriveBillingSummary } from "./billingDerivation";
 import { versionRows, resolveVersionId, resolveEffectiveProjectForVersion } from "./versionScope";
@@ -140,6 +141,7 @@ type TaxableLine = {
   status?: string | null;
   type?: string | null;
   isCustomItem?: boolean | null;
+  chargeAsExtra?: boolean | null;
   lineTotal?: number | null;
   taxRate?: number | null;
 };
@@ -149,8 +151,8 @@ type TaxContribution = { rate: number; amount: number };
 const isActiveLine = (li: TaxableLine): boolean =>
   !li.isOptional && !li.isKitChild && li.status !== "CANCELLED";
 
-const isGroupCustomExtra = (li: TaxableLine, groupId: string): boolean =>
-  li.groupId === groupId && li.isCustomItem === true && isActiveLine(li);
+const isGroupExtra = (li: TaxableLine, groupId: string, groupPriced: boolean): boolean =>
+  li.groupId === groupId && billsAsGroupExtra(li, groupPriced);
 
 const isStandaloneNonSale = (li: TaxableLine): boolean =>
   li.groupId == null && li.type !== "SALE" && isActiveLine(li);
@@ -180,10 +182,10 @@ function buildTaxContributions(
     const bundlePrice = num(g.price);
     if (bundlePrice > 0) {
       contribute(fallbackRate, Math.max(0, bundlePrice * (g.quantity ?? 0) - num(g.discount)));
-    } else {
-      for (const li of projectLines) {
-        if (isGroupCustomExtra(li, g.id)) contribute(resolveLineRate(li), num(li.lineTotal));
-      }
+    }
+    // Extras bill beside a priced bundle ("Charge as extra") and, in an unpriced group, its custom items too.
+    for (const li of projectLines) {
+      if (isGroupExtra(li, g.id, bundlePrice > 0)) contribute(resolveLineRate(li), num(li.lineTotal));
     }
   }
   for (const li of projectLines) {
@@ -344,24 +346,16 @@ export function computeTotals(bundle: TotalsBundle): Totals {
 
   // 1. Equipment revenue from groups. A priced group's flat price is the WHOLE
   // total for everything inside it — custom items included — so they are NOT added
-  // on top. Only when a group has no flat price do its custom items bill on their
+  // on top, EXCEPT a member the operator marked "Charge as extra"
+  // (`chargeAsExtra`, convex/lib/groupExtra.ts: the ONE rule for what bills beside
+  // a bundle). Only when a group has no flat price do its custom items bill on their
   // own (a group used purely as an organiser), otherwise they'd vanish from the
-  // invoice. Grouped GEAR never bills its own lineTotal either way.
+  // invoice. Other grouped GEAR never bills its own lineTotal either way.
   const groupRevenue = groups.reduce((sum, g) => {
     const bundlePrice = num(g.price);
-    const customExtras =
-      bundlePrice > 0
-        ? 0
-        : projectLines
-            .filter(
-              (li) =>
-                li.groupId === g.id &&
-                li.isCustomItem === true &&
-                !li.isOptional &&
-                !li.isKitChild &&
-                li.status !== "CANCELLED",
-            )
-            .reduce((s, li) => s + num(li.lineTotal), 0);
+    const customExtras = projectLines
+      .filter((li) => li.groupId === g.id && billsAsGroupExtra(li, bundlePrice > 0))
+      .reduce((s, li) => s + num(li.lineTotal), 0);
     // Discount is a flat $ amount off the bundle total (#883) — same shape as
     // projectLineItems.discount, subtracted once (not per-unit), clamped at 0.
     const bundleTotal = Math.max(0, bundlePrice * (g.quantity ?? 0) - num(g.discount));

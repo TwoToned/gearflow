@@ -54,8 +54,8 @@ describe("shortModels", () => {
 describe("buildBulkEquipmentActions: Sub-hire n short", () => {
   it("is present only with a handler and at least one short line, and counts the short units", () => {
     const onSelect = () => {};
-    expect(buildBulkEquipmentActions([], { subHireShort: { count: 3, onSelect } }).map((a) => a.label(1))).toEqual(["Sub-hire 3 short"]);
-    expect(buildBulkEquipmentActions([], { subHireShort: { count: 0, onSelect } })).toEqual([]);
+    expect(buildBulkEquipmentActions([], { onSubHireShort: onSelect, subHireShortCount: 3 }).map((a) => a.label(1))).toEqual(["Sub-hire 3 short"]);
+    expect(buildBulkEquipmentActions([], { onSubHireShort: onSelect, subHireShortCount: 0 })).toEqual([]);
     expect(buildBulkEquipmentActions([], {})).toEqual([]);
   });
 });

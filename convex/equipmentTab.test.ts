@@ -48,6 +48,32 @@ describe("equipmentTab.bundle — auth gating + shape", () => {
     }
   });
 
+  test("carries each order's PO number + file count and each model's optional accessories (derived, org-checked)", async () => {
+    const t = convexTest(schema, modules);
+    await seedViewer(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("projects", { id: "p1", organizationId: ORG, projectNumber: "P1", name: "Gig", status: "QUOTED", liveVersionId: "v-p1" });
+      await ctx.db.insert("projectVersions", { id: "v-p1", organizationId: ORG, projectId: "p1", number: 1, contentState: "ready", createdAt: 1, createdById: "u" });
+      await ctx.db.insert("subHires", { id: "sh1", organizationId: ORG, supplierId: "s1", createdById: USER, orderNumber: "SH-1", status: "DRAFT", projectId: "p1", supplierOrderId: "po1" });
+      await ctx.db.insert("subHires", { id: "sh2", organizationId: ORG, supplierId: "s1", createdById: USER, orderNumber: "SH-2", status: "DRAFT", projectId: "p1", supplierOrderId: "foreign" });
+      await ctx.db.insert("supplierOrders", { id: "po1", organizationId: ORG, supplierId: "s1", orderNumber: "PO-1", type: "PURCHASE" });
+      await ctx.db.insert("supplierOrders", { id: "foreign", organizationId: "org_2", supplierId: "s1", orderNumber: "PO-X", type: "PURCHASE" });
+      await ctx.db.insert("supplierOrderFiles", { id: "f1", organizationId: ORG, orderId: "po1", fileId: "x", kind: "PO" });
+      await ctx.db.insert("subHireMedia", { id: "mm", organizationId: ORG, subHireId: "sh1", fileId: "y" });
+      await ctx.db.insert("models", { id: "mod1", organizationId: ORG, name: "Y8" });
+      await ctx.db.insert("projectLineItems", { id: "l1", organizationId: ORG, projectId: "p1", versionId: "v-p1", lineageId: "l1", modelId: "mod1", type: "EQUIPMENT", description: "Y8", quantity: 1, status: "CONFIRMED", isKitChild: false } as never);
+      await ctx.db.insert("modelBulkAccessories", { id: "a1", organizationId: ORG, modelId: "mod1", bulkAssetId: "bulk1", quantity: 1, inclusion: "OPTIONAL", addedById: "u" });
+      await ctx.db.insert("modelBulkAccessories", { id: "a2", organizationId: ORG, modelId: "mod1", bulkAssetId: "bulk2", quantity: 1, addedById: "u" });
+      await ctx.db.insert("modelCustomAccessories", { id: "c1", organizationId: ORG, modelId: "mod1", name: "Rain cover", quantity: 1, inclusion: "OPTIONAL", addedById: "u" });
+    });
+    const res = await t.withIdentity(asUser(ORG)).query(api.equipmentTab.bundle, { projectId: "p1", orgId: ORG });
+    const byOrder = Object.fromEntries(res.orderPaperwork.map((p) => [p.subHireId, p]));
+    expect(byOrder.sh1).toMatchObject({ poNumber: "PO-1", poOrderId: "po1", fileCount: 2 });
+    // A PO in another org is never read through: no number, no files.
+    expect(byOrder.sh2).toMatchObject({ poNumber: null, poOrderId: null, fileCount: 0 });
+    expect(res.optionalAccessories).toEqual([{ modelId: "mod1", keys: ["bulk1", "m:c1"] }]);
+  });
+
   test("service identity is allowed", async () => {
     const t = convexTest(schema, modules);
     const res = await t

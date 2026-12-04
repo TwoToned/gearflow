@@ -22,6 +22,8 @@ import { cn } from "@/lib/utils";
 interface AddBarKind {
   key: string;
   label: string;
+  /** A chip that LISTS its results as soon as it is chosen, with an empty query (e.g. Templates: a short saved set). */
+  browse?: boolean;
 }
 
 export interface AddBarResult {
@@ -43,6 +45,8 @@ export interface AddBarProps {
   placeholder?: string;
   /** Text of the phone trigger button. */
   phoneLabel?: string;
+  /** Adds a leading chip with this word that is pressed while no kind is (e.g. `All`). */
+  allLabel?: string;
   disabled?: boolean;
   className?: string;
 }
@@ -68,12 +72,12 @@ export function moveIndex(index: number, by: 1 | -1, length: number): number {
   return (index + by + length) % length;
 }
 
-function useAddBarSearch(search: AddBarProps["search"], query: string, kind: string | null) {
+function useAddBarSearch(search: AddBarProps["search"], query: string, kind: string | null, browse: boolean) {
   const [results, setResults] = React.useState<AddBarResult[]>([]);
   const [loading, setLoading] = React.useState(false);
   React.useEffect(() => {
     const q = query.trim();
-    if (!q) {
+    if (!q && !browse) {
       setResults([]);
       setLoading(false);
       return;
@@ -90,17 +94,23 @@ function useAddBarSearch(search: AddBarProps["search"], query: string, kind: str
       live = false;
       clearTimeout(t);
     };
-  }, [search, query, kind]);
+  }, [search, query, kind, browse]);
   return { results, loading };
 }
 
-function AddBarCommand({
+/**
+ * The command itself (kind chips, input, results), without the bar's own
+ * chrome: a surface that hosts it in its own popover or sheet (the Equipment
+ * toolbar's `+ Add`) renders this directly.
+ */
+export function AddBarCommand({
   kinds,
   search,
   onAdd,
   onOpenEditor,
   placeholder,
   disabled,
+  allLabel,
   autoFocus,
   opensUpward,
   onDone,
@@ -110,7 +120,8 @@ function AddBarCommand({
   const [kind, setKind] = React.useState<string | null>(null);
   const [index, setIndex] = React.useState(0);
   const [lastAdded, setLastAdded] = React.useState<string | null>(null);
-  const { results, loading } = useAddBarSearch(search, query, kind);
+  const browse = !!kinds.find((k) => k.key === kind)?.browse;
+  const { results, loading } = useAddBarSearch(search, query, kind, browse);
 
   const changeQuery = (q: string) => {
     setQuery(q);
@@ -143,10 +154,23 @@ function AddBarCommand({
     }
   };
 
-  const showList = query.trim().length > 0;
+  const showList = query.trim().length > 0 || browse;
   return (
     <div className="relative">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-2" role="group" aria-label="Kind">
+        {allLabel ? (
+          <button
+            type="button"
+            aria-pressed={kind === null}
+            onClick={() => setKind(null)}
+            className={cn(
+              "min-h-11 border-b-2 px-0.5 text-table-cell font-medium [@media(pointer:fine)]:min-h-7",
+              kind === null ? "border-ink text-ink" : "border-transparent text-muted",
+            )}
+          >
+            {allLabel}
+          </button>
+        ) : null}
         {kinds.map((k) => (
           <button
             key={k.key}

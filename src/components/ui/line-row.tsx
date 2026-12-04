@@ -55,8 +55,22 @@ function Tags({ tags }: { tags?: string[] }) {
   return <span className="t-mono text-muted">· {tags.join(" · ")}</span>;
 }
 
+/** An action row's one quiet text button (`+ Add to Foh rig`). */
+function LinkButton({ link, className }: { link: NonNullable<LineRowData["link"]>; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={link.onSelect}
+      className={cn("min-h-8 rounded-sm px-1 text-caption font-medium text-ink-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
+    >
+      {link.label}
+    </button>
+  );
+}
+
 function Title({ row, linkRef }: { row: LineRowData; linkRef: React.Ref<HTMLAnchorElement> }) {
   const cls = "min-w-0 truncate text-ui-text font-medium text-ink";
+  if (row.titleNode) return <span className="min-w-0 flex-1">{row.titleNode}</span>;
   return row.href ? (
     <Link ref={linkRef} href={row.href} className={cn(cls, "outline-none focus-visible:underline")}>
       {row.title}
@@ -156,13 +170,26 @@ function ChildActions({ child }: { child: LineRowData }) {
 const isSelectableChild = (c: LineRowData) => c.kind === "accessory" && c.selectable !== false;
 
 function ChildDesktop({ child, columns, span, selection }: { child: LineRowData; columns: FactColumn[]; span: number; selection?: RowSelection }) {
+  if (child.link) {
+    return (
+      <tr data-child-row data-link-row className="h-9 bg-paper-2/40">
+        <td />
+        <td colSpan={span - 1} className="pl-8"><LinkButton link={child.link} /></td>
+      </tr>
+    );
+  }
   return (
     <tr data-child-row className="h-11 bg-paper-2/40">
       <td className="pl-2">{selection && isSelectableChild(child) && <SelectBox row={child} selection={selection} size="sm" />}</td>
       <td className="pl-8 text-table-cell text-ink-2">
-        <span className="font-medium">{child.title}</span>
-        {child.subtitle && <span className="ml-2 text-muted">{child.subtitle}</span>}
-        <Tags tags={child.tags} />
+        <span className="inline-flex min-w-0 items-center gap-2">
+          {child.lead}
+          <span className={cn("font-medium", child.struck && "text-muted line-through")}>{child.title}</span>
+          {child.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+          <Tags tags={child.tags} />
+          {child.titleExtras}
+        </span>
+        {child.subtitle && <div className="truncate text-caption text-muted">{child.subtitle}</div>}
       </td>
       {columns.map((c) => (
         <td key={c.id} className={cn("px-2", c.align === "end" && "text-right")}>
@@ -212,6 +239,7 @@ function DesktopRow({ row, columns, selection, wrapRow, dragHandle, leading }: R
             {row.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
             <StateGlyphs glyphs={row.glyphs} />
             <Tags tags={row.tags} />
+            {row.titleExtras}
           </div>
           {row.subtitle && <div className="truncate text-caption text-muted">{row.subtitle}</div>}
         </td>
@@ -232,10 +260,22 @@ function DesktopRow({ row, columns, selection, wrapRow, dragHandle, leading }: R
 }
 
 function PhoneChild({ child, selection }: { child: LineRowData; selection?: RowSelection }) {
+  if (child.link) {
+    return (
+      <div data-child-row data-link-row className="flex min-h-11 items-center bg-paper-2/40 pl-4 pr-3">
+        <LinkButton link={child.link} className="min-h-11" />
+      </div>
+    );
+  }
   return (
     <div data-child-row className="flex min-h-11 items-center gap-2 bg-paper-2/40 py-1 pl-4 pr-3 text-table-cell text-ink-2">
       {selection && isSelectableChild(child) && <SelectBox row={child} selection={selection} size="lg" />}
-      <span className="min-w-0 flex-1 truncate">{child.title}</span>
+      {child.lead}
+      <span className={cn("min-w-0 flex-1 truncate", child.struck && "text-muted line-through")}>
+        {child.title}
+        {child.subtitle && <span className="block truncate text-caption text-muted">{child.subtitle}</span>}
+      </span>
+      {child.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
       {Object.values(child.facts)
         .slice(0, 1)
         .map((f) => (
@@ -257,6 +297,30 @@ function TitleLine({ row, linkRef }: { row: LineRowData; linkRef: React.Ref<HTML
   );
 }
 
+/** The right-hand fact and the folded rest: the row's own total-first card (`row.phone`), else the first qty/money fact. */
+function phoneFacts(row: LineRowData, columns: FactColumn[]): { right?: Fact; folded: Fact[] } {
+  const split = splitPhoneFacts(columns.map((c) => c.id), row.facts);
+  if (!row.phone) return split;
+  const hidden = new Set(row.phone.hide ?? []);
+  const folded = columns
+    .filter((c) => !hidden.has(c.id))
+    .map((c) => row.facts[c.id])
+    .filter((f): f is Fact => !!f && !(f.kind === "money" && f.amount == null));
+  return { right: row.phone.right, folded };
+}
+
+/** The phone card's right edge: the figure, bold on a total-first card, with `×qty` under it. */
+function PhoneRight({ row, fact }: { row: LineRowData; fact: Fact }) {
+  return (
+    <span className="flex shrink-0 flex-col items-end">
+      <span className={row.phone ? "font-semibold text-ink" : undefined}>
+        <FactBody fact={fact} />
+      </span>
+      {row.phone?.under && <span className="text-caption text-muted">{row.phone.under}</span>}
+    </span>
+  );
+}
+
 function phoneSubtitle(subtitle: string | undefined, folded: Fact[]): string {
   return [subtitle, ...folded.map(factText)].filter(Boolean).join(" · ");
 }
@@ -264,7 +328,7 @@ function phoneSubtitle(subtitle: string | undefined, folded: Fact[]): string {
 function PhoneRow({ row, columns, selection, wrapRow, leading }: RowProps) {
   const [expanded, setExpanded] = React.useState(false);
   const { linkRef, open, openable } = useWholeRowOpen(row);
-  const { right, folded } = splitPhoneFacts(columns.map((c) => c.id), row.facts);
+  const { right, folded } = phoneFacts(row, columns);
   const sub = phoneSubtitle(row.subtitle, folded);
   const hasChildren = !!row.children?.length;
   const card = (
@@ -282,7 +346,7 @@ function PhoneRow({ row, columns, selection, wrapRow, leading }: RowProps) {
           </div>
           {sub && <div className="truncate text-caption text-muted">{sub}</div>}
         </div>
-        {right && <FactBody fact={right} />}
+        {right && <PhoneRight row={row} fact={right} />}
         {row.menu && <ActionMenu spec={row.menu} label={`${row.title} actions`} />}
       </div>
       {expanded && row.children?.map((c) => <PhoneChild key={c.id} child={c} selection={selection} />)}
@@ -291,8 +355,27 @@ function PhoneRow({ row, columns, selection, wrapRow, leading }: RowProps) {
   return applyWrap(wrapRow, row, card);
 }
 
+/** A top-level action row (`+ Add to <group>`): no record, so no select box, cells or menu. */
+function LinkRow({ row, columns, phone }: { row: LineRowData & { link: NonNullable<LineRowData["link"]> }; columns: FactColumn[]; phone: boolean }) {
+  if (phone) {
+    return (
+      <div data-row-id={row.id} data-link-row className="flex min-h-11 items-center border-t border-line pl-10 pr-3">
+        <LinkButton link={row.link} className="min-h-11" />
+      </div>
+    );
+  }
+  return (
+    <tr data-row-id={row.id} data-link-row className="h-9 border-t border-line">
+      <td />
+      <td colSpan={columns.length + 2} className="pl-8"><LinkButton link={row.link} /></td>
+    </tr>
+  );
+}
+
 function LineRow(props: RowProps) {
-  return useIsMobile() ? <PhoneRow {...props} /> : <DesktopRow {...props} />;
+  const phone = useIsMobile();
+  if (props.row.link) return <LinkRow row={props.row as LineRowData & { link: NonNullable<LineRowData["link"]> }} columns={props.columns} phone={phone} />;
+  return phone ? <PhoneRow {...props} /> : <DesktopRow {...props} />;
 }
 
 /** One section of a sectioned list: its head data and the rows that follow it. */
@@ -493,10 +576,15 @@ function SectionHead({
     <div className={cn("flex min-h-11 w-full items-center gap-2 px-1", section.depth === 1 && "pl-6")}>
       {section.selectState && <SectionBox section={section} />}
       <ExpandToggle open={!collapsed} onToggle={onToggle} />
-      <span className="min-w-0 truncate text-ui-text font-semibold text-ink">{section.title}</span>
-      {section.count != null && <span className="t-mono text-muted">{section.count}</span>}
-      {section.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
-      <span className="flex-1" />
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0 truncate text-ui-text font-semibold text-ink">{section.title}</span>
+          {section.count != null && <span className="t-mono text-muted">{section.count}</span>}
+          {section.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+          {section.extras}
+        </span>
+        {section.subtitle && <span className="block truncate text-caption font-normal text-muted">{section.subtitle}</span>}
+      </span>
       {!withCells && section.amount !== undefined && <FactBody fact={{ kind: "money", amount: section.amount }} />}
       {!withCells && section.menu && <ActionMenu spec={section.menu} label={`${section.title} actions`} />}
     </div>

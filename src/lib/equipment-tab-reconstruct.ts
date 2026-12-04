@@ -51,11 +51,13 @@ import {
   type MappedLineItem,
   type UnitWithAssetSelect,
 } from "@/lib/project-equipment-reconstruct";
+import { optionalNotAddedCount, removedAccessoriesOf } from "@/lib/accessory-plan-row";
 import { indexChildren, indexUnits, reconstructScope } from "@/lib/project-line-item-tree-read";
 import {
   reconstructOverbookedStatus,
   type OverbookedInfo,
   type OverbookingBundleData,
+  type StockPosition,
 } from "@/lib/overbooking-core";
 
 /** The raw-doc bundle `equipmentTab.bundle` returns. */
@@ -124,6 +126,7 @@ interface SubHireGroupRow {
   quantity: number;
   cost: number | null;
   charge: number | null;
+  discount: number | null;
   showOnQuote: boolean;
   showOnDocs: boolean;
   targetCategoryId: string | null;
@@ -188,6 +191,7 @@ function mapSubHireGroup(d: RawGroup): SubHireGroupRow {
     quantity: d.quantity ?? 1,
     cost: orNull(d.cost),
     charge: orNull(d.charge),
+    discount: orNull(d.discount),
     showOnQuote: d.showOnQuote ?? true,
     showOnDocs: d.showOnDocs ?? false,
     targetCategoryId: orNull(d.targetCategoryId),
@@ -205,6 +209,8 @@ interface EquipmentContext {
   assetMap: Map<string, ConvexAsset>;
   bulkAssetMap: Map<string, ConvexBulkAsset>;
   kitMap: Map<string, ConvexKit>;
+  /** Each model's OPTIONAL catalog accessory keys (what `accessoryPlan.added` is keyed by). */
+  optionalByModel: Map<string, string[]>;
 }
 
 function buildContext(bundle: EquipmentTabBundleData): EquipmentContext {
@@ -239,7 +245,21 @@ function buildContext(bundle: EquipmentTabBundleData): EquipmentContext {
     assetMap,
     bulkAssetMap,
     kitMap: new Map(bundle.kits.map((k) => [k.id, k as unknown as ConvexKit])),
+    optionalByModel: new Map((bundle.optionalAccessories ?? []).map((o) => [o.modelId, o.keys])),
   };
+}
+
+/** `Removed · reason` rows need names: a bulk accessory is its model's name (else its tag); free text has no catalog row here. */
+function withRemovedAccessories(parent: LineItemData, ctx: EquipmentContext): LineItemData {
+  const optionalNotAdded = parent.modelId && !parent.isKitChild ? optionalNotAddedCount(ctx.optionalByModel.get(parent.modelId), parent.accessoryPlan) : 0;
+  const line = optionalNotAdded > 0 ? { ...parent, optionalNotAdded } : parent;
+  if (!line.accessoryPlan?.excluded?.length) return line;
+  const nameOf = (key: string): string => {
+    const bulk = ctx.bulkAssetMap.get(key);
+    if (!bulk) return "Custom accessory";
+    return (ctx.attachMaps.models.get(bulk.modelId ?? "") as { name?: string } | undefined)?.name ?? bulk.assetTag;
+  };
+  return { ...line, removedAccessories: removedAccessoriesOf(line.accessoryPlan, nameOf) };
 }
 
 /**
@@ -255,12 +275,13 @@ function attachScope(scopeRows: MappedLineItem[], ctx: EquipmentContext): LineIt
     depth: 1,
   });
   const withModelSupplier = attachLineItemTree(reconstructed, ctx.attachMaps);
-  return attachAssetBulkKitPlain(
+  const attached = attachAssetBulkKitPlain(
     withModelSupplier as never[],
     ctx.assetMap,
     ctx.bulkAssetMap,
     ctx.kitMap,
   ) as unknown as LineItemData[];
+  return attached.map((line) => withRemovedAccessories(line, ctx));
 }
 
 // ─── View 1: getProjectCategories ────────────────────────────────────────────
@@ -280,6 +301,7 @@ function buildSubHireGroupData(
     quantity: g.quantity,
     cost: g.cost,
     charge: g.charge,
+    discount: g.discount,
     sortOrder: g.sortOrder,
     targetCategoryId: g.targetCategoryId,
     showOnQuote: g.showOnQuote,
@@ -530,10 +552,22 @@ export function reconstructOverbookedRecord(
   rentalEndDate: Date | null,
   projectId: string,
 ): Record<string, OverbookedInfo> {
-  if (!overbooking) return {};
+  return reconstructEquipmentAvailability(bundle, overbooking, rentalStartDate, rentalEndDate, projectId).overbooked;
+}
+
+/** The overage record AND, from the same sweep, each line's `free of total` (the Availability cell's `2 of 10 free`). */
+export function reconstructEquipmentAvailability(
+  bundle: EquipmentTabBundleData,
+  overbooking: OverbookingBundleData | undefined,
+  rentalStartDate: Date | null,
+  rentalEndDate: Date | null,
+  projectId: string,
+): { overbooked: Record<string, OverbookedInfo>; stock: Record<string, StockPosition> } {
+  if (!overbooking) return { overbooked: {}, stock: {} };
   const lineItems = bundle.lineItems.map(mapLineItemDoc).filter((li) => li.status !== "CANCELLED");
-  const map = reconstructOverbookedStatus(overbooking, lineItems, rentalStartDate, rentalEndDate, projectId);
-  return Object.fromEntries(map);
+  const stock = new Map<string, StockPosition>();
+  const map = reconstructOverbookedStatus(overbooking, lineItems, rentalStartDate, rentalEndDate, projectId, stock);
+  return { overbooked: Object.fromEntries(map), stock: Object.fromEntries(stock) };
 }
 
 // ─── View 6: getSubHires({ projectId }) — equipment-tab slice ─────────────────
@@ -541,21 +575,47 @@ export function reconstructOverbookedRecord(
 /** The sub-hire summary fields the equipment-tab consumes (+ _count + supplier). */
 export type ProjectSubHireSummary = SubHireRow & {
   _count: { items: number };
+  /** A purchase order is linked (the PO tag; its number needs a read this bundle does not carry). */
+  hasPurchaseOrder: boolean;
+  /** The linked purchase order's number, when the caller may read suppliers (absent otherwise). */
+  poNumber: string | null;
+  /** The linked PO's id (its own files attach through it). */
+  poOrderId: string | null;
+  /** Files on the order: its own media plus the PO's; null when the caller may not read them. */
+  fileCount: number | null;
+  /** Items that print on the quote (`n lines on the quote`). */
+  onQuoteItems: number;
+  /** The order's items, in order, for the order sheet. */
+  items: SubHireItemRow[];
   supplier: ConvexSupplier | null;
 };
 
 export function reconstructProjectSubHires(bundle: EquipmentTabBundleData): ProjectSubHireSummary[] {
   const ctx = buildContext(bundle);
-  const itemCounts = new Map<string, number>();
-  for (const it of bundle.subHireItems) {
-    itemCounts.set(it.subHireId, (itemCounts.get(it.subHireId) ?? 0) + 1);
+  const itemsByOrder = new Map<string, SubHireItemRow[]>();
+  for (const it of bundle.subHireItems.map(mapSubHireItem)) {
+    const list = itemsByOrder.get(it.subHireId) ?? [];
+    list.push(it);
+    itemsByOrder.set(it.subHireId, list);
   }
+  const linked = new Set(bundle.subHires.filter((s) => s.supplierOrderId).map((s) => s.id));
+  const paperwork = new Map((bundle.orderPaperwork ?? []).map((p) => [p.subHireId, p]));
   return bundle.subHires
     .map(mapSubHire)
     .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0))
-    .map((sh) => ({
+    .map((sh) => {
+      const items = (itemsByOrder.get(sh.id) ?? []).sort((a, b) => a.sortOrder - b.sortOrder);
+      return { sh, items };
+    })
+    .map(({ sh, items }) => ({
       ...sh,
-      _count: { items: itemCounts.get(sh.id) ?? 0 },
+      _count: { items: items.length },
+      hasPurchaseOrder: linked.has(sh.id),
+      poNumber: paperwork.get(sh.id)?.poNumber ?? null,
+      poOrderId: paperwork.get(sh.id)?.poOrderId ?? null,
+      fileCount: paperwork.get(sh.id)?.fileCount ?? null,
+      onQuoteItems: items.filter((i) => i.showOnQuote).length,
+      items,
       supplier: resolveAttachedSupplier(sh.supplierId, ctx.attachMaps),
     }));
 }

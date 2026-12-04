@@ -17,15 +17,20 @@ import {
 } from "@/hooks/use-native-line-item-writes";
 import { useEquipmentDnd } from "@/hooks/use-equipment-dnd";
 import { useCanDo } from "@/lib/use-permissions";
-import { MoreHorizontal } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { EquipmentAddBar } from "./equipment-add-bar";
-import { EquipmentClientView, EquipmentViewWords } from "./equipment-client-view";
+import { usePathname, useRouter } from "next/navigation";
+import { SubHireOrderSheet, type OrderSheetSource } from "./sub-hire-order-sheet";
+import { EquipmentAdd } from "./equipment-add-bar";
+import { usePackingPlan } from "@/hooks/use-packing-plan";
+import { collectPlannableLines } from "@/lib/packing-tab";
+import { buildServicesSection, type ServiceSource } from "./equipment-services-section";
+import { EquipmentFooter } from "./equipment-footer";
+import { EquipmentToolbar } from "./equipment-toolbar";
+import { indexSelectableLines, selectedBulk } from "./equipment-bulk";
+import { summarizeJob } from "./equipment-summary";
+import { useEquipmentBulkWrites, useEquipmentLineCopyWrites } from "./use-equipment-bulk-writes";
+import { useEquipmentFilter } from "@/hooks/use-equipment-filter";
+import { bulkEquipmentDetail } from "@/lib/row-actions/bulk-equipment";
+import { EquipmentClientView } from "./equipment-client-view";
 import { useEquipmentClientView, useEquipmentViewParam } from "@/hooks/use-equipment-client-view";
 import { toast } from "sonner";
 import { ConvexError } from "convex/values";
@@ -49,13 +54,11 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { EquipmentRowEditor, type EquipmentRowEditorTarget } from "./equipment-row-editor";
 import { computeInlineSubHireItemInput, type SubHireItemRowLike, type InlineSubHireItemPatch } from "@/lib/sub-hire-item-edit-payload";
 import { useSubHireWrites } from "@/hooks/use-sub-hire-writes";
-import { Button } from "@/components/ui/button";
 import { BulkBar } from "@/components/ui/bulk-bar";
 import { BulkDeleteDialog } from "@/components/ui/bulk-delete-dialog";
 import { BulkEditLineItemsDialog } from "./bulk-edit-line-items-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency } from "@/lib/formatters";
-import { SERVICE_TYPE_LABELS } from "@/lib/constants/services";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { UnifiedAddDialog, type UnifiedAddKind } from "./unified-add-dialog";
 import { MoveSubHireGroupDialog } from "./move-sub-hire-group-dialog";
@@ -72,8 +75,11 @@ import { RenameCategoryDialog } from "./rename-category-dialog";
 import { AddGroupToolbarDialog } from "./add-group-toolbar-dialog";
 import { EditLineItemDialog } from "./edit-line-item-dialog";
 import { EditAccessoryPlanDialog } from "./edit-accessory-plan-dialog";
+import { AccessoryRemovalDialog } from "./accessory-removal-dialog";
+import { planAfterPuttingBack, planAfterRemoving, planInputOf, removalNeedsReason } from "@/lib/accessory-plan-row";
+import type { AccessoryPlanInput } from "@/hooks/use-line-item-writes";
 import { SubHireOrderDialog } from "./sub-hire-order-dialog";
-import { SubHireShortfallSheet, type ShortfallTarget } from "./sub-hire-shortfall-sheet";
+import { SubHireShortfallSheet, shortfallWithCategory, type ShortfallTarget } from "./sub-hire-shortfall-sheet";
 import {
   type LineItemData,
   type GroupData,
@@ -92,12 +98,13 @@ import { ReportIssueDialog } from "@/components/warehouse/report-issue-dialog";
 import { AttachToTaskDialog } from "@/components/projects/tasks-notes/attach-to-task-dialog";
 import { useCollaborationWrites } from "@/hooks/use-collaboration-writes";
 import { EquipmentList } from "./equipment-list";
-import { buildOrdersSection, type OrderSource } from "./equipment-orders-section";
+import { buildOrdersSection, orderRowId, type OrderSource } from "./equipment-orders-section";
 import type { SubHireOrderStatus } from "@/lib/sub-hire-transitions";
 import { useProject } from "@/hooks/use-projects";
-import { buildEquipmentFooterTotals } from "@/lib/equipment-footer-totals";
 import { buildEquipmentSections, equipmentColumns, withSectionSelection, type EquipmentHandlers } from "./equipment-sections";
 import type { CommentCount } from "./equipment-row-extras";
+import { useEquipmentLineExtras } from "./use-equipment-line-extras";
+import { createPurchaseOrderWithUndo } from "./create-purchase-order";
 import { useProjectPricingLock } from "@/hooks/use-project-lock";
 import { resolveLockCopy, scrollToLockStrip } from "@/lib/lock-copy";
 
@@ -196,6 +203,11 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   const canDragEquipment = useCanDo("project", "manage_line_items");
   const canCreateSubHire = useCanDo("subHire", "create");
   const canLinkTasks = useCanDo("project", "update");
+  const canUpdateSubHire = useCanDo("subHire", "update");
+  // `Create PO` makes a purchase order: it needs the order change AND the right to create supplier orders.
+  const canCreateSupplierOrder = useCanDo("supplier", "create");
+  const canCreatePo = canUpdateSubHire && canCreateSupplierOrder;
+  const canUpdateAsset = useCanDo("asset", "update");
   const [attachItem, setAttachItem] = useState<LineItemData | null>(null);
 
   // Native read-layer path (Phase 4 — the six server-action shared-resource reads +
@@ -244,10 +256,9 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     onSettled: invalidate,
   });
 
-  // Footer totals = the project's STORED anchors, live version only (a viewed
+  // Footer total = the project's STORED anchors, live version only (a viewed
   // historical version has no stored totals of its own, so it prints none).
   const projectDoc = useProject(projectId);
-  const footerTotals = versionId ? [] : buildEquipmentFooterTotals(projectDoc);
 
   const native = useNativeEquipmentTab(
     projectId,
@@ -286,6 +297,15 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     api.collaboration.listThreadCommentCounts,
     orgId ? { orgId, entityType: "project", entityId: projectId } : "skip"
   ) as Record<string, CommentCount> | undefined;
+
+  // Packing-case labels for the planned-case chip (read-only here; planned on the Packing tab).
+  // `warehouse:read` gates the server read (a viewer has none), so the query is skipped for them rather than thrown.
+  const canReadWarehouse = useCanDo("warehouse", "read");
+  const containers = useAuthedQuery(
+    api.projectContainers.listForProject,
+    orgId && canReadWarehouse ? { orgId, projectId, versionId } : "skip"
+  );
+  const caseLabels = React.useMemo(() => new Map((containers ?? []).map((c) => [c.id, c.label])), [containers]);
 
   // Category sections the user has collapsed (all open by default), and the
   // deployed line whose "Report issue" dialog is open.
@@ -364,6 +384,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
 
   // Sub-hire order dialog state
   const [showSubHireOrderDialog, setShowSubHireOrderDialog] = useState(false);
+  const [servicesCollapsed, setServicesCollapsed] = useState(false);
   const [managingSubHireId, setManagingSubHireId] = useState<string | null>(null);
 
 
@@ -405,8 +426,12 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   // accessoryPlan itself (not on LineItemData), so this just needs enough of
   // the row to resolve the accessory catalog (modelId/assetId/quantity).
   const [editAccessoryItem, setEditAccessoryItem] = useState<LineItemData | null>(null);
+  // An accessory row's "Remove with a reason…" target (a catalog DEFAULT needs its reason before it comes off).
+  const [takeOffTarget, setTakeOffTarget] = useState<{ parent: LineItemData; child: LineItemData } | null>(null);
   // Shortfall → sub-hire sheet target (row ⋯ › "Sub-hire shortfall").
   const [shortfall, setShortfall] = useState<ShortfallTarget | null>(null);
+  // Bulk `Sub-hire N short`: the same sheet, walked one short line at a time.
+  const [shortfallQueue, setShortfallQueue] = useState<ShortfallTarget[]>([]);
   // Phone: the row editor sheet (a row tap), instead of the desktop's inline cells.
   const isPhone = useIsMobile();
   const [rowEditor, setRowEditor] = useState<EquipmentRowEditorTarget | null>(null);
@@ -641,6 +666,8 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   // D11) so it survives a reload and can be linked. The Client view re-reads
   // whenever the tab's own reactive trees change identity.
   const eqView = useEquipmentViewParam();
+  // Find + Filter (`?q=` / `?filter=`), List view only.
+  const eqFilter = useEquipmentFilter();
   const clientViewSource = useMemo(
     () => [native.categories, native.uncategorizedItems, native.uncategorizedProjectGroups, native.uncategorizedSubHireGroups, servicesData, projectDoc],
     [native.categories, native.uncategorizedItems, native.uncategorizedProjectGroups, native.uncategorizedSubHireGroups, servicesData, projectDoc],
@@ -654,6 +681,17 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
 
   const templateOptions = templates.map(
     (t) => ({ id: t.id, name: t.name, description: t.description, itemCount: t.items.length })
+  );
+  // The add popover's Templates chip: the same saved templates, offered as results with their members as words.
+  const addTemplates = useMemo(
+    () =>
+      templates.map((t) => ({
+        id: t.id,
+        name: t.name,
+        itemCount: t.items.length,
+        members: t.items.map((it) => `${it.model?.name ?? it.kit?.name ?? "Item"} ×${it.quantity}`).join(", "),
+      })),
+    [templates],
   );
 
   // (groupWrites / categorySlotWrites / categoryWrites / lineItemWrites /
@@ -688,6 +726,22 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
       setRenameCategoryId(null);
       toast.success("Category renamed");
     },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  // Move up / Move down in the category head's ⋯: the SAME `reorderCategoriesNative`
+  // the drag-and-drop uses, handed the list with one neighbour swapped. Structural,
+  // never gated by the pricing lock.
+  const moveCategoryMut = useServerMutation({
+    mutationFn: ({ id, direction }: { id: string; direction: "up" | "down" }) => {
+      const ids = categoriesRef.current.map((c) => c.id);
+      const from = ids.indexOf(id);
+      const to = direction === "up" ? from - 1 : from + 1;
+      if (from < 0 || to < 0 || to >= ids.length) return Promise.resolve();
+      [ids[from], ids[to]] = [ids[to], ids[from]];
+      return categoryWrites.reorder({ orderedIds: ids });
+    },
+    onSuccess: () => invalidate(),
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -1247,11 +1301,119 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     },
     onError: (e: Error) => toast.error(e.message),
   });
-  const openOrder = (subHireId: string) => {
+  const openOrder = (subHireId: string | null) => {
     setManagingSubHireId(subHireId);
     setShowSubHireOrderDialog(true);
   };
+  // `Open the order` is the order sheet; its Edit / Add an item reach the existing order dialog.
+  const [orderSheetId, setOrderSheetId] = useState<string | null>(null);
+  const openOrderSheet = (subHireId: string) => setOrderSheetId(subHireId);
+  const duplicateOrder = (id: string) =>
+    void subHireWrites.duplicate(id).then(
+      (r) => {
+        invalidate();
+        toast.success(`Duplicated as ${r.orderNumber}`);
+      },
+      (e: Error) => toast.error(e.message),
+    );
+  // `Services on documents` ↗: the services are edited on Logistics.
+  const router = useRouter();
+  const pathname = usePathname();
+  const openLogistics = () => router.push(`${pathname}?tab=labour`);
+  // Row verbs added with the §7.1 menus. Each is an EXISTING write; a toast says what happened and
+  // carries the exact reverse where the write has one (Mark optional, accessory take-off / put-back).
+  const runWrite = (write: Promise<unknown>, done: string, undo?: () => Promise<unknown>) =>
+    write.then(
+      () => {
+        invalidate();
+        toast.success(done, undo ? { action: { label: "Undo", onClick: () => void undo().then(() => invalidate(), (e: Error) => toast.error(e.message)) } } : undefined);
+      },
+      (e: Error) => toast.error(e.message),
+    );
+  const setOptional = (item: LineItemData, optional: boolean) =>
+    lineItemWrites.update(
+      item.id,
+      optional ? { isOptional: true, updatedAt: Date.now() } : { isOptional: false, updatedAt: Date.now() },
+      [],
+      { entityName: item.description ?? "Line item", allowOverbook: false },
+    );
+  const savePlan = (parent: LineItemData, next: AccessoryPlanInput, done: string) => {
+    const prior = planInputOf(parent.accessoryPlan);
+    return runWrite(lineItemWrites.updateAccessoryPlan(parent.id, next), done, () => lineItemWrites.updateAccessoryPlan(parent.id, prior));
+  };
+  const takeOffAccessory = (parent: LineItemData, child: LineItemData) => {
+    if (removalNeedsReason(parent.accessoryPlan, child)) {
+      setTakeOffTarget({ parent, child });
+      return;
+    }
+    const next = planAfterRemoving(parent.accessoryPlan, child, "");
+    if (next) void savePlan(parent, next, "Accessory taken off");
+  };
+  const toggleSubHireGroupFlag = (group: SubHireGroupData, flag: "showOnQuote" | "showOnDocs") =>
+    // `updateSubHireGroupNative` full-replaces title / quantity / discount / both flags, so every one is resent.
+    runWrite(
+      subHireWrites.updateGroup(group.id, {
+        title: group.title,
+        quantity: group.quantity,
+        discount: group.discount != null ? Number(group.discount) : undefined,
+        showOnQuote: flag === "showOnQuote" ? group.showOnQuote === false : group.showOnQuote !== false,
+        showOnDocs: flag === "showOnDocs" ? !group.showOnDocs : !!group.showOnDocs,
+      }),
+      flag === "showOnQuote" ? "Quote visibility updated" : "Client documents updated",
+    );
+  const lineCopyWrites = useEquipmentLineCopyWrites({ lineItemWrites, invalidate, projectId });
+  // Per-accessory case planning: every accessory line on the job goes through the packing tab's ONE `planInto`.
+  const accessoryPlanLines = useMemo(
+    () =>
+      collectPlannableLines(typedCategories, uncategorizedItems as LineItemData[], orphanProjectGroups, orphanSubHireGroups).flatMap((p) =>
+        (p.item.childLineItems ?? []).filter((k) => k.childKind === "ACCESSORY").map((item) => ({ item, categoryName: p.categoryName })),
+      ),
+    [typedCategories, uncategorizedItems, orphanProjectGroups, orphanSubHireGroups],
+  );
+  const { planInto } = usePackingPlan(accessoryPlanLines, containers ?? []);
+  const caseRefs = useMemo(() => (containers ?? []).map((k) => ({ id: k.id, label: k.label, sealed: k.sealedAt != null })), [containers]);
+  const lineExtras = useEquipmentLineExtras({
+    orgId,
+    projectId,
+    inlineUpdate: handleInlineLineItemUpdate,
+    setSaleSource: canDragEquipment && canUpdateAsset ? lineCopyWrites.setSaleSource : undefined,
+  });
   const handlers: EquipmentHandlers = {
+    commentOn: lineExtras.commentOn,
+    sellFromFleet: lineExtras.sellFromFleet,
+    planAccessory: canDragEquipment && canReadWarehouse ? (child, target) => void planInto([child.id], target) : undefined,
+    setKitMemberQuantity: canDragEquipment ? (m, q) => lineCopyWrites.setKitMemberQuantity(m.id, q) : undefined,
+    removeKitMember: canDragEquipment ? (m) => void lineCopyWrites.removeKitMember(m.id) : undefined,
+    renameLine: canDragEquipment ? lineExtras.renameLine : undefined,
+    duplicateLine: canDragEquipment ? (item) => void lineCopyWrites.duplicateLine(item.id) : undefined,
+    // Money: absent on a locked job (the server refuses it too).
+    setChargeAsExtra: canDragEquipment && !moneyLocked ? (item, extra) => void lineCopyWrites.setChargeAsExtra(item.id, extra) : undefined,
+    syncKit: canDragEquipment ? (item) => void lineCopyWrites.syncKit(item.id) : undefined,
+    // Pricing is locked on a locked job: the verb is absent then (the server refuses it too).
+    setKitPricing: canDragEquipment && !moneyLocked ? (item, to) => void lineCopyWrites.setKitPricing(item.id, to) : undefined,
+    toggleLineOptional: canDragEquipment
+      ? (item) =>
+          void runWrite(
+            setOptional(item, !item.isOptional),
+            item.isOptional ? "Item counts again" : "Marked optional",
+            () => setOptional(item, !!item.isOptional),
+          )
+      : undefined,
+    unsellLine: canDragEquipment && canUpdateAsset ? (item) => void runWrite(lineItemWrites.unsell(item.id), "Put back in the fleet") : undefined,
+    takeOffAccessory: canDragEquipment ? takeOffAccessory : undefined,
+    putBackAccessory: canDragEquipment
+      ? (parent, key) => void savePlan(parent, planAfterPuttingBack(parent.accessoryPlan, key), "Accessory put back")
+      : undefined,
+    confirmOrder: canUpdateSubHire ? (id) => setSubHireStatusMut.mutate({ id, next: "CONFIRMED" }) : undefined,
+    toggleSubHireShowOnQuote: canUpdateSubHire ? (g) => void toggleSubHireGroupFlag(g, "showOnQuote") : undefined,
+    toggleSubHireShowOnDocs: canUpdateSubHire ? (g) => void toggleSubHireGroupFlag(g, "showOnDocs") : undefined,
+    duplicateOrder: canCreateSubHire ? duplicateOrder : undefined,
+    removeSubHireItem:
+      canUpdateSubHire
+        ? (item) => {
+            if (item.subHireItemId) void runWrite(subHireWrites.removeItem(item.subHireItemId), "Removed from the order");
+          }
+        : undefined,
     editLine: (item, placement) => {
       setEditLineItemPlacement(placement);
       setEditLineItem(item);
@@ -1275,7 +1437,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
         .catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Failed to update marker"));
     },
     reportIssue: setReportIssueItem,
-    editInOrder: openOrder,
+    editInOrder: openOrderSheet,
     setCategoryCollapsed: (id, collapsed) =>
       setCollapsedCategories((prev) => {
         const next = new Set(prev);
@@ -1289,6 +1451,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     },
     removeCategory: setDeleteCategoryTarget,
     setPricingDisplay: (cat, pricingDisplay) => setCategoryPricingDisplayMut.mutate({ id: cat.id, pricingDisplay }),
+    moveCategory: canDragEquipment ? (cat, direction) => moveCategoryMut.mutate({ id: cat.id, direction }) : undefined,
     addToTarget: openAdd,
     toggleGroup,
     editGroup: setEditGroupData,
@@ -1331,6 +1494,9 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     expandedGroups,
     pendingRemovalIds,
     overbookedMap: overbookedMap as Record<string, OverbookedInfo>,
+    stockMap: native.stockMap,
+    caseLabels,
+    caseRefs,
     markerByTarget,
     draftSubHireIds,
     moneyLocked,
@@ -1338,22 +1504,53 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     showCost: showCostColumn,
     customUnit: customUnitValue,
     comments: orgId ? { orgId, projectId, counts: commentCounts } : undefined,
+    filter: eqFilter.state,
     handlers,
   });
+  // What the table says about itself (footer + the bulk bar): derived from the same trees, never stored.
+  const summaryInput = {
+    categories: typedCategories,
+    uncategorizedItems: uncategorizedItems as LineItemData[],
+    orphanProjectGroups,
+    orphanSubHireGroups,
+    overbookedMap: overbookedMap as Record<string, OverbookedInfo>,
+  };
+  const jobSummary = summarizeJob(summaryInput);
+  const lineIndex = indexSelectableLines(summaryInput);
+  const allGroupIds = [
+    ...typedCategories.flatMap((c) => [...c.groups.map((g) => g.id), ...(c.subHireGroupTargets ?? []).map((g) => g.id)]),
+    ...orphanProjectGroups.map((g) => g.id),
+    ...orphanSubHireGroups.map((g) => g.id),
+  ];
   const listColumns = equipmentColumns(showCostColumn);
   const visibleIds = visibleRowIds(built.sections).filter((id) => built.rowMeta.has(id));
-  const selection = useRowSelection(visibleIds);
-  // The Orders section is pinned AFTER the selection is derived: its rows are
-  // `selectable: false`, so it never joins `visibleIds` or a tick-all.
+  // The Orders section is pinned after the lines. Its rows ARE selectable (the bar's `Confirm n orders`),
+  // but they are not gear lines: the line verbs read `selectedLineItemIds`, never an order id.
   const ordersSection = buildOrdersSection(projectSubHires as OrderSource[], {
     now: new Date(),
     showCost: showCostColumn,
-    onOpen: openOrder,
+    onOpen: openOrderSheet,
     onSetStatus: (id, next) => setSubHireStatusMut.mutate({ id, next }),
+    onNew: canCreateSubHire ? () => openOrder(null) : undefined,
+    onDuplicate: canCreateSubHire ? duplicateOrder : undefined,
+    onCreatePo: canCreatePo ? (id) => void createPurchaseOrderWithUndo(subHireWrites, id, invalidate) : undefined,
+    onAttachFile: canUpdateSubHire && canCreatePo ? openOrderSheet : undefined,
+  });
+  const orderIds = ordersSection ? ordersSection.rows.map((r) => r.id) : [];
+  const selection = useRowSelection([...visibleIds, ...orderIds]);
+  const bulkWrites = useEquipmentBulkWrites({ lineItemWrites, subHireWrites, invalidate, clearSelection: selection.clear });
+  const servicesSection = buildServicesSection(servicesData as ServiceSource[] | undefined, {
+    collapsed: servicesCollapsed,
+    onCollapsedChange: setServicesCollapsed,
+    onOpenLogistics: openLogistics,
   });
   const listBuilt = {
     ...built,
-    sections: [...withSectionSelection(built.sections, selection), ...(ordersSection ? [ordersSection] : [])],
+    sections: [
+      ...withSectionSelection(built.sections, selection),
+      ...withSectionSelection(ordersSection ? [ordersSection] : [], selection),
+      ...(servicesSection ? [servicesSection] : []),
+    ],
   };
 
   // Clear selection on Escape
@@ -1406,6 +1603,32 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   }
 
   const selectedLineItemIds = visibleIds.filter((id) => selection.isSelected(id));
+  const selectedOrders = orderIds.filter((id) => selection.isSelected(id));
+  const bulk = selectedBulk(selectedLineItemIds, lineIndex, summaryInput.overbookedMap, canCreateSubHire);
+
+  // `+ Add`'s `already ×4 here → ×5` hint: the quantity of each model already on a top-level line.
+  const existingQtyByModel = new Map<string, number>();
+  for (const { item, inGroup } of lineIndex.values()) {
+    if (item.modelId && !inGroup && item.type !== "SALE" && item.subHireId == null && !existingQtyByModel.has(item.modelId)) {
+      existingQtyByModel.set(item.modelId, item.quantity);
+    }
+  }
+
+  // Bulk `Confirm n orders` (ONE write, no Undo: a confirm has no exact reverse) and bulk
+  // `Exclude from ROI` (ONE write, server-side exact Undo): see use-equipment-bulk-writes.ts.
+  const draftSelectedOrders = selectedOrders
+    .map((id) => (projectSubHires as OrderSource[]).find((o) => orderRowId(o.id) === id))
+    .filter((o): o is OrderSource => !!o && o.status === "DRAFT");
+  // Every selected order goes to the server so it can NAME the ones that are no longer drafts.
+  const selectedOrderSourceIds = selectedOrders
+    .map((id) => (projectSubHires as OrderSource[]).find((o) => orderRowId(o.id) === id)?.id)
+    .filter((id): id is string => !!id);
+  // Only lines not already excluded are sent; the server decides eligibility and names what it skipped.
+  const excludeManyFromRoi = () =>
+    bulkWrites.setRoiExclusion(
+      selectedLineItemIds.filter((id) => !lineIndex.get(id)?.item.excludeFromRoi),
+      true,
+    );
 
   // Adding goes through the AddBar under the list (Enter adds with a blank price
   // so the server auto-prices; a second Enter opens this dialog). New group /
@@ -1422,49 +1645,56 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     <ReassignProvider value={reassignValue}>
     <CustomUnitProvider value={customUnitValue}>
     <div className="space-y-3" data-shortcut-scope="equipment">
-      {/* The view words, then the list's ⋯: New group / New category, Sync
-          accessories/kits and the margin toggle: secondary, infrequent
-          actions. The Client view is read-only, so the ⋯ is List only. */}
-      <div className="flex items-center gap-2">
-        <EquipmentViewWords value={eqView.value} onChange={eqView.set} />
-        <div className="flex-1" />
-        {eqView.value === "list" && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" aria-label="More equipment actions">
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {!addDisabledReason && (
-              <>
-                <DropdownMenuItem onClick={() => setShowAddGroupFromToolbar(true)}>New group</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setShowAddCategory(true)}>New category</DropdownMenuItem>
-              </>
-            )}
-            {canDragEquipment && (
-              <DropdownMenuItem
-                disabled={resyncAccessoriesMut.isPending}
-                onClick={() => resyncAccessoriesMut.mutate()}
-              >
-                {resyncAccessoriesMut.isPending ? "Syncing accessories…" : "Sync accessories"}
-              </DropdownMenuItem>
-            )}
-            {canDragEquipment && (
-              <DropdownMenuItem
-                disabled={resyncKitsMut.isPending}
-                onClick={() => resyncKitsMut.mutate()}
-              >
-                {resyncKitsMut.isPending ? "Syncing kits…" : "Sync kits"}
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem onClick={toggleShowCostColumn}>
-              {showCostColumn ? "Hide margin" : "Show margin"}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        )}
-      </div>
+      {/* View words · Find · Filter ▾ · ⋯ · + Add (spec §7). Find/Filter are the URL's;
+          the Client view is read-only, so everything but the words is List only. */}
+      <EquipmentToolbar
+        view={eqView.value}
+        onViewChange={eqView.set}
+        filter={eqFilter.state}
+        onQuery={eqFilter.setQuery}
+        onFilter={eqFilter.setFilter}
+        menu={{
+          onNewGroup: addDisabledReason ? undefined : () => setShowAddGroupFromToolbar(true),
+          onNewCategory: addDisabledReason ? undefined : () => setShowAddCategory(true),
+          onSyncAccessories: canDragEquipment ? () => resyncAccessoriesMut.mutate() : undefined,
+          onSyncKits: canDragEquipment ? () => resyncKitsMut.mutate() : undefined,
+          syncingAccessories: resyncAccessoriesMut.isPending,
+          syncingKits: resyncKitsMut.isPending,
+          showCost: showCostColumn,
+          onToggleCost: toggleShowCostColumn,
+          onExpandAll: () => setExpandedGroups(new Set(allGroupIds)),
+          onCollapseAll: () => setExpandedGroups(new Set()),
+        }}
+        add={
+          <EquipmentAdd
+            projectId={projectId}
+            orgId={orgId}
+            versionId={versionId}
+            disabledReason={addDisabledReason}
+            existingQtyByModel={existingQtyByModel}
+            showPhoneBar={selectedLineItemIds.length === 0}
+            invalidate={invalidate}
+            onOpenDialog={openAddDialog}
+            targets={typedCategories.map((c) => ({ id: c.id, label: c.name }))}
+            templates={addTemplates}
+            onApplyTemplate={
+              canDragEquipment
+                ? async (templateId, title, categoryId) => {
+                    const tpl = templates.find((t) => t.id === templateId);
+                    await templateWrites.applyTemplate({
+                      templateId,
+                      projectId,
+                      categoryId: categoryId ?? "",
+                      title,
+                      items: (tpl?.items ?? []).map((it) => ({ modelId: it.modelId, kitId: it.kitId, quantity: it.quantity })),
+                      versionId,
+                    });
+                  }
+                : undefined
+            }
+          />
+        }
+      />
 
       {eqView.value === "client" ? (
         <EquipmentClientView
@@ -1489,11 +1719,16 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
       {/* Bulk action bar — appears once one or more line items are selected. */}
       <BulkBar
         noun="line"
-        selection={{ count: selectedLineItemIds.length, clear: selection.clear }}
-        actions={buildBulkEquipmentActions([], {
+        detail={bulkEquipmentDetail(bulk.rows)}
+        selection={{ count: selectedLineItemIds.length + selectedOrders.length, clear: selection.clear }}
+        actions={buildBulkEquipmentActions(bulk.rows, {
+          draftOrders: draftSelectedOrders.length,
+          onConfirmOrders: canUpdateSubHire ? () => void bulkWrites.confirmOrders(selectedOrderSourceIds) : undefined,
+          onSubHireShort: bulk.shortfalls.length > 0 ? () => setShortfallQueue(bulk.shortfalls.map(({ item, short }) => ({ item, short }))) : undefined,
           onEdit: () => setBulkEditOpen(true),
           onMoveToGroup: () => setBulkMoveGroupOpen(true),
           onMoveToCategory: () => setBulkMoveCategoryOpen(true),
+          onExcludeFromRoi: () => excludeManyFromRoi(),
           // The surface's own BulkDeleteDialog owns the confirm (it names what stays).
           onDelete: () => setBulkDeleteOpen(true),
         })}
@@ -1529,58 +1764,16 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
           selection={selection}
           dnd={dnd}
           uncatIsEmpty={!hasUncategorized}
-          totals={footerTotals}
+          footer={
+            <EquipmentFooter
+              summary={jobSummary}
+              anchors={versionId ? null : projectDoc}
+              className="mt-3"
+            />
+          }
         />
       )}
 
-      <div data-tour-anchor="tour-equipment-add">
-        <EquipmentAddBar
-          projectId={projectId}
-          orgId={orgId}
-          versionId={versionId}
-          disabledReason={addDisabledReason}
-          invalidate={invalidate}
-          onOpenDialog={openAddDialog}
-        />
-      </div>
-
-      {/* ─── Billable Services on Documents ─────────────────────────────────── */}
-      {(() => {
-        // A service is billable once it has an actual charge — mirrors
-        // buildFinanceLines/build-document-data.ts/recalcProjectTotals (R-3.1),
-        // not a separate "show on documents" flag.
-        const billable = (servicesData ?? []).filter(
-          (s: { lineTotal: number | null; status: string }) => s.status !== "CANCELLED" && Number(s.lineTotal) > 0
-        );
-        if (billable.length === 0) return null;
-        return (
-          <div className="mt-6 rounded-[var(--r-lg)] border border-line bg-card shadow-[var(--sh-card)]">
-            <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-              <h3 className="text-card-title font-semibold text-ink">Services on documents</h3>
-              <span className="t-mono text-muted">({billable.length})</span>
-            </div>
-            <div className="divide-y divide-line">
-              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-              {billable.map((svc: any) => (
-                <div key={svc.id} className="flex items-center justify-between px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-ui-text text-ink-2">{svc.title}</span>
-                    <span className="rounded-full bg-paper-2 px-2 py-0.5 text-badge font-medium text-muted">{SERVICE_TYPE_LABELS[svc.type as keyof typeof SERVICE_TYPE_LABELS] ?? svc.type}</span>
-                  </div>
-                  <div className="flex items-center gap-4 text-ui-text">
-                    {svc.lineTotal != null && Number(svc.lineTotal) > 0 && (
-                      <span className="tabular-nums text-ink">{formatCurrency(Number(svc.lineTotal))}</span>
-                    )}
-                    {svc.costTotal != null && Number(svc.costTotal) > 0 && (
-                      <span className="text-caption tabular-nums text-muted">Cost: {formatCurrency(Number(svc.costTotal))}</span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })()}
       </>
       )}
 
@@ -1671,6 +1864,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
             .then(() => invalidate())
             .catch((e: Error) => toast.error(e.message));
         }}
+        onToggleRoi={(line) => toggleRoiExclusionMut.mutate({ item: line })}
         onEditAccessories={(line) => {
           // The ONE accessory editor (spec §7.2): swap this dialog for it.
           setEditLineItem(null);
@@ -1709,8 +1903,20 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
         }}
       />
 
+      {/* Comment thread + Rename dialog (row ⋯ verbs that only open a surface) */}
+      {lineExtras.overlays}
       {/* Edit accessories dialog (kebab → "Edit accessories") */}
       <EditAccessoryPlanDialog item={editAccessoryItem} onClose={() => setEditAccessoryItem(null)} />
+      <AccessoryRemovalDialog
+        target={takeOffTarget ? { name: takeOffTarget.child.description ?? takeOffTarget.child.model?.name ?? "this accessory" } : null}
+        onClose={() => setTakeOffTarget(null)}
+        onConfirm={(reason) => {
+          const t = takeOffTarget;
+          setTakeOffTarget(null);
+          const next = t ? planAfterRemoving(t.parent.accessoryPlan, t.child, reason) : null;
+          if (t && next) void savePlan(t.parent, next, "Accessory removed");
+        }}
+      />
 
       {/* Phone row editor (a row tap): qty / price / discount, discussion + serials, availability */}
       <EquipmentRowEditor
@@ -1725,13 +1931,25 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
 
       {/* Shortfall → sub-hire sheet (row ⋯ › "Sub-hire shortfall") */}
       <SubHireShortfallSheet
-        target={shortfall}
+        target={shortfallWithCategory(shortfall ?? shortfallQueue[0] ?? null, typedCategories)}
         projectId={projectId}
         orgId={orgId}
         hireStart={rentalStartDate}
         hireEnd={rentalEndDate}
         draftOrders={(projectSubHires as OrderSource[]).filter((o) => o.status === "DRAFT")}
-        onClose={() => setShortfall(null)}
+        onClose={() => (shortfall ? setShortfall(null) : setShortfallQueue((q) => q.slice(1)))}
+      />
+
+      <SubHireOrderSheet
+        order={(projectSubHires as unknown as OrderSheetSource[]).find((o) => o.id === orderSheetId) ?? null}
+        showCost={showCostColumn}
+        canUpdate={canUpdateSubHire}
+        onClose={() => setOrderSheetId(null)}
+        onEditItems={(id) => {
+          setOrderSheetId(null);
+          openOrder(id);
+        }}
+        onChanged={invalidate}
       />
 
       {/* Move-item-to-category dialog (kebab → "Move to category").

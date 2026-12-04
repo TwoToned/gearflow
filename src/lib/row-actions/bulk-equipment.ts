@@ -1,4 +1,4 @@
-import { ArrowLeftRight, FolderTree, Pencil, Trash2, TrendingDown, Truck } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, FolderTree, Pencil, Trash2, TrendingDown, Truck } from "lucide-react";
 
 import type { BulkAction, BulkActionBuilder } from "@/lib/primitives/types";
 import { canExcludeFromRoi } from "@/lib/roi";
@@ -9,7 +9,12 @@ export interface BulkEquipmentRow {
   isKitChild?: boolean | null;
   excludeFromRoi?: boolean | null;
   isCustomItem?: boolean | null;
+  isContainerLineItem?: boolean | null;
   subHireId?: string | null;
+  /** Units this line is short of stock AND the row may be sub-hired for (absent/0 = not eligible). */
+  shortUnits?: number | null;
+  /** The line is a member of a Project Group (the bar's `n in groups`). */
+  inGroup?: boolean | null;
 }
 
 export interface BulkEquipmentCtx {
@@ -17,25 +22,60 @@ export interface BulkEquipmentCtx {
   onMoveToGroup?: () => void;
   onMoveToCategory?: () => void;
   onExcludeFromRoi?: () => void;
-  /** `Sub-hire n short`: how many of the ticked lines are short, and the handler that opens the one batch cover. Absent when the caller cannot sub-hire. */
-  subHireShort?: { count: number; onSelect: () => void };
+  /** Absent when the member cannot create sub-hire orders. Opens the shortfall sheet for each short line. */
+  onSubHireShort?: () => void;
+  /** The count `Sub-hire n short` prints when the caller has no per-row `shortUnits` to sum (the wizard's What step counts its own cover). */
+  subHireShortCount?: number;
+  /** Selected sub-hire orders that are still drafts (the bar's `Confirm n orders`). */
+  draftOrders?: number;
+  /** Absent when the member cannot update sub-hire orders: the existing status write, per draft order. */
+  onConfirmOrders?: () => void;
   /** The surface's own BulkDeleteDialog owns the confirm (it names what stays). */
   onDelete?: () => void;
 }
 
-/** The Equipment tab's bulk verbs; each absent when the caller has no handler or no row qualifies. */
+/** `n in groups` for the bar's detail (empty when none are). */
+export function bulkEquipmentDetail(rows: BulkEquipmentRow[]): string | undefined {
+  const n = rows.filter((r) => r.inGroup).length;
+  return n > 0 ? `${n} in groups` : undefined;
+}
+
+/**
+ * The Equipment tab's bulk verbs (spec §7.5: `Sub-hire N short` · Edit… · Move to… · Exclude from
+ * ROI · Delete); each absent when the caller has no handler or no row qualifies. `Confirm N orders`
+ * is the one verb about selected ORDER rows (the Orders section is selectable); every other verb reads only the lines.
+ */
 export const buildBulkEquipmentActions: BulkActionBuilder<BulkEquipmentRow, BulkEquipmentCtx> = (rows, ctx) => {
+  const shortUnits = ctx.subHireShortCount ?? rows.reduce((n, r) => n + (r.shortUnits && r.shortUnits > 0 ? r.shortUnits : 0), 0);
+  const excludable = rows.filter((r) => canExcludeFromRoi(r) && !r.excludeFromRoi).length;
+  const moveEntries: Array<BulkAction | false | undefined> = [
+    ctx.onMoveToGroup && { key: "move-group", group: "organise", icon: ArrowLeftRight, label: () => "Group…", onSelect: ctx.onMoveToGroup },
+    ctx.onMoveToCategory && { key: "move-category", group: "organise", icon: FolderTree, label: () => "Category…", onSelect: ctx.onMoveToCategory },
+  ];
+  const move = moveEntries.filter((a): a is BulkAction => !!a);
+  const drafts = ctx.draftOrders ?? 0;
   const out: Array<BulkAction | false | undefined> = [
-    ctx.onEdit && { key: "edit", group: "edit", icon: Pencil, label: () => "Edit", onSelect: ctx.onEdit },
-    ctx.onMoveToGroup && { key: "move-group", group: "organise", icon: ArrowLeftRight, label: () => "Move to group", onSelect: ctx.onMoveToGroup },
-    ctx.onMoveToCategory && { key: "move-category", group: "organise", icon: FolderTree, label: () => "Move to category", onSelect: ctx.onMoveToCategory },
-    ctx.subHireShort && ctx.subHireShort.count > 0 && {
-      key: "sub-hire-short", group: "organise", icon: Truck, label: () => `Sub-hire ${ctx.subHireShort!.count} short`, onSelect: ctx.subHireShort.onSelect,
+    ctx.onConfirmOrders && drafts > 0 && {
+      key: "confirm-orders", group: "edit", icon: CheckCircle2, emphasis: "primary",
+      label: () => `Confirm ${drafts} order${drafts === 1 ? "" : "s"}`, onSelect: ctx.onConfirmOrders,
     },
-    ctx.onExcludeFromRoi && rows.some((r) => canExcludeFromRoi(r) && !r.excludeFromRoi) && {
-      key: "exclude-roi", group: "reporting", icon: TrendingDown, label: (n) => `Exclude ${n} from ROI`, onSelect: ctx.onExcludeFromRoi,
+    ctx.onSubHireShort && shortUnits > 0 && {
+      key: "sub-hire-short", group: "edit", icon: Truck, emphasis: "primary", label: () => `Sub-hire ${shortUnits} short`, onSelect: ctx.onSubHireShort,
+    },
+    ctx.onEdit && { key: "edit", group: "edit", icon: Pencil, label: () => "Edit…", onSelect: ctx.onEdit },
+    move.length > 0 && {
+      key: "move", group: "organise", label: () => "Move to…", children: move,
+      // A parent with children never runs its own handler.
+      onSelect: () => undefined,
+    },
+    ctx.onExcludeFromRoi && excludable > 0 && {
+      key: "exclude-roi", group: "reporting", icon: TrendingDown,
+      label: () => (excludable === rows.length ? "Exclude from ROI" : `Exclude ${excludable} from ROI`),
+      onSelect: ctx.onExcludeFromRoi,
     },
     ctx.onDelete && { key: "delete", group: "danger", danger: true, icon: Trash2, label: () => "Delete", onSelect: ctx.onDelete },
   ];
-  return out.filter((a): a is BulkAction => !!a);
+  const present = out.filter((a): a is BulkAction => !!a);
+  // Only orders are selected: the line verbs have nothing to act on, so they are absent.
+  return rows.length === 0 && drafts > 0 ? present.filter((a) => a.key === "confirm-orders") : present;
 };

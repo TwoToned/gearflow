@@ -58,6 +58,8 @@ export type RowActionBuilder<Row, Ctx> = (row: Row, ctx: Ctx) => ActionMenuSpec;
 /** @public Contract for the surface phases. */
 export interface BulkAction extends Omit<ActionItem, "label" | "children"> {
   label: (count: number) => string;
+  /** `primary` draws the verb as the bar's one red action (e.g. `Sub-hire 3 short`). Default is the outline verb. */
+  emphasis?: "primary";
   /** One sub-level (e.g. `Set status ▾`); the count stays in the parent label. */
   children?: BulkAction[];
 }
@@ -121,7 +123,7 @@ export type RowKind =
 export type Fact =
   | { kind: "qty"; value: number; of?: number; unit?: string }
   | { kind: "money"; amount: number | null }
-  | { kind: "availability"; state: "ok" | "short" | "unknown"; free?: number; short?: number }
+  | { kind: "availability"; state: "ok" | "short" | "unknown"; free?: number; /** usable total, so `2 of 10 free` */ of?: number; short?: number }
   | { kind: "time"; at: string }
   | { kind: "dateRange"; start: string; end: string }
   | { kind: "place"; label: string }
@@ -131,7 +133,8 @@ export type Fact =
 /** Inline dot-word after the title: `Short 2` (error), `Needs check` (warning). */
 export interface RowFlag {
   label: string;
-  tone: "error" | "warning";
+  /** `info` is a neutral fact word (a category head's `Combined price`), never a problem. */
+  tone: "error" | "warning" | "info" | "primary" | "success" | "neutral";
 }
 
 export interface LineRowData {
@@ -158,6 +161,24 @@ export interface LineRowData {
    * opens the row (`onOpen` / the RowEditorSheet) to edit.
    */
   cells?: Record<string, ReactNode>;
+  /** Desktop: small controls after the title, flags and tags (the serial indicator, the discussion badge). Phone carries them in the row sheet. */
+  titleExtras?: ReactNode;
+  /** Desktop: replaces the plain title text (an inline-editable name). `title` stays the accessible name. */
+  titleNode?: ReactNode;
+  /**
+   * An action row, not a record: one quiet text button across the row (`+ Add to Foh rig`, `Edit accessories ·
+   * 2 optional not added`). No select box, no cells, no menu; the row's other fields are ignored.
+   */
+  link?: { label: string; onSelect: () => void };
+  /** Before the title on a CHILD row (an accessory's included circle). */
+  lead?: ReactNode;
+  /** A child row that is off the job (a removed accessory): the title is struck through. */
+  struck?: boolean;
+  /**
+   * Phone only, a total-first card: `right` replaces the first-qty/money rule (the bold figure on the right),
+   * `under` is the small text beneath it (`×2`), and every fact id in `hide` stays out of the folded sub-line.
+   */
+  phone?: { right?: Fact; under?: string; hide?: string[] };
   /** One level: kit members, accessories, group members, bulk units, crew. 44 px, no actions. */
   children?: LineRowData[];
   /**
@@ -181,6 +202,10 @@ export interface LineRowSectionData {
   title: string;
   /** Mono count after the title (`3`); omit for none. */
   count?: number;
+  /** A muted line under the title (a group's `3 members · $1,200 bundle`). */
+  subtitle?: string;
+  /** Desktop + phone: small controls after the flags (a group's discussion badge). */
+  extras?: ReactNode;
   /** Derived subtotal; `null` is BLANK (never $0), `undefined` omits it. Never stored. */
   amount?: number | null;
   /** Dot-words after the count (`Sealed`, `Packing`, `Active`), same look as row flags. */

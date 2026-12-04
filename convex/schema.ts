@@ -1771,6 +1771,12 @@ export default defineSchema({
     // quote/invoice — a warehouse doc lists every member regardless.
     // See src/lib/group-child-disclosure.ts.
     showInGroupOnDocs: v.optional(v.boolean()),
+    // "Charge as extra" (BK-E4) — this member of a Project Group bills its OWN `lineTotal` on top of the
+    // group's bundle instead of riding inside it. Absent = included in the bundle (`false` is stored as an
+    // absent field; no backfill). Consulted only for a line with a `groupId`. Server-owned: written only by
+    // `lineItemGroupExtraWrites.setChargeAsExtraNative` (exact Undo, refused on a pricing-locked live
+    // version). The one rule for what it means is convex/lib/groupExtra.ts.
+    chargeAsExtra: v.optional(v.boolean()),
     lineTotal: v.optional(v.number()),
     // Revenue-allocation opt-OUT (#1249). The ONE way to say "this gear earned
     // nothing" — it takes no share of its group/kit pool (the paying gear beside

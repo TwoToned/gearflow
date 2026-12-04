@@ -8,7 +8,7 @@ const FORMATTERS: { [K in Fact["kind"]]: (f: Extract<Fact, { kind: K }>) => stri
   money: (f) => formatCurrency(f.amount, undefined, { cents: false }),
   availability: (f) => {
     if (f.state === "short") return `Short ${f.short ?? ""}`.trim();
-    if (f.state === "ok") return f.free != null ? `${f.free} free` : "Free";
+    if (f.state === "ok") return f.free != null ? (f.of != null ? `${f.free} of ${f.of} free` : `${f.free} free`) : "Free";
     return "Not checked";
   },
   time: (f) => f.at,

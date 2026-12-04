@@ -40,7 +40,7 @@ vi.mock("@/hooks/use-server-mutation", () => ({
 }));
 vi.mock("@/server/sub-hires", () => ({ getSupplierRateHistory: vi.fn() }));
 
-import { SubHireShortfallSheet } from "./sub-hire-shortfall-sheet";
+import { SubHireShortfallSheet, shortfallWithCategory } from "./sub-hire-shortfall-sheet";
 
 const ITEM = {
   id: "li1",
@@ -85,6 +85,36 @@ describe("SubHireShortfallSheet", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it("the documents flags ride in the ONE cover call, defaults included, with no second write", async () => {
+    const update = vi.fn(async () => {});
+    (writes as Record<string, unknown>).updateItem = update;
+    writes.coverShortfall.mockClear();
+    render(<SubHireShortfallSheet target={{ item: ITEM, short: 2 }} projectId="p1" draftOrders={[]} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /Acme Hire/ }));
+    expect(screen.getByRole("switch", { name: "Show on quote" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("switch", { name: "Show as sub-hired" }).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Add sub-hire" }));
+    await waitFor(() => expect(writes.coverShortfall).toHaveBeenCalledTimes(1));
+    expect(writes.coverShortfall.mock.calls[0][0]).toMatchObject({ item: { showOnQuote: true, showOnDocs: false } });
+
+    writes.coverShortfall.mockClear();
+    fireEvent.click(screen.getByRole("switch", { name: "Show on quote" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show as sub-hired" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add sub-hire" }));
+    await waitFor(() => expect(writes.coverShortfall).toHaveBeenCalledTimes(1));
+    expect(writes.coverShortfall.mock.calls[0][0]).toMatchObject({ item: { showOnQuote: false, showOnDocs: true } });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("says where the covered units land: the short line's own category", () => {
+    const target = shortfallWithCategory({ item: ITEM, short: 2 }, [{ name: "Audio", lineItems: [{ id: "li1" }] }]);
+    expect(target?.categoryName).toBe("Audio");
+    expect(shortfallWithCategory({ item: ITEM, short: 2 }, [{ name: "Audio", groups: [{ lineItems: [{ id: "li1" }] }] }])?.categoryName).toBe("Audio");
+    expect(shortfallWithCategory({ item: ITEM, short: 2 }, [{ name: "Audio", lineItems: [{ id: "other" }] }])?.categoryName).toBeUndefined();
+    render(<SubHireShortfallSheet target={target} projectId="p1" draftOrders={[]} onClose={vi.fn()} />);
+    expect(screen.getByText(/Lands in Audio, next to this line/)).toBeTruthy();
+  });
+
   it("appends to the supplier's existing draft order instead of creating one", () => {
     render(
       <SubHireShortfallSheet
@@ -96,6 +126,25 @@ describe("SubHireShortfallSheet", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Beta AV/ }));
     expect(screen.getByText(/Adds to draft order SH-0007/)).toBeTruthy();
+  });
+
+  it("makes the order an explicit choice: New order beats the existing draft, and is what the write receives", async () => {
+    render(
+      <SubHireShortfallSheet
+        target={{ item: ITEM, short: 2 }}
+        projectId="p1"
+        draftOrders={[{ id: "o-draft", orderNumber: "SH-0007", supplierId: "s2" }]}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Beta AV/ }));
+    expect((screen.getByRole("radio", { name: /Add to draft order SH-0007/ }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "New order" }));
+    expect(screen.getByText(/Creates a new draft order/)).toBeTruthy();
+    writes.coverShortfall.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Add sub-hire" }));
+    await waitFor(() => expect(writes.coverShortfall).toHaveBeenCalledTimes(1));
+    expect(writes.coverShortfall.mock.calls[0][0].draftOrderId).toBeUndefined();
   });
 });
 

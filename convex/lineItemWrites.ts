@@ -526,6 +526,9 @@ const LINE_IMMUTABLE_ON_PATCH = [
   // Server-owned: written only by warehouseOps.convertUnit*OffInventory* (it moves with a
   // generic unit row, so a client patch would desync stock demand from fulfilment).
   "offInventoryQuantity",
+  // Server-owned: money (it makes a member bill beside its group's bundle), so only the dedicated
+  // lineItemGroupExtraWrites path may set it (lock-gated, exact Undo).
+  "chargeAsExtra",
   "checkedOutAt", "checkedOutById", "returnedAt", "returnedById",
   "allocatedRevenue", "allocationBasis",
   "subHireId", "subHireItemId", "subHireGroupId", "supplierOrderId",
@@ -1122,6 +1125,14 @@ async function recomputeGroupSuggestedNative(
   await ctx.db.patch(group._id, { suggestedPrice: suggested, updatedAt: now });
 }
 
+/** The line's model when it is this org's AND carries a rate (with neither rate there is nothing to derive a price from), else `null`. */
+async function ratedModelOf(ctx: MutationCtx | QueryCtx, li: { modelId?: string; organizationId: string }): Promise<Doc<"models"> | null> {
+  if (!li.modelId) return null;
+  const model = await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", li.modelId!)).first();
+  if (!model || model.organizationId !== li.organizationId) return null;
+  return model.dailyRate == null && model.weeklyRate == null ? null : model;
+}
+
 /**
  * One auto-priced line's fresh-vs-stored comparison (#943 stale-price flow).
  * A line is ELIGIBLE when it's model-backed, carries a stored priceBreakdown
@@ -1134,12 +1145,10 @@ async function computeAutoPricedLineUpdate(
   li: { modelId?: string; organizationId: string; priceBreakdown?: string; priceOverridden?: boolean; unitPrice?: number; quantity?: number; discount?: number },
   chargeableDays: number,
 ): Promise<{ stale: boolean; unitPrice: number; breakdown: PriceBreakdown } | null> {
-  if (!li.modelId || !li.priceBreakdown || li.priceOverridden === true) return null;
+  if (!li.priceBreakdown || li.priceOverridden === true) return null;
   const stored = parsePriceBreakdown(li.priceBreakdown);
-  if (!stored) return null;
-  const model = await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", li.modelId!)).first();
-  if (!model || model.organizationId !== li.organizationId) return null;
-  if (model.dailyRate == null && model.weeklyRate == null) return null;
+  const model = stored ? await ratedModelOf(ctx, li) : null;
+  if (!stored || !model) return null;
   const { perUnitCharge, breakdown } = computeBlendedCharge({
     chargeableDays,
     dailyRate: model.dailyRate ?? null,
@@ -2047,6 +2056,15 @@ async function resyncOneKitLine(
  * PM review rather than imply every resync leaves the job fully priced.
  * RBAC(project, manage_line_items).
  */
+/** Every kit parent line, or just `lineItemId`; a named line that is not a kit line on this job is a refusal, never a silent no-op. */
+function pickKitLinesToSync<L extends { id: string; kitId?: string; isKitChild?: boolean }>(lines: L[], lineItemId: string | undefined): L[] {
+  const picked = lines.filter((l) => !!l.kitId && !l.isKitChild && (lineItemId === undefined || l.id === lineItemId));
+  if (lineItemId !== undefined && picked.length === 0) {
+    throw new ConvexError({ code: "NOT_FOUND", message: "That kit line was not found on this job." });
+  }
+  return picked;
+}
+
 export const resyncProjectKitsNative = mutation({
   returns: v.object({
     linesChecked: v.number(),
@@ -2058,11 +2076,13 @@ export const resyncProjectKitsNative = mutation({
   args: {
     projectId: v.string(),
     organizationId: v.string(),
+    /** BK-E: sync ONE kit line (the row's `Sync members`). Absent = every kit on the job, as before. */
+    lineItemId: v.optional(v.string()),
     actor: actorValidator,
     auditId: v.string(),
     now: v.number(),
   },
-  handler: async (ctx, { projectId, organizationId, actor: suppliedActor, auditId, now }) => {
+  handler: async (ctx, { projectId, organizationId, lineItemId, actor: suppliedActor, auditId, now }) => {
     await assertWritesEnabled(ctx, "lineItem");
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, organizationId, "project", "manage_line_items");
@@ -2070,7 +2090,7 @@ export const resyncProjectKitsNative = mutation({
     const project = await requireLineProjectInOrg(ctx, projectId, organizationId);
 
     const lines = await liveRows(ctx, project, "projectLineItems");
-    const kitParents = lines.filter((l) => !!l.kitId && !l.isKitChild);
+    const kitParents = pickKitLinesToSync(lines, lineItemId);
 
     let linesChecked = 0;
     let linesUpdated = 0;

@@ -1,7 +1,9 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
-import { requireOrgPermission } from "./lib/auth";
+import type { Doc } from "./_generated/dataModel";
+import { callerMayRead, requireOrgPermission } from "./lib/auth";
+import { modelCustomAccessoryKey } from "./lib/fulfillment";
 import { getKitByCuid } from "./lib/kits";
 import { gearBundleCostGuard } from "./lib/gearCostRedact";
 import { resolveVersionId, versionRows } from "./lib/versionScope";
@@ -22,7 +24,67 @@ const EMPTY_EQUIPMENT_TAB = {
   lineItems: [], units: [], categories: [], groups: [], categorySlots: [],
   subHires: [], subHireGroups: [], subHireItems: [], assets: [], bulkAssets: [],
   kits: [], models: [], suppliers: [], orgCategories: [],
+  orderPaperwork: [], optionalAccessories: [],
 };
+
+/** The most files one order's paperwork count reads (a count past this prints as the cap). */
+const PAPERWORK_FILE_CAP = 50;
+
+/**
+ * Per sub-hire order, the paperwork the Orders row prints: the linked purchase order's number and the files
+ * attached to it (the order's own `subHireMedia` plus the PO's `supplierOrderFiles`). Derived on read, never
+ * stored. Both are supplier data, so a caller who may not read suppliers gets an empty list (absent, not zero).
+ */
+async function readOrderPaperwork(ctx: QueryCtx, orgId: string, subHires: Doc<"subHires">[]) {
+  if (!(await callerMayRead(ctx, orgId, "supplier"))) return [];
+  return Promise.all(
+    subHires.map(async (sh) => {
+      const po = sh.supplierOrderId
+        ? await ctx.db.query("supplierOrders").withIndex("by_cuid", (q) => q.eq("id", sh.supplierOrderId as string)).first()
+        : null;
+      const ownPo = po && po.organizationId === orgId ? po : null;
+      const [media, poFiles] = await Promise.all([
+        ctx.db.query("subHireMedia").withIndex("by_subHireId", (q) => q.eq("subHireId", sh.id)).take(PAPERWORK_FILE_CAP),
+        ownPo
+          ? ctx.db.query("supplierOrderFiles").withIndex("by_orderId", (q) => q.eq("orderId", ownPo.id)).take(PAPERWORK_FILE_CAP)
+          : Promise.resolve([]),
+      ]);
+      const own = (r: { organizationId: string }) => r.organizationId === orgId;
+      return {
+        subHireId: sh.id,
+        poOrderId: ownPo?.id ?? null,
+        poNumber: ownPo?.orderNumber ?? null,
+        fileCount: media.filter(own).length + poFiles.filter(own).length,
+      };
+    }),
+  );
+}
+
+/** Most catalog accessories read per model (matches the add form's own cap). */
+const ACCESSORY_CATALOG_CAP = 200;
+
+/**
+ * Each referenced model's OPTIONAL accessories, keyed the way `accessoryPlan.added` keys them (a bulk asset id, or
+ * `m:<row id>` for free text), so a line row can say `n optional not added` without opening the editor. Derived.
+ */
+async function readOptionalAccessories(ctx: QueryCtx, orgId: string, modelIds: string[]) {
+  // Catalogue data: a caller who may not read models gets an empty list (absent, so the client prints no count).
+  if (!(await callerMayRead(ctx, orgId, "model"))) return [];
+  const rows = await Promise.all(
+    modelIds.map(async (modelId) => {
+      const [bulk, custom] = await Promise.all([
+        ctx.db.query("modelBulkAccessories").withIndex("by_modelId", (q) => q.eq("modelId", modelId)).take(ACCESSORY_CATALOG_CAP),
+        ctx.db.query("modelCustomAccessories").withIndex("by_modelId", (q) => q.eq("modelId", modelId)).take(ACCESSORY_CATALOG_CAP),
+      ]);
+      const keys = [
+        ...bulk.filter((a) => a.organizationId === orgId && a.inclusion === "OPTIONAL").map((a) => a.bulkAssetId),
+        ...custom.filter((a) => a.organizationId === orgId && a.inclusion === "OPTIONAL").map((a) => modelCustomAccessoryKey(a.id)),
+      ];
+      return { modelId, keys };
+    }),
+  );
+  return rows.filter((r) => r.keys.length > 0);
+}
 
 async function readEquipmentTab(ctx: QueryCtx, projectId: string, orgId: string, versionId?: string) {
   const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", projectId)).first();
@@ -142,7 +204,14 @@ async function readEquipmentTab(ctx: QueryCtx, projectId: string, orgId: string,
     refCategoryIds.map((id) => ctx.db.query("categories").withIndex("by_cuid", (q) => q.eq("id", id)).unique()),
   );
 
+  const [orderPaperwork, optionalAccessories] = await Promise.all([
+    readOrderPaperwork(ctx, orgId, subHires),
+    readOptionalAccessories(ctx, orgId, models.map((m) => m.id)),
+  ]);
+
   return {
+    orderPaperwork,
+    optionalAccessories,
     lineItems,
     units,
     categories,

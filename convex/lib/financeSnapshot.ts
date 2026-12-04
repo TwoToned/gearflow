@@ -1,6 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
 import { versionRows, resolveVersionId, resolveEffectiveProjectForVersion } from "./versionScope";
+import { billsAsGroupExtra } from "./groupExtra";
 
 export interface FinanceSnapshotLine {
   /** Mirrors `enums.InvoiceLineSourceType` (convex/lib/validators.ts).
@@ -212,14 +213,11 @@ export async function buildFinanceLines(
     //     enforcing `sum(lineTotal) === subtotal`, every such invoice became
     //     unpushable, with a "void and reissue" remedy that regenerates the
     //     same short lines.
-    if (li.groupId && pricedGroupIds.has(li.groupId) && li.subHireId == null) continue;
-    if (li.groupId && !pricedGroupIds.has(li.groupId) && !li.isCustomItem && li.subHireId == null) {
-      // Member of an UNPRICED group that isn't a custom-item extra or a
-      // sub-hire charge — recalc doesn't bill this on its own either (only
-      // isCustomItem extras + grouped sub-hire charges count for an unpriced
-      // group), so it doesn't get its own snapshot line.
-      continue;
-    }
+    // A group member bills its own line only when it is a sub-hire charge (above) or a group EXTRA: a custom
+    // item in an unpriced group, or any member marked "Charge as extra" (convex/lib/groupExtra.ts, the ONE rule
+    // recalc, allocation and the Equipment subtotal read too). Everything else is covered by the bundle, or by
+    // nothing (an unpriced group does not bill its gear: recalc doesn't either).
+    if (li.groupId && li.subHireId == null && !billsAsGroupExtra(li, pricedGroupIds.has(li.groupId))) continue;
     const qty = li.quantity ?? 1;
     const modelOrKitName = li.kitId && !li.isKitChild ? kitNameById.get(li.kitId) : li.modelId ? modelNameById.get(li.modelId) : undefined;
     emit(

@@ -73,6 +73,12 @@ export interface DocumentLineItem {
    */
   showInGroupOnDocs?: boolean | null;
   /**
+   * BK-E4 "Charge as extra" — the RAW stored flag off a Project Group MEMBER: it bills its own line total BESIDE
+   * the group's bundle, so a client-facing document prints it as its own priced row right under the group's row
+   * (`structureLineItems`, collapse mode) and never as a disclosed (price-less) child. See `convex/lib/groupExtra.ts`.
+   */
+  chargeAsExtra?: boolean | null;
+  /**
    * DERIVED by `structureLineItems`: this row prints its description and
    * quantity but leaves its unit price / discount / line total cells blank,
    * because its category rolled up and this row wasn't explicitly revealed.

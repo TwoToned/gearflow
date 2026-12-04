@@ -287,6 +287,29 @@ bundle price (unless that group is revealed), and its disclosed members print
 without prices as they always do. Both toggles can be offered on the same row
 — one is about the category's pricing, the other about the group's contents.
 
+## Charge as extra: a member that bills BESIDE the bundle
+
+A priced group's bundle is the whole charge for what is inside it, so a member's own `lineTotal` normally never
+reaches revenue. `projectLineItems.chargeAsExtra` (BK-E4, owner decision 2026-12-01) is the one way a member opts out:
+it keeps its own price and bills on top of the bundle. Absent = inside the bundle (no backfill; off is an absent field).
+
+- **ONE derived rule, `convex/lib/groupExtra.ts` (`billsAsGroupExtra`)**, read by `recalcProjectTotals` (group revenue and
+  the tax contributions), revenue allocation (`allocation.ts`: the extra takes no share of the bundle and earns its own
+  `lineTotal`, DIRECT), `buildFinanceLines` (the extra is its own `EQUIPMENT` line beside the `GROUP` line, so the lines
+  still sum to the subtotal), the group's suggested price (excluded: it is not part of the bundle) and the Equipment tab's
+  category subtotal (`equipment-summary.ts` imports the same pure module). A custom item in an UNPRICED group has always
+  billed on its own and still does, flagged or not (no double count); a sub-hire line placed in a group bills through its
+  own bucket and can never carry the flag; a kit parent / member and a container row cannot either (`canChargeAsExtra`).
+- **Documents:** collapse mode (quote / invoice) prints each extra as its own PRICED row right under the group's row
+  (`structureLineItems`), and `disclosedGroupChildren` skips it (one row cannot be both price-less and priced). Warehouse
+  (expand) docs are unchanged: every member under the group, no money.
+- **Write:** `lineItemGroupExtraWrites.setChargeAsExtraNative` (the only way: `chargeAsExtra` is in `LINE_IMMUTABLE_ON_PATCH`).
+  It is MONEY, so it is refused on a pricing-locked LIVE version (`assertPricingUnlocked`); one `recordFieldEdit` audit row,
+  then a recalc. Its exact Undo `undoChargeAsExtraNative` takes ids only, re-runs the lock and the member gate, restores only
+  that field, and recalcs. Duplicate-job and save-as-template copies keep the flag.
+- **UI:** the Equipment row says `Charged as extra`; a group member's menu has `Charge as extra` / `Include in bundle`
+  (absent on a locked job and without `manage_line_items`).
+
 ## Known edge: an unpriced group with billable extras
 
 In collapse mode, an **unpriced** Project Group emits its synthetic row and

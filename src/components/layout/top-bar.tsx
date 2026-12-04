@@ -4,7 +4,8 @@ import { useEffect } from "react";
 import { ChevronLeft } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { usePublishedPhoneHeader } from "@/components/layout/shell-header";
+import { usePageOwnsPhoneHead, usePublishedPhoneHeader } from "@/components/layout/shell-header";
+import { cn } from "@/lib/utils";
 import { CommandSearch } from "./command-search";
 import { Notifications } from "./notifications";
 import { MiraLauncher } from "@/components/mira/mira-launcher";
@@ -32,10 +33,13 @@ export function TopBar() {
   const parentHref = trail.length > 1 ? trail[trail.length - 2].href : undefined;
   useDocumentTitle(title);
   const published = usePublishedPhoneHeader();
+  // A page with its own phone head (job, warehouse job) owns the phone's top row: one head, not two.
+  const pageOwnsHead = usePageOwnsPhoneHead();
 
   return (
     <header
-      className="sticky z-30 flex shrink-0 items-center gap-2 border-b border-line bg-paper/80 px-4 backdrop-blur-md"
+      data-page-owns-head={pageOwnsHead || undefined}
+      className={cn("sticky z-30 flex shrink-0 items-center gap-2 border-b border-line bg-paper/80 px-4 backdrop-blur-md", pageOwnsHead && "max-md:hidden")}
       style={{ top: 0, paddingTop: "env(safe-area-inset-top, 0px)", minHeight: "calc(3.5rem + env(safe-area-inset-top, 0px))" }}
     >
       {/* Hidden <= 1023px: the rail is forced at 860-1023 (D67) and a phone has no drawer (bottom nav + More). */}

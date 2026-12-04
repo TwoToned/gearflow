@@ -55,7 +55,7 @@ style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
 className="pt-[env(safe-area-inset-top,0px)]"
 ```
 
-Applied on: TopBar, Sheet (sidebar), full-screen mobile dialogs, MobileNav, AdminShell.
+Applied on: TopBar, Sheet (sidebar), full-screen mobile dialogs, MobileNav, AdminShell, and the page-owned phone heads (job page, warehouse job) that replace the TopBar on a phone (`useOwnPhoneHead`).
 
 ## App Layout Structure (mobile)
 ```

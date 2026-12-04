@@ -7,7 +7,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { StatusWord } from "@/components/ui/status-word";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { usePhoneHeader } from "@/components/layout/shell-header";
+import { useOwnPhoneHead, usePhoneHeader } from "@/components/layout/shell-header";
 import type { ActionMenuSpec, StatusValue } from "@/lib/primitives/types";
 import { cn } from "@/lib/utils";
 
@@ -288,6 +288,9 @@ function PhoneHead({ title, lock, phone }: Pick<DetailHeaderProps, "title" | "lo
   );
 }
 
+/** A page-owned phone head replaces the shell's top bar, so it clears the status bar itself (inline env(), per CLAUDE.md). */
+const SAFE_TOP: React.CSSProperties = { paddingTop: "env(safe-area-inset-top, 0px)" };
+
 /** The compact phone header has no action row, so the primary is always full-width under the progress line. */
 function PhoneHeader({
   phone, progress, strip, className, title, lock, primary,
@@ -295,7 +298,7 @@ function PhoneHeader({
   phone: NonNullable<DetailHeaderProps["phone"]>;
 }) {
   return (
-    <header className={cn("flex flex-col gap-3", className)}>
+    <header className={cn("flex flex-col gap-3", className)} style={SAFE_TOP}>
       <PhoneHead title={title} lock={lock} phone={phone} />
       {strip ? <div className="flex flex-wrap items-center gap-3 rounded-[12px] bg-paper-2 px-3.5 py-2.5 text-table-cell text-ink-2">{strip}</div> : null}
       {phone.tabs}
@@ -327,7 +330,7 @@ function WarehousePhoneHead({
   const truck = phoneFactsLine(packerFacts);
   const merged = mergeMenus(menu, documents);
   return (
-    <header data-slot="phone-head" className="-mx-4 flex h-14 items-center gap-2 border-b border-line pr-2 pl-1">
+    <header data-slot="phone-head" className="-mx-4 -mt-4 flex items-center gap-2 border-b border-line pr-2 pl-1" style={{ ...SAFE_TOP, minHeight: "calc(3.5rem + env(safe-area-inset-top, 0px))" }}>
       {back ? (
         <Link href={back.href} aria-label={`Back to ${back.label}`} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red">
           <ChevronLeft className="size-5" aria-hidden="true" />
@@ -359,6 +362,8 @@ export function DetailHeader({ progress, strip, className, variant = "job", phon
   // compact head (`phone`), which carries its own ⋯, so it publishes nothing (one ⋯, not two).
   usePhoneHeader({ identity: phoneIdentity, menu: phoneIdentity === undefined ? undefined : rest.menu });
   const phoneHead = isMobile ? phoneHeadFor({ phone, variant, progress, strip, className }, rest) : null;
+  // The in-page phone head IS the phone's top row, so the shell's top bar stands down (one head, not two).
+  useOwnPhoneHead(phoneHead !== null);
   if (phoneHead) return phoneHead;
   const primaryBelow = !!(phonePrimaryBelowProgress && isMobile && rest.primary);
   return <StandardHeader {...rest} variant={variant} leading={leading} progress={progress} strip={strip} className={className} primaryBelow={primaryBelow} menuInShell={rest.menuInShellOnPhone || phoneIdentity !== undefined} />;

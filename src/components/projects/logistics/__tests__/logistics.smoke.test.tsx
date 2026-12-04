@@ -80,7 +80,7 @@ function TimelineHarness({ onEdit, onOpenOrder = () => {} }: { onEdit?: () => vo
       <span data-testid="count">{selection.count}</span>
       <Timeline
         groups={groups}
-        columns={logisticsColumns(false)}
+        columns={logisticsColumns()}
         selection={selection}
         loadInDay="2026-11-11"
         loadOutDay="2026-11-13"

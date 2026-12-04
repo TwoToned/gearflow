@@ -26,7 +26,8 @@ export function useInvoiceWrites() {
   const issueM = useMutation(api.invoicesWrites.issueNative);
   const voidM = useMutation(api.invoicesWrites.voidNative);
   const deleteDraftM = useMutation(api.invoicesWrites.deleteDraftNative);
-  const deleteVoidM = useMutation(api.invoicesWrites.deleteVoidNative);
+  const undoDeleteDraftM = useMutation(api.invoicesWrites.undoDeleteDraftNative);
+  const deleteVoidM =useMutation(api.invoicesWrites.deleteVoidNative);
   const createCreditM = useMutation(api.invoicesWrites.createCreditNative);
 
   const actor = () => ({ userId: session?.user.id ?? "", userName: session?.user.name ?? "" });
@@ -40,6 +41,8 @@ export function useInvoiceWrites() {
       projectId: string,
       clientId: string,
       data: InvoiceFormValues,
+      /** "Raise an invoice from vN": an ACCEPTED revision number; the server reads its frozen figures. */
+      fromRevision?: number,
     ): Promise<{ id: string }> => {
       const org = requireOrg();
       const parsed = invoiceSchema.parse(data);
@@ -54,6 +57,7 @@ export function useInvoiceWrites() {
         depositPercent: parsed.depositPercent,
         depositAmount: parsed.depositAmount,
         depositMode: parsed.depositMode,
+        fromRevision,
         actor: actor(),
         auditId: createId(),
         now: Date.now(),
@@ -117,9 +121,16 @@ export function useInvoiceWrites() {
       const org = requireOrg();
       await voidM({ id, orgId: org, reason, actor: actor(), auditId: createId(), now: Date.now() });
     },
-    deleteDraft: async (id: string): Promise<void> => {
+    /** Returns the forward audit id: the ONLY thing `undoDeleteDraft` needs (it re-reads the draft from it). */
+    deleteDraft: async (id: string): Promise<{ auditId: string }> => {
       const org = requireOrg();
-      await deleteDraftM({ id, orgId: org, actor: actor(), auditId: createId(), now: Date.now() });
+      const auditId = createId();
+      await deleteDraftM({ id, orgId: org, actor: actor(), auditId, now: Date.now() });
+      return { auditId };
+    },
+    /** The exact Undo of `deleteDraft`: ids only. */
+    undoDeleteDraft: async (id: string, forwardAuditId: string): Promise<void> => {
+      await undoDeleteDraftM({ id, orgId: requireOrg(), forwardAuditId, actor: actor(), now: Date.now() });
     },
     deleteVoid: async (id: string, opts: { confirmLabel: string }): Promise<void> => {
       const org = requireOrg();

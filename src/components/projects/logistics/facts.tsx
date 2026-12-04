@@ -18,7 +18,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useOpenJobEdit } from "@/hooks/use-open-job-edit";
 import { useProjectWrites } from "@/hooks/use-native-project-writes";
-import { dayShortLabel } from "@/lib/logistics-model";
+import { dayLabel, dayRangeLabel, daySpanLabel } from "@/lib/logistics-model";
 import { cn } from "@/lib/utils";
 import { refreshLogistics } from "./use-logistics-writes";
 import type { ScheduleSnapshot } from "./dates-sheet";
@@ -47,8 +47,7 @@ function Fact({
   return <button type="button" onClick={onClick} className={cls}>{body}</button>;
 }
 
-const range = (a: string, b: string) => (a && b && a !== b ? `${dayShortLabel(a)} – ${dayShortLabel(b)}` : dayShortLabel(a || b));
-const withTime = (day: string, time: string) => [dayShortLabel(day), time].filter(Boolean).join(" · ");
+const withTime = (day: string, time: string) => [day ? dayLabel(day) : "", time].filter(Boolean).join(" · ");
 
 export function LogisticsFacts({
   orgId, projectId, schedule, site, onEditDates, canEdit,
@@ -68,7 +67,7 @@ export function LogisticsFacts({
   const editable = canEdit ? onEditDates : () => {};
   return (
     <section aria-label="Job facts" className="grid grid-cols-2 gap-x-3 gap-y-1 border-b border-line pb-3 md:grid-cols-5">
-      <Fact label="Rental · charged" value={range(schedule.rentalStart, schedule.rentalEnd)} onClick={editable} mono />
+      <Fact label="Rental · charged" value={dayRangeLabel(schedule.rentalStart, schedule.rentalEnd)} sub={daySpanLabel(schedule.rentalStart, schedule.rentalEnd)} onClick={editable} mono />
       <Fact label="Load in" value={withTime(inDay, schedule.loadInTime)} sub={schedule.loadIn ? "job window starts" : "same as rental"} onClick={editable} mono />
       <Fact label="Load out" value={withTime(outDay, schedule.loadOutTime)} sub={schedule.loadOut ? "job window ends" : "same as rental"} onClick={editable} mono />
       <Fact label="Venue" value={site.venue} sub={site.access || site.address} onClick={canEdit ? openEdit : () => {}} />

@@ -567,15 +567,18 @@ export function BulkMessageDialog({
   projectId,
   open,
   onOpenChange,
+  service,
 }: {
   projectId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Scope the message to ONE service's crew (Logistics' `Message these crew`). */
+  service?: { id: string; title: string } | null;
 }) {
   const [message, setMessage] = useState("");
 
   const mutation = useServerMutation({
-    mutationFn: () => sendBulkMessage(projectId, message),
+    mutationFn: () => sendBulkMessage(projectId, message, service ? { serviceId: service.id } : undefined),
     onSuccess: (result) => {
       toast.success(`Message sent to ${result.sent} crew member(s)`);
       if (result.errors?.length > 0) {
@@ -591,11 +594,14 @@ export function BulkMessageDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Message job crew</DialogTitle>
+          <DialogTitle>{service ? "Message these crew" : "Message job crew"}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <p className="text-ui-text text-muted">
-            Send an email to all active crew members on this job.
+            {service
+              ? `Emails the crew on ${service.title} (anyone not declined or cancelled). `
+              : "Emails all active crew members on this job. "}
+            It goes out as soon as you send it and cannot be undone. Crew only: no client is ever emailed.
           </p>
           <div className="space-y-1.5">
             <Label>Message</Label>

@@ -163,6 +163,21 @@ const isGroupedSubHire = (li: TaxableLine): boolean =>
 const isStandaloneSale = (li: TaxableLine): boolean =>
   li.groupId == null && li.type === "SALE" && isActiveLine(li);
 
+/**
+ * "Sub-hire charged on" (Finance tab Revenue column): the part of EQUIPMENT revenue that is gear
+ * sub-hired in and charged on to the client. It is a SLICE of `equipmentRevenue` (an ungrouped
+ * sub-hire line bills in `standaloneRevenue`, a grouped one in `subHireGroupedRevenue`), never an
+ * extra bucket, so it is derived on read and never stored: the card prints `equipment - this` as
+ * the Equipment row and the subtotal still reconciles. PURE.
+ */
+export function subHireChargedRevenue(lines: TaxableLine[]): number {
+  return round(
+    lines
+      .filter((li) => li.subHireId != null && li.type !== "SALE" && isActiveLine(li))
+      .reduce((sum, li) => sum + num(li.lineTotal), 0),
+  );
+}
+
 /** One taxable-base contribution per revenue-bearing unit (§3.2). A priced
  *  group's bundle is one lump at the fallback rate (no per-group override
  *  exists, §3.4); its custom-item extras (unpriced groups only) get their

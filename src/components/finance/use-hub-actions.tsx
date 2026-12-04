@@ -224,7 +224,7 @@ export function useHubActions(opts: { quotes: QuoteSource[]; invoices: InvoiceSo
         downloadCsv(invoicesCsv(p.rows, opts.timeZone), "invoices.csv");
       },
       onDeleteDraftsMany: when(g.delete_, () =>
-        bulkRun(pickInvoices(ids), "Deleted", "draft", (i) => (i.pill === "DRAFT" ? null : "only a draft can be deleted"), (i) => invoiceWrites.deleteDraft(i.id)),
+        bulkRun(pickInvoices(ids), "Deleted", "draft", (i) => (i.pill === "DRAFT" ? null : "only a draft can be deleted"), async (i) => { await invoiceWrites.deleteDraft(i.id); }),
       ),
     });
 

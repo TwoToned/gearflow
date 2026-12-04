@@ -60,3 +60,19 @@ export function invoiceChaseText(
     .filter(Boolean)
     .join("\n");
 }
+
+/** `Copy payment details`: the invoice's number, what is owed, the due date and the org's own bank text. Copy-only. */
+export function invoicePaymentText(
+  inv: { invoiceNumber: string | null; total: number; amountPaid?: number | null; dueDate?: number | null },
+  paymentDetails: string,
+): string {
+  const owed = Math.max(0, inv.total - (inv.amountPaid ?? 0));
+  return [
+    `Invoice \u2014 ${inv.invoiceNumber ?? "(draft)"}`,
+    `Amount due: ${formatCurrency(owed)}`,
+    inv.dueDate != null ? `Due: ${formatDate(new Date(inv.dueDate))}` : null,
+    paymentDetails ? `\nPay to:\n${paymentDetails}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}

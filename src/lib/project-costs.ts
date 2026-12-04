@@ -7,6 +7,8 @@
  */
 export interface ProjectOperationalCosts {
   equipmentRevenue: number;
+  /** The sub-hired part of `equipmentRevenue`, charged on to the client (derived on read). */
+  subHireRevenue: number;
   /** WS11 (#950) — see convex/projectCosts.ts's costsShape comment. */
   saleRevenue: number;
   saleCostTotal: number;

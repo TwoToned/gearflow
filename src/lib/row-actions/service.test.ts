@@ -55,11 +55,12 @@ describe("serviceBulkActions (spec 8, 2026-11-04)", () => {
 });
 
 describe("crew actions", () => {
-  test("send offer only while pending; remove confirms", () => {
+  test("the offer verb follows the crew-call table (send while pending, resend once offered); remove confirms", () => {
     const pending = crewActions({ id: "a", name: "Dev K", status: "PENDING" }, { onSendOffer: noop, onRemove: noop });
     expect(keys(pending)).toContain("send-offer");
     expect(pending.items.find((i) => i.key === "remove")?.confirm?.title).toContain("Dev K");
-    expect(keys(crewActions({ id: "a", name: "Dev K", status: "OFFERED" }, { onSendOffer: noop }))).not.toContain("send-offer");
+    expect(crewActions({ id: "a", name: "Dev K", status: "OFFERED" }, { onSendOffer: noop }).items.find((i) => i.key === "send-offer")?.label).toBe("Resend offer");
+    expect(keys(crewActions({ id: "a", name: "Dev K", status: "CONFIRMED" }, { onSendOffer: noop }))).not.toContain("send-offer");
   });
   test("bulk: confirm counts only those that can still be confirmed", () => {
     const rows = [
@@ -74,7 +75,7 @@ describe("logisticsPageMenu", () => {
   const base: LogisticsPageCtx = {
     hasServices: true, hasWindow: true, offerCount: 2, clashCount: 1, crewCount: 3, showCost: false,
     canEditProject: true, canEditCrew: true, canSeeCost: true,
-    onEditDates: noop, onGenerate: noop, onImport: noop, onToggleCost: noop, onCallSheet: noop, onPrint: noop,
+    onEditDates: noop, onGenerate: noop, onImport: noop, onToggleCost: noop, onCallSheet: noop, onPrint: noop, onTimelinePdf: noop,
     onMessage: noop, onRequestAvailability: noop, onOfferAll: noop,
   };
   test("cost and margin is manager-only and off by default", () => {
@@ -82,9 +83,9 @@ describe("logisticsPageMenu", () => {
     expect(logisticsPageMenu(base).items.find((i) => i.key === "cost")?.label).toBe("Show cost & margin");
     expect(keys(logisticsPageMenu({ ...base, canSeeCost: false }))).not.toContain("cost");
   });
-  test("a read-only viewer keeps the call sheet and the print", () => {
+  test("a read-only viewer keeps the timeline PDF, call sheet and the print", () => {
     const k = keys(logisticsPageMenu({ ...base, canEditProject: false, canEditCrew: false, canSeeCost: false }));
-    expect(k).toEqual(["call-sheet", "print"]);
+    expect(k).toEqual(["timeline-pdf", "call-sheet", "print"]);
   });
   test("offer all confirms and names the advisory clash", () => {
     const item = logisticsPageMenu(base).items.find((i) => i.key === "offer-all");

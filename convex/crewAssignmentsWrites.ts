@@ -13,6 +13,7 @@ import { assertRefInOrg } from "./lib/orgRef";
 import { assertStrLen } from "./lib/fieldGuards";
 import { collectCapped } from "./lib/pagination";
 import { assertWithinUndoWindow } from "./lib/undoWindow";
+import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
 import { recalcProjectTotals, orgDefaultTaxRate } from "./lib/recalc";
 import { recalcServiceCostFromCrew, recalcServiceChargeFromCrew } from "./lib/serviceCost";
 import * as enums from "./lib/validators";
@@ -754,7 +755,73 @@ async function whyCallStays(ctx: MutationCtx, doc: { id: string; status?: string
   return entry ? "it has time logged" : null;
 }
 
+// ─── Preferred crew (Logistics crew rows' `preferred` tag) ───────────────────
+
+const PREFERRED_FIELDS = ["preferred"] as const;
+
+async function loadCallInOrg(ctx: MutationCtx, id: string, orgId: string) {
+  const doc = await ctx.db.query("crewAssignments").withIndex("by_cuid", (q) => q.eq("id", id)).first();
+  if (!doc || doc.organizationId !== orgId) throw new ConvexError({ code: "NOT_FOUND", message: "Assignment not found." });
+  return doc;
+}
+
+/**
+ * Mark (or un-mark) ONE crew call as `preferred` crew for the job. A pure flag: no pay, no status, no
+ * mail, no recalc. `false` is stored as ABSENT (one representation). Writes the exact-Undo audit row
+ * (`recordFieldEdit`) only when the value actually changed; an unchanged call returns `auditId: null`
+ * and the caller toasts "already preferred" with no Undo. `crew:update`, like every call edit.
+ */
+export const setPreferredNative = mutation({
+  returns: v.object({ id: v.string(), auditId: v.union(v.string(), v.null()) }),
+  args: { id: v.string(), orgId: v.string(), preferred: v.boolean(), now: v.number(), actor: actorValidator, auditId: v.string() },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "crew");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "crew", "update");
+    const actor = await resolveActor(ctx, a.actor);
+    const doc = await loadCallInOrg(ctx, a.id, a.orgId);
+    const m = await ctx.db.query("crewMembers").withIndex("by_cuid", (q) => q.eq("id", doc.crewMemberId)).first();
+    if (!m || m.organizationId !== a.orgId) throw new ConvexError("Crew member not found");
+
+    const next = a.preferred ? true : undefined;
+    const diff = diffFields({ preferred: doc.preferred }, { preferred: next }, PREFERRED_FIELDS);
+    if (!diff) return { id: a.id, auditId: null };
+    await ctx.db.patch(doc._id, { preferred: next, updatedAt: a.now });
+    const name = `${m.firstName} ${m.lastName}`;
+    await recordFieldEdit(ctx, {
+      orgId: a.orgId, entityType: "crew_assignment", entityId: a.id, entityName: name, auditId: a.auditId, actor, now: a.now, diff,
+      summary: `${a.preferred ? "Marked" : "Unmarked"} ${name} as preferred crew on ${await projectNumber(ctx, a.orgId, doc.projectId)}`,
+      links: { projectId: doc.projectId },
+    });
+    return { id: a.id, auditId: a.auditId };
+  },
+});
+
+/** The exact Undo of `setPreferredNative`: ids only (author, server window, once, compare-and-set). */
+export const undoSetPreferredNative = mutation({
+  returns: v.object({ restored: v.array(v.string()) }),
+  args: { id: v.string(), orgId: v.string(), auditId: v.string(), now: v.number(), actor: actorValidator },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "crew");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "crew", "update");
+    const actor = await resolveActor(ctx, a.actor);
+    const doc = await ctx.db.query("crewAssignments").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
+    return undoFieldEdit(ctx, {
+      orgId: a.orgId, entityType: "crew_assignment", entityId: a.id, entityName: doc?.id ?? a.id, auditId: a.auditId, actor, now: a.now,
+      load: async () => (doc && doc.organizationId === a.orgId ? doc : null),
+      apply: async (d, plan) => {
+        const patch = { ...plan.set, ...Object.fromEntries(plan.clear.map((k) => [k, undefined])), updatedAt: a.now };
+        await ctx.db.patch(d._id, patch);
+      },
+    });
+  },
+});
+
 export const agentOps: AgentOpsAnnotations = {
+  // A flag on a crew call: no pay, no mail, no status; exactly reversible.
+  setPreferredNative: { danger: "low" },
+  undoSetPreferredNative: { danger: "low" },
   createManyNative: { danger: "medium" },
   // Deletes only still-PENDING, untouched calls this assign created; names what it kept.
   undoCreateManyNative: { danger: "high" },

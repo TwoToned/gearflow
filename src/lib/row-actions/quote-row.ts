@@ -1,4 +1,4 @@
-import { CheckCircle2, Copy, Eye, Pencil, Send, Trash2, Undo2, XCircle } from "lucide-react";
+import { ArrowRightLeft, CheckCircle2, Copy, Eye, FileText, Pencil, Send, Trash2, Undo2, XCircle } from "lucide-react";
 
 import type { ActionItem } from "@/lib/primitives/types";
 
@@ -33,11 +33,11 @@ export function quoteRowFlags(quote: QuoteFlagsInput) {
   // never-sent draft delete (#1028).
   const isRecalledDraft = quote.effectiveStatus === "DRAFT" && everSent;
   const isNeverSentDraft = quote.effectiveStatus === "DRAFT" && !everSent;
-  return { isSent, isAccepted, isHeldByClient, isRecalledDraft, isNeverSentDraft };
+  return { version: quote.version, isSent, isAccepted, isHeldByClient, isRecalledDraft, isNeverSentDraft };
 }
 
 /**
- * The `invoice:publish` cluster: View, Send (the open draft), Rename, Mark
+ * The `invoice:publish` cluster: View, Compare with the job now, Send (the open draft), Rename, Mark
  * accepted, Chase, Declined, Recall. "Delete draft" is gone (#1231): deleting a
  * version is a Versions-tab verb. Expiry is advisory (2026-09): an EXPIRED
  * revision can still be marked accepted exactly like a live SENT one.
@@ -46,6 +46,8 @@ export function standardQuoteRowActions(
   flags: ReturnType<typeof quoteRowFlags>,
   handlers: {
     onView: () => void;
+    /** Opens the revision's read-only viewer on its "vs the job now" side. */
+    onCompare: () => void;
     /** Present only for the draft the strip's `Send quote vN` would send. */
     onSend?: () => void;
     onAccept: () => void;
@@ -53,18 +55,22 @@ export function standardQuoteRowActions(
     onRecall: () => void;
     onEditLabel: () => void;
     onChase: () => void;
+    /** Accepted revisions only: a BALANCE draft billed from THIS revision's frozen figures. */
+    onRaiseInvoice?: () => void;
   },
 ): ActionItem[] {
   const { isHeldByClient } = flags;
   const actions: ActionItem[] = [];
-  actions.push({ key: "view", label: "View", group: "edit", icon: Eye, onSelect: handlers.onView });
+  actions.push({ key: "view", label: "View this revision", group: "edit", icon: Eye, onSelect: handlers.onView });
+  actions.push({ key: "compare", label: "Compare with the job now", group: "edit", icon: ArrowRightLeft, onSelect: handlers.onCompare });
   if (handlers.onSend) actions.push({ key: "send", label: "Send…", group: "organise", icon: Send, onSelect: handlers.onSend });
   actions.push({ key: "rename", label: "Rename version", group: "edit", icon: Pencil, onSelect: handlers.onEditLabel });
   if (isHeldByClient) actions.push({ key: "accept", label: "Mark accepted", group: "organise", icon: CheckCircle2, onSelect: handlers.onAccept });
   // #1225 (Q2) — a follow-up nudge. Flow doesn't email the client itself
   // (decision 7 of #989); Chase hands the operator text for their own mail client.
   if (isHeldByClient) actions.push({ key: "chase", label: "Chase", group: "organise", icon: Copy, onSelect: handlers.onChase });
-  if (isHeldByClient) actions.push({ key: "decline", label: "Declined", group: "organise", icon: XCircle, onSelect: handlers.onDecline });
+  if (isHeldByClient) actions.push({ key: "decline", label: "Mark declined…", group: "organise", icon: XCircle, onSelect: handlers.onDecline });
+  if (flags.isAccepted && handlers.onRaiseInvoice) actions.push({ key: "raise-invoice", label: `Raise an invoice from v${flags.version ?? ""}`.trim(), group: "organise", icon: FileText, onSelect: handlers.onRaiseInvoice });
   if (isHeldByClient) actions.push({ key: "recall", label: "Recall", group: "organise", icon: Undo2, onSelect: handlers.onRecall });
   return actions;
 }

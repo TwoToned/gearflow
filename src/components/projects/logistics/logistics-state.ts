@@ -10,6 +10,8 @@ export function useLogisticsState() {
   const [view, setView] = React.useState<LogisticsView>("timeline");
   const [lane, setLane] = React.useState<Lane>("all");
   const [day, setDay] = React.useState("");
+  // The toolbar search (`Find a service or person`).
+  const [q, setQ] = React.useState("");
   const [showCost, setShowCost] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
   const [pickId, setPickId] = React.useState<string | null>(null);
@@ -21,17 +23,18 @@ export function useLogisticsState() {
   const [messageOpen, setMessageOpen] = React.useState(false);
   const [availOpen, setAvailOpen] = React.useState(false);
   const [messageTarget, setMessageTarget] = React.useState<{ id: string; name: string } | null>(null);
+  const [serviceMessage, setServiceMessage] = React.useState<{ id: string; title: string } | null>(null);
   const [bulkDelete, setBulkDelete] = React.useState<"services" | "crew" | null>(null);
   const [orderId, setOrderId] = React.useState<string | null>(null);
   // By person narrowed to crew who have said yes / been asked (set by the date-move toast).
   const [heldOnly, setHeldOnly] = React.useState(false);
   return {
     orderId, setOrderId, heldOnly, setHeldOnly,
-    view, setView, lane, setLane, day, setDay, showCost, setShowCost,
+    view, setView, lane, setLane, day, setDay, q, setQ, showCost, setShowCost,
     editId, setEditId, pickId, setPickId, assignmentId, setAssignmentId, offerIds, setOfferIds,
     datesOpen, setDatesOpen, cloneOpen, setCloneOpen, callSheetOpen, setCallSheetOpen,
     messageOpen, setMessageOpen, availOpen, setAvailOpen, messageTarget, setMessageTarget,
-    bulkDelete, setBulkDelete,
+    bulkDelete, setBulkDelete, serviceMessage, setServiceMessage,
   };
 }
 

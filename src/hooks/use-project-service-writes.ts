@@ -94,7 +94,20 @@ export function useProjectServiceWrites() {
     };
   };
 
+  const duplicateM = useMutation(api.projectServicesWrites.duplicateServiceNative);
+  const undoDuplicateM = useMutation(api.projectServicesWrites.undoDuplicateServiceNative);
+
   return {
+    /** Duplicate one service (a PLANNED copy, no crew). Returns the ids its exact Undo needs. */
+    duplicate: async (serviceId: string): Promise<{ id: string; auditId: string }> => {
+      const auditId = createId();
+      const { id } = await duplicateM({ id: serviceId, orgId: requireOrg(), newId: createId(), now: Date.now(), actor: actor(), auditId });
+      return { id, auditId };
+    },
+    /** The exact Undo of `duplicate`: ids only. */
+    undoDuplicate: async (r: { id: string; auditId: string }): Promise<void> => {
+      await undoDuplicateM({ id: r.id, orgId: requireOrg(), forwardAuditId: r.auditId, now: Date.now(), actor: actor() });
+    },
     create: async (projectId: string, data: ProjectServiceFormValues): Promise<{ id: string }> => {
       const { input, crew } = buildInput(data);
       return createM({

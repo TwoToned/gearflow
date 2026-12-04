@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Pencil, Send, Trash2, UserPlus, Users } from "lucide-react";
+import { ArrowRightLeft, Copy, MessageSquare, Pencil, Send, Trash2, UserPlus, Users } from "lucide-react";
 
 import { SERVICE_STATUS_LABELS } from "@/lib/constants/services";
 import { crewShort, toOffer, type LogisticsService, type ServiceStatus } from "@/lib/logistics-model";
@@ -17,6 +17,10 @@ export interface ServiceActionCtx {
   onEdit?: () => void;
   onPickCrew?: () => void;
   onSendOffers?: () => void;
+  /** `Message these crew`: emails the service's crew (confirm first, no Undo, never a client). */
+  onMessageCrew?: () => void;
+  /** `Duplicate`: a PLANNED copy with no crew calls (exact Undo). */
+  onDuplicate?: () => void;
   onMoveTo?: (dayKey: string) => void;
   moveTargets?: MoveTarget[];
   onSetStatus?: (status: ServiceStatus) => void;
@@ -42,6 +46,9 @@ function crewItems(s: LogisticsService, ctx: ServiceActionCtx): Entry[] {
       group: "edit",
       icon: Send,
       onSelect: ctx.onSendOffers,
+    },
+    ctx.onMessageCrew && s.crewAssignments.length > 0 && {
+      key: "message-crew", label: "Message these crew", group: "edit", icon: MessageSquare, onSelect: ctx.onMessageCrew,
     },
   ];
 }
@@ -78,6 +85,7 @@ export const serviceActions: RowActionBuilder<LogisticsService, ServiceActionCtx
     ctx.onEdit && { key: "edit", label: "Edit", group: "edit", kbd: "E", icon: Pencil, onSelect: ctx.onEdit },
     ...crewItems(s, ctx),
     ...organiseItems(s, ctx),
+    ctx.onDuplicate && { key: "duplicate", label: "Duplicate", group: "organise", icon: Copy, onSelect: ctx.onDuplicate },
     ctx.onDelete && {
       key: "delete",
       label: "Delete",

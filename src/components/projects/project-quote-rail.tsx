@@ -11,12 +11,15 @@ import {
   Send,
 } from "lucide-react";
 import { quoteStatusLabel } from "@/lib/quote-status-label";
+import { quoteFactsLine } from "@/lib/quote-row-facts";
+import { useClientContacts } from "@/hooks/use-clients";
 import { StatusWord } from "@/components/ui/status-word";
 import { ownerOnlyQuoteRowActions, quoteRowFlags, standardQuoteRowActions } from "@/lib/row-actions/quote-row";
 
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { api } from "../../../convex/_generated/api";
 import { useQuoteWrites } from "@/hooks/use-quote-writes";
+import { useInvoiceWrites } from "@/hooks/use-invoice-writes";
 import { generateQuoteArtifact } from "@/server/finance-documents";
 import { diffSnapshotEntries, type SnapshotEntryLike } from "@/lib/project-snapshot-diff";
 import { summarizeDrift, describeDrift } from "@/lib/quote-drift";
@@ -79,6 +82,10 @@ interface QuoteRevisionDoc {
   /** #1080/#1097 — internal name for the version, editable from the row.
    *  Printed on the document only when `labelOnDocument` was stamped at send. */
   label?: string;
+  /** Who the send went to, and how it was accepted (spec §8b row facts). */
+  recipientContactId?: string;
+  acceptedAt?: number;
+  acceptanceRef?: string;
   /** #1233 (Phase 6) — the REAL `projectVersions` row this revision's snapshot
    *  was built from. Absent on every pre-#1233 row (treated as targeting the
    *  live version, same fallback `convex/lib/quoteState.ts` uses server-side).
@@ -242,10 +249,17 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
   // Frozen at mount: `now` only drives the DERIVED expiry read, and a value that
   // changed every render would re-subscribe the queries on every render.
   const [now] = useState(() => Date.now());
+  const invoiceWrites = useInvoiceWrites();
   const [reasonTarget, setReasonTarget] = useState<ReasonTarget | null>(null);
   const [sendOpen, setSendOpen] = useState(false);
   const [acceptTarget, setAcceptTarget] = useState<QuoteRevisionDoc | null>(null);
   const [viewerTarget, setViewerTarget] = useState<QuoteRevisionDoc | null>(null);
+  // `Compare with the job now` opens the viewer already on its "vs the job now" side.
+  const [viewerMode, setViewerMode] = useState<"current" | undefined>(undefined);
+  const openViewer = (quote: QuoteRevisionDoc, mode?: "current") => {
+    setViewerMode(mode);
+    setViewerTarget(quote);
+  };
   const [deleteRecalledTarget, setDeleteRecalledTarget] = useState<QuoteRevisionDoc | null>(null);
   const [labelTarget, setLabelTarget] = useState<QuoteRevisionDoc | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -256,6 +270,8 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
     orgId ? { orgId, projectId, now } : "skip",
   );
   const quoteWrites = useQuoteWrites();
+  const contacts = useClientContacts(clientId ?? undefined, orgId);
+  const contactNames = Object.fromEntries((contacts ?? []).map((c) => [c.id, c.name || c.email || ""]));
 
   const newVersionMutation = useServerMutation({
     mutationFn: () => quoteWrites.newVersion(projectId),
@@ -307,7 +323,7 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
           revision={revision}
           liveQuote={liveQuote}
           quotes={quotes}
-          onSeeWhatChanged={setViewerTarget}
+          onSeeWhatChanged={(quote) => openViewer(quote)}
         />
       )}
 
@@ -322,19 +338,30 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
         invoices={invoices}
         projectId={projectId}
         now={now}
+        contactNames={contactNames}
         allProjectVersions={allProjectVersions}
         sendableQuoteId={viewingVersion ? null : draftQuoteId}
         onSend={() => setSendOpen(true)}
         onAccept={setAcceptTarget}
         onDecline={(quote) => setReasonTarget({ id: quote.id, version: quote.version, verb: "decline" })}
         onRecall={(quote) => setReasonTarget({ id: quote.id, version: quote.version, verb: "recall" })}
-        onView={setViewerTarget}
+        onView={(quote) => openViewer(quote)}
+        onCompare={(quote) => openViewer(quote, "current")}
         onDeleteRecalled={setDeleteRecalledTarget}
         onEditLabel={setLabelTarget}
         onChase={(quote) => {
           void navigator.clipboard.writeText(chaseSummary(projectNumber, quote, { subtotal, taxAmount, total }, now));
           toast.success("Follow-up copied");
         }}
+        onRaiseInvoice={
+          clientId
+            ? (quote) =>
+                void invoiceWrites
+                  .create(projectId, clientId, { kind: "BALANCE" }, quote.version)
+                  .then(() => toast.success(`Draft invoice raised from v${quote.version}. Find it under Invoices.`))
+                  .catch((e) => toast.error(convexErrorMessage(e, "Couldn't raise the invoice")))
+            : undefined
+        }
       />
 
       <UnacceptedLiveQuoteNotice liveQuote={liveQuote} hasAcceptedQuote={hasAcceptedQuote} />
@@ -375,6 +402,7 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
         acceptTarget={acceptTarget}
         onCloseAccept={() => setAcceptTarget(null)}
         viewerTarget={viewerTarget}
+        viewerMode={viewerMode}
         onCloseViewer={() => setViewerTarget(null)}
       />
     </div>
@@ -419,7 +447,10 @@ function QuoteRailHeader({
 }) {
   return (
     <div className="flex items-center justify-between">
-      <h3 className="t-overline text-fg-3">Quote</h3>
+      <div className="min-w-0">
+        <h3 className="t-overline text-fg-3">Quotes</h3>
+        <p className="t-micro text-fg-4">Sending freezes pricing at that revision. Flow generates the PDF; it does not email the client.</p>
+      </div>
       <CanDo resource="invoice" action="publish">
         {viewingVersion ? (
           viewedVersionQuoteWritable && (
@@ -541,6 +572,7 @@ function QuoteRevisionList({
   invoices,
   projectId,
   now,
+  contactNames,
   allProjectVersions,
   sendableQuoteId,
   onSend,
@@ -548,9 +580,11 @@ function QuoteRevisionList({
   onDecline,
   onRecall,
   onView,
+  onCompare,
   onDeleteRecalled,
   onEditLabel,
   onChase,
+  onRaiseInvoice,
 }: {
   /** The open live draft the strip's `Send quote vN` sends; only its row's ⋯ offers Send. */
   sendableQuoteId: string | null;
@@ -565,6 +599,8 @@ function QuoteRevisionList({
   invoices?: InvoiceLineageDoc[];
   projectId: string;
   now: number;
+  /** contact id -> display name, for `sent … to <contact>`. */
+  contactNames: Record<string, string>;
   /** #1233 — every real `projectVersions` row, for the per-row "v{N}" tag
    *  (`RevisionMeta`). Empty when the caller didn't opt in (Overview) — the
    *  tag then never renders, same as today. */
@@ -573,16 +609,19 @@ function QuoteRevisionList({
   onDecline: (quote: QuoteRevisionDoc) => void;
   onRecall: (quote: QuoteRevisionDoc) => void;
   onView: (quote: QuoteRevisionDoc) => void;
+  onCompare: (quote: QuoteRevisionDoc) => void;
   onDeleteRecalled: (quote: QuoteRevisionDoc) => void;
   onEditLabel: (quote: QuoteRevisionDoc) => void;
   onChase: (quote: QuoteRevisionDoc) => void;
+  /** Present when the job has a client to invoice. */
+  onRaiseInvoice?: (quote: QuoteRevisionDoc) => void;
 }) {
   if (quotes.length === 0) {
     return <p className="t-micro text-fg-4">No quote yet — sending creates v{revision}.</p>;
   }
   return (
     <>
-      <ul className="space-y-1.5">
+      <ul>
         {visibleQuotes.map((quote) => (
           <QuoteRevisionRow
             key={quote.id}
@@ -591,14 +630,17 @@ function QuoteRevisionList({
             invoicesForVersion={invoices?.filter((inv) => inv.sourceRevision === quote.version) ?? []}
             projectId={projectId}
             allProjectVersions={allProjectVersions}
+            recipientName={quote.recipientContactId ? contactNames[quote.recipientContactId] : undefined}
             onSend={quote.id === sendableQuoteId ? onSend : undefined}
             onAccept={() => onAccept(quote)}
             onDecline={() => onDecline(quote)}
             onRecall={() => onRecall(quote)}
             onView={() => onView(quote)}
+            onCompare={() => onCompare(quote)}
             onDeleteRecalled={() => onDeleteRecalled(quote)}
             onEditLabel={() => onEditLabel(quote)}
             onChase={() => onChase(quote)}
+            onRaiseInvoice={onRaiseInvoice ? () => onRaiseInvoice(quote) : undefined}
             now={now}
           />
         ))}
@@ -646,6 +688,7 @@ function QuoteRailTargetDialogs({
   acceptTarget,
   onCloseAccept,
   viewerTarget,
+  viewerMode,
   onCloseViewer,
 }: {
   projectId: string;
@@ -654,6 +697,7 @@ function QuoteRailTargetDialogs({
   acceptTarget: QuoteRevisionDoc | null;
   onCloseAccept: () => void;
   viewerTarget: QuoteRevisionDoc | null;
+  viewerMode?: "current";
   onCloseViewer: () => void;
 }) {
   const previousQuote = viewerTarget
@@ -681,6 +725,7 @@ function QuoteRailTargetDialogs({
           quote={viewerTarget}
           previousQuote={previousQuote}
           canReprice={false}
+          initialMode={viewerMode}
           nextVersion={viewerTarget.version + 1}
         />
       )}
@@ -703,6 +748,7 @@ function QuoteRowActions({
   quote,
   flags,
   onView,
+  onCompare,
   onSend,
   onAccept,
   onDecline,
@@ -710,10 +756,12 @@ function QuoteRowActions({
   onDeleteRecalled,
   onEditLabel,
   onChase,
+  onRaiseInvoice,
 }: {
   quote: QuoteRevisionDoc;
   flags: ReturnType<typeof quoteRowFlags>;
   onView: () => void;
+  onCompare: () => void;
   onSend?: () => void;
   onAccept: () => void;
   onDecline: () => void;
@@ -721,12 +769,13 @@ function QuoteRowActions({
   onDeleteRecalled: () => void;
   onEditLabel: () => void;
   onChase: () => void;
+  onRaiseInvoice?: () => void;
 }) {
   const canPublish = useCanDo("invoice", "publish");
   const isOwner = useIsOwner();
 
   const actions: ActionItem[] = [
-    ...(canPublish ? standardQuoteRowActions(flags, { onView, onSend, onAccept, onDecline, onRecall, onEditLabel, onChase }) : []),
+    ...(canPublish ? standardQuoteRowActions(flags, { onView, onCompare, onSend, onAccept, onDecline, onRecall, onEditLabel, onChase, onRaiseInvoice }) : []),
     ...(isOwner ? ownerOnlyQuoteRowActions(flags, { onDeleteRecalled }) : []),
   ];
 
@@ -748,11 +797,15 @@ function QuoteRevisionRow({
   onDecline,
   onRecall,
   onView,
+  onCompare,
   onDeleteRecalled,
   onEditLabel,
   onChase,
+  onRaiseInvoice,
   now,
+  recipientName,
 }: {
+  recipientName?: string;
   quote: QuoteRevisionDoc;
   isLive: boolean;
   invoicesForVersion: InvoiceLineageDoc[];
@@ -764,18 +817,20 @@ function QuoteRevisionRow({
   onDecline: () => void;
   onRecall: () => void;
   onView: () => void;
+  onCompare: () => void;
   onDeleteRecalled: () => void;
   onEditLabel: () => void;
   onChase: () => void;
+  onRaiseInvoice?: () => void;
   now: number;
 }) {
   const flags = quoteRowFlags(quote);
 
   return (
-    <li className="flex flex-col gap-1.5 rounded-[var(--r)] border border-line px-3 py-2 text-table-cell">
+    <li className="flex flex-col gap-1.5 border-t border-line py-2.5 text-table-cell first:border-t-0">
       <div className="flex items-center justify-between gap-2">
         <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={onView}>
-          <RevisionMeta quote={quote} isLive={isLive} now={now} allProjectVersions={allProjectVersions} />
+          <RevisionMeta quote={quote} isLive={isLive} now={now} allProjectVersions={allProjectVersions} recipientName={recipientName} />
         </button>
         <div className="flex shrink-0 items-center gap-1.5">
           <QuoteDocumentAction quote={quote} projectId={projectId} />
@@ -783,6 +838,7 @@ function QuoteRevisionRow({
             quote={quote}
             flags={flags}
             onView={onView}
+            onCompare={onCompare}
             onSend={onSend}
             onAccept={onAccept}
             onDecline={onDecline}
@@ -790,6 +846,7 @@ function QuoteRevisionRow({
             onDeleteRecalled={onDeleteRecalled}
             onEditLabel={onEditLabel}
             onChase={onChase}
+            onRaiseInvoice={onRaiseInvoice}
           />
         </div>
       </div>
@@ -804,7 +861,7 @@ function QuoteRevisionRow({
  *  promote moves the project's live version elsewhere. */
 function InvoiceLineageNote({ invoicesForVersion, version }: { invoicesForVersion: InvoiceLineageDoc[]; version: number }) {
   if (invoicesForVersion.length === 0) {
-    return <p className="pl-1 t-micro text-fg-4">No invoices issued from v{version}.</p>;
+    return <p className="pl-1 t-micro text-fg-4">No invoices from this revision yet.</p>;
   }
   return (
     <p className="pl-1 t-micro text-fg-4">
@@ -900,7 +957,9 @@ function RevisionMeta({
   isLive,
   now,
   allProjectVersions,
+  recipientName,
 }: {
+  recipientName?: string;
   quote: QuoteRevisionDoc;
   isLive: boolean;
   now: number;
@@ -925,9 +984,13 @@ function RevisionMeta({
       {isLive && <Badge status="ok">Live</Badge>}
       <ProjectVersionTag show={allProjectVersions.length > 1} number={projectVersionNumber} />
       {quote.label && <span className="truncate text-fg-4">&ldquo;{quote.label}&rdquo;</span>}
-      {total != null && <span className="tabular-nums text-fg-4">{formatCurrency(total)}</span>}
-      {quote.sentAt != null && <span className="text-fg-4">sent {formatDate(new Date(quote.sentAt))}</span>}
+      {(() => {
+        const facts = quoteFactsLine(quote, recipientName, (ms) => formatDate(new Date(ms)));
+        return facts ? <span className="text-fg-4">{facts}</span> : null;
+      })()}
       {quote.effectiveStatus === "SENT" && quote.validUntil != null && <ValidityLabel validUntil={quote.validUntil} now={now} />}
+      {/* The frozen total sits at the right edge, in mono. */}
+      {total != null && <span className="ml-auto tabular-nums text-fg-4">{formatCurrency(total)}</span>}
     </div>
   );
 }

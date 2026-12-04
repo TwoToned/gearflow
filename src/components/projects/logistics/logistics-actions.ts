@@ -38,6 +38,8 @@ export function buildServiceMenu(s: LogisticsService, c: ActionsCtx) {
     onEdit: when(can.project, () => ui.setEditId(s.id)),
     onPickCrew: when(can.crew, () => ui.setPickId(s.id)),
     onSendOffers: when(can.crew, () => ui.setOfferIds(pendingIds(s))),
+    onMessageCrew: when(can.crew, () => ui.setServiceMessage({ id: s.id, title: s.title })),
+    onDuplicate: when(can.project, () => void w.duplicateService(s)),
     moveTargets: c.dayTargets,
     onMoveTo: when(can.project, (k: string) => void w.moveServiceToDay(s, k)),
     onSetStatus: when(can.project, (st) => void w.setServiceStatus([s], st)),
@@ -49,9 +51,10 @@ export function buildCrewMenu(a: CrewAssignmentRow, c: ActionsCtx) {
   const { can, w, ui } = c;
   const name = assignmentName(a);
   return crewActions(
-    { id: a.id, name, status: a.status },
+    { id: a.id, name, status: a.status, preferred: a.preferred },
     {
       onEdit: when(can.crew, () => ui.setAssignmentId(a.id)),
+      onTogglePreferred: when(can.crew, () => void w.setPreferred(a.id, !a.preferred)),
       onSendOffer: when(can.crew, () => ui.setOfferIds([a.id])),
       onMessage: when(can.crew, () => ui.setMessageTarget({ id: a.crewMember.id, name })),
       onSetStatus: when(can.crew, (st: string) => void w.setCrewStatus([a], st)),
@@ -120,6 +123,7 @@ export interface PageMenuCtx {
   canSeeCost: boolean;
   w: ActionsCtx["w"];
   ui: LogisticsState;
+  expand?: { expandAll: () => void; collapseAll: () => void };
 }
 
 /** The tab's page menu, wired to its handlers. */
@@ -142,6 +146,9 @@ export function buildPageMenu(c: PageMenuCtx) {
     onToggleCost: () => ui.setShowCost((v) => !v),
     onCallSheet: () => ui.setCallSheetOpen(true),
     onPrint: () => window.print(),
+    onTimelinePdf: () => void window.open(`/api/documents/timeline/${projectId}`, "_blank"),
+    onExpandAll: c.expand?.expandAll,
+    onCollapseAll: c.expand?.collapseAll,
     onMessage: () => ui.setMessageOpen(true),
     onRequestAvailability: () => ui.setAvailOpen(true),
     onOfferAll: () => void w.run(() => sendCrewOfferAll(projectId), (r) => r.sent + " offers sent"),

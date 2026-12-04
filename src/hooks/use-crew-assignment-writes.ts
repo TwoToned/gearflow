@@ -30,6 +30,8 @@ export function useCrewAssignmentWrites() {
   const confirmManyM = useMutation(api.crewAssignmentsWrites.confirmManyNative);
   const unconfirmManyM = useMutation(api.crewAssignmentsWrites.unconfirmManyNative);
   const cancelManyM = useMutation(api.crewAssignmentsWrites.cancelManyNative);
+  const setPreferredM = useMutation(api.crewAssignmentsWrites.setPreferredNative);
+  const undoSetPreferredM = useMutation(api.crewAssignmentsWrites.undoSetPreferredNative);
 
   const actor = () => ({ userId: session?.user.id ?? "", userName: session?.user.name ?? "" });
   const requireOrg = (): string => { if (!orgId) throw new Error("No active organization"); return orgId; };
@@ -81,6 +83,14 @@ export function useCrewAssignmentWrites() {
     bulkDelete: async (ids: string[]): Promise<{ deleted: number; skipped: number }> => {
       const org = requireOrg();
       return await bulkDeleteM({ orgId: org, ids, now: Date.now(), actor: actor(), auditId: createId() });
+    },
+    /** Mark / unmark a call as preferred crew. `auditId` is null when nothing changed (no Undo). */
+    setPreferred: async (id: string, preferred: boolean): Promise<{ id: string; auditId: string | null }> => {
+      return await setPreferredM({ id, orgId: requireOrg(), preferred, now: Date.now(), actor: actor(), auditId: createId() });
+    },
+    /** The exact Undo of one `setPreferred` (ids only). */
+    undoSetPreferred: async (id: string, auditId: string): Promise<void> => {
+      await undoSetPreferredM({ id, orgId: requireOrg(), auditId, now: Date.now(), actor: actor() });
     },
     bulkStatus: async (ids: string[], status: string): Promise<{ updated: number; skipped: number }> => {
       const org = requireOrg();

@@ -124,6 +124,15 @@ function recordCommands(a: { id: string; title: string; writes: Writes; remove: 
         showError(e, { fallbackTitle: "Could not reopen the job" });
       }
     },
+    step: async (step: "START" | "QA" | "CANCEL") => {
+      const words = { START: ["Started", "Start undone"], QA: ["Sent to QA", "Send to QA undone"], CANCEL: ["Cancelled", "Cancel undone"] }[step];
+      try {
+        const r = await a.writes.step(step);
+        announce(`${words[0]} ${a.title}`, words[1], r.auditId);
+      } catch (e) {
+        showError(e, { fallbackTitle: "Could not change the job" });
+      }
+    },
     remove: async () => {
       try {
         await a.remove(a.id);
@@ -199,6 +208,9 @@ export function MaintenanceRecord({ id, orgId }: { id: string; orgId: string | u
           status: record.status,
           onComplete: canUpdate ? () => setCompleting(true) : undefined,
           onReopen: canUpdate ? () => void cmd.reopen() : undefined,
+          onStart: canUpdate ? () => void cmd.step("START") : undefined,
+          onSendToQa: canUpdate ? () => void cmd.step("QA") : undefined,
+          onCancelJob: canUpdate ? () => void cmd.step("CANCEL") : undefined,
           onDelete: canDelete ? () => void cmd.remove() : undefined,
         })}
         tabs={tabs}

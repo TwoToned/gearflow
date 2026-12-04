@@ -3,8 +3,8 @@
 
 import * as React from "react";
 
+import { SettingsHeaderActions } from "@/components/settings/settings-header-slot";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 /** A flat form section: title + helper on the left, fields on the right (Dub/Stripe grammar). */
 export function SettingsSection({
@@ -36,7 +36,11 @@ export function SettingsSections({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** The sticky dirty bar (Vapi grammar): Reset / Save, visible only while there are unsaved changes. */
+/**
+ * A form section's Reset / Save, in the section header's slot (spec §9k.1, `SettingsHeaderActions`): Save is the
+ * section's ONE primary and is enabled only while there is something to save; Reset appears with the change. Rendered
+ * inline where no layout provides the slot (a unit test, an embedded form), so the behaviour never depends on the shell.
+ */
 export function SettingsSaveBar({
   isDirty,
   pending,
@@ -51,24 +55,17 @@ export function SettingsSaveBar({
   onSave: () => void;
 }) {
   return (
-    <div className="sticky bottom-4 z-10">
-      <div
-        className={cn(
-          "flex items-center justify-between gap-4 rounded-[var(--r)] border border-line bg-paper-2/95 px-4 py-3 shadow-[var(--sh-card)] backdrop-blur transition-opacity",
-          isDirty ? "opacity-100" : "pointer-events-none opacity-0",
-        )}
-        aria-hidden={!isDirty}
-      >
-        <p className="t-small text-ink-2">You have unsaved changes.</p>
-        <div className="flex items-center gap-2">
+    <SettingsHeaderActions>
+      <div className="flex items-center gap-2">
+        {isDirty ? (
           <Button type="button" variant="line" size="sm" onClick={onReset} disabled={pending}>
             Reset
           </Button>
-          <Button type="button" size="sm" onClick={onSave} loading={pending} disabled={pending}>
-            {saveLabel}
-          </Button>
-        </div>
+        ) : null}
+        <Button type="button" size="sm" onClick={onSave} loading={pending} disabled={pending || !isDirty}>
+          {saveLabel}
+        </Button>
       </div>
-    </div>
+    </SettingsHeaderActions>
   );
 }

@@ -25,6 +25,10 @@ vi.mock("@/hooks/use-xero-linked", () => ({ useXeroIntegration: () => ({ isConne
 vi.mock("@/hooks/use-server-query", () => ({
   useServerQuery: () => ({ data: { hasApiKey: true, writeAccessEnabled: false } }),
 }));
+vi.mock("@/hooks/use-authed-query", () => ({ useAuthedQuery: () => [{}, {}] }));
+vi.mock("@/hooks/use-check-items", () => ({ useCheckItems: () => [{}] }));
+vi.mock("@/hooks/use-custom-fields", () => ({ useCustomFieldDefinitions: () => [{ entityType: "ASSET", isActive: true }, { entityType: "ASSET", isActive: true }, { entityType: "ASSET", isActive: false }] }));
+vi.mock("@/hooks/use-crew", () => ({ useCrewRolesForSettings: () => [{}, {}, {}] }));
 vi.mock("@/server/mira-settings", () => ({ getMiraSettings: vi.fn() }));
 
 const ADMIN: SettingsCaps = {
@@ -53,6 +57,10 @@ describe("SettingsIndex", () => {
     expect(screen.getByText("3 members · 1 invited")).toBeTruthy();
     expect(screen.getByText("Connected")).toBeTruthy();
     expect(screen.getByText("On · read-only")).toBeTruthy();
+    expect(screen.getByText("2 fields")).toBeTruthy();
+    expect(screen.getByText("1 item")).toBeTruthy();
+    expect(screen.getByText("3 roles")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Test profiles/ }).getAttribute("href")).toBe("/settings/test-and-tag/profiles");
     expect(screen.queryByText(/not shown for your role/i)).toBeNull();
   });
 

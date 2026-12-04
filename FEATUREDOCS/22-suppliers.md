@@ -380,3 +380,6 @@ the job-cost line). Order record: ⋯ gains Attach / Replace supplier invoice…
   client's invoice rows exist only for a caller who sees job cost.
 - **Not built**: Xero `Sync now` on a client (the integration only syncs payments org-wide and pushes one invoice; no
   per-client sync exists).
+
+### Order sheet: Supplier and For job
+On create the order sheet shows the supplier (read-only: it is raised from the supplier's page) and an optional server-searched `For job` picker backed by the order's existing `projectId`.

@@ -50,7 +50,7 @@ describe("invoice menu", () => {
   });
   test("a draft offers only Delete draft (confirmed, red, last)", () => {
     const s = buildInvoiceHubActions(inv({ pill: "DRAFT", hasPdf: false, invoiceNumber: null }), all);
-    expect(keys(s)).toEqual(["open", "delete"]);
+    expect(keys(s)).toEqual(["open", "issue", "delete"]);
     const del = s.items[s.items.length - 1];
     expect(del.danger).toBe(true);
     expect(del.confirm?.title).toBe("Delete this draft?");
@@ -77,7 +77,7 @@ describe("invoice menu", () => {
   test("Push to Xero only for an unsynced or errored row; the label says Retry on error", () => {
     expect(keys(buildInvoiceHubActions(inv({ xero: { status: "SYNCED" } as IRow["xero"] }), all))).not.toContain("xero");
     const err = buildInvoiceHubActions(inv({ xero: { status: "ERROR" } as IRow["xero"] }), all);
-    expect(err.items.find((i) => i.key === "xero")?.label).toBe("Retry push to Xero");
+    expect(err.items.find((i) => i.key === "xero")?.label).toBe("Retry Xero push");
   });
   test("danger verbs sort after everything else", () => {
     const s = buildInvoiceHubActions(inv({ pill: "ISSUED" }), all);

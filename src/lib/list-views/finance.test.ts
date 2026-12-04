@@ -9,7 +9,11 @@ import {
   hubSegments,
   hubSubline,
   invoiceColumns,
+  invoiceDateLines,
   invoiceRow,
+  jobCellLines,
+  quoteDateLines,
+  quoteStatusLine,
   invoiceStatusLine,
   moneyWords,
   parseHubTab,
@@ -51,9 +55,21 @@ describe("columns: a money column exists only when the server sent money", () =>
   it("quotes and invoices", () => {
     expect(quoteColumns(true).map((c) => c.id)).toContain("total");
     expect(quoteColumns(false).map((c) => c.id)).not.toContain("total");
-    expect(invoiceColumns(false, true).map((c) => c.id)).toEqual(["job", "status", "issued", "xero"]);
-    expect(invoiceColumns(true, false).map((c) => c.id)).toEqual(["job", "status", "issued", "total"]);
+    expect(invoiceColumns(false, true).map((c) => c.id)).toEqual(["job", "status", "issued", "contact", "pm", "xero"]);
+    expect(invoiceColumns(true, false).map((c) => c.id)).toEqual(["job", "status", "issued", "contact", "pm", "total"]);
     expect(invoiceColumns(true, false).every((c) => c.id !== "total" || c.sortKey === "total")).toBe(true);
+  });
+  it("Contact is an opt-in column carrying the client's named contact, absent when there is none", () => {
+    expect(quoteColumns(false).find((c) => c.id === "contact")?.optional).toBe(true);
+    expect(invoiceColumns(false, false).find((c) => c.id === "contact")?.optional).toBe(true);
+    const withContact = { ...project, clientContact: "Sam Lee" };
+    expect(quoteRow(quote({ project: withContact })).facts.contact).toEqual({ kind: "text", label: "Sam Lee" });
+    expect(invoiceRow(invoice({ project: withContact })).facts.contact).toEqual({ kind: "text", label: "Sam Lee" });
+    expect("contact" in quoteRow(quote()).facts).toBe(false);
+  });
+  it("the quotes Sent word offers Older and Never sent, and sends them to the server", () => {
+    const sent = hubFilters("quotes").find((f) => f.key === "sent");
+    expect(sent?.options.map((o) => o.label)).toEqual(["Last 7 days", "Last 30 days", "Older", "Never sent"]);
   });
   it("a hidden money field is simply not on the row (never a zero)", () => {
     const q = quoteRow(quote({ total: undefined }));
@@ -64,21 +80,41 @@ describe("columns: a money column exists only when the server sent money", () =>
 });
 
 describe("rows read the DERIVED words the server sent", () => {
-  it("a quote row is `#2341 v3`, opens the job's Finance tab, and flags a sent quote in its last week", () => {
+  it("a quote row is `#2341 v3`, opens the job's Finance tab, and puts the days left under its status", () => {
     const r = quoteRow(quote());
     expect(r.title).toBe("#2341 v3");
     expect(r.href).toBe("/projects/p1?tab=finance");
     expect(r.status?.label).toBe("Sent");
-    expect(r.flags).toEqual([{ label: "5d left", tone: "warning" }]);
-    expect(quoteRow(quote({ daysLeft: 20 })).flags).toEqual([]);
+    expect(r.facts.status).toEqual({ kind: "text", label: "5d left" });
+    expect(quoteStatusLine(quote({ daysLeft: 0 }))).toBe("expires today");
   });
 
-  it("an expired quote is a red flag until it is dismissed", () => {
+  it("an expired quote says how long ago until it is dismissed", () => {
     const fresh = quoteRow(quote({ status: "EXPIRED", daysLeft: -2 }));
     expect(fresh.status?.label).toBe("Expired");
-    expect(fresh.flags?.[0].tone).toBe("error");
+    expect(fresh.facts.status).toEqual({ kind: "text", label: "expired 2d ago" });
     expect(quoteWhenLine({ status: "EXPIRED", daysLeft: -2 })).toBe("expired 2d ago");
-    expect(quoteRow(quote({ status: "EXPIRED", daysLeft: -20, dismissed: true })).flags).toEqual([]);
+    expect(quoteStatusLine({ status: "EXPIRED", daysLeft: -20, dismissed: true })).toBeUndefined();
+  });
+
+  it("the two-line date cells: quote Sent / valid to, invoice Due / issued + paid", () => {
+    expect(quoteDateLines({ sentAt: Date.UTC(2026, 10, 4), validUntil: Date.UTC(2026, 10, 18) }, "UTC")).toEqual(["Sent 4 Nov", "valid to 18 Nov"]);
+    expect(quoteDateLines({ sentAt: null, validUntil: null })).toEqual(["Never sent"]);
+    expect(invoiceDateLines({ pill: "PART_PAID", issuedAt: Date.UTC(2026, 10, 4), dueDate: Date.UTC(2026, 10, 18), total: 5000, outstanding: 2950 }, "UTC")).toEqual(["Due 18 Nov", "issued 4 Nov · $2,050 paid"]);
+    expect(invoiceDateLines({ pill: "VOID", issuedAt: 1, dueDate: null })).toEqual(["Voided"]);
+    expect(invoiceDateLines({ pill: "DRAFT", issuedAt: null, dueDate: null })).toEqual(["Not issued"]);
+    // No money sent: never a `paid` figure.
+    expect(invoiceDateLines({ pill: "ISSUED", issuedAt: Date.UTC(2026, 10, 4), dueDate: Date.UTC(2026, 10, 18) }, "UTC")).toEqual(["Due 18 Nov", "issued 4 Nov"]);
+  });
+
+  it("an invoice row carries its status line (overdue days / to go) on the status fact", () => {
+    expect(invoiceRow(invoice({ pill: "OVERDUE", overdueDays: 18, outstanding: 2950 })).facts.status).toEqual({ kind: "text", label: "18d overdue · $2,950 to go" });
+    expect("status" in invoiceRow(invoice({ pill: "ISSUED" })).facts).toBe(false);
+  });
+
+  it("the job cell is the job name over its client (quote) or over `#num · client` (invoice)", () => {
+    expect(jobCellLines(project, false)).toEqual(["Hilton gala", "Hilton"]);
+    expect(jobCellLines(project, true)).toEqual(["Hilton gala", "#2341 · Hilton"]);
   });
 
   it("an invoice row shows the ONE pill: Overdue outranks Part paid (D56), and the line under it is days late + what is owed", () => {

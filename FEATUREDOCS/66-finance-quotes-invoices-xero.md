@@ -1910,3 +1910,22 @@ Every verb calls an EXISTING write or route; the hub invents none, and a verb th
   prints it as its own Revenue row and takes it off Equipment so the subtotal still adds up.
 - **Copy payment details for email** (issued invoice ⋯): copies the org's own `documents.paymentDetails` plus the amount
   due (`getInvoicePaymentDetails`, `invoicePaymentText`). Copy-only: Flow never emails a client.
+
+### Hub fidelity pass (UX mockup fidelity, ops lane)
+- The four money words render in the head's sub-line slot (UNDER `Finance`, above the strip). Still absent below the job-cost line.
+- Desktop cells are two-line (`src/components/finance/hub-cells.tsx`, text from the pure builders in `list-views/finance.ts`): Status + a line
+  (`quoteStatusLine`: `5d left` / `expires today` / `expired 3d ago`; `invoiceStatusLine`: `18d overdue · $2,950 to go`, money only when sent),
+  Date (`quoteDateLines` / `invoiceDateLines`: Sent over valid-to, Due over issued · paid) and Job (name over client / `#num · client`).
+  The phone keeps the single-line facts; `facts.status` carries the line there.
+- Head ⋯ (`hubPageMenu`): `Export Quotes|Invoices (CSV)` (rows on the page, same `toCsv` guard) and `Xero settings`; Columns joins when a list has optional columns.
+  Saved Views (`UrlSavedViewsMenu`, tableId `finance-quotes|invoices`) with two built-ins each. The `Deposit due` rows carry `Raise a deposit invoice…`
+  and a draft invoice `Issue on the job…` (both open the job's Finance tab, where the existing writes live). Menu copy: `Chase · copy a follow-up`, `Retry Xero push`.
+- Not built (no backing action/read): a `+ New ▾` menu (ListPage's primary is a plain button, `+ New` opens the existing kind-aware job picker), Sent filter `Older` / `Never sent`.
+- Contact is an opt-in column (⋯ › Columns) on both lists: the client's `contactName`, read with the client `financeHub.loadRefs` already loads (`HubProjectRef.clientContact`).
+  The PM column (BK-F) is an opt-in column too: `HubProjectRef.projectManager` is the job's `projectManagerId` resolved to a NAME by
+  `financeHub.loadRefs`, only for a user who is a member of the caller's org (`members.by_org_user`, then `users`), else null; it sits behind
+  the same `invoice:read` gate as every row and is bounded by the read budget. `Xero sync…` (head ⋯, invoices tab, connected + `xero_manage` or
+  `xero_push`) is `XeroSyncDialog`: the organisation, `n synced · n to push · n failed` from `hubCounts.xero` (derived from the rows already read; a
+  floor, `at least`, when `approx.invoices`), `Check payments now` (the SAME `syncXeroPaymentsNow` as Settings › Xero) and a link to Settings.
+  There is no `Push n` in the dialog: pushing stays per row / selected rows (`Sync to Xero n`, paced, cancellable). The quotes Sent word is `Last 7 days / Last 30 days / Older / Never sent`
+  (`quotePassesFilters`: older = over 30 days; never = never sent). The `+ New ▾` menu primary needs a `ListPage` change and is left for the Lists lane.

@@ -56,6 +56,16 @@ and unbookable too.
   (`NOT_UNDOABLE`) when the edit it would reverse touched it. `undoCreateNative` refuses once ANY of `kitSerializedItems`,
   `kitBulkItems`, `projectLineItems`, `kitMedia`, `kitCheckItems`, `groupTemplateItems`, `maintenanceRecords`,
   `checkRecords`, `assetScanLogs` or `kitRevenueAllocations` names the kit.
+- **New kit with its contents (forms, Contents section).** The sheet's search-first `Contents` (create only; an edit
+  manages members on the kit page) saves through `kitWrites.createWithContentsNative`: the kit and every member
+  (serialized assets + bulk stock) in ONE all-or-nothing transaction and ONE CREATE audit row (cap 100 items,
+  `assertBulkSizeOk`, needs `kit:create` and `kit:update`). The member rules are the shared helpers the add-member writes
+  also call (`addSerializedMembers` / `addBulkMember`), never a second copy. Its Undo is the SAME `undoCreateNative`
+  (extended, not forked): the audit row records each member row it added (id, the asset's prior location and stamp,
+  the bulk quantity) and the Undo removes the kit only when every one is still exactly as the create left it and
+  nothing ELSE names the kit; it returns each asset to where it was and the stock to the shelf. Any later change to a
+  member refuses the whole Undo (`contents changed since`). `src/lib/kit-contents.ts` is the picker's one search / quantity /
+  payload logic.
 - **Reads are budgeted.** `kitsList.listPage` / `segmentCounts` draw every member, booking-line and
   member-count read from ONE per-call budget (`convex/lib/readBudget.ts`). A kit the budget cannot cover has
   `state: null` (the row prints a dash, never a guess), and the response says `truncated`. The strip is

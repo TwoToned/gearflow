@@ -10,6 +10,23 @@ export interface SettingsStatusInputs {
   team: { members: number; invitations: number } | null;
   xero: { connected: boolean } | null;
   mira: { hasApiKey: boolean; writeAccessEnabled: boolean } | null;
+  /** Row counts for the list-shaped sections; null = not loaded (or not readable by this viewer). */
+  counts: Record<CountKey, number | null>;
+}
+
+type CountKey = "customFields" | "checkItems" | "groupTemplates" | "crew";
+
+const COUNT_WORDS: Record<CountKey, readonly [string, string]> = {
+  customFields: ["field", "fields"],
+  checkItems: ["item", "items"],
+  groupTemplates: ["template", "templates"],
+  crew: ["role", "roles"],
+};
+
+function countStatus(key: CountKey, n: number | null): StatusValue | null {
+  if (n === null) return null;
+  const [one, many] = COUNT_WORDS[key];
+  return { label: `${n} ${n === 1 ? one : many}`, intent: "neutral" };
 }
 
 const NOT_SET_UP: StatusValue = { label: "Not set up", intent: "neutral", outline: true };
@@ -36,5 +53,6 @@ function miraStatus(m: SettingsStatusInputs["mira"]): StatusValue | null {
 export function settingsStatus(key: SettingsStatusKey, inputs: SettingsStatusInputs): StatusValue | null {
   if (key === "team") return teamStatus(inputs.team);
   if (key === "xero") return xeroStatus(inputs.xero);
-  return miraStatus(inputs.mira);
+  if (key === "mira") return miraStatus(inputs.mira);
+  return countStatus(key, inputs.counts[key]);
 }

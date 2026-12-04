@@ -6,6 +6,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 
+import { KitContentsField } from "@/components/kits/kit-contents-field";
 import { QuickCreateLocation } from "@/components/assets/quick-create-location";
 import { XeroAccountCodeField } from "@/components/settings/xero-coding-fields";
 import { AssetTagInput } from "@/components/ui/asset-tag-input";
@@ -24,13 +25,19 @@ import { useXeroLinked } from "@/hooks/use-xero-linked";
 import { useActiveOrganization } from "@/lib/auth-client";
 import type { KitSheetInitial } from "@/lib/kit-sheet-initial";
 import { announceListWrite } from "@/lib/list-write-toast";
+import { contentsPayload, contentsWords, type ContentItem } from "@/lib/kit-contents";
 import { showError } from "@/lib/show-error";
 import { conditionLabels } from "@/lib/status-labels";
 import { kitSchema, type KitFormValues } from "@/lib/validations/kit";
 import { peekNextAssetTags } from "@/server/settings";
 
 const CONDITIONS = ["NEW", "GOOD", "FAIR", "POOR", "DAMAGED"] as const;
-const CHECK_MODES: Record<string, string> = { KIT_LEVEL: "Kit level: check the kit once, contents inherit", PER_ITEM: "Per item: each asset gets its own model checks" };
+const CHECK_MODES: Record<string, string> = { KIT_LEVEL: "One check for the case", PER_ITEM: "Check each item" };
+/** The hint rewrites with the mode (spec §9l): what the warehouse will actually do. */
+const CHECK_MODE_HINTS: Record<string, string> = {
+  KIT_LEVEL: "The kit is checked once as a case; its contents inherit that check.",
+  PER_ITEM: "Each asset in the kit goes through its own model's check items.",
+};
 
 const EMPTY: KitFormValues = { name: "", assetTag: "", description: "", categoryId: "", condition: "NEW", checkMode: "KIT_LEVEL", locationId: "", weight: undefined, caseType: "", caseDimensions: "", notes: "", purchaseDate: undefined, purchasePrice: undefined, tags: [], xeroAccountCode: "" };
 
@@ -67,11 +74,13 @@ export function KitSheet({ open, onOpenChange, kit, copyOf }: Props) {
   const xeroLinked = useXeroLinked();
   const [showCreateLocation, setShowCreateLocation] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const [contents, setContents] = React.useState<ContentItem[]>([]);
 
   const form = useForm<KitFormValues>({ resolver: zodResolver(kitSchema), defaultValues: valuesOf(kit ?? copyOf) });
   const key = kit?.id ?? (copyOf ? `copy:${copyOf.id}` : "new");
   React.useEffect(() => {
     if (!open) return;
+    setContents([]);
     const start = valuesOf(kit ?? copyOf);
     // A duplicate is a different physical kit: it keeps the case and the setup, not what this one cost or when it was bought.
     form.reset(kit ? start : { ...start, ...(copyOf ? { name: `${copyOf.name} (copy)`, purchasePrice: undefined, purchaseDate: undefined } : {}), assetTag: "" });
@@ -90,10 +99,11 @@ export function KitSheet({ open, onOpenChange, kit, copyOf }: Props) {
   };
 
   const saveCreate = async (values: KitFormValues, another: boolean) => {
-    const r = await writes.create({ ...values, status: "AVAILABLE" });
-    announceListWrite({ title: `Created ${values.assetTag}`, undoneTitle: `Removed ${values.assetTag}`, performUndo: async () => void (await writes.undoCreate(r.id, r.auditId)) });
+    const r = await writes.create({ ...values, status: "AVAILABLE" }, contentsPayload(contents));
+    announceListWrite({ title: `Created ${values.assetTag}${contentsWords(contents.length)}`, undoneTitle: `Removed ${values.assetTag}`, performUndo: async () => void (await writes.undoCreate(r.id, r.auditId)) });
     if (another) {
       // Keeps context: category, location, condition and check mode stay; the rest clears and the next tag is pre-filled.
+      setContents([]);
       form.reset({ ...EMPTY, categoryId: values.categoryId, locationId: values.locationId, condition: values.condition, checkMode: values.checkMode });
       peekNextAssetTags(1).then(([tag]) => form.setValue("assetTag", tag)).catch(() => {});
       return;
@@ -122,11 +132,11 @@ export function KitSheet({ open, onOpenChange, kit, copyOf }: Props) {
         open={open}
         onOpenChange={onOpenChange}
         title={editing ? `Edit ${kit!.assetTag}` : copyOf ? `Duplicate ${copyOf.assetTag}` : "New kit"}
-        description={editing ? undefined : "A case of gear that always travels together. Add its contents from the kit's page."}
+        description={editing ? undefined : "A case of gear that always travels together. Search what goes in it, or add contents later from its page."}
         primaryLabel={editing ? "Save" : "Create kit"}
         onSubmit={() => submit(false)}
         submitting={saving}
-        dirty={form.formState.isDirty}
+        dirty={form.formState.isDirty || contents.length > 0}
         addAnother={editing ? undefined : { label: "Save and add another", onSelect: () => submit(true), disabled: saving }}
       >
         <div className="space-y-6">
@@ -148,10 +158,26 @@ export function KitSheet({ open, onOpenChange, kit, copyOf }: Props) {
                   </Select>
                 )} />
               </SmartFormField>
+              <div className="sm:col-span-2">
+                <SmartFormField label="Check mode" hint={CHECK_MODE_HINTS[v.checkMode ?? "KIT_LEVEL"]}>
+                  <Controller control={form.control} name="checkMode" render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger aria-label="Check mode"><SelectValue>{CHECK_MODES[field.value ?? "KIT_LEVEL"]}</SelectValue></SelectTrigger>
+                      <SelectContent>{Object.entries(CHECK_MODES).map(([k, label]) => <SelectItem key={k} value={k}>{label}</SelectItem>)}</SelectContent>
+                    </Select>
+                  )} />
+                </SmartFormField>
+              </div>
             </div>
           </SmartFormSection>
 
-          <SmartFormSection title="Place" hint="Where it lives and how it is checked.">
+          {!editing ? (
+            <SmartFormSection title="Contents" hint="Search an asset or bulk stock · Enter adds the top result. Saved with the kit.">
+              <KitContentsField orgId={orgId} enabled={open} items={contents} onChange={setContents} />
+            </SmartFormSection>
+          ) : null}
+
+          <SmartFormSection title="Place" hint="Where it lives.">
             <div className="grid gap-4 sm:grid-cols-2">
               <SmartFormField label="Category">
                 <Controller control={form.control} name="categoryId" render={({ field }) => (
@@ -174,16 +200,6 @@ export function KitSheet({ open, onOpenChange, kit, copyOf }: Props) {
                   />
                 )} />
               </SmartFormField>
-              <div className="sm:col-span-2">
-                <SmartFormField label="Check mode">
-                  <Controller control={form.control} name="checkMode" render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger aria-label="Check mode"><SelectValue>{CHECK_MODES[field.value ?? "KIT_LEVEL"]}</SelectValue></SelectTrigger>
-                      <SelectContent>{Object.entries(CHECK_MODES).map(([k, label]) => <SelectItem key={k} value={k}>{label}</SelectItem>)}</SelectContent>
-                    </Select>
-                  )} />
-                </SmartFormField>
-              </div>
             </div>
           </SmartFormSection>
 
@@ -214,7 +230,6 @@ export function KitSheet({ open, onOpenChange, kit, copyOf }: Props) {
               )}
             </div>
           </details>
-          {v.checkMode === "PER_ITEM" && <p className="t-micro text-muted">Each asset in the kit goes through its own model&apos;s check items in the warehouse.</p>}
         </div>
       </FormSheet>
       <QuickCreateLocation open={showCreateLocation} onOpenChange={setShowCreateLocation} onCreated={(id) => form.setValue("locationId", id, { shouldDirty: true })} />

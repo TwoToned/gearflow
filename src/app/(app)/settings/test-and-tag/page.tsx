@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { ChevronRight, ShieldCheck, Copy, Trash2, Plus, ExternalLink, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SettingsHeaderActions } from "@/components/settings/settings-header-slot";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormSection, SettingsCard } from "@/components/layout/page-layouts";
@@ -193,14 +194,11 @@ export default function TestTagSettingsPage() {
       </div>
 
       {canEdit && (
-        <div className="mt-6 flex justify-end border-t border-border pt-4">
-          <Button
-            onClick={() => updateMutation.mutate()}
-            disabled={updateMutation.isPending}
-          >
-            {updateMutation.isPending ? "Saving..." : "Save Changes"}
+        <SettingsHeaderActions>
+          <Button size="sm" onClick={() => updateMutation.mutate()} loading={updateMutation.isPending} disabled={updateMutation.isPending}>
+            Save changes
           </Button>
-        </div>
+        </SettingsHeaderActions>
       )}
     </SettingsCard>
     </FadeIn>

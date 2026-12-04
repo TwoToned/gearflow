@@ -61,7 +61,7 @@ const EXPECTED_DISCOVERED: Record<string, number> = {
   "assets.ts": 3, // create, createMany, createIfMissing inserts
   "bulkAssets.ts": 2, // create, createIfMissing inserts
   "bulkAssetsWrites.ts": 1, // createNative insert
-  "kitWrites.ts": 1, // createNative insert
+  "kitWrites.ts": 3, // createKitCore insert, releaseOwnMembers (drop the kit field + put the prior location back: one replace, one stamp)
   "kits.ts": 4, // create + createIfMissing inserts, assignAssetToKit patch + replace
   "lib/fulfillment.ts": 2, // setAssetStatus patch + replace
   "lib/locationMove.ts": 2, // Move contents: applyMove patch, undoMove patch
@@ -74,7 +74,7 @@ const EXPECTED_DISCOVERED: Record<string, number> = {
  * AFTER both, read and verified when the guard was made per site (the stamp sees `from` and the final `to`
  * either way). A function not named here needs a stamp per write site.
  */
-const SINGLE_STAMP_AFTER_BRANCHES = ["async function setAssetStatus(", "export async function setAssetsStatus("];
+const SINGLE_STAMP_AFTER_BRANCHES = ["async function setAssetStatus(", "export async function setAssetsStatus(", "async function releaseOwnMembers("];
 
 /** Mutations that apply a caller-supplied set/patch/merge to an asset, bulk asset or kit (may carry locationId). */
 const GENERIC_WRITERS: [file: string, fn: string][] = [

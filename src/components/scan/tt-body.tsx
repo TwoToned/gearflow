@@ -35,6 +35,8 @@ interface TtBodyProps {
   canRegister: boolean;
   /** Card ⋯ `Create maintenance job…`; absent without `maintenance:create` or an inventory asset. */
   onCreateMaintenance?: () => void;
+  /** Card ⋯ `Print label`. */
+  onPrintLabel?: () => void;
 }
 
 /**
@@ -83,8 +85,8 @@ function TtContent(p: TtBodyProps) {
   const menu = buildTtCardMenu({
     assetId: item.assetId, ttId: item.id, testTagId: item.testTagId, onOpen: p.onOpen,
     // Absent (not an error toast) for an item that has never been tested.
-    onQuickPass: item.lastTestDate != null ? () => void p.tt.quickPass() : undefined, onClearScan: p.onClearScan, onRetire: () => void p.register.retire(item),
-    onCreateMaintenance: p.onCreateMaintenance,
+    onQuickPass: item.lastTestDate != null ? () => void p.tt.quickPass() : undefined, onPassAllVisual: p.tt.profile ? p.tt.passAllVisual : undefined, onClearScan: p.onClearScan, onRetire: () => void p.register.retire(item),
+    onCreateMaintenance: p.onCreateMaintenance, onPrintLabel: p.onPrintLabel,
   });
   const asAsset = checkableCard({ ...card, checkItemCount: 1 });
   return (

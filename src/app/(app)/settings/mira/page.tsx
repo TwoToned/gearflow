@@ -12,6 +12,7 @@ import { useServerMutation, type ServerMutationResult } from "@/hooks/use-server
 import { getMiraSettings, saveMiraSettings, disconnectMiraOpenRouter } from "@/server/mira-settings";
 import { miraSettingsSchema, DEFAULT_MIRA_MODEL, type MiraSettingsFormValues } from "@/lib/validations/mira-settings";
 import { Button } from "@/components/ui/button";
+import { SettingsHeaderActions } from "@/components/settings/settings-header-slot";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -119,7 +120,7 @@ function MiraSettingsForm({
   disconnectMutation: ServerMutationResult<unknown, void>;
 }) {
   return (
-    <form className="mt-4 space-y-5" onSubmit={form.handleSubmit((data) => saveMutation.mutate(data))}>
+    <form id="mira-settings-form" className="mt-4 space-y-5" onSubmit={form.handleSubmit((data) => saveMutation.mutate(data))}>
       <div className="space-y-2">
         <Label htmlFor="openRouterApiKey">API key</Label>
         <div className="flex items-center gap-2">
@@ -191,9 +192,12 @@ function MiraSettingsForm({
 
       <RequirePermission resource="orgSettings" action="update">
         <div className="flex items-center gap-2">
-          <Button type="submit" loading={saveMutation.isPending}>
-            Save
-          </Button>
+          {/* The section's one primary lives in the header; `form` ties it to this form. */}
+          <SettingsHeaderActions>
+            <Button type="submit" form="mira-settings-form" size="sm" loading={saveMutation.isPending}>
+              Save
+            </Button>
+          </SettingsHeaderActions>
           {hasApiKey && (
             <Button type="button" variant="line" loading={disconnectMutation.isPending} onClick={() => disconnectMutation.mutate(undefined)}>
               <Unplug className="h-4 w-4" /> Disconnect

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { CrewWorkspaceHead } from "@/components/crew/workspace/crew-workspace";
+import { plannerReportingItems } from "@/lib/row-actions/crew-planner-menu";
 import { BulkBar, PinnedAboveBottomNav } from "@/components/ui/bulk-bar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -101,7 +102,11 @@ function CrewPlannerInner({ orgId }: { orgId: string | undefined }) {
   const primary = when(perms.create, { label: "Offer call", onSelect: () => setOffer({ day: primaryDay(data.open, url.week, days, today) }) });
   return (
     <div className="space-y-4">
-      <CrewWorkspaceHead view="planner" primary={primary} />
+      <CrewWorkspaceHead
+        view="planner"
+        primary={primary}
+        extraMenu={plannerReportingItems(url.week, { openCsv: (u) => window.open(u, "_blank"), print: () => window.print() })}
+      />
       <PlannerStrip url={url} data={data} userId={userId} />
       <PlannerToolbar url={url} defs={plannerFilterDefs(data.roles, data.skills, all, data.open)} />
       <PlannerBody key={`${url.week}:${url.state.seg}`} url={url} data={data} days={days} today={today} now={now} userId={userId} perms={perms} onOffer={setOffer} primary={primary} />

@@ -1,4 +1,4 @@
-import { CalendarClock, CheckCircle2, ExternalLink, ListChecks, PackageCheck, Pencil, RotateCcw, Trash2, UserPlus, Wrench } from "lucide-react";
+import { Ban, CalendarClock, CheckCircle2, ClipboardCheck, Play, ExternalLink, ListChecks, PackageCheck, Pencil, RotateCcw, Trash2, UserPlus, Wrench } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 
@@ -74,15 +74,30 @@ export interface MaintenanceRecordCtx {
   status: string;
   onComplete?: () => void;
   onReopen?: () => void;
+  /** The shop verbs that replaced a Status select (each with the lifecycle's exact Undo). */
+  onStart?: () => void;
+  onSendToQa?: () => void;
+  onCancelJob?: () => void;
   onDelete?: () => void;
+}
+
+/** The shop verbs: each shows only for the one status it can move from (the server's `STEP_RULES`), and only with a handler. */
+function shopVerbs(ctx: MaintenanceRecordCtx): Entry[] {
+  const scheduled = ctx.status === "SCHEDULED" || !ctx.status;
+  return [
+    scheduled && ctx.onStart && { key: "start", label: "Start work", group: "edit", icon: Play, onSelect: ctx.onStart },
+    ctx.status === "IN_PROGRESS" && ctx.onSendToQa && { key: "qa", label: "Send to QA", group: "edit", icon: ClipboardCheck, onSelect: ctx.onSendToQa },
+  ];
 }
 
 export function buildMaintenanceRecordActions(ctx: MaintenanceRecordCtx): ActionMenuSpec {
   const open = ctx.status !== "COMPLETED" && ctx.status !== "CANCELLED";
   return {
     items: compact([
+      ...shopVerbs(ctx),
       open && ctx.onComplete && { key: "complete", label: "Complete…", group: "edit", icon: CheckCircle2, onSelect: ctx.onComplete },
       ctx.status === "COMPLETED" && ctx.onReopen && { key: "reopen", label: "Reopen", group: "edit", icon: RotateCcw, onSelect: ctx.onReopen },
+      open && ctx.onCancelJob && { key: "cancel-job", label: "Cancel job", group: "organise", icon: Ban, onSelect: ctx.onCancelJob },
       ctx.onDelete && {
         key: "delete",
         label: "Delete…",

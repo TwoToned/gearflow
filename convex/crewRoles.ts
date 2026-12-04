@@ -23,6 +23,7 @@ export const agentOps: AgentOpsAnnotations = {
   list: { summary: "List crew roles for the org (rate fields only for callers who see crew pay: manager+ and not a noFinancials key).", danger: "low", mcpTier: 2 },
   listForSettings: { summary: "Crew roles for the roles sheet, rate fields only for callers who see crew pay.", danger: "low", mcpTier: 2 },
   usage: { summary: "Usage counts (crew/assignments/services) for a crew role, for the archive-with-usage-guard pre-check.", danger: "low", mcpTier: 3 },
+  peopleCounts: { summary: "Crew members per crew role (capped; atLeast lists roles at the cap), for the roles sheet's N people.", danger: "low", mcpTier: 3 },
   getById: { summary: "Get a single crew role by id (rate fields only for callers who see crew pay).", danger: "low", mcpTier: 2 },
   ratesVisible: { summary: "Whether the caller may see crew pay (role cost/charge rates): manager+ and not a noFinancials key.", danger: "low", mcpTier: 3 },
 };
@@ -101,6 +102,31 @@ export const usage = query({
   handler: async (ctx, { id, orgId }) => {
     await requireOrgReadFor(ctx, orgId, "crew"); // Phase 2 read bootstrap (#998)
     return await crewRoleUsage(ctx, id, orgId);
+  },
+});
+
+/** The most crew one role's people count reads: a role past it prints `at least n` (the roles sheet's `N people`). */
+export const PEOPLE_COUNT_CAP = 500;
+
+/**
+ * Crew per role for the roles sheet (`Department · N people`): one bounded indexed count per role, this org's crew only
+ * (`by_crewRoleId` is global, so every row is org-checked). Counts people, not money, so it needs only crew read.
+ * `atLeast` names the roles whose count hit the cap.
+ */
+export const peopleCounts = query({
+  args: { orgId: v.string() },
+  handler: async (ctx, { orgId }) => {
+    await requireOrgReadFor(ctx, orgId, "crew");
+    const roles = await orgRoles(ctx, orgId);
+    const counts: Record<string, number> = {};
+    const atLeast: string[] = [];
+    for (const role of roles) {
+      const rows = await ctx.db.query("crewMembers").withIndex("by_crewRoleId", (q) => q.eq("crewRoleId", role.id)).take(PEOPLE_COUNT_CAP + 1);
+      const n = rows.filter((m) => m.organizationId === orgId).length;
+      counts[role.id] = Math.min(n, PEOPLE_COUNT_CAP);
+      if (rows.length > PEOPLE_COUNT_CAP) atLeast.push(role.id);
+    }
+    return { counts, atLeast };
   },
 });
 

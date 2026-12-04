@@ -69,7 +69,7 @@ function UnknownState({ card, onScanAgain, onType, canRegister }: ExceptionProps
     <State tag={card.tag} title="No asset carries this tag">
       <Action onClick={onScanAgain}>Scan again</Action>
       <Action onClick={onType}>Type the tag</Action>
-      {canRegister ? <Word href="/assets/registry/new">Register an asset with this tag</Word> : null}
+      {canRegister ? <Word href={`/assets/registry?new=serialized&tag=${encodeURIComponent(card.tag)}`}>Register an asset with this tag</Word> : null}
     </State>
   );
 }

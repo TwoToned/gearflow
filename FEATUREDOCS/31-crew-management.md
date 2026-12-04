@@ -300,7 +300,8 @@ The old `/crew/settings` page as a sheet: active roles in display order,
 archived ones under a muted head, cost / charge only when the SERVER says the
 caller sees pay (`crewRoles.ratesVisible` = `canSeeCrewPay`, never the client's
 role; `crewRoles.listForSettings` strips the rates otherwise, and an edit then
-sends no rate fields). Row ⋯
+sends no rate fields). Each row's second line is `Department · N people`: `crewRoles.peopleCounts` is one bounded,
+org-checked count per role (cap 500, `atLeast` names a role at the cap; people, not pay, so crew read only). Row ⋯
 (`src/lib/row-actions/crew-role.ts`): Edit… · Move up / Move down (active roles
 only, absent at the ends) · Archive… (usage dialog) · Restore. A move is ONE
 atomic `moveNative`, its Undo the opposite move; archive ↔ restore and an
@@ -1212,3 +1213,12 @@ does not rewrite crew times — only an actual schedule change does.
   (the old `mailto:` is gone). The mockup's SMS channel is not built (no SMS provider).
 - **Resend offer** on the Overview health row goes through the same verb table (`canCrewCall(status, "offer")`), with a
   confirm and no Undo.
+
+### Timesheets fidelity pass
+- `Job ▾` and `Dates ▾` (This week / Last week / Last 30 days) filters and Job / Total sort keys: `crewTimeEntries.allEntries` filters carry `jobId` (project ids, `general` = no job) and
+  `dateFrom`/`dateTo` day stamps resolved on the client from `useStableNow` (never a clock in the args); the sort allow-list gained `job` and `total` (`total` falls back to date for a caller who cannot see pay).
+  The read also returns `jobs` (the Job filter's options). Rate header is `Rate`.
+- Edit entry's footer has a two-step `Delete entry` (hidden for Exported); Log time is one sheet (people ticks + the shared hours, `createManyNative`, one Undo).
+- The planner's page ⋯ gains `Export this week` (the server timesheet CSV for the seven days on screen, pay columns decided server-side) and `Print` (`plannerReportingItems`).
+  The roles sheet row is Role (with department) / Rate type / Cost / Charge with a `/day` or `/h` unit. Not built: `N people` under a role (no per-role count in the list read) and the
+  single timesheets footer totals line (it needs `ListPage`'s footer).

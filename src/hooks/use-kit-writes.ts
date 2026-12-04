@@ -6,6 +6,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { useSession, useActiveOrganization } from "@/lib/auth-client";
 import { api } from "../../convex/_generated/api";
 import { kitSchema, type KitFormValues } from "@/lib/validations/kit";
+import type { contentsPayload } from "@/lib/kit-contents";
 
 const blank = (s: string | undefined) => s || undefined;
 const dateMs = (d: Date | undefined) => (d ? new Date(d).getTime() : undefined);
@@ -34,6 +35,7 @@ export function useKitWrites() {
   const orgId = activeOrg?.id;
 
   const createM = useMutation(api.kitWrites.createNative);
+  const createWithContentsM = useMutation(api.kitWrites.createWithContentsNative);
   const updateM = useMutation(api.kitWrites.updateNative);
   const notesM = useMutation(api.kitWrites.updateNotesNative);
   const archiveM = useMutation(api.kitWrites.archiveNative);
@@ -55,19 +57,25 @@ export function useKitWrites() {
   };
 
   return {
-    create: async (data: KitFormValues): Promise<{ id: string; auditId: string }> => {
+    /**
+     * Creates the kit; with `contents` (the sheet's Contents rows) the kit and every member are ONE all-or-nothing
+     * write whose Undo is the same `undoCreate` (it takes the members back too).
+     */
+    create: async (data: KitFormValues, contents?: ReturnType<typeof contentsPayload>): Promise<{ id: string; auditId: string }> => {
       const org = requireOrg();
       const p = kitSchema.parse(data);
       const id = createId();
       const auditId = createId();
       const now = Date.now();
-      await createM({
+      const args = {
         id, organizationId: org, name: p.name, assetTag: p.assetTag, ...optionalKitFields(p),
         status: p.status, condition: p.condition,
         image: blank(p.image), images: p.images,
         barcode: p.assetTag, qrCode: p.assetTag, isActive: p.isActive, tags: p.tags, checkMode: p.checkMode,
         createdAt: now, updatedAt: now, actor: actor(), auditId,
-      });
+      };
+      if (contents && contents.serialized.length + contents.bulk.length > 0) await createWithContentsM({ ...args, ...contents });
+      else await createM(args);
       return { id, auditId };
     },
     update: async (id: string, data: KitFormValues): Promise<{ id: string }> => {

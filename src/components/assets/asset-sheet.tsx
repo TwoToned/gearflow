@@ -19,8 +19,8 @@ export type AssetSheetState =
   | {
       mode: "create";
       kind: "serialized" | "bulk";
-      /** Prefill: a model's `New asset`, `New asset like this…`. Never a serial or a tag. */
-      defaults?: { modelId?: string; locationId?: string; condition?: AssetFormValues["condition"]; supplierId?: string };
+      /** Prefill: a model's `New asset`, `New asset like this…`, or the Scan page's unknown tag. Never a serial. */
+      defaults?: { assetTag?: string; modelId?: string; locationId?: string; condition?: AssetFormValues["condition"]; supplierId?: string };
     };
 
 export interface AssetSheetProps {
@@ -70,23 +70,21 @@ function EditSheet({ state, onClose, onSaved }: { state: Extract<AssetSheetState
 }
 
 /** Create owns the words' choice: a re-open starts on the kind the caller asked for. */
+type CreateDefaults = NonNullable<Created["defaults"]>;
+
+/** The preset both kinds share. The model belongs to the kind the caller asked for; the other kind starts empty. */
+const sharedPreset = (d: CreateDefaults, modelId: string) => ({ modelId, assetTag: d.assetTag ?? "", locationId: d.locationId ?? "" });
+const serialisedPreset = (d: CreateDefaults) => ({ condition: d.condition ?? "NEW", supplierId: d.supplierId ?? "" });
+
 function CreateSheet({ state, onClose, onSaved, onImportCsv }: { state: Created; onClose: () => void; onSaved?: Saved; onImportCsv?: () => void }) {
   const [kind, setKind] = useState(state.kind);
   const d = state.defaults ?? {};
-  // The model preset belongs to the kind the caller asked for; the other kind starts empty.
-  const modelId = kind === state.kind ? (d.modelId ?? "") : "";
+  const shared = sharedPreset(d, kind === state.kind ? (d.modelId ?? "") : "");
   const common = { mode: "create" as const, onClose, onImportCsv, words: <KindWords kind={kind} onChange={setKind} /> };
   if (kind === "bulk") {
-    return <BulkStockSheet key="create-bulk" {...common} values={{ ...BULK_DEFAULTS, modelId, locationId: d.locationId ?? "" }} onSaved={asKind("bulk", onSaved)} />;
+    return <BulkStockSheet key="create-bulk" {...common} values={{ ...BULK_DEFAULTS, ...shared }} onSaved={asKind("bulk", onSaved)} />;
   }
-  return (
-    <SerialisedSheet
-      key="create-serialised"
-      {...common}
-      values={{ ...SERIALISED_DEFAULTS, modelId, locationId: d.locationId ?? "", condition: d.condition ?? "NEW", supplierId: d.supplierId ?? "" }}
-      onSaved={asKind("serialized", onSaved)}
-    />
-  );
+  return <SerialisedSheet key="create-serialised" {...common} values={{ ...SERIALISED_DEFAULTS, ...shared, ...serialisedPreset(d) }} onSaved={asKind("serialized", onSaved)} />;
 }
 
 export function AssetSheet({ state, onClose, onSaved, onImportCsv }: AssetSheetProps) {

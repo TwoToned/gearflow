@@ -76,7 +76,7 @@ const KIND_TAG: Partial<Record<RowKind, RowKindTag>> = {
 };
 
 /** The kind tag after the title: `Kit`, `Sub-hire`, `Custom`, `Sale · new stock` / `Sale · from fleet` (fleet gear is amber, as in the prototype). */
-export function kindTagFor(item: LineItemData, kind: RowKind): RowKindTag | undefined {
+function kindTagFor(item: LineItemData, kind: RowKind): RowKindTag | undefined {
   const base = KIND_TAG[kind];
   if (!base || kind !== "sale") return base;
   if (item.saleMode === "FROM_RENTAL_STOCK") return { label: `${base.label} · from fleet`, tone: "amber" };

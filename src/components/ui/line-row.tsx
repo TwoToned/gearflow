@@ -30,6 +30,40 @@ const INTERACTIVE = "button, a, input, [role='checkbox'], [role='menu'], [data-n
 /** Wraps a row's main element (the `<tr>` / the phone card) so a caller can attach behaviour (e.g. a sortable ref). Generic: no library in the primitive. */
 export type WrapRow = (row: LineRowData, rowEl: React.ReactElement) => React.ReactElement;
 
+/**
+ * A real desktop column BEFORE the title (a job's mono `#`, Logistics' When): own header and cell, sortable like
+ * any column. Phone ignores it (the phone card folds the same fact into its sub-line).
+ */
+export interface LeadColumn {
+  header: string;
+  /** The cell body for a row; return null for a row with nothing there. */
+  cell: (row: LineRowData) => React.ReactNode;
+  className?: string;
+  sortKey?: string;
+}
+
+/**
+ * Row expansion, controlled or defaulted. `open` set = the caller owns it (Expand all / Collapse all): a toggle
+ * calls `onChange`. Without it each row owns its state, starting at `defaultOpen`.
+ */
+export interface RowExpansion {
+  open?: ReadonlySet<string>;
+  onChange?: (id: string, open: boolean) => void;
+  defaultOpen?: boolean;
+}
+
+/** `[expanded, set]` for one row under the list's `RowExpansion`. */
+function useRowExpansion(id: string, expansion: RowExpansion | undefined): [boolean, (next: boolean) => void] {
+  const [own, setOwn] = React.useState(expansion?.defaultOpen ?? false);
+  const controlled = expansion?.open !== undefined;
+  const expanded = controlled ? expansion.open!.has(id) : own;
+  const set = (next: boolean) => {
+    if (!controlled) setOwn(next);
+    expansion?.onChange?.(id, next);
+  };
+  return [expanded, set];
+}
+
 interface RowProps {
   row: LineRowData;
   columns: FactColumn[];
@@ -40,6 +74,8 @@ interface RowProps {
   /** Desktop only: rendered in the select cell, before the checkbox. */
   dragHandle?: (row: LineRowData) => React.ReactNode;
   leading?: (row: LineRowData) => React.ReactNode;
+  leadColumn?: LeadColumn;
+  expansion?: RowExpansion;
 }
 
 function FlagWord({ flag }: { flag: RowFlag }) {
@@ -211,10 +247,10 @@ function allowedPrimary(row: LineRowData): LineRowData["primary"] {
   return undefined;
 }
 
-/** A child has no actions, except an accessory row: its quiet text button and ⋯. */
+/** A child has no actions unless it is an accessory or opts in with `actioned` (Logistics crew: its own checkbox and ⋯) (its quiet text button and ⋯). */
 function ChildActions({ child }: { child: LineRowData }) {
   const primary = allowedPrimary(child); // also warns on a misplaced `primary`
-  if (child.kind !== "accessory") return null;
+  if (child.kind !== "accessory" && !child.actioned) return null;
   return (
     <span className="inline-flex items-center justify-end gap-1">
       {primary && (
@@ -227,25 +263,25 @@ function ChildActions({ child }: { child: LineRowData }) {
   );
 }
 
-/** A child row is ticked on its own only when it is an accessory (the one child kind that is actioned). */
-const isSelectableChild = (c: LineRowData) => c.kind === "accessory" && c.selectable !== false;
+/** A child row is ticked on its own when it is an accessory or `actioned` (unless `selectable: false`), or an `actioned` child (a Logistics crew call). */
+const isSelectableChild = (c: LineRowData) => (c.kind === "accessory" || c.actioned === true) && c.selectable !== false;
 
-function ChildDesktop({ child, columns, span, selection, wrapChild }: { child: LineRowData; columns: FactColumn[]; span: number; selection?: RowSelection; wrapChild?: WrapRow }) {
+function ChildDesktop({ child, columns, span, selection, wrapChild, leadColumn }: { child: LineRowData; columns: FactColumn[]; span: number; selection?: RowSelection; wrapChild?: WrapRow; leadColumn?: LeadColumn }) {
   if (child.link) {
     return (
       <tr data-child-row data-link-row className="h-9 bg-paper-2/40">
         <td />
-        <td colSpan={span - 1} className="pl-8"><LinkButton link={child.link} /></td>
+        <td colSpan={span - 1 + (leadColumn ? 1 : 0)} className="pl-8"><LinkButton link={child.link} /></td>
       </tr>
     );
   }
   const tr = (
     <tr data-child-row data-row-id={wrapChild ? child.id : undefined} className="h-11 bg-paper-2/40">
       <td className="pl-2">{selection && isSelectableChild(child) && <SelectBox row={child} selection={selection} size="sm" />}</td>
-      <td className="pl-8 text-table-cell text-ink-2">
+      <td colSpan={leadColumn ? 2 : 1} className="pl-8 text-table-cell text-ink-2">
         <span className="inline-flex min-w-0 items-center gap-2">
           {child.lead}
-          <span className={cn("font-medium", child.struck && "text-muted line-through")}>{child.title}</span>
+          <span className={cn("font-medium", child.struck && "text-muted line-through")}>{child.titleNode ?? child.title}</span>
           {child.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
           <Tags tags={child.tags} hidden={hasTagColumn(columns)} />
           {child.titleExtras}
@@ -277,8 +313,8 @@ function LeadingSlot({ row, leading }: { row: LineRowData; leading?: (row: LineR
   return leading ? <>{leading(row)}</> : null;
 }
 
-function DesktopRow({ row, columns, selection, wrapRow, wrapChild, dragHandle, leading }: RowProps) {
-  const [expanded, setExpanded] = React.useState(false);
+function DesktopRow({ row, columns, selection, wrapRow, wrapChild, dragHandle, leading, leadColumn, expansion }: RowProps) {
+  const [expanded, setExpanded] = useRowExpansion(row.id, expansion);
   const { linkRef, open, openable } = useWholeRowOpen(row);
   const hasChildren = hasExpansion(row);
   const tr = (
@@ -293,9 +329,10 @@ function DesktopRow({ row, columns, selection, wrapRow, wrapChild, dragHandle, l
             <MaybeSelect row={row} selection={selection} size="sm" />
           </span>
         </td>
+        {leadColumn && <td className={cn("px-2 py-1.5", leadColumn.className)}>{leadColumn.cell(row)}</td>}
         <td className="min-w-0 py-1.5 pr-3">
           <div className="flex min-w-0 items-center gap-2">
-            {hasChildren && <ExpandToggle open={expanded} onToggle={() => setExpanded((v) => !v)} />}
+            {hasChildren && <ExpandToggle open={expanded} onToggle={() => setExpanded(!expanded)} />}
             <LeadingSlot row={row} leading={leading} />
             <Title row={row} linkRef={linkRef} />
             {row.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
@@ -316,8 +353,8 @@ function DesktopRow({ row, columns, selection, wrapRow, wrapChild, dragHandle, l
   return (
     <>
       {applyWrap(wrapRow, row, tr)}
-      {expanded && <ChipRow chips={row.chips} span={columns.length + 2} />}
-      {expanded && row.children?.map((c) => <ChildDesktop key={c.id} child={c} columns={columns} span={columns.length + 3} selection={selection} wrapChild={wrapChild} />)}
+      {expanded && <ChipRow chips={row.chips} span={columns.length + 2 + (leadColumn ? 1 : 0)} />}
+      {expanded && row.children?.map((c) => <ChildDesktop key={c.id} child={c} columns={columns} span={columns.length + 3} selection={selection} wrapChild={wrapChild} leadColumn={leadColumn} />)}
     </>
   );
 }
@@ -335,7 +372,7 @@ function PhoneChild({ child, selection }: { child: LineRowData; selection?: RowS
       {selection && isSelectableChild(child) && <SelectBox row={child} selection={selection} size="lg" />}
       {child.lead}
       <span className={cn("min-w-0 flex-1 truncate", child.struck && "text-muted line-through")}>
-        {child.title}
+        {child.titleNode ?? child.title}
         {child.subtitle && <span className="block truncate text-caption text-muted">{child.subtitle}</span>}
       </span>
       {child.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
@@ -372,24 +409,32 @@ function phoneFacts(row: LineRowData, columns: FactColumn[]): { right?: Fact; fo
   return { right: row.phone.right, folded };
 }
 
-/** The phone card's right edge: the figure, bold on a total-first card, with `×qty` under it. */
-function PhoneRight({ row, fact }: { row: LineRowData; fact: Fact }) {
+/** The phone card's right edge (S2): the status word, then the figure (bold on a total-first card) with `×qty` under it. */
+function PhoneRight({ row, fact }: { row: LineRowData; fact?: Fact }) {
   return (
     <span className="flex shrink-0 flex-col items-end">
-      <span className={row.phone ? "font-semibold text-ink" : undefined}>
-        <FactBody fact={fact} />
-      </span>
+      {row.status && <StatusWord status={row.status} />}
+      {fact && (
+        <span className={row.phone ? "font-semibold text-ink" : undefined}>
+          <FactBody fact={fact} />
+        </span>
+      )}
       {row.phone?.under && <span className="text-caption text-muted">{row.phone.under}</span>}
     </span>
   );
 }
 
-function phoneSubtitle(subtitle: string | undefined, folded: Fact[]): string {
+/** The sub-line: plain text joins the folded facts with a dot; a node subtitle is shown as given with the facts after it. */
+function phoneSubtitle(subtitle: React.ReactNode, folded: Fact[]): React.ReactNode {
+  if (subtitle != null && typeof subtitle !== "string") {
+    const rest = folded.map(factText).join(" · ");
+    return rest ? <>{subtitle} · {rest}</> : subtitle;
+  }
   return [subtitle, ...folded.map(factText)].filter(Boolean).join(" · ");
 }
 
-function PhoneRow({ row, columns, selection, wrapRow, leading }: RowProps) {
-  const [expanded, setExpanded] = React.useState(false);
+function PhoneRow({ row, columns, selection, wrapRow, leading, expansion }: RowProps) {
+  const [expanded, setExpanded] = useRowExpansion(row.id, expansion);
   const { linkRef, open, openable } = useWholeRowOpen(row);
   const { right, folded } = phoneFacts(row, columns);
   const sub = phoneSubtitle(row.subtitle, folded);
@@ -401,7 +446,7 @@ function PhoneRow({ row, columns, selection, wrapRow, leading }: RowProps) {
         className={cn("flex min-h-[62px] items-center gap-1 pl-1 pr-1", openable && "cursor-pointer")}
       >
         <MaybeSelect row={row} selection={selection} size="lg" />
-        {hasChildren && <ExpandToggle open={expanded} onToggle={() => setExpanded((v) => !v)} />}
+        {hasChildren && <ExpandToggle open={expanded} onToggle={() => setExpanded(!expanded)} />}
         <LeadingSlot row={row} leading={leading} />
         <div className="min-w-0 flex-1 py-2">
           <div className="flex min-w-0 items-center gap-1.5">
@@ -409,7 +454,7 @@ function PhoneRow({ row, columns, selection, wrapRow, leading }: RowProps) {
           </div>
           {sub && <div className="truncate text-caption text-muted">{sub}</div>}
         </div>
-        {right && <PhoneRight row={row} fact={right} />}
+        {(right || row.status) && <PhoneRight row={row} fact={right} />}
         {row.menu && <ActionMenu spec={row.menu} label={`${row.title} actions`} />}
       </div>
       {expanded && <ChipRow chips={row.chips} />}
@@ -420,7 +465,7 @@ function PhoneRow({ row, columns, selection, wrapRow, leading }: RowProps) {
 }
 
 /** A top-level action row (`+ Add to <group>`): no record, so no select box, cells or menu. */
-function LinkRow({ row, columns, phone }: { row: LineRowData & { link: NonNullable<LineRowData["link"]> }; columns: FactColumn[]; phone: boolean }) {
+function LinkRow({ row, columns, phone, leadColumn }: { row: LineRowData & { link: NonNullable<LineRowData["link"]> }; columns: FactColumn[]; phone: boolean; leadColumn?: LeadColumn }) {
   if (phone) {
     return (
       <div data-row-id={row.id} data-link-row className="flex min-h-11 items-center border-t border-line pl-10 pr-3">
@@ -431,14 +476,14 @@ function LinkRow({ row, columns, phone }: { row: LineRowData & { link: NonNullab
   return (
     <tr data-row-id={row.id} data-link-row className="h-9 border-t border-line">
       <td />
-      <td colSpan={columns.length + 2} className="pl-8"><LinkButton link={row.link} /></td>
+      <td colSpan={columns.length + 2 + (leadColumn ? 1 : 0)} className="pl-8"><LinkButton link={row.link} /></td>
     </tr>
   );
 }
 
 function LineRow(props: RowProps) {
   const phone = useIsMobile();
-  if (props.row.link) return <LinkRow row={props.row as LineRowData & { link: NonNullable<LineRowData["link"]> }} columns={props.columns} phone={phone} />;
+  if (props.row.link) return <LinkRow row={props.row as LineRowData & { link: NonNullable<LineRowData["link"]> }} columns={props.columns} phone={phone} leadColumn={props.leadColumn} />;
   return phone ? <PhoneRow {...props} /> : <DesktopRow {...props} />;
 }
 
@@ -491,6 +536,10 @@ interface ListShared {
   onSort?: (sortKey: string) => void;
   /** Desktop + phone: a slot before the title (an asset thumbnail). */
   leading?: (row: LineRowData) => React.ReactNode;
+  /** Desktop: a real column before the title (Jobs `#`, Logistics When). */
+  leadColumn?: LeadColumn;
+  /** Controlled (`open`) or defaulted (`defaultOpen`) row expansion; absent = each row owns it, closed. */
+  expansion?: RowExpansion;
 }
 
 function ariaSortOf(sort: ListSort | undefined, key: string | undefined): React.AriaAttributes["aria-sort"] {
@@ -538,10 +587,10 @@ export type LineRowListProps = ListShared &
   ({ rows: LineRowData[]; sections?: never } | { sections: LineRowListSection[]; rows?: never });
 
 function ListBody(props: LineRowListProps) {
-  const { columns, selection, wrapRow, wrapChild, dragHandle, wrapSection, leading } = props;
+  const { columns, selection, wrapRow, wrapChild, dragHandle, wrapSection, leading, leadColumn, expansion } = props;
   const [owned, setOwned] = React.useState<ReadonlySet<string>>(() => new Set());
   const rowEl = (r: LineRowData) => (
-    <LineRow key={r.id} row={r} columns={columns} selection={selection} wrapRow={wrapRow} wrapChild={wrapChild} dragHandle={dragHandle} leading={leading} />
+    <LineRow key={r.id} row={r} columns={columns} selection={selection} wrapRow={wrapRow} wrapChild={wrapChild} dragHandle={dragHandle} leading={leading} leadColumn={leadColumn} expansion={expansion} />
   );
   if (!props.sections) return <>{props.rows.map(rowEl)}</>;
   return (
@@ -554,6 +603,7 @@ function ListBody(props: LineRowListProps) {
             <LineRowSection
               section={s.section}
               columns={columns}
+              leadColumn={leadColumn}
               collapsed={collapsed}
               wrapSection={wrapSection}
               onCollapsedChange={(c) => {
@@ -604,6 +654,7 @@ export function LineRowList(props: LineRowListProps) {
               />
             )}
           </th>
+          {props.leadColumn && <HeaderCell label={props.leadColumn.header} sortKey={props.leadColumn.sortKey} sort={sort} onSort={onSort} className={cn("px-2", props.leadColumn.className)} />}
           <HeaderCell label={itemHeader} sortKey={itemSortKey} sort={sort} onSort={onSort} />
           {columns.map((c) => (
             <HeaderCell
@@ -672,14 +723,16 @@ function sectionCellsRow({
   section,
   columns,
   head,
+  leadColumn,
 }: {
   section: LineRowSectionData;
   columns: FactColumn[];
   head: React.ReactNode;
+  leadColumn?: LeadColumn;
 }) {
   return (
     <tr data-section-id={section.id} data-depth={section.depth ?? 0} className={sectionBand(section)}>
-      <td colSpan={2} className="p-0">
+      <td colSpan={leadColumn ? 3 : 2} className="p-0">
         {head}
       </td>
       {columns.map((c) => (
@@ -721,6 +774,7 @@ function SectionBox({ section }: { section: LineRowSectionData }) {
 export function LineRowSection({
   section,
   columns,
+  leadColumn,
   collapsed,
   defaultCollapsed = false,
   onCollapsedChange,
@@ -728,6 +782,7 @@ export function LineRowSection({
 }: {
   section: LineRowSectionData;
   columns: FactColumn[];
+  leadColumn?: LeadColumn;
   collapsed?: boolean;
   defaultCollapsed?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
@@ -747,10 +802,10 @@ export function LineRowSection({
     return wrapSection ? wrapSection(el) : el;
   }
   const tr = withCells ? (
-    sectionCellsRow({ section, columns, head })
+    sectionCellsRow({ section, columns, head, leadColumn })
   ) : (
     <tr data-section-id={section.id} data-depth={section.depth ?? 0} className={sectionBand(section)}>
-      <td colSpan={columns.length + 3} className="p-0">
+      <td colSpan={columns.length + 3 + (leadColumn ? 1 : 0)} className="p-0">
         {head}
       </td>
     </tr>

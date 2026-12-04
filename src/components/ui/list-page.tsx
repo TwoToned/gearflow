@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { BulkBar, PinnedAboveBottomNav } from "@/components/ui/bulk-bar";
 import { Button } from "@/components/ui/button";
-import { LineRowList, type LineRowListSection } from "@/components/ui/line-row";
+import { LineRowList, type LeadColumn, type LineRowListSection } from "@/components/ui/line-row";
 import {
   ListEmpty,
   ListFooter,
@@ -71,6 +71,8 @@ export interface ListPageProps {
   itemHeader: string;
   itemSortKey?: string;
   leading?: (row: LineRowData) => React.ReactNode;
+  /** Desktop: a real column before the Job/Item title (Jobs `#`, mono). */
+  leadColumn?: LeadColumn;
   primary?: ListPrimary;
   /**
    * One line under the rows, above the pager, for a figure the list owns that is not a row count (the Finance hub's
@@ -239,6 +241,7 @@ function RowsArea({ props, c }: { props: ListPageProps; c: Controller }) {
       sort={c.sort}
       onSort={c.onSort}
       leading={props.leading}
+      leadColumn={props.leadColumn}
     />
   );
 }

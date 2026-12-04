@@ -159,7 +159,11 @@ export interface LineRowData {
   id: string;
   kind: RowKind;
   title: string;
-  subtitle?: string;
+  /**
+   * The muted line under the title. Plain text folds the phone's facts into it; a node (the Logistics where-line
+   * with its pin icon and `Directions` link) is shown as given, with the folded facts after it.
+   */
+  subtitle?: ReactNode;
   /** Muted text after a middle dot. */
   tags?: string[];
   glyphs?: StateGlyph[];
@@ -200,8 +204,13 @@ export interface LineRowData {
    * 2 optional not added`). No select box, no cells, no menu; the row's other fields are ignored.
    */
   link?: { label: string; onSelect: () => void };
-  /** Before the title on a CHILD row (an accessory's included circle). */
+  /** Before the title on a CHILD row (an accessory's included circle, a crew member's avatar). */
   lead?: ReactNode;
+  /**
+   * A CHILD row of any kind that is actioned like an accessory: its own select box (ticked by its id, opt out with
+   * `selectable: false`) and its own ⋯ (`menu`). Absent = a plain child with neither (kit members, group members).
+   */
+  actioned?: boolean;
   /** A child row that is off the job (a removed accessory): the title is struck through. */
   struck?: boolean;
   /**

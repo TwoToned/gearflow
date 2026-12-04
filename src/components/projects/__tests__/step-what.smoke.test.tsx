@@ -75,14 +75,14 @@ describe("StepWhat", () => {
     expect(screen.getByText(/2 lines · Totals \$2,000 · priced for 3 days/)).toBeTruthy();
   });
 
-  it("shows a group as a nested head over its members, and Delete… on it asks first", async () => {
+  it("shows a group as a nested head over its members, and Ungroup (keep the lines) on it asks first", async () => {
     const user = userEvent.setup();
     const group = { id: "g1", title: "Presenter audio", price: 260, lineItems: [line("l3", "EM4 receiver")] };
     render(<StepWhat draftId="d1" orgId="org1" data={data([], {}, [group])} />);
     expect(screen.getByText("Presenter audio")).toBeTruthy();
     expect(screen.getByText("EM4 receiver")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /Presenter audio actions/ }));
-    await user.click(await screen.findByRole("menuitem", { name: /Delete/ }));
+    await user.click(await screen.findByRole("menuitem", { name: /Ungroup/ }));
     expect(removeGroup).not.toHaveBeenCalled();
     await user.type(await screen.findByRole("textbox"), "DELETE");
     await user.click(screen.getByRole("button", { name: "Delete group" }));

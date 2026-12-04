@@ -35,7 +35,7 @@ vi.mock("@/hooks/use-categories", () => ({
 vi.mock("@/hooks/use-xero-linked", () => ({ useXeroLinked: () => false }));
 vi.mock("@/components/assets/quick-create-location", () => ({ QuickCreateLocation: () => null }));
 vi.mock("@/components/settings/xero-coding-fields", () => ({ XeroAccountCodeField: () => null }));
-vi.mock("@/server/settings", () => ({ peekNextAssetTags: async () => ["KIT-0001"] }));
+vi.mock("@/server/settings", () => ({ peekNextAssetTags: async () => ["KIT-0001"], getOrganization: async () => null }));
 vi.mock("@/hooks/use-locations", () => ({ useLocations: () => [{ id: "l1", name: "Warehouse A" }] }));
 vi.mock("@/hooks/use-org-tags", () => ({ useOrgTags: () => [] }));
 vi.mock("@/hooks/use-keyboard-shortcut", () => ({ useKeyboardShortcut: () => undefined }));

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { useState } from "react";
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TabStrip } from "@/components/ui/tab-strip";
 
@@ -42,5 +42,17 @@ describe("TabStrip", () => {
     render(<Harness />);
     await userEvent.click(screen.getByRole("tab", { name: /Equipment/ }));
     expect(screen.getByRole("tab", { name: /Equipment/ }).getAttribute("aria-selected")).toBe("true");
+  });
+  it("fades its trailing edge while tabs sit past the right edge, and drops the fade once scrolled to the end", () => {
+    render(<Harness />);
+    const list = screen.getByRole("tablist");
+    expect(list.getAttribute("data-clipped")).toBeNull();
+    Object.defineProperty(list, "scrollWidth", { configurable: true, value: 600 });
+    Object.defineProperty(list, "clientWidth", { configurable: true, value: 400 });
+    fireEvent.scroll(list);
+    expect(list.getAttribute("data-clipped")).toBe("true");
+    list.scrollLeft = 200;
+    fireEvent.scroll(list);
+    expect(list.getAttribute("data-clipped")).toBeNull();
   });
 });

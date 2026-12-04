@@ -43,6 +43,7 @@ import {
   type JobSource,
 } from "@/lib/list-views/jobs";
 import { setFilter, type ListUrlState } from "@/lib/list-url-state";
+import type { LeadColumn } from "@/components/ui/line-row";
 import type { ActionItem, ActionMenuSpec, LineRowData } from "@/lib/primitives/types";
 import { buildJobActions, buildJobBulkActions, type JobActionCtx } from "@/lib/row-actions/job";
 import { useCanDo } from "@/lib/use-permissions";
@@ -116,12 +117,13 @@ function rowCtxFor(
   };
 }
 
-/** The job number, mono and fixed width, leading the Job cell (desktop; the phone prints it in the sub line). */
-function jobNumberLead(numbers: ReadonlyMap<string, string>) {
-  const Lead = (row: LineRowData) => (
-    <span className="hidden w-[76px] shrink-0 truncate text-ui-text tabular-nums text-muted t-mono md:inline-block">{numbers.get(row.id)}</span>
-  );
-  return Lead;
+/** The job number as its own first column: mono, fixed width (desktop; the phone prints it in the sub line). */
+function jobNumberColumn(numbers: ReadonlyMap<string, string>): LeadColumn {
+  return {
+    header: "#",
+    className: "w-[88px]",
+    cell: (row) => <span className="t-mono tabular-nums text-ui-text text-muted">{numbers.get(row.id)}</span>,
+  };
 }
 
 function statusCell(row: LineRowData, p: JobSource) {
@@ -209,7 +211,7 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
         searchPlaceholder="Search job, number or client"
         segments={board ? [] : jobSegments(counts as Record<string, number> | undefined)}
         segmentEmpty={JOB_SEGMENT_EMPTY}
-        leading={jobNumberLead(numbers)}
+        leadColumn={jobNumberColumn(numbers)}
         filters={board ? [] : filters}
         columnsKey="jobs"
         views={[

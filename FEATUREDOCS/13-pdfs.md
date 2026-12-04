@@ -457,8 +457,16 @@ auto-priced line and rendered directly by `line-items-table.tsx` (via
 `breakdownLabel()`, `src/lib/pdfme/line-item-format.ts`, #1157): a formatted
 string like `"2 wk @ $150.00 + 3 d @ $30.00"` or `"charged as 1 wk (capped)"`
 (`formatPriceBreakdown`, `src/lib/billing-derivation.ts`) drawn under the
-line's description, gated on `TablePluginConfig.showPricing` (a manually
-priced line has no stored breakdown, so nothing renders for it). Since #790
+line's description, gated on `TablePluginConfig.showPricing` AND
+`TablePluginConfig.showPriceBreakdown` (a manually priced line has no stored
+breakdown, so nothing renders for it). **Hidden by default on client documents**
+(2026-12): the quote, the invoice and the Equipment tab's Client view print it
+only when the org ticks `documents.showPriceBreakdownOnDocs` ("Show rate
+breakdown on quotes & invoices", Settings › Branding & documents). That setting
+is read in ONE place, `priceBreakdownOnDocs()` (`line-item-format.ts`):
+`buildDocumentData` stamps it as `DocumentData.show_price_breakdown`, and
+`getEquipmentClientView` reads it for the parity view. A stored quote/invoice
+PDF keeps whatever it was rendered with. Since #790
 removed the entire `{token}` resolution system with no replacement planned
 (see "No Template Customization" below), this wires directly into the
 component — NOT a token — matching how every other derived value already
@@ -727,6 +735,7 @@ card at `/settings/branding` ("Branding & documents").
 |---|---|
 | `footerText` / `footerSecondLine` | Rendered on every page of every doc type. Empty falls back to an auto-generated `{org name} \| {org email} \| {org phone}` line. |
 | `termsAndConditions` | Plain text (no token system) — always rendered as a block on the quote when set. Omitted entirely (zero height, no schema) when unset — no empty box by default. |
+| `showPriceBreakdownOnDocs` (default off) | Quote + invoice (and the Equipment tab's Client view): print each auto-priced line's rate breakdown (`1 d @ $20.00`) under the item. Off = no breakdown on any client document; the line total still says what was charged. |
 | `showTermsAndConditionsOnInvoice` (default off) | Invoice-only opt-in: when on AND `termsAndConditions` is set, the SAME text also renders as a block on the invoice (its own forced page, same as the quote). An invoice already carries its own payment terms/due date, so T&Cs there is opt-in rather than always-on like the quote. No separate per-doc-type text — one org-authored block, two doc types. |
 | `paymentDetails` | Plain text (no token system) — bank name, BSB, account number, reference, etc. Invoice only, rendered directly after the totals block (same page whenever the two fit together — never forced to its own page, unlike T&Cs). Omitted entirely when unset. |
 | `quoteValidityDays` (default 30) | The org DEFAULT `sendNative` stamps `validUntil` from at send time (#986). A SENT revision's document renders that stamped date, not a fresh computation (#987); only the draft preview still derives it live. Feeds a **real computed date** — `document_date + quoteValidityDays` — into the quote header's "Expiry: {date}" meta line (2026-07-28 — previously its own "This quote is valid until {date}." sentence at the bottom of the document; moved into the header alongside the doc number/date so it's visible without scrolling to the end of a possibly multi-page quote — see below). Replaces the two hardcoded "valid for 30 days" static-text copies the deleted customization layer used to carry. |

@@ -45,6 +45,7 @@ export function QuoteDocument({ data, draftPreview = false }: { data: DocumentDa
   const tableConfig = {
     ...QUOTE_TABLE_CONFIG,
     documentColor: data.org_document_color || "#0d4f4f",
+    showPriceBreakdown: !!data.show_price_breakdown,
   };
 
   return (

@@ -17,6 +17,8 @@ vi.mock("@/lib/project-line-item-read", () => ({ buildDocumentLineItemData }));
 vi.mock("@/lib/locations-read", () => ({ getLocationMap: vi.fn(async () => new Map()) }));
 const getProjectServicesForVersion = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/project-services-read", () => ({ getProjectServicesForVersion }));
+const readOrgSettingsBlob = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/org-settings-read", () => ({ readOrgSettingsBlob }));
 
 const { getEquipmentClientView } = await import("@/server/equipment-client-view");
 
@@ -53,6 +55,7 @@ beforeEach(() => {
   getProjectByIdMapped.mockResolvedValue({ id: "p1", ...LIVE_MONEY });
   buildDocumentLineItemData.mockResolvedValue({ categories: [], lineItems: [line({})] });
   getProjectServicesForVersion.mockResolvedValue([]);
+  readOrgSettingsBlob.mockResolvedValue({});
 });
 
 describe("getEquipmentClientView", () => {
@@ -113,5 +116,20 @@ describe("getEquipmentClientView", () => {
     const json = JSON.stringify(view);
     expect(json).not.toContain("costTotal");
     expect(json).not.toContain("A-1");
+  });
+
+  it("prints the rate breakdown only when the org opted in, like the quote PDF", async () => {
+    const priced = line({
+      priceBreakdown: JSON.stringify({ weeks: 0, days: 1, weeklyRate: 100, dailyRate: 50, capped: false }),
+    });
+    buildDocumentLineItemData.mockResolvedValue({ categories: [], lineItems: [priced] });
+
+    const hidden = await getEquipmentClientView({ projectId: "p1" });
+    expect(JSON.stringify(hidden)).not.toContain(" @ $");
+
+    readOrgSettingsBlob.mockResolvedValueOnce({ documents: { showPriceBreakdownOnDocs: true } });
+    const shown = await getEquipmentClientView({ projectId: "p1" });
+    expect(JSON.stringify(shown)).toContain("1 d @ $50.00");
+    expect(readOrgSettingsBlob).toHaveBeenCalledWith("org_1");
   });
 });

@@ -31,6 +31,7 @@ export function DocumentSettings({ orgName, settings, onDocumentsChange }: Docum
   const [footerSecondLine, setFooterSecondLine] = useState(documents.footerSecondLine || "");
   const [termsAndConditions, setTermsAndConditions] = useState(documents.termsAndConditions || "");
   const [showTermsOnInvoice, setShowTermsOnInvoice] = useState(!!documents.showTermsAndConditionsOnInvoice);
+  const [showPriceBreakdown, setShowPriceBreakdown] = useState(!!documents.showPriceBreakdownOnDocs);
   const [paymentDetails, setPaymentDetails] = useState(documents.paymentDetails || "");
   const [quoteValidityDays, setQuoteValidityDays] = useState(documents.quoteValidityDays ?? DEFAULT_QUOTE_VALIDITY_DAYS);
   const [paymentTermsDays, setPaymentTermsDays] = useState(documents.paymentTermsDays ?? DEFAULT_PAYMENT_TERMS_DAYS);
@@ -42,6 +43,7 @@ export function DocumentSettings({ orgName, settings, onDocumentsChange }: Docum
     setFooterSecondLine(d.footerSecondLine || ""); // eslint-disable-line react-hooks/set-state-in-effect
     setTermsAndConditions(d.termsAndConditions || ""); // eslint-disable-line react-hooks/set-state-in-effect
     setShowTermsOnInvoice(!!d.showTermsAndConditionsOnInvoice); // eslint-disable-line react-hooks/set-state-in-effect
+    setShowPriceBreakdown(!!d.showPriceBreakdownOnDocs); // eslint-disable-line react-hooks/set-state-in-effect
     setPaymentDetails(d.paymentDetails || ""); // eslint-disable-line react-hooks/set-state-in-effect
     setQuoteValidityDays(d.quoteValidityDays ?? DEFAULT_QUOTE_VALIDITY_DAYS); // eslint-disable-line react-hooks/set-state-in-effect
     setPaymentTermsDays(d.paymentTermsDays ?? DEFAULT_PAYMENT_TERMS_DAYS); // eslint-disable-line react-hooks/set-state-in-effect
@@ -53,6 +55,7 @@ export function DocumentSettings({ orgName, settings, onDocumentsChange }: Docum
       footerSecondLine: footerSecondLine.trim() || undefined,
       termsAndConditions: termsAndConditions.trim() || undefined,
       showTermsAndConditionsOnInvoice: showTermsOnInvoice ? true : undefined,
+      showPriceBreakdownOnDocs: showPriceBreakdown ? true : undefined,
       paymentDetails: paymentDetails.trim() || undefined,
       quoteValidityDays: quoteValidityDays !== DEFAULT_QUOTE_VALIDITY_DAYS ? quoteValidityDays : undefined,
       paymentTermsDays: paymentTermsDays !== DEFAULT_PAYMENT_TERMS_DAYS ? paymentTermsDays : undefined,
@@ -62,6 +65,7 @@ export function DocumentSettings({ orgName, settings, onDocumentsChange }: Docum
       !!next.footerSecondLine ||
       !!next.termsAndConditions ||
       next.showTermsAndConditionsOnInvoice !== undefined ||
+      next.showPriceBreakdownOnDocs !== undefined ||
       !!next.paymentDetails ||
       next.quoteValidityDays !== undefined ||
       next.paymentTermsDays !== undefined;
@@ -87,6 +91,7 @@ export function DocumentSettings({ orgName, settings, onDocumentsChange }: Docum
     footerSecondLine !== (documents.footerSecondLine || "") ||
     termsAndConditions !== (documents.termsAndConditions || "") ||
     showTermsOnInvoice !== !!documents.showTermsAndConditionsOnInvoice ||
+    showPriceBreakdown !== !!documents.showPriceBreakdownOnDocs ||
     paymentDetails !== (documents.paymentDetails || "") ||
     quoteValidityDays !== (documents.quoteValidityDays ?? DEFAULT_QUOTE_VALIDITY_DAYS) ||
     paymentTermsDays !== (documents.paymentTermsDays ?? DEFAULT_PAYMENT_TERMS_DAYS);
@@ -148,6 +153,21 @@ export function DocumentSettings({ orgName, settings, onDocumentsChange }: Docum
           />
           Also show these terms &amp; conditions on invoices
         </label>
+      </div>
+
+      <div className="space-y-2">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={showPriceBreakdown}
+            onChange={(e) => setShowPriceBreakdown(e.target.checked)}
+            className="accent-primary"
+          />
+          Show rate breakdown on quotes &amp; invoices
+        </label>
+        <p className="text-xs text-fg-3">
+          Prints how each line was priced (e.g. &ldquo;1 d @ $20.00&rdquo;) under the item. Off by default — the line total already shows the charge.
+        </p>
       </div>
 
       <div className="space-y-2">

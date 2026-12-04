@@ -51,6 +51,7 @@ export function InvoiceDocument({ data, draftPreview = false }: { data: Document
     showCheckboxes: false,
     showConditionColumns: false,
     showPricing: true,
+    showPriceBreakdown: !!data.show_price_breakdown,
     showBadges: false,
     showNotes: true,
     showPerUnitCheckboxes: false,

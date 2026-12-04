@@ -11,6 +11,7 @@
  * share it without either depending on the other's vendor package.
  */
 import type { DocumentLineItem, TablePluginConfig } from "./types";
+import type { OrgDocumentSettings } from "@/lib/org-settings-types";
 import { parsePriceBreakdown, formatPriceBreakdown } from "@/lib/billing-derivation";
 import { discountPercentOf, lineGrossAmount } from "@/lib/discount-mode";
 import { formatCurrency } from "./plugins/helpers";
@@ -37,10 +38,21 @@ export function discountCellText(item: DocumentLineItem): string {
   return `-${formatCurrency(item.discount)}`;
 }
 
+/** Whether client documents (quote / invoice, and the Equipment tab's Client
+ *  view that mirrors the quote) print the rate breakdown — the org's opt-in,
+ *  off when absent. The ONE reading of `showPriceBreakdownOnDocs`. */
+export function priceBreakdownOnDocs(documents: OrgDocumentSettings | undefined): boolean {
+  return documents?.showPriceBreakdownOnDocs === true;
+}
+
 /** Formatted breakdown label for a line, or "" when there's nothing to show
- *  (no stored breakdown, malformed JSON, a manually-priced line, or a capped one). */
-export function breakdownLabel(item: DocumentLineItem, config: Pick<TablePluginConfig, "showPricing">): string {
-  if (!item.priceBreakdown || !config.showPricing) return "";
+ *  (the org hasn't opted in via `showPriceBreakdownOnDocs`, no stored
+ *  breakdown, malformed JSON, a manually-priced line, or a capped one). */
+export function breakdownLabel(
+  item: DocumentLineItem,
+  config: Pick<TablePluginConfig, "showPricing" | "showPriceBreakdown">,
+): string {
+  if (!item.priceBreakdown || !config.showPricing || !config.showPriceBreakdown) return "";
   const parsed = parsePriceBreakdown(item.priceBreakdown);
   // A capped line ("charged as 1 wk (capped)") never prints on a document — the
   // line total already says what was charged; the wording only confused clients.

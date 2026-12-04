@@ -179,7 +179,7 @@ describe("keystone reconstruction → full PDF pipeline", () => {
     // #943 — derived billing weeks/days: an auto-priced line's priceBreakdown
     // must survive the FULL pipeline (structure → render), not just a
     // plugin-only unit test (CLAUDE.md's PDF data-shape rule).
-    it("an auto-priced line's priceBreakdown renders on the page", async () => {
+    it("an auto-priced line's priceBreakdown renders on the page when the org opts in", async () => {
       // "quote" (client-facing, showPricing: true) — packing-list/return-sheet/
       // delivery-docket never show pricing at all, so their layouts wouldn't
       // render it regardless of priceBreakdown (correctly).
@@ -191,9 +191,18 @@ describe("keystone reconstruction → full PDF pipeline", () => {
       };
       const pricedStructured = structured.map((i) => (i.id === "plainLine" ? priced : i));
 
-      const data = makeSpikeData({ line_items: pricedStructured, total_items: pricedStructured.length });
+      const data = makeSpikeData({
+        line_items: pricedStructured,
+        total_items: pricedStructured.length,
+        show_price_breakdown: true,
+      });
       const { fullText } = await renderPdfPages(<QuoteDocument data={data} />);
       expect(fullText).toContain("1 wk @ $80.00 + 2 d @ $15.00");
+
+      // Default (setting absent): the quote prints no breakdown at all.
+      const hidden = makeSpikeData({ line_items: pricedStructured, total_items: pricedStructured.length });
+      const { fullText: hiddenText } = await renderPdfPages(<QuoteDocument data={hidden} />);
+      expect(hiddenText).not.toContain(" @ $");
     });
   });
 });

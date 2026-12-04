@@ -61,6 +61,8 @@ export interface DetailHeaderProps {
    */
   phonePrimaryBelowProgress?: boolean;
   onEdit?: () => void;
+  /** P6: `Edit` is the red primary button (People records), not the quiet line button. Ignored when a `primary` is given. */
+  editAsPrimary?: boolean;
   menu?: ActionMenuSpec;
   /**
    * The record's phone identity line (`Reserved · Martin MAC Aura XB · LX-02`). Giving one publishes it AND this
@@ -229,10 +231,11 @@ function ActionRow({
   documents,
   onDocumentsOpenChange,
   onEdit,
+  editAsPrimary,
   menu,
   menuInShellOnPhone,
   link,
-}: Pick<DetailHeaderProps, "primary" | "documents" | "onDocumentsOpenChange" | "onEdit" | "menu" | "menuInShellOnPhone" | "link">) {
+}: Pick<DetailHeaderProps, "primary" | "documents" | "onDocumentsOpenChange" | "onEdit" | "editAsPrimary" | "menu" | "menuInShellOnPhone" | "link">) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {primary ? <PrimaryButton primary={primary} /> : null}
@@ -256,7 +259,7 @@ function ActionRow({
         />
       ) : null}
       {onEdit ? (
-        <Button type="button" size="sm" variant="line" onClick={onEdit}>
+        <Button type="button" size="sm" variant={editAsPrimary && !primary ? "primary" : "line"} onClick={onEdit}>
           Edit
         </Button>
       ) : null}

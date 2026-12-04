@@ -164,3 +164,22 @@ describe("DetailHeader", () => {
     expect(button.className).not.toMatch(/w-full/);
   });
 });
+
+describe("DetailHeader Edit as the red primary (P6)", () => {
+  beforeEach(() => {
+    cleanup();
+    mockIsMobile = false;
+  });
+
+  it("editAsPrimary makes Edit the red primary button; without it (or beside a primary) it stays the quiet line button", () => {
+    const onEdit = vi.fn();
+    const status = { label: "Active", intent: "success" as const };
+    const { rerender } = render(<DetailHeader title="Priya Shah" status={status} onEdit={onEdit} editAsPrimary />);
+    const red = screen.getByRole("button", { name: "Edit" }).className;
+    rerender(<DetailHeader title="Priya Shah" status={status} onEdit={onEdit} />);
+    const quiet = screen.getByRole("button", { name: "Edit" }).className;
+    expect(red).not.toBe(quiet);
+    rerender(<DetailHeader title="Priya Shah" status={status} onEdit={onEdit} editAsPrimary primary={{ label: "Record test", onSelect: vi.fn() }} />);
+    expect(screen.getByRole("button", { name: "Edit" }).className).toBe(quiet);
+  });
+});

@@ -1,4 +1,5 @@
 import { v, ConvexError } from "convex/values";
+import { readAllOrRefuse, MAX_LINE_CHILDREN, MAX_KIT_MEMBER_ROWS, MAX_ASSET_CLAIMS } from "./lib/boundedRead";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
@@ -93,7 +94,7 @@ const STARTED = new ConvexError({
 
 /** Refuse once the kit line, the member, its accessory children or any of their units have started in the warehouse. */
 async function assertNotStarted(ctx: MutationCtx, member: Doc<"projectLineItems">, parent: Doc<"projectLineItems">): Promise<Doc<"projectLineItems">[]> {
-  const accessories = (await ctx.db.query("projectLineItems").withIndex("by_parentLineItemId", (q) => q.eq("parentLineItemId", member.id)).collect())
+  const accessories = (await readAllOrRefuse(ctx.db.query("projectLineItems").withIndex("by_parentLineItemId", (q) => q.eq("parentLineItemId", member.id)), MAX_LINE_CHILDREN, "This kit member's accessories"))
     .filter((c) => c.organizationId === member.organizationId);
   const rows = [member, ...accessories];
   for (const r of rows) if (lineHasPrepProgress(r, await lineUnits(ctx, r.id))) throw STARTED;
@@ -108,7 +109,7 @@ async function finish(ctx: MutationCtx, parent: Doc<"projectLineItems">, orgId: 
 
 /** The quantity the kit itself is configured to hold of this bulk member: the ceiling on this job. */
 async function catalogueQuantity(ctx: MutationCtx, parent: Doc<"projectLineItems">, member: Doc<"projectLineItems">): Promise<number> {
-  const rows = await ctx.db.query("kitBulkItems").withIndex("by_kitId", (q) => q.eq("kitId", parent.kitId as string)).collect();
+  const rows = await readAllOrRefuse(ctx.db.query("kitBulkItems").withIndex("by_kitId", (q) => q.eq("kitId", parent.kitId as string)), MAX_KIT_MEMBER_ROWS, "This kit's bulk members");
   const hit = rows.find((r) => r.bulkAssetId === member.bulkAssetId && r.organizationId === member.organizationId);
   return Math.max(hit?.quantity ?? 0, 0);
 }
@@ -250,7 +251,7 @@ async function assertRowsFree(ctx: MutationCtx, lines: RowDoc[], orgId: string):
 async function assertAssetUnclaimed(ctx: MutationCtx, member: RowDoc | undefined, parent: Doc<"projectLineItems">): Promise<void> {
   const assetId = member?.assetId as string | undefined;
   if (!assetId) return;
-  const claims = await ctx.db.query("projectLineItems").withIndex("by_assetId", (q) => q.eq("assetId", assetId)).collect();
+  const claims = await readAllOrRefuse(ctx.db.query("projectLineItems").withIndex("by_assetId", (q) => q.eq("assetId", assetId)), MAX_ASSET_CLAIMS, "This asset's job lines");
   if (claims.some((c) => c.organizationId === parent.organizationId && c.projectId === parent.projectId && c.versionId === parent.versionId)) throw changed();
 }
 

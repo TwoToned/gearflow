@@ -7,6 +7,7 @@
  * the whole Undo refuse, changing nothing. Same shape as `convex/lib/fieldEditUndo.ts`: author, server
  * window, once marker, compare-and-set.
  */
+import { readAllOrRefuse, MAX_KIT_MEMBER_ROWS } from "./boundedRead";
 import { ConvexError } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
 import { adjustBulkAvailability } from "./inventory";
@@ -55,7 +56,7 @@ export async function snapshotMembers(ctx: MutationCtx, orgId: string, kitId: st
   // `only` names ONE member: the other kind is not part of that removal.
   const wantAssets = !only || only.assetId != null;
   const wantBulk = !only || only.bulkItemId != null;
-  const serial = !wantAssets ? [] : (await ctx.db.query("kitSerializedItems").withIndex("by_kitId", (q) => q.eq("kitId", kitId)).collect()).filter(
+  const serial = !wantAssets ? [] : (await readAllOrRefuse(ctx.db.query("kitSerializedItems").withIndex("by_kitId", (q) => q.eq("kitId", kitId)), MAX_KIT_MEMBER_ROWS, "This kit's serial members")).filter(
     (m) => m.organizationId === orgId && (!only?.assetId || m.assetId === only.assetId),
   );
   for (const m of serial) {
@@ -63,7 +64,7 @@ export async function snapshotMembers(ctx: MutationCtx, orgId: string, kitId: st
     if (!asset || asset.organizationId !== orgId) continue;
     assets.push({ assetId: m.assetId, memberId: m.id, position: m.position, notes: m.notes, addedById: m.addedById, addedAt: m.addedAt, priorStatus: asset.status ?? "AVAILABLE" });
   }
-  const rows = !wantBulk ? [] : (await ctx.db.query("kitBulkItems").withIndex("by_kitId", (q) => q.eq("kitId", kitId)).collect()).filter(
+  const rows = !wantBulk ? [] : (await readAllOrRefuse(ctx.db.query("kitBulkItems").withIndex("by_kitId", (q) => q.eq("kitId", kitId)), MAX_KIT_MEMBER_ROWS, "This kit's bulk members")).filter(
     (m) => m.organizationId === orgId && (!only?.bulkItemId || m.id === only.bulkItemId),
   );
   for (const m of rows) bulk.push({ id: m.id, bulkAssetId: m.bulkAssetId, quantity: m.quantity, position: m.position, notes: m.notes, addedById: m.addedById, addedAt: m.addedAt });

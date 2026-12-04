@@ -1,4 +1,5 @@
 import { v, ConvexError } from "convex/values";
+import { readAllOrRefuse, MAX_CREW_CALLS_PER_JOB, MAX_SHIFTS_PER_CALL } from "./lib/boundedRead";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
@@ -59,7 +60,7 @@ async function projectInOrg(ctx: MutationCtx, orgId: string, projectId: string):
 }
 
 async function assignmentsOf(ctx: MutationCtx, orgId: string, projectId: string): Promise<Doc<"crewAssignments">[]> {
-  const rows = await ctx.db.query("crewAssignments").withIndex("by_projectId", (q) => q.eq("projectId", projectId)).collect();
+  const rows = await readAllOrRefuse(ctx.db.query("crewAssignments").withIndex("by_projectId", (q) => q.eq("projectId", projectId)), MAX_CREW_CALLS_PER_JOB, "This job's crew calls");
   return rows.filter((r) => r.organizationId === orgId);
 }
 
@@ -85,7 +86,7 @@ async function shiftCalls(ctx: MutationCtx, calls: Doc<"crewAssignments">[], day
       await ctx.db.patch(a._id, { startDate, endDate, updatedAt: now });
       out.assignments.push([a.id, startDate ?? null, endDate ?? null]);
     }
-    const shifts = await ctx.db.query("crewShifts").withIndex("by_assignmentId", (q) => q.eq("assignmentId", a.id)).collect();
+    const shifts = await readAllOrRefuse(ctx.db.query("crewShifts").withIndex("by_assignmentId", (q) => q.eq("assignmentId", a.id)), MAX_SHIFTS_PER_CALL, "This crew call's shifts");
     for (const sh of shifts) {
       const date = sh.date + days * DAY_MS;
       await ctx.db.patch(sh._id, { date });

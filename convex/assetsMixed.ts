@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
+import { loadOrgCatalog } from "./lib/orgCatalog";
 import type { Doc } from "./_generated/dataModel";
 import { callerMayRead, requireOrgReadFor } from "./lib/auth";
 import { paginateItems } from "./lib/listQuery";
@@ -79,11 +80,7 @@ function printRow(r: MixedRow, cat: MixedCatalog, g: Guards) {
 }
 
 async function loadCatalog(ctx: QueryCtx, orgId: string): Promise<MixedCatalog> {
-  const [models, categories, locations] = await Promise.all([
-    ctx.db.query("models").withIndex("by_organizationId", (q) => q.eq("organizationId", orgId)).collect(), // r9.8-ok: bounded per-org catalog/config map (list enrichment) — see docs/exceptions.md R-8.3.3
-    ctx.db.query("categories").withIndex("by_organizationId", (q) => q.eq("organizationId", orgId)).collect(), // r9.8-ok: same, see docs/exceptions.md R-8.3.3
-    ctx.db.query("locations").withIndex("by_organizationId", (q) => q.eq("organizationId", orgId)).collect(), // r9.8-ok: same, see docs/exceptions.md R-8.3.3
-  ]);
+  const { models, categories, locations } = await loadOrgCatalog(ctx, orgId);
   return {
     models: new Map(models.map((m) => [m.id, m])),
     categories: new Map(categories.map((c) => [c.id, c])),

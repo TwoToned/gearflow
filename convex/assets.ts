@@ -12,6 +12,7 @@ import { assetCostGuard } from "./lib/gearCostRedact";
 import { returnDueAt } from "./lib/overdueReturns";
 import { nextServiceFor } from "./lib/assetNextService";
 import { placeParentName } from "./lib/placeShelf";
+import { loadOrgCatalog } from "./lib/orgCatalog";
 
 /**
  * Thin CRUD for Asset (Convex table "assets"). GENERATED — Phase 2/5.
@@ -90,11 +91,9 @@ export const listPage = query({
     const sortBy = cost.sort(a.sortBy); // an allow-list; a hidden cost column is not a sort key
     const dir: 1 | -1 = a.sortOrder === "desc" ? -1 : 1;
 
-    const [rows, models, categories, locations] = await Promise.all([
+    const [rows, { models, categories, locations }] = await Promise.all([
       ctx.db.query("assets").withIndex("by_organizationId", (q) => q.eq("organizationId", a.orgId)).collect(), // r9.8-ok: T3 (denormalize+searchIndex) approved but unshipped — see docs/exceptions.md R-8.3.3
-      ctx.db.query("models").withIndex("by_organizationId", (q) => q.eq("organizationId", a.orgId)).collect(), // r9.8-ok: bounded per-org catalog/config map (list enrichment) — see docs/exceptions.md R-8.3.3
-      ctx.db.query("categories").withIndex("by_organizationId", (q) => q.eq("organizationId", a.orgId)).collect(), // r9.8-ok: bounded per-org catalog/config map (list enrichment) — see docs/exceptions.md R-8.3.3
-      ctx.db.query("locations").withIndex("by_organizationId", (q) => q.eq("organizationId", a.orgId)).collect(), // r9.8-ok: bounded per-org catalog/config map (list enrichment) — see docs/exceptions.md R-8.3.3
+      loadOrgCatalog(ctx, a.orgId),
     ]);
     const modelMap = new Map(models.map((m) => [m.id, m]));
     const categoryMap = new Map(categories.map((c) => [c.id, c]));
@@ -250,11 +249,9 @@ export const listGallery = query({
   args: { orgId: v.string(), search: v.optional(v.string()) },
   handler: async (ctx, { orgId, search }) => {
     await requireOrgReadFor(ctx, orgId, "asset"); // Phase 5 domain slice (#1001)
-    const [rows, models, categories, locations] = await Promise.all([
+    const [rows, { models, categories, locations }] = await Promise.all([
       ctx.db.query("assets").withIndex("by_organizationId", (q) => q.eq("organizationId", orgId)).collect(), // r9.8-ok: "browse everything" gallery view, Option A (perf design) — see docs/exceptions.md R-8.3.3
-      ctx.db.query("models").withIndex("by_organizationId", (q) => q.eq("organizationId", orgId)).collect(), // r9.8-ok: bounded per-org catalog/config map (list enrichment) — see docs/exceptions.md R-8.3.3
-      ctx.db.query("categories").withIndex("by_organizationId", (q) => q.eq("organizationId", orgId)).collect(), // r9.8-ok: bounded per-org catalog/config map (list enrichment) — see docs/exceptions.md R-8.3.3
-      ctx.db.query("locations").withIndex("by_organizationId", (q) => q.eq("organizationId", orgId)).collect(), // r9.8-ok: bounded per-org catalog/config map (list enrichment) — see docs/exceptions.md R-8.3.3
+      loadOrgCatalog(ctx, orgId),
     ]);
     const modelMap = new Map(models.map((m) => [m.id, m]));
     const categoryMap = new Map(categories.map((c) => [c.id, c]));

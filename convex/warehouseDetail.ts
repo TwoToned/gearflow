@@ -3,6 +3,8 @@ import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgPermission, callerMayRead } from "./lib/auth";
 import { ReadBudget } from "./lib/readBudget";
+import { MAX_UNITS_PER_LINE } from "./lib/boundedRead";
+import type { Doc } from "./_generated/dataModel";
 import { outboundFor } from "./warehouseList";
 import { poFactsFor, summariseUnitChecks, type CheckRecordLite } from "./lib/warehouseRowFacts";
 import { jobCostRedactor } from "./lib/crewPayVisibility";
@@ -150,9 +152,26 @@ export const rowFacts = query({
   },
 });
 
+/** Every line's units, drawn from the page's ONE read budget: a line the budget cannot cover contributes none and sets `truncated` (never a silent slice). */
+async function unitsWithinBudget(ctx: QueryCtx, lineIds: string[], budget: ReadBudget) {
+  const out: Doc<"projectLineItemUnits">[] = [];
+  for (const id of lineIds) {
+    const room = Math.min(budget.left, MAX_UNITS_PER_LINE);
+    if (room <= 0) {
+      budget.take(1);
+      continue;
+    }
+    const rows = await ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", id)).take(room);
+    budget.take(rows.length);
+    if (rows.length === room) budget.truncated = true;
+    out.push(...rows);
+  }
+  return out;
+}
+
 /** assetId / bulkAssetId -> the name of the location it sits in (units' and lines' own assets). */
 async function shelvesFor(ctx: QueryCtx, orgId: string, lines: Array<{ id: string; assetId?: string; bulkAssetId?: string }>, budget: ReadBudget): Promise<Record<string, string>> {
-  const units = (await Promise.all(lines.map((l) => ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", l.id)).collect()))).flat();
+  const units = await unitsWithinBudget(ctx, lines.map((l) => l.id), budget);
   const assetIds = [...new Set([...lines.map((l) => l.assetId), ...units.map((u) => u.assetId)].filter((x): x is string => !!x))];
   const bulkIds = [...new Set([...lines.map((l) => l.bulkAssetId), ...units.map((u) => u.bulkAssetId)].filter((x): x is string => !!x))];
   const grant = budget.take(assetIds.length + bulkIds.length);

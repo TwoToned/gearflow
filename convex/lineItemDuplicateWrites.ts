@@ -1,4 +1,5 @@
 import { v, ConvexError } from "convex/values";
+import { readAllOrRefuse, MAX_UNITS_PER_LINE } from "./lib/boundedRead";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
@@ -64,7 +65,7 @@ async function copyChangedSince(ctx: MutationCtx, copy: Doc<"projectLineItems">,
   const moved: string[] = SNAPSHOT_FIELDS.filter((f) => !sameValue((copy as Record<string, unknown>)[f], snapshot[f]));
   const fulfilled = FULFILMENT_FIELDS.some((f) => (((copy as Record<string, unknown>)[f] as number | undefined) ?? 0) > 0);
   const progressed = copy.status !== "CONFIRMED" || copy.prepStatus != null || copy.excludeFromRoi != null || fulfilled;
-  const units = await ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", copy.id)).collect();
+  const units = await readAllOrRefuse(ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", copy.id)), MAX_UNITS_PER_LINE, "This line's units");
   return moved.length > 0 || progressed || units.some((u) => u.organizationId === orgId) ? moved : null;
 }
 

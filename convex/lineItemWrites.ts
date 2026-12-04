@@ -1,4 +1,5 @@
 import { v, ConvexError } from "convex/values";
+import { readAllOrRefuse, MAX_UNITS_PER_LINE, MAX_MODEL_ACCESSORIES } from "./lib/boundedRead";
 import { createId } from "@paralleldrive/cuid2";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -1907,7 +1908,7 @@ async function loadSkipTarget(ctx: MutationCtx, id: string, organizationId: stri
 /** Which model-level accessory `accessoryId` is on this line: its inclusion tier, or a refusal. */
 async function requireCatalogAccessory(ctx: MutationCtx, line: Doc<"projectLineItems">, accessoryId: string): Promise<"DEFAULT" | "OPTIONAL"> {
   const row = line.modelId
-    ? await ctx.db.query("modelBulkAccessories").withIndex("by_modelId", (q) => q.eq("modelId", line.modelId!)).collect()
+    ? await readAllOrRefuse(ctx.db.query("modelBulkAccessories").withIndex("by_modelId", (q) => q.eq("modelId", line.modelId!)), MAX_MODEL_ACCESSORIES, "This model's accessories")
     : [];
   const m = row.find((r) => r.organizationId === line.organizationId && r.bulkAssetId === accessoryId);
   if (!m) throw new ConvexError({ code: "NOT_SKIPPABLE", message: "Only an accessory from the model's own list can be left behind for this job." });
@@ -1973,7 +1974,7 @@ export const setAccessoryExcludedNative = mutation({
 async function assertAccessoryNotPacked(ctx: MutationCtx, line: Doc<"projectLineItems">, accessoryId: string): Promise<void> {
   const child = (await accessoryChildrenOf(ctx, line.organizationId, line.id)).find((c) => c.bulkAssetId === accessoryId);
   if (!child) return;
-  const units = await ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", child.id)).collect();
+  const units = await readAllOrRefuse(ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", child.id)), MAX_UNITS_PER_LINE, "This accessory's units");
   if (units.some((u) => u.prepStatus === "PACKED" || u.status === "CHECKED_OUT" || u.status === "RETURNED")) {
     throw new ConvexError({ code: "ACCESSORY_PACKED", message: "That accessory is already packed. Unpack it first, then skip it." });
   }

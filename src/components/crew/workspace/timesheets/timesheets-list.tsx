@@ -262,6 +262,7 @@ function TimesheetsListInner({ orgId }: { orgId: string | undefined }) {
         rows={rows}
         total={view.total}
         loading={view.loading}
+        footer={view.total > 0 ? <span className="ml-auto font-mono tabular-nums">{totalsText(view.totals, view.payVisible)}</span> : undefined}
         itemHeader={TIMESHEET_ITEM_HEADER}
         itemSortKey={TIMESHEET_ITEM_SORT_KEY}
         primary={primary}
@@ -271,16 +272,10 @@ function TimesheetsListInner({ orgId }: { orgId: string | undefined }) {
         empty={{ title: "No time entries yet", description: "Log time for the crew, or wait for them to submit.", action: primary }}
         toolbarExtra={<UrlSavedViewsMenu tableId="timesheets" spec={TIMESHEETS_SPEC} state={state} setState={setState} aliases={TIMESHEETS_VIEW_ALIASES} />}
       />
-      <TotalsLine text={view.total > 0 ? totalsText(view.totals, view.payVisible) : null} />
       <TimesheetOverlays o={o} w={w} people={people} assignmentsOf={assignmentsOf} canDelete={perms.remove} />
       {ws.rolesSheet}
     </>
   );
-}
-
-/** `Totals · 361h · $16,962` under the list (§9h.4); the money only for a pay-visible caller. */
-function TotalsLine({ text }: { text: string | null }) {
-  return text ? <p className="text-right font-mono text-caption tabular-nums text-muted">{text}</p> : null;
 }
 
 function TimesheetOverlays({

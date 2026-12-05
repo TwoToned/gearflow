@@ -152,7 +152,7 @@ Warehouse job page, To pick stage, scan pipeline (`useWarehouseScan` →
   - `KIT_BOOKED_ELSEWHERE` — the kit has a live parent line on another job whose project window overlaps
     this job's (`findKitConflict`'s own rule, so pencilled jobs count exactly as they do for kit clashes);
   - `KIT_UNAVAILABLE` — the kit is out, in maintenance, retired or archived;
-  - `MODEL_MISMATCH` — the line's `modelId` differs from the asset's.
+  - `KIT_BORROW_MODEL_MISMATCH` — the line's `modelId` differs from the asset's.
   Dateless borrowing job: refuse if the kit has any live booking on another job (nothing to compare).
 - Asset-level accessories of the borrowed unit expand on the loose line as for any loose serialised unit
   (`expandAccessoriesForAsset`) — no change.

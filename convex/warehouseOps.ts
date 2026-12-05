@@ -2539,6 +2539,8 @@ export async function reassignKitMemberSerialCore(ctx: Ctx, organizationId: stri
   if (!next.modelId || next.modelId !== current.modelId) throw new ConvexError("Replacement must be the same model");
   if (next.status !== "AVAILABLE") throw new ConvexError(`${next.assetTag} is not available`);
   if (next.isActive === false) throw new ConvexError(`${next.assetTag} is retired`);
+  // A member of ANOTHER kit would be an unguarded borrow: the swap never starts one (ASSET_IN_KIT).
+  await assertSerialisedAssetMayJoinLine(ctx, { orgId: organizationId, line, asset: next, borrowFromKit: false, now });
 
   // The replacement must not already fill another live member of THIS kit.
   if (line.parentLineItemId) {

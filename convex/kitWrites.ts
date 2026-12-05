@@ -477,7 +477,7 @@ export const undoEditNative = mutation({
 /** Every table whose rows point at a kit by `kitId` (each has a `by_kitId` index): a kit any of them names is not "just created". */
 const KIT_REFERENCE_TABLES = [
   "kitSerializedItems", "kitBulkItems", "projectLineItems", "kitMedia", "kitCheckItems",
-  "groupTemplateItems", "maintenanceRecords", "checkRecords", "assetScanLogs", "kitRevenueAllocations",
+  "groupTemplateItems", "maintenanceRecords", "checkRecords", "assetScanLogs", "kitRevenueAllocations", "kitAccessories",
 ] as const;
 
 /** Does ANY row (any org: the indexes are global and a cross-org row still means this id is in use) name this kit? */
@@ -716,6 +716,12 @@ export const archiveNative = mutation({
   },
 });
 
+/** A hard-deleted kit takes its accessories with it (kit-scoped metadata, no history; org-filtered, `by_kitId` is global). */
+async function deleteKitAccessories(ctx: MutationCtx, orgId: string, kitId: string): Promise<void> {
+  const rows = await ctx.db.query("kitAccessories").withIndex("by_kitId", (q) => q.eq("kitId", kitId)).take(200);
+  for (const r of rows) if (r.organizationId === orgId) await ctx.db.delete(r._id);
+}
+
 export const deleteNative = mutation({
   returns: v.object({ id: v.string() }),
   args: { id: v.string(), orgId: v.string(), actor: actorValidator, auditId: v.string(), now: v.number() },
@@ -750,6 +756,7 @@ export const deleteNative = mutation({
     const mediaRows = (await ctx.db.query("kitMedia").withIndex("by_kitId", (q) => q.eq("kitId", id)).collect())
       .filter((r) => r.organizationId === orgId);
     for (const m of mediaRows) await ctx.db.delete(m._id);
+    await deleteKitAccessories(ctx, orgId, id);
 
     await writeActivityLog(ctx, {
       id: auditId, organizationId: orgId, action: "DELETE", entityType: "kit", entityId: id,

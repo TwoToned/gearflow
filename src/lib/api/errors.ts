@@ -239,6 +239,27 @@ const CODE_SPECS: Record<string, CodeSpec> = {
       hint: "The unit is a different model from the line. Pick a unit of the line's model.",
     },
   },
+  KIT_ACCESSORY_INVALID: {
+    category: "validation",
+    retryable: false,
+    status: 400,
+    recovery: {
+      action: "fix_arguments",
+      hint: "Give exactly one of bulkAssetId (stock) or name (free text), a whole quantity 1-999, and at most 200 accessories per kit.",
+    },
+  },
+  KIT_ACCESSORY_DUPLICATE: {
+    category: "conflict",
+    retryable: false,
+    status: 409,
+    recovery: { action: "edit_existing", hint: "The kit already has that accessory. Edit its quantity instead of adding it again." },
+  },
+  KIT_ACCESSORY_CHANGED: {
+    category: "conflict",
+    retryable: false,
+    status: 409,
+    recovery: { action: "refetch", hint: "The accessory changed since the write you are undoing, so it can't be reversed. Re-read the kit's accessories." },
+  },
   CONFIRMATION_REQUIRED: {
     category: "gate",
     retryable: true,

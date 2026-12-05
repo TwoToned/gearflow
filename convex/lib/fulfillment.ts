@@ -75,6 +75,9 @@ async function modelCustomAccessoriesOf(ctx: Ctx, organizationId: string, modelI
  *  and on its child line's `customAccessoryKey`. */
 export const modelCustomAccessoryKey = (rowId: string): string => `m:${rowId}`;
 
+/** The kit-level twin: a kit's free-text accessory row id as its plan / `customAccessoryKey` identity. */
+export const kitCustomAccessoryKey = (rowId: string): string => `k:${rowId}`;
+
 /** Recompute + persist a line's rollup counters/status from its unit rows. */
 export async function syncLineItemRollup(ctx: Ctx, lineItemId: string): Promise<void> {
   const line = await lineDocByCuid(ctx, lineItemId);

@@ -158,6 +158,9 @@ lacks the right, and that is a different (often deliberate) situation.
 | `INVENTORY_CONFLICT` | Not enough stock for those dates | Read `details.suggestions` — substitutes that are free |
 | `VALIDATION_FAILED` | Bad arguments | `details.issues` names the fields |
 | `INVALID_NUMBER` | NaN, infinite or out of range | Fix the number |
+| `KIT_ACCESSORY_INVALID` | A kit accessory needs exactly one of a stock item or a name, a whole quantity 1-999, and at most 200 per kit | Fix the arguments |
+| `KIT_ACCESSORY_DUPLICATE` | The kit already has that accessory | Edit its quantity instead |
+| `KIT_ACCESSORY_CHANGED` | The accessory changed since the write being undone | Re-read it; the Undo is refused |
 | `BULK_TOO_LARGE` | Over 50 items | Split the batch |
 | `DOCUMENT_NOT_READY` | PDF still generating (or failed) | Retry shortly, or point at the Finance tab |
 | `NOT_FOUND` | No such row **in this org** | Check the id |

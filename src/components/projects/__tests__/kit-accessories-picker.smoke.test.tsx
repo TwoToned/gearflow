@@ -73,6 +73,22 @@ describe("KitAddForm extras", () => {
   });
 });
 
+describe("KitAddForm Default untick", () => {
+  it("asks for a reason (kit wording) and submits it in excludedReasons", async () => {
+    h.addKit.mockClear();
+    render(<KitAddForm projectId="p1" onInvalidate={() => {}} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("pick kit"));
+    await userEvent.click((await screen.findAllByRole("checkbox"))[0]!);
+    expect(await screen.findByText(/ships with every copy of this kit/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "client has their own" } });
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add kit" }));
+    await waitFor(() => expect(h.addKit).toHaveBeenCalled());
+    const opts = (h.addKit.mock.calls[0] as unknown[])[2] as { accessoryPlan: unknown };
+    expect(opts.accessoryPlan).toEqual({ excluded: ["ba-1"], added: [], excludedReasons: [{ bulkAssetId: "ba-1", reason: "client has their own" }] });
+  });
+});
+
 const kitLine = { id: "k1", description: "Mic kit", kitId: "kit1", quantity: 1, unitPrice: 10, lineTotal: 10, type: "EQUIPMENT", pricingMode: "KIT_PRICE", childLineItems: [] } as unknown as LineItemData;
 
 function renderRow(kitsWithAccessories: Set<string>) {
@@ -97,6 +113,18 @@ describe("kit row ⋯", () => {
     await userEvent.click(screen.getByRole("button", { name: /Mic kit actions/ }));
     await userEvent.click(await screen.findByRole("menuitem", { name: /Edit accessories/ }));
     expect(editAccessories).toHaveBeenCalledWith(kitLine);
+  });
+
+  it("keeps Edit accessories on a kit line that already carries accessory children, even if the kit lost its extras", async () => {
+    const stale = { ...kitLine, childLineItems: [{ id: "a1", childKind: "ACCESSORY" }] } as unknown as LineItemData;
+    kitLine.childLineItems = stale.childLineItems;
+    try {
+      renderRow(new Set());
+      await userEvent.click(screen.getByRole("button", { name: /Mic kit actions/ }));
+      expect(await screen.findByRole("menuitem", { name: /Edit accessories/ })).toBeTruthy();
+    } finally {
+      kitLine.childLineItems = [];
+    }
   });
 
   it("omits Edit accessories when the kit has none", async () => {

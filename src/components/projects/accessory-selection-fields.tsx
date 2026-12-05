@@ -47,7 +47,12 @@ export interface AccessorySelectionFieldsProps {
    *  custom accessory" row (callers that can't save a plan). */
   custom?: CustomAccessoryInput[];
   onCustomChange?: (next: CustomAccessoryInput[]) => void;
+  /** Whose default it is, for the removal prompt ("ships with every asset of this model"). */
+  ownerNoun?: string;
 }
+
+/** The removal prompt's owner wording: model wording unless the caller names another owner. */
+const ownerNounOf = (noun?: string): string => noun ?? "asset of this model";
 
 export function AccessorySelectionFields({
   accessories,
@@ -59,6 +64,7 @@ export function AccessorySelectionFields({
   showHeading = true,
   custom = [],
   onCustomChange,
+  ownerNoun,
 }: AccessorySelectionFieldsProps) {
   const [pendingExclude, setPendingExclude] = useState<{ id: string; label: string } | null>(null);
   const [excludeReasonDraft, setExcludeReasonDraft] = useState("");
@@ -142,8 +148,8 @@ export function AccessorySelectionFields({
             <DialogTitle>Remove default accessory?</DialogTitle>
           </DialogHeader>
           <p className="text-caption text-muted">
-            <span className="font-medium text-ink">{pendingExclude?.label}</span> ships with every asset
-            of this model by default. Removing it from just this line needs a reason.
+            <span className="font-medium text-ink">{pendingExclude?.label}</span> ships with every {ownerNounOf(ownerNoun)}
+            by default. Removing it from just this line needs a reason.
           </p>
           <div className="space-y-2 py-2">
             <Label htmlFor="exclude-reason">Reason</Label>

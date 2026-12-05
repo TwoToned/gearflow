@@ -232,6 +232,7 @@ export function KitAddForm({
               custom={extraCustom}
               onCustomChange={setExtraCustom}
               showHeading={false}
+              ownerNoun="copy of this kit"
             />
           </section>
         )}

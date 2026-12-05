@@ -1873,6 +1873,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
             .catch((e: Error) => toast.error(e.message));
         }}
         onToggleRoi={(line) => toggleRoiExclusionMut.mutate({ item: line })}
+        kitHasAccessories={!!editLineItem?.kitId && kitsWithAccessories.has(editLineItem.kitId)}
         onEditAccessories={(line) => {
           // The ONE accessory editor (spec §7.2): swap this dialog for it.
           setEditLineItem(null);

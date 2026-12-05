@@ -140,6 +140,7 @@ they are, so nothing needs restoring.
 - Contents: `KitSerializedItem[]` (Kit → Asset, one asset per kit) and `KitBulkItem[]` (Kit → BulkAsset with quantity)
 - `KitCheckItem[]`: check items assigned to the kit (used when `checkMode=KIT_LEVEL`)
 - Join tables use `addedAt` (not `createdAt`), plus `position`, `sortOrder`, `addedById`, `notes`
+- `kitAccessories[]` (`convex/schema.ts`, `by_kitId`): the kit's Default / Optional extras, a stock item (`bulkAssetId`) XOR free text (`name`), at most 200 per kit. Not a catalogue member: it never touches `asset.kitId`, `kitSerializedItems` or bulk availability. See "Kit accessories on the kit page".
 
 ## Kit Form (`KitForm`)
 `src/components/kits/kit-form.tsx` — the create/edit form (`/kits/new` +
@@ -172,6 +173,7 @@ rail + live preview, single clean page, "More details" accordion.
 - Child line items: `isKitChild: true`, `parentLineItemId` pointing to parent
 - Detection: `!!lineItem.kitId && !lineItem.isKitChild` = kit parent
 - Children can themselves be kits (nested kits)
+- Kit extras are `childKind: "ACCESSORY"` children of the kit parent line (`isKitChild: true`, no `parentUnitAssetId`). They are never priced, never in an ITEMIZED kit's total, excluded from `kitChildrenOf` and from the `kit_added` member count, and the kit row's qty counts members only (`kitMemberCount`). Detail: FEATUREDOCS/48 "Kit accessories (kit lines)".
 
 ## Nested Kits
 - A kit inside another kit becomes a child line item with its own `kitId`
@@ -264,6 +266,7 @@ A kit's bulk members leave `bulkAssets.availableQuantity` **when they are added 
 - `deleteNative` (`convex/kitWrites.ts`, hard delete): blocked when any `ProjectLineItem` references the kit (historical data preservation). Transaction clears `kitId` on assets, deletes `KitSerializedItem`/`KitBulkItem`/`KitCheckItem`, removes the `Kit` row
 - `deletability` query (`convex/kits.ts`) feeds the dialog: returns `{ canArchive, canHardDelete, referencingLineItems, reason }` so the UI disables the hard-delete option with a human-readable reason
 - Permission gate: `kit:delete`
+- `deleteNative` also deletes the kit's `kitAccessories` rows (`deleteKitAccessories`, org-filtered; kit-scoped metadata with no history). There is no Undo for a hard delete.
 
 ## Group Templates with Kit Items
 - `GroupTemplateItem` supports **either** a `modelId` **or** a `kitId` (Zod XOR refine in `src/lib/validations/group-template.ts`)
@@ -340,3 +343,8 @@ managed on the kit page's **Contents** tab under **Accessories** (`src/component
 live from `kitAccessories.listByKit`). Add / Edit / Remove are absent without `kit:update`; each write announces
 ONE toast whose Undo is `kitAccessoriesWrites.undoNative` (ids only, `useKitAccessoryWrites`). The 200-row cap and
 duplicate refusals are the server's own messages.
+
+**Writes and the job.** `kitAccessoriesWrites` `addNative` / `updateNative` / `removeNative` each record an audit row that the exact
+ids-only `undoNative` reads (refuses unless the row is still as the write left it). A row is a stock item or free text, never both;
+inclusion is `DEFAULT` or `OPTIONAL`. On a job the extras expand as ACCESSORY children of the kit line (FEATUREDOCS/48, FEATUREDOCS/12
+for the warehouse). The kit page's list is `ModelAccessoriesManager` parameterised by owner (model or kit), the same component the model page uses.

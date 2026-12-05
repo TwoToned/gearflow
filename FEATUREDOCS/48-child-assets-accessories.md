@@ -588,7 +588,9 @@ keyed `kitCustomAccessoryKey` (`k:<rowId>`). `addKitNative` takes an optional `a
 stored on the kit line; `updateAccessoryPlanNative` and `resyncProjectAccessoriesNative` accept a kit line and keep every
 existing gate (deployed lock, no bypass). A kit line's plan keys must be this kit's own rows
 (`assertKitAccessoryPlanKeys`, `convex/lib/kitAccessoryPlan.ts`). Extras carry no price, live in the kit line's version
-and never enter the ITEMIZED sum or `kitChildrenOf`; `Sync kits` (members only) is untouched.
+and never enter the ITEMIZED sum or `kitChildrenOf`; `Sync kits` (members only) is untouched. The kit is therefore the THIRD accessory
+owner after the model's bulk and custom lists, with ONE resolver and ONE editor (`EditAccessoryPlanDialog`, also opened by the Edit Item button).
+A stock extra is stock demand on the overbooking board exactly like a model bulk accessory (it is an ordinary ACCESSORY child line with a `bulkAssetId`).
 
 **Kit extras in the warehouse** (`convex/warehouseOps.ts`, `checkRecordOps.ts`). The kit's own extras are ACCESSORY
 children of the KIT line (and of each nested kit's line), with no `parentUnitAssetId`. Every member cascade

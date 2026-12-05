@@ -46,6 +46,13 @@ unit ("Wireless rack A"). On a job it collapses to a single line for the client
 but explodes to its members on warehouse documents, because packers need every
 component.
 
+**Kit accessories ("extras")** — a kit can carry Default / Optional extras (a stock
+item or a typed name) set on the kit page's Contents tab. On a job they ride with
+the kit line as accessory children, picked per job with "Edit accessories", packed
+with the kit and deployed once with it. They are never priced and never part of an
+ITEMIZED kit's total, and the kit row's quantity counts its members only. Warehouse
+documents list them under the kit; client documents do not.
+
 **Borrowing a unit from a kit** — when every unit of a model lives in a kit, a
 job can still take one unit (two receivers, not the whole rack): at pick the
 packer scans the unit and confirms "Take from kit". The kit then reads

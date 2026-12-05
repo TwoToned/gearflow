@@ -1,6 +1,6 @@
 # Borrowing units from kits, and kit accessories
 
-> _Owner: Jayden Nawotka · Status: design, approved approaches 2026-12-05. Part 1 (borrow from a kit) is implemented; Part 2 (kit accessories) is not yet._
+> _Owner: Jayden Nawotka · Status: design, approved approaches 2026-12-05. Part 1 (borrow from a kit) and Part 2 (kit accessories) are both built._
 
 Two independent pieces, built in this order:
 

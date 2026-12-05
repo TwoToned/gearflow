@@ -1057,6 +1057,17 @@ Never give it a second code path: expansion/reconcile/rescale go through `resolv
 by child LINE id. A site that filters accessory children by `assetId ?? bulkAssetId` must fall back to
 `child.id`, or custom accessories silently stop deploying under a narrowed ("Deploy Verified Only") call.
 
+### Kit accessories — extras are ACCESSORY children of the kit line, one resolver, one editor
+A kit's Default / Optional extras (`kitAccessories`: a stock `bulkAssetId` XOR free `name`, never priced, 200 per kit; writes in
+`kitAccessoriesWrites` each with an ids-only `undoNative`, FEATUREDOCS/09 and 48) expand as ACCESSORY children of the kit parent
+line through the SAME resolver as a model (`wantedSetForKit` in `computeWantedAccessorySet`, `convex/lib/fulfillment.ts`; a text extra
+is `kitCustomAccessoryKey` `k:<rowId>`, plan keys checked by `assertKitAccessoryPlanKeys`). Never write a second expander, and edit
+them only in `EditAccessoryPlanDialog` (`ModelAccessoriesManager` is the one list UI, owner-parameterised). Extras are out of
+`kitChildrenOf`, the `kit_added` count and an ITEMIZED kit's total, and the kit row's qty counts members only (`kitMemberCount`).
+**In the warehouse a member cascade reads `kitMemberLines` (drops ACCESSORY children) and extras move ONCE through
+`cascadeKitExtrasOut/In/Reverse`**; a new kit cascade that reads raw `childLines` moves them twice. Warehouse PDFs list extras under the kit,
+client documents do not.
+
 ### Prisma v7
 - Import from `@/generated/prisma/client` (NOT `@/generated/prisma`)
 - After schema changes: `pnpm exec prisma migrate dev` → `pnpm exec prisma generate` → restart dev

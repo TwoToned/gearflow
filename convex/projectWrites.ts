@@ -50,6 +50,7 @@ import { deleteAllForProjectCore } from "./projectCategories";
 import { liveRows, versionRows } from "./lib/versionScope";
 import { applyLineageAdd, applyVersionDeletePool } from "./lib/lineagePool";
 import { stampLocationMovement } from "./lib/locationMovement";
+import { isTextLine } from "./lib/textLine";
 import { listProjectVersions, createLiveVersionForProject } from "./lib/projectVersionState";
 
 /**
@@ -1579,8 +1580,8 @@ export async function duplicateCore(
         ...(li.excludeFromRoi === true ? { excludeFromRoi: true } : {}),
         // BK-E4 — "Charge as extra" (billed beside its group's bundle) is part of what the line IS, so a copy keeps it.
         ...(li.chargeAsExtra === true ? { chargeAsExtra: true } : {}),
-        isKitChild: false,
-        status: "QUOTED",
+        // A text line is words and a place, nothing else: no child flag, no status (convex/lib/textLine.ts).
+        ...(isTextLine(li) ? {} : { isKitChild: false, status: "QUOTED" }),
         createdAt: now,
         updatedAt: now,
       } as Record<string, unknown> as never);
@@ -1830,8 +1831,8 @@ export const saveAsTemplateNative = mutation({
         ...(li.excludeFromRoi === true ? { excludeFromRoi: true } : {}),
         // BK-E4 — "Charge as extra" (billed beside its group's bundle) is part of what the line IS, so a copy keeps it.
         ...(li.chargeAsExtra === true ? { chargeAsExtra: true } : {}),
-        isKitChild: false,
-        status: "QUOTED",
+        // A text line is words and a place, nothing else: no child flag, no status (convex/lib/textLine.ts).
+        ...(isTextLine(li) ? {} : { isKitChild: false, status: "QUOTED" }),
         createdAt: now,
         updatedAt: now,
       } as Record<string, unknown> as never);

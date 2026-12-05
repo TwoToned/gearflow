@@ -6,6 +6,7 @@ import { resolveClientContactDisplay } from "./lib/clientContactCore";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { liveRows } from "./lib/versionScope";
+import { isTextLine } from "./lib/textLine";
 
 /**
  * Thin CRUD for Client (Convex table "clients"). GENERATED — Phase 2/5.
@@ -169,7 +170,7 @@ export const detail = query({
     const projects = await Promise.all(
       clientProjects.map(async (p) => {
         const lineItems = await liveRows(ctx, p, "projectLineItems");
-        const lineItemCount = lineItems.filter((li) => li.organizationId === orgId).length;
+        const lineItemCount = lineItems.filter((li) => li.organizationId === orgId && !isTextLine(li)).length;
         return { ...p, _count: { lineItems: lineItemCount } };
       }),
     );

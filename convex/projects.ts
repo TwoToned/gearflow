@@ -1,6 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { query, mutation, type QueryCtx } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
+import { isTextLine } from "./lib/textLine";
 import { bumpCountersForTable } from "./lib/counters";
 import { matchesSearch, compareValues, paginateItems } from "./lib/listQuery";
 import * as enums from "./lib/validators";
@@ -232,7 +233,7 @@ export const listTemplates = query({
           name: p.name,
           type: p.type ?? null,
           clientName: client && client.organizationId === orgId ? client.name : null,
-          lineCount: lines.filter((l) => !l.isKitChild).length,
+          lineCount: lines.filter((l) => !l.isKitChild && !isTextLine(l)).length,
           updatedAt: p.updatedAt ?? null,
         };
       }),

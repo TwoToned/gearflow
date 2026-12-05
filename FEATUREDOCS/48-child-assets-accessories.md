@@ -809,3 +809,7 @@ with the parent exactly as above.
   logs "No reason recorded").
 - **De-prep scan.** A serial tag carries its `assetId` to `deprepItems`, so THAT unit de-preps; an accessory
   tag goes through the unit-level `DEPREP`; a bulk bin asks for a count and matches only that bin's units.
+
+- **Kit accessories UI.** A kit's accessories are managed on the kit page's Contents tab under "Accessories"
+  (FEATUREDOCS/09). It reuses `ModelAccessoriesManager` with `owner: { kind: "kit" }`: a kit offers only a bulk
+  asset or a typed name (never a serialised model), and the model page's behaviour is unchanged.

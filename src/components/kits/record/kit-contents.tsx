@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { LineRowList, visibleRowIds } from "@/components/ui/line-row";
 import { ListSegments } from "@/components/ui/list-page-parts";
 import { inKitSegment, KIT_SEGMENTS, type KitMember, type KitSegmentKey } from "@/lib/kit-record";
+import { KitAccessories } from "./kit-accessories";
 import { plural } from "@/lib/list-write-toast";
 import { useRowSelection } from "@/lib/primitives/use-row-selection";
 import type { ActionMenuSpec, BulkAction, FactColumn, LineRowData } from "@/lib/primitives/types";
@@ -40,7 +41,11 @@ function rowOf(m: KitMember, menu: ActionMenuSpec, open: (m: KitMember) => void)
  * row ⋯ and a bulk bar. Present / Missing is the server's derived state, never a stored flag, so there is
  * no `Mark missing` verb (it would be a second source of truth).
  */
-export function KitContentsTab({ members, menu, bulk, onAdd, onAddBulk, onCheck, onSelection }: {
+export function KitContentsTab({ kitId, orgId, mayUpdate, members, menu, bulk, onAdd, onAddBulk, onCheck, onSelection }: {
+  kitId: string;
+  orgId: string | undefined;
+  /** `kit:update`: the Accessories section's edit controls are absent without it. */
+  mayUpdate: boolean;
   members: KitMember[];
   menu: (m: KitMember) => ActionMenuSpec;
   bulk: (rows: KitMember[]) => BulkAction[];
@@ -76,6 +81,7 @@ export function KitContentsTab({ members, menu, bulk, onAdd, onAddBulk, onCheck,
       <div className="flex items-center gap-3 border-t border-line pt-2 text-caption text-muted">
         <span>{plural(shown.length, "item")}{members.some((m) => m.missing) ? ` · ${members.filter((m) => m.missing).length} missing` : ""}</span>
       </div>
+      <KitAccessories kitId={kitId} orgId={orgId} canEdit={mayUpdate} />
       {selection.count > 0 ? <BulkBar selection={selection} actions={bulk(chosen)} noun="item" /> : null}
     </div>
   );

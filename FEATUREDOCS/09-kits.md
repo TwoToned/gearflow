@@ -332,3 +332,11 @@ feature, not part of membership resync.
   the batch. There is no bulk `Duplicate` (a copy needs a tag reserved per kit and a decision on members).
 - `Condition` is a filter word (`kitsList.listPage` `conditionIn`; absent reads GOOD). Page ⋯: `Export this view (CSV)`
   (`exportKitsView`, no cost) and `Show retired kits`.
+
+## Kit accessories on the kit page
+
+A kit's Default / Optional accessories ("extras": a bulk stock item or a typed name, never priced) are
+managed on the kit page's **Contents** tab under **Accessories** (`src/components/kits/record/kit-accessories.tsx`,
+live from `kitAccessories.listByKit`). Add / Edit / Remove are absent without `kit:update`; each write announces
+ONE toast whose Undo is `kitAccessoriesWrites.undoNative` (ids only, `useKitAccessoryWrites`). The 200-row cap and
+duplicate refusals are the server's own messages.

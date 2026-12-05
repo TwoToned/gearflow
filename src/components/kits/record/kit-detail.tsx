@@ -73,10 +73,10 @@ function headerMeta(kit: NativeKitDetail, items: number): string[] {
 type Verbs = ReturnType<typeof useKitVerbs>;
 
 /** The non-Overview tab bodies. */
-function TabBody({ tab, kit, members, verbs, onSelection }: { tab: KitTabKey; kit: NativeKitDetail; members: KitMember[]; verbs: Verbs; onSelection: (n: number) => void }) {
+function TabBody({ tab, kit, orgId, members, verbs, onSelection }: { tab: KitTabKey; kit: NativeKitDetail; orgId: string | undefined; members: KitMember[]; verbs: Verbs; onSelection: (n: number) => void }) {
   const may = verbs.mayUpdate;
   if (tab === "contents") {
-    return <KitContentsTab members={members} menu={verbs.memberMenu} bulk={verbs.memberBulk} onSelection={onSelection} onAdd={may ? () => verbs.setDialog("add") : undefined} onAddBulk={may ? () => verbs.setDialog("addBulk") : undefined} onCheck={verbs.checkByScanning} />;
+    return <KitContentsTab kitId={kit.id} orgId={orgId} mayUpdate={may} members={members} menu={verbs.memberMenu} bulk={verbs.memberBulk} onSelection={onSelection} onAdd={may ? () => verbs.setDialog("add") : undefined} onAddBulk={may ? () => verbs.setDialog("addBulk") : undefined} onCheck={verbs.checkByScanning} />;
   }
   if (tab === "checks") return <KitChecksTab kitId={kit.id} checkMode={((kit as unknown as Record<string, unknown>).checkMode as string) || "KIT_LEVEL"} />;
   return tab === "history" ? <KitHistoryTab kit={kit} /> : <KitFilesTab kit={kit} />;
@@ -111,7 +111,7 @@ function KitView({ kit, orgId }: { kit: NativeKitDetail; orgId: string | undefin
         ) : (
           <div className="flex gap-8">
             <div className="min-w-0 flex-1" role="tabpanel" aria-labelledby={`kit-${tab}`}>
-              <TabBody tab={tab} kit={kit} members={members} verbs={verbs} onSelection={setSelected} />
+              <TabBody tab={tab} kit={kit} orgId={orgId} members={members} verbs={verbs} onSelection={setSelected} />
             </div>
             <KitRail kit={kit} />
           </div>

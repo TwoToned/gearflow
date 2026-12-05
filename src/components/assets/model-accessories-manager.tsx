@@ -24,25 +24,34 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useModelAccessoryWrites } from "@/hooks/use-model-accessories-writes";
+import { useKitAccessoryWrites } from "@/hooks/use-kit-accessory-writes";
 import { useConvex, useConvexAuth } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { useActiveOrganization } from "@/lib/auth-client";
 
 type Inclusion = "DEFAULT" | "OPTIONAL";
 
-type BulkAccessory = {
+/** A model's or a kit's accessories share one manager; kit rows may also be free text (never a model's). */
+export type AccessoryOwner = { kind: "model" | "kit"; id: string };
+
+/** One accessory row as the manager shows it (`label` is already resolved by the owner's page). */
+export type AccessoryRow = {
   id: string;
   quantity: number;
   inclusion?: Inclusion;
-  bulkAsset?: { assetTag?: string | null; model?: { name?: string | null } | null } | null;
+  label: string;
 };
 
 interface Props {
-  modelId: string;
-  bulkAccessories: BulkAccessory[];
-  /** Called after an add/remove/update so the parent detail page can refetch. */
+  owner: AccessoryOwner;
+  accessories: AccessoryRow[];
+  /** Edit controls are ABSENT (not disabled) without the owner's update permission. Default true. */
+  canEdit?: boolean;
+  /** Called after an add/remove/update so the parent detail page can refetch (the model page; a kit subscribes live). */
   onChanged?: () => void;
 }
+
+type AddValues = { bulkAssetId?: string; name?: string; quantity: number; inclusion: Inclusion };
 
 const INCLUSION_LABEL: Record<Inclusion, string> = {
   DEFAULT: "default",
@@ -59,7 +68,7 @@ function EditAccessoryDialog({
   onSave,
   saving,
 }: {
-  accessory: BulkAccessory;
+  accessory: AccessoryRow;
   onClose: () => void;
   onSave: (values: { quantity: number; inclusion: Inclusion }) => void;
   saving: boolean;
@@ -71,7 +80,7 @@ function EditAccessoryDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Edit {accessory.bulkAsset?.model?.name ?? accessory.bulkAsset?.assetTag}</DialogTitle>
+          <DialogTitle>Edit {accessory.label}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3 py-2">
           <div className="space-y-2">
@@ -107,21 +116,45 @@ function EditAccessoryDialog({
   );
 }
 
-export function ModelAccessoriesManager({ modelId, bulkAccessories, onChanged }: Props) {
-  const [open, setOpen] = useState(false);
+/** The owner's writes behind one shape. A model keeps its refetch + plain toast; a kit announces its own toast with Undo. */
+function useOwnerWrites(owner: AccessoryOwner) {
+  const model = useModelAccessoryWrites();
+  const kit = useKitAccessoryWrites();
+  if (owner.kind === "kit") {
+    return {
+      add: (v: AddValues) => kit.add(owner.id, v),
+      update: (id: string, v: { quantity: number; inclusion: Inclusion }) => kit.update(id, v),
+      remove: (id: string) => kit.remove(id),
+    };
+  }
+  return {
+    add: (v: AddValues) => model.add(owner.id, { bulkAssetId: v.bulkAssetId as string, quantity: v.quantity, inclusion: v.inclusion }),
+    update: (id: string, v: { quantity: number; inclusion: Inclusion }) => model.update(owner.id, id, v),
+    remove: (id: string) => model.remove(owner.id, id),
+  };
+}
+
+type Source = "stock" | "name";
+const SOURCE_LABEL: Record<Source, string> = { stock: "Stock item", name: "Typed name" };
+
+/** Add dialog. A kit may also take a typed name (no stock); a model only a bulk asset. Overlays are Radix (Select, Dialog). */
+function AddAccessoryDialog({ owner, open, onOpenChange, adding, onAdd }: {
+  owner: AccessoryOwner;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  adding: boolean;
+  onAdd: (v: AddValues) => Promise<boolean>;
+}) {
+  const [source, setSource] = useState<Source>("stock");
   const [bulkId, setBulkId] = useState("");
-  const [bulkQty, setBulkQty] = useState(1);
+  const [name, setName] = useState("");
+  const [qty, setQty] = useState(1);
   const [inclusion, setInclusion] = useState<Inclusion>("DEFAULT");
-
-  const [editing, setEditing] = useState<BulkAccessory | null>(null);
-
-  const refresh = () => onChanged?.();
-  const hasAny = bulkAccessories.length > 0;
-  const writes = useModelAccessoryWrites();
   const convex = useConvex();
   const { isAuthenticated } = useConvexAuth();
   const { data: activeOrg } = useActiveOrganization();
   const orgId = activeOrg?.id;
+  const isKit = owner.kind === "kit";
 
   const { data: availableBulk = [] } = useServerQuery({
     queryKey: ["model-accessory-bulk", orgId, isAuthenticated],
@@ -131,101 +164,49 @@ export function ModelAccessoriesManager({ modelId, bulkAccessories, onChanged }:
       >,
     enabled: open && !!orgId && isAuthenticated,
   });
-
-  const add = useServerMutation({
-    mutationFn: () => writes.add(modelId, { bulkAssetId: bulkId, quantity: bulkQty, inclusion }),
-    onSuccess: () => {
-      toast.success("Accessory added");
-      setBulkId("");
-      setBulkQty(1);
-      setInclusion("DEFAULT");
-      setOpen(false);
-      refresh();
-    },
-    onError: (e) => toast.error(e.message),
-  });
-  const remove = useServerMutation({
-    mutationFn: (id: string) => writes.remove(modelId, id),
-    onSuccess: () => {
-      toast.success("Accessory removed");
-      refresh();
-    },
-    onError: (e) => toast.error(e.message),
-  });
-  const update = useServerMutation({
-    mutationFn: (values: { quantity: number; inclusion: Inclusion }) => {
-      if (!editing) throw new Error("Nothing to edit");
-      return writes.update(modelId, editing.id, values);
-    },
-    onSuccess: () => {
-      toast.success("Accessory updated");
-      setEditing(null);
-      refresh();
-    },
-    onError: (e) => toast.error(e.message),
-  });
+  const typed = isKit && source === "name";
+  const ready = typed ? name.trim().length > 0 : !!bulkId;
+  const submit = async () => {
+    const ok = await onAdd({ ...(typed ? { name } : { bulkAssetId: bulkId }), quantity: qty, inclusion });
+    if (!ok) return;
+    setBulkId("");
+    setName("");
+    setQty(1);
+    setInclusion("DEFAULT");
+  };
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="t-overline text-muted">
-          Accessories
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add accessory</DialogTitle>
+        </DialogHeader>
+        <p className="text-caption text-muted">
+          Default accessories auto-attach when this {owner.kind} is added to a project
+          (the PM can deselect one per line). Optional accessories are offered as
+          a pick at add-time and never auto-attach.
         </p>
-        <Button size="sm" variant="line" onClick={() => setOpen(true)}>
-          <Plus className="mr-1 h-3.5 w-3.5" /> Add
-        </Button>
-      </div>
-
-      {!hasAny ? (
-        <div className="rounded-[var(--r)] border-2 border-dashed border-line-2 p-4 text-center text-ui-text text-muted">
-          <Cable className="mx-auto mb-1 h-5 w-5 opacity-60" />
-          No accessories yet. Defaults travel with every asset of this model onto
-          projects automatically; optionals are offered as a pick when adding to a
-          project.
-        </div>
-      ) : (
-        <ul className="space-y-1.5">
-          {bulkAccessories.map((c) => (
-            <li key={c.id} className="flex items-center gap-2 text-ui-text">
-              <span className="text-muted select-none">└─</span>
-              <span className="font-medium text-ink">
-                <span className="t-data tabular-nums">{c.quantity}×</span> {c.bulkAsset?.model?.name ?? c.bulkAsset?.assetTag}
-              </span>
-              <span className="ml-auto text-badge text-muted">
-                {INCLUSION_LABEL[c.inclusion ?? "DEFAULT"]}
-              </span>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="touch-target size-7"
-                onClick={() => setEditing(c)}
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="touch-target size-7"
-                onClick={() => remove.mutate(c.id)}
-              >
-                <X className="h-3.5 w-3.5" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Add accessory</DialogTitle>
-          </DialogHeader>
-          <p className="text-caption text-muted">
-            Default accessories auto-attach when this model is added to a project
-            (the PM can deselect one per line). Optional accessories are offered as
-            a pick at add-time and never auto-attach.
-          </p>
-          <div className="space-y-3 py-2">
+        <div className="space-y-3 py-2">
+          {isKit ? (
+            <div className="space-y-2">
+              <Label>Accessory is</Label>
+              <Select value={source} onValueChange={(v) => setSource(v as Source)}>
+                <SelectTrigger aria-label="Accessory is">
+                  <SelectValue>{SOURCE_LABEL[source]}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="stock">Stock item (bulk asset)</SelectItem>
+                  <SelectItem value="name">Typed name (not in inventory)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
+          {typed ? (
+            <div className="space-y-2">
+              <Label htmlFor="acc-name">Name</Label>
+              <Input id="acc-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+            </div>
+          ) : (
             <div className="space-y-2">
               <Label>Bulk asset</Label>
               <ComboboxPicker
@@ -240,36 +221,120 @@ export function ModelAccessoriesManager({ modelId, bulkAccessories, onChanged }:
                 searchPlaceholder="Search bulk assets..."
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="acc-qty">Quantity per asset</Label>
-              <Input
-                id="acc-qty"
-                type="number"
-                min={1}
-                value={bulkQty}
-                onChange={(e) => setBulkQty(Number(e.target.value))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Inclusion</Label>
-              <Select value={inclusion} onValueChange={(v) => setInclusion(v as Inclusion)}>
-                <SelectTrigger>
-                  <SelectValue>{INCLUSION_LABEL[inclusion]}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="DEFAULT">Default (auto-attaches)</SelectItem>
-                  <SelectItem value="OPTIONAL">Optional (PM picks at add-time)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <DialogFooter>
-              <Button disabled={!bulkId} loading={add.isPending} onClick={() => add.mutate()}>
-                Add
-              </Button>
-            </DialogFooter>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="acc-qty">{isKit ? "Quantity" : "Quantity per asset"}</Label>
+            <Input id="acc-qty" type="number" min={1} value={qty} onChange={(e) => setQty(Number(e.target.value))} />
           </div>
-        </DialogContent>
-      </Dialog>
+          <div className="space-y-2">
+            <Label>Inclusion</Label>
+            <Select value={inclusion} onValueChange={(v) => setInclusion(v as Inclusion)}>
+              <SelectTrigger aria-label="Inclusion">
+                <SelectValue>{INCLUSION_LABEL[inclusion]}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="DEFAULT">Default (auto-attaches)</SelectItem>
+                <SelectItem value="OPTIONAL">Optional (PM picks at add-time)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button disabled={!ready} loading={adding} onClick={() => void submit()}>
+              Add
+            </Button>
+          </DialogFooter>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function ModelAccessoriesManager({ owner, accessories, canEdit = true, onChanged }: Props) {
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<AccessoryRow | null>(null);
+  const writes = useOwnerWrites(owner);
+  const isModel = owner.kind === "model";
+  const hasAny = accessories.length > 0;
+  /** A model keeps its plain toast + refetch; a kit's write already announced itself (with Undo) and the page is live. */
+  const landed = (msg: string) => {
+    if (isModel) toast.success(msg);
+    onChanged?.();
+  };
+  const fail = (e: Error) => toast.error(e.message);
+
+  const add = useServerMutation({
+    mutationFn: async (v: AddValues) => (await writes.add(v)) !== false,
+    onSuccess: (ok) => {
+      if (ok === false) return;
+      landed("Accessory added");
+      setOpen(false);
+    },
+    onError: fail,
+  });
+  const remove = useServerMutation({
+    mutationFn: async (id: string) => void (await writes.remove(id)),
+    onSuccess: () => landed("Accessory removed"),
+    onError: fail,
+  });
+  const update = useServerMutation({
+    mutationFn: async (values: { quantity: number; inclusion: Inclusion }) => {
+      if (!editing) throw new Error("Nothing to edit");
+      return void (await writes.update(editing.id, values));
+    },
+    onSuccess: () => {
+      landed("Accessory updated");
+      setEditing(null);
+    },
+    onError: fail,
+  });
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="t-overline text-muted">
+          Accessories
+        </p>
+        {canEdit ? (
+          <Button size="sm" variant="line" onClick={() => setOpen(true)}>
+            <Plus className="mr-1 h-3.5 w-3.5" /> Add
+          </Button>
+        ) : null}
+      </div>
+
+      {!hasAny ? (
+        <div className="rounded-[var(--r)] border-2 border-dashed border-line-2 p-4 text-center text-ui-text text-muted">
+          <Cable className="mx-auto mb-1 h-5 w-5 opacity-60" />
+          No accessories yet. Defaults travel with every {isModel ? "asset of this model" : "copy of this kit"} onto
+          projects automatically; optionals are offered as a pick when adding to a
+          project.
+        </div>
+      ) : (
+        <ul className="space-y-1.5">
+          {accessories.map((c) => (
+            <li key={c.id} className="flex items-center gap-2 text-ui-text">
+              <span className="text-muted select-none">└─</span>
+              <span className="font-medium text-ink">
+                <span className="t-data tabular-nums">{c.quantity}×</span> {c.label}
+              </span>
+              <span className="ml-auto text-badge text-muted">
+                {INCLUSION_LABEL[c.inclusion ?? "DEFAULT"]}
+              </span>
+              {canEdit ? (
+                <>
+                  <Button size="icon" variant="ghost" className="touch-target size-7" aria-label={`Edit ${c.label}`} onClick={() => setEditing(c)}>
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button size="icon" variant="ghost" className="touch-target size-7" aria-label={`Remove ${c.label}`} onClick={() => remove.mutate(c.id)}>
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {canEdit ? <AddAccessoryDialog owner={owner} open={open} onOpenChange={setOpen} adding={add.isPending} onAdd={(v) => add.mutateAsync(v).catch(() => false)} /> : null}
 
       {editing && (
         <EditAccessoryDialog

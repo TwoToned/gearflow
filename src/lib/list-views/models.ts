@@ -50,13 +50,13 @@ export const MODEL_ITEM_SORT_KEY = "name";
  * ⋯ › Columns (D43): cost data is never on by default. Day rate is what the client pays, so it shows.
  */
 export const MODEL_COLUMNS: FactColumn[] = [
-  { id: "owned", header: "Owned", align: "end", sortKey: "owned" },
-  { id: "available", header: "Available", align: "end", sortKey: "available" },
-  { id: "dayRate", header: "Day rate", align: "end", sortKey: "dailyRate" },
-  { id: "value", header: "Value", align: "end", sortKey: "replacementCost", optional: true },
+  { id: "owned", header: "Owned", align: "end", sortKey: "owned", nowrap: true },
+  { id: "available", header: "Available", align: "end", sortKey: "available", nowrap: true },
+  { id: "dayRate", header: "Day rate", align: "end", sortKey: "dailyRate", nowrap: true },
+  { id: "value", header: "Value", align: "end", sortKey: "replacementCost", optional: true, nowrap: true },
   // Derived on read from the revenue allocation over fleet capital (`roi.modelRoiPercents`); absent for a key without financials.
-  { id: "roi", header: "ROI", align: "end", optional: true },
-  { id: "type", header: "Type", sortKey: "assetType", optional: true },
+  { id: "roi", header: "ROI", align: "end", optional: true, nowrap: true },
+  { id: "type", header: "Type", sortKey: "assetType", optional: true, nowrap: true },
   { id: "tags", header: "Tags", optional: true },
 ];
 

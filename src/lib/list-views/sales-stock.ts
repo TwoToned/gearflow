@@ -32,11 +32,11 @@ export const SALES_STOCK_ITEM_HEADER = "Item";
 export const SALES_STOCK_ITEM_SORT_KEY = "name";
 
 export const SALES_STOCK_COLUMNS: FactColumn[] = [
-  { id: "onHand", header: "On hand", align: "end" },
-  { id: "reserved", header: "Reserved", align: "end" },
-  { id: "available", header: "Available", align: "end", sortKey: "available" },
-  { id: "reorderAt", header: "Reorder at", align: "end", sortKey: "reorderLevel" },
-  { id: "price", header: "Price", align: "end", sortKey: "salePrice" },
+  { id: "onHand", header: "On hand", align: "end", nowrap: true },
+  { id: "reserved", header: "Reserved", align: "end", nowrap: true },
+  { id: "available", header: "Available", align: "end", sortKey: "available", nowrap: true },
+  { id: "reorderAt", header: "Reorder at", align: "end", sortKey: "reorderLevel", nowrap: true },
+  { id: "price", header: "Price", align: "end", sortKey: "salePrice", nowrap: true },
 ];
 
 export function salesStockQueryArgs(state: ListUrlState) {

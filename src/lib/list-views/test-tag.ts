@@ -51,11 +51,11 @@ export const TEST_TAG_ITEM_SORT_KEY = "description";
 
 /** Last test / Result / Next due / Tester by default; Class, Type, Profile and Linked asset are opt-in. */
 export const TEST_TAG_COLUMNS: FactColumn[] = [
-  { id: "lastTest", header: "Last test", sortKey: "lastTest" },
-  { id: "result", header: "Result", sortKey: "state" },
-  { id: "nextDue", header: "Next due", sortKey: "nextDue" },
-  { id: "tester", header: "Tester" },
-  { id: "class", header: "Class", sortKey: "equipmentClass", optional: true },
+  { id: "lastTest", header: "Last test", sortKey: "lastTest", nowrap: true },
+  { id: "result", header: "Result", sortKey: "state", nowrap: true },
+  { id: "nextDue", header: "Next due", sortKey: "nextDue", nowrap: true },
+  { id: "tester", header: "Tester", className: "min-w-40" },
+  { id: "class", header: "Class", sortKey: "equipmentClass", optional: true, nowrap: true },
   { id: "type", header: "Appliance type", sortKey: "applianceType", optional: true },
   { id: "profile", header: "Profile", optional: true },
   { id: "asset", header: "Linked asset", optional: true },

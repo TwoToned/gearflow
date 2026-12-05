@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadDocFor } from "./lib/auth";
@@ -91,13 +91,14 @@ function sweepAssetConflicts(g: OrgGraph, here: ReturnType<typeof collectHereAss
 /** Append the kit-borrow conflicts the sweep did not already report (same line + asset key). */
 function mergeKitConflicts(
   conflicts: ConflictRow[],
-  kitHits: Awaited<ReturnType<typeof kitBorrowConflicts>>,
+  kitHits: Awaited<ReturnType<typeof kitBorrowConflicts>>["rows"],
   modelMap: OrgGraph["modelMap"],
 ) {
-  const seen = new Set(conflicts.map((c) => `${c.lineItemId}:${c.assetId}`));
+  const swept = new Set(conflicts.map((c) => `${c.lineItemId}:${c.assetId}`));
+  const seen = new Set<string>();
   for (const k of kitHits) {
-    const key = `${k.lineItemId}:${k.assetId}`;
-    if (seen.has(key)) continue;
+    const key = `${k.lineItemId}:${k.assetId}:${k.conflictingLineItemId}`;
+    if (swept.has(`${k.lineItemId}:${k.assetId}`) || seen.has(key)) continue;
     seen.add(key);
     conflicts.push({
       lineItemId: k.lineItemId,
@@ -135,8 +136,11 @@ export const projectConflicts = query({
     const kitLines = g.lineItems.filter(
       (l) => l.projectId === projectId && l.status !== "CANCELLED" && !!l.kitId && !l.isKitChild && l.versionId != null && l.versionId === project.liveVersionId,
     );
-    const kitHits = await kitBorrowConflicts(ctx, { orgId, projectId, startMs, endMs, now: Date.now() }, heldAssets, kitLines);
-    return mergeKitConflicts(conflicts, kitHits, g.modelMap);
+    const kit = await kitBorrowConflicts(ctx, { orgId, projectId, startMs, endMs, now: Date.now() }, heldAssets, kitLines);
+    const merged = mergeKitConflicts(conflicts, kit.rows, g.modelMap);
+    // A cut kit-borrow read with nothing found is UNKNOWN, not "no conflicts": throw so the readiness check reads "not checked".
+    if (kit.cut && merged.length === 0) throw new ConvexError("KIT_BORROW_CHECK_INCOMPLETE");
+    return merged;
   },
 });
 

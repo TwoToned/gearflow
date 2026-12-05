@@ -69,6 +69,7 @@ function pipeline(docs: Array<Record<string, unknown>>, extraStatus?: string): D
   const tree = reconstructScope(items, indexChildren(items), { unitsByLineItem: indexUnits([]), depth: 2 });
   const attached = attachAssetBulkAssetTree(attachLineItemTree(tree, maps), new Map(), bulkMap);
   const enriched = attached.map((li) => ({ ...li, categoryName: null, supplierName: null, locationName: null })) as unknown as DocumentLineItem[];
+  // Positional args: no categories, then no sub-hire groups.
   return structureLineItems(enriched, [], { expandProjectGroups: true, packerSort: false }, []);
 }
 
@@ -95,13 +96,32 @@ describe("kit extras on documents (full pipeline)", () => {
     expect(t.search(/Spare gaffer tape/)).toBeGreaterThan(t.search(/Mic Kit Case/));
   });
 
-  it("return sheet and docket keep it", async () => {
-    const ret = await text(<ReturnSheetDocument data={data(pipeline(kitDocs("CHECKED_OUT")))} />);
-    const docket = await text(<DeliveryDocketDocument data={data(pipeline(kitDocs("CHECKED_OUT")))} />);
-    for (const t of [ret, docket]) {
-      expect(t).toMatch(/Mic Kit Case/);
-      expect(t).toMatch(/Safety Clamp/);
-      expect(t).toMatch(/Spare gaffer tape/);
+  it("return sheet keeps it", async () => {
+    const t = await text(<ReturnSheetDocument data={data(pipeline(kitDocs("CHECKED_OUT")))} />);
+    expect(t).toMatch(/Mic Kit Case/);
+    expect(t).toMatch(/Safety Clamp/);
+    expect(t).toMatch(/Spare gaffer tape/);
+  });
+
+  it("docket keeps it", async () => {
+    const t = await text(<DeliveryDocketDocument data={data(pipeline(kitDocs("CHECKED_OUT")))} />);
+    expect(t).toMatch(/Mic Kit Case/);
+    expect(t).toMatch(/Safety Clamp/);
+    expect(t).toMatch(/Spare gaffer tape/);
+  });
+
+  it("the kit row's qty counts members only, with or without extras", async () => {
+    const kitRowLine = (t: string) => t.split("\n").find((l) => l.includes("Mic Kit Case"));
+    const docs: Array<[string, (d: DocData) => Parameters<typeof renderPdfPages>[0], string]> = [
+      ["packing list", (d) => <PackingListDocument data={d} />, "CONFIRMED"],
+      ["return sheet", (d) => <ReturnSheetDocument data={d} />, "CHECKED_OUT"],
+      ["docket", (d) => <DeliveryDocketDocument data={d} />, "CHECKED_OUT"],
+    ];
+    for (const [name, el, status] of docs) {
+      const withX = kitRowLine(await text(el(data(pipeline(kitDocs(status))))));
+      const without = kitRowLine(await text(el(data(pipeline(kitDocs(status, false))))));
+      expect(withX, name).toBeDefined();
+      expect(withX, name).toEqual(without);
     }
   });
 

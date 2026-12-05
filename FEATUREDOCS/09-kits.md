@@ -48,6 +48,7 @@ and unbookable too.
   (`Incomplete · 2 on other jobs`), and the Contents row says `On job #2360`, never `Missing`. A borrow alone
   does not block the date-agnostic booking gate and is not "reported missing" at check-out; any other missing
   member or the marker still does. A cut read makes the state unknown (a dash), never a guess.
+  Copy (`src/lib/kit-record.ts`): `Incomplete · {n} on job #N`, `Incomplete · {n} on other jobs`, contents row `On job #N`.
 - **Reserved**: a parent kit line on the LIVE version of a confirmed-or-later job that has not ended.
   A reservation never blocks adding the kit to a job (the dated double-booking check owns clashes).
 - **The stored `INCOMPLETE` is the human-cleared "reported missing" marker** (review ruling on D75). A

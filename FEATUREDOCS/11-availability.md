@@ -393,10 +393,10 @@ overlaps). Either direction names the kit job / borrowing job and the asset. The
 A kit clashes with another job in time through ONE function, `availabilityCore.findKitConflict` (`kitsList.kitClash`,
 `addKitNative` and the group-template apply all call it): `via: "booking"` (the kit is a live parent line on another
 job over the dates), `via: "borrow"` (a member unit is held by another job; the clash names that job and the unit's tag)
-or `via: "unknown"` (the borrow read was cut: refused, never treated as free). The write refuses `KIT_DOUBLE_BOOKED`.
+or `via: "unknown"` (the borrow read was cut: refused, never treated as free). `addKitNative` refuses `KIT_DOUBLE_BOOKED`; the group-template apply (`groupTemplatesWrites.ts`) instead pushes a `kitWarnings` entry and skips that kit.
 "Is the kit booked on another job" is one rule too: `liveKitBookings` / `kitBookedOnAnotherJob`, shared with the borrow
 guard. A borrow holds its unit over `[start, max(end, now)]` while it is not returned (`kitBorrow.ts`), so an overdue
 unit still blocks today; a dateless job always overlaps. The booking gate (`loadKitBookingGate`) is about state and
-ignores borrows. The date-move read below uses the same helpers; when its read is cut it throws
+ignores borrows. The date-move read above uses the same helpers; when its read is cut it throws
 `KIT_BORROW_CHECK_INCOMPLETE`, which the UI shows as "not checked" (never as no clash). Nested kit-in-kit borrows are not
 flagged on a date move (known limitation).

@@ -30407,6 +30407,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "agentReachable": true,
     "args": [
       {
+        "name": "accessoryPlan",
+        "optional": true,
+        "type": "object"
+      },
+      {
         "name": "actor",
         "optional": false,
         "type": "object"
@@ -30503,7 +30508,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "efff8403a7c57e2b",
+    "argsSha": "5699c370742553b7",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,

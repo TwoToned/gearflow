@@ -579,6 +579,18 @@ every warehouse doc and is hidden on quote/invoice, same as any accessory
 Tests: `convex/customAccessories.test.ts` (expand, plan exclude/add, reconcile in/out, prep→deploy→return),
 `accessory-plan-editor.test.ts`, `custom-accessory-fields.smoke.test.tsx`.
 
+## Kit accessories (kit lines)
+
+A kit line expands the kit's `kitAccessories` rows (Default / Optional, stock or free text) as ACCESSORY children of the
+kit parent line, through the same resolver a model line uses: the kit branch of `computeWantedAccessorySet`
+(`wantedSetForKit`) calls `isWantedModelBulk` / `resolveWantedModelBulkEntry` / `isCustomAccessoryOn`, with free-text rows
+keyed `kitCustomAccessoryKey` (`k:<rowId>`). `addKitNative` takes an optional `accessoryPlan` (absent = every Default),
+stored on the kit line; `updateAccessoryPlanNative` and `resyncProjectAccessoriesNative` accept a kit line and keep every
+existing gate (deployed lock, no bypass). A kit line's plan keys must be this kit's own rows
+(`assertKitAccessoryPlanKeys`, `convex/lib/kitAccessoryPlan.ts`). Extras carry no price, live in the kit line's version
+and never enter the ITEMIZED sum or `kitChildrenOf`; `Sync kits` (members only) is untouched. Warehouse cascades for kit
+extras are a separate step.
+
 ## Not in v1
 
 Bulk parents (only serialised assets can be parents), nested accessories,

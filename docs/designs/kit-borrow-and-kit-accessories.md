@@ -196,14 +196,10 @@ quantity override). Absent plan = every Default, no Optionals.
 
 ### Resolver
 
-Today accessory resolution is three keyed paths, not one: `resolveLineAccessoryPlan` (by serialised
-`assetId`, fulfillment.ts:724-730), the by-model branch of `expandAccessoryChildLines`
-(fulfillment.ts:1003-1021) and `resolveCustomAccessories` (by `modelId`, fulfillment.ts:639-652). First
-step: factor the shared part — "template rows (Default/Optional, stock or free text) + an `accessoryPlan`
-⇒ effective set" — into one pure function (`applyAccessoryPlan`) the three existing paths call, with no
-behaviour change (tests pin it). Then add the kit source: `kitAccessoryTemplate(ctx, orgId, kitId)` feeds
-the same function for a kit parent line. Expansion, reconcile and `accessoryInclusion` stamping use the
-result; no second plan-application logic. Extras
+A kit branch in `computeWantedAccessorySet` (`wantedSetForKit`, `convex/lib/fulfillment.ts`) reads the kit's
+`kitAccessories` rows (org-checked, `.take(200)`) and feeds them through the SAME helpers a model line uses
+(`isWantedModelBulk`, `resolveWantedModelBulkEntry`, `isCustomAccessoryOn`), so there is no second plan-application
+logic. A kit line's plan keys are checked server-side against that kit's own rows (`assertKitAccessoryPlanKeys`). Extras
 become ACCESSORY children (`isKitChild: true`, `childKind: "ACCESSORY"`, `parentLineItemId` = kit parent
 line, `parentUnitAssetId` absent — the kit has no serialised parent unit). Each extra's quantity = kit
 accessory quantity × kit line quantity (1 for a kit).

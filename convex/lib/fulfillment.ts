@@ -1102,6 +1102,8 @@ type ReconcileParentLine = {
   // parentLine above: a reconciled child must land in the SAME version as
   // the parent it belongs to, never unstamped.
   versionId: string | null | undefined;
+  /** A kit parent line: its extras come from the kit's `kitAccessories` rows (`wantedSetForKit`). */
+  kitId?: string | null;
 };
 
 type WantedSet = { wantSerialised: WantedSerialised; wantBulk: WantedBulk; wantCustom: WantedCustom };
@@ -1156,18 +1158,60 @@ async function wantedSetForModel(ctx: Ctx, parentLine: ReconcileParentLine, plan
   return { wantSerialised: new Map(), wantBulk, wantCustom: new Map() };
 }
 
+/** A kit's Default/Optional extras, org-checked (`by_kitId` is global) and bounded at the per-kit cap. */
+export async function kitAccessoriesOf(ctx: Ctx, organizationId: string, kitId: string) {
+  return (await ctx.db.query("kitAccessories").withIndex("by_kitId", (q) => q.eq("kitId", kitId)).take(200))
+    .filter((r) => r.organizationId === organizationId);
+}
+
+/** The wanted set for a kit parent line: the kit's stock extras go through the SAME `isWantedModelBulk` /
+ *  `resolveWantedModelBulkEntry` a model's bulk accessories do, its free-text extras through `isCustomAccessoryOn`
+ *  (keyed `kitCustomAccessoryKey`) — one plan-application rule, a different template source. */
+async function wantedSetForKit(ctx: Ctx, parentLine: ReconcileParentLine, plan: AccessoryPlan | null): Promise<WantedSet> {
+  const wantBulk: WantedBulk = new Map();
+  const wantCustom: WantedCustom = new Map();
+  const excluded = new Set(plan?.excluded ?? []);
+  const added = new Map((plan?.added ?? []).map((a) => [a.bulkAssetId, a]));
+  const parentQty = Math.max(parentLine.quantity, 1);
+  for (const r of await kitAccessoriesOf(ctx, parentLine.organizationId, parentLine.kitId!)) {
+    if (r.bulkAssetId) {
+      const b = { bulkAssetId: r.bulkAssetId, quantity: r.quantity, inclusion: r.inclusion };
+      if (isWantedModelBulk(b, excluded, added)) wantBulk.set(b.bulkAssetId, await resolveWantedModelBulkEntry(ctx, b, added, parentQty));
+    } else {
+      const want = wantedKitCustomEntry(r, excluded, added, parentQty);
+      if (want) wantCustom.set(want.key, want.entry);
+    }
+  }
+  return { wantSerialised: new Map(), wantBulk, wantCustom };
+}
+
+/** One free-text kit extra's wanted entry under the plan, or `null` when the plan leaves it off. */
+function wantedKitCustomEntry(
+  r: { id: string; name?: string; quantity: number; inclusion?: "DEFAULT" | "OPTIONAL" },
+  excluded: ReadonlySet<string>,
+  added: ReadonlyMap<string, { quantityPerParent?: number }>,
+  parentQty: number,
+): { key: string; entry: WantedCustomEntry } | null {
+  const key = kitCustomAccessoryKey(r.id);
+  const inclusion = r.inclusion ?? "DEFAULT";
+  if (!r.name || !isCustomAccessoryOn(inclusion, key, excluded, added, undefined)) return null;
+  const perParent = added.get(key)?.quantityPerParent ?? r.quantity;
+  return { key, entry: { name: r.name, perParent, quantity: perParent * parentQty, inclusion } };
+}
+
 /** The effective accessory set a plan resolves to for a parent line — same
  *  DEFAULT-minus-excluded / OPTIONAL-plus-added resolution as
  *  expandAccessoryChildLines, factored out so reconcileLineAccessoryChildren
  *  stays under the complexity ratchet (R-3.6). */
 async function computeWantedAccessorySet(ctx: Ctx, parentLine: ReconcileParentLine, plan: AccessoryPlan | null): Promise<WantedSet> {
   let base: WantedSet = { wantSerialised: new Map(), wantBulk: new Map(), wantCustom: new Map() };
-  if (parentLine.assetId) base = await wantedSetForAsset(ctx, parentLine.organizationId, parentLine.assetId, plan);
+  if (parentLine.kitId) base = await wantedSetForKit(ctx, parentLine, plan);
+  else if (parentLine.assetId) base = await wantedSetForAsset(ctx, parentLine.organizationId, parentLine.assetId, plan);
   else if (parentLine.modelId) base = await wantedSetForModel(ctx, parentLine, plan);
   const wantCustom = await resolveCustomAccessories(
     ctx, { organizationId: parentLine.organizationId, modelId: await lineModelId(ctx, parentLine), quantity: parentLine.quantity }, plan,
   );
-  return { ...base, wantCustom };
+  return { ...base, wantCustom: new Map([...base.wantCustom, ...wantCustom]) };
 }
 
 function isWantedChild(child: ExistingAccessoryChildren[number], wanted: WantedSet): boolean {

@@ -26751,6 +26751,9 @@ export const OPENAPI_DOCUMENT = {
                   "args": {
                     "type": "object",
                     "properties": {
+                      "accessoryPlan": {
+                        "type": "object"
+                      },
                       "categoryId": {
                         "type": "string"
                       },

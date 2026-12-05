@@ -27,6 +27,7 @@ import { takesFromPool } from "./lib/saleStockFacts";
 import { applyLineageAdd, applyLineageDelete, applyLineagePatch } from "./lib/lineagePool";
 import { expandAccessoryChildLines, reconcileLineAccessoryChildren, rescaleAccessoryChildrenToQuantity, accessoryChildrenOf, type AccessoryPlan } from "./lib/fulfillment";
 import { createKitLineItemCore } from "./projectLineItems";
+import { assertKitAccessoryPlanKeys } from "./lib/kitAccessoryPlan";
 import {
   loadModelAvailabilityBundle,
   computeModelAvailability,
@@ -1776,13 +1777,13 @@ export const addNative = mutation({
  *  (issue #794 decision 2: post-deploy edits are hard-blocked). Extracted so
  *  the mutation handler stays under the complexity ratchet (R-3.6). */
 function assertLineOwnsAccessoryPlan(
-  line: { organizationId: string; childKind?: string; modelId?: string; assetId?: string; isCustomItem?: boolean; checkedOutQuantity?: number; status?: string } | null,
+  line: { organizationId: string; childKind?: string; modelId?: string; assetId?: string; kitId?: string; isCustomItem?: boolean; checkedOutQuantity?: number; status?: string } | null,
   organizationId: string,
 ): asserts line is NonNullable<typeof line> {
   if (!line || line.organizationId !== organizationId) throw new ConvexError("Line item not found");
   if (line.childKind) throw new ConvexError("Only a parent equipment line can have an accessory plan");
   // A custom (free-text) item has no catalog entry, but can still carry per-line custom accessories.
-  if (!line.modelId && !line.assetId && !line.isCustomItem) {
+  if (!line.modelId && !line.assetId && !line.kitId && !line.isCustomItem) {
     throw new ConvexError("This line has no model or asset — there's nothing to attach accessories to");
   }
   if ((line.checkedOutQuantity ?? 0) > 0 || line.status === "CHECKED_OUT") {
@@ -1806,6 +1807,7 @@ async function patchAndReconcileAccessoryPlan(
     id: line.id,
     assetId: line.assetId,
     modelId: line.modelId,
+    kitId: line.kitId,
     quantity: line.quantity ?? 1,
     categoryId: line.categoryId,
     groupId: line.groupId,
@@ -1836,6 +1838,7 @@ export const updateAccessoryPlanNative = mutation({
 
     const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", id)).unique();
     assertLineOwnsAccessoryPlan(line, organizationId);
+    if (line.kitId) await assertKitAccessoryPlanKeys(ctx, organizationId, line.kitId, accessoryPlan);
 
     await patchAndReconcileAccessoryPlan(ctx, line, accessoryPlan, now);
     await writeActivityLog(ctx, {
@@ -2050,7 +2053,7 @@ export const undoSetAccessoryExcludedNative = mutation({
  *  from, and hasn't deployed yet — same gate as `assertLineOwnsAccessoryPlan`. */
 function isAccessoryResyncEligible(line: Doc<"projectLineItems">): boolean {
   if (line.isKitChild || line.childKind) return false; // accessory/kit children have no plan of their own
-  if (!line.modelId && !line.assetId && !line.isCustomItem) return false;
+  if (!line.modelId && !line.assetId && !line.kitId && !line.isCustomItem) return false;
   if ((line.checkedOutQuantity ?? 0) > 0 || line.status === "CHECKED_OUT") return false; // deployed — warehouse owns it now
   return true;
 }
@@ -2067,6 +2070,7 @@ async function resyncOneLineAccessories(
     id: line.id,
     assetId: line.assetId,
     modelId: line.modelId,
+    kitId: line.kitId,
     quantity: line.quantity ?? 1,
     categoryId: line.categoryId,
     groupId: line.groupId,
@@ -2101,6 +2105,7 @@ async function rescaleAccessoriesOnQuantityChange(
     id: line.id,
     assetId: line.assetId,
     modelId: line.modelId,
+    kitId: line.kitId,
     quantity: line.quantity ?? 1,
     categoryId: line.categoryId,
     groupId: line.groupId,
@@ -2338,6 +2343,8 @@ export const addKitNative = mutation({
     groupName: v.optional(v.string()),
     categoryId: v.optional(v.string()),
     groupId: v.optional(v.string()),
+    /** Per-job pick of the kit's Default/Optional extras; absent = every Default. Keys must be this kit's own. */
+    accessoryPlan: v.optional(enums.AccessoryPlanArg),
     kitLabel: v.string(),
     // Bulk callers (e.g. applyGroupTemplate) pass false + log one grouped collab event
     // instead — parity with addKitLineItem's emitActivity param. OPTIONAL + gated on
@@ -2357,7 +2364,7 @@ export const addKitNative = mutation({
     versionId: v.optional(v.string()),
     now: v.number(),
   },
-  handler: async (ctx, { id, organizationId, projectId, kitId, unitPrice, discount, discountMode, taxRate, pricingMode, groupName, categoryId, groupId, kitLabel, emitActivity, actor: suppliedActor, auditId, versionId, now }) => {
+  handler: async (ctx, { id, organizationId, projectId, kitId, unitPrice, discount, discountMode, taxRate, pricingMode, groupName, categoryId, groupId, accessoryPlan, kitLabel, emitActivity, actor: suppliedActor, auditId, versionId, now }) => {
     await assertWritesEnabled(ctx, "lineItem");
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, organizationId, "project", "manage_line_items");
@@ -2393,7 +2400,9 @@ export const addKitNative = mutation({
     // 811-860). UNCONDITIONAL — no allowOverbook for kits. (createKitLineItemCore re-reads
     // + org-validates the kit; this pre-read is only for the guards.)
     const kit = await getKitByCuid(ctx, kitId);
+    assertAccessoryPlanFields(accessoryPlan);
     if (kit && kit.organizationId === organizationId) {
+      await assertKitAccessoryPlanKeys(ctx, organizationId, kitId, accessoryPlan);
       // (a) Block truly unavailable kits (allow checked-out — the date check handles those).
       const kitGate = await loadKitBookingGate(ctx, organizationId, kit);
       if (kitGate.blocksBooking) {
@@ -2434,6 +2443,7 @@ export const addKitNative = mutation({
     await createKitLineItemCore(ctx, {
       id, organizationId, projectId, kitId, unitPrice: effectiveUnitPrice, discount: effectiveDiscount,
       discountMode: effectiveDiscountMode, taxRate: effectiveTaxRate, pricingMode, groupName, categoryId, groupId, now,
+      accessoryPlan,
       pricedUnderLock: defaultToZero,
       // Already resolved + validated above — passed straight through so the
       // core doesn't re-resolve (and silently fall back to live) underneath us.

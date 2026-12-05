@@ -121,4 +121,24 @@ describe("returning a borrowed kit unit", () => {
     expect(state?.key).toBe("INCOMPLETE");
     expect(state?.borrowed).toHaveLength(1);
   });
+  test("a borrowed kit member returned as an ACCESSORY (parent cascade) goes to the kit's location", async () => {
+    const t = makeT();
+    await seed(t);
+    // a1 is now an accessory of a loose parent line (a0 on "par"), not the line it was on.
+    await t.run(async (ctx) => {
+      const old = (await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", "loose")).unique())!;
+      await ctx.db.delete(old._id);
+      const oldU = (await ctx.db.query("projectLineItemUnits").withIndex("by_cuid", (q) => q.eq("id", "u-loose")).unique())!;
+      await ctx.db.delete(oldU._id);
+      await ctx.db.insert("assets", { id: "a0", organizationId: ORG, modelId: "m1", assetTag: "A-0", status: "CHECKED_OUT", condition: "GOOD", isActive: true, createdAt: NOW, updatedAt: NOW } as never);
+      await ctx.db.insert("projectLineItems", { id: "loose", organizationId: ORG, projectId: "p1", versionId: "v-p1", assetId: "a0", modelId: "m1", quantity: 1, status: "CHECKED_OUT", createdAt: NOW, updatedAt: NOW } as never);
+      await ctx.db.insert("projectLineItemUnits", { id: "u-par", organizationId: ORG, lineItemId: "loose", ordinal: 1, assetId: "a0", status: "CHECKED_OUT", prepStatus: "PACKED" } as never);
+      await ctx.db.insert("projectLineItems", { id: "acc", organizationId: ORG, projectId: "p1", versionId: "v-p1", assetId: "a1", modelId: "m1", quantity: 1, status: "CHECKED_OUT", isKitChild: true, childKind: "ACCESSORY", parentLineItemId: "loose", createdAt: NOW, updatedAt: NOW } as never);
+      await ctx.db.insert("projectLineItemUnits", { id: "u-acc", organizationId: ORG, lineItemId: "acc", ordinal: 1, assetId: "a1", parentUnitAssetId: "a0", status: "CHECKED_OUT", prepStatus: "PACKED" } as never);
+    });
+    await checkin(t, "GOOD", "a0");
+    const a = await asset(t);
+    expect(a?.status).toBe("AVAILABLE");
+    expect(a?.locationId).toBe("locK");
+  });
 });

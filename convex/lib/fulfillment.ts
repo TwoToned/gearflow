@@ -333,14 +333,14 @@ function worstReturnCondition(prev: ReturnCondition | null | undefined, next: Re
  * Where a returned unit goes. A kit member returned from a line that is NOT under its kit was borrowed (Kit borrow): it
  * goes back to its kit's shelf. Under its own kit's line, or with the kit having no shelf, the caller's default stands.
  */
-async function returnLocationFor(ctx: Ctx, a: Doc<"assets">, line: Doc<"projectLineItems">, fallback: string | null): Promise<string | null> {
-  if (!a.kitId || (await lineIsUnderKit(ctx, a.organizationId, line, a.kitId))) return fallback;
+async function returnLocationFor(ctx: Ctx, a: Doc<"assets">, line: Doc<"projectLineItems"> | null, fallback: string | null): Promise<string | null> {
+  if (!line || !a.kitId || (await lineIsUnderKit(ctx, a.organizationId, line, a.kitId))) return fallback;
   const kit = await ctx.db.query("kits").withIndex("by_cuid", (q) => q.eq("id", a.kitId!)).first();
   return kit && kit.organizationId === a.organizationId && kit.locationId ? kit.locationId : fallback;
 }
 
 /** The ONE place a returned serialised unit's asset is restored; every return path (scan, whole-line, kit-child, accessory) ends here. */
-async function setAssetStatus(ctx: Ctx, assetId: string, wanted: string, defaultLocationId: string | null, line: Doc<"projectLineItems">) {
+async function setAssetStatus(ctx: Ctx, assetId: string, wanted: string, defaultLocationId: string | null, line: Doc<"projectLineItems"> | null) {
   const a = await assetDocByCuid(ctx, assetId);
   if (!a) return;
   const locationId = await returnLocationFor(ctx, a, line, defaultLocationId);
@@ -558,6 +558,7 @@ async function returnAccessoryUnitRows(
 ): Promise<string[]> {
   const assetStatus = assetStatusFromReturnCondition(args.returnCondition);
   const assetsTouched: string[] = [];
+  const lines = new Map<string, Doc<"projectLineItems"> | null>();
   for (const u of units) {
     await ctx.db.patch(u._id, {
       status: "RETURNED",
@@ -567,9 +568,13 @@ async function returnAccessoryUnitRows(
       ...(u.bulkAssetId ? { returnedQuantity: u.quantity ?? 0 } : {}),
       updatedAt: args.now,
     });
-    const line = u.assetId ? await lineDocByCuid(ctx, u.lineItemId) : null;
-    if (u.assetId && line) {
-      await setAssetStatus(ctx, u.assetId, assetStatus, args.defaultLocationId, line);
+    if (u.assetId) {
+      // `by_cuid` is global: a line of another org is treated as missing (default location), never used.
+      if (!lines.has(u.lineItemId)) {
+        const l = await lineDocByCuid(ctx, u.lineItemId);
+        lines.set(u.lineItemId, l && l.organizationId === u.organizationId ? l : null);
+      }
+      await setAssetStatus(ctx, u.assetId, assetStatus, args.defaultLocationId, lines.get(u.lineItemId) ?? null);
       assetsTouched.push(u.assetId);
     }
   }

@@ -336,7 +336,7 @@ function worstReturnCondition(prev: ReturnCondition | null | undefined, next: Re
  * Where a returned unit goes. A kit member returned from a line that is NOT under its kit was borrowed (Kit borrow): it
  * goes back to its kit's shelf. Under its own kit's line, or with the kit having no shelf, the caller's default stands.
  */
-async function returnLocationFor(ctx: Ctx, a: Doc<"assets">, line: Doc<"projectLineItems"> | null, fallback: string | null): Promise<string | null> {
+export async function returnLocationFor(ctx: Ctx, a: Doc<"assets">, line: Doc<"projectLineItems"> | null, fallback: string | null): Promise<string | null> {
   if (!line || !a.kitId || (await lineIsUnderKit(ctx, a.organizationId, line, a.kitId))) return fallback;
   const kit = await ctx.db.query("kits").withIndex("by_cuid", (q) => q.eq("id", a.kitId!)).first();
   return kit && kit.organizationId === a.organizationId && kit.locationId ? kit.locationId : fallback;

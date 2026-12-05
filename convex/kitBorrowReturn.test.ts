@@ -97,6 +97,15 @@ describe("returning a borrowed kit unit", () => {
     expect((await asset(t))?.locationId).toBe("locD");
   });
 
+  test("a FORCE return of a borrowed unit goes back to the kit's location too", async () => {
+    const t = makeT();
+    await seed(t);
+    await svc(t).mutation(api.warehouseOps.forceReturnAsset, { organizationId: ORG, assetId: "a1", userId: USER, now: NOW });
+    const a = await asset(t);
+    expect(a?.status).toBe("AVAILABLE");
+    expect(a?.locationId).toBe("locK");
+  });
+
   test("kit is no longer Incomplete after return", async () => {
     const t = makeT();
     await seed(t);

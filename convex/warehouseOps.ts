@@ -23,6 +23,7 @@ import {
   ensureCustomUnitAccessories,
   removeCustomUnitAccessories,
   assetStatusFromReturnCondition,
+  returnLocationFor,
 } from "./lib/fulfillment";
 import { isRelocatedAccessoryUnit, parentContainerResolver } from "./lib/accessoryRelocation";
 import { nextOrdinal } from "./lib/lineItemUnits";
@@ -1847,15 +1848,21 @@ async function forceReturnAssetUnits(ctx: Ctx, organizationId: string, assetId: 
  * mirror AND the browser-direct `warehouseWrites.forceReturnAsset`.
  */
 export async function forceReturnAssetCore(ctx: Ctx, organizationId: string, assetId: string, userId: string, now: number, loc: string | null): Promise<void> {
+  let outLine: Doc<"projectLineItems"> | null = null;
   for (const li of await linesByAsset(ctx, assetId, organizationId)) {
-    if (li.status === "CHECKED_OUT") await ctx.db.patch(li._id, FORCE_RET(now));
+    if (li.status !== "CHECKED_OUT") continue;
+    outLine ??= li;
+    await ctx.db.patch(li._id, FORCE_RET(now));
   }
   // Lines prepped per-unit carry the asset on the UNIT (not line.assetId), so the
   // line loop above never saw them — roll each one up or it stays CHECKED_OUT.
-  for (const lineItemId of await forceReturnAssetUnits(ctx, organizationId, assetId, userId, now)) {
-    await syncLineItemRollup(ctx, lineItemId);
-  }
-  await setAssetsStatus(ctx, [assetId], "AVAILABLE", loc, true, now);
+  const unitLineIds = await forceReturnAssetUnits(ctx, organizationId, assetId, userId, now);
+  for (const lineItemId of unitLineIds) await syncLineItemRollup(ctx, lineItemId);
+  outLine ??= unitLineIds.size > 0 ? await lineByCuid(ctx, [...unitLineIds][0]) : null;
+  // A borrowed kit unit goes back to its kit's shelf, like every other return (`returnLocationFor`).
+  const asset = await assetByCuid(ctx, assetId);
+  const dest = asset ? await returnLocationFor(ctx, asset, outLine, loc) : loc;
+  await setAssetsStatus(ctx, [assetId], "AVAILABLE", dest, true, now);
 }
 
 export const forceReturnAsset = mutation({

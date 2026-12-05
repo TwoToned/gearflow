@@ -180,6 +180,21 @@ describe("kit extras in the warehouse", () => {
     ).rejects.toThrow(/packed/i);
   });
 
+  test("force-returning a deployed kit returns its extras' units and keeps the extra lines RETURNED", async () => {
+    const t = makeT();
+    await seed(t);
+    await prep(t);
+    await out(t);
+    await svc(t).mutation(api.warehouseOps.forceReturnKit, { organizationId: ORG, kitId: "k1", userId: USER, now: NOW });
+    const cable = await extra(t, "bDef");
+    expect(cable.units).toHaveLength(1);
+    expect(cable.units[0]).toMatchObject({ status: "RETURNED", returnedQuantity: 2 });
+    expect(cable.line).toMatchObject({ status: "RETURNED", returnedQuantity: 2 });
+    const cloth = await extra(t, CLOTH);
+    expect(cloth.units.map((u) => u.status)).toEqual(["RETURNED"]);
+    expect(cloth.line.status).toBe("RETURNED");
+  });
+
   test("kit without extras behaves as before", async () => {
     const t = makeT();
     await seed(t, { extras: false });

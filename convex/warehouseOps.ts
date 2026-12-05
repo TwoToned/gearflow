@@ -1906,10 +1906,11 @@ async function restoreKitParentLine(
   now: number,
   kitsToRestore: Set<string>,
 ): Promise<void> {
-  const children = await childLines(ctx, parent.id, organizationId);
+  // MEMBER lines only: the kit's extras (ACCESSORY children) return through `cascadeKitExtrasIn`, with their units.
+  const children = await kitMemberLines(ctx, parent.id, organizationId);
   const nestedKitChildren = children.filter((c) => c.kitId);
   for (const child of nestedKitChildren) {
-    const grandchildren = await childLines(ctx, child.id, organizationId);
+    const grandchildren = await kitMemberLines(ctx, child.id, organizationId);
     for (const gc of grandchildren) if (gc.status === "CHECKED_OUT") await ctx.db.patch(gc._id, FORCE_RET(now));
     await setAssetsStatus(ctx, grandchildren.filter((g) => g.assetId).map((g) => g.assetId!), "AVAILABLE", loc, true, now);
   }
@@ -1952,6 +1953,7 @@ export async function forceReturnKitCore(
     // accessories) so a force-return doesn't leave members stuck deployed.
     await patchKitMemberUnits(ctx, p.id, organizationId, ["CHECKED_OUT"], (u) => ({ status: "RETURNED", returnedQuantity: u.quantity ?? 1, returnedAt: now, returnedById: userId, returnCondition: "GOOD" }), now);
     await cascadeKitAccessoriesIn(ctx, p.id, organizationId, { projectId: p.projectId, userId, defaultLocationId: loc, returnCondition: "GOOD" });
+    await cascadeKitExtrasIn(ctx, p.id, organizationId, { projectId: p.projectId, userId, defaultLocationId: loc, returnCondition: "GOOD" });
   }
 
   await releaseKitToLocation(ctx, kit, loc, now);

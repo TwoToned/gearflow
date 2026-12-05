@@ -10,7 +10,7 @@ import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit, assertBulkSizeOk } from "./lib/rateLimiter";
 import { assertFinite } from "./lib/moneyGuards";
 import { assertArrayMax, assertNumRange, assertStrLen } from "./lib/fieldGuards";
-import { MAX_SHIFT_DAYS, MAX_SHIFT_GROUPS, MAX_SHIFT_SERVICES, serviceTypeToPhase, shiftDay } from "./lib/serviceSchedule";
+import { MAX_SHIFT_DAYS, MAX_SHIFT_GROUPS, MAX_SHIFT_SERVICES, deriveCrewTimes, serviceTypeToPhase, shiftDay } from "./lib/serviceSchedule";
 import { writeActivityLog } from "./lib/audit";
 import { recordRowOp, claimRowOpUndo } from "./lib/rowOpUndo";
 import { recalcProjectTotals, orgDefaultTaxRate } from "./lib/recalc";
@@ -79,23 +79,6 @@ function calculateServiceLineTotal(
   // never add to the line total even if a caller reaches this without the guard above.
   const disc = Math.max(0, discount ?? 0);
   return Math.max(0, round(unitPrice - disc));
-}
-
-/** DELIVERY/PICKUP with no crew work window default to scheduledTime → +1 hr. */
-function deriveCrewTimes(
-  startTime: string | undefined,
-  endTime: string | undefined,
-  scheduledTime: string | undefined,
-  type: string,
-): { crewStart: string | null; crewEnd: string | null } {
-  if (startTime) return { crewStart: startTime, crewEnd: endTime || null };
-  if ((type === "DELIVERY" || type === "PICKUP") && scheduledTime) {
-    const [h, m] = scheduledTime.split(":").map(Number);
-    const endH = (h + 1) % 24;
-    const padded = `${String(endH).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-    return { crewStart: scheduledTime, crewEnd: padded };
-  }
-  return { crewStart: null, crewEnd: null };
 }
 
 // ─── Service → crew schedule sync ─────────────────────────────────────────────

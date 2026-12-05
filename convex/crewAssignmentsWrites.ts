@@ -19,6 +19,7 @@ import { recalcServiceCostFromCrew, recalcServiceChargeFromCrew } from "./lib/se
 import * as enums from "./lib/validators";
 import { assertPricingUnlocked, afterLockAuditMetadata, defaultsToZeroOnInsert } from "./lib/projectLocks";
 import { TOLD_ON_CANCEL, canCrewCall } from "./lib/crewCallTransitions";
+import { deriveCrewTimes, serviceTypeToPhase } from "./lib/serviceSchedule";
 
 /** Fetch a project by cuid, confirm it's the caller's org. */
 async function requireCrewProjectInOrg(ctx: MutationCtx, projectId: string, orgId: string) {
@@ -769,33 +770,65 @@ export const generateShiftsNative = mutation({
 
 const LIVE_CALL = new Set(["PENDING", "OFFERED", "ACCEPTED", "CONFIRMED"]);
 
-interface NewCallBatch { orgId: string; projectId: string; startDate?: number; endDate?: number; now: number }
+type ServiceDoc = import("./_generated/dataModel").Doc<"projectServices">;
+type NewCallStatus = "PENDING" | "CONFIRMED";
+
+interface NewCallBatch { orgId: string; projectId: string; startDate?: number; endDate?: number; now: number; status: NewCallStatus; actor: Actor; service: ServiceDoc | null }
 interface NewCallItem { id: string; crewMemberId: string; crewRoleId?: string }
 
-/** Why this member can't be given a call on the job (named in the result), or null when they can. */
+/** The service crew is being added to: this org's AND this job's, or `Service not found`. */
+async function requireServiceOnProject(ctx: MutationCtx, serviceId: string, orgId: string, projectId: string): Promise<ServiceDoc> {
+  const s = await ctx.db.query("projectServices").withIndex("by_cuid", (q) => q.eq("id", serviceId)).first();
+  if (!s || s.organizationId !== orgId || s.projectId !== projectId) throw new ConvexError("Service not found");
+  return s;
+}
+
+/**
+ * Why this member can't be given a call (named in the result), or null when they can. On a SERVICE the
+ * rule is per service (a live call on THAT service), so a person on service A can join service B; on
+ * the job it is per job (any live call on it).
+ */
 async function skipReasonForNewCall(ctx: MutationCtx, a: NewCallBatch, item: NewCallItem): Promise<string | null> {
   const member = await ctx.db.query("crewMembers").withIndex("by_cuid", (q) => q.eq("id", item.crewMemberId)).first();
   if (!member || member.organizationId !== a.orgId) return "not found";
   if ((member.isActive ?? true) === false || member.status === "INACTIVE" || member.status === "ARCHIVED") return "inactive";
   // One member's own calls, bounded (a person never holds anywhere near this many live calls).
   const { rows } = await collectCapped(ctx.db.query("crewAssignments").withIndex("by_crewMemberId", (q) => q.eq("crewMemberId", item.crewMemberId)), 2000);
-  const onJob = rows.some((c) => c.organizationId === a.orgId && c.projectId === a.projectId && LIVE_CALL.has(c.status ?? "PENDING"));
-  return onJob ? "already on this job" : null;
+  const live = rows.filter((c) => c.organizationId === a.orgId && c.projectId === a.projectId && LIVE_CALL.has(c.status ?? "PENDING"));
+  if (a.service) return live.some((c) => c.serviceId === a.service!.id) ? "already on this service" : null;
+  return live.length > 0 ? "already on this job" : null;
 }
 
-/** Insert one PENDING call, priced like `createNative` (member, then role); a locked job defaults to $0. */
-async function insertPendingCall(ctx: MutationCtx, a: NewCallBatch, item: NewCallItem, defaultToZero: boolean) {
-  if (item.crewRoleId) await assertRefInOrg(ctx, "crewRoles", item.crewRoleId, a.orgId);
+/** The schedule a new call takes: the service's (dates, crew times, phase) or the batch's dates. */
+function newCallSchedule(a: NewCallBatch): { startDate?: number; endDate?: number; startTime?: string; endTime?: string; phase?: string } {
+  const s = a.service;
+  if (!s) return { startDate: a.startDate, endDate: a.endDate };
+  const { crewStart, crewEnd } = deriveCrewTimes(s.startTime, s.endTime, s.scheduledTime, s.type);
+  return { startDate: s.date, endDate: s.endDate, startTime: crewStart ?? undefined, endTime: crewEnd ?? undefined, phase: serviceTypeToPhase(s.type) };
+}
+
+/**
+ * Insert one unsent call (PENDING, or CONFIRMED with the confirmer stamp), priced like `createNative`
+ * (member, then role); a locked job defaults to $0. On a service the item's role wins, then the service's.
+ */
+async function insertNewCall(ctx: MutationCtx, a: NewCallBatch, item: NewCallItem, defaultToZero: boolean) {
+  const crewRoleId = item.crewRoleId ?? a.service?.crewRoleId ?? undefined;
+  if (crewRoleId) await assertRefInOrg(ctx, "crewRoles", crewRoleId, a.orgId);
   const dup = await ctx.db.query("crewAssignments").withIndex("by_cuid", (q) => q.eq("id", item.id)).first();
   if (dup) throw new ConvexError("Assignment already exists");
-  const { crewMember, crewRole } = await rateInputs(ctx, a.orgId, item.crewMemberId, item.crewRoleId);
+  const sched = newCallSchedule(a);
+  const { crewMember, crewRole } = await rateInputs(ctx, a.orgId, item.crewMemberId, crewRoleId);
   const { rate, rateType } = resolveRate(undefined, null, crewMember, crewRole);
-  const estimatedCost = defaultToZero ? undefined : calculateEstimatedCost(rate, rateType, a.startDate ?? null, a.endDate ?? null, null);
+  const estimatedCost = defaultToZero ? undefined : calculateEstimatedCost(rate, rateType, sched.startDate ?? null, sched.endDate ?? null, null);
   const doc = {
     id: item.id, organizationId: a.orgId, projectId: a.projectId, crewMemberId: item.crewMemberId,
-    ...(item.crewRoleId ? { crewRoleId: item.crewRoleId } : {}),
-    status: "PENDING" as const, isProjectManager: false,
-    ...(a.startDate != null ? { startDate: a.startDate } : {}), ...(a.endDate != null ? { endDate: a.endDate } : {}),
+    ...(crewRoleId ? { crewRoleId } : {}),
+    ...(a.service ? { serviceId: a.service.id } : {}),
+    status: a.status, isProjectManager: false,
+    ...(a.status === "CONFIRMED" ? { confirmedAt: a.now, confirmedById: a.actor.userId } : {}),
+    ...(sched.phase ? { phase: sched.phase as AssignmentDoc["phase"] } : {}),
+    ...(sched.startDate != null ? { startDate: sched.startDate } : {}), ...(sched.startTime ? { startTime: sched.startTime } : {}),
+    ...(sched.endDate != null ? { endDate: sched.endDate } : {}), ...(sched.endTime ? { endTime: sched.endTime } : {}),
     ...(estimatedCost != null ? { estimatedCost } : {}),
     createdAt: a.now, updatedAt: a.now,
   };
@@ -803,15 +836,60 @@ async function insertPendingCall(ctx: MutationCtx, a: NewCallBatch, item: NewCal
   await bumpCountersForTable(ctx, "crewAssignments", null, doc);
 }
 
+// ─── A service's crew roll-up, for an exact Undo ──────────────────────────────
+//
+// `recalcServiceCostFromCrew` / `recalcServiceChargeFromCrew` leave a service with NO crew alone (its
+// cost is then a manual figure). So when an add put the FIRST crew on a service, deleting them again
+// can't be recalculated back: the forward write records the roll-up fields before and after in its own
+// audit row, and the Undo restores "before" only while the service has no crew left and every field
+// still holds exactly what the add left (compare-and-set; a later edit is never clobbered).
+
+const SERVICE_ROLLUP_FIELDS = ["costTotal", "crewChargeTotal", "lineTotal"] as const;
+type Rollup = Record<(typeof SERVICE_ROLLUP_FIELDS)[number], number | null>;
+interface ServiceRollup { id: string; before: Rollup; after: Rollup }
+
+function rollupOf(s: ServiceDoc): Rollup {
+  return { costTotal: s.costTotal ?? null, crewChargeTotal: s.crewChargeTotal ?? null, lineTotal: s.lineTotal ?? null };
+}
+
+async function serviceHasCrew(ctx: MutationCtx, serviceId: string): Promise<boolean> {
+  return (await ctx.db.query("crewAssignments").withIndex("by_serviceId", (q) => q.eq("serviceId", serviceId)).first()) != null;
+}
+
+async function loadService(ctx: MutationCtx, serviceId: string, orgId: string): Promise<ServiceDoc | null> {
+  const s = await ctx.db.query("projectServices").withIndex("by_cuid", (q) => q.eq("id", serviceId)).first();
+  return s && s.organizationId === orgId ? s : null;
+}
+
+/** Recalc each service an Undo touched; one left with no crew goes back to its recorded pre-add roll-up. */
+async function recalcServicesAfterUndo(ctx: MutationCtx, orgId: string, serviceIds: Set<string>, rollup: ServiceRollup | undefined, now: number): Promise<void> {
+  for (const serviceId of serviceIds) {
+    if (rollup && rollup.id === serviceId && !(await serviceHasCrew(ctx, serviceId))) {
+      const s = await loadService(ctx, serviceId, orgId);
+      const cur = s ? rollupOf(s) : null;
+      if (s && cur && SERVICE_ROLLUP_FIELDS.every((f) => cur[f] === rollup.after[f])) {
+        const patch: Record<string, unknown> = { updatedAt: now };
+        for (const f of SERVICE_ROLLUP_FIELDS) patch[f] = rollup.before[f] ?? undefined;
+        await ctx.db.patch(s._id, patch);
+      }
+      continue;
+    }
+    await recalcServiceCostFromCrew(ctx, serviceId, orgId, now);
+    await recalcServiceChargeFromCrew(ctx, serviceId, orgId, now);
+  }
+}
+
 /**
- * createManyNative (UX Phase 13, the Crew list's `Assign n to job…`): ONE transaction
- * creating a PENDING, UNSENT call per member on one job. No mail goes out here (offers
- * are sent later through `sendCrewOffers`, after its own confirm), so the single Undo,
- * `bulkDeleteNative(createdIds)`, reverses EXACTLY these rows and nothing else.
- * Per-member gates: a member outside the org, or already holding a live call on the
- * job, is skipped and named in the result (never thrown, never partially hidden).
- * Pricing is the same resolution as `createNative` (override → member → role) and a
- * locked job defaults to $0 the same way.
+ * createManyNative (UX Phase 13, the Crew list's `Assign n to job…`; Logistics' `Add crew`): ONE
+ * transaction creating an UNSENT call per member, on the job or on ONE of its services (`serviceId`),
+ * as PENDING (default) or CONFIRMED ("already booked": stamped `confirmedAt` / `confirmedById`). No
+ * mail goes out here (offers are sent later through `sendCrewOffers`, after its own confirm). Its exact
+ * Undo is `undoCreateManyNative` (ids only, reads this write's own audit row).
+ * Per-member gates: a member outside the org, inactive, or already holding a live call on the job
+ * (or, with a service, on THAT service) is skipped and named in the result (never thrown, never
+ * partially hidden). With a service the call takes the service's dates, crew times, phase and role
+ * (the item's role wins), and the service's cost / charge roll up the new calls. Pricing is the same
+ * resolution as `createNative` (member → role) and a locked job defaults to $0 the same way.
  */
 export const createManyNative = mutation({
   returns: v.object({
@@ -824,6 +902,8 @@ export const createManyNative = mutation({
     items: v.array(v.object({ id: v.string(), crewMemberId: v.string(), crewRoleId: v.optional(v.string()) })),
     startDate: v.optional(v.number()),
     endDate: v.optional(v.number()),
+    serviceId: v.optional(v.string()),
+    status: v.optional(v.union(v.literal("PENDING"), v.literal("CONFIRMED"))),
     now: v.number(),
     actor: actorValidator,
     auditId: v.string(),
@@ -836,7 +916,11 @@ export const createManyNative = mutation({
     const actor = await resolveActor(ctx, a.actor);
     const project = await requireCrewProjectInOrg(ctx, a.projectId, a.orgId);
     if (a.startDate != null && a.endDate != null && a.endDate < a.startDate) throw new ConvexError("The end date is before the start date.");
+    const service = a.serviceId ? await requireServiceOnProject(ctx, a.serviceId, a.orgId, a.projectId) : null;
     const defaultToZero = defaultsToZeroOnInsert(project);
+    const status: NewCallStatus = a.status ?? "PENDING";
+    const batch: NewCallBatch = { orgId: a.orgId, projectId: a.projectId, startDate: a.startDate, endDate: a.endDate, now: a.now, status, actor, service };
+    const rollupBefore = service && !(await serviceHasCrew(ctx, service.id)) ? rollupOf(service) : null;
 
     const created: { id: string; crewMemberId: string }[] = [];
     const skipped: { crewMemberId: string; reason: string }[] = [];
@@ -844,25 +928,37 @@ export const createManyNative = mutation({
     for (const item of a.items) {
       if (seen.has(item.crewMemberId)) continue; // a repeated member must not get two calls
       seen.add(item.crewMemberId);
-      const reason = await skipReasonForNewCall(ctx, a, item);
+      const reason = await skipReasonForNewCall(ctx, batch, item);
       if (reason) {
         skipped.push({ crewMemberId: item.crewMemberId, reason });
         continue;
       }
-      await insertPendingCall(ctx, a, item, defaultToZero);
+      await insertNewCall(ctx, batch, item, defaultToZero);
       created.push({ id: item.id, crewMemberId: item.crewMemberId });
     }
 
     if (created.length > 0) {
+      let serviceRollup: ServiceRollup | undefined;
+      if (service) {
+        await recalcServiceCostFromCrew(ctx, service.id, a.orgId, a.now);
+        await recalcServiceChargeFromCrew(ctx, service.id, a.orgId, a.now);
+        const after = await loadService(ctx, service.id, a.orgId);
+        if (rollupBefore && after) serviceRollup = { id: service.id, before: rollupBefore, after: rollupOf(after) };
+      }
       const taxRate = await orgDefaultTaxRate(ctx, a.orgId);
       await recalcProjectTotals(ctx, a.projectId, a.orgId, taxRate, a.now);
+      const n = created.length;
       await logAssignment(ctx, {
         orgId: a.orgId, actor, auditId: a.auditId, now: a.now, action: "CREATE", id: created[0].id,
-        name: `${created.length} crew call${created.length === 1 ? "" : "s"}`,
-        summary: `Assigned ${created.length} crew member${created.length === 1 ? "" : "s"} to ${project.projectNumber}`,
+        name: `${n} crew call${n === 1 ? "" : "s"}`,
+        summary: `Assigned ${n} crew member${n === 1 ? "" : "s"} to ${service ? `${service.title} on ` : ""}${project.projectNumber}${status === "CONFIRMED" ? " (confirmed)" : ""}`,
         metadata: afterLockAuditMetadata(defaultToZero), projectId: a.projectId,
-        // The snapshot `undoCreateManyNative` reads (never the caller): ids + the SERVER clock.
-        details: { kind: CREATE_MANY_KIND, createdIds: created.map((c) => c.id), serverSavedAt: Date.now() },
+        // The snapshot `undoCreateManyNative` reads (never the caller): ids, the created status, the
+        // service, its pre-add roll-up (only when the add put its first crew on it) + the SERVER clock.
+        details: {
+          kind: CREATE_MANY_KIND, createdIds: created.map((c) => c.id), createdStatus: status,
+          serviceIds: service ? [service.id] : [], ...(serviceRollup ? { serviceRollup } : {}), serverSavedAt: Date.now(),
+        },
       });
     }
     return { created, skipped };
@@ -871,13 +967,16 @@ export const createManyNative = mutation({
 
 const CREATE_MANY_KIND = "crewCreateMany";
 
+interface CreateManyDetails { kind?: string; createdIds?: string[]; createdStatus?: string; serviceIds?: string[]; serviceRollup?: ServiceRollup; serverSavedAt?: number }
+
 /**
  * The EXACT Undo of one `createManyNative`, ids only (the forward audit id). Reads the created
- * ids from the forward audit row; refuses unless the caller is the author, it is inside the
- * server undo window and it has not been undone (an `undo:` marker row). It deletes ONLY a call
- * that is still exactly as it was created (PENDING, never offered / answered / confirmed, no
- * shifts, no time entries) and NAMES every call it kept. Never `bulkDeleteNative`: that cascades
- * to shifts and time entries and needs `crew:delete`.
+ * ids, their created status and service from the forward audit row; refuses unless the caller is the
+ * author, it is inside the server undo window and it has not been undone (an `undo:` marker row). It
+ * deletes ONLY a call that is still exactly as it was created (the status it was created with, on the
+ * service it was created on, never offered / answered / edited, no shifts, no time entries) and NAMES
+ * every call it kept. Each touched service is recalculated, then the job. Never `bulkDeleteNative`:
+ * that cascades to shifts and time entries and needs `crew:delete`.
  */
 export const undoCreateManyNative = mutation({
   returns: v.object({ removed: v.number(), kept: v.array(v.object({ id: v.string(), crewMemberId: v.string(), reason: v.string() })), reasons: v.array(v.string()) }),
@@ -888,7 +987,7 @@ export const undoCreateManyNative = mutation({
     await requireOrgPermission(ctx, a.orgId, "crew", "create");
     const actor = await resolveActor(ctx, a.actor);
     const forward = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.forwardAuditId)).first();
-    const d = forward?.details as { kind?: string; createdIds?: string[]; serverSavedAt?: number } | undefined;
+    const d = forward?.details as CreateManyDetails | undefined;
     if (!forward || forward.organizationId !== a.orgId || d?.kind !== CREATE_MANY_KIND || !d.createdIds || d.serverSavedAt == null) throw new ConvexError("That assignment was not found, so it can't be undone.");
     if (forward.userId !== actor.userId) throw new ConvexError("Only the person who assigned can undo it.");
     assertWithinUndoWindow(d.serverSavedAt, Date.now(), "change");
@@ -896,15 +995,18 @@ export const undoCreateManyNative = mutation({
     const marker = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", markerId)).first();
     if (marker) throw new ConvexError("That assignment was already undone.");
 
+    const created = { status: d.createdStatus ?? "PENDING", serviceIds: d.serviceIds ?? [] };
     const kept: { id: string; crewMemberId: string; reason: string }[] = [];
     const projectIds = new Set<string>();
+    const serviceIds = new Set<string>();
     let removed = 0;
     for (const id of d.createdIds) {
       const doc = await ctx.db.query("crewAssignments").withIndex("by_cuid", (q) => q.eq("id", id)).first();
       if (!doc || doc.organizationId !== a.orgId) continue; // already gone, or never this org's: nothing to keep or name
-      const reason = await whyCallStays(ctx, doc);
+      const reason = await whyCallStays(ctx, doc, created);
       if (reason) { kept.push({ id, crewMemberId: doc.crewMemberId, reason }); continue; }
       projectIds.add(doc.projectId);
+      if (doc.serviceId) serviceIds.add(doc.serviceId);
       await ctx.db.delete(doc._id);
       await bumpCountersForTable(ctx, "crewAssignments", doc, null);
       removed++;
@@ -912,19 +1014,29 @@ export const undoCreateManyNative = mutation({
     const reasons = [...new Set(kept.map((k) => k.reason))];
     // Nothing removed: no marker, so the Undo can be retried once whatever kept the calls is resolved.
     if (removed === 0) return { removed, kept, reasons };
-    // No service recalc: a call attached to a service is KEPT (`whyCallStays`), so no removed call carries one; only the job's totals move.
+    // A removed call may sit on the service it was created on: that service's roll-up moves back, then the job's totals.
+    await recalcServicesAfterUndo(ctx, a.orgId, serviceIds, d.serviceRollup, a.now);
     await recalcAfterBulkDelete(ctx, a.orgId, new Set(), projectIds, a.now);
     await logAssignment(ctx, { orgId: a.orgId, actor, auditId: markerId, now: a.now, action: "UNDO", id: forward.entityId, name: forward.entityName, summary: `Undid assigning ${removed} crew call${removed === 1 ? "" : "s"}`, projectId: forward.projectId ?? undefined, details: { undoOf: a.forwardAuditId, kept } });
     return { removed, kept, reasons };
   },
 });
 
-/** Why this created call must NOT be deleted by an Undo (or null when it is still exactly as created). */
-async function whyCallStays(ctx: MutationCtx, doc: { id: string; status?: string; offeredAt?: number; respondedAt?: number; confirmedAt?: number; serviceId?: string; createdAt?: number; updatedAt?: number }): Promise<string | null> {
-  if ((doc.status ?? "PENDING") !== "PENDING") return "it has moved on";
-  if (doc.serviceId) return "it was attached to a service";
+/**
+ * Why this created call must NOT be deleted by an Undo (or null when it is still exactly as created):
+ * its status must be the one it was created with (absent = PENDING) and it may sit only on the service
+ * it was created on.
+ */
+async function whyCallStays(
+  ctx: MutationCtx,
+  doc: { id: string; status?: string; offeredAt?: number; respondedAt?: number; confirmedAt?: number; serviceId?: string; createdAt?: number; updatedAt?: number },
+  created: { status: string; serviceIds: string[] },
+): Promise<string | null> {
+  if ((doc.status ?? "PENDING") !== created.status) return "it has moved on";
+  if (doc.serviceId && !created.serviceIds.includes(doc.serviceId)) return "it was attached to a service";
   if (doc.updatedAt !== doc.createdAt) return "it was edited since";
-  if (doc.offeredAt != null || doc.respondedAt != null || doc.confirmedAt != null) return "it was offered";
+  // A CONFIRMED-created call carries the confirmer stamp from birth; only an offer or an answer moves it on.
+  if (doc.offeredAt != null || doc.respondedAt != null || (created.status === "PENDING" && doc.confirmedAt != null)) return "it was offered";
   const shift = await ctx.db.query("crewShifts").withIndex("by_assignmentId", (q) => q.eq("assignmentId", doc.id)).first();
   if (shift) return "it has shifts";
   const entry = await ctx.db.query("crewTimeEntries").withIndex("by_assignmentId", (q) => q.eq("assignmentId", doc.id)).first();

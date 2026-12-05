@@ -12835,9 +12835,13 @@ export const OPENAPI_DOCUMENT = {
                       "projectId": {
                         "type": "string"
                       },
+                      "serviceId": {
+                        "type": "string"
+                      },
                       "startDate": {
                         "type": "number"
-                      }
+                      },
+                      "status": {}
                     },
                     "required": [
                       "items",

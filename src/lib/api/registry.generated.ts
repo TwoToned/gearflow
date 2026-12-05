@@ -15510,13 +15510,23 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "serviceId",
+        "optional": true,
+        "type": "string"
+      },
+      {
         "name": "startDate",
         "optional": true,
         "type": "number"
+      },
+      {
+        "name": "status",
+        "optional": true,
+        "type": "union"
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "cf93d548d87c7321",
+    "argsSha": "62abe6b22bb28290",
     "returnsSha": "c8b3fee809ffda62",
     "stability": "tracks-app",
     "summary": null,

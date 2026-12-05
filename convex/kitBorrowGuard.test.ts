@@ -79,6 +79,14 @@ describe("pick-time borrow", () => {
     expect(await unitsOf(t, "loose")).toEqual([]);
   });
 
+  test("kit booked on THIS job: refused ASSET_IN_KIT (one unit may not fill the kit slot and a loose line)", async () => {
+    const t = makeT();
+    await seed(t, { kitBooked: false });
+    await svc(t).mutation(api.projectLineItems.createKitLineItem, { id: "kl1", organizationId: ORG, projectId: "p1", kitId: "k1", pricingMode: "KIT_PRICE", now: NOW });
+    await expect(prep(t, "loose", true)).rejects.toMatchObject(code("ASSET_IN_KIT"));
+    expect(await unitsOf(t, "loose")).toEqual([]);
+  });
+
   test("kit out: KIT_UNAVAILABLE", async () => {
     const t = makeT();
     await seed(t, { kitStatus: "CHECKED_OUT", kitBooked: false });

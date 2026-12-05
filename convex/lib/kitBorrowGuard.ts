@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { QueryCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
-import { findKitConflict, kitBookedOnAnotherJob } from "./availabilityCore";
+import { findKitConflict, kitBookedOnAnotherJob, liveKitBookings } from "./availabilityCore";
 import { lineIsUnderKit, loadBorrowsForAsset } from "./kitBorrow";
 import { getProjectWindow, type ProjectWindow } from "./projectWindow";
 
@@ -64,6 +64,8 @@ export async function assertMayBorrow(
   assertKitMayLend(kit, line, asset);
   const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", a.projectId)).first();
   if (!project || project.organizationId !== orgId) throw assetInKitError(kit.assetTag);
+  // The kit is on THIS job: its slot is that unit's place, so it may not also fill a loose line here.
+  if ((await liveKitBookings(ctx, orgId, kit.id)).some((b) => b.project.id === a.projectId)) throw assetInKitError(kit.assetTag);
   const window = getProjectWindow(project);
   await assertNotBorrowedElsewhere(ctx, { orgId, projectId: a.projectId, asset, kit, window, now: a.now });
   await assertKitNotBooked(ctx, { orgId, kit, projectId: a.projectId, window, now: a.now });

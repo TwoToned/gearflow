@@ -43,8 +43,9 @@ some jobs means editing the kit, resyncing the job, then editing the kit back.
   unit silently shrinks the kit.)
 - A stored "borrowed" flag. Whether a member is borrowed is **derived** (CLAUDE.md "Kit state is
   DERIVED"); a stored flag would be a second source of truth.
-- A second kit-clash formula. The borrow refusal and the booking refusal extend `findKitConflict`
-  (`convex/lib/availabilityCore.ts`), they do not sit beside it.
+- A second kit-clash formula. There are two today (`findKitConflict` in `convex/lib/availabilityCore.ts`,
+  and its own copy inside `checkKitAvailability`, `src/server/line-items.ts:298-358`). This work merges
+  them into ONE query-capable function first (`ctx: Pick<QueryCtx, "db">`), then extends that one.
 - A second accessory engine. Kit accessories reuse the model-accessory machinery (`accessoryPlan`,
   `accessoryInclusion`, ACCESSORY child lines, the add-time picker, the deploy gate).
 
@@ -105,10 +106,16 @@ un-deploy, un-return) ends or restores it automatically.
    `KIT_MEMBER_BORROWED` (`src/lib/api/errors.ts`), naming the unit and job, for the kit and each nested
    kit. Same for `checkoutItemsCore` on a kit parent line (MCP `dispatch_gear`) and the batch deploy.
    Verifying (scanning) a borrowed member on the kit's own job is refused with the same message.
-2. **Booking the kit onto an overlapping job.** `findKitConflict` also treats each borrow as a booking of
-   the kit for the borrowing job's project window. So `addKitNative`, `groupTemplatesWrites.applyNative`,
-   `checkKitAvailability`, `reservationConflicts` and the Schedule show it as a clash with the borrowing
-   job, using the existing message/UI.
+2. **Booking the kit onto an overlapping job.** The ONE kit-clash function (merged, see anti-goals) also
+   treats each borrow as a booking of the kit by the borrowing job, over a **hold window** = the borrowing
+   job's project window, with the end extended to `max(end, now)` while the unit is still not returned
+   (an overdue unit keeps blocking until it is physically back). Callers that already use a kit clash
+   pick it up with their existing message/UI: `addKitNative`, `groupTemplatesWrites.applyNative`,
+   `checkKitAvailability` (kits list / kit add pre-check). The Schedule is per-model and is not changed.
+   `reservationConflicts` is per asset; the builder verifies it already flags a borrowed member (the
+   kit's member line and the loose line both name the asset) and adds a test pinning it — that is what
+   makes Overview readiness and the date-move gate (`useDateMoveGate`) warn when a later date move puts
+   the kit's job and the borrowing job into overlap.
 3. **Not** the date-agnostic booking gate. `loadKitBookingGate` ignores `why: "borrowed"` so a kit whose
    unit is out this week can still be booked for a non-overlapping job next month. (Builder's call made
    explicit: "Incomplete" from a borrow is time-bound; "Incomplete" from a lost/retired member is not.)
@@ -118,7 +125,12 @@ un-deploy, un-return) ends or restores it automatically.
 Warehouse job page, To pick stage, scan pipeline (`useWarehouseScan` →
 `src/lib/warehouse-scan-classify.ts` → `prepItems`).
 
-- **Lookup** (`src/server/warehouse.ts` scan lookup / `convex/scanLookup.ts`): a scanned kit member whose
+- **Lookup, every stage** (`src/server/warehouse.ts:65-71`, `src/lib/warehouse-scan-classify.ts`
+  `memberPlan`, `src/server/warehouse-deprep-scan.ts:42`,
+  `src/components/warehouse/job/use-durable-scans.ts:27-29`): today each refuses a kit member before any
+  mode handling. A kit member that already has a borrow unit on THIS job is treated as that loose line's
+  unit at every stage (Prepped, Out/return, Returned/de-prep), so it returns and de-preps by scan like any
+  loose unit. At To pick, a scanned kit member whose
   kit is **not** on this job, and the job has a loose (non-kit-child) line of the same `modelId` with
   room left, resolves to that line with `borrowFromKit: { kitId, kitTag }` instead of the
   `kit_member` refusal. No matching line ⇒ today's refusal (`This asset is in a kit (K-0042) not on this
@@ -126,9 +138,17 @@ Warehouse job page, To pick stage, scan pipeline (`useWarehouseScan` →
 - **Confirm**: the classifier returns a new plan `{ kind: "borrow", lineItemId, assetId, kitTag }`; the
   scan sheet asks `Take from kit K-0042?` → `Take it` / `Cancel`. The scan sheet's existing
   "Remember for the next n" applies, so scanning 4 receivers asks once.
-- **Server guard** (authoritative; the client prompt is UX). `prepUnit` (`convex/lib/fulfillment.ts`),
-  assetId branch, when the asset has a `kitId` and the line is not under that kit's parent line, calls
-  `assertMayBorrow(ctx, { orgId, projectId, kitId, assetId })` (in `kitBorrow.ts`), which refuses:
+- **Server guard** (authoritative; the client prompt is UX). ONE check, `assertSerialisedAssetMayJoinLine`
+  (`kitBorrow.ts`), placed where a serialised unit is created/assigned on a line (e.g.
+  `ensureSerialisedUnit`) so EVERY path hits it: `prepUnit`, direct deploy with an `assetId`
+  (`checkOutSerializedItem` via `checkOutItems` / MCP `dispatch_gear`), `reassignLineItemUnit` /
+  `swap_asset`, `quickAddAndCheckOut`. For a kit member not under its own kit's line:
+  - already a borrow unit on this line ⇒ allowed (deploy / return of a borrowed unit);
+  - otherwise a NEW borrow is allowed only from prep with an explicit `borrowFromKit: true` (the scan
+    sheet's confirm); every other path refuses with the existing `ASSET_IN_KIT`. So API/MCP agents cannot
+    start a borrow (prep is service-only), only move an already-borrowed unit along. No new agent-reachable
+    operation, no new `agentOps` entry.
+  A new borrow is then checked by `assertMayBorrow(ctx, { orgId, projectId, kitId, assetId })`, which refuses:
   - `KIT_BOOKED_ELSEWHERE` — the kit has a live parent line on another job whose project window overlaps
     this job's (`findKitConflict`'s own rule, so pencilled jobs count exactly as they do for kit clashes);
   - `KIT_UNAVAILABLE` — the kit is out, in maintenance, retired or archived;
@@ -176,10 +196,14 @@ quantity override). Absent plan = every Default, no Optionals.
 
 ### Resolver
 
-`resolveLineAccessoryPlan` (`convex/lib/fulfillment.ts`) gains a kit branch: for a kit parent line it reads
-`kitAccessories` (instead of model/asset accessories) and applies the line's `accessoryPlan`. Expansion
-(`expandAccessoryChildLines`), reconcile (`reconcileLineAccessoryChildren`), custom-accessory handling
-(`resolveCustomAccessories`) and `accessoryInclusion` stamping all go through it — no second path. Extras
+Today accessory resolution is three keyed paths, not one: `resolveLineAccessoryPlan` (by serialised
+`assetId`, fulfillment.ts:724-730), the by-model branch of `expandAccessoryChildLines`
+(fulfillment.ts:1003-1021) and `resolveCustomAccessories` (by `modelId`, fulfillment.ts:639-652). First
+step: factor the shared part — "template rows (Default/Optional, stock or free text) + an `accessoryPlan`
+⇒ effective set" — into one pure function (`applyAccessoryPlan`) the three existing paths call, with no
+behaviour change (tests pin it). Then add the kit source: `kitAccessoryTemplate(ctx, orgId, kitId)` feeds
+the same function for a kit parent line. Expansion, reconcile and `accessoryInclusion` stamping use the
+result; no second plan-application logic. Extras
 become ACCESSORY children (`isKitChild: true`, `childKind: "ACCESSORY"`, `parentLineItemId` = kit parent
 line, `parentUnitAssetId` absent — the kit has no serialised parent unit). Each extra's quantity = kit
 accessory quantity × kit line quantity (1 for a kit).
@@ -203,12 +227,18 @@ accessory quantity × kit line quantity (1 for a kit).
 - Deploy / return: `checkoutKitCore` / `checkinKitCore` cascade the kit's own ACCESSORY children (the
   existing `checkoutAccessoryChildren` / `checkinAccessoryChildren` with the kit parent line as the parent),
   next to `cascadeKitAccessoriesOut/In` which handle member accessories. Undeploy / unreturn reverse them.
+  **`childLines` (warehouseOps.ts:507-511) does not filter `childKind`**, so the member cascades
+  (`checkoutKitCore`, `checkinKitCore`, `patchKitMemberUnits`, undeploy/unreturn) must skip
+  `childKind === "ACCESSORY"` children, or the extras would be flipped twice (once as members, once as
+  accessories — a double bulk return). A test deploys and returns a kit with a stock extra and asserts
+  the bulk counts move exactly once.
 - The deploy gate's Default-not-packed soft block and Optional-skipped reason apply unchanged.
 
 ### Money
 
 Extras are accessories: no price of their own, never billed (same as model accessories). Not counted in an
-ITEMIZED kit's carried total (`kitMemberPricing` only sums member lines, `childKind !== "ACCESSORY"`).
+ITEMIZED kit's carried total (`kitChildrenOf`, `convex/lib/kits.ts:25-28`, already excludes ACCESSORY
+children; a test pins it for kit extras).
 
 ### Availability
 
@@ -221,6 +251,12 @@ Warehouse docs list the extras under the kit (as member accessories are today); 
 (`showKitChildren: false`). Verify against both `line-items-table-model.ts` consumers (CLAUDE.md PDF rule).
 
 ---
+
+### Existing kits that carry extras as members
+
+No migration. To convert, remove the cable from the kit's Contents (the existing Remove-from-kit write
+returns the stock to the shelf, exact Undo) and add it under Accessories. Jobs that already have the kit
+keep the member line until `Sync kits`; the accessory appears after `Sync accessories`.
 
 ## Docs to update in the same PR
 

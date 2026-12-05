@@ -32,4 +32,11 @@ describe("JobToolbar (phone layout)", () => {
     expect(hint.className).toContain("hidden");
     expect(hint.className).toContain("md:inline");
   });
+
+  it("an empty needs filter is desktop only; with something to filter it shows everywhere", () => {
+    const { rerender } = render(<JobToolbar {...props} />);
+    expect(screen.getByRole("button", { name: "Nothing needs you" }).className).toContain("max-md:hidden");
+    rerender(<JobToolbar {...props} needs={{ count: 2, on: false, toggle: vi.fn() }} />);
+    expect(screen.getByRole("button", { name: "2 need you" }).className).not.toContain("max-md:hidden");
+  });
 });

@@ -14,6 +14,7 @@ import * as enums from "./lib/validators";
 import { getKitByCuid, memberPriceFields, memberPricingWindow } from "./lib/kits";
 import { itemizedMemberPricing } from "./lib/kitMemberPricing";
 import { syncItemizedKitTotal } from "./lib/kitItemized";
+import { assetInKitError } from "./lib/kitBorrowGuard";
 import { getProjectWindow } from "./lib/projectWindow";
 import { pricedUnderLockOnInsert } from "./lib/projectLocks";
 import { deleteCommentsAndMarkersForTarget } from "./lib/commentCleanup";
@@ -907,7 +908,10 @@ export const swapLineItemAsset = mutation({
     const newAsset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", a.newAssetId)).unique();
     if (!newAsset || newAsset.organizationId !== a.organizationId) throw new ConvexError("Target asset not found");
     if (line.modelId && newAsset.modelId !== line.modelId) throw new ConvexError("Target asset is a different model");
-    if (newAsset.kitId) throw new ConvexError(`Asset ${newAsset.assetTag} is part of a kit and can't be assigned directly`);
+    if (newAsset.kitId) {
+      const kit = await getKitByCuid(ctx, newAsset.kitId);
+      throw assetInKitError(kit && kit.organizationId === a.organizationId ? kit.assetTag : newAsset.kitId);
+    }
     if (newAsset.status === "RETIRED" || newAsset.status === "LOST" || newAsset.status === "SOLD") throw new ConvexError(`Asset ${newAsset.assetTag} is ${(newAsset.status as string).toLowerCase()}`);
 
     const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", line.projectId)).unique();

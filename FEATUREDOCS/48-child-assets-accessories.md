@@ -813,3 +813,12 @@ with the parent exactly as above.
 - **Kit accessories UI.** A kit's accessories are managed on the kit page's Contents tab under "Accessories"
   (FEATUREDOCS/09). It reuses `ModelAccessoriesManager` with `owner: { kind: "kit" }`: a kit offers only a bulk
   asset or a typed name (never a serialised model), and the model page's behaviour is unchanged.
+- **Picking a kit's extras per job.** A kit line gets the SAME picker and `Edit accessories` as a model line (no second
+  editor). The kit add form lists the kit's extras (Defaults ticked, Optionals unticked; unticking a Default asks for a
+  typed reason, stored as `excludedReasons`) and sends `accessoryPlan` to `addKitNative`. `useKitAccessoryDetails`
+  (`src/hooks/use-kit-accessory-details.ts`) shapes `kitAccessories.listByKit` as the catalog rows the picker already
+  takes (plan key = `bulkAssetId`, or `kitCustomAccessoryKey(rowId)` for a typed extra), and `useAccessoryPlanEditor`
+  reads it for a kit parent line. Eligibility stays ONE predicate, `canEditAccessoryPlan`: a kit line is eligible only
+  when the kit has extras (`kitHasAccessories`, from `useKitsWithAccessories` in the Equipment tab); otherwise the verb
+  is absent. The AddBar's Enter on a kit adds with the default plan (Defaults on, Optionals off), as a model add uses
+  `includeAccessories: true`; edit afterwards via `Edit accessories`.

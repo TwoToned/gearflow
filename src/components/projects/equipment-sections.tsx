@@ -164,6 +164,8 @@ export interface EquipmentSectionsInput {
   comments?: CommentTarget;
   /** Find + Filter (`?q=` / `?filter=`); absent or inactive = every line shows. */
   filter?: EquipmentFilterState;
+  /** Kits on this job that have at least one extra: a kit line offers `Edit accessories` only then. */
+  kitsWithAccessories?: ReadonlySet<string>;
   handlers: EquipmentHandlers;
 }
 
@@ -179,6 +181,9 @@ type Ctx = EquipmentSectionsInput & {
   sectionMeta: Map<string, SortableMeta>;
 };
 
+/** The ONE eligibility predicate, fed the kit's extras fact known here (a row alone cannot tell). */
+const canEditPlan = (c: Ctx, item: LineItemData) =>
+  canEditAccessoryPlan({ ...item, kitHasAccessories: !!item.kitId && !!c.kitsWithAccessories?.has(item.kitId) });
 const liId = (id: string) => `li-${id}`;
 const num = (v: unknown): number | null => (v == null || v === "" ? null : Number(v));
 const isVisible = (c: Ctx, i: LineItemData) => !isHiddenFromList(i) && !c.pendingRemovalIds.has(i.id);
@@ -321,7 +326,7 @@ function accessoryRow(parent: LineItemData, k: LineItemData, c: Ctx): LineRowDat
   const key = accessoryKeyOf(k);
   const needsReason = removalNeedsReason(parent.accessoryPlan, k);
   const planDriven = key != null;
-  const canEdit = !!c.handlers.takeOffAccessory && canEditAccessoryPlan(parent);
+  const canEdit = !!c.handlers.takeOffAccessory && canEditPlan(c, parent);
   const takeOff = canEdit && planDriven ? () => c.handlers.takeOffAccessory?.(parent, k) : undefined;
   const charged = num(k.lineTotal) != null && Number(k.lineTotal) > 0;
   return {
@@ -352,7 +357,7 @@ function accessoryRow(parent: LineItemData, k: LineItemData, c: Ctx): LineRowDat
 
 /** A removed default: struck through, `Removed · reason`, its circle empty (click puts it back). */
 function removedAccessoryRow(parent: LineItemData, r: { key: string; name: string; reason: string }, c: Ctx): LineRowData {
-  const canEdit = !!c.handlers.putBackAccessory && canEditAccessoryPlan(parent);
+  const canEdit = !!c.handlers.putBackAccessory && canEditPlan(c, parent);
   const putBack = canEdit ? () => c.handlers.putBackAccessory?.(parent, r.key) : undefined;
   return {
     id: `removed-${parent.id}-${r.key}`,
@@ -390,7 +395,7 @@ export function accessoriesFooterLabel(optionalNotAdded: number | undefined): st
  * only for a caller who can edit the plan.
  */
 function accessoriesFooter(item: LineItemData, kids: LineItemData[], c: Ctx): LineRowData | null {
-  if (!c.handlers.takeOffAccessory || !canEditAccessoryPlan(item)) return null;
+  if (!c.handlers.takeOffAccessory || !canEditPlan(c, item)) return null;
   const hasAccessories = kids.some((k) => k.childKind === "ACCESSORY") || (item.removedAccessories?.length ?? 0) > 0;
   if (!hasAccessories && !(item.optionalNotAdded && item.optionalNotAdded > 0)) return null;
   return {
@@ -463,7 +468,7 @@ function gearMenu(item: LineItemData, c: Ctx, where: LineWhere, model: ReturnTyp
       onEdit: () => h.editLine(item, place),
       onMoveToCategory: () => h.moveLineToCategory(item.id, where.catId),
       onMoveToGroup: () => h.moveLineToGroup(item.id, where.groupId),
-      onEditAccessories: canEditAccessoryPlan(item) ? () => h.editAccessories(item) : undefined,
+      onEditAccessories: canEditPlan(c, item) ? () => h.editAccessories(item) : undefined,
       onAttachToTask: h.attachToTask ? () => h.attachToTask?.(item) : undefined,
       onSubHireShortfall: h.subHireShortfall && canSubHireShortfall(item, over) ? () => h.subHireShortfall?.(item, over!.overBy) : undefined,
       shortBy: over?.overBy,

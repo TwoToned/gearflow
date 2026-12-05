@@ -40,3 +40,11 @@ describe("canEditAccessoryPlan", () => {
     expect(canEditAccessoryPlan({ isCustomItem: true, isKitChild: true })).toBe(false);
   });
 });
+
+describe("canEditAccessoryPlan (kit lines)", () => {
+  it("a kit parent is eligible only when its kit has extras", () => {
+    expect(canEditAccessoryPlan({ kitId: "k1" })).toBe(false);
+    expect(canEditAccessoryPlan({ kitId: "k1", kitHasAccessories: true })).toBe(true);
+    expect(canEditAccessoryPlan({ kitId: "k1", kitHasAccessories: true, checkedOutQuantity: 1 })).toBe(false);
+  });
+});

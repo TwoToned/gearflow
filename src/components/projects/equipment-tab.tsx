@@ -74,6 +74,7 @@ import { AddCategoryDialog } from "./add-category-dialog";
 import { RenameCategoryDialog } from "./rename-category-dialog";
 import { AddGroupToolbarDialog } from "./add-group-toolbar-dialog";
 import { EditLineItemDialog } from "./edit-line-item-dialog";
+import { useKitsWithAccessories } from "@/hooks/use-kit-accessory-details";
 import { EditAccessoryPlanDialog } from "./edit-accessory-plan-dialog";
 import { AccessoryRemovalDialog } from "./accessory-removal-dialog";
 import { planAfterPuttingBack, planAfterRemoving, planInputOf, removalNeedsReason } from "@/lib/accessory-plan-row";
@@ -1370,6 +1371,12 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
       ),
     [typedCategories, uncategorizedItems, orphanProjectGroups, orphanSubHireGroups],
   );
+  const kitIdsOnJob = useMemo(
+    () => collectPlannableLines(typedCategories, uncategorizedItems as LineItemData[], orphanProjectGroups, orphanSubHireGroups)
+      .flatMap((p) => (p.item.kitId && !p.item.isKitChild ? [p.item.kitId] : [])),
+    [typedCategories, uncategorizedItems, orphanProjectGroups, orphanSubHireGroups],
+  );
+  const kitsWithAccessories = useKitsWithAccessories(orgId, kitIdsOnJob);
   const { planInto } = usePackingPlan(accessoryPlanLines, containers ?? []);
   const caseRefs = useMemo(() => (containers ?? []).map((k) => ({ id: k.id, label: k.label, sealed: k.sealedAt != null })), [containers]);
   const lineExtras = useEquipmentLineExtras({
@@ -1505,6 +1512,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     customUnit: customUnitValue,
     comments: orgId ? { orgId, projectId, counts: commentCounts } : undefined,
     filter: eqFilter.state,
+    kitsWithAccessories,
     handlers,
   });
   // What the table says about itself (footer + the bulk bar): derived from the same trees, never stored.

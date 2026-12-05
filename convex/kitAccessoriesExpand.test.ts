@@ -178,9 +178,9 @@ describe("kit accessories expand on a kit line", () => {
     const t = makeT();
     await seed(t);
     const custom = [{ key: kitCustomAccessoryKey("ka-txt"), name: "Sneaky", quantityPerParent: 1 }];
-    await expect(addKit(t, { accessoryPlan: { excluded: [], added: [], custom } })).rejects.toThrow();
+    await expect(addKit(t, { accessoryPlan: { excluded: [], added: [], custom } })).rejects.toMatchObject({ data: { code: "NOT_A_KIT_ACCESSORY" } });
     await addKit(t);
-    await expect(updatePlan(t, { excluded: [], added: [], custom })).rejects.toThrow();
+    await expect(updatePlan(t, { excluded: [], added: [], custom })).rejects.toMatchObject({ data: { code: "NOT_A_KIT_ACCESSORY" } });
   });
 
   test("a stock kit extra counts as stock demand on the overbooking board, like a model bulk accessory", async () => {

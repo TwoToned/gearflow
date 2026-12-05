@@ -146,7 +146,7 @@ describe("kit extras in the warehouse", () => {
     expect(await bulkAvail(t, "bDef")).toBe(20);
   });
 
-  test("a Default extra that is not packed reads unpacked (what the deploy gate checks); Optional skip asks a reason", async () => {
+  test("an unprepped Default extra has no packed unit (the state the client deploy gate reads); skipping asks a reason and Undo restores it", async () => {
     const t = makeT();
     await seed(t);
     const cable = await extra(t, "bDef");

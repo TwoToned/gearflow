@@ -254,12 +254,12 @@ export const bookingGate = query({
  * rule (`findKitConflict`) the add-kit writes use too; `conflictsWith` is the caller's ready-to-print line.
  */
 export const kitClash = query({
-  args: { orgId: v.string(), kitId: v.string(), rentalStart: v.number(), rentalEnd: v.number(), excludeProjectId: v.optional(v.string()), now: v.optional(v.number()) },
-  handler: async (ctx, { orgId, kitId, rentalStart, rentalEnd, excludeProjectId, now }) => {
+  args: { orgId: v.string(), kitId: v.string(), rentalStart: v.number(), rentalEnd: v.number(), excludeProjectId: v.optional(v.string()) },
+  handler: async (ctx, { orgId, kitId, rentalStart, rentalEnd, excludeProjectId }) => {
     await requireOrgReadFor(ctx, orgId, "kit");
     const kit = await ctx.db.query("kits").withIndex("by_cuid", (q) => q.eq("id", kitId)).first();
     if (!kit || kit.organizationId !== orgId) return null;
-    const clash = await findKitConflict(ctx, { kitId, orgId, excludeProjectId: excludeProjectId ?? "", rentalStart, rentalEnd, now: resolveNow(now) });
+    const clash = await findKitConflict(ctx, { kitId, orgId, excludeProjectId: excludeProjectId ?? "", rentalStart, rentalEnd, now: Date.now() });
     if (!clash) return null;
     return {
       projectNumber: clash.project?.projectNumber ?? null,

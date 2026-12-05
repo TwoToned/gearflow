@@ -28023,11 +28023,6 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
-        "name": "now",
-        "optional": true,
-        "type": "number"
-      },
-      {
         "name": "orgId",
         "optional": false,
         "type": "string"
@@ -28044,7 +28039,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "4e7a5cb4d48c0e3f",
+    "argsSha": "ed2bf9eba4644f4d",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "Whether a kit clashes with a dated window: booked on an overlapping job, or a member unit borrowed onto one.",

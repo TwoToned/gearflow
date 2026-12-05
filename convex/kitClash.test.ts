@@ -5,6 +5,7 @@
 import { convexTest } from "convex-test";
 import { describe, test, expect } from "vitest";
 import schema from "./schema";
+import { ConvexError } from "convex/values";
 import { api } from "./_generated/api";
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { register as registerShardedCounter } from "@convex-dev/sharded-counter/test";
@@ -47,8 +48,8 @@ async function seed(t: T, borrows: { id: string; start: number | null; end: numb
   });
 }
 
-const clash = (t: T, start = NOW, end = NOW + 2 * DAY, now = NOW) =>
-  t.withIdentity(asUser).query(api.kitsList.kitClash, { orgId: ORG, kitId: "k1", rentalStart: start, rentalEnd: end, excludeProjectId: "p1", now });
+const clash = (t: T, start = NOW, end = NOW + 2 * DAY) =>
+  t.withIdentity(asUser).query(api.kitsList.kitClash, { orgId: ORG, kitId: "k1", rentalStart: start, rentalEnd: end, excludeProjectId: "p1" });
 
 describe("kitClash: borrowed members", () => {
   test("borrow on an overlapping job clashes", async () => {
@@ -63,12 +64,16 @@ describe("kitClash: borrowed members", () => {
     expect(await clash(t)).toBeNull();
   });
 
-  test("overdue borrow still clashes: the job ended yesterday but the unit is out, so the hold runs to now", async () => {
+  test("overdue borrow holds through today", async () => {
     const t = makeT();
     await seed(t, [{ id: "p2", start: NOW - 5 * DAY, end: NOW - DAY, status: "CHECKED_OUT" }]);
-    // A window that starts now clashes only because the hold is extended to now (the job's own end is a day ago).
+    // The job ended yesterday; a window starting now clashes only because the hold runs to now while the unit is out.
     expect(await clash(t, NOW, NOW + DAY)).toMatchObject({ via: "borrow", projectNumber: "J1" });
-    // The hold never reaches into the future: a window starting tomorrow is clear.
+  });
+
+  test("overdue borrow does not hold a window starting tomorrow", async () => {
+    const t = makeT();
+    await seed(t, [{ id: "p2", start: NOW - 5 * DAY, end: NOW - DAY, status: "CHECKED_OUT" }]);
     expect(await clash(t, NOW + DAY, NOW + 2 * DAY)).toBeNull();
   });
 
@@ -87,7 +92,7 @@ describe("kitClash: borrowed members", () => {
   test("a borrow by the job being edited is not a clash with itself", async () => {
     const t = makeT();
     await seed(t, [{ id: "p1b", start: NOW, end: NOW + DAY }]);
-    const r = await t.withIdentity(asUser).query(api.kitsList.kitClash, { orgId: ORG, kitId: "k1", rentalStart: NOW, rentalEnd: NOW + DAY, excludeProjectId: "p1b", now: NOW });
+    const r = await t.withIdentity(asUser).query(api.kitsList.kitClash, { orgId: ORG, kitId: "k1", rentalStart: NOW, rentalEnd: NOW + DAY, excludeProjectId: "p1b" });
     expect(r).toBeNull();
   });
 
@@ -110,7 +115,11 @@ describe("addKitNative", () => {
   test("refuses a kit borrowed onto an overlapping job (existing conflict error shape)", async () => {
     const t = makeT();
     await seed(t, [{ id: "p2", start: NOW + DAY, end: NOW + 3 * DAY }]);
-    // The kit's own state may already read Incomplete (a borrowed member); the clash is the dated rule's own.
-    await expect(t.withIdentity(asUser).mutation(api.lineItemWrites.addKitNative, kargs)).rejects.toThrow(/KIT-1/);
+    const err = await t.withIdentity(asUser).mutation(api.lineItemWrites.addKitNative, kargs).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ConvexError);
+    expect((err as ConvexError<{ code: string; message: string }>).data).toMatchObject({
+      code: "KIT_DOUBLE_BOOKED",
+      message: "Kit KIT-1: A-1 is on job #J1",
+    });
   });
 });

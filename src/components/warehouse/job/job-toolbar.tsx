@@ -41,7 +41,8 @@ function ChecksControl({ checks }: { checks: NonNullable<JobToolbarProps["checks
       <span className="text-caption text-muted">Checks</span>
       {word("inline", "As I scan")}
       {word("batch", "Bulk after")}
-      {checks.mode === "ask" && <span className="text-caption text-muted">asked on the first scan that needs one</span>}
+      {/* Desktop only: on a phone it wrapped to a line of its own under the two words. Unchosen, the first scan asks. */}
+      {checks.mode === "ask" && <span className="hidden text-caption text-muted md:inline">asked on the first scan that needs one</span>}
       {checks.pending > 0 && (
         <Button size="sm" variant="line" onClick={checks.onRun}>Run checks · {checks.pending}</Button>
       )}
@@ -77,7 +78,7 @@ export function JobToolbar({
 }) {
   const note = STAGE_NOTE[stage];
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="job-toolbar">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2" data-testid="job-toolbar">
       {stage === "pick" && checks ? <ChecksControl checks={checks} /> : null}
       {stage === "pick" || stage === "prepped" ? (
         <CaseChips cases={cases} choice={choice} onChoose={onChoose} onNew={onNewCase} />

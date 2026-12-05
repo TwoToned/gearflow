@@ -85,6 +85,39 @@ describe("loadBorrowedMembers", () => {
   });
 });
 
+describe("truncation is unknown, never none", () => {
+  test("a live borrow is found past more than 200 historical units of the asset", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 210; i++) await ctx.db.insert("projectLineItemUnits", { id: `h-${i}`, organizationId: ORG, lineItemId: "l1", ordinal: i + 2, assetId: "a1", status: "CANCELLED", prepStatus: "PACKED" } as never);
+    });
+    expect((await load(t))?.map((b) => b.unitId)).toEqual(["u-1"]);
+  });
+
+  test("more live units than the cap returns null", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 201; i++) await ctx.db.insert("projectLineItemUnits", { id: `c-${i}`, organizationId: ORG, lineItemId: "l1", ordinal: i + 2, assetId: "a1", status: "CONFIRMED" } as never);
+    });
+    const b = new ReadBudget(100_000);
+    expect(await load(t, b)).toBeNull();
+    expect(b.truncated).toBe(true);
+  });
+
+  test("a kit with more members than the budget room returns null and marks the budget", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 5; i++) await ctx.db.insert("kitSerializedItems", { id: `ks-x${i}`, organizationId: ORG, kitId: "k1", assetId: `ax${i}`, addedById: "u1" });
+    });
+    const b = new ReadBudget(3);
+    expect(await load(t, b)).toBeNull();
+    expect(b.truncated).toBe(true);
+  });
+});
+
 describe("loadBorrowsForAsset", () => {
   test("same rule for one asset", async () => {
     const t = makeT();

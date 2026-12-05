@@ -35,13 +35,20 @@ const UNIT_ROWS_CAP = 200;
 /** Member rows one kit's read may take. */
 const MEMBER_ROWS_CAP = 500;
 
-type Spend = (n: number) => boolean;
-const spender = (budget: ReadBudget): Spend => (n) => {
-  if (budget.take(n) < n) {
+type Spend = ((n: number) => boolean) & { cut: () => null };
+const spender = (budget: ReadBudget): Spend => {
+  const spend = (n: number) => {
+    if (budget.take(n) < n) {
+      budget.truncated = true;
+      return false;
+    }
+    return true;
+  };
+  spend.cut = (): null => {
     budget.truncated = true;
-    return false;
-  }
-  return true;
+    return null;
+  };
+  return spend;
 };
 
 /** Walk the line, then its parents (max 3 levels), looking for one of the asset's own kits. `null` = budget cut. */
@@ -58,6 +65,70 @@ async function isUnderOwnKit(ctx: Pick<QueryCtx, "db">, orgId: string, line: Doc
   return false;
 }
 
+/** Statuses a borrow can hold (an absent status is a legacy row). History (CANCELLED / RETURNED) never competes for the cap. */
+const LIVE_UNIT_STATUSES = [undefined, "QUOTED", "CONFIRMED", "PREPPED", "CHECKED_OUT"] as const;
+
+/** The asset's live unit rows, through the index's status segment. `null` = a read was cut (unknown, never "none"). */
+async function readLiveUnits(ctx: Pick<QueryCtx, "db">, orgId: string, assetId: string, spend: Spend): Promise<Doc<"projectLineItemUnits">[] | null> {
+  const all: Doc<"projectLineItemUnits">[] = [];
+  for (const status of LIVE_UNIT_STATUSES) {
+    const { rows, truncated } = await collectCapped(
+      ctx.db.query("projectLineItemUnits").withIndex("by_organizationId_assetId_status", (q) => q.eq("organizationId", orgId).eq("assetId", assetId).eq("status", status)),
+      UNIT_ROWS_CAP,
+    );
+    if (truncated) return spend.cut();
+    if (!spend(rows.length)) return null;
+    all.push(...rows);
+  }
+  return all;
+}
+
+/** One unit's borrow: `"none"` when it is not one, `null` when the budget cut. */
+async function borrowOfUnit(
+  ctx: Pick<QueryCtx, "db">,
+  orgId: string,
+  asset: Doc<"assets">,
+  unit: Doc<"projectLineItemUnits">,
+  ownKitIds: Set<string>,
+  spend: Spend,
+  now: number,
+): Promise<KitBorrow | "none" | null> {
+  // Cheap filter first: only a unit that could hold the asset needs its line read.
+  if (!isBorrowUnit(unit, false)) return "none";
+  if (!spend(2)) return null;
+  const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", unit.lineItemId)).first();
+  if (!line || line.organizationId !== orgId) return "none";
+  const project = await liveProjectOf(ctx, orgId, line);
+  if (!project) return "none";
+  const underOwnKit = await isUnderOwnKit(ctx, orgId, line, ownKitIds, spend);
+  if (underOwnKit === null) return null;
+  if (!isBorrowUnit(unit, underOwnKit)) return "none";
+  return toBorrow(asset, unit, line, project, now);
+}
+
+/** The line's project, only when it is a non-template project of the org and the line is on its LIVE version. */
+async function liveProjectOf(ctx: Pick<QueryCtx, "db">, orgId: string, line: Doc<"projectLineItems">): Promise<Doc<"projects"> | null> {
+  const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", line.projectId)).first();
+  if (!project || project.organizationId !== orgId || project.isTemplate) return null;
+  return line.versionId === project.liveVersionId ? project : null;
+}
+
+function toBorrow(asset: Doc<"assets">, unit: Doc<"projectLineItemUnits">, line: Doc<"projectLineItems">, project: Doc<"projects">, now: number): KitBorrow {
+  const w = getProjectWindow(project);
+  return {
+    assetId: asset.id,
+    assetTag: asset.assetTag,
+    unitId: unit.id,
+    lineItemId: line.id,
+    projectId: project.id,
+    projectNumber: project.projectNumber,
+    projectName: project.name,
+    holdStart: w.start,
+    // Overdue keeps blocking: while the unit is not RETURNED its hold never ends before now.
+    holdEnd: w.end === null ? null : Math.max(w.end, now),
+  };
+}
+
 /**
  * One asset's borrows. `ownKitIds` are the kits a line may carry and still be "the asset's own" (the kit being asked about
  * and the asset's own nested kit). `null` = the budget could not cover it.
@@ -70,42 +141,20 @@ async function borrowsOfAsset(
   spend: Spend,
   now: number,
 ): Promise<KitBorrow[] | null> {
-  const { rows } = await collectCapped(
-    ctx.db.query("projectLineItemUnits").withIndex("by_organizationId_assetId_status", (q) => q.eq("organizationId", orgId).eq("assetId", asset.id)),
-    UNIT_ROWS_CAP,
-  );
-  if (!spend(rows.length)) return null;
+  const rows = await readLiveUnits(ctx, orgId, asset.id, spend);
+  if (rows === null) return null;
   const out: KitBorrow[] = [];
   for (const unit of rows) {
-    // Cheap filter first: only a unit that could hold the asset needs its line read.
-    if (!isBorrowUnit(unit, false)) continue;
-    if (!spend(2)) return null;
-    const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", unit.lineItemId)).first();
-    if (!line || line.organizationId !== orgId) continue;
-    const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", line.projectId)).first();
-    if (!project || project.organizationId !== orgId || project.isTemplate) continue;
-    if (line.versionId !== project.liveVersionId) continue;
-
-    const own = await isUnderOwnKit(ctx, orgId, line, ownKitIds, spend);
-    if (own === null) return null;
-    const underOwnKit = own;
-    if (!isBorrowUnit(unit, underOwnKit)) continue;
-
-    const w = getProjectWindow(project);
-    out.push({
-      assetId: asset.id,
-      assetTag: asset.assetTag,
-      unitId: unit.id,
-      lineItemId: line.id,
-      projectId: project.id,
-      projectNumber: project.projectNumber,
-      projectName: project.name,
-      holdStart: w.start,
-      // Overdue keeps blocking: while the unit is not RETURNED its hold never ends before now.
-      holdEnd: w.end === null ? null : Math.max(w.end, now),
-    });
+    const b = await borrowOfUnit(ctx, orgId, asset, unit, ownKitIds, spend, now);
+    if (b === null) return null;
+    if (b !== "none") out.push(b);
   }
   return out;
+}
+
+function unaffordable(budget: ReadBudget): null {
+  budget.truncated = true;
+  return null;
 }
 
 async function loadAsset(ctx: Pick<QueryCtx, "db">, orgId: string, assetId: string): Promise<Doc<"assets"> | null> {
@@ -125,11 +174,12 @@ export async function loadBorrowedMembers(
   now: number,
 ): Promise<KitBorrow[] | null> {
   const spend = spender(budget);
-  if (!budget.hasRoom) return spend(1) ? [] : null;
+  if (!budget.hasRoom) return unaffordable(budget);
   const room = Math.min(MEMBER_ROWS_CAP, budget.left);
-  const { rows } = await collectCapped(ctx.db.query("kitSerializedItems").withIndex("by_kitId", (q) => q.eq("kitId", kitId)), room);
+  const { rows, truncated } = await collectCapped(ctx.db.query("kitSerializedItems").withIndex("by_kitId", (q) => q.eq("kitId", kitId)), room);
+  // Charged first; a cut (the room or the budget) makes the answer unknown, never a shorter list.
+  if (!spend(rows.length) || truncated) return unaffordable(budget);
   const members = rows.filter((r) => r.organizationId === orgId);
-  if (!spend(rows.length)) return null;
   const out: KitBorrow[] = [];
   for (const m of members) {
     if (!spend(1)) return null;

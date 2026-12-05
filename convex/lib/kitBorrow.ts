@@ -194,9 +194,12 @@ export async function loadBorrowedMembers(
   return out;
 }
 
-/** The same rule for one asset (the scan and the add-line guards ask about the unit in hand). */
-export async function loadBorrowsForAsset(ctx: Pick<QueryCtx, "db">, orgId: string, assetId: string, now: number): Promise<KitBorrow[]> {
+/**
+ * The same rule for one asset (the scan and the add-line guards ask about the unit in hand). `null` = a read was cut, so
+ * the answer is UNKNOWN: callers MUST treat null as "may be borrowed" (fail closed), never as "no borrows".
+ */
+export async function loadBorrowsForAsset(ctx: Pick<QueryCtx, "db">, orgId: string, assetId: string, now: number): Promise<KitBorrow[] | null> {
   const asset = await loadAsset(ctx, orgId, assetId);
   if (!asset || !asset.kitId) return [];
-  return (await borrowsOfAsset(ctx, orgId, asset, new Set([asset.kitId]), spender(unlimitedBudget()), now)) ?? [];
+  return borrowsOfAsset(ctx, orgId, asset, new Set([asset.kitId]), spender(unlimitedBudget()), now);
 }

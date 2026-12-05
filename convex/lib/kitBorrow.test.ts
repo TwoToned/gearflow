@@ -119,6 +119,15 @@ describe("truncation is unknown, never none", () => {
 });
 
 describe("loadBorrowsForAsset", () => {
+  test("over-cap live units for one asset is unknown (null), not none", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 201; i++) await ctx.db.insert("projectLineItemUnits", { id: `c-${i}`, organizationId: ORG, lineItemId: "l1", ordinal: i + 2, assetId: "a1", status: "CONFIRMED" } as never);
+    });
+    expect(await t.run((ctx) => loadBorrowsForAsset(ctx, ORG, "a1", NOW))).toBeNull();
+  });
+
   test("same rule for one asset", async () => {
     const t = makeT();
     await seed(t);

@@ -16,9 +16,11 @@ const childrenOf = (li: LineItem) => (li.childLineItems || []) as LineItem[];
 
 /** A kit-member scan on Return only verifies locally; every other kit-member / accessory scan is refused. */
 function refuseKitMember(
-  result: { assetId: string | null; kitId: string | null; assetName: string }, operation: SavedScan["operation"],
+  result: { assetId: string | null; kitId: string | null; assetName: string; refuseText?: string }, operation: SavedScan["operation"],
   lineItems: LineItem[], gates: JobGates,
 ): never {
+  // The server's own words (a borrowed-elsewhere unit names its job); never a second copy here.
+  if (result.refuseText) throw new Error(`${result.refuseText} Saved for review.`);
   const kitLine = lineItems.find((l) => l.kitId === result.kitId && !l.isKitChild);
   if (operation === "return" && kitLine && result.assetId) {
     const kids = childrenOf(kitLine);
@@ -50,7 +52,7 @@ export function useDurableScans(deps: {
     const result = await lookupAssetForScan(entry.projectId, entry.raw.trim(), entry.operation === "deploy" ? "checkout" : "checkin");
     assertCurrent();
     if (!result.found) throw new Error("Asset not found. Saved for review.");
-    if (result.type === "kit_member") refuseKitMember(result as { assetId: string | null; kitId: string | null; assetName: string }, entry.operation, lineItems, gates);
+    if (result.type === "kit_member") refuseKitMember(result as { assetId: string | null; kitId: string | null; assetName: string; refuseText?: string }, entry.operation, lineItems, gates);
     if (result.type === "asset_child") throw new Error("Accessory: scan its parent barcode. Saved for review.");
     if (!result.lineItemId || result.reason) throw new Error(result.reason || "Item is not actionable on this job");
     const matched = lineItems.find((l) => l.id === result.lineItemId);

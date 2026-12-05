@@ -248,7 +248,7 @@ bytes the client was sent — never offer to "regenerate" a quote or invoice, an
 never imply the client's copy might differ. An unsent quote returns a
 watermarked draft preview instead.
 
-Warehouse documents explode kits and accessories (packers need every component).
+Warehouse documents explode kits and accessories (packers need every component), including a kit's own extras.
 Client documents show top-level lines only.
 
 **Day of — dispatch.**

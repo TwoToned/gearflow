@@ -192,15 +192,22 @@ then re-send. A `no` means the identical call will never succeed.
 | gate | `PRICING_LOCKED` | yes | Pricing is frozen (quote sent). An admin/manager/PM clears it via `projectPricingLockWrites.unlockPricingNative` (high, confirm) — propose, don't bypass |
 | gate | `BLOCKING_COMMENTS` | no | Unresolved blocking comments on the job; a human resolves them in the app |
 | gate | `ASSET_IN_KIT` | no | Add the kit, not the member |
+| gate | `KIT_MEMBER_BORROWED` | no | A kit member is on another job; return that unit or take one from another kit |
+| gate | `KIT_BOOKED_ELSEWHERE` | no | The kit is booked on another job over these dates; take a unit from another kit or move a job |
+| gate | `KIT_UNAVAILABLE` | no | The kit is retired, out or in maintenance; take a unit from another kit |
+| gate | `KIT_BORROW_MODEL_MISMATCH` | no | The unit is a different model from the line; pick the line's model |
 | gate | `WRITES_DISABLED` | yes | Writes paused for that domain — retry later |
 | validation | `VALIDATION_FAILED` | no | `details.issues` names fields |
 | validation | `INVALID_NUMBER` | no | NaN / infinite / out of range |
+| validation | `KIT_ACCESSORY_INVALID` | no | One of `bulkAssetId` / `name`, whole quantity 1-999, at most 200 per kit |
 | validation | `BULK_TOO_LARGE` | yes | Split to ≤ 50 items |
 | conflict | `INVENTORY_CONFLICT` | no | Use `details.suggestions` |
 | conflict | `IDEMPOTENT_IN_PROGRESS` | yes | Retry shortly with the SAME key |
 | conflict | `IDEMPOTENCY_KEY_REUSED` | no | New key for a different call |
 | conflict | `DOCUMENT_NOT_READY` | yes | PDF still rendering — retry |
 | conflict | `ALREADY_EXISTS` | no | Fetch the existing row |
+| conflict | `KIT_ACCESSORY_DUPLICATE` | no | The kit already has that accessory; edit its quantity |
+| conflict | `KIT_ACCESSORY_CHANGED` | no | The accessory changed since the write you are undoing; re-read it |
 | not_found | `NOT_FOUND`, `UNKNOWN_OPERATION` | no | Check id / `list_operations` |
 | rate_limit | `RateLimited` | yes | Wait `details.retryAfter` ms |
 | internal | anything else | no | Quote `requestId` |

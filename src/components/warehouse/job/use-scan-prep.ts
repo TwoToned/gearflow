@@ -10,15 +10,16 @@ import { useServerMutation } from "@/hooks/use-server-mutation";
 import type { ScanActOutcome } from "@/hooks/use-warehouse-scan";
 import type { useScanFeedback } from "@/hooks/use-scan-feedback";
 import { pullItem, prepItemDirect, prepItemsBatch, deprepItemsBatch } from "@/server/check-records";
-import { rememberScanChoice, takeRememberedScanChoice } from "@/lib/warehouse-scan-memory";
+import { rememberBorrow, rememberScanChoice, takeRememberedBorrow, takeRememberedScanChoice } from "@/lib/warehouse-scan-memory";
 import { bulkUnpackedRemaining, modelDisplayName, prepActionAvailability, scanAccessoryOptions, type LineItem } from "@/components/warehouse/warehouse-types";
-import type { ScanAccessoryDecision, ScanAccessoryPromptData, ScanCheckMode } from "@/components/warehouse/scan-prep-dialogs";
+import type { KitBorrowPromptData, ScanAccessoryDecision, ScanAccessoryPromptData, ScanCheckMode } from "@/components/warehouse/scan-prep-dialogs";
 import type { CheckQueueItem } from "./use-check-queue";
 import type { CaseSelection } from "./use-case-selection";
 import type { CheckFlow, WarehouseWrites } from "./job-types";
 
 type Target = { lineItemId: string; assetId?: string | null; assetName?: string | null };
-type Opts = { includeAccessoryIds?: string[]; accessoriesOnly?: boolean };
+type Opts = { includeAccessoryIds?: string[]; accessoriesOnly?: boolean; borrowFromKit?: boolean };
+type BorrowTarget = { lineItemId: string; assetId: string; assetName: string; kitTag: string };
 type AddPrompt = { assetName: string; modelId: string; assetId: string | null; bulkAssetId: string | null; isBulk: boolean };
 type Feedback = ReturnType<typeof useScanFeedback>;
 
@@ -46,6 +47,7 @@ export function useScanPrep(deps: {
   const [scanBatch, setScanBatch] = useState<Array<CheckQueueItem & { needsCheck: boolean }>>([]);
   const [addPromptData, setAddPromptData] = useState<AddPrompt | null>(null);
   const [addPromptOpen, setAddPromptOpen] = useState(false);
+  const [borrowPrompt, setBorrowPrompt] = useState<{ target: BorrowTarget; data: KitBorrowPromptData } | null>(null);
 
   const scanFocus = () => scanInputRef.current?.focus();
   const nameOf = (target: Target, li: LineItem | undefined) => target.assetName || (li ? modelDisplayName(li) : "Asset");
@@ -55,6 +57,7 @@ export function useScanPrep(deps: {
     return {
       ...identity(li), context: "PREP", assetName: name, lineItemId: target.lineItemId, assetId: target.assetId || li?.assetId || "",
       ...(opts.includeAccessoryIds ? { includeAccessoryIds: opts.includeAccessoryIds } : {}),
+      ...(opts.borrowFromKit ? { borrowFromKit: true } : {}),
     };
   };
 
@@ -70,11 +73,16 @@ export function useScanPrep(deps: {
   };
 
   const prepDirect = async (target: Target, name: string, opts: Opts) => {
-    await prepItemDirect(projectId, target.lineItemId, target.assetId || undefined, undefined, selectedContainer || null, opts.includeAccessoryIds, containerArgs(activeContainerId).containerId);
+    if (opts.borrowFromKit) {
+      // The one prep path that carries the confirmed borrow (the server guards still decide).
+      await prepItemsBatch(projectId, [{ lineItemId: target.lineItemId, assetId: target.assetId || undefined, prepContainer: selectedContainer || null, ...containerArgs(activeContainerId), includeAccessoryIds: opts.includeAccessoryIds, borrowFromKit: true }]);
+    } else {
+      await prepItemDirect(projectId, target.lineItemId, target.assetId || undefined, undefined, selectedContainer || null, opts.includeAccessoryIds, containerArgs(activeContainerId).containerId);
+    }
     scanFeedback.play("success", { label: name, outcome: "Prepped" });
     const li = lineItems.find((l) => l.id === target.lineItemId);
-    // A line with its own asset de-preps whole; a multi-quantity line gives back the one unit this scan packed.
-    const reverse = [{ lineItemId: target.lineItemId, ...(li?.assetId ? {} : { quantity: 1 }) }];
+    // A borrowed unit de-preps exactly itself; a line with its own asset de-preps whole; a multi-quantity line gives back the one unit this scan packed.
+    const reverse = [{ lineItemId: target.lineItemId, ...(opts.borrowFromKit && target.assetId ? { assetId: target.assetId } : li?.assetId ? {} : { quantity: 1 }) }];
     return announcePrepWrite({ doneTitle: `Prepped: ${name}`, undoneTitle: `Undone — ${name} back in To pick`, reverse, canUndo: canUndoPrep, deprep: deprepItemsBatch.bind(null, projectId) });
   };
 
@@ -134,11 +142,28 @@ export function useScanPrep(deps: {
       const parentPrepped = prepActionAvailability([li.id], [li]).canPrepAccessoriesOnly;
       // D10: "Remember for the next n" answers this line's following scans on this job without the sheet.
       const remembered = parentPrepped ? null : takeRememberedScanChoice(projectId, li.id);
-      if (remembered) return proceedScanPrep(target, { includeAccessoryIds: remembered.kind === "without" ? [] : remembered.accessoryIds });
+      if (remembered && remembered.kind !== "borrow") return proceedScanPrep(target, { includeAccessoryIds: remembered.kind === "without" ? [] : remembered.accessoryIds });
       setScanAccessoryPrompt({ target, data: { parentName: modelDisplayName(li), parentPrepped, options, rememberCount: Math.max(0, bulkUnpackedRemaining(li) - 1) } });
       return { text: `${name}: choose which accessories`, tone: "neutral" };
     }
     return proceedScanPrep(target, {});
+  };
+
+  /** The confirmed borrow goes through the ordinary prep path (check form / batch / direct), carrying `borrowFromKit`. */
+  const proceedBorrow = (t: BorrowTarget) => proceedScanPrep({ lineItemId: t.lineItemId, assetId: t.assetId, assetName: t.assetName }, { borrowFromKit: true });
+
+  /** A kit unit scanned onto a loose line: asks first, unless "Take it" was remembered for this line on this job. */
+  const routeBorrow = async (t: BorrowTarget): Promise<ScanActOutcome> => {
+    const li = lineItems.find((l) => l.id === t.lineItemId);
+    if (takeRememberedBorrow(projectId, t.lineItemId)) return proceedBorrow(t);
+    setBorrowPrompt({ target: t, data: { kitTag: t.kitTag, assetName: t.assetName, rememberCount: li ? Math.max(0, bulkUnpackedRemaining(li) - 1) : 0 } });
+    return { text: `${t.assetName}: confirm taking from kit ${t.kitTag}`, tone: "neutral" };
+  };
+
+  const decideBorrow = (prompt: { target: BorrowTarget; data: KitBorrowPromptData }, remember: boolean) => {
+    setBorrowPrompt(null);
+    if (remember) rememberBorrow(projectId, prompt.target.lineItemId, prompt.data.rememberCount);
+    void proceedBorrow(prompt.target);
   };
 
   const decideScanAccessories = (prompt: { target: Target; data: ScanAccessoryPromptData }, d: ScanAccessoryDecision, remember = false) => {
@@ -158,11 +183,12 @@ export function useScanPrep(deps: {
     const direct = scanBatch.filter((b) => !b.needsCheck);
     setScanBatch([]);
     if (queue.length > 0) {
-      startCheckQueue(queue, direct.map((b) => ({ lineItemId: b.lineItemId, assetId: b.assetId || undefined, includeAccessoryIds: b.includeAccessoryIds })));
+      startCheckQueue(queue, direct.map((b) => ({ lineItemId: b.lineItemId, assetId: b.assetId || undefined, includeAccessoryIds: b.includeAccessoryIds, borrowFromKit: b.borrowFromKit })));
       return;
     }
     prepItemsBatch(projectId, direct.map((b) => ({
       lineItemId: b.lineItemId, assetId: b.assetId || undefined, prepContainer: selectedContainer || null, ...containerArgs(activeContainerId), includeAccessoryIds: b.includeAccessoryIds,
+      ...(b.borrowFromKit ? { borrowFromKit: true } : {}),
     })))
       .then(() => {
         clearAccessoryVerification(direct.map((b) => b.lineItemId));
@@ -205,6 +231,7 @@ export function useScanPrep(deps: {
 
   return {
     scanCheckMode, setScanCheckMode, scanAccessoryPrompt, setScanAccessoryPrompt, scanModePrompt, setScanModePrompt, scanBatch, setScanBatch,
+    borrowPrompt, setBorrowPrompt, routeBorrow, decideBorrow,
     addPromptData, setAddPromptData, addPromptOpen, setAddPromptOpen, quickAddMutation, offerAdd,
     scanFocus, routeScanPrep, proceedScanPrep, decideScanAccessories, finishScanBatch,
   };

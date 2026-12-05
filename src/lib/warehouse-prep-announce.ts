@@ -3,6 +3,8 @@ import { announceWarehouseWrite, type AnnouncedWrite } from "@/lib/warehouse-und
 export interface PrepDeprepOp {
   lineItemId: string;
   quantity?: number;
+  /** Un-pack exactly this unit (a borrowed kit unit), never an arbitrary one on the line. */
+  assetId?: string;
 }
 
 /**

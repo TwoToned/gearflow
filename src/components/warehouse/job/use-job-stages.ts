@@ -190,6 +190,7 @@ export function useJobStages(deps: {
     verifyKitMember: () => {},
     actKit: async (p) => runPlan(stash.get(stashKey(p.lineItemId, null))),
     act: async (p) => runPlan(stash.get(stashKey(p.lineItemId, p.assetId))),
+    borrow: async (p) => ({ text: `${p.name}: not a pick-stage scan`, tone: "warning" }),
     describe: (p) => ({ text: `${p.name}: back from the job (check only, nothing de-prepped)`, tone: "neutral" }),
     addAndAct: async (o) => ({ text: `${o.name} is not on this job`, tone: "warning" }),
     isOffline,

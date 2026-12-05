@@ -271,10 +271,16 @@ export function deriveRowDisplay(item: DocumentLineItem, config: TableModelConfi
   };
 }
 
+/** A kit's member lines only: its extras (ACCESSORY children) are listed under
+ *  it but are not part of the kit's count. */
+function kitMemberCount(kit: DocumentLineItem): number {
+  return (kit.childLineItems || []).filter((c) => c.childKind !== "ACCESSORY").length;
+}
+
 /** Qty cell text — port of gearflow-table.ts's inline qty-column switch,
  *  including the delivery-docket-specific kit/bulk branching. */
 export function qtyCellText(item: DocumentLineItem, isKit: boolean, config: TableModelConfig): string {
-  if (isKit && config.showKitChildren) return String((item.childLineItems || []).length);
+  if (isKit && config.showKitChildren) return String(kitMemberCount(item));
   if (config.documentType === "delivery-docket") {
     if (isKit) {
       const deployed = (item.childLineItems || []).filter((c) => c.status === "CHECKED_OUT");
@@ -375,7 +381,7 @@ export function childItemName(child: DocumentLineItem): string {
 
 /** A level-2 row's qty cell: a nested kit prints its member count. */
 export function childQtyText(child: TableModelChild): string {
-  return child.isNestedKit ? String((child.item.childLineItems || []).length) : String(child.item.quantity);
+  return child.isNestedKit ? String(kitMemberCount(child.item)) : String(child.item.quantity);
 }
 
 /** A `byContainer` container band (`isContainerRow`). */

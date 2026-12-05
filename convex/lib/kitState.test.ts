@@ -1,10 +1,13 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
-import { deriveKitState, missingMembers, type KitSerializedMember } from "./kitState";
+import { deriveKitState, hasNonBorrowGap, missingMembers, type KitSerializedMember } from "./kitState";
 
 const ok = (id: string, over: Partial<NonNullable<KitSerializedMember["asset"]>> = {}): KitSerializedMember => ({
   assetId: id,
   asset: { assetTag: `T-${id}`, status: "AVAILABLE", isActive: true, ...over },
+});
+const borrow = (assetId = "b", over: Record<string, unknown> = {}) => ({
+  assetId, assetTag: `T-${assetId}`, unitId: `u-${assetId}`, lineItemId: "l1", projectId: "p9", projectNumber: "2360", projectName: "Gala", holdStart: 1, holdEnd: 2, ...over,
 });
 const booking = { projectId: "p1", projectNumber: "#2341", projectName: "Gig", start: 1 };
 
@@ -61,5 +64,43 @@ describe("deriveKitState", () => {
 
   test("an absent status reads Available", () => {
     expect(deriveKitState({ kit: {}, serialized: [], bulk: [] }).key).toBe("AVAILABLE");
+  });
+
+  describe("a borrowed member", () => {
+    const base = { kit: { status: "AVAILABLE" }, serialized: [ok("b")], bulk: [] };
+
+    test("makes the kit INCOMPLETE and names the borrowing job", () => {
+      const s = deriveKitState({ ...base, borrowed: [borrow()] });
+      expect(s.key).toBe("INCOMPLETE");
+      expect(s.missing[0]).toMatchObject({ id: "b", why: "borrowed", job: { projectId: "p9", projectNumber: "2360", projectName: "Gala" } });
+      expect(s.borrowed).toHaveLength(1);
+    });
+
+    test("borrow alone does not block booking", () => {
+      expect(deriveKitState({ ...base, borrowed: [borrow()] }).blocksBooking).toBe(false);
+    });
+
+    test("borrow + a lost member blocks booking", () => {
+      const s = deriveKitState({ ...base, serialized: [ok("b"), ok("x", { status: "LOST" })], borrowed: [borrow()] });
+      expect(s.blocksBooking).toBe(true);
+    });
+
+    test("borrow + the stored marker blocks booking", () => {
+      expect(deriveKitState({ ...base, kit: { status: "INCOMPLETE" }, borrowed: [borrow()] }).blocksBooking).toBe(true);
+    });
+
+    test("precedence: CHECKED_OUT still wins over a borrow", () => {
+      expect(deriveKitState({ ...base, kit: { status: "CHECKED_OUT" }, borrowed: [borrow()] }).key).toBe("CHECKED_OUT");
+    });
+
+    test("hasNonBorrowGap is the one rule: false for a borrow alone, true with a lost member or the marker", () => {
+      expect(hasNonBorrowGap(deriveKitState({ ...base, borrowed: [borrow()] }))).toBe(false);
+      expect(hasNonBorrowGap(deriveKitState({ ...base, serialized: [ok("b"), ok("x", { status: "LOST" })], borrowed: [borrow()] }))).toBe(true);
+      expect(hasNonBorrowGap(deriveKitState({ ...base, kit: { status: "INCOMPLETE" }, borrowed: [borrow()] }))).toBe(true);
+    });
+
+    test("no borrows: borrowed is []", () => {
+      expect(deriveKitState({ ...base }).borrowed).toEqual([]);
+    });
   });
 });

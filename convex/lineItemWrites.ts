@@ -25,13 +25,15 @@ import { leaveCarriedTotalAlone, syncItemizedKitForLine } from "./lib/kitItemize
 import { loadKitBookingGate } from "./lib/kitState";
 import { takesFromPool } from "./lib/saleStockFacts";
 import { applyLineageAdd, applyLineageDelete, applyLineagePatch } from "./lib/lineagePool";
-import { expandAccessoryChildLines, reconcileLineAccessoryChildren, rescaleAccessoryChildrenToQuantity, accessoryChildrenOf, type AccessoryPlan } from "./lib/fulfillment";
+import { kitAccessoriesOf, kitCustomAccessoryKey, expandAccessoryChildLines, reconcileLineAccessoryChildren, rescaleAccessoryChildrenToQuantity, accessoryChildrenOf, type AccessoryPlan } from "./lib/fulfillment";
 import { createKitLineItemCore } from "./projectLineItems";
+import { assertKitAccessoryPlanKeys } from "./lib/kitAccessoryPlan";
 import {
   loadModelAvailabilityBundle,
   computeModelAvailability,
   findAssetConflict,
   findKitConflict,
+  kitBorrowClashMessage,
 } from "./lib/availabilityCore";
 import { computeGroupSuggestedPrice } from "./lib/suggestedPrice";
 import { enqueueWebhookEvent } from "./lib/webhookEnqueue";
@@ -46,6 +48,7 @@ import {
 import { assertPricingUnlocked, afterLockAuditMetadata, defaultsToZeroOnInsert, LOCKED_LINE_ITEM_FIELDS, pricedUnderLockOnInsert } from "./lib/projectLocks";
 import { deleteCommentsAndMarkersForTarget } from "./lib/commentCleanup";
 import { assertModelNotArchived } from "./lib/modelArchive";
+import { assetInKitError } from "./lib/kitBorrowGuard";
 import {
   adjustModelSaleStock,
   sellSerializedAssetForSale,
@@ -763,7 +766,8 @@ export const patchNative = mutation({
         throw new ConvexError("Target asset is a different model");
       }
       if (newAsset.kitId) {
-        throw new ConvexError(`Asset ${newAsset.assetTag} is part of a kit and can't be assigned directly`);
+        const kit = await getKitByCuid(ctx, newAsset.kitId);
+        throw assetInKitError(kit && kit.organizationId === orgId ? kit.assetTag : newAsset.kitId);
       }
       if (newAsset.status === "RETIRED" || newAsset.status === "LOST" || newAsset.status === "SOLD") {
         throw new ConvexError(`Asset ${newAsset.assetTag} is ${(newAsset.status as string).toLowerCase()}`);
@@ -1635,12 +1639,7 @@ export const addNative = mutation({
         if (asset && asset.organizationId === organizationId && asset.kitId) {
           const kit = await getKitByCuid(ctx, asset.kitId!);
           const kitTag = kit && kit.organizationId === organizationId ? kit.assetTag : asset.kitId;
-          throw new ConvexError({
-            code: "ASSET_IN_KIT",
-            title: "Asset is in a kit",
-            message: `This asset belongs to Kit ${kitTag}.`,
-            hint: "Add the Kit to the project instead, or remove the asset from the Kit first.",
-          });
+          throw assetInKitError(kitTag);
         }
         // (b) Dated double-booking across overlapping projects (legacy line OR unit).
         if (hasDates) {
@@ -1778,13 +1777,13 @@ export const addNative = mutation({
  *  (issue #794 decision 2: post-deploy edits are hard-blocked). Extracted so
  *  the mutation handler stays under the complexity ratchet (R-3.6). */
 function assertLineOwnsAccessoryPlan(
-  line: { organizationId: string; childKind?: string; modelId?: string; assetId?: string; isCustomItem?: boolean; checkedOutQuantity?: number; status?: string } | null,
+  line: { organizationId: string; childKind?: string; modelId?: string; assetId?: string; kitId?: string; isCustomItem?: boolean; checkedOutQuantity?: number; status?: string } | null,
   organizationId: string,
 ): asserts line is NonNullable<typeof line> {
   if (!line || line.organizationId !== organizationId) throw new ConvexError("Line item not found");
   if (line.childKind) throw new ConvexError("Only a parent equipment line can have an accessory plan");
   // A custom (free-text) item has no catalog entry, but can still carry per-line custom accessories.
-  if (!line.modelId && !line.assetId && !line.isCustomItem) {
+  if (!line.modelId && !line.assetId && !line.kitId && !line.isCustomItem) {
     throw new ConvexError("This line has no model or asset — there's nothing to attach accessories to");
   }
   if ((line.checkedOutQuantity ?? 0) > 0 || line.status === "CHECKED_OUT") {
@@ -1808,6 +1807,7 @@ async function patchAndReconcileAccessoryPlan(
     id: line.id,
     assetId: line.assetId,
     modelId: line.modelId,
+    kitId: line.kitId,
     quantity: line.quantity ?? 1,
     categoryId: line.categoryId,
     groupId: line.groupId,
@@ -1838,6 +1838,7 @@ export const updateAccessoryPlanNative = mutation({
 
     const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", id)).unique();
     assertLineOwnsAccessoryPlan(line, organizationId);
+    if (line.kitId) await assertKitAccessoryPlanKeys(ctx, organizationId, line.kitId, accessoryPlan);
 
     await patchAndReconcileAccessoryPlan(ctx, line, accessoryPlan, now);
     await writeActivityLog(ctx, {
@@ -1905,14 +1906,26 @@ async function loadSkipTarget(ctx: MutationCtx, id: string, organizationId: stri
   return line;
 }
 
-/** Which model-level accessory `accessoryId` is on this line: its inclusion tier, or a refusal. */
+/** Which catalog accessory `accessoryId` is on this line: its inclusion tier, or a refusal. A model line reads its
+ *  model's stock accessories; a KIT line reads the kit's own extras (a stock row by `bulkAssetId`, a free-text row by
+ *  its `k:<rowId>` key). */
 async function requireCatalogAccessory(ctx: MutationCtx, line: Doc<"projectLineItems">, accessoryId: string): Promise<"DEFAULT" | "OPTIONAL"> {
+  const inclusion = line.kitId ? await kitExtraInclusion(ctx, line, line.kitId, accessoryId) : await modelAccessoryInclusion(ctx, line, accessoryId);
+  if (!inclusion) throw new ConvexError({ code: "NOT_SKIPPABLE", message: "Only an accessory from the model's own list can be left behind for this job." });
+  return inclusion;
+}
+
+async function modelAccessoryInclusion(ctx: MutationCtx, line: Doc<"projectLineItems">, accessoryId: string) {
   const row = line.modelId
     ? await readAllOrRefuse(ctx.db.query("modelBulkAccessories").withIndex("by_modelId", (q) => q.eq("modelId", line.modelId!)), MAX_MODEL_ACCESSORIES, "This model's accessories")
     : [];
   const m = row.find((r) => r.organizationId === line.organizationId && r.bulkAssetId === accessoryId);
-  if (!m) throw new ConvexError({ code: "NOT_SKIPPABLE", message: "Only an accessory from the model's own list can be left behind for this job." });
-  return m.inclusion ?? "DEFAULT";
+  return m ? (m.inclusion ?? "DEFAULT") : null;
+}
+
+async function kitExtraInclusion(ctx: MutationCtx, line: Doc<"projectLineItems">, kitId: string, accessoryId: string) {
+  const m = (await kitAccessoriesOf(ctx, line.organizationId, kitId)).find((r) => (r.bulkAssetId ?? kitCustomAccessoryKey(r.id)) === accessoryId);
+  return m ? (m.inclusion ?? "DEFAULT") : null;
 }
 
 /**
@@ -1970,9 +1983,12 @@ export const setAccessoryExcludedNative = mutation({
   },
 });
 
+/** The key a plan names an accessory child by: a stock accessory's bulk asset, else a free-text accessory's key. */
+const accessoryChildKey = (c: { bulkAssetId?: string; customAccessoryKey?: string }): string | undefined => c.bulkAssetId ?? c.customAccessoryKey;
+
 /** A packed accessory cannot be skipped: dropping its child would delete the packing the floor already did. */
 async function assertAccessoryNotPacked(ctx: MutationCtx, line: Doc<"projectLineItems">, accessoryId: string): Promise<void> {
-  const child = (await accessoryChildrenOf(ctx, line.organizationId, line.id)).find((c) => c.bulkAssetId === accessoryId);
+  const child = (await accessoryChildrenOf(ctx, line.organizationId, line.id)).find((c) => accessoryChildKey(c) === accessoryId);
   if (!child) return;
   const units = await readAllOrRefuse(ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", child.id)), MAX_UNITS_PER_LINE, "This accessory's units");
   if (units.some((u) => u.prepStatus === "PACKED" || u.status === "CHECKED_OUT" || u.status === "RETURNED")) {
@@ -1983,7 +1999,7 @@ async function assertAccessoryNotPacked(ctx: MutationCtx, line: Doc<"projectLine
 /** The reconcile must have really done it: an asset-level accessory ignores `excluded`, so a skip that left its child
  *  standing is refused (the transaction rolls back) rather than reported as done. */
 async function assertAccessoryOutcome(ctx: MutationCtx, line: Doc<"projectLineItems">, accessoryId: string, excluded: boolean): Promise<void> {
-  const present = (await accessoryChildrenOf(ctx, line.organizationId, line.id)).some((c) => c.bulkAssetId === accessoryId);
+  const present = (await accessoryChildrenOf(ctx, line.organizationId, line.id)).some((c) => accessoryChildKey(c) === accessoryId);
   if (present === excluded) throw new ConvexError({ code: "NOT_SKIPPABLE", message: excluded ? "That accessory is fixed to this unit and cannot be left behind." : "That accessory could not be added back." });
 }
 
@@ -2052,7 +2068,7 @@ export const undoSetAccessoryExcludedNative = mutation({
  *  from, and hasn't deployed yet — same gate as `assertLineOwnsAccessoryPlan`. */
 function isAccessoryResyncEligible(line: Doc<"projectLineItems">): boolean {
   if (line.isKitChild || line.childKind) return false; // accessory/kit children have no plan of their own
-  if (!line.modelId && !line.assetId && !line.isCustomItem) return false;
+  if (!line.modelId && !line.assetId && !line.kitId && !line.isCustomItem) return false;
   if ((line.checkedOutQuantity ?? 0) > 0 || line.status === "CHECKED_OUT") return false; // deployed — warehouse owns it now
   return true;
 }
@@ -2069,6 +2085,7 @@ async function resyncOneLineAccessories(
     id: line.id,
     assetId: line.assetId,
     modelId: line.modelId,
+    kitId: line.kitId,
     quantity: line.quantity ?? 1,
     categoryId: line.categoryId,
     groupId: line.groupId,
@@ -2103,6 +2120,7 @@ async function rescaleAccessoriesOnQuantityChange(
     id: line.id,
     assetId: line.assetId,
     modelId: line.modelId,
+    kitId: line.kitId,
     quantity: line.quantity ?? 1,
     categoryId: line.categoryId,
     groupId: line.groupId,
@@ -2340,6 +2358,8 @@ export const addKitNative = mutation({
     groupName: v.optional(v.string()),
     categoryId: v.optional(v.string()),
     groupId: v.optional(v.string()),
+    /** Per-job pick of the kit's Default/Optional extras; absent = every Default. Keys must be this kit's own. */
+    accessoryPlan: v.optional(enums.AccessoryPlanArg),
     kitLabel: v.string(),
     // Bulk callers (e.g. applyGroupTemplate) pass false + log one grouped collab event
     // instead — parity with addKitLineItem's emitActivity param. OPTIONAL + gated on
@@ -2359,7 +2379,7 @@ export const addKitNative = mutation({
     versionId: v.optional(v.string()),
     now: v.number(),
   },
-  handler: async (ctx, { id, organizationId, projectId, kitId, unitPrice, discount, discountMode, taxRate, pricingMode, groupName, categoryId, groupId, kitLabel, emitActivity, actor: suppliedActor, auditId, versionId, now }) => {
+  handler: async (ctx, { id, organizationId, projectId, kitId, unitPrice, discount, discountMode, taxRate, pricingMode, groupName, categoryId, groupId, accessoryPlan, kitLabel, emitActivity, actor: suppliedActor, auditId, versionId, now }) => {
     await assertWritesEnabled(ctx, "lineItem");
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, organizationId, "project", "manage_line_items");
@@ -2395,7 +2415,9 @@ export const addKitNative = mutation({
     // 811-860). UNCONDITIONAL — no allowOverbook for kits. (createKitLineItemCore re-reads
     // + org-validates the kit; this pre-read is only for the guards.)
     const kit = await getKitByCuid(ctx, kitId);
+    assertAccessoryPlanFields(accessoryPlan);
     if (kit && kit.organizationId === organizationId) {
+      await assertKitAccessoryPlanKeys(ctx, organizationId, kitId, accessoryPlan);
       // (a) Block truly unavailable kits (allow checked-out — the date check handles those).
       const kitGate = await loadKitBookingGate(ctx, organizationId, kit);
       if (kitGate.blocksBooking) {
@@ -2418,12 +2440,15 @@ export const addKitNative = mutation({
           excludeProjectId: projectId,
           rentalStart: kitWinStart,
           rentalEnd: kitWinEnd,
+          now: Date.now(),
         });
         if (conflict) {
           throw new ConvexError({
             code: "KIT_DOUBLE_BOOKED",
             title: "Kit already booked",
-            message: `Kit ${kit.assetTag} is on ${conflict.projectNumber ?? conflict.id} — ${conflict.name ?? ""} during those dates.`,
+            message: conflict.via === "booking"
+              ? `Kit ${kit.assetTag} is on ${conflict.project.projectNumber ?? conflict.project.id} — ${conflict.project.name ?? ""} during those dates.`
+              : kitBorrowClashMessage(kit.assetTag, conflict),
             hint: "Pick a different kit, adjust the rental dates, or remove it from the other project.",
           });
         }
@@ -2433,6 +2458,7 @@ export const addKitNative = mutation({
     await createKitLineItemCore(ctx, {
       id, organizationId, projectId, kitId, unitPrice: effectiveUnitPrice, discount: effectiveDiscount,
       discountMode: effectiveDiscountMode, taxRate: effectiveTaxRate, pricingMode, groupName, categoryId, groupId, now,
+      accessoryPlan,
       pricedUnderLock: defaultToZero,
       // Already resolved + validated above — passed straight through so the
       // core doesn't re-resolve (and silently fall back to live) underneath us.
@@ -2471,12 +2497,8 @@ export const addKitNative = mutation({
     // kit.bulkItems.length. parentItem.description === kitLabel (the parent line's
     // description is `${assetTag} - ${name}`), so the summary reads it from kitLabel.
     if (emitActivity === true) {
-      const memberChildren = await ctx.db
-        // VERSION-SCOPE: safe — child/group rows are always stamped with their parent's versionId at write time (insert-side stamping + materializeVersionRowsNative's FK remap), and reached here only via an already-resolved, version-specific parent id — never mixes versions.
-        .query("projectLineItems")
-        .withIndex("by_parentLineItemId", (q) => q.eq("parentLineItemId", id))
-        .collect();
-      const memberCount = memberChildren.filter((c) => c.organizationId === organizationId).length;
+      // Real members only: the kit's extras are ACCESSORY children of the same parent (`kitChildrenOf` excludes them).
+      const memberCount = (await kitChildrenOf(ctx, organizationId, id)).length;
       await ctx.db.insert("activityEvents", {
         orgId: organizationId,
         actorUserId: actor.userId,
@@ -2693,12 +2715,7 @@ export const addLineItemSmartNative = mutation({
         if (asset && asset.organizationId === organizationId && asset.kitId) {
           const kit = await getKitByCuid(ctx, asset.kitId!);
           const kitTag = kit && kit.organizationId === organizationId ? kit.assetTag : asset.kitId;
-          throw new ConvexError({
-            code: "ASSET_IN_KIT",
-            title: "Asset is in a kit",
-            message: `This asset belongs to Kit ${kitTag}.`,
-            hint: "Add the Kit to the project instead, or remove the asset from the Kit first.",
-          });
+          throw assetInKitError(kitTag);
         }
         if (hasDates) {
           const conflict = await findAssetConflict(ctx, {

@@ -2,7 +2,7 @@ import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { requireService } from "./lib/auth";
 import { bumpAssetCounters } from "./lib/counters";
 import { LocationMovements, stampLocationMovement } from "./lib/locationMovement";
@@ -29,7 +29,10 @@ import { nextOrdinal } from "./lib/lineItemUnits";
 import { assertModelNotArchived } from "./lib/modelArchive";
 import { nextStatusUnlessRetired } from "./lib/assetRetire";
 import { getKitByCuid as kitByCuid } from "./lib/kits";
-import { loadKitBookingGate } from "./lib/kitState";
+import { loadBorrowedMembers } from "./lib/kitBorrow";
+import { assertSerialisedAssetMayJoinLine } from "./lib/kitBorrowGuard";
+import { hasNonBorrowGap, loadKitBookingGate } from "./lib/kitState";
+import { unlimitedBudget } from "./lib/readBudget";
 import { resolveLiveVersionIdForProject, versionRows } from "./lib/versionScope";
 
 /**
@@ -128,6 +131,8 @@ async function checkOutSerializedItem(
   if (NON_DEPLOYABLE_ASSET_STATUSES.has(asset.status as string)) {
     throw new ConvexError(`Asset ${asset.assetTag} is ${(asset.status as string).replace("_", " ").toLowerCase()} and cannot be deployed`);
   }
+  const line = await lineByCuid(ctx, p.lineItemId);
+  if (line) await assertSerialisedAssetMayJoinLine(ctx, { orgId: p.organizationId, line, asset, borrowFromKit: false, now: p.now });
   const { id: unitId } = await ensureSerialisedUnit(ctx, { organizationId: p.organizationId, lineItemId: p.lineItemId, assetId: p.targetAssetId });
   const unit = await unitByCuid(ctx, unitId);
   if (unit && unit.status !== "CHECKED_OUT") {
@@ -414,7 +419,7 @@ export async function checkoutItemsCore(ctx: Ctx, a: CheckoutItemsArgs): Promise
       }
       // The per-line deploy (MCP dispatch_gear, the floor's whole-line deploy) must not put a kit reported missing out
       // either: the same refusal as the kit check-out preflight, for a kit parent line and its nested kits.
-      await assertKitLineNotReportedMissing(ctx, a.organizationId, lineItem);
+      await assertKitLineNotReportedMissing(ctx, a.organizationId, lineItem, a.projectId, a.now);
       const targetAssetId = item.assetId || lineItem.assetId || null;
       let accessoryScopes: string[] | undefined;
       if (targetAssetId) {
@@ -508,6 +513,15 @@ async function childLines(ctx: Ctx, parentId: string, organizationId: string) {
   // VERSION-SCOPE: safe — child/group rows are always stamped with their parent's versionId at write time (insert-side stamping + materializeVersionRowsNative's FK remap), and reached here only via an already-resolved, version-specific parent id — never mixes versions.
   return (await ctx.db.query("projectLineItems").withIndex("by_parentLineItemId", (q) => q.eq("parentLineItemId", parentId)).collect())
     .filter((c) => c.organizationId === organizationId);
+}
+/** A kit line's MEMBER lines: its children minus its own extras (ACCESSORY children, moved by the accessory cascade
+ *  `cascadeKitExtras*`). Every member cascade reads this, never raw `childLines`, or an extra moves twice. */
+async function kitMemberLines(ctx: Ctx, parentId: string, organizationId: string) {
+  return (await childLines(ctx, parentId, organizationId)).filter((c) => c.childKind !== "ACCESSORY");
+}
+/** The kit's own line plus each nested kit's line: every line whose ACCESSORY children are kit extras. */
+async function kitExtrasParentIds(ctx: Ctx, kitLineId: string, organizationId: string): Promise<string[]> {
+  return [kitLineId, ...(await kitMemberLines(ctx, kitLineId, organizationId)).filter((c) => c.kitId).map((c) => c.id)];
 }
 async function kitSerializedAssetIds(ctx: Ctx, kitId: string): Promise<string[]> {
   return (await ctx.db.query("kitSerializedItems").withIndex("by_kitId", (q) => q.eq("kitId", kitId)).collect()).map((k) => k.assetId);
@@ -646,9 +660,9 @@ async function patchKitMemberUnits(
   makePatch: (u: Awaited<ReturnType<typeof lineUnits>>[number]) => Record<string, unknown>,
   now: number,
 ): Promise<void> {
-  for (const c of await childLines(ctx, kitParentLineId, organizationId)) {
+  for (const c of await kitMemberLines(ctx, kitParentLineId, organizationId)) {
     if (c.kitId) {
-      for (const gc of await childLines(ctx, c.id, organizationId)) {
+      for (const gc of await kitMemberLines(ctx, c.id, organizationId)) {
         if (!gc.kitId) await patchLineUnitRows(ctx, gc.id, fromStatuses, makePatch, now);
       }
     } else {
@@ -662,9 +676,9 @@ async function patchKitMemberUnits(
  *  (childKind unset), so their asset-level accessories expand under them. */
 async function serialisedKitMemberLines(ctx: Ctx, kitParentLineId: string, organizationId: string) {
   const out: Array<{ id: string; assetId: string }> = [];
-  for (const c of await childLines(ctx, kitParentLineId, organizationId)) {
+  for (const c of await kitMemberLines(ctx, kitParentLineId, organizationId)) {
     if (c.kitId) {
-      for (const gc of await childLines(ctx, c.id, organizationId)) if (!gc.kitId && gc.assetId) out.push({ id: gc.id, assetId: gc.assetId });
+      for (const gc of await kitMemberLines(ctx, c.id, organizationId)) if (!gc.kitId && gc.assetId) out.push({ id: gc.id, assetId: gc.assetId });
     } else if (c.assetId) {
       out.push({ id: c.id, assetId: c.assetId });
     }
@@ -698,6 +712,28 @@ async function cascadeKitAccessoriesReverse(ctx: Ctx, kitParentLineId: string, o
   }
 }
 
+/** Deploy a kit's own extras (ACCESSORY children of the kit line and of each nested kit line) with the kit: the SAME
+ *  accessory cascade a member's accessories use, with the kit line as parent and no parent unit. */
+async function cascadeKitExtrasOut(ctx: Ctx, kitLineId: string, organizationId: string, p: { projectId: string; userId: string; loc: string | null; now: number }) {
+  for (const parentLineItemId of await kitExtrasParentIds(ctx, kitLineId, organizationId)) {
+    await checkoutAccessoryChildren(ctx, { organizationId, projectId: p.projectId, parentLineItemId, parentUnitAssetId: null, userId: p.userId, projectLocationId: p.loc, now: p.now });
+  }
+}
+
+/** Return a kit's own extras with the kit. */
+async function cascadeKitExtrasIn(ctx: Ctx, kitLineId: string, organizationId: string, p: { projectId: string; userId: string; defaultLocationId: string | null; returnCondition: "GOOD" | "DAMAGED" | "MISSING" }) {
+  for (const parentLineItemId of await kitExtrasParentIds(ctx, kitLineId, organizationId)) {
+    await checkinAccessoryChildren(ctx, { organizationId, projectId: p.projectId, parentLineItemId, returnCondition: p.returnCondition, userId: p.userId, defaultLocationId: p.defaultLocationId });
+  }
+}
+
+/** Reverse a kit's own extras (un-deploy / un-return) so one never sits a stage ahead of its kit. */
+async function cascadeKitExtrasReverse(ctx: Ctx, kitLineId: string, organizationId: string, p: Omit<Parameters<typeof reverseAccessoryChildren>[1], "organizationId" | "parentLineItemId">) {
+  for (const parentLineItemId of await kitExtrasParentIds(ctx, kitLineId, organizationId)) {
+    await reverseAccessoryChildren(ctx, { organizationId, parentLineItemId, ...p });
+  }
+}
+
 /** Extract a human-readable message from a thrown Convex error for a per-kit
  *  {succeeded, errors} report (the batch catches pre-write validation throws and
  *  records them per item instead of aborting the whole call). */
@@ -722,11 +758,36 @@ function kitBatchErrorCode(e: unknown): string | undefined {
   return typeof code === "string" ? code : undefined;
 }
 
-/** `assertKitsNotReportedMissing` for a kit PARENT line (top-level, `kitId`) and the kits nested under it; any other line is a no-op. */
-async function assertKitLineNotReportedMissing(ctx: Ctx, orgId: string, line: { id: string; kitId?: string; isKitChild?: boolean }): Promise<void> {
+/** The kit gates (reported missing, then borrowed) for a kit PARENT line (top-level, `kitId`) and the kits nested under it; any other line is a no-op. */
+async function assertKitLineNotReportedMissing(ctx: Ctx, orgId: string, line: { id: string; kitId?: string; isKitChild?: boolean }, projectId: string, now: number): Promise<void> {
   if (!line.kitId || line.isKitChild) return;
   const nested = (await childLines(ctx, line.id, orgId)).filter((c) => c.kitId).map((c) => c.kitId!);
-  await assertKitsNotReportedMissing(ctx, orgId, [line.kitId, ...nested]);
+  const kitIds = [line.kitId, ...nested];
+  await assertKitsNotReportedMissing(ctx, orgId, kitIds);
+  await assertKitsNotBorrowed(ctx, orgId, kitIds, now, projectId);
+}
+
+/**
+ * Refuse deploying a kit with a member out on ANOTHER job (derived by `loadBorrowedMembers`; a borrow on the deploying job
+ * is not a block). A cut read is unknown, so it fails CLOSED. Runs after the reported-missing check, which wins.
+ */
+async function assertKitsNotBorrowed(ctx: Ctx, orgId: string, kitIds: string[], now: number, projectId: string): Promise<void> {
+  for (const id of kitIds) {
+    const kit = await kitByCuid(ctx, id);
+    if (!kit || kit.organizationId !== orgId) continue;
+    const borrowed = await loadBorrowedMembers(ctx, orgId, kit.id, unlimitedBudget(), now);
+    if (borrowed === null) {
+      throw new ConvexError({ code: "KIT_MEMBER_BORROWED", title: "Kit cannot be checked out", message: `Kit ${kit.assetTag}: could not check borrowed members, try again`, hint: "Try again in a moment." });
+    }
+    const other = borrowed.find((b) => b.projectId !== projectId);
+    if (!other) continue;
+    throw new ConvexError({
+      code: "KIT_MEMBER_BORROWED",
+      title: "Kit cannot be checked out",
+      message: `Kit ${kit.assetTag}: ${other.assetTag} is on job #${other.projectNumber}`,
+      hint: `Return the unit from job #${other.projectNumber}, or take a unit from another kit.`,
+    });
+  }
 }
 
 /** Refuse check-out of a kit whose derived-OR-marker state is Incomplete (the same state `loadKitBookingGate` reads). */
@@ -734,7 +795,9 @@ async function assertKitsNotReportedMissing(ctx: Ctx, orgId: string, kitIds: str
   for (const id of kitIds) {
     const kit = await kitByCuid(ctx, id);
     if (!kit || kit.organizationId !== orgId) continue;
-    if ((await loadKitBookingGate(ctx, orgId, kit)).key !== "INCOMPLETE") continue;
+    const state = await loadKitBookingGate(ctx, orgId, kit);
+    // A borrow alone makes the kit Incomplete but is not "reported missing" (a separate borrow refusal owns it).
+    if (state.key !== "INCOMPLETE" || !hasNonBorrowGap(state)) continue;
     throw new ConvexError({
       code: "KIT_REPORTED_MISSING",
       title: "Kit cannot be checked out",
@@ -749,7 +812,7 @@ async function assertKitsNotReportedMissing(ctx: Ctx, orgId: string, kitIds: str
  *  before any write, so a batch can run it per item and skip a drifted/blocked kit
  *  cleanly (no writes staged) without sinking the rest. */
 async function checkoutKitPreflight(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLine): Promise<void> {
-  const children = await childLines(ctx, kitLine.id, a.organizationId);
+  const children = await kitMemberLines(ctx, kitLine.id, a.organizationId);
   const nestedKitChildren = children.filter((c) => c.kitId);
   const nestedKitIds = nestedKitChildren.map((c) => c.kitId!) as string[];
 
@@ -757,6 +820,8 @@ async function checkoutKitPreflight(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLi
   // add-line, so a kit already on this job could otherwise be deployed after a return elsewhere reported it
   // missing, and the patch below would overwrite the marker.
   await assertKitsNotReportedMissing(ctx, a.organizationId, [a.kitId, ...nestedKitIds]);
+  // A member borrowed onto another job holds the unit away from this kit: it cannot go out whole.
+  await assertKitsNotBorrowed(ctx, a.organizationId, [a.kitId, ...nestedKitIds], a.now, a.projectId);
 
   // Parity: the project's kit snapshot (what we deploy) must match the live kit
   // definition (what T&T verifies) — for this kit and each nested kit.
@@ -785,7 +850,7 @@ async function checkoutKitPreflight(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLi
  *  (`kitWrites.addBulkItemNative`), so deploy / return / un-deploy / un-return
  *  must not consume or restore it again. */
 async function checkoutKitCore(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLine, loc: string | null): Promise<string[]> {
-    const children = await childLines(ctx, kitLine.id, a.organizationId);
+    const children = await kitMemberLines(ctx, kitLine.id, a.organizationId);
     const nestedKitChildren = children.filter((c) => c.kitId);
     const nestedKitIds = nestedKitChildren.map((c) => c.kitId!) as string[];
 
@@ -798,14 +863,14 @@ async function checkoutKitCore(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLine, l
     for (const c of children) await ctx.db.patch(c._id, deployLine(c));
 
     for (const nestedChild of nestedKitChildren) {
-      for (const gc of await childLines(ctx, nestedChild.id, a.organizationId)) await ctx.db.patch(gc._id, deployLine(gc));
+      for (const gc of await kitMemberLines(ctx, nestedChild.id, a.organizationId)) await ctx.db.patch(gc._id, deployLine(gc));
       const nk = await kitByCuid(ctx, nestedChild.kitId!);
       if (nk) await patchKitStatusAt(ctx, nk, "CHECKED_OUT", loc, a.now);
     }
 
     await setAssetsStatus(ctx, children.filter((c) => c.assetId).map((c) => c.assetId!), "CHECKED_OUT", loc, false, a.now);
     for (const nestedChild of nestedKitChildren) {
-      const gcs = await childLines(ctx, nestedChild.id, a.organizationId);
+      const gcs = await kitMemberLines(ctx, nestedChild.id, a.organizationId);
       await setAssetsStatus(ctx, gcs.filter((g) => g.assetId).map((g) => g.assetId!), "CHECKED_OUT", loc, false, a.now);
     }
 
@@ -818,6 +883,7 @@ async function checkoutKitCore(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLine, l
     // asset-level accessories with the kit.
     await patchKitMemberUnits(ctx, kitLine.id, a.organizationId, ["CONFIRMED"], () => ({ status: "CHECKED_OUT", checkedOutAt: a.now, checkedOutById: a.userId }), a.now);
     await cascadeKitAccessoriesOut(ctx, kitLine.id, a.organizationId, { projectId: a.projectId, userId: a.userId, loc, now: a.now });
+    await cascadeKitExtrasOut(ctx, kitLine.id, a.organizationId, { projectId: a.projectId, userId: a.userId, loc, now: a.now });
 
     await scanLog(ctx, { organizationId: a.organizationId, kitId: a.kitId, projectId: a.projectId, action: "CHECK_OUT", scannedById: a.userId, scannedAt: a.now, notes: "Kit deployed with all contents" });
     return [a.kitId, ...nestedKitIds];
@@ -908,20 +974,20 @@ async function checkinKitCore(ctx: Ctx, a: KitCheckinArgs, kitLine: KitParentLin
     const ret = { status: "RETURNED" as const, returnedQuantity: 1, returnedAt: a.now, returnedById: a.userId, returnCondition: a.returnCondition, updatedAt: a.now };
 
     await ctx.db.patch(kitLine._id, ret);
-    const children = (await childLines(ctx, kitLine.id, a.organizationId)).filter((c) => c.status === "CHECKED_OUT");
+    const children = (await kitMemberLines(ctx, kitLine.id, a.organizationId)).filter((c) => c.status === "CHECKED_OUT");
     for (const c of children) await ctx.db.patch(c._id, ret);
 
     const nestedKitChildren = children.filter((c) => c.kitId);
     const nestedKitIds = nestedKitChildren.map((c) => c.kitId!) as string[];
     for (const nestedChild of nestedKitChildren) {
-      for (const gc of (await childLines(ctx, nestedChild.id, a.organizationId)).filter((g) => g.status === "CHECKED_OUT")) await ctx.db.patch(gc._id, ret);
+      for (const gc of (await kitMemberLines(ctx, nestedChild.id, a.organizationId)).filter((g) => g.status === "CHECKED_OUT")) await ctx.db.patch(gc._id, ret);
       const nk = await kitByCuid(ctx, nestedChild.kitId!);
       if (nk) await patchKitStatusAt(ctx, nk, newKitStatus, defaultLocationId, a.now);
     }
 
     await setAssetsStatus(ctx, children.filter((c) => c.assetId).map((c) => c.assetId!), assetStatus, defaultLocationId, true, a.now);
     for (const nestedChild of nestedKitChildren) {
-      const gcs = await childLines(ctx, nestedChild.id, a.organizationId);
+      const gcs = await kitMemberLines(ctx, nestedChild.id, a.organizationId);
       await setAssetsStatus(ctx, gcs.filter((g) => g.assetId).map((g) => g.assetId!), assetStatus, defaultLocationId, true, a.now);
     }
 
@@ -935,6 +1001,7 @@ async function checkinKitCore(ctx: Ctx, a: KitCheckinArgs, kitLine: KitParentLin
     // never delete them).
     await patchKitMemberUnits(ctx, kitLine.id, a.organizationId, ["CHECKED_OUT"], (u) => ({ status: "RETURNED", returnedQuantity: u.quantity ?? 1, returnedAt: a.now, returnedById: a.userId, returnCondition: a.returnCondition }), a.now);
     await cascadeKitAccessoriesIn(ctx, kitLine.id, a.organizationId, { projectId: a.projectId, userId: a.userId, defaultLocationId, returnCondition: a.returnCondition });
+    await cascadeKitExtrasIn(ctx, kitLine.id, a.organizationId, { projectId: a.projectId, userId: a.userId, defaultLocationId, returnCondition: a.returnCondition });
 
     await scanLog(ctx, { organizationId: a.organizationId, kitId: a.kitId, projectId: a.projectId, action: "CHECK_IN", scannedById: a.userId, scannedAt: a.now, notes: `Kit returned — condition: ${a.returnCondition}${a.notes ? ` — ${a.notes}` : ""}` });
     return [a.kitId, ...nestedKitIds];
@@ -1579,20 +1646,20 @@ type KitParentLine = NonNullable<Awaited<ReturnType<typeof kitParentLine>>>;
 async function undeployKitCore(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLine, defLoc: string | null): Promise<string[]> {
     const prepped = { status: "CONFIRMED" as const, prepStatus: "PACKED" as const, checkedOutQuantity: 0, updatedAt: a.now };
 
-    const children = await childLines(ctx, kitLine.id, a.organizationId);
+    const children = await kitMemberLines(ctx, kitLine.id, a.organizationId);
     const nestedKitChildren = children.filter((c) => c.kitId);
     const nestedKitIds = nestedKitChildren.map((c) => c.kitId!) as string[];
 
     await ctx.db.patch(kitLine._id, prepped);
     for (const c of children) await ctx.db.patch(c._id, prepped);
     for (const nestedChild of nestedKitChildren) {
-      for (const gc of await childLines(ctx, nestedChild.id, a.organizationId)) await ctx.db.patch(gc._id, prepped);
+      for (const gc of await kitMemberLines(ctx, nestedChild.id, a.organizationId)) await ctx.db.patch(gc._id, prepped);
       const nk = await kitByCuid(ctx, nestedChild.kitId!);
       if (nk) await patchKitStatusAt(ctx, nk, "AVAILABLE", defLoc, a.now);
     }
     await setAssetsStatus(ctx, children.filter((c) => c.assetId).map((c) => c.assetId!), "AVAILABLE", defLoc, true, a.now);
     for (const nestedChild of nestedKitChildren) {
-      const gcs = await childLines(ctx, nestedChild.id, a.organizationId);
+      const gcs = await kitMemberLines(ctx, nestedChild.id, a.organizationId);
       await setAssetsStatus(ctx, gcs.filter((g) => g.assetId).map((g) => g.assetId!), "AVAILABLE", defLoc, true, a.now);
     }
     const kit = await kitByCuid(ctx, a.kitId);
@@ -1603,6 +1670,7 @@ async function undeployKitCore(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLine, d
     // the members' accessories with them.
     await patchKitMemberUnits(ctx, kitLine.id, a.organizationId, ["CHECKED_OUT"], () => ({ status: "CONFIRMED", prepStatus: "PACKED" }), a.now);
     await cascadeKitAccessoriesReverse(ctx, kitLine.id, a.organizationId, { fromStatus: "CHECKED_OUT", toStatus: "CONFIRMED", toPrepStatus: "PACKED", assetStatus: "AVAILABLE", locationId: defLoc, clearLoc: true, now: a.now });
+    await cascadeKitExtrasReverse(ctx, kitLine.id, a.organizationId, { fromStatus: "CHECKED_OUT", toStatus: "CONFIRMED", toPrepStatus: "PACKED", assetStatus: "AVAILABLE", locationId: defLoc, clearLoc: true, now: a.now });
 
     await scanLog(ctx, { organizationId: a.organizationId, kitId: a.kitId, projectId: a.projectId, action: "CHECK_IN", scannedById: a.userId, scannedAt: a.now, notes: "Kit moved back to Prepped (un-deploy)" });
     return [a.kitId, ...nestedKitIds];
@@ -1667,20 +1735,20 @@ export const undeployKitsBatch = mutation({
 async function unreturnKitCore(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLine, projLoc: string | null): Promise<string[]> {
     const deployed = { status: "CHECKED_OUT" as const, returnedQuantity: 0, checkedOutAt: a.now, checkedOutById: a.userId, updatedAt: a.now };
 
-    const children = (await childLines(ctx, kitLine.id, a.organizationId)).filter((c) => c.status === "RETURNED");
+    const children = (await kitMemberLines(ctx, kitLine.id, a.organizationId)).filter((c) => c.status === "RETURNED");
     const nestedKitChildren = children.filter((c) => c.kitId);
     const nestedKitIds = nestedKitChildren.map((c) => c.kitId!) as string[];
 
     await ctx.db.patch(kitLine._id, deployed);
     for (const c of children) await ctx.db.patch(c._id, deployed);
     for (const nestedChild of nestedKitChildren) {
-      for (const gc of (await childLines(ctx, nestedChild.id, a.organizationId)).filter((g) => g.status === "RETURNED")) await ctx.db.patch(gc._id, deployed);
+      for (const gc of (await kitMemberLines(ctx, nestedChild.id, a.organizationId)).filter((g) => g.status === "RETURNED")) await ctx.db.patch(gc._id, deployed);
       const nk = await kitByCuid(ctx, nestedChild.kitId!);
       if (nk) await patchKitStatusAt(ctx, nk, "CHECKED_OUT", projLoc, a.now);
     }
     await setAssetsStatus(ctx, children.filter((c) => c.assetId).map((c) => c.assetId!), "CHECKED_OUT", projLoc, false, a.now);
     for (const nestedChild of nestedKitChildren) {
-      const gcs = await childLines(ctx, nestedChild.id, a.organizationId);
+      const gcs = await kitMemberLines(ctx, nestedChild.id, a.organizationId);
       await setAssetsStatus(ctx, gcs.filter((g) => g.assetId).map((g) => g.assetId!), "CHECKED_OUT", projLoc, false, a.now);
     }
     const kit = await kitByCuid(ctx, a.kitId);
@@ -1691,6 +1759,7 @@ async function unreturnKitCore(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLine, p
     // so a re-deployed unit doesn't carry contradictory returned* history.
     await patchKitMemberUnits(ctx, kitLine.id, a.organizationId, ["RETURNED"], () => ({ status: "CHECKED_OUT", returnedQuantity: 0, checkedOutAt: a.now, checkedOutById: a.userId, returnedAt: undefined, returnedById: undefined, returnCondition: undefined, returnStatus: undefined, returnNotes: undefined }), a.now);
     await cascadeKitAccessoriesReverse(ctx, kitLine.id, a.organizationId, { fromStatus: "RETURNED", toStatus: "CHECKED_OUT", assetStatus: "CHECKED_OUT", locationId: projLoc, clearLoc: false, now: a.now });
+    await cascadeKitExtrasReverse(ctx, kitLine.id, a.organizationId, { resetReturnedQty: true, fromStatus: "RETURNED", toStatus: "CHECKED_OUT", assetStatus: "CHECKED_OUT", locationId: projLoc, clearLoc: false, now: a.now });
 
     await scanLog(ctx, { organizationId: a.organizationId, kitId: a.kitId, projectId: a.projectId, action: "CHECK_OUT", scannedById: a.userId, scannedAt: a.now, notes: "Kit moved back to Deployed (un-return)" });
     return [a.kitId, ...nestedKitIds];
@@ -1946,6 +2015,14 @@ export type QuickAddArgs = {
   assetId?: string; bulkAssetId?: string; quantity?: number; prepContainer?: string; userId: string; now: number;
 };
 
+/** The new line is loose, so a kit member never joins it here (no borrow on this path); a throw rolls the insert back. */
+async function assertQuickAddAssetMayJoin(ctx: Ctx, a: QuickAddArgs, lineDocId: Id<"projectLineItems">): Promise<void> {
+  const asset = a.assetId ? await assetByCuid(ctx, a.assetId) : null;
+  const line = await ctx.db.get(lineDocId);
+  if (!asset || !line) return;
+  await assertSerialisedAssetMayJoinLine(ctx, { orgId: a.organizationId, line, asset, borrowFromKit: false, now: a.now });
+}
+
 /** Core quick-add: T&T preflight, EQUIPMENT line-item create (prepped), scan log.
  *  NO logActivity (scanLog only) — matches the server. Shared by the requireService
  *  mirror AND the browser-direct `warehouseWrites.quickAddAndCheckOut`. The browser
@@ -1963,11 +2040,12 @@ export async function quickAddCore(ctx: Ctx, a: QuickAddArgs): Promise<{ id: str
       .filter((l) => l.organizationId === a.organizationId);
     const sortOrder = lines.reduce((m, l) => Math.max(m, l.sortOrder ?? -1), -1) + 1;
     const id = createId();
-    await ctx.db.insert("projectLineItems", {
+    const lineDocId = await ctx.db.insert("projectLineItems", {
       id, organizationId: a.organizationId, projectId: a.projectId, versionId: quickAddVersionId, lineageId: id, type: "EQUIPMENT", modelId: a.modelId,
       assetId: a.assetId, bulkAssetId: a.bulkAssetId, quantity: a.quantity ?? 1, sortOrder, status: "CONFIRMED",
       checkedOutQuantity: 0, prepStatus: "PENDING", prepContainer: a.prepContainer, createdAt: a.now, updatedAt: a.now,
     });
+    await assertQuickAddAssetMayJoin(ctx, a, lineDocId);
     await scanLog(ctx, { organizationId: a.organizationId, ...(a.assetId ? { assetId: a.assetId } : {}), ...(a.bulkAssetId ? { bulkAssetId: a.bulkAssetId } : {}), projectId: a.projectId, action: "CHECK_OUT", scannedById: a.userId, scannedAt: a.now, notes: "Added to project and prepped via warehouse scan" });
     return { id };
 }
@@ -2270,6 +2348,8 @@ export async function reassignSerialisedUnitCore(ctx: Ctx, organizationId: strin
   if (!asset || asset.organizationId !== organizationId) throw new ConvexError("Asset not found in this organization");
   if (!asset.modelId || targetLine.modelId !== asset.modelId) throw new ConvexError("That line is a different model");
   if (targetLine.isKitChild) throw new ConvexError("Kit members are fulfilled by the kit; reassign the kit instead");
+
+  await assertSerialisedAssetMayJoinLine(ctx, { orgId: organizationId, line: targetLine, asset, borrowFromKit: false, now });
 
   const clash = await ctx.db
     .query("projectLineItemUnits")

@@ -352,6 +352,8 @@ export function useLineItemWrites() {
         /** #1221 follow-up — the version this new kit (parent + member
          *  children) lands on, defaulting to live (server-side) when omitted. */
         versionId?: string;
+        /** Which of the kit's extras go on this job (absent = Defaults on, Optionals off). */
+        accessoryPlan?: AccessoryPlanInput;
       },
     ): Promise<{ id: string }> => {
       try {
@@ -370,6 +372,7 @@ export function useLineItemWrites() {
           groupId: opts.groupId || undefined,
           kitLabel: opts.kitLabel,
           versionId: opts.versionId,
+          accessoryPlan: opts.accessoryPlan,
           emitActivity: true,
           actor: actor(),
           auditId: createId(),

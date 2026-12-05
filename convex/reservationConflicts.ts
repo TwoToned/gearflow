@@ -1,8 +1,9 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadDocFor } from "./lib/auth";
 import { getProjectWindow } from "./lib/projectWindow";
+import { kitBorrowConflicts } from "./lib/kitBorrowConflicts";
 import {
   overlappingProjectIds,
   collectHereAssetRefs,
@@ -51,6 +52,67 @@ async function loadOrgGraph(ctx: QueryCtx, orgId: string) {
   };
 }
 
+type ConflictRow = {
+  lineItemId: string;
+  assetId: string;
+  assetTag: string;
+  modelId: string;
+  modelName: string;
+  conflictingProject: ReturnType<typeof toConflictProject>;
+  conflictingLineItemId: string;
+};
+type OrgGraph = Awaited<ReturnType<typeof loadOrgGraph>>;
+
+/** The per-asset sweep: every asset the project holds that a live overlapping project also holds. */
+function sweepAssetConflicts(g: OrgGraph, here: ReturnType<typeof collectHereAssetRefs>, conflictProjectIds: Set<string>): ConflictRow[] {
+  const conflicts: ConflictRow[] = [];
+  if (here.length === 0 || conflictProjectIds.size === 0) return conflicts;
+  const overlapByAsset = buildOverlapByAsset(new Set(here.map((r) => r.assetId)), conflictProjectIds, g.lineItems, g.units);
+  const seen = new Set<string>();
+  for (const r of here) {
+    const overlap = overlapByAsset.get(r.assetId);
+    const conflictProject = overlap ? g.projectMap.get(overlap.projectId) : undefined;
+    const key = `${r.lineItemId}:${r.assetId}`;
+    if (!overlap || !conflictProject || seen.has(key)) continue;
+    seen.add(key);
+    conflicts.push({
+      lineItemId: r.lineItemId,
+      assetId: r.assetId,
+      assetTag: r.assetTag,
+      modelId: r.modelId ?? "",
+      modelName: r.modelName,
+      conflictingProject: toConflictProject(conflictProject),
+      conflictingLineItemId: overlap.id,
+    });
+  }
+  return conflicts;
+}
+
+/** Append the kit-borrow conflicts the sweep did not already report (same line + asset key). */
+function mergeKitConflicts(
+  conflicts: ConflictRow[],
+  kitHits: Awaited<ReturnType<typeof kitBorrowConflicts>>["rows"],
+  modelMap: OrgGraph["modelMap"],
+) {
+  const swept = new Set(conflicts.map((c) => `${c.lineItemId}:${c.assetId}`));
+  const seen = new Set<string>();
+  for (const k of kitHits) {
+    const key = `${k.lineItemId}:${k.assetId}:${k.conflictingLineItemId}`;
+    if (swept.has(`${k.lineItemId}:${k.assetId}`) || seen.has(key)) continue;
+    seen.add(key);
+    conflicts.push({
+      lineItemId: k.lineItemId,
+      assetId: k.assetId,
+      assetTag: k.assetTag,
+      modelId: k.modelId ?? "",
+      modelName: modelMap.get(k.modelId ?? "")?.name ?? "—",
+      conflictingProject: toConflictProject(k.conflictingProject),
+      conflictingLineItemId: k.conflictingLineItemId,
+    });
+  }
+  return conflicts;
+}
+
 /** Every double-booked asset on the project. Empty when it has no window or no conflicts. */
 export const projectConflicts = query({
   args: { projectId: v.string() },
@@ -66,35 +128,19 @@ export const projectConflicts = query({
     const g = await loadOrgGraph(ctx, orgId);
 
     const here = collectHereAssetRefs(projectId, g.lineItems, g.units, g.assetMap, g.modelMap);
-    if (here.length === 0) return [];
-
-    const assetIds = new Set(here.map((r) => r.assetId));
     const conflictProjectIds = overlappingProjectIds(g.projects, startMs, endMs, projectId);
-    if (conflictProjectIds.size === 0) return [];
+    const conflicts = sweepAssetConflicts(g, here, conflictProjectIds);
 
-    const overlapByAsset = buildOverlapByAsset(assetIds, conflictProjectIds, g.lineItems, g.units);
-
-    const conflicts = [];
-    const seen = new Set<string>();
-    for (const r of here) {
-      const overlap = overlapByAsset.get(r.assetId);
-      if (!overlap) continue;
-      const conflictProject = g.projectMap.get(overlap.projectId);
-      if (!conflictProject) continue;
-      const key = `${r.lineItemId}:${r.assetId}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      conflicts.push({
-        lineItemId: r.lineItemId,
-        assetId: r.assetId,
-        assetTag: r.assetTag,
-        modelId: r.modelId ?? "",
-        modelName: r.modelName,
-        conflictingProject: toConflictProject(conflictProject),
-        conflictingLineItemId: overlap.id,
-      });
-    }
-    return conflicts;
+    // A kit unit borrowed onto one job holds the kit up on another: the per-asset sweep cannot see a kit PARENT line.
+    const heldAssets = [...new Set(here.map((r) => r.assetId))].flatMap((id) => g.assetMap.get(id) ?? []);
+    const kitLines = g.lineItems.filter(
+      (l) => l.projectId === projectId && l.status !== "CANCELLED" && !!l.kitId && !l.isKitChild && l.versionId != null && l.versionId === project.liveVersionId,
+    );
+    const kit = await kitBorrowConflicts(ctx, { orgId, projectId, startMs, endMs, now: Date.now() }, heldAssets, kitLines);
+    const merged = mergeKitConflicts(conflicts, kit.rows, g.modelMap);
+    // A cut kit-borrow read with nothing found is UNKNOWN, not "no conflicts": throw so the readiness check reads "not checked".
+    if (kit.cut && merged.length === 0) throw new ConvexError("KIT_BORROW_CHECK_INCOMPLETE");
+    return merged;
   },
 });
 

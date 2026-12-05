@@ -12,6 +12,7 @@ vi.mock("@/lib/org-context", () => ({ getOrgContext: async () => ({ organization
 vi.mock("@/lib/serialize", () => ({ serialize: <T,>(v: T) => v }));
 vi.mock("@/lib/kits-read", () => ({
   getKitById: async () => h.kit,
+  getKitClash: async () => null,
   getKitBookingGate: async (org: string, id: string) => {
     h.gateCalls.push(`${org}:${id}`);
     return h.gate;

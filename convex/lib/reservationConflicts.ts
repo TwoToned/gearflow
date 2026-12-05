@@ -24,6 +24,9 @@ export interface CLine {
   status?: string;
   assetId?: string | null;
   modelId?: string | null;
+  kitId?: string | null;
+  isKitChild?: boolean;
+  versionId?: string | null;
 }
 export interface CUnit {
   assetId?: string | null;

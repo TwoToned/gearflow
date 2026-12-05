@@ -203,6 +203,63 @@ const CODE_SPECS: Record<string, CodeSpec> = {
       hint: "This asset belongs to a kit. Add the kit to the project, or remove the asset from the kit first.",
     },
   },
+  KIT_MEMBER_BORROWED: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "return_borrowed_unit",
+      hint: "Return the unit from job #N, or take a unit from another kit.",
+    },
+  },
+  KIT_BOOKED_ELSEWHERE: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "take_from_another_kit",
+      hint: "The kit is booked on another job over these dates. Take a unit from another kit, or move one of the jobs.",
+    },
+  },
+  KIT_UNAVAILABLE: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "take_from_another_kit",
+      hint: "The kit is retired, out or in maintenance. Take a unit from another kit, or a loose one.",
+    },
+  },
+  KIT_BORROW_MODEL_MISMATCH: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "pick_matching_model",
+      hint: "The unit is a different model from the line. Pick a unit of the line's model.",
+    },
+  },
+  KIT_ACCESSORY_INVALID: {
+    category: "validation",
+    retryable: false,
+    status: 400,
+    recovery: {
+      action: "fix_arguments",
+      hint: "Give exactly one of bulkAssetId (stock) or name (free text), a whole quantity 1-999, and at most 200 accessories per kit.",
+    },
+  },
+  KIT_ACCESSORY_DUPLICATE: {
+    category: "conflict",
+    retryable: false,
+    status: 409,
+    recovery: { action: "edit_existing", hint: "The kit already has that accessory. Edit its quantity instead of adding it again." },
+  },
+  KIT_ACCESSORY_CHANGED: {
+    category: "conflict",
+    retryable: false,
+    status: 409,
+    recovery: { action: "refetch", hint: "The accessory changed since the write you are undoing, so it can't be reversed. Re-read the kit's accessories." },
+  },
   CONFIRMATION_REQUIRED: {
     category: "gate",
     retryable: true,

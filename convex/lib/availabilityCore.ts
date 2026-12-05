@@ -21,6 +21,8 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { getProjectWindow } from "./projectWindow";
 import { stockBackedQty } from "./stockBackedQty";
+import { loadBorrowedMembers } from "./kitBorrow";
+import { unlimitedBudget } from "./readBudget";
 
 // ─── Pure stock breakdown (copied byte-for-byte from overbooking-core.ts) ─────
 
@@ -341,26 +343,68 @@ export async function findAssetConflict(
   return conflictProjId ? (projectMap.get(conflictProjId) ?? null) : null;
 }
 
-// ─── Dated kit double-booking (mirror of line-items.ts:823-860) ───────────────
+// ─── Dated kit clash: its own bookings, and units borrowed out of it ──────────
 
 /**
- * Dated-only kit double-booking. Returns the FIRST other-project doc the kit is booked
- * on (a non-cancelled, non-child parent kit line) during `[rentalStart, rentalEnd]`, or
- * null. Bounded to the kit's referenced projects (parity-equivalent to the server's
- * whole-org conflictSet, which is only probed via `conflictSet.has(kitLine.projectId)`).
+ * Why a kit cannot go on a dated job. `booking`: the kit itself is on an overlapping job. `borrow`: one of its member
+ * units is on an overlapping job's other lines. `unknown`: the borrow read was cut, so the answer is not known and the
+ * write is refused (fail closed); there is no project to name.
+ */
+export type KitClash =
+  | { project: Doc<"projects">; via: "booking" | "borrow"; assetTag?: string }
+  | { project: null; via: "unknown"; assetTag?: undefined };
+
+/** The one wording for a borrow / unknown clash (a booking clash keeps each caller's own existing text). */
+export function kitBorrowClashMessage(kitTag: string, clash: KitClash): string {
+  if (clash.via === "unknown") return `Kit ${kitTag}: could not check borrowed members, try again`;
+  return `Kit ${kitTag}: ${clash.assetTag} is on job #${clash.project.projectNumber ?? clash.project.id}`;
+}
+
+/**
+ * THE kit-clash rule (R-3.1: `kitsList.kitClash`, `addKitNative` and the group-template apply all call it).
+ * 1. Dated booking: the FIRST other-project doc the kit is booked on (a non-cancelled, non-child parent kit line on the
+ *    project's LIVE version) during `[rentalStart, rentalEnd]`.
+ * 2. Else a borrow: a serialised member unit held by another job whose hold window overlaps, or has no dates.
+ * Bounded to the kit's referenced projects (parity-equivalent to a whole-org conflictSet).
  */
 export async function findKitConflict(
-  ctx: MutationCtx,
+  ctx: Pick<QueryCtx, "db">,
   opts: {
     kitId: string;
     orgId: string;
     excludeProjectId: string;
     rentalStart: number;
     rentalEnd: number;
+    now: number;
   },
-): Promise<Doc<"projects"> | null> {
-  const { kitId, orgId, excludeProjectId, rentalStart, rentalEnd } = opts;
+): Promise<KitClash | null> {
+  const booking = await findKitBookingConflict(ctx, opts);
+  if (booking) return { project: booking, via: "booking" };
+  const borrows = await loadBorrowedMembers(ctx, opts.orgId, opts.kitId, unlimitedBudget(), opts.now);
+  if (borrows === null) return { project: null, via: "unknown" };
+  const hit = borrows.find(
+    (b) =>
+      b.projectId !== opts.excludeProjectId &&
+      (b.holdStart === null || b.holdEnd === null || (b.holdStart <= opts.rentalEnd && b.holdEnd >= opts.rentalStart)),
+  );
+  if (!hit) return null;
+  const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", hit.projectId)).first();
+  if (!project || project.organizationId !== opts.orgId) return null;
+  return { project, via: "borrow", assetTag: hit.assetTag };
+}
 
+const isLiveOrgProject = (p: Doc<"projects"> | null, orgId: string): p is Doc<"projects"> =>
+  !!p && p.organizationId === orgId && !p.isTemplate && !DEAD_PROJECT_STATUSES.includes(p.status ?? "");
+
+/**
+ * The kit's live bookings: its parent lines (not kit children, not cancelled) on a non-template, non-dead project of the org,
+ * where the line is on that project's LIVE version. THE one rule for "kit booked on a job", dated or not (R-3.1).
+ */
+export async function liveKitBookings(
+  ctx: Pick<QueryCtx, "db">,
+  orgId: string,
+  kitId: string,
+): Promise<{ line: Doc<"projectLineItems">; project: Doc<"projects"> }[]> {
   // VERSION-SCOPE: all-versions read (by_kitId is not a by_versionId-family
   // index) — join-filtered below against each line's own project's LIVE
   // version (#1228).
@@ -368,38 +412,34 @@ export async function findKitConflict(
     .query("projectLineItems")
     .withIndex("by_kitId", (q) => q.eq("kitId", kitId))
     .collect();
-  const kitLines = kitLinesRaw.filter(
-    (li) =>
-      li.organizationId === orgId &&
-      li.kitId === kitId &&
-      !li.isKitChild &&
-      li.status !== "CANCELLED",
-  );
-
+  const kitLines = kitLinesRaw.filter((li) => li.organizationId === orgId && li.kitId === kitId && !li.isKitChild && li.status !== "CANCELLED");
   const projectIds = [...new Set(kitLines.map((li) => li.projectId))];
-  const projectDocs = await Promise.all(
-    projectIds.map((pid) =>
-      ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", pid)).unique(),
-    ),
-  );
+  const projectDocs = await Promise.all(projectIds.map((pid) => ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", pid)).unique()));
   const projectMap = new Map<string, Doc<"projects">>();
-  const conflictSet = new Set<string>();
-  for (const p of projectDocs) {
-    if (!p || p.organizationId !== orgId) continue;
-    projectMap.set(p.id, p);
-    if (p.id === excludeProjectId) continue;
-    if (p.isTemplate) continue;
-    if (DEAD_PROJECT_STATUSES.includes(p.status ?? "")) continue;
-    // WS2 (#941) — candidate's PROJECT window, not rental directly.
-    const { start, end } = getProjectWindow(p);
-    if (start == null || end == null) continue;
-    if (start <= rentalEnd && end >= rentalStart) {
-      conflictSet.add(p.id);
-    }
+  for (const p of projectDocs) if (isLiveOrgProject(p, orgId)) projectMap.set(p.id, p);
+  const out: { line: Doc<"projectLineItems">; project: Doc<"projects"> }[] = [];
+  for (const line of kitLines) {
+    const project = projectMap.get(line.projectId);
+    if (project && line.versionId != null && line.versionId === project.liveVersionId) out.push({ line, project });
   }
+  return out;
+}
 
-  const conflict = kitLines.find(
-    (li) => conflictSet.has(li.projectId) && li.versionId != null && li.versionId === projectMap.get(li.projectId)?.liveVersionId,
-  );
-  return conflict ? (projectMap.get(conflict.projectId) ?? null) : null;
+/** Any live booking of the kit on a job other than `excludeProjectId` (the dateless borrowing job has no window to test). */
+export async function kitBookedOnAnotherJob(ctx: Pick<QueryCtx, "db">, orgId: string, kitId: string, excludeProjectId: string): Promise<boolean> {
+  return (await liveKitBookings(ctx, orgId, kitId)).some((b) => b.project.id !== excludeProjectId);
+}
+
+async function findKitBookingConflict(
+  ctx: Pick<QueryCtx, "db">,
+  opts: { kitId: string; orgId: string; excludeProjectId: string; rentalStart: number; rentalEnd: number },
+): Promise<Doc<"projects"> | null> {
+  const { kitId, orgId, excludeProjectId, rentalStart, rentalEnd } = opts;
+  const hit = (await liveKitBookings(ctx, orgId, kitId)).find(({ project }) => {
+    if (project.id === excludeProjectId) return false;
+    // WS2 (#941) — candidate's PROJECT window, not rental directly.
+    const { start, end } = getProjectWindow(project);
+    return start != null && end != null && start <= rentalEnd && end >= rentalStart;
+  });
+  return hit?.project ?? null;
 }

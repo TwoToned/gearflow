@@ -1321,3 +1321,8 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
   server rebuilds the filters from the URL query through `JOBS_SPEC` / `jobsQueryArgs`, walks the list's own
   `projects.listPage` (cap 5,000 rows; `truncated` is said in the toast), runs every cell through `toCsv`, and sits behind
   `project:read`. A job-cost sort key falls back for a caller who cannot see job cost.
+
+- **Kit lines have `Edit accessories` too (kit extras).** The kit add form's Extras section and the kit row's `Edit
+  accessories` are the model line's picker over the kit's Default/Optional extras (FEATUREDOCS/48): the row verb appears
+  only when the kit has at least one extra (`canEditAccessoryPlan` + `kitsWithAccessories` on the sections input). The
+  AddBar adds a kit with the default plan; no prompt.

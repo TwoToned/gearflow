@@ -12,6 +12,7 @@
  * Keep behaviour in lockstep with the source until the Prisma version is deleted.
  */
 import { ConvexError } from "convex/values";
+import { assertSerialisedAssetMayJoinLine } from "./kitBorrowGuard";
 import { createId } from "@paralleldrive/cuid2";
 import type { MutationCtx } from "../_generated/server";
 import { adjustBulkAvailability } from "./inventory";
@@ -26,6 +27,8 @@ import {
 import { bumpAssetCounters } from "./counters";
 import { nextStatusUnlessRetired } from "./assetRetire";
 import { stampLocationMovement } from "./locationMovement";
+import { lineIsUnderKit } from "./kitBorrow";
+import type { Doc } from "../_generated/dataModel";
 import { resolveLiveVersionIdForProject, versionRows } from "./versionScope";
 import { isRelocatedAccessoryUnit, parentContainerResolver } from "./accessoryRelocation";
 
@@ -72,6 +75,9 @@ async function modelCustomAccessoriesOf(ctx: Ctx, organizationId: string, modelI
  *  and on its child line's `customAccessoryKey`. */
 export const modelCustomAccessoryKey = (rowId: string): string => `m:${rowId}`;
 
+/** The kit-level twin: a kit's free-text accessory row id as its plan / `customAccessoryKey` identity. */
+export const kitCustomAccessoryKey = (rowId: string): string => `k:${rowId}`;
+
 /** Recompute + persist a line's rollup counters/status from its unit rows. */
 export async function syncLineItemRollup(ctx: Ctx, lineItemId: string): Promise<void> {
   const line = await lineDocByCuid(ctx, lineItemId);
@@ -92,6 +98,17 @@ export async function syncLineItemRollup(ctx: Ctx, lineItemId: string): Promise<
     returnCondition: (deriveOrderLineReturnCondition(line.returnCondition, unitLikes) ?? undefined) as typeof line.returnCondition,
     updatedAt: Date.now(),
   });
+}
+
+/** The line + asset behind a prep, org-checked, then the ONE kit-borrow guard (a kit member joins only via a borrow). */
+async function assertPrepAssetMayJoin(
+  ctx: Ctx,
+  a: { organizationId: string; lineItemId: string; assetId: string; borrowFromKit?: boolean; now: number },
+): Promise<void> {
+  const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", a.lineItemId)).first();
+  const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", a.assetId)).first();
+  if (!line || line.organizationId !== a.organizationId || !asset || asset.organizationId !== a.organizationId) return;
+  await assertSerialisedAssetMayJoinLine(ctx, { orgId: a.organizationId, line, asset, borrowFromKit: a.borrowFromKit === true, now: a.now });
 }
 
 /** Find-or-create the serialised unit for a (line, asset) pair. Uses `.collect()` +
@@ -315,9 +332,21 @@ function worstReturnCondition(prev: ReturnCondition | null | undefined, next: Re
   return RETURN_CONDITION_SEVERITY[prev] >= RETURN_CONDITION_SEVERITY[next] ? prev : next;
 }
 
-async function setAssetStatus(ctx: Ctx, assetId: string, wanted: string, locationId: string | null) {
+/**
+ * Where a returned unit goes. A kit member returned from a line that is NOT under its kit was borrowed (Kit borrow): it
+ * goes back to its kit's shelf. Under its own kit's line, or with the kit having no shelf, the caller's default stands.
+ */
+async function returnLocationFor(ctx: Ctx, a: Doc<"assets">, line: Doc<"projectLineItems"> | null, fallback: string | null): Promise<string | null> {
+  if (!line || !a.kitId || (await lineIsUnderKit(ctx, a.organizationId, line, a.kitId))) return fallback;
+  const kit = await ctx.db.query("kits").withIndex("by_cuid", (q) => q.eq("id", a.kitId!)).first();
+  return kit && kit.organizationId === a.organizationId && kit.locationId ? kit.locationId : fallback;
+}
+
+/** The ONE place a returned serialised unit's asset is restored; every return path (scan, whole-line, kit-child, accessory) ends here. */
+async function setAssetStatus(ctx: Ctx, assetId: string, wanted: string, defaultLocationId: string | null, line: Doc<"projectLineItems"> | null) {
   const a = await assetDocByCuid(ctx, assetId);
   if (!a) return;
+  const locationId = await returnLocationFor(ctx, a, line, defaultLocationId);
   const status = nextStatusUnlessRetired(a.status, wanted); // a check-in never reinstates a retired unit
   // locationId may be cleared: patch can't set undefined, so replace when clearing.
   if (locationId === null) {
@@ -375,7 +404,7 @@ export async function returnLineUnits(
         returnNotes: args.notes || undefined,
         updatedAt: now,
       });
-      await setAssetStatus(ctx, targetAssetId, assetStatus, args.defaultLocationId);
+      await setAssetStatus(ctx, targetAssetId, assetStatus, args.defaultLocationId, lineItem);
       return { unitsFlipped: 0, assetsTouched: [targetAssetId] };
     }
     if (unit.status === "CHECKED_OUT") {
@@ -387,7 +416,7 @@ export async function returnLineUnits(
         returnNotes: args.notes || undefined,
         updatedAt: now,
       });
-      await setAssetStatus(ctx, targetAssetId, assetStatus, args.defaultLocationId);
+      await setAssetStatus(ctx, targetAssetId, assetStatus, args.defaultLocationId, lineItem);
       return { unitsFlipped: 1, assetsTouched: [targetAssetId] };
     }
     return { unitsFlipped: 0, assetsTouched: [targetAssetId] };
@@ -474,7 +503,7 @@ export async function returnLineUnits(
       updatedAt: now,
     });
     if (u.assetId) {
-      await setAssetStatus(ctx, u.assetId, assetStatus, args.defaultLocationId);
+      await setAssetStatus(ctx, u.assetId, assetStatus, args.defaultLocationId, lineItem);
       assetsTouched.push(u.assetId);
     }
   }
@@ -532,6 +561,7 @@ async function returnAccessoryUnitRows(
 ): Promise<string[]> {
   const assetStatus = assetStatusFromReturnCondition(args.returnCondition);
   const assetsTouched: string[] = [];
+  const lines = new Map<string, Doc<"projectLineItems"> | null>();
   for (const u of units) {
     await ctx.db.patch(u._id, {
       status: "RETURNED",
@@ -542,7 +572,12 @@ async function returnAccessoryUnitRows(
       updatedAt: args.now,
     });
     if (u.assetId) {
-      await setAssetStatus(ctx, u.assetId, assetStatus, args.defaultLocationId);
+      // `by_cuid` is global: a line of another org is treated as missing (default location), never used.
+      if (!lines.has(u.lineItemId)) {
+        const l = await lineDocByCuid(ctx, u.lineItemId);
+        lines.set(u.lineItemId, l && l.organizationId === u.organizationId ? l : null);
+      }
+      await setAssetStatus(ctx, u.assetId, assetStatus, args.defaultLocationId, lines.get(u.lineItemId) ?? null);
       assetsTouched.push(u.assetId);
     }
   }
@@ -1067,6 +1102,8 @@ type ReconcileParentLine = {
   // parentLine above: a reconciled child must land in the SAME version as
   // the parent it belongs to, never unstamped.
   versionId: string | null | undefined;
+  /** A kit parent line: its extras come from the kit's `kitAccessories` rows (`wantedSetForKit`). */
+  kitId?: string | null;
 };
 
 type WantedSet = { wantSerialised: WantedSerialised; wantBulk: WantedBulk; wantCustom: WantedCustom };
@@ -1121,18 +1158,60 @@ async function wantedSetForModel(ctx: Ctx, parentLine: ReconcileParentLine, plan
   return { wantSerialised: new Map(), wantBulk, wantCustom: new Map() };
 }
 
+/** A kit's Default/Optional extras, org-checked (`by_kitId` is global) and bounded at the per-kit cap. */
+export async function kitAccessoriesOf(ctx: Ctx, organizationId: string, kitId: string) {
+  return (await ctx.db.query("kitAccessories").withIndex("by_kitId", (q) => q.eq("kitId", kitId)).take(200))
+    .filter((r) => r.organizationId === organizationId);
+}
+
+/** The wanted set for a kit parent line: the kit's stock extras go through the SAME `isWantedModelBulk` /
+ *  `resolveWantedModelBulkEntry` a model's bulk accessories do, its free-text extras through `isCustomAccessoryOn`
+ *  (keyed `kitCustomAccessoryKey`) — one plan-application rule, a different template source. */
+async function wantedSetForKit(ctx: Ctx, parentLine: ReconcileParentLine, kitId: string, plan: AccessoryPlan | null): Promise<WantedSet> {
+  const wantBulk: WantedBulk = new Map();
+  const wantCustom: WantedCustom = new Map();
+  const excluded = new Set(plan?.excluded ?? []);
+  const added = new Map((plan?.added ?? []).map((a) => [a.bulkAssetId, a]));
+  const parentQty = Math.max(parentLine.quantity, 1);
+  for (const r of await kitAccessoriesOf(ctx, parentLine.organizationId, kitId)) {
+    if (r.bulkAssetId) {
+      const b = { bulkAssetId: r.bulkAssetId, quantity: r.quantity, inclusion: r.inclusion };
+      if (isWantedModelBulk(b, excluded, added)) wantBulk.set(b.bulkAssetId, await resolveWantedModelBulkEntry(ctx, b, added, parentQty));
+    } else {
+      const want = wantedKitCustomEntry(r, excluded, added, parentQty);
+      if (want) wantCustom.set(want.key, want.entry);
+    }
+  }
+  return { wantSerialised: new Map(), wantBulk, wantCustom };
+}
+
+/** One free-text kit extra's wanted entry under the plan, or `null` when the plan leaves it off. */
+function wantedKitCustomEntry(
+  r: { id: string; name?: string; quantity: number; inclusion?: "DEFAULT" | "OPTIONAL" },
+  excluded: ReadonlySet<string>,
+  added: ReadonlyMap<string, { quantityPerParent?: number }>,
+  parentQty: number,
+): { key: string; entry: WantedCustomEntry } | null {
+  const key = kitCustomAccessoryKey(r.id);
+  const inclusion = r.inclusion ?? "DEFAULT";
+  if (!r.name || !isCustomAccessoryOn(inclusion, key, excluded, added, undefined)) return null;
+  const perParent = added.get(key)?.quantityPerParent ?? r.quantity;
+  return { key, entry: { name: r.name, perParent, quantity: perParent * parentQty, inclusion } };
+}
+
 /** The effective accessory set a plan resolves to for a parent line — same
  *  DEFAULT-minus-excluded / OPTIONAL-plus-added resolution as
  *  expandAccessoryChildLines, factored out so reconcileLineAccessoryChildren
  *  stays under the complexity ratchet (R-3.6). */
 async function computeWantedAccessorySet(ctx: Ctx, parentLine: ReconcileParentLine, plan: AccessoryPlan | null): Promise<WantedSet> {
   let base: WantedSet = { wantSerialised: new Map(), wantBulk: new Map(), wantCustom: new Map() };
-  if (parentLine.assetId) base = await wantedSetForAsset(ctx, parentLine.organizationId, parentLine.assetId, plan);
+  if (parentLine.kitId) base = await wantedSetForKit(ctx, parentLine, parentLine.kitId, plan);
+  else if (parentLine.assetId) base = await wantedSetForAsset(ctx, parentLine.organizationId, parentLine.assetId, plan);
   else if (parentLine.modelId) base = await wantedSetForModel(ctx, parentLine, plan);
   const wantCustom = await resolveCustomAccessories(
     ctx, { organizationId: parentLine.organizationId, modelId: await lineModelId(ctx, parentLine), quantity: parentLine.quantity }, plan,
   );
-  return { ...base, wantCustom };
+  return { ...base, wantCustom: new Map([...base.wantCustom, ...wantCustom]) };
 }
 
 function isWantedChild(child: ExistingAccessoryChildren[number], wanted: WantedSet): boolean {
@@ -1337,6 +1416,9 @@ export async function prepUnit(
      *  left untouched (status, container) and `containerId` applies to the
      *  accessories alone, so they can live in a different box than the parent. */
     accessoriesOnly?: boolean;
+    /** Pick-time borrow (Task 5): the packer confirmed taking a kit's serialised unit onto this (loose) line. Only a prep
+     *  carries it; no deploy / reassign / quick-add path ever does. */
+    borrowFromKit?: boolean;
   },
 ): Promise<PackedAccessoryUnit[]> {
   const now = Date.now();
@@ -1355,6 +1437,7 @@ export async function prepUnit(
       if (!parentUnit || parentUnit.prepStatus !== "PACKED") throw new ConvexError("Prep the item before prepping its accessories");
       resolved = await resolveContainerForWrite(ctx, args, false);
     } else {
+      await assertPrepAssetMayJoin(ctx, { ...args, assetId: args.assetId, now });
       const { id, created } = await ensureSerialisedUnit(ctx, { organizationId: args.organizationId, lineItemId: args.lineItemId, assetId: args.assetId });
       resolved = await resolveContainerForWrite(ctx, args, created);
       const u = await ctx.db.query("projectLineItemUnits").withIndex("by_cuid", (q) => q.eq("id", id)).unique();
@@ -1528,12 +1611,16 @@ async function packSingleGenericIntoContainer(
  *  asset), so checkout/return cascade them unscoped — see checkoutAccessoryChildren. */
 async function packParentlessAccessories(
   ctx: Ctx, organizationId: string, parentLineItemId: string, narrow: Set<string> | null = null,
+  /** A kit parent line carries no units of its own (its members do), so a kit's extras skip the whole-line wait. */
+  waitForWholeLine = true,
 ): Promise<PackedAccessoryUnit[]> {
   const packedNow: PackedAccessoryUnit[] = [];
-  const parent = await lineDocByCuid(ctx, parentLineItemId);
-  if (!parent) return packedNow;
-  const assigned = (await lineUnits(ctx, parentLineItemId)).reduce((n, u) => n + (u.quantity ?? 0), 0);
-  if (assigned < (parent.quantity ?? 0)) return packedNow; // wait for the whole line
+  if (waitForWholeLine) {
+    const parent = await lineDocByCuid(ctx, parentLineItemId);
+    if (!parent) return packedNow;
+    const assigned = (await lineUnits(ctx, parentLineItemId)).reduce((n, u) => n + (u.quantity ?? 0), 0);
+    if (assigned < (parent.quantity ?? 0)) return packedNow; // wait for the whole line
+  }
   const now = Date.now();
   for (const child of await accessoryChildrenOf(ctx, organizationId, parentLineItemId)) {
     // A narrowed call names a child by its line id (custom accessory) or its asset/bulk asset id.
@@ -1548,6 +1635,12 @@ async function packParentlessAccessories(
     await syncLineItemRollup(ctx, child.id);
   }
   return packedNow;
+}
+
+/** Pack a KIT parent line's own extras (its ACCESSORY children, no parent unit): the kit's prep packs them with the
+ *  kit. Reuses the parent-less accessory pack — never a second packer. */
+export async function packKitExtras(ctx: Ctx, organizationId: string, kitLineItemId: string): Promise<PackedAccessoryUnit[]> {
+  return packParentlessAccessories(ctx, organizationId, kitLineItemId, null, false);
 }
 
 /** The single asset-less unit backing a parent-less free-text accessory line; its

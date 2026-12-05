@@ -40,3 +40,19 @@ describe("canEditAccessoryPlan", () => {
     expect(canEditAccessoryPlan({ isCustomItem: true, isKitChild: true })).toBe(false);
   });
 });
+
+describe("canEditAccessoryPlan (kit lines)", () => {
+  it("a kit parent is eligible only when its kit has extras", () => {
+    expect(canEditAccessoryPlan({ kitId: "k1" })).toBe(false);
+    expect(canEditAccessoryPlan({ kitId: "k1", kitHasAccessories: true })).toBe(true);
+    expect(canEditAccessoryPlan({ kitId: "k1", kitHasAccessories: true, checkedOutQuantity: 1 })).toBe(false);
+  });
+});
+
+describe("canEditAccessoryPlan (kit lines with accessory state)", () => {
+  it("stays eligible with ACCESSORY children or removedAccessories though the kit has no extras now", () => {
+    expect(canEditAccessoryPlan({ kitId: "k1", childLineItems: [{ childKind: "ACCESSORY" }] })).toBe(true);
+    expect(canEditAccessoryPlan({ kitId: "k1", removedAccessories: [{}] })).toBe(true);
+    expect(canEditAccessoryPlan({ kitId: "k1", childLineItems: [{ childKind: "KIT" }] })).toBe(false);
+  });
+});

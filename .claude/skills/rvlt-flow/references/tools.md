@@ -145,6 +145,10 @@ lacks the right, and that is a different (often deliberate) situation.
 | `PRICING_LOCKED` | Money edit on a locked job | Surface it; do not route around it |
 | `BLOCKING_COMMENTS` | Unresolved blocking comments on the job | They must be resolved before it goes out |
 | `ASSET_IN_KIT` | The asset belongs to a kit | Add the kit instead, or remove the asset from it |
+| `KIT_MEMBER_BORROWED` | A kit member is out on another job, so the kit cannot deploy | Return the unit from that job, or take a unit from another kit |
+| `KIT_BOOKED_ELSEWHERE` | The kit is booked on another job over these dates, so a unit cannot be borrowed from it | Take a unit from another kit, or move one of the jobs |
+| `KIT_UNAVAILABLE` | The kit is retired, out or in maintenance | Take a unit from another kit, or a loose one |
+| `KIT_BORROW_MODEL_MISMATCH` | The unit is a different model from the line | Pick a unit of the line's model |
 | `WRITES_DISABLED` | Writes temporarily off for that domain | Retry later; tell the person |
 
 ### Conflicts and validation
@@ -154,6 +158,9 @@ lacks the right, and that is a different (often deliberate) situation.
 | `INVENTORY_CONFLICT` | Not enough stock for those dates | Read `details.suggestions` — substitutes that are free |
 | `VALIDATION_FAILED` | Bad arguments | `details.issues` names the fields |
 | `INVALID_NUMBER` | NaN, infinite or out of range | Fix the number |
+| `KIT_ACCESSORY_INVALID` | A kit accessory needs exactly one of a stock item or a name, a whole quantity 1-999, and at most 200 per kit | Fix the arguments |
+| `KIT_ACCESSORY_DUPLICATE` | The kit already has that accessory | Edit its quantity instead |
+| `KIT_ACCESSORY_CHANGED` | The accessory changed since the write being undone | Re-read it; the Undo is refused |
 | `BULK_TOO_LARGE` | Over 50 items | Split the batch |
 | `DOCUMENT_NOT_READY` | PDF still generating (or failed) | Retry shortly, or point at the Finance tab |
 | `NOT_FOUND` | No such row **in this org** | Check the id |

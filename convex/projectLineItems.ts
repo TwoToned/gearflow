@@ -8,7 +8,7 @@ import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { writeActivityLog } from "./lib/audit";
-import { ensureBulkUnit, ensureSerialisedUnit, expandAccessoryChildLines, syncLineItemRollup } from "./lib/fulfillment";
+import { ensureBulkUnit, ensureSerialisedUnit, expandAccessoryChildLines, reconcileLineAccessoryChildren, syncLineItemRollup, type AccessoryPlan } from "./lib/fulfillment";
 import { nextOrdinal } from "./lib/lineItemUnits";
 import * as enums from "./lib/validators";
 import { getKitByCuid, memberPriceFields, memberPricingWindow } from "./lib/kits";
@@ -691,6 +691,9 @@ export async function createKitLineItemCore(
      *  `pricedUnderLock`). Omitted (the service-only `createKitLineItem` path,
      *  which has no lock guard of its own) leaves the row unflagged. */
     pricedUnderLock?: boolean;
+    /** Per-job pick of the kit's Default/Optional extras (Part 2); absent = every Default. The caller has already
+     *  checked its keys against this kit's own accessories (`assertKitAccessoryPlanKeys`). */
+    accessoryPlan?: AccessoryPlan;
     /** #1221 follow-up — the version this kit lands on. `addKitNative`
      *  resolves + validates this itself (it already loads the project doc)
      *  and passes it straight through; the service-only `createKitLineItem`
@@ -720,6 +723,7 @@ export async function createKitLineItemCore(
       lineTotal: kitLineTotal, sortOrder: sort++, pricingMode: a.pricingMode,
       groupName: a.groupName, categoryId: a.categoryId, groupId: a.groupId, status: "CONFIRMED",
       pricedUnderLock: pricedUnderLockOnInsert(a.pricedUnderLock),
+      accessoryPlan: a.accessoryPlan,
       createdAt: a.now, updatedAt: a.now,
     });
 
@@ -762,9 +766,15 @@ export async function createKitLineItemCore(
       // carrying quantity, like a loose bulk line).
       await ensureBulkUnit(ctx, { organizationId: a.organizationId, lineItemId: childId, bulkAssetId: bi.bulkAssetId, quantity: bi.quantity });
     }
-    if (a.pricingMode === "ITEMIZED") {
-      const parent = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
-      if (parent) await syncItemizedKitTotal(ctx, parent, a.now);
+    const parent = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
+    if (a.pricingMode === "ITEMIZED" && parent) await syncItemizedKitTotal(ctx, parent, a.now);
+    // The kit's own extras (Part 2): ACCESSORY children of the kit line, unpriced, in the kit line's version. They never
+    // enter the ITEMIZED sum above (`kitChildrenOf` excludes ACCESSORY children), so they are reconciled after it.
+    if (parent) {
+      await reconcileLineAccessoryChildren(ctx, {
+        id: a.id, assetId: null, modelId: null, kitId: a.kitId, quantity: 1, categoryId: a.categoryId, groupId: a.groupId,
+        duration: 1, pricingType: "PER_DAY", organizationId: a.organizationId, projectId: a.projectId, versionId,
+      }, a.accessoryPlan ?? null);
     }
     return { id: a.id };
 }

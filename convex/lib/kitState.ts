@@ -4,6 +4,7 @@ import { isConfirmedOrLater } from "./availabilityCore";
 import { getProjectWindow } from "./projectWindow";
 import { collectCapped } from "./pagination";
 import { unlimitedBudget, type ReadBudget } from "./readBudget";
+import { loadBorrowedMembers, type KitBorrow } from "./kitBorrow";
 
 /**
  * The ONE definition of a kit's state (UX Phase 14, D75; owner ruling 2026-11-24: derive only
@@ -25,6 +26,10 @@ import { unlimitedBudget, type ReadBudget } from "./readBudget";
  * false`); or a bulk member's bulk asset is gone or holds less in total than the kit needs.
  * A member in maintenance is "in repair", NOT missing.
  *
+ * A BORROWED member (its unit is packed / out on another job's loose line, `kitBorrow.ts`) is named in `missing`
+ * with `why: "borrowed"` and the borrowing job, so the kit reads Incomplete. A borrow alone never blocks the
+ * date-agnostic booking gate (the dated clash check owns it); any other missing member or the marker still does.
+ *
  * Precedence: RETIRED > CHECKED_OUT > IN_MAINTENANCE > INCOMPLETE > RESERVED > AVAILABLE, so a
  * missing item beats a reservation (`1 item missing … needed for #2341`).
  * `blocksBooking` is exactly what the three booking gates used to test with the stored status:
@@ -37,7 +42,9 @@ export interface KitMissingItem {
   kind: "asset" | "bulk";
   id: string;
   label: string;
-  why: "missing" | "lost" | "retired" | "short";
+  why: "missing" | "lost" | "retired" | "short" | "borrowed";
+  /** The job holding the member (set only for `borrowed`). */
+  job?: { projectId: string; projectNumber: string; projectName: string };
 }
 
 export interface KitSerializedMember {
@@ -65,6 +72,7 @@ export interface KitStateInput {
   serialized: KitSerializedMember[];
   bulk: KitBulkMember[];
   booking?: KitBooking | null;
+  borrowed?: KitBorrow[];
 }
 
 export interface KitState {
@@ -72,6 +80,8 @@ export interface KitState {
   missing: KitMissingItem[];
   booking: KitBooking | null;
   blocksBooking: boolean;
+  /** Members borrowed onto another job's loose line (`[]` when none). */
+  borrowed: KitBorrow[];
   /** The stored `INCOMPLETE` marker is set (cleared only by Mark complete). */
   reportedMissing: boolean;
 }
@@ -95,7 +105,8 @@ function bulkMissing(m: KitBulkMember): KitMissingItem | null {
 
 /** Pure: the kit's state from its stored status, its members and any booking. */
 export function deriveKitState(input: KitStateInput): KitState {
-  const missing = missingMembers(input.serialized, input.bulk);
+  const borrowed = input.borrowed ?? [];
+  const missing = [...missingMembers(input.serialized, input.bulk), ...borrowedItems(borrowed)];
   const stored = input.kit.status ?? "AVAILABLE";
   const booking = input.booking ?? null;
   const reportedMissing = stored === "INCOMPLETE";
@@ -104,9 +115,27 @@ export function deriveKitState(input: KitStateInput): KitState {
     key,
     missing,
     booking,
-    blocksBooking: key === "IN_MAINTENANCE" || key === "INCOMPLETE",
+    blocksBooking: key === "IN_MAINTENANCE" || (key === "INCOMPLETE" && hasNonBorrowGap({ reportedMissing, missing })),
+    borrowed,
     reportedMissing,
   };
+}
+
+/** The ONE rule for "Incomplete for a reason other than a borrow": the marker is set, or a member is missing/lost/retired/short. */
+export function hasNonBorrowGap(s: Pick<KitState, "reportedMissing" | "missing">): boolean {
+  return s.reportedMissing || s.missing.some((m) => m.why !== "borrowed");
+}
+
+/** Pure: one `borrowed` item per borrowed asset (a unit count never doubles a member), naming the first borrowing job. */
+function borrowedItems(borrowed: KitBorrow[]): KitMissingItem[] {
+  const seen = new Set<string>();
+  const out: KitMissingItem[] = [];
+  for (const b of borrowed) {
+    if (seen.has(b.assetId)) continue;
+    seen.add(b.assetId);
+    out.push({ kind: "asset", id: b.assetId, label: b.assetTag, why: "borrowed", job: { projectId: b.projectId, projectNumber: b.projectNumber, projectName: b.projectName } });
+  }
+  return out;
 }
 
 function stateKey(stored: string, inactive: boolean, incomplete: boolean, booked: boolean): KitStateKey {
@@ -225,11 +254,19 @@ export async function loadKitStates(ctx: QueryCtx, orgId: string, kits: readonly
   const out = new Map<string, KitState | null>();
   const projects = new Map<string, Doc<"projects"> | null>();
   for (const k of kits) {
-    const members = await loadKitMembersOf(ctx, orgId, k.id, budget);
-    const booking = members ? await loadKitBookingOf(ctx, orgId, k.id, now, budget, projects) : undefined;
-    out.set(k.id, members && booking !== undefined ? deriveKitState({ kit: k, serialized: members.serialized, bulk: members.bulk, booking }) : null);
+    out.set(k.id, await loadOneKitState(ctx, orgId, k, now, budget, projects));
   }
   return out;
+}
+
+/** One kit's state from the shared budget; `null` when any of its reads (members, borrows, booking) was cut. */
+export async function loadOneKitState(ctx: QueryCtx, orgId: string, k: Doc<"kits">, now: number, budget: ReadBudget, projects: Map<string, Doc<"projects"> | null>): Promise<KitState | null> {
+  const members = await loadKitMembersOf(ctx, orgId, k.id, budget);
+  if (!members) return null;
+  const borrowed = await loadBorrowedMembers(ctx, orgId, k.id, budget, now);
+  if (!borrowed) return null;
+  const booking = await loadKitBookingOf(ctx, orgId, k.id, now, budget, projects);
+  return booking === undefined ? null : deriveKitState({ kit: k, serialized: members.serialized, bulk: members.bulk, booking, borrowed });
 }
 
 /**
@@ -238,7 +275,8 @@ export async function loadKitStates(ctx: QueryCtx, orgId: string, kits: readonly
  * the dated double-booking check owns that). One definition replaces the three stored-status tests.
  * ONE kit, so it is not budgeted: a gate must never answer "unknown".
  */
-export async function loadKitBookingGate(ctx: QueryCtx, orgId: string, kit: Doc<"kits">): Promise<KitState> {
+export async function loadKitBookingGate(ctx: QueryCtx, orgId: string, kit: Doc<"kits">, now: number = Date.now()): Promise<KitState> {
   const members = await loadKitMembersOf(ctx, orgId, kit.id, unlimitedBudget());
-  return deriveKitState({ kit, serialized: members?.serialized ?? [], bulk: members?.bulk ?? [] });
+  const borrowed = await loadBorrowedMembers(ctx, orgId, kit.id, unlimitedBudget(), now);
+  return deriveKitState({ kit, serialized: members?.serialized ?? [], bulk: members?.bulk ?? [], borrowed: borrowed ?? [] });
 }

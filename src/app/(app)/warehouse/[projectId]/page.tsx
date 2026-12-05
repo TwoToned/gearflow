@@ -67,7 +67,7 @@ import { relocateAccessories } from "@/components/warehouse/relocate-accessories
 import { ReportIssueDialog } from "@/components/warehouse/report-issue-dialog";
 import { PullSheetDialog } from "@/components/warehouse/pull-sheet-dialog";
 import { useJobDocs } from "@/components/warehouse/job/use-job-docs";
-import { ScanAccessoryDialog, ScanCheckModeDialog } from "@/components/warehouse/scan-prep-dialogs";
+import { KitBorrowDialog, ScanAccessoryDialog, ScanCheckModeDialog } from "@/components/warehouse/scan-prep-dialogs";
 import { CloseOutTab } from "@/components/warehouse/close-out-tab";
 import { NewContainerSheet } from "@/components/warehouse/new-container-sheet";
 import { MoveToContainerDialog } from "@/components/warehouse/move-to-container-dialog";
@@ -387,6 +387,14 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
             scanPrep.setScanAccessoryPrompt(null);
             scanPrep.scanFocus();
           }}
+        />
+      )}
+      {scanPrep.borrowPrompt && (
+        <KitBorrowDialog
+          key={scanPrep.borrowPrompt.target.assetId}
+          prompt={scanPrep.borrowPrompt.data}
+          onDecide={(remember) => scanPrep.decideBorrow(scanPrep.borrowPrompt!, remember)}
+          onCancel={() => { scanPrep.setBorrowPrompt(null); scanPrep.scanFocus(); }}
         />
       )}
       {scanPrep.scanModePrompt && (

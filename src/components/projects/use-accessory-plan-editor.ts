@@ -25,7 +25,12 @@ import {
   derivePlanToSave,
   seedAccessorySelection,
 } from "@/lib/accessory-plan-editor";
+import { useKitAccessoryDetails } from "@/hooks/use-kit-accessory-details";
 import type { LineItemData } from "./equipment-row-types";
+
+/** A kit parent line: no model or asset of its own, its catalog is the kit's extras. */
+const kitIdOf = (item: LineItemData | null, enabled: boolean): string | null =>
+  enabled && item?.kitId && !item.modelId && !item.assetId ? item.kitId : null;
 
 export interface AccessoryPlanEditor {
   /** The model/asset's configured accessory rows. Empty while loading, or when
@@ -62,13 +67,14 @@ function accessorySource(
   return { modelId: item.modelId ?? null, assetTag: null };
 }
 
-/** Resolve the model/asset's configured accessory catalog for `item` — model
- *  rows via `checkAvailability`, asset rows via `lookupAssetByTag`. Only the
+/** Resolve the configured accessory catalog for `item` — a kit line's extras via
+ *  `useKitAccessoryDetails`, model rows via `checkAvailability`, asset rows via `lookupAssetByTag`. Only the
  *  one `accessorySource` picked has a key, so only it fetches; the other's
  *  `data` is `undefined` (a `useServerQuery` result is tagged with the key it
  *  was fetched for, so a previous line's value never leaks into a new one). */
 function useAccessoryCatalog(item: LineItemData | null, enabled: boolean): ModelAccessoryDetail[] {
   const { modelId, assetTag } = accessorySource(item, enabled);
+  const kitExtras = useKitAccessoryDetails(kitIdOf(item, enabled));
   const { data: modelAvailability } = useServerQuery({
     queryKey: ["edit-accessories-model", modelId],
     queryFn: () => checkAvailability(modelId!, null, null, undefined),
@@ -80,8 +86,8 @@ function useAccessoryCatalog(item: LineItemData | null, enabled: boolean): Model
     enabled: !!assetTag,
   });
   return useMemo(
-    () => (assetTag ? assetLookup?.accessories : modelAvailability?.accessories) ?? [],
-    [assetTag, assetLookup, modelAvailability],
+    () => kitExtras ?? (assetTag ? assetLookup?.accessories : modelAvailability?.accessories) ?? [],
+    [kitExtras, assetTag, assetLookup, modelAvailability],
   );
 }
 

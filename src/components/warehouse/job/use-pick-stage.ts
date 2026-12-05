@@ -103,7 +103,7 @@ export function usePickStage(deps: {
   const scan = useWarehouseScan({
     stage: "pick",
     mode: dockMode === "check" ? "check" : "prep",
-    lookup: (raw) => lookupAssetForScan(projectId, raw, "checkout") as Promise<ScanLookup>,
+    lookup: (raw) => lookupAssetForScan(projectId, raw, "checkout", "pick") as Promise<ScanLookup>,
     context: () => ({
       containersByTag: new Map(cases.realContainers.filter((c) => c.tag).map((c) => [c.tag as string, { id: c.id, label: c.label }])),
       batchKeys: new Set(scanPrep.scanBatch.map((b) => `${b.lineItemId}:${b.assetId}`)),
@@ -113,6 +113,7 @@ export function usePickStage(deps: {
     verifyKitMember,
     actKit,
     act: (p) => scanPrep.routeScanPrep({ lineItemId: p.lineItemId, assetId: p.assetId, assetName: p.name }),
+    borrow: (p) => scanPrep.routeBorrow({ lineItemId: p.lineItemId, assetId: p.assetId, assetName: p.name, kitTag: p.kitTag }),
     describe: (p) => ({ text: `${p.name}: on this job (check only, nothing prepped)`, tone: "neutral" }),
     addAndAct: async (offer) => {
       scanPrep.offerAdd({ assetName: offer.name, modelId: offer.modelId, assetId: offer.assetId, bulkAssetId: offer.bulkAssetId, isBulk: offer.isBulk });

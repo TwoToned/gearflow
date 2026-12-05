@@ -117,21 +117,29 @@ they are, so nothing needs restoring.
   overdue unit holds to today; a dateless job always overlaps). `null` means "could not read it" and every caller
   fails CLOSED (a refusal, `unknown`, or "not checked"), never a pass.
 - **ONE guard**, `kitBorrowGuard.ts` `assertSerialisedAssetMayJoinLine` / `assertMayBorrow`, on every path that puts
-  a serialised asset on a line (prep, check-and-pack, whole-line assign, swap). A kit member on a line that is not its
+  a serialised asset on a line (prep, check-and-pack, whole-line assign, the kit-member serial swap
+  `reassignKitMemberSerial`, and the line `swap_asset` / `swapLineItemAsset`). A kit member on a line that is not its
   kit's is `ASSET_IN_KIT` unless the call carries `borrowFromKit: true` (only `prepItems` and `completeCheckAndPack`
-  start a borrow; the scan confirm sends it). A borrow then needs: the line's model (`KIT_BORROW_MODEL_MISMATCH`),
-  an available kit (`KIT_UNAVAILABLE`: retired, out, in maintenance), the kit not booked on another live job over this
-  job's dates (`KIT_BOOKED_ELSEWHERE`), and this unit not already on another job (`KIT_MEMBER_BORROWED`: one unit, one
-  job). A borrow already on the line (deploy, re-prep) passes.
+  start a borrow; the scan confirm sends it; `completeCheckAndPack` is danger-high, so an API caller needs `confirm`).
+  The kit-member serial swap passes `borrowFromKit: false`, so putting another kit's unit into a kit slot is
+  `ASSET_IN_KIT`; a loose or same-kit unit still swaps. `swap_asset` throws the same shared `ASSET_IN_KIT`. A borrow
+  then needs: the line's model (`KIT_BORROW_MODEL_MISMATCH`), an available kit (`KIT_UNAVAILABLE`: retired, out, in
+  maintenance), the kit not on THIS job (one unit may not fill the kit slot and a loose line: `ASSET_IN_KIT`), the kit
+  not booked on another live job over this job's dates (`KIT_BOOKED_ELSEWHERE`), and this unit not already on another
+  job (`KIT_MEMBER_BORROWED`: one unit, one job). A borrow already on the line (deploy, re-prep) passes.
 - **Kit state**: a borrowed member makes the kit read `Incomplete` with `why: "borrowed"` plus the job (see "Kit state
   is DERIVED"); `hasNonBorrowGap` separates a borrow-only gap. `loadKitBookingGate` deliberately ignores borrows (it is
   about state, not time); the time clash is `findKitConflict` (FEATUREDOCS/11).
-- **Deploy**: checking out a kit with a member borrowed by another job refuses `KIT_MEMBER_BORROWED`
-  (`warehouseOps.assertKitsNotBorrowed`, for the kit and each nested kit).
+- **Prep and deploy**: prepping a kit (`prepKitChildren` / `prepKitsBatch`; the batch skips that kit with its own
+  error) and checking one out both refuse `KIT_MEMBER_BORROWED` while a member is borrowed by another job
+  (`checkRecordOps.assertKitTreeMembersNotBorrowed`, `warehouseOps.assertKitsNotBorrowed`, for the kit and each nested
+  kit).
 - **Return**: `fulfillment.returnLocationFor` sends a returned borrowed unit to its KIT's location, not the job's
-  return default, so it goes back on the kit's shelf.
-- **Scanning** is `kitMemberScan` and its confirm `Take from kit K?` (FEATUREDOCS/12). Date moves see borrows in
-  `projectConflicts` (FEATUREDOCS/11).
+  return default, so it goes back on the kit's shelf. A force-return of the unit (`forceReturnAssetCore`) does the same.
+- **Scanning** is `kitMemberScan` and its confirm `Take from kit K?` (FEATUREDOCS/12). A date move is NOT warned about
+  a borrow overlap before it saves (`useDateMoveGate` reads `overbookingBoard.dateMoveImpact`, which does not know
+  borrows); after the save the clash shows in Overview readiness (`projectConflicts`, FEATUREDOCS/11), and deploying
+  the kit is blocked while the unit is on the other job.
 - **Known limitation**: a borrow out of a kit nested inside another kit is not flagged on a date move.
 
 ## Data Model

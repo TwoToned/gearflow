@@ -398,5 +398,8 @@ or `via: "unknown"` (the borrow read was cut: refused, never treated as free). `
 guard. A borrow holds its unit over `[start, max(end, now)]` while it is not returned (`kitBorrow.ts`), so an overdue
 unit still blocks today; a dateless job always overlaps. The booking gate (`loadKitBookingGate`) is about state and
 ignores borrows. The date-move read above uses the same helpers; when its read is cut it throws
-`KIT_BORROW_CHECK_INCOMPLETE`, which the UI shows as "not checked" (never as no clash). Nested kit-in-kit borrows are not
+`KIT_BORROW_CHECK_INCOMPLETE` (a coded `ConvexError`), which the UI shows as "not checked" (never as no clash).
+Note the timing: the pre-save date-move gate (`useDateMoveGate`) reads `overbookingBoard.dateMoveImpact`, which does not
+see borrows, so a date move is not warned before it saves. The borrow clash appears afterwards in Overview readiness
+(`projectConflicts`), and deploying the kit is blocked (`KIT_MEMBER_BORROWED`) while the unit is on the other job. Nested kit-in-kit borrows are not
 flagged on a date move (known limitation).

@@ -114,8 +114,9 @@ un-deploy, un-return) ends or restores it automatically.
    `checkKitAvailability` (kits list / kit add pre-check). The Schedule is per-model and is not changed.
    `reservationConflicts` is per asset; the builder verifies it already flags a borrowed member (the
    kit's member line and the loose line both name the asset) and adds a test pinning it — that is what
-   makes Overview readiness and the date-move gate (`useDateMoveGate`) warn when a later date move puts
-   the kit's job and the borrowing job into overlap.
+   makes Overview readiness warn, AFTER the save, when a later date move puts the kit's job and the borrowing job
+   into overlap (`useDateMoveGate` reads `overbookingBoard.dateMoveImpact`, which does not see borrows, so
+   nothing warns before the save; deploy of the kit is blocked while the unit is on the other job).
 3. **Not** the date-agnostic booking gate. `loadKitBookingGate` ignores `why: "borrowed"` so a kit whose
    unit is out this week can still be booked for a non-overlapping job next month. (Builder's call made
    explicit: "Incomplete" from a borrow is time-bound; "Incomplete" from a lost/retired member is not.)
@@ -145,9 +146,10 @@ Warehouse job page, To pick stage, scan pipeline (`useWarehouseScan` →
   `swap_asset`, `quickAddAndCheckOut`. For a kit member not under its own kit's line:
   - already a borrow unit on this line ⇒ allowed (deploy / return of a borrowed unit);
   - otherwise a NEW borrow is allowed only from prep with an explicit `borrowFromKit: true` (the scan
-    sheet's confirm); every other path refuses with the existing `ASSET_IN_KIT`. So API/MCP agents cannot
-    start a borrow (prep is service-only), only move an already-borrowed unit along. No new agent-reachable
-    operation, no new `agentOps` entry.
+    sheet's confirm) or `completeCheckAndPack` (also takes `borrowFromKit`); every other path (including the
+    kit-member serial swap and `swap_asset`) refuses with the existing `ASSET_IN_KIT`. `completeCheckAndPack`
+    is danger-high, so an API/MCP agent can start a borrow only with `confirm: true`, and it goes through the
+    full guard below. No new agent-reachable operation, no new `agentOps` entry.
   A new borrow is then checked by `assertMayBorrow(ctx, { orgId, projectId, kitId, assetId })`, which refuses:
   - `KIT_BOOKED_ELSEWHERE` — the kit has a live parent line on another job whose project window overlaps
     this job's (`findKitConflict`'s own rule, so pencilled jobs count exactly as they do for kit clashes);

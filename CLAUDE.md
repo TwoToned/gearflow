@@ -1014,8 +1014,9 @@ reverse writes for the exact ids it touched (`markUnreadManyNative`, `undismissM
   add-line gate cannot see a kit reported missing AFTER it was booked.
 - **A kit unit borrowed onto another job is DERIVED, and has ONE helper, ONE guard, ONE clash** (FEATUREDOCS/09): `convex/lib/kitBorrow.ts`
   (`loadBorrowedMembers` / `loadBorrowsForAsset`, hold `[start, max(end, now)]` while not returned; `null` = unknown, callers fail
-  closed), `kitBorrowGuard.ts` `assertSerialisedAssetMayJoinLine` on every assign path (only a prep with `borrowFromKit: true` starts
-  one; `ASSET_IN_KIT` / `KIT_MEMBER_BORROWED` / `KIT_BOOKED_ELSEWHERE` / `KIT_UNAVAILABLE` / `KIT_BORROW_MODEL_MISMATCH`) and
+  closed), `kitBorrowGuard.ts` `assertSerialisedAssetMayJoinLine` on every assign path (the kit-member serial swap and `swap_asset`
+  included; only a prep or `completeCheckAndPack` with `borrowFromKit: true` starts one, never from a kit on this same job;
+  prepping or deploying a kit with a member out on another job refuses `KIT_MEMBER_BORROWED`; `ASSET_IN_KIT` / `KIT_MEMBER_BORROWED` / `KIT_BOOKED_ELSEWHERE` / `KIT_UNAVAILABLE` / `KIT_BORROW_MODEL_MISMATCH`) and
   `availabilityCore.findKitConflict` (booking | borrow | unknown, `KIT_DOUBLE_BOOKED`). A borrow NEVER touches the catalogue
   (`asset.kitId`, `kitSerializedItems`) and never a stored flag; a borrowed member reads Incomplete (`why: "borrowed"`) and
   `loadKitBookingGate` ignores it. Never write a second borrow read, assign guard or kit-clash formula.

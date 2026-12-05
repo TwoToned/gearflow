@@ -601,7 +601,9 @@ an extra is moved by exactly one path: `cascadeKitExtrasOut` / `In` / `Reverse`,
 packs them with the kit (`setKitExtrasPrep` → `packKitExtras`, the parent-less accessory pack minus its whole-line wait,
 because a kit line holds no units): a stock extra gets one bulk unit, a free-text extra one asset-less unit that touches no
 asset. Like every accessory child, an extra never adjusts the shelf count on deploy or return. A deploy moves only what
-was packed, so an unpacked Default is still the deploy gate's to catch. `Skip for this job…` on a kit line is
+was packed, so an unpacked Default is still the deploy gate's to catch: the warehouse page's one gate
+(`useDeployGate`) runs `computeMissingAccessories` over a kit line's extras too (Pack now runs the kit's own
+`prepKitChildren`; Leave logs the reason and the unpacked extra simply stays behind). `Skip for this job…` on a kit line is
 `setAccessoryExcludedNative` unchanged except that the catalogue it checks is the kit's `kitAccessories` (stock by
 `bulkAssetId`, free text by its `k:` key); the packed gate and the exact Undo are the same. Tests:
 `convex/kitAccessoriesWarehouse.test.ts`.

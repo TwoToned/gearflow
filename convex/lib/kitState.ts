@@ -260,7 +260,7 @@ export async function loadKitStates(ctx: QueryCtx, orgId: string, kits: readonly
 }
 
 /** One kit's state from the shared budget; `null` when any of its reads (members, borrows, booking) was cut. */
-async function loadOneKitState(ctx: QueryCtx, orgId: string, k: Doc<"kits">, now: number, budget: ReadBudget, projects: Map<string, Doc<"projects"> | null>): Promise<KitState | null> {
+export async function loadOneKitState(ctx: QueryCtx, orgId: string, k: Doc<"kits">, now: number, budget: ReadBudget, projects: Map<string, Doc<"projects"> | null>): Promise<KitState | null> {
   const members = await loadKitMembersOf(ctx, orgId, k.id, budget);
   if (!members) return null;
   const borrowed = await loadBorrowedMembers(ctx, orgId, k.id, budget, now);

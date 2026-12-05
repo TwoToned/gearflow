@@ -27,6 +27,8 @@ import {
 import { bumpAssetCounters } from "./counters";
 import { nextStatusUnlessRetired } from "./assetRetire";
 import { stampLocationMovement } from "./locationMovement";
+import { lineIsUnderKit } from "./kitBorrow";
+import type { Doc } from "../_generated/dataModel";
 import { resolveLiveVersionIdForProject, versionRows } from "./versionScope";
 import { isRelocatedAccessoryUnit, parentContainerResolver } from "./accessoryRelocation";
 
@@ -327,9 +329,21 @@ function worstReturnCondition(prev: ReturnCondition | null | undefined, next: Re
   return RETURN_CONDITION_SEVERITY[prev] >= RETURN_CONDITION_SEVERITY[next] ? prev : next;
 }
 
-async function setAssetStatus(ctx: Ctx, assetId: string, wanted: string, locationId: string | null) {
+/**
+ * Where a returned unit goes. A kit member returned from a line that is NOT under its kit was borrowed (Kit borrow): it
+ * goes back to its kit's shelf. Under its own kit's line, or with the kit having no shelf, the caller's default stands.
+ */
+async function returnLocationFor(ctx: Ctx, a: Doc<"assets">, line: Doc<"projectLineItems">, fallback: string | null): Promise<string | null> {
+  if (!a.kitId || (await lineIsUnderKit(ctx, a.organizationId, line, a.kitId))) return fallback;
+  const kit = await ctx.db.query("kits").withIndex("by_cuid", (q) => q.eq("id", a.kitId!)).first();
+  return kit && kit.organizationId === a.organizationId && kit.locationId ? kit.locationId : fallback;
+}
+
+/** The ONE place a returned serialised unit's asset is restored; every return path (scan, whole-line, kit-child, accessory) ends here. */
+async function setAssetStatus(ctx: Ctx, assetId: string, wanted: string, defaultLocationId: string | null, line: Doc<"projectLineItems">) {
   const a = await assetDocByCuid(ctx, assetId);
   if (!a) return;
+  const locationId = await returnLocationFor(ctx, a, line, defaultLocationId);
   const status = nextStatusUnlessRetired(a.status, wanted); // a check-in never reinstates a retired unit
   // locationId may be cleared: patch can't set undefined, so replace when clearing.
   if (locationId === null) {
@@ -387,7 +401,7 @@ export async function returnLineUnits(
         returnNotes: args.notes || undefined,
         updatedAt: now,
       });
-      await setAssetStatus(ctx, targetAssetId, assetStatus, args.defaultLocationId);
+      await setAssetStatus(ctx, targetAssetId, assetStatus, args.defaultLocationId, lineItem);
       return { unitsFlipped: 0, assetsTouched: [targetAssetId] };
     }
     if (unit.status === "CHECKED_OUT") {
@@ -399,7 +413,7 @@ export async function returnLineUnits(
         returnNotes: args.notes || undefined,
         updatedAt: now,
       });
-      await setAssetStatus(ctx, targetAssetId, assetStatus, args.defaultLocationId);
+      await setAssetStatus(ctx, targetAssetId, assetStatus, args.defaultLocationId, lineItem);
       return { unitsFlipped: 1, assetsTouched: [targetAssetId] };
     }
     return { unitsFlipped: 0, assetsTouched: [targetAssetId] };
@@ -486,7 +500,7 @@ export async function returnLineUnits(
       updatedAt: now,
     });
     if (u.assetId) {
-      await setAssetStatus(ctx, u.assetId, assetStatus, args.defaultLocationId);
+      await setAssetStatus(ctx, u.assetId, assetStatus, args.defaultLocationId, lineItem);
       assetsTouched.push(u.assetId);
     }
   }
@@ -553,8 +567,9 @@ async function returnAccessoryUnitRows(
       ...(u.bulkAssetId ? { returnedQuantity: u.quantity ?? 0 } : {}),
       updatedAt: args.now,
     });
-    if (u.assetId) {
-      await setAssetStatus(ctx, u.assetId, assetStatus, args.defaultLocationId);
+    const line = u.assetId ? await lineDocByCuid(ctx, u.lineItemId) : null;
+    if (u.assetId && line) {
+      await setAssetStatus(ctx, u.assetId, assetStatus, args.defaultLocationId, line);
       assetsTouched.push(u.assetId);
     }
   }

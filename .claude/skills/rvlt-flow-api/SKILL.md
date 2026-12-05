@@ -196,6 +196,11 @@ then re-send. A `no` means the identical call will never succeed.
 | gate | `KIT_BOOKED_ELSEWHERE` | no | The kit is booked on another job over these dates; take a unit from another kit or move a job |
 | gate | `KIT_UNAVAILABLE` | no | The kit is retired, out or in maintenance; take a unit from another kit |
 | gate | `KIT_BORROW_MODEL_MISMATCH` | no | The unit is a different model from the line; pick the line's model |
+| gate | `KIT_BORROW_CHECK_INCOMPLETE` | yes | The kit-borrow check could not finish; the job is not reported clear. Retry |
+| gate | `KIT_REPORTED_MISSING` | no | The kit was reported missing items; complete them (Mark complete on the kit) before it goes out |
+| gate | `NOT_SKIPPABLE` | no | Only an accessory from the model's or kit's own list can be left behind; one fixed to a unit cannot |
+| conflict | `KIT_DOUBLE_BOOKED` | no | The kit is booked on another job over these dates; pick another kit, move the dates or remove it there |
+| validation | `NOT_A_KIT_ACCESSORY` | no | Name only the kit's own extras; a custom accessory cannot reuse their keys |
 | gate | `WRITES_DISABLED` | yes | Writes paused for that domain — retry later |
 | validation | `VALIDATION_FAILED` | no | `details.issues` names fields |
 | validation | `INVALID_NUMBER` | no | NaN / infinite / out of range |

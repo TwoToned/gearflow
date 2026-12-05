@@ -139,7 +139,7 @@ export const projectConflicts = query({
     const kit = await kitBorrowConflicts(ctx, { orgId, projectId, startMs, endMs, now: Date.now() }, heldAssets, kitLines);
     const merged = mergeKitConflicts(conflicts, kit.rows, g.modelMap);
     // A cut kit-borrow read with nothing found is UNKNOWN, not "no conflicts": throw so the readiness check reads "not checked".
-    if (kit.cut && merged.length === 0) throw new ConvexError("KIT_BORROW_CHECK_INCOMPLETE");
+    if (kit.cut && merged.length === 0) throw new ConvexError({ code: "KIT_BORROW_CHECK_INCOMPLETE", message: "The kit-borrow check could not finish; try again." });
     return merged;
   },
 });

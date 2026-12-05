@@ -149,6 +149,11 @@ lacks the right, and that is a different (often deliberate) situation.
 | `KIT_BOOKED_ELSEWHERE` | The kit is booked on another job over these dates, so a unit cannot be borrowed from it | Take a unit from another kit, or move one of the jobs |
 | `KIT_UNAVAILABLE` | The kit is retired, out or in maintenance | Take a unit from another kit, or a loose one |
 | `KIT_BORROW_MODEL_MISMATCH` | The unit is a different model from the line | Pick a unit of the line's model |
+| `KIT_BORROW_CHECK_INCOMPLETE` | The kit-borrow check could not finish, so the job is not reported clear | Retry in a moment |
+| `KIT_DOUBLE_BOOKED` | The kit is booked on another job over these dates | Pick another kit, move the dates, or remove it from the other job |
+| `KIT_REPORTED_MISSING` | The kit was reported missing items, so it cannot go out | Complete the kit's missing items (Mark complete on the kit) first |
+| `NOT_A_KIT_ACCESSORY` | The plan names something that is not one of the kit's own extras | Name only the kit's own extras |
+| `NOT_SKIPPABLE` | Only an accessory from the model's or kit's own list can be left behind for a job | Leave only such an accessory; one fixed to a unit stays |
 | `WRITES_DISABLED` | Writes temporarily off for that domain | Retry later; tell the person |
 
 ### Conflicts and validation

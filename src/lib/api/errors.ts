@@ -239,6 +239,51 @@ const CODE_SPECS: Record<string, CodeSpec> = {
       hint: "The unit is a different model from the line. Pick a unit of the line's model.",
     },
   },
+  KIT_BORROW_CHECK_INCOMPLETE: {
+    category: "gate",
+    retryable: true,
+    status: 409,
+    recovery: {
+      action: "retry_later",
+      hint: "The kit-borrow check could not finish, so the job is not reported clear. Try again in a moment.",
+    },
+  },
+  KIT_DOUBLE_BOOKED: {
+    category: "conflict",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "take_from_another_kit",
+      hint: "The kit is already booked on another job during those dates. Pick a different kit, adjust the dates, or remove it from the other job.",
+    },
+  },
+  KIT_REPORTED_MISSING: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "complete_the_kit",
+      hint: "The kit was reported missing items. Complete them (Mark complete on the kit) before it goes out.",
+    },
+  },
+  NOT_A_KIT_ACCESSORY: {
+    category: "validation",
+    retryable: false,
+    status: 400,
+    recovery: {
+      action: "fix_arguments",
+      hint: "Name only the kit's own extras, and do not give a custom accessory one of their keys.",
+    },
+  },
+  NOT_SKIPPABLE: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "use_supported_operation",
+      hint: "Only an accessory from the model's or kit's own list can be left behind for a job; one fixed to a unit cannot.",
+    },
+  },
   KIT_ACCESSORY_INVALID: {
     category: "validation",
     retryable: false,

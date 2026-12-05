@@ -541,15 +541,30 @@ function PhoneChild({ child, selection, depth }: { child: LineRowData; selection
   );
 }
 
+/**
+ * The phone card's title line: the title (and its container icon / glyphs) ONLY. The kind tag and flags never share
+ * it: on a 375px card `Sub-hire · Price hidden · Returned` squeezed `Digital Mixer` to nothing. They lead the sub-line.
+ */
 function TitleLine({ row, linkRef, quiet }: { row: LineRowData; linkRef: React.Ref<HTMLAnchorElement>; quiet?: boolean }) {
   return (
     <>
       <ContainerIcon kind={rowContainer(row)} />
       <Title row={row} linkRef={linkRef} quiet={quiet} />
-      {row.kindTag && <KindTag tag={row.kindTag} />}
-      {row.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
       <StateGlyphs glyphs={row.glyphs} />
     </>
+  );
+}
+
+/** The phone card's sub-line: the kind tag and flag words first (one line, never wrapping), then the muted text. */
+function PhoneSubLine({ row, sub }: { row: LineRowData; sub: React.ReactNode }) {
+  const lead = !!(row.kindTag || row.flags?.length);
+  if (!lead) return sub ? <div className="truncate text-caption text-muted">{sub}</div> : null;
+  return (
+    <div className="flex min-w-0 items-center gap-1.5 text-caption text-muted">
+      {row.kindTag && <KindTag tag={row.kindTag} />}
+      {row.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+      {sub && <span className="min-w-0 truncate">{sub}</span>}
+    </div>
   );
 }
 
@@ -610,7 +625,7 @@ function PhoneRow({ row, columns, selection, wrapRow, leading, expansion, depth 
           <div className="flex min-w-0 items-center gap-1.5">
             <TitleLine row={row} linkRef={linkRef} quiet={nested} />
           </div>
-          {sub && <div className="truncate text-caption text-muted">{sub}</div>}
+          <PhoneSubLine row={row} sub={sub} />
         </div>
         <PhoneCardEnd row={row} right={right} />
       </div>
@@ -883,7 +898,7 @@ function SectionHead({
       {slot && <SectionSelectSlot section={section} />}
       {gripSpace && nested && !phone && <span aria-hidden="true" className={ROW_GRIP_SPACER_CLASS} />}
       <ExpandToggle open={!collapsed} onToggle={onToggle} />
-      <SectionTitle section={section} nested={nested} />
+      <SectionTitle section={section} nested={nested} phone={phone} />
       {section.hint && <span className="hidden text-caption text-muted md:inline">{section.hint}</span>}
       {!withCells && <SectionHeadTail section={section} />}
     </div>
@@ -904,24 +919,41 @@ function SectionSelectSlot({ section }: { section: LineRowSectionData }) {
  * Title, kind tag, count, note, flags, extras, then the sub-line. A category / case head is a heading (semibold,
  * the count in a pill); a nested head is a container line (its kind icon, semibold).
  */
-function SectionTitle({ section, nested }: { section: LineRowSectionData; nested: boolean }) {
+function SectionTitle({ section, nested, phone }: { section: LineRowSectionData; nested: boolean; phone?: boolean }) {
+  // On a phone the title keeps the line (`Audio Systems Hire` was cut to `A…` by `Combined price` and the subtotal):
+  // the kind tag, note and flags move to the sub-line.
+  const words = (
+    <>
+      {section.kindTag && <KindTag tag={section.kindTag} />}
+      {section.note && <span className="truncate text-caption text-muted">{section.note}</span>}
+      {section.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+    </>
+  );
+  const hasWords = !!(section.kindTag || section.note || section.flags?.length);
   return (
     <span className="min-w-0 flex-1">
       <span className="flex min-w-0 items-center gap-2">
         <ContainerIcon kind={sectionContainer(section)} />
         <span className="min-w-0 truncate text-ui-text font-semibold text-ink">{section.title}</span>
-        {section.kindTag && <KindTag tag={section.kindTag} />}
+        {!phone && section.kindTag && <KindTag tag={section.kindTag} />}
         {section.count != null &&
           (nested ? (
             <span className="t-mono text-muted">{section.count}</span>
           ) : (
             <span data-section-count className="t-mono rounded-full bg-elev px-1.5 leading-5 text-muted">{section.count}</span>
           ))}
-        {section.note && <span className="truncate text-caption text-muted">{section.note}</span>}
-        {section.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+        {!phone && section.note && <span className="truncate text-caption text-muted">{section.note}</span>}
+        {!phone && section.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
         {section.extras}
       </span>
-      {section.subtitle && <span className="block truncate text-caption font-normal text-muted">{section.subtitle}</span>}
+      {phone && hasWords ? (
+        <span className="flex min-w-0 items-center gap-1.5 text-caption font-normal text-muted">
+          {words}
+          {section.subtitle && <span className="min-w-0 truncate">{section.subtitle}</span>}
+        </span>
+      ) : (
+        section.subtitle && <span className="block truncate text-caption font-normal text-muted">{section.subtitle}</span>
+      )}
     </span>
   );
 }

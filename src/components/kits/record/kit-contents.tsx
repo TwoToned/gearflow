@@ -29,7 +29,7 @@ function rowOf(m: KitMember, menu: ActionMenuSpec, open: (m: KitMember) => void)
     title: m.tag,
     subtitle: m.name || undefined,
     facts: { position: { kind: "text", label: m.position ?? "—" }, qty: { kind: "text", label: m.quantity != null ? `×${m.quantity}` : "—" } },
-    status: m.missing ? { label: "Missing", intent: "error" } : { label: "Present", intent: "success" },
+    status: m.missing ? { label: "Missing", intent: "error" } : m.onJob ? { label: m.onJob, intent: "warning" } : { label: "Present", intent: "success" },
     menu,
     onOpen: () => open(m),
   };

@@ -734,7 +734,9 @@ async function assertKitsNotReportedMissing(ctx: Ctx, orgId: string, kitIds: str
   for (const id of kitIds) {
     const kit = await kitByCuid(ctx, id);
     if (!kit || kit.organizationId !== orgId) continue;
-    if ((await loadKitBookingGate(ctx, orgId, kit)).key !== "INCOMPLETE") continue;
+    const state = await loadKitBookingGate(ctx, orgId, kit);
+    // A borrow alone makes the kit Incomplete but is not "reported missing" (a separate borrow refusal owns it).
+    if (state.key !== "INCOMPLETE" || !(state.reportedMissing || state.missing.some((m) => m.why !== "borrowed"))) continue;
     throw new ConvexError({
       code: "KIT_REPORTED_MISSING",
       title: "Kit cannot be checked out",

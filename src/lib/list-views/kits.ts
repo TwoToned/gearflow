@@ -6,6 +6,7 @@ import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts
 import { toCsv } from "@/lib/csv";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, RowFlag, StatusValue } from "@/lib/primitives/types";
+import { borrowSummary, missingOf } from "@/lib/kit-record";
 import { conditionLabels } from "@/lib/status-labels";
 import { OUT_LABEL } from "@/lib/vocabulary";
 
@@ -94,7 +95,7 @@ export interface KitSource {
   /** `null` = the read budget ran out: the state is unknown (the row prints "—", never a guess). */
   state: {
     key: string;
-    missing: { label: string; why: string }[];
+    missing: { label: string; why: string; job?: { projectNumber: string } }[];
     booking: { projectId?: string; projectNumber: string; projectName: string } | null;
     /** The stored INCOMPLETE marker: cleared only by Mark complete. */
     reportedMissing: boolean;
@@ -112,9 +113,13 @@ const STATE_LABELS: Record<string, string> = {
 
 /** Inline dot-word: `1 item missing` (red). */
 export function kitFlags(k: Pick<KitSource, "state">): RowFlag[] {
-  const n = k.state?.missing.length ?? 0;
-  if (n > 0) return [{ label: `${n} item${n === 1 ? "" : "s"} missing`, tone: "error" }];
-  return k.state?.reportedMissing ? [{ label: "Reported missing", tone: "error" }] : [];
+  const missing = k.state?.missing ?? [];
+  const n = missingOf(missing as never).length;
+  const flags: RowFlag[] = n > 0 ? [{ label: `${n} item${n === 1 ? "" : "s"} missing`, tone: "error" }] : [];
+  const borrowed = borrowSummary(missing as never);
+  if (borrowed) flags.push({ label: borrowed, tone: "warning" });
+  if (flags.length === 0 && k.state?.reportedMissing) flags.push({ label: "Reported missing", tone: "error" });
+  return flags;
 }
 
 export function kitStatus(k: Pick<KitSource, "state">): StatusValue {
@@ -133,8 +138,10 @@ const DASH: Fact = { kind: "text", label: "—" };
 export function completeCell(state: KitSource["state"]): { label: string; tone: "error" | "success"; second?: string } | undefined {
   if (!state) return undefined;
   if (state.key !== "INCOMPLETE") return { label: "Complete", tone: "success" };
-  const n = state.missing.length;
-  return { label: n > 0 ? `Missing ${n}` : "Missing", tone: "error", second: state.missing[0]?.label };
+  const gone = missingOf(state.missing as never);
+  const n = gone.length;
+  if (n === 0 && state.missing.length > 0 && !state.reportedMissing) return { label: borrowSummary(state.missing as never) ?? "Missing", tone: "error", second: state.missing[0]?.label };
+  return { label: n > 0 ? `Missing ${n}` : "Missing", tone: "error", second: gone[0]?.label };
 }
 
 /** The "Complete" column: unknown (budget ran out) prints a dash, never a guess. */

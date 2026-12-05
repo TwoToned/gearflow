@@ -43,6 +43,11 @@ unbookable (Retired wins); an archived or retired MEMBER counts as missing, so i
 and unbookable too.
 - **Missing**: a serialised member whose asset is gone, `LOST` or retired; a bulk member whose bulk asset
   is gone or holds less in total than the kit needs. A member in maintenance is "in repair", not missing.
+- **Borrowed** (`convex/lib/kitBorrow.ts`): a serialised member packed or out on another job's loose line is
+  named in `state.missing` with `why: "borrowed"` and the job, so the kit reads `Incomplete · 1 on job #2360`
+  (`Incomplete · 2 on other jobs`), and the Contents row says `On job #2360`, never `Missing`. A borrow alone
+  does not block the date-agnostic booking gate and is not "reported missing" at check-out; any other missing
+  member or the marker still does. A cut read makes the state unknown (a dash), never a guess.
 - **Reserved**: a parent kit line on the LIVE version of a confirmed-or-later job that has not ended.
   A reservation never blocks adding the kit to a job (the dated double-booking check owns clashes).
 - **The stored `INCOMPLETE` is the human-cleared "reported missing" marker** (review ruling on D75). A

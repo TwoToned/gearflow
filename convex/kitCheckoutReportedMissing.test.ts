@@ -108,4 +108,15 @@ describe("check-out refuses a kit reported missing", () => {
     await expect(op(t, "checkoutKit", "p2")).resolves.toBeTruthy();
     expect(await kitStatus(t)).toBe("CHECKED_OUT");
   });
+
+  test("a kit whose only problem is a borrowed member is NOT refused with KIT_REPORTED_MISSING", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      // a1 (k1's member) is packed on job A's LOOSE line: borrowed, but the kit holds no marker.
+      await ctx.db.insert("projectLineItems", { id: "loose", organizationId: ORG, projectId: "p1", versionId: "v-p1", assetId: "a1", quantity: 1, status: "CONFIRMED", createdAt: NOW, updatedAt: NOW } as never);
+      await ctx.db.insert("projectLineItemUnits", { id: "u-loose", organizationId: ORG, lineItemId: "loose", ordinal: 1, assetId: "a1", status: "PREPPED", prepStatus: "PACKED" } as never);
+    });
+    await expect(op(t, "checkoutKit", "p2")).resolves.toBeTruthy();
+  });
 });

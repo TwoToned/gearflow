@@ -271,10 +271,10 @@ export function deriveRowDisplay(item: DocumentLineItem, config: TableModelConfi
   };
 }
 
-/** A kit's member lines only: its extras (ACCESSORY children) are listed under
- *  it but are not part of the kit's count. */
-function kitMemberCount(kit: DocumentLineItem): number {
-  return (kit.childLineItems || []).filter((c) => c.childKind !== "ACCESSORY").length;
+/** A kit's member lines only (optionally just those in `status`): its extras
+ *  (ACCESSORY children) are listed under it but are not part of the kit's count. */
+function kitMemberCount(kit: DocumentLineItem, status?: string): number {
+  return (kit.childLineItems || []).filter((c) => c.childKind !== "ACCESSORY" && (status === undefined || c.status === status)).length;
 }
 
 /** Qty cell text — port of gearflow-table.ts's inline qty-column switch,
@@ -283,8 +283,7 @@ export function qtyCellText(item: DocumentLineItem, isKit: boolean, config: Tabl
   if (isKit && config.showKitChildren) return String(kitMemberCount(item));
   if (config.documentType === "delivery-docket") {
     if (isKit) {
-      const deployed = (item.childLineItems || []).filter((c) => c.status === "CHECKED_OUT");
-      return String(deployed.length);
+      return String(kitMemberCount(item, "CHECKED_OUT"));
     }
     if (isBulk(item)) return String(item.checkedOutQuantity);
     return "1";

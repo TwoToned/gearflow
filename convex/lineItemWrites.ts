@@ -765,7 +765,8 @@ export const patchNative = mutation({
         throw new ConvexError("Target asset is a different model");
       }
       if (newAsset.kitId) {
-        throw new ConvexError(`Asset ${newAsset.assetTag} is part of a kit and can't be assigned directly`);
+        const kit = await getKitByCuid(ctx, newAsset.kitId);
+        throw assetInKitError(kit && kit.organizationId === orgId ? kit.assetTag : newAsset.kitId);
       }
       if (newAsset.status === "RETIRED" || newAsset.status === "LOST" || newAsset.status === "SOLD") {
         throw new ConvexError(`Asset ${newAsset.assetTag} is ${(newAsset.status as string).toLowerCase()}`);

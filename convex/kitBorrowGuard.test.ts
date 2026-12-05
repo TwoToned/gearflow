@@ -182,3 +182,77 @@ describe("every other path", () => {
     expect(lines).toEqual([]);
   });
 });
+
+describe("one unit, one job", () => {
+  /** a1 already packed on job p3's loose line (a borrow); p3 spans `dates` (or none). */
+  const heldByP3 = async (t: T, dates?: [number, number]) => {
+    await seed(t, { p2Dates: [NOW + 50 * DAY, NOW + 51 * DAY] });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("projects", { id: "p3", organizationId: ORG, projectNumber: "1003", name: "Job p3", status: "CONFIRMED", isTemplate: false, liveVersionId: "v-p3", ...(dates ? { rentalStartDate: dates[0], rentalEndDate: dates[1] } : {}), createdAt: NOW, updatedAt: NOW } as never);
+      await ctx.db.insert("projectVersions", { id: "v-p3", organizationId: ORG, projectId: "p3", number: 1, contentState: "ready", createdAt: NOW, createdById: "u1" });
+      await ctx.db.insert("projectLineItems", { id: "loose3", organizationId: ORG, projectId: "p3", versionId: "v-p3", type: "EQUIPMENT", assetId: "a1", modelId: "m1", quantity: 1, status: "CONFIRMED", createdAt: NOW, updatedAt: NOW } as never);
+      await ctx.db.insert("projectLineItemUnits", { id: "u-loose3", organizationId: ORG, lineItemId: "loose3", ordinal: 1, assetId: "a1", status: "PREPPED", prepStatus: "PACKED" } as never);
+    });
+  };
+
+  test("a unit borrowed by an overlapping job cannot be borrowed again: KIT_MEMBER_BORROWED naming the job", async () => {
+    const t = makeT();
+    await heldByP3(t, [NOW, NOW + 2 * DAY]);
+    await expect(prep(t, "loose", true)).rejects.toMatchObject({ data: { code: "KIT_MEMBER_BORROWED", message: "Kit KIT-1: A-1 is on job #1003" } });
+    expect(await unitsOf(t, "loose")).toEqual([]);
+  });
+
+  test("a dateless holder refuses too", async () => {
+    const t = makeT();
+    await heldByP3(t);
+    await expect(prep(t, "loose", true)).rejects.toMatchObject(code("KIT_MEMBER_BORROWED"));
+  });
+
+  test("a non-overlapping holder does not block", async () => {
+    const t = makeT();
+    await heldByP3(t, [NOW + 20 * DAY, NOW + 22 * DAY]);
+    await prep(t, "loose", true);
+    expect((await unitsOf(t, "loose")).length).toBe(1);
+  });
+});
+
+describe("fail closed when a read is cut", () => {
+  const manyUnits = (t: T, assetId: string) =>
+    t.run(async (ctx) => {
+      for (let i = 0; i < 201; i++) await ctx.db.insert("projectLineItemUnits", { id: `bulk-${assetId}-${i}`, organizationId: ORG, lineItemId: `nowhere-${i}`, ordinal: 1, assetId, status: "CONFIRMED" } as never);
+    });
+
+  test("the asset's own borrow read cut: ASSET_IN_KIT (never a silent borrow)", async () => {
+    const t = makeT();
+    await seed(t, { kitBooked: false });
+    await manyUnits(t, "a1");
+    await expect(prep(t, "loose", true)).rejects.toMatchObject(code("ASSET_IN_KIT"));
+    expect(await unitsOf(t, "loose")).toEqual([]);
+  });
+
+  test("another member's borrow read cut: KIT_BOOKED_ELSEWHERE 'could not check its bookings'", async () => {
+    const t = makeT();
+    await seed(t, { kitBooked: false });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("assets", { id: "a2", organizationId: ORG, modelId: "m1", assetTag: "A-2", status: "AVAILABLE", condition: "GOOD", isActive: true, kitId: "k1", createdAt: NOW, updatedAt: NOW } as never);
+      await ctx.db.insert("kitSerializedItems", { id: "ks2", organizationId: ORG, kitId: "k1", assetId: "a2", addedById: USER });
+    });
+    await manyUnits(t, "a2");
+    await expect(prep(t, "loose", true)).rejects.toMatchObject({ data: { code: "KIT_BOOKED_ELSEWHERE", message: "Kit KIT-1: could not check its bookings, try again" } });
+  });
+});
+
+describe("nested kits", () => {
+  test("an outer kit's line tree deploys a member of an inner kit nested in it (not ASSET_IN_KIT)", async () => {
+    const t = makeT();
+    await seed(t, { kitBooked: false });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("kits", { id: "kOut", organizationId: ORG, assetTag: "KIT-OUT", name: "Outer", status: "AVAILABLE", condition: "GOOD", isActive: true, createdAt: NOW, updatedAt: NOW } as never);
+      await ctx.db.insert("projectLineItems", { id: "lOut", organizationId: ORG, projectId: "p1", versionId: "v-p1", kitId: "kOut", type: "EQUIPMENT", status: "CONFIRMED", createdAt: NOW, updatedAt: NOW } as never);
+      await ctx.db.insert("projectLineItems", { id: "lIn", organizationId: ORG, projectId: "p1", versionId: "v-p1", parentLineItemId: "lOut", kitId: "k1", isKitChild: true, type: "EQUIPMENT", status: "CONFIRMED", createdAt: NOW, updatedAt: NOW } as never);
+      await ctx.db.insert("projectLineItems", { id: "mem", organizationId: ORG, projectId: "p1", versionId: "v-p1", parentLineItemId: "lIn", assetId: "a1", modelId: "m1", isKitChild: true, type: "EQUIPMENT", quantity: 1, status: "CONFIRMED", createdAt: NOW, updatedAt: NOW } as never);
+    });
+    await deploy(t, "mem");
+    expect((await unitsOf(t, "mem"))[0]?.status).toBe("CHECKED_OUT");
+  });
+});

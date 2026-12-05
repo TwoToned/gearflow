@@ -393,12 +393,18 @@ export async function findKitConflict(
   return { project, via: "borrow", assetTag: hit.assetTag };
 }
 
-async function findKitBookingConflict(
-  ctx: Pick<QueryCtx, "db">,
-  opts: { kitId: string; orgId: string; excludeProjectId: string; rentalStart: number; rentalEnd: number },
-): Promise<Doc<"projects"> | null> {
-  const { kitId, orgId, excludeProjectId, rentalStart, rentalEnd } = opts;
+const isLiveOrgProject = (p: Doc<"projects"> | null, orgId: string): p is Doc<"projects"> =>
+  !!p && p.organizationId === orgId && !p.isTemplate && !DEAD_PROJECT_STATUSES.includes(p.status ?? "");
 
+/**
+ * The kit's live bookings: its parent lines (not kit children, not cancelled) on a non-template, non-dead project of the org,
+ * where the line is on that project's LIVE version. THE one rule for "kit booked on a job", dated or not (R-3.1).
+ */
+export async function liveKitBookings(
+  ctx: Pick<QueryCtx, "db">,
+  orgId: string,
+  kitId: string,
+): Promise<{ line: Doc<"projectLineItems">; project: Doc<"projects"> }[]> {
   // VERSION-SCOPE: all-versions read (by_kitId is not a by_versionId-family
   // index) — join-filtered below against each line's own project's LIVE
   // version (#1228).
@@ -406,38 +412,34 @@ async function findKitBookingConflict(
     .query("projectLineItems")
     .withIndex("by_kitId", (q) => q.eq("kitId", kitId))
     .collect();
-  const kitLines = kitLinesRaw.filter(
-    (li) =>
-      li.organizationId === orgId &&
-      li.kitId === kitId &&
-      !li.isKitChild &&
-      li.status !== "CANCELLED",
-  );
-
+  const kitLines = kitLinesRaw.filter((li) => li.organizationId === orgId && li.kitId === kitId && !li.isKitChild && li.status !== "CANCELLED");
   const projectIds = [...new Set(kitLines.map((li) => li.projectId))];
-  const projectDocs = await Promise.all(
-    projectIds.map((pid) =>
-      ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", pid)).unique(),
-    ),
-  );
+  const projectDocs = await Promise.all(projectIds.map((pid) => ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", pid)).unique()));
   const projectMap = new Map<string, Doc<"projects">>();
-  const conflictSet = new Set<string>();
-  for (const p of projectDocs) {
-    if (!p || p.organizationId !== orgId) continue;
-    projectMap.set(p.id, p);
-    if (p.id === excludeProjectId) continue;
-    if (p.isTemplate) continue;
-    if (DEAD_PROJECT_STATUSES.includes(p.status ?? "")) continue;
-    // WS2 (#941) — candidate's PROJECT window, not rental directly.
-    const { start, end } = getProjectWindow(p);
-    if (start == null || end == null) continue;
-    if (start <= rentalEnd && end >= rentalStart) {
-      conflictSet.add(p.id);
-    }
+  for (const p of projectDocs) if (isLiveOrgProject(p, orgId)) projectMap.set(p.id, p);
+  const out: { line: Doc<"projectLineItems">; project: Doc<"projects"> }[] = [];
+  for (const line of kitLines) {
+    const project = projectMap.get(line.projectId);
+    if (project && line.versionId != null && line.versionId === project.liveVersionId) out.push({ line, project });
   }
+  return out;
+}
 
-  const conflict = kitLines.find(
-    (li) => conflictSet.has(li.projectId) && li.versionId != null && li.versionId === projectMap.get(li.projectId)?.liveVersionId,
-  );
-  return conflict ? (projectMap.get(conflict.projectId) ?? null) : null;
+/** Any live booking of the kit on a job other than `excludeProjectId` (the dateless borrowing job has no window to test). */
+export async function kitBookedOnAnotherJob(ctx: Pick<QueryCtx, "db">, orgId: string, kitId: string, excludeProjectId: string): Promise<boolean> {
+  return (await liveKitBookings(ctx, orgId, kitId)).some((b) => b.project.id !== excludeProjectId);
+}
+
+async function findKitBookingConflict(
+  ctx: Pick<QueryCtx, "db">,
+  opts: { kitId: string; orgId: string; excludeProjectId: string; rentalStart: number; rentalEnd: number },
+): Promise<Doc<"projects"> | null> {
+  const { kitId, orgId, excludeProjectId, rentalStart, rentalEnd } = opts;
+  const hit = (await liveKitBookings(ctx, orgId, kitId)).find(({ project }) => {
+    if (project.id === excludeProjectId) return false;
+    // WS2 (#941) — candidate's PROJECT window, not rental directly.
+    const { start, end } = getProjectWindow(project);
+    return start != null && end != null && start <= rentalEnd && end >= rentalStart;
+  });
+  return hit?.project ?? null;
 }

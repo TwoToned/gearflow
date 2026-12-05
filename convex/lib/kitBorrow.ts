@@ -1,0 +1,152 @@
+import type { QueryCtx } from "../_generated/server";
+import type { Doc } from "../_generated/dataModel";
+import { getProjectWindow } from "./projectWindow";
+import { collectCapped } from "./pagination";
+import { unlimitedBudget, type ReadBudget } from "./readBudget";
+
+/**
+ * "Borrowed" is a DERIVED fact, never stored: a serialised kit member is borrowed while a unit of it is PACKED (or out)
+ * on a line that is NOT under its own kit. The kit's catalogue contents (`asset.kitId`, `kitSerializedItems`) never change.
+ * The borrow ends with no write when the unit is cancelled / returned / un-packed, because the unit row says so.
+ */
+export type KitBorrow = {
+  assetId: string;
+  assetTag: string;
+  unitId: string;
+  lineItemId: string;
+  projectId: string;
+  projectNumber: string;
+  projectName: string;
+  holdStart: number | null;
+  holdEnd: number | null;
+};
+
+/** Pure: a unit that holds its asset away from its kit. */
+export function isBorrowUnit(unit: Pick<Doc<"projectLineItemUnits">, "status" | "prepStatus">, underOwnKit: boolean): boolean {
+  if (underOwnKit) return false;
+  if (unit.status === "CANCELLED" || unit.status === "RETURNED") return false;
+  return unit.prepStatus === "PACKED" || unit.status === "CHECKED_OUT";
+}
+
+/** How many parent hops a line is walked up to find its kit. */
+const MAX_PARENT_LEVELS = 3;
+/** Unit rows one asset's read may take. */
+const UNIT_ROWS_CAP = 200;
+/** Member rows one kit's read may take. */
+const MEMBER_ROWS_CAP = 500;
+
+type Spend = (n: number) => boolean;
+const spender = (budget: ReadBudget): Spend => (n) => {
+  if (budget.take(n) < n) {
+    budget.truncated = true;
+    return false;
+  }
+  return true;
+};
+
+/** Walk the line, then its parents (max 3 levels), looking for one of the asset's own kits. `null` = budget cut. */
+async function isUnderOwnKit(ctx: Pick<QueryCtx, "db">, orgId: string, line: Doc<"projectLineItems">, ownKitIds: Set<string>, spend: Spend): Promise<boolean | null> {
+  let cur: Doc<"projectLineItems"> | null = line;
+  for (let level = 0; cur && level <= MAX_PARENT_LEVELS; level++) {
+    if (cur.kitId && ownKitIds.has(cur.kitId)) return true;
+    const parentId: string | undefined = cur.parentLineItemId;
+    if (!parentId) return false;
+    if (!spend(1)) return null;
+    const parent: Doc<"projectLineItems"> | null = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", parentId)).first();
+    cur = parent && parent.organizationId === orgId ? parent : null;
+  }
+  return false;
+}
+
+/**
+ * One asset's borrows. `ownKitIds` are the kits a line may carry and still be "the asset's own" (the kit being asked about
+ * and the asset's own nested kit). `null` = the budget could not cover it.
+ */
+async function borrowsOfAsset(
+  ctx: Pick<QueryCtx, "db">,
+  orgId: string,
+  asset: Doc<"assets">,
+  ownKitIds: Set<string>,
+  spend: Spend,
+  now: number,
+): Promise<KitBorrow[] | null> {
+  const { rows } = await collectCapped(
+    ctx.db.query("projectLineItemUnits").withIndex("by_organizationId_assetId_status", (q) => q.eq("organizationId", orgId).eq("assetId", asset.id)),
+    UNIT_ROWS_CAP,
+  );
+  if (!spend(rows.length)) return null;
+  const out: KitBorrow[] = [];
+  for (const unit of rows) {
+    // Cheap filter first: only a unit that could hold the asset needs its line read.
+    if (!isBorrowUnit(unit, false)) continue;
+    if (!spend(2)) return null;
+    const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", unit.lineItemId)).first();
+    if (!line || line.organizationId !== orgId) continue;
+    const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", line.projectId)).first();
+    if (!project || project.organizationId !== orgId || project.isTemplate) continue;
+    if (line.versionId !== project.liveVersionId) continue;
+
+    const own = await isUnderOwnKit(ctx, orgId, line, ownKitIds, spend);
+    if (own === null) return null;
+    const underOwnKit = own;
+    if (!isBorrowUnit(unit, underOwnKit)) continue;
+
+    const w = getProjectWindow(project);
+    out.push({
+      assetId: asset.id,
+      assetTag: asset.assetTag,
+      unitId: unit.id,
+      lineItemId: line.id,
+      projectId: project.id,
+      projectNumber: project.projectNumber,
+      projectName: project.name,
+      holdStart: w.start,
+      // Overdue keeps blocking: while the unit is not RETURNED its hold never ends before now.
+      holdEnd: w.end === null ? null : Math.max(w.end, now),
+    });
+  }
+  return out;
+}
+
+async function loadAsset(ctx: Pick<QueryCtx, "db">, orgId: string, assetId: string): Promise<Doc<"assets"> | null> {
+  const a = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", assetId)).first();
+  return a && a.organizationId === orgId ? a : null;
+}
+
+/**
+ * The kit's serialised members that are currently borrowed onto another line. `null` = the budget could not cover the
+ * read, so the answer is unknown (never "none"). `by_kitId` is global, so every row is org re-checked.
+ */
+export async function loadBorrowedMembers(
+  ctx: Pick<QueryCtx, "db">,
+  orgId: string,
+  kitId: string,
+  budget: ReadBudget,
+  now: number,
+): Promise<KitBorrow[] | null> {
+  const spend = spender(budget);
+  if (!budget.hasRoom) return spend(1) ? [] : null;
+  const room = Math.min(MEMBER_ROWS_CAP, budget.left);
+  const { rows } = await collectCapped(ctx.db.query("kitSerializedItems").withIndex("by_kitId", (q) => q.eq("kitId", kitId)), room);
+  const members = rows.filter((r) => r.organizationId === orgId);
+  if (!spend(rows.length)) return null;
+  const out: KitBorrow[] = [];
+  for (const m of members) {
+    if (!spend(1)) return null;
+    const asset = await loadAsset(ctx, orgId, m.assetId);
+    if (!asset) continue;
+    const own = new Set<string>([kitId]);
+    if (asset.kitId) own.add(asset.kitId);
+    const b = await borrowsOfAsset(ctx, orgId, asset, own, spend, now);
+    if (b === null) return null;
+    out.push(...b);
+  }
+  return out;
+}
+
+/** The same rule for one asset (the scan and the add-line guards ask about the unit in hand). */
+export async function loadBorrowsForAsset(ctx: Pick<QueryCtx, "db">, orgId: string, assetId: string, now: number): Promise<KitBorrow[]> {
+  const asset = await loadAsset(ctx, orgId, assetId);
+  if (!asset || !asset.kitId) return [];
+  return (await borrowsOfAsset(ctx, orgId, asset, new Set([asset.kitId]), spender(unlimitedBudget()), now)) ?? [];
+}

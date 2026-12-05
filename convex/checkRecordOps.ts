@@ -3,6 +3,7 @@ import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import { accessoryChildrenOf, packKitExtras, ensureBulkUnit, ensureSerialisedUnit, lineUnits, prepUnit, type PackedAccessoryUnit, syncLineItemRollup, resolveOrCreateContainerByLabel, removeCustomUnitAccessories } from "./lib/fulfillment";
+import { assertKitMemberNotBorrowed } from "./lib/kitBorrowGuard";
 import { maybeAutoAdvanceProjectStatus } from "./lib/projectAutoStatus";
 import { isRelocatedAccessoryUnit, parentContainerResolver } from "./lib/accessoryRelocation";
 
@@ -518,6 +519,15 @@ async function setKitExtrasPrep(ctx: Ctx, kitLineId: string, organizationId: str
   }
 }
 
+/** Refuse prepping a kit tree while one of its serialised members is borrowed onto a job (KIT_MEMBER_BORROWED, like the deploy gate). Reads only. */
+async function assertKitTreeMembersNotBorrowed(ctx: Ctx, parentLineItemId: string, organizationId: string, now: number) {
+  for (const child of await childLines(ctx, parentLineItemId, organizationId)) {
+    if (child.childKind === "ACCESSORY") continue;
+    const members = child.kitId ? (await childLines(ctx, child.id, organizationId)).filter((g) => g.childKind !== "ACCESSORY" && !g.kitId) : [child];
+    for (const m of members) if (m.assetId) await assertKitMemberNotBorrowed(ctx, { orgId: organizationId, assetId: m.assetId, now });
+  }
+}
+
 async function setKitTreePrep(ctx: Ctx, parentLineItemId: string, organizationId: string, now: number, mode: "PREP" | "DEPREP") {
   const children = await childLines(ctx, parentLineItemId, organizationId);
   for (const child of children) {
@@ -553,6 +563,7 @@ export const prepKitChildren = mutation({
     await requireService(ctx);
     const parent = await lineByCuid(ctx, a.parentLineItemId);
     if (!parent || parent.projectId !== a.projectId || parent.organizationId !== a.organizationId) throw new ConvexError("Kit line item not found");
+    await assertKitTreeMembersNotBorrowed(ctx, a.parentLineItemId, a.organizationId, a.now);
     await setKitTreePrep(ctx, a.parentLineItemId, a.organizationId, a.now, "PREP");
     await autoAdvanceOnPrep(ctx, a);
     return { success: true };
@@ -579,6 +590,13 @@ export const prepKitsBatch = mutation({
       const parent = await lineByCuid(ctx, parentLineItemId);
       if (!parent || parent.projectId !== a.projectId || parent.organizationId !== a.organizationId) {
         errors.push({ lineItemId: parentLineItemId, message: "Kit line item not found" });
+        continue;
+      }
+      try {
+        await assertKitTreeMembersNotBorrowed(ctx, parentLineItemId, a.organizationId, a.now);
+      } catch (e) {
+        // Read-only pre-check: nothing was written for this kit, so skip it with its own error.
+        errors.push({ lineItemId: parentLineItemId, message: e instanceof ConvexError && typeof (e.data as { message?: unknown })?.message === "string" ? (e.data as { message: string }).message : "Kit has a member on another job" });
         continue;
       }
       await setKitTreePrep(ctx, parentLineItemId, a.organizationId, a.now, "PREP");

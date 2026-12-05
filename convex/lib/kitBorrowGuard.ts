@@ -49,6 +49,14 @@ async function assertNotBorrowedElsewhere(
   if (other) throw refuse(`Kit ${a.kit.assetTag}: ${a.asset.assetTag} is on job #${other.projectNumber}`);
 }
 
+/** Packing a kit's OWN member into the kit: refused while that unit is borrowed onto a job (a cut read fails CLOSED). */
+export async function assertKitMemberNotBorrowed(ctx: Ctx, a: { orgId: string; assetId: string; now: number }): Promise<void> {
+  const borrows = await loadBorrowsForAsset(ctx, a.orgId, a.assetId, a.now);
+  const refuse = (message: string) => gateError("KIT_MEMBER_BORROWED", "Unit is on another job", message, "Return the unit from that job, or take a unit from another kit.");
+  if (borrows === null) throw refuse("Could not check borrowed members, try again");
+  if (borrows[0]) throw refuse(`${borrows[0].assetTag} is on job #${borrows[0].projectNumber}`);
+}
+
 /**
  * Borrowing `asset` (a kit member) onto `line` at pick. The model must match the line, the kit must be on the shelf, and the
  * kit must not be booked on another live job over this job's dates (a dateless job: on any). A cut read fails CLOSED.

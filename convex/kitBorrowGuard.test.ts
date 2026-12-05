@@ -87,6 +87,28 @@ describe("pick-time borrow", () => {
     expect(await unitsOf(t, "loose")).toEqual([]);
   });
 
+  test("prepping the KIT while a member is borrowed on another job: KIT_MEMBER_BORROWED, nothing packed", async () => {
+    const t = makeT();
+    await seed(t, { p2Dates: [NOW + 10 * DAY, NOW + 12 * DAY] });
+    await prep(t, "loose", true);
+    const prepKit = svc(t).mutation(api.checkRecordOps.prepKitChildren, { organizationId: ORG, projectId: "p2", parentLineItemId: "kl2", now: NOW, actor: ACTOR });
+    await expect(prepKit).rejects.toMatchObject(code("KIT_MEMBER_BORROWED"));
+    const kitUnits = await t.run(async (ctx) => (await ctx.db.query("projectLineItemUnits").collect()).filter((u) => u.lineItemId !== "loose"));
+    expect(kitUnits.filter((u) => u.prepStatus === "PACKED")).toEqual([]);
+    // Batch: the kit is skipped with a per-item error, nothing packed.
+    const res = await svc(t).mutation(api.checkRecordOps.prepKitsBatch, { organizationId: ORG, projectId: "p2", parentLineItemIds: ["kl2"], now: NOW, actor: ACTOR });
+    expect(res.succeeded).toEqual([]);
+    expect(res.errors).toHaveLength(1);
+  });
+
+  test("prepping a kit whose member is NOT borrowed still works", async () => {
+    const t = makeT();
+    await seed(t, { p2Dates: [NOW + 10 * DAY, NOW + 12 * DAY] });
+    await svc(t).mutation(api.checkRecordOps.prepKitChildren, { organizationId: ORG, projectId: "p2", parentLineItemId: "kl2", now: NOW, actor: ACTOR });
+    const kitUnits = await t.run(async (ctx) => (await ctx.db.query("projectLineItemUnits").collect()).filter((u) => u.assetId === "a1"));
+    expect(kitUnits.map((u) => u.prepStatus)).toEqual(["PACKED"]);
+  });
+
   test("kit out: KIT_UNAVAILABLE", async () => {
     const t = makeT();
     await seed(t, { kitStatus: "CHECKED_OUT", kitBooked: false });

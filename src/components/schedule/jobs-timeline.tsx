@@ -147,13 +147,13 @@ function Label({ job, onOpen, menu, ticked, onTick }: { job: ScheduleJob; onOpen
       <Checkbox aria-label={`Select ${job.projectNumber}`} className="mr-1.5 min-h-6 min-w-6 [&>span]:size-3.5 [&>span]:rounded-[4px]" checked={ticked} onClick={(e) => onTick(e.shiftKey)} />
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-col py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red">
         <span className="flex min-w-0 items-center gap-1.5 text-ui-text text-ink">
-          <span className="font-mono font-medium">{job.projectNumber}</span>
+          <span className="shrink-0 whitespace-nowrap font-mono font-medium">{job.projectNumber}</span>
           <span className="truncate">{job.name}</span>
         </span>
         <span className="flex min-w-0 items-center gap-1.5 text-caption text-muted">
           {job.clientName && <span className="truncate">{job.clientName}</span>}
           <StatusWord status={{ label: projectStatusLabels[job.status] ?? job.status, intent: getStatusIntent("project", job.status) }} />
-          {pencilled && <span>· pencilled</span>}
+          {pencilled && <span className="shrink-0 whitespace-nowrap">· pencilled</span>}
         </span>
       </button>
       <ActionMenu spec={menu} label={`${job.projectNumber} actions`} />

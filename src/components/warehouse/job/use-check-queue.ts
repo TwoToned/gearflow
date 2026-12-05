@@ -22,6 +22,8 @@ export type CheckQueueItem = {
   bulkAssetId?: string;
   /** Accessory identities to pack with this unit (prep picker selection). */
   includeAccessoryIds?: string[];
+  /** The packer confirmed taking a kit's serialised unit onto this line (pick-time borrow). */
+  borrowFromKit?: boolean;
   /** When set, this queue item is part of a kit PER_ITEM flow */
   kitQueueKitId?: string;
   kitQueueReturnCondition?: ReturnCondition;
@@ -69,11 +71,11 @@ export function useCheckQueue(deps: CheckQueueDeps) {
   const [checkQueueIndex, setCheckQueueIndex] = useState(0);
   // Items that don't need checks — processed after queue completes
   const [checkQueueDirectItems, setCheckQueueDirectItems] = useState<
-    Array<{ lineItemId: string; assetId?: string; quantity?: number; returnCondition?: string; notes?: string; includeAccessoryIds?: string[] }>
+    Array<{ lineItemId: string; assetId?: string; quantity?: number; returnCondition?: string; notes?: string; includeAccessoryIds?: string[]; borrowFromKit?: boolean }>
   >([]);
 
   // Start processing a check queue — opens the form for the first item
-  function startCheckQueue(queue: CheckQueueItem[], directItems: Array<{ lineItemId: string; assetId?: string; quantity?: number; returnCondition?: string; notes?: string; includeAccessoryIds?: string[] }> = []) {
+  function startCheckQueue(queue: CheckQueueItem[], directItems: Array<{ lineItemId: string; assetId?: string; quantity?: number; returnCondition?: string; notes?: string; includeAccessoryIds?: string[]; borrowFromKit?: boolean }> = []) {
     if (queue.length === 0) return false;
     setCheckQueue(queue);
     setCheckQueueIndex(0);
@@ -192,6 +194,7 @@ export function useCheckQueue(deps: CheckQueueDeps) {
             prepContainer: selectedContainer || null,
             ...containerArgs(activeContainerId),
             includeAccessoryIds: i.includeAccessoryIds,
+            ...(i.borrowFromKit ? { borrowFromKit: true } : {}),
           })),
         )
           .then(() => {

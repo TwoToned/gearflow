@@ -10413,6 +10413,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "borrowFromKit",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "bulkAssetId",
         "optional": true,
         "type": "string"
@@ -10469,7 +10474,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "f42f091f5031ac31",
+    "argsSha": "0cbc1a7a018cddc8",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,

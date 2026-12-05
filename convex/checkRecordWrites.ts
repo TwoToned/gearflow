@@ -291,6 +291,8 @@ export const completeCheckAndPack = mutation({
     containerId: v.optional(v.union(v.string(), v.null())),
     prepContainer: v.optional(v.union(v.string(), v.null())),
     includeAccessoryIds: v.optional(v.array(v.string())),
+    /** The packer confirmed taking a kit's serialised unit onto this line (the server guards still decide). */
+    borrowFromKit: v.optional(v.boolean()),
     checks: v.array(checkArg),
     maintenancePlan: v.array(pmEntryArg),
     incidentPlan: v.array(incidentEntryArg),
@@ -334,6 +336,7 @@ export const completeCheckAndPack = mutation({
       containerId: a.containerId,
       prepContainer: a.prepContainer ?? undefined,
       ...(a.includeAccessoryIds ? { includeAccessoryIds: a.includeAccessoryIds } : {}),
+      ...(a.borrowFromKit ? { borrowFromKit: true } : {}),
     });
 
     // 3. Predictive maintenance on FAIL (atomic — no swallow).

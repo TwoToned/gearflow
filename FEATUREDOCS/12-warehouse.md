@@ -1017,4 +1017,4 @@ room (`quantity` above `assignedQuantity`) offers a **borrow**; anything else ke
 this job.` The borrow shows `Take from kit K?` (`Take it` / `Cancel`, `KitBorrowDialog`) and only then sends
 `borrowFromKit: true` through `prepItemsBatch`; `Remember for the next n` uses the existing scan memory
 (`rememberBorrow`). The decision is UX; the server guards stay the authority and their refusal text is shown as-is.
-A borrowed unit's Undo de-preps exactly that unit (`assetId`). A model that needs a prep check cannot take a borrow yet.
+A borrowed unit's Undo de-preps exactly that unit (`assetId`). A model with prep checks takes the borrow through the check form: `borrowFromKit` rides `CheckQueueItem` into `completeCheckAndPack` / the batch prep. The borrow is offered only after the normal status and Test & Tag gates, and a unit already borrowed onto another job refuses up front.

@@ -4,6 +4,7 @@
 // through the pick-time borrow (`prepItems` with `borrowFromKit`), guarded by model / kit state / bookings; every other path
 // refuses ASSET_IN_KIT unless the borrow is already on the line. The kit's catalogue contents never change.
 import { convexTest } from "convex-test";
+import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { register as registerShardedCounter } from "@convex-dev/sharded-counter/test";
 import { describe, test, expect } from "vitest";
 import schema from "./schema";
@@ -20,6 +21,7 @@ const ACTOR = { userId: USER, userName: "U" };
 const makeT = () => {
   const tc = convexTest(schema, modules);
   registerShardedCounter(tc, "shardedCounter");
+  registerRateLimiter(tc, "rateLimiter");
   return tc;
 };
 type T = ReturnType<typeof makeT>;
@@ -254,5 +256,27 @@ describe("nested kits", () => {
     });
     await deploy(t, "mem");
     expect((await unitsOf(t, "mem"))[0]?.status).toBe("CHECKED_OUT");
+  });
+});
+
+describe("the check-form pack carries the confirmed borrow", () => {
+  const pack = (t: T, borrowFromKit?: boolean) =>
+    t.withIdentity({ subject: USER, orgId: ORG, role: "admin" }).mutation(api.checkRecordWrites.completeCheckAndPack, {
+      orgId: ORG, projectId: "p1", lineItemId: "loose", assetId: "a1", ...(borrowFromKit ? { borrowFromKit } : {}),
+      checks: [{ recordId: "r1", checkItemId: "ci1", result: "PASS" as const }], maintenancePlan: [], incidentPlan: [], auditId: "au1", now: NOW, actor: ACTOR,
+    });
+  const seedChecks = (t: T) => t.run(async (ctx) => {
+    await ctx.db.insert("members", { id: "mem1", organizationId: ORG, userId: USER, role: "admin" });
+    await ctx.db.insert("users", { id: USER, name: "U", email: "u@x.com" });
+    await ctx.db.insert("checkItems", { id: "ci1", organizationId: ORG, label: "Visual", type: "PASS_FAIL", createdAt: NOW, updatedAt: NOW });
+  });
+
+  test("with borrowFromKit the unit is packed; without it ASSET_IN_KIT", async () => {
+    const t = makeT();
+    await seed(t, { p2Dates: [NOW + 10 * DAY, NOW + 12 * DAY] });
+    await seedChecks(t);
+    await expect(pack(t)).rejects.toMatchObject(code("ASSET_IN_KIT"));
+    await pack(t, true);
+    expect((await unitsOf(t, "loose")).map((u) => [u.assetId, u.prepStatus])).toEqual([["a1", "PACKED"]]);
   });
 });

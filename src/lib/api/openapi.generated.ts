@@ -7896,6 +7896,9 @@ export const OPENAPI_DOCUMENT = {
                       "assetId": {
                         "type": "string"
                       },
+                      "borrowFromKit": {
+                        "type": "boolean"
+                      },
                       "bulkAssetId": {
                         "type": "string"
                       },

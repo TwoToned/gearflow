@@ -102,19 +102,16 @@ export async function lookupAssetForScan(
 
   // A serialised kit member: verify it with its kit, borrow it onto a loose line (pick, after a confirm), treat an
   // already-borrowed unit as a normal one, or refuse. ONE decision, `kitMemberScan`.
+  let borrowPending: { lineItemId: string; kitId: string; kitTag: string } | null = null;
   if (asset && asset.kitId) {
     const parentKit = await getKitById(asset.kitId);
     const onJob = kitOnJob(projectLines, asset.kitId);
-    if (onJob) orgUnits = await withBorrowedElsewhere(convexScan, organizationId, asset.kitId, projectLineIds, orgUnits);
+    orgUnits = await withBorrowedElsewhere(convexScan, organizationId, asset.kitId, projectLineIds, orgUnits);
     const decision = kitMemberScan({ asset: { id: asset.id, modelId: asset.modelId, kitId: asset.kitId, assetTag: asset.assetTag }, kitTag: parentKit?.assetTag, kitOnJob: onJob, lines: projectLines.map((li) => ({ ...li, quantity: li.quantity ?? 0 })), unitsForAsset: orgUnits, stage });
     const assetName = asset.model?.name ?? "";
-    if (decision.kind === "borrow") {
-      return serialize({
-        found: true as const, type: "serialized" as const, lineItemId: decision.lineItemId, assetId: asset.id, assetName, reason: null,
-        borrowFromKit: { kitId: asset.kitId, kitTag: parentKit?.assetTag ?? "" },
-      });
-    }
-    if (decision.kind !== "loose") {
+    // A borrow is only OFFERED once the same status / Test & Tag gates as a normal unit have passed (below).
+    if (decision.kind === "borrow") borrowPending = { lineItemId: decision.lineItemId, kitId: asset.kitId, kitTag: parentKit?.assetTag ?? "" };
+    if (decision.kind !== "loose" && decision.kind !== "borrow") {
       return serialize({
         found: true as const, type: "kit_member" as const, lineItemId: null, assetId: asset.id,
         assetName, kitId: parentKit?.id || null, kitAssetTag: parentKit?.assetTag || null, reason: "asset_in_kit" as const,
@@ -176,6 +173,14 @@ export async function lookupAssetForScan(
         ttTestTagId: blockingTt.testTagId,
       });
     }
+  }
+
+  // The kit unit passed every gate a normal serialised unit does: offer the borrow (the packer still confirms).
+  if (asset && borrowPending) {
+    return serialize({
+      found: true as const, type: "serialized" as const, lineItemId: borrowPending.lineItemId, assetId: asset.id, assetName, reason: null,
+      borrowFromKit: { kitId: borrowPending.kitId, kitTag: borrowPending.kitTag },
+    });
   }
 
   // ── Resolve which order line this scan applies to ─────────────────────

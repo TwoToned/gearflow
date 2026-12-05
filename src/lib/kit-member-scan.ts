@@ -48,11 +48,10 @@ export function kitMemberScan(input: {
 }): KitMemberScanResult {
   const { asset, lines, unitsForAsset, stage } = input;
   const live = lines.filter((l) => l.status !== "CANCELLED");
-  if (input.kitOnJob) {
-    const elsewhere = unitsForAsset.find((u) => u.projectNumber != null && u.projectNumber !== "");
-    if (elsewhere) return { kind: "refuse", text: `${asset.assetTag ?? "This asset"} is on job #${elsewhere.projectNumber}` };
-    return { kind: "verifyKitMember" };
-  }
+  // Held on ANOTHER job away from its kit: refused up front, whatever else is true (a pick would only fail after the confirm).
+  const elsewhere = unitsForAsset.find((u) => u.projectNumber != null && u.projectNumber !== "");
+  if (elsewhere) return { kind: "refuse", text: `${asset.assetTag ?? "This asset"} is on job #${elsewhere.projectNumber}` };
+  if (input.kitOnJob) return { kind: "verifyKitMember" };
   const lineIds = new Set(live.map((l) => l.id));
   const here = unitsForAsset.find((u) => u.status !== "CANCELLED" && lineIds.has(u.lineItemId));
   if (here) return { kind: "loose", lineItemId: here.lineItemId };

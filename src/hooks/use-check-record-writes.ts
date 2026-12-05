@@ -112,6 +112,8 @@ export function useCheckRecordWrites() {
       /** #1296 — wins over `prepContainer` server-side, see `checkRecordOps.ts`'s `resolvePrepContainerId`. */
       containerId?: string | null;
       includeAccessoryIds?: string[];
+      /** The packer confirmed taking a kit's serialised unit onto this line. */
+      borrowFromKit?: boolean;
       checks: Check[];
     }): Promise<{ success: true; autoStatus: string | null }> => {
       // #1160 — packing the first item on a CONFIRMED job moves it to Prepping.
@@ -125,6 +127,7 @@ export function useCheckRecordWrites() {
         prepContainer: data.prepContainer ?? undefined,
         containerId: data.containerId,
         ...(data.includeAccessoryIds ? { includeAccessoryIds: data.includeAccessoryIds } : {}),
+        ...(data.borrowFromKit ? { borrowFromKit: true } : {}),
         checks: buildChecks(data.checks),
         maintenancePlan: buildPlan(data.checks),
         incidentPlan: buildIncidentPlan(data.checks),

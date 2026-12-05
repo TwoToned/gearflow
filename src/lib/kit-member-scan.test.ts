@@ -19,6 +19,10 @@ describe("kitMemberScan", () => {
     const r = kitMemberScan({ ...base, kitOnJob: true, unitsForAsset: [{ lineItemId: "X", status: "CONFIRMED", prepStatus: "PACKED", projectNumber: 2360 }] });
     expect(r).toEqual({ kind: "refuse", text: "A-1 is on job #2360" });
   });
+  it("pick + matching loose line but borrowed onto another job: refuse naming the job, no borrow", () => {
+    const r = kitMemberScan({ ...base, unitsForAsset: [{ lineItemId: "X", status: "CONFIRMED", prepStatus: "PACKED", projectNumber: 2360 }] });
+    expect(r).toEqual({ kind: "refuse", text: "A-1 is on job #2360" });
+  });
   it("line full: refuse", () => {
     expect(kitMemberScan({ ...base, lines: [loose({ assignedQuantity: 2 })] }).kind).toBe("refuse");
   });

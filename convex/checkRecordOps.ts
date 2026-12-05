@@ -104,6 +104,8 @@ export async function prepItemCore(
     assetId?: string; bulkAssetId?: string;
     quantity?: number; containerId?: string | null; prepContainer?: string | null;
     includeAccessoryIds?: string[];
+    /** Pick-time borrow (the packer confirmed): carried by the check-form pack too. */
+    borrowFromKit?: boolean;
   },
 ): Promise<{ id: string }> {
   const line = await lineByCuid(ctx, a.lineItemId);
@@ -114,6 +116,7 @@ export async function prepItemCore(
     assetId: a.assetId ?? null, bulkAssetId: a.assetId ? null : (a.bulkAssetId ?? line.bulkAssetId ?? null),
     quantity: a.quantity, containerId,
     includeAccessoryIds: a.includeAccessoryIds ? new Set(a.includeAccessoryIds) : null,
+    borrowFromKit: a.borrowFromKit,
   });
   return { id: a.lineItemId };
 }

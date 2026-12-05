@@ -192,6 +192,7 @@ then re-send. A `no` means the identical call will never succeed.
 | gate | `PRICING_LOCKED` | yes | Pricing is frozen (quote sent). An admin/manager/PM clears it via `projectPricingLockWrites.unlockPricingNative` (high, confirm) — propose, don't bypass |
 | gate | `BLOCKING_COMMENTS` | no | Unresolved blocking comments on the job; a human resolves them in the app |
 | gate | `ASSET_IN_KIT` | no | Add the kit, not the member |
+| gate | `KIT_MEMBER_BORROWED` | no | A kit member is on another job; return that unit or take one from another kit |
 | gate | `WRITES_DISABLED` | yes | Writes paused for that domain — retry later |
 | validation | `VALIDATION_FAILED` | no | `details.issues` names fields |
 | validation | `INVALID_NUMBER` | no | NaN / infinite / out of range |

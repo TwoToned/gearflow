@@ -109,7 +109,7 @@ describe("check-out refuses a kit reported missing", () => {
     expect(await kitStatus(t)).toBe("CHECKED_OUT");
   });
 
-  test("a kit whose only problem is a borrowed member is NOT refused with KIT_REPORTED_MISSING", async () => {
+  test("a kit whose only problem is a borrowed member is NOT refused with KIT_REPORTED_MISSING (the borrow refusal owns it)", async () => {
     const t = makeT();
     await seed(t);
     await t.run(async (ctx) => {
@@ -117,7 +117,7 @@ describe("check-out refuses a kit reported missing", () => {
       await ctx.db.insert("projectLineItems", { id: "loose", organizationId: ORG, projectId: "p1", versionId: "v-p1", assetId: "a1", quantity: 1, status: "CONFIRMED", createdAt: NOW, updatedAt: NOW } as never);
       await ctx.db.insert("projectLineItemUnits", { id: "u-loose", organizationId: ORG, lineItemId: "loose", ordinal: 1, assetId: "a1", status: "PREPPED", prepStatus: "PACKED" } as never);
     });
-    await expect(op(t, "checkoutKit", "p2")).resolves.toBeTruthy();
+    await expect(op(t, "checkoutKit", "p2")).rejects.toMatchObject({ data: { code: "KIT_MEMBER_BORROWED" } });
   });
 
   test("a borrow PLUS a lost member still throws KIT_REPORTED_MISSING", async () => {

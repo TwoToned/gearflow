@@ -29,7 +29,9 @@ import { nextOrdinal } from "./lib/lineItemUnits";
 import { assertModelNotArchived } from "./lib/modelArchive";
 import { nextStatusUnlessRetired } from "./lib/assetRetire";
 import { getKitByCuid as kitByCuid } from "./lib/kits";
+import { loadBorrowedMembers } from "./lib/kitBorrow";
 import { hasNonBorrowGap, loadKitBookingGate } from "./lib/kitState";
+import { unlimitedBudget } from "./lib/readBudget";
 import { resolveLiveVersionIdForProject, versionRows } from "./lib/versionScope";
 
 /**
@@ -414,7 +416,7 @@ export async function checkoutItemsCore(ctx: Ctx, a: CheckoutItemsArgs): Promise
       }
       // The per-line deploy (MCP dispatch_gear, the floor's whole-line deploy) must not put a kit reported missing out
       // either: the same refusal as the kit check-out preflight, for a kit parent line and its nested kits.
-      await assertKitLineNotReportedMissing(ctx, a.organizationId, lineItem);
+      await assertKitLineNotReportedMissing(ctx, a.organizationId, lineItem, a.projectId, a.now);
       const targetAssetId = item.assetId || lineItem.assetId || null;
       let accessoryScopes: string[] | undefined;
       if (targetAssetId) {
@@ -722,11 +724,36 @@ function kitBatchErrorCode(e: unknown): string | undefined {
   return typeof code === "string" ? code : undefined;
 }
 
-/** `assertKitsNotReportedMissing` for a kit PARENT line (top-level, `kitId`) and the kits nested under it; any other line is a no-op. */
-async function assertKitLineNotReportedMissing(ctx: Ctx, orgId: string, line: { id: string; kitId?: string; isKitChild?: boolean }): Promise<void> {
+/** The kit gates (reported missing, then borrowed) for a kit PARENT line (top-level, `kitId`) and the kits nested under it; any other line is a no-op. */
+async function assertKitLineNotReportedMissing(ctx: Ctx, orgId: string, line: { id: string; kitId?: string; isKitChild?: boolean }, projectId: string, now: number): Promise<void> {
   if (!line.kitId || line.isKitChild) return;
   const nested = (await childLines(ctx, line.id, orgId)).filter((c) => c.kitId).map((c) => c.kitId!);
-  await assertKitsNotReportedMissing(ctx, orgId, [line.kitId, ...nested]);
+  const kitIds = [line.kitId, ...nested];
+  await assertKitsNotReportedMissing(ctx, orgId, kitIds);
+  await assertKitsNotBorrowed(ctx, orgId, kitIds, now, projectId);
+}
+
+/**
+ * Refuse deploying a kit with a member out on ANOTHER job (derived by `loadBorrowedMembers`; a borrow on the deploying job
+ * is not a block). A cut read is unknown, so it fails CLOSED. Runs after the reported-missing check, which wins.
+ */
+async function assertKitsNotBorrowed(ctx: Ctx, orgId: string, kitIds: string[], now: number, projectId: string): Promise<void> {
+  for (const id of kitIds) {
+    const kit = await kitByCuid(ctx, id);
+    if (!kit || kit.organizationId !== orgId) continue;
+    const borrowed = await loadBorrowedMembers(ctx, orgId, kit.id, unlimitedBudget(), now);
+    if (borrowed === null) {
+      throw new ConvexError({ code: "KIT_MEMBER_BORROWED", title: "Kit cannot be checked out", message: `Kit ${kit.assetTag}: could not check borrowed members, try again`, hint: "Try again in a moment." });
+    }
+    const other = borrowed.find((b) => b.projectId !== projectId);
+    if (!other) continue;
+    throw new ConvexError({
+      code: "KIT_MEMBER_BORROWED",
+      title: "Kit cannot be checked out",
+      message: `Kit ${kit.assetTag}: ${other.assetTag} is on job #${other.projectNumber}`,
+      hint: `Return the unit from job #${other.projectNumber}, or take a unit from another kit.`,
+    });
+  }
 }
 
 /** Refuse check-out of a kit whose derived-OR-marker state is Incomplete (the same state `loadKitBookingGate` reads). */
@@ -759,6 +786,8 @@ async function checkoutKitPreflight(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLi
   // add-line, so a kit already on this job could otherwise be deployed after a return elsewhere reported it
   // missing, and the patch below would overwrite the marker.
   await assertKitsNotReportedMissing(ctx, a.organizationId, [a.kitId, ...nestedKitIds]);
+  // A member borrowed onto another job holds the unit away from this kit: it cannot go out whole.
+  await assertKitsNotBorrowed(ctx, a.organizationId, [a.kitId, ...nestedKitIds], a.now, a.projectId);
 
   // Parity: the project's kit snapshot (what we deploy) must match the live kit
   // definition (what T&T verifies) — for this kit and each nested kit.

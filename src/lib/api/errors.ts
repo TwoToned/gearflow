@@ -203,6 +203,15 @@ const CODE_SPECS: Record<string, CodeSpec> = {
       hint: "This asset belongs to a kit. Add the kit to the project, or remove the asset from the kit first.",
     },
   },
+  KIT_MEMBER_BORROWED: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "return_borrowed_unit",
+      hint: "Return the unit from job #N, or take a unit from another kit.",
+    },
+  },
   CONFIRMATION_REQUIRED: {
     category: "gate",
     retryable: true,

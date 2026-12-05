@@ -145,6 +145,7 @@ lacks the right, and that is a different (often deliberate) situation.
 | `PRICING_LOCKED` | Money edit on a locked job | Surface it; do not route around it |
 | `BLOCKING_COMMENTS` | Unresolved blocking comments on the job | They must be resolved before it goes out |
 | `ASSET_IN_KIT` | The asset belongs to a kit | Add the kit instead, or remove the asset from it |
+| `KIT_MEMBER_BORROWED` | A kit member is out on another job, so the kit cannot deploy | Return the unit from that job, or take a unit from another kit |
 | `WRITES_DISABLED` | Writes temporarily off for that domain | Retry later; tell the person |
 
 ### Conflicts and validation

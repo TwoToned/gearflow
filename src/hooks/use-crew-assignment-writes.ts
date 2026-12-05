@@ -13,7 +13,7 @@ import { crewAssignmentSchema, type CrewAssignmentFormValues } from "@/lib/valid
  * generation live in the guarded `api.crewAssignmentsWrites.*` mutations. create/update
  * run crewAssignmentSchema.parse. Readers refresh via refreshProjectCrew/…LabourCost.
  */
-type AssignStatus = "PENDING" | "OFFERED" | "ACCEPTED" | "DECLINED" | "CONFIRMED" | "CANCELLED" | "COMPLETED";
+export type AssignStatus = "PENDING" | "OFFERED" | "ACCEPTED" | "DECLINED" | "CONFIRMED" | "CANCELLED" | "COMPLETED";
 
 export function useCrewAssignmentWrites() {
   const { data: session } = useSession();
@@ -34,6 +34,8 @@ export function useCrewAssignmentWrites() {
   const undoSetPreferredM = useMutation(api.crewAssignmentsWrites.undoSetPreferredNative);
   const markUnconfirmedManyM = useMutation(api.crewAssignmentsWrites.markUnconfirmedManyNative);
   const undoMarkUnconfirmedManyM = useMutation(api.crewAssignmentsWrites.undoMarkUnconfirmedManyNative);
+  const setStatusManyM = useMutation(api.crewAssignmentsWrites.setStatusManyNative);
+  const undoSetStatusManyM = useMutation(api.crewAssignmentsWrites.undoSetStatusManyNative);
 
   const actor = () => ({ userId: session?.user.id ?? "", userName: session?.user.name ?? "" });
   const requireOrg = (): string => { if (!orgId) throw new Error("No active organization"); return orgId; };
@@ -119,6 +121,14 @@ export function useCrewAssignmentWrites() {
     undoMarkUnconfirmedMany: async (result: { unconfirmed: string[]; stamp: number }): Promise<{ count: number }> => {
       const org = requireOrg();
       return await undoMarkUnconfirmedManyM({ orgId: org, ids: result.unconfirmed, stamp: result.stamp, now: Date.now(), actor: actor(), auditId: createId() });
+    },
+    /** Set the status by hand (Logistics' status menu). Nobody is emailed. `changed` is what its exact Undo needs. */
+    setStatusMany: async (ids: string[], status: AssignStatus): Promise<{ changed: { id: string; auditId: string }[]; skipped: { id: string; reason: string }[] }> => {
+      return await setStatusManyM({ orgId: requireOrg(), ids, status, now: Date.now(), actor: actor(), auditId: createId() });
+    },
+    /** The exact Undo of one `setStatusMany` call: its own `changed` ids only. Keeps (and names) a call changed since. */
+    undoSetStatusMany: async (changed: { id: string; auditId: string }[]): Promise<{ restored: string[]; kept: { id: string; reason: string }[] }> => {
+      return await undoSetStatusManyM({ orgId: requireOrg(), items: changed, now: Date.now(), actor: actor() });
     },
     /** Planner `Cancel n`. `toTell` are the calls whose crew member must get the cancellation mail. No Undo. */
     cancelMany: async (ids: string[]): Promise<{ cancelled: string[]; toTell: string[]; skipped: string[] }> => {

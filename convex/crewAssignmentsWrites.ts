@@ -641,6 +641,100 @@ export const cancelManyNative = mutation({
   },
 });
 
+// ─── Set a call's status by hand (Logistics redesign) ─────────────────────────
+//
+// The crew status menu on Logistics: a manual override (`canCrewCall(_, "set")`, every status). It
+// sends NO mail (the offer link needs no clearing: `/api/crew/respond/[token]` answers only an OFFERED
+// call) and no recalc (`recalcServiceCostFromCrew` sums `estimatedCost` whatever the status, exactly as
+// `bulkStatusNative` assumes). Each changed call gets its own `recordFieldEdit` row
+// (`${auditId}:${id}`), so the Undo is per call through `undoFieldEdit`: ids only, author, server
+// window, once, compare-and-set. A call that moved on since is KEPT and named, never clobbered.
+
+const SET_STATUS_FIELDS = ["status", "confirmedAt", "confirmedById"] as const;
+
+/** Why a call is skipped by `setStatusManyNative` (named in the result), or null when it changes. */
+function setStatusSkipReason(doc: AssignmentDoc | null, orgId: string, status: string): string | null {
+  if (!doc || doc.organizationId !== orgId) return "not found";
+  if ((doc.status ?? "PENDING") === status) return `already ${status.toLowerCase()}`;
+  if (!canCrewCall(doc.status, "set")) return "can't be changed";
+  return null;
+}
+
+export const setStatusManyNative = mutation({
+  returns: v.object({
+    changed: v.array(v.object({ id: v.string(), auditId: v.string() })),
+    skipped: v.array(v.object({ id: v.string(), reason: v.string() })),
+  }),
+  args: { ...bulkArgs, status: enums.AssignmentStatus },
+  handler: async (ctx, a) => {
+    const actor = await guardAssignmentBulk(ctx, a.orgId, a.actor, a.ids.length);
+    const changed: { id: string; auditId: string }[] = [];
+    const skipped: { id: string; reason: string }[] = [];
+    for (const id of new Set(a.ids)) {
+      const doc = await findAssignment(ctx, id);
+      const reason = setStatusSkipReason(doc, a.orgId, a.status);
+      if (reason || !doc) { skipped.push({ id, reason: reason ?? "not found" }); continue; }
+      const patch: Record<string, unknown> = { status: a.status };
+      // The confirmer stamp records the FIRST confirmation; a call that already has one keeps it.
+      if (a.status === "CONFIRMED" && doc.confirmedAt == null) { patch.confirmedAt = a.now; patch.confirmedById = actor.userId; }
+      const diff = diffFields(doc, { ...doc, ...patch }, SET_STATUS_FIELDS);
+      if (!diff) { skipped.push({ id, reason: `already ${a.status.toLowerCase()}` }); continue; }
+      await replaceAssignment(ctx, doc, { ...patch, updatedAt: a.now });
+      const { name, pn } = await assignmentLabel(ctx, a.orgId, doc);
+      const auditId = `${a.auditId}:${id}`;
+      await recordFieldEdit(ctx, {
+        orgId: a.orgId, entityType: "crew_assignment", entityId: id, entityName: name, auditId, actor, now: a.now, diff,
+        summary: `Set ${name}'s call on ${pn} to ${a.status.toLowerCase()}`,
+        links: { projectId: doc.projectId },
+      });
+      changed.push({ id, auditId });
+    }
+    return { changed, skipped };
+  },
+});
+
+/**
+ * The exact Undo of `setStatusManyNative`, per call (the `peopleBulkWrites.undoManyNative` shape): ids
+ * only. A call that cannot be undone (another person's change, outside the window, already undone,
+ * changed since) is KEPT and named with the reason; the rest are restored.
+ */
+export const undoSetStatusManyNative = mutation({
+  returns: v.object({ restored: v.array(v.string()), kept: v.array(v.object({ id: v.string(), reason: v.string() })) }),
+  args: { orgId: v.string(), items: v.array(v.object({ id: v.string(), auditId: v.string() })), now: v.number(), actor: actorValidator },
+  handler: async (ctx, a) => {
+    const actor = await guardAssignmentBulk(ctx, a.orgId, a.actor, a.items.length);
+    const restored: string[] = [];
+    const kept: { id: string; reason: string }[] = [];
+    for (const it of a.items) {
+      const doc = await findAssignment(ctx, it.id);
+      if (!doc || doc.organizationId !== a.orgId) { kept.push({ id: it.id, reason: "not found" }); continue; }
+      const { name } = await assignmentLabel(ctx, a.orgId, doc);
+      try {
+        await undoFieldEdit(ctx, {
+          orgId: a.orgId, entityType: "crew_assignment", entityId: it.id, entityName: name, auditId: it.auditId, actor, now: a.now,
+          load: async () => {
+            const cur = await findAssignment(ctx, it.id);
+            return cur && cur.organizationId === a.orgId ? cur : null;
+          },
+          apply: async (cur, plan) => {
+            // Only the fields the forward write may change are restorable.
+            const fields = [...Object.keys(plan.set), ...plan.clear];
+            if (fields.some((f) => !(SET_STATUS_FIELDS as readonly string[]).includes(f))) {
+              throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
+            }
+            await replaceAssignment(ctx, cur, { ...plan.set, updatedAt: a.now }, plan.clear);
+          },
+        });
+        restored.push(it.id);
+      } catch (e) {
+        const data = (e as { data?: { message?: string } }).data;
+        kept.push({ id: it.id, reason: data?.message ?? (e as Error).message });
+      }
+    }
+    return { restored, kept };
+  },
+});
+
 // generateShifts is no-audit (parity — the old action logged none), so resolveActor omitted.
 export const generateShiftsNative = mutation({
   returns: v.object({ count: v.number() }),
@@ -919,6 +1013,10 @@ export const agentOps: AgentOpsAnnotations = {
   // CONFIRMED → the crew member's own last state; no mail; exactly reversible.
   markUnconfirmedManyNative: { danger: "medium" },
   undoMarkUnconfirmedManyNative: { danger: "medium" },
+  // Sets a call's status by hand (any status); no mail, no recalc; exactly reversible per call.
+  setStatusManyNative: { danger: "medium" },
+  // The exact Undo of setStatusManyNative (author, window, once, compare-and-set; keeps and names the rest).
+  undoSetStatusManyNative: { danger: "medium" },
   deleteNative: { danger: "high" },
   // Deletes existing SCHEDULED shifts and regenerates from the assignment's
   // start/end dates — a derived-data regen, not a delete/archive of the

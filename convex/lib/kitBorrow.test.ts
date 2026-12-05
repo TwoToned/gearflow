@@ -132,6 +132,6 @@ describe("loadBorrowsForAsset", () => {
     const t = makeT();
     await seed(t);
     const r = await t.run((ctx) => loadBorrowsForAsset(ctx, ORG, "a1", NOW));
-    expect(r.map((b) => b.unitId)).toEqual(["u-1"]);
+    expect(r!.map((b) => b.unitId)).toEqual(["u-1"]);
   });
 });

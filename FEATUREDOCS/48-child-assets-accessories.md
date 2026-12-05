@@ -822,3 +822,6 @@ with the parent exactly as above.
   when the kit has extras (`kitHasAccessories`, from `useKitsWithAccessories` in the Equipment tab); otherwise the verb
   is absent. The AddBar's Enter on a kit adds with the default plan (Defaults on, Optionals off), as a model add uses
   `includeAccessories: true`; edit afterwards via `Edit accessories`.
+- **Documents.** Warehouse docs (packing list, return sheet, delivery docket; `showKitChildren: true`) list a kit's extras
+  under the kit beside its members, filtered by status like the members; client docs (quote, invoice) print the kit row
+  only and its total is unchanged by extras. Proven end to end in `src/lib/pdfme/kit-accessories-docs.test.tsx`.

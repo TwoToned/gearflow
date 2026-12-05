@@ -65,6 +65,11 @@ async function isUnderOwnKit(ctx: Pick<QueryCtx, "db">, orgId: string, line: Doc
   return false;
 }
 
+/** Is this line (or a parent within 3 levels) carrying the kit? Unbudgeted: a guard must never answer "unknown". */
+export async function lineIsUnderKit(ctx: Pick<QueryCtx, "db">, orgId: string, line: Doc<"projectLineItems">, kitId: string): Promise<boolean> {
+  return (await isUnderOwnKit(ctx, orgId, line, new Set([kitId]), spender(unlimitedBudget()))) === true;
+}
+
 /** Statuses a borrow can hold (an absent status is a legacy row). History (CANCELLED / RETURNED) never competes for the cap. */
 const LIVE_UNIT_STATUSES = [undefined, "QUOTED", "CONFIRMED", "PREPPED", "CHECKED_OUT"] as const;
 

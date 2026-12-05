@@ -193,6 +193,9 @@ then re-send. A `no` means the identical call will never succeed.
 | gate | `BLOCKING_COMMENTS` | no | Unresolved blocking comments on the job; a human resolves them in the app |
 | gate | `ASSET_IN_KIT` | no | Add the kit, not the member |
 | gate | `KIT_MEMBER_BORROWED` | no | A kit member is on another job; return that unit or take one from another kit |
+| gate | `KIT_BOOKED_ELSEWHERE` | no | The kit is booked on another job over these dates; take a unit from another kit or move a job |
+| gate | `KIT_UNAVAILABLE` | no | The kit is retired, out or in maintenance; take a unit from another kit |
+| gate | `KIT_BORROW_MODEL_MISMATCH` | no | The unit is a different model from the line; pick the line's model |
 | gate | `WRITES_DISABLED` | yes | Writes paused for that domain — retry later |
 | validation | `VALIDATION_FAILED` | no | `details.issues` names fields |
 | validation | `INVALID_NUMBER` | no | NaN / infinite / out of range |

@@ -169,6 +169,8 @@ export async function prepItemsBatch(
     includeAccessoryIds?: string[];
     /** Pack only the accessories of an already-packed parent (parent untouched). */
     accessoriesOnly?: boolean;
+    /** The packer confirmed taking a kit's serialised unit onto this line (pick-time borrow). */
+    borrowFromKit?: boolean;
   }>
 ) {
   const { organizationId, userId, userName } = await requirePermission(

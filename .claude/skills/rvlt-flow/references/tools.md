@@ -146,6 +146,9 @@ lacks the right, and that is a different (often deliberate) situation.
 | `BLOCKING_COMMENTS` | Unresolved blocking comments on the job | They must be resolved before it goes out |
 | `ASSET_IN_KIT` | The asset belongs to a kit | Add the kit instead, or remove the asset from it |
 | `KIT_MEMBER_BORROWED` | A kit member is out on another job, so the kit cannot deploy | Return the unit from that job, or take a unit from another kit |
+| `KIT_BOOKED_ELSEWHERE` | The kit is booked on another job over these dates, so a unit cannot be borrowed from it | Take a unit from another kit, or move one of the jobs |
+| `KIT_UNAVAILABLE` | The kit is retired, out or in maintenance | Take a unit from another kit, or a loose one |
+| `KIT_BORROW_MODEL_MISMATCH` | The unit is a different model from the line | Pick a unit of the line's model |
 | `WRITES_DISABLED` | Writes temporarily off for that domain | Retry later; tell the person |
 
 ### Conflicts and validation

@@ -2,7 +2,7 @@ import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { requireService } from "./lib/auth";
 import { bumpAssetCounters } from "./lib/counters";
 import { LocationMovements, stampLocationMovement } from "./lib/locationMovement";
@@ -30,6 +30,7 @@ import { assertModelNotArchived } from "./lib/modelArchive";
 import { nextStatusUnlessRetired } from "./lib/assetRetire";
 import { getKitByCuid as kitByCuid } from "./lib/kits";
 import { loadBorrowedMembers } from "./lib/kitBorrow";
+import { assertSerialisedAssetMayJoinLine } from "./lib/kitBorrowGuard";
 import { hasNonBorrowGap, loadKitBookingGate } from "./lib/kitState";
 import { unlimitedBudget } from "./lib/readBudget";
 import { resolveLiveVersionIdForProject, versionRows } from "./lib/versionScope";
@@ -130,6 +131,8 @@ async function checkOutSerializedItem(
   if (NON_DEPLOYABLE_ASSET_STATUSES.has(asset.status as string)) {
     throw new ConvexError(`Asset ${asset.assetTag} is ${(asset.status as string).replace("_", " ").toLowerCase()} and cannot be deployed`);
   }
+  const line = await lineByCuid(ctx, p.lineItemId);
+  if (line) await assertSerialisedAssetMayJoinLine(ctx, { orgId: p.organizationId, line, asset, borrowFromKit: false, now: p.now });
   const { id: unitId } = await ensureSerialisedUnit(ctx, { organizationId: p.organizationId, lineItemId: p.lineItemId, assetId: p.targetAssetId });
   const unit = await unitByCuid(ctx, unitId);
   if (unit && unit.status !== "CHECKED_OUT") {
@@ -1977,6 +1980,14 @@ export type QuickAddArgs = {
   assetId?: string; bulkAssetId?: string; quantity?: number; prepContainer?: string; userId: string; now: number;
 };
 
+/** The new line is loose, so a kit member never joins it here (no borrow on this path); a throw rolls the insert back. */
+async function assertQuickAddAssetMayJoin(ctx: Ctx, a: QuickAddArgs, lineDocId: Id<"projectLineItems">): Promise<void> {
+  const asset = a.assetId ? await assetByCuid(ctx, a.assetId) : null;
+  const line = await ctx.db.get(lineDocId);
+  if (!asset || !line) return;
+  await assertSerialisedAssetMayJoinLine(ctx, { orgId: a.organizationId, line, asset, borrowFromKit: false, now: a.now });
+}
+
 /** Core quick-add: T&T preflight, EQUIPMENT line-item create (prepped), scan log.
  *  NO logActivity (scanLog only) — matches the server. Shared by the requireService
  *  mirror AND the browser-direct `warehouseWrites.quickAddAndCheckOut`. The browser
@@ -1994,11 +2005,12 @@ export async function quickAddCore(ctx: Ctx, a: QuickAddArgs): Promise<{ id: str
       .filter((l) => l.organizationId === a.organizationId);
     const sortOrder = lines.reduce((m, l) => Math.max(m, l.sortOrder ?? -1), -1) + 1;
     const id = createId();
-    await ctx.db.insert("projectLineItems", {
+    const lineDocId = await ctx.db.insert("projectLineItems", {
       id, organizationId: a.organizationId, projectId: a.projectId, versionId: quickAddVersionId, lineageId: id, type: "EQUIPMENT", modelId: a.modelId,
       assetId: a.assetId, bulkAssetId: a.bulkAssetId, quantity: a.quantity ?? 1, sortOrder, status: "CONFIRMED",
       checkedOutQuantity: 0, prepStatus: "PENDING", prepContainer: a.prepContainer, createdAt: a.now, updatedAt: a.now,
     });
+    await assertQuickAddAssetMayJoin(ctx, a, lineDocId);
     await scanLog(ctx, { organizationId: a.organizationId, ...(a.assetId ? { assetId: a.assetId } : {}), ...(a.bulkAssetId ? { bulkAssetId: a.bulkAssetId } : {}), projectId: a.projectId, action: "CHECK_OUT", scannedById: a.userId, scannedAt: a.now, notes: "Added to project and prepped via warehouse scan" });
     return { id };
 }
@@ -2301,6 +2313,8 @@ export async function reassignSerialisedUnitCore(ctx: Ctx, organizationId: strin
   if (!asset || asset.organizationId !== organizationId) throw new ConvexError("Asset not found in this organization");
   if (!asset.modelId || targetLine.modelId !== asset.modelId) throw new ConvexError("That line is a different model");
   if (targetLine.isKitChild) throw new ConvexError("Kit members are fulfilled by the kit; reassign the kit instead");
+
+  await assertSerialisedAssetMayJoinLine(ctx, { orgId: organizationId, line: targetLine, asset, borrowFromKit: false, now });
 
   const clash = await ctx.db
     .query("projectLineItemUnits")

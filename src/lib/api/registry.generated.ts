@@ -9718,7 +9718,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "54b0a98aed0be5cd",
+    "argsSha": "f9c8419f31a6d9d8",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,

@@ -212,6 +212,33 @@ const CODE_SPECS: Record<string, CodeSpec> = {
       hint: "Return the unit from job #N, or take a unit from another kit.",
     },
   },
+  KIT_BOOKED_ELSEWHERE: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "take_from_another_kit",
+      hint: "The kit is booked on another job over these dates. Take a unit from another kit, or move one of the jobs.",
+    },
+  },
+  KIT_UNAVAILABLE: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "take_from_another_kit",
+      hint: "The kit is retired, out or in maintenance. Take a unit from another kit, or a loose one.",
+    },
+  },
+  KIT_BORROW_MODEL_MISMATCH: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "pick_matching_model",
+      hint: "The unit is a different model from the line. Pick a unit of the line's model.",
+    },
+  },
   CONFIRMATION_REQUIRED: {
     category: "gate",
     retryable: true,

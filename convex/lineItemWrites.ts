@@ -47,6 +47,7 @@ import {
 import { assertPricingUnlocked, afterLockAuditMetadata, defaultsToZeroOnInsert, LOCKED_LINE_ITEM_FIELDS, pricedUnderLockOnInsert } from "./lib/projectLocks";
 import { deleteCommentsAndMarkersForTarget } from "./lib/commentCleanup";
 import { assertModelNotArchived } from "./lib/modelArchive";
+import { assetInKitError } from "./lib/kitBorrowGuard";
 import {
   adjustModelSaleStock,
   sellSerializedAssetForSale,
@@ -1636,12 +1637,7 @@ export const addNative = mutation({
         if (asset && asset.organizationId === organizationId && asset.kitId) {
           const kit = await getKitByCuid(ctx, asset.kitId!);
           const kitTag = kit && kit.organizationId === organizationId ? kit.assetTag : asset.kitId;
-          throw new ConvexError({
-            code: "ASSET_IN_KIT",
-            title: "Asset is in a kit",
-            message: `This asset belongs to Kit ${kitTag}.`,
-            hint: "Add the Kit to the project instead, or remove the asset from the Kit first.",
-          });
+          throw assetInKitError(kitTag);
         }
         // (b) Dated double-booking across overlapping projects (legacy line OR unit).
         if (hasDates) {
@@ -2697,12 +2693,7 @@ export const addLineItemSmartNative = mutation({
         if (asset && asset.organizationId === organizationId && asset.kitId) {
           const kit = await getKitByCuid(ctx, asset.kitId!);
           const kitTag = kit && kit.organizationId === organizationId ? kit.assetTag : asset.kitId;
-          throw new ConvexError({
-            code: "ASSET_IN_KIT",
-            title: "Asset is in a kit",
-            message: `This asset belongs to Kit ${kitTag}.`,
-            hint: "Add the Kit to the project instead, or remove the asset from the Kit first.",
-          });
+          throw assetInKitError(kitTag);
         }
         if (hasDates) {
           const conflict = await findAssetConflict(ctx, {

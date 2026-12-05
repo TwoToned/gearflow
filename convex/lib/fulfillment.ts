@@ -12,6 +12,7 @@
  * Keep behaviour in lockstep with the source until the Prisma version is deleted.
  */
 import { ConvexError } from "convex/values";
+import { assertSerialisedAssetMayJoinLine } from "./kitBorrowGuard";
 import { createId } from "@paralleldrive/cuid2";
 import type { MutationCtx } from "../_generated/server";
 import { adjustBulkAvailability } from "./inventory";
@@ -92,6 +93,17 @@ export async function syncLineItemRollup(ctx: Ctx, lineItemId: string): Promise<
     returnCondition: (deriveOrderLineReturnCondition(line.returnCondition, unitLikes) ?? undefined) as typeof line.returnCondition,
     updatedAt: Date.now(),
   });
+}
+
+/** The line + asset behind a prep, org-checked, then the ONE kit-borrow guard (a kit member joins only via a borrow). */
+async function assertPrepAssetMayJoin(
+  ctx: Ctx,
+  a: { organizationId: string; lineItemId: string; assetId: string; borrowFromKit?: boolean; now: number },
+): Promise<void> {
+  const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", a.lineItemId)).first();
+  const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", a.assetId)).first();
+  if (!line || line.organizationId !== a.organizationId || !asset || asset.organizationId !== a.organizationId) return;
+  await assertSerialisedAssetMayJoinLine(ctx, { orgId: a.organizationId, line, asset, borrowFromKit: a.borrowFromKit === true, now: a.now });
 }
 
 /** Find-or-create the serialised unit for a (line, asset) pair. Uses `.collect()` +
@@ -1337,6 +1349,9 @@ export async function prepUnit(
      *  left untouched (status, container) and `containerId` applies to the
      *  accessories alone, so they can live in a different box than the parent. */
     accessoriesOnly?: boolean;
+    /** Pick-time borrow (Task 5): the packer confirmed taking a kit's serialised unit onto this (loose) line. Only a prep
+     *  carries it; no deploy / reassign / quick-add path ever does. */
+    borrowFromKit?: boolean;
   },
 ): Promise<PackedAccessoryUnit[]> {
   const now = Date.now();
@@ -1355,6 +1370,7 @@ export async function prepUnit(
       if (!parentUnit || parentUnit.prepStatus !== "PACKED") throw new ConvexError("Prep the item before prepping its accessories");
       resolved = await resolveContainerForWrite(ctx, args, false);
     } else {
+      await assertPrepAssetMayJoin(ctx, { ...args, assetId: args.assetId, now });
       const { id, created } = await ensureSerialisedUnit(ctx, { organizationId: args.organizationId, lineItemId: args.lineItemId, assetId: args.assetId });
       resolved = await resolveContainerForWrite(ctx, args, created);
       const u = await ctx.db.query("projectLineItemUnits").withIndex("by_cuid", (q) => q.eq("id", id)).unique();

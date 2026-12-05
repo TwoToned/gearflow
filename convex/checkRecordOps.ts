@@ -162,6 +162,8 @@ export const prepItems = mutation({
         prepContainer: v.optional(v.union(v.string(), v.null())),
         includeAccessoryIds: v.optional(v.array(v.string())),
         accessoriesOnly: v.optional(v.boolean()),
+        /** Pick-time borrow of a kit's serialised unit onto this line (the packer confirmed "Take from kit"). */
+        borrowFromKit: v.optional(v.boolean()),
       }),
     ),
     now: v.number(),
@@ -194,6 +196,7 @@ export const prepItems = mutation({
         containerId,
         includeAccessoryIds: item.includeAccessoryIds ? new Set(item.includeAccessoryIds) : null,
         accessoriesOnly: item.accessoriesOnly,
+        borrowFromKit: item.borrowFromKit,
       });
       // What THIS call packed, per parent unit — never a re-read of line state (an accessory already packed
       // for another unit / earlier is not "packed now"). Only accessories-only items report.

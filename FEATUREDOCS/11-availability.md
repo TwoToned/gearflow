@@ -378,3 +378,13 @@ The job sheet's When line carries weekdays and a day count; its clash rows are b
 - **Bulk `Sub-hire n short` is ONE write.** The Gear dialog takes a supplier, unit cost, pricing type and duration per ticked short model and calls `subHireShortfallManyWrites.coverShortfallManyNative`: a thin mutation over the shared all-or-nothing core `convex/lib/subHireCoverBatch.ts` (`coverShortfallBatch` / `undoShortfallBatch`), which is itself only nested `coverShortfallNative` / `undoShortfallNative` sub-transactions. Per job the server resolves the model's stock line, the supplier's DRAFT order on that job (a second model for the same supplier joins it) and the charge (the line's own price, never a client figure); a line is trimmed only while units remain. At most 20 job covers per call (rate-limit budget). The Undo takes only the order + item ids each cover returned, reverses newest first, and refuses as a whole once anything moved on. **Any later batch sub-hire (Overbookings) calls the same lib core; never re-implement it.**
 - **Job sheet facts** (`scheduleBoard.jobSheetFacts`, a point read for the OPENED job, not a per-row field of the bounded `jobs` sweep): Truck (the vehicle on a Delivery / Pickup service), Client · contact (the job's named contact, else the client's primary) and Value (the quoted total; ABSENT, never zero, below the job-cost line `canSeeJobCost`).
 - **`Sub-hire requested` rows** on the model-day sheet come from `scheduleBoard.subHireRequests` (order still DRAFT or CONFIRMED, window overlapping the URL range, no money, own `ReadBudget`, role-checked on `subHire`). The shortfall stays on the board until the gear arrives.
+
+### Date moves see a kit borrow (`projectConflicts`)
+
+`reservationConflicts.projectConflicts` (the one-shot double-booking read) also reports a kit borrow: a job that has a
+kit unit borrowed onto it conflicts with the kit's own booking when the windows overlap, and a job that books a kit
+conflicts with a job that has one of its units borrowed (hold window, overdue holds run to today, dateless always
+overlaps). Either direction names the kit job / borrowing job and the asset. The rule is not a second formula:
+`convex/lib/kitBorrowConflicts.ts` asks `liveKitBookings` and `loadBorrowedMembers` / `loadBorrowsForAsset`
+(`convex/lib/availabilityCore.ts`, `convex/lib/kitBorrow.ts`) from the job's side; pinned by
+`convex/reservationConflictsBorrow.test.ts`.

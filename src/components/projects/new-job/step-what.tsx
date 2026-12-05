@@ -89,7 +89,7 @@ function whatSections(writes: LineWrites, data: WizardLines, onRemoveLine: (id: 
     const model = equipmentRowModel(item, { overbooked: data.overbooked[item.id] });
     const edit = (patch: LinePatch) => editLine(writes, item, patch);
     return {
-      id: item.id, kind: model.kind, title: model.title, subtitle: model.subtitle, tags: model.tags,
+      id: item.id, kind: model.kind, title: model.title, subtitle: model.subtitle, kindTag: model.kindTag,
       flags: model.flags, facts: model.facts,
       cells: {
         qty: <InlineEditableQuantity value={item.quantity} onSave={(next, allowOverbook) => edit({ field: "quantity", value: next, allowOverbook })} />,
@@ -104,7 +104,7 @@ function whatSections(writes: LineWrites, data: WizardLines, onRemoveLine: (id: 
       const members = (g.lineItems ?? []).filter((l) => !l.isKitChild);
       return {
         section: {
-          id: `grp-${g.id}`, title: g.title, count: members.length, depth: 1,
+          id: `grp-${g.id}`, title: g.title, kindTag: { label: `Group · ${members.length}`, tone: "blue" }, depth: 1,
           amount: num(g.price),
           menu: buildGroupActions({ title: g.title }, { onRemove: () => onRemoveGroup(g) }),
         },

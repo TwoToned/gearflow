@@ -44,8 +44,8 @@ import { canDiscloseGroupChild } from "@/lib/group-child-disclosure";
  * group become a HEADLESS section (rows, no head) rather than being reordered.
  */
 
-const COST_COLUMN: FactColumn = { id: "cost", header: "Cost", align: "end" };
-const MARGIN_COLUMN: FactColumn = { id: "margin", header: "Margin", align: "end" };
+const COST_COLUMN: FactColumn = { id: "cost", header: "Cost", align: "end", nowrap: true };
+const MARGIN_COLUMN: FactColumn = { id: "margin", header: "Margin", align: "end", nowrap: true };
 
 /**
  * The list's columns (spec §7.1): Availability · Qty · Unit · [Cost · Margin when `Show cost & margin`] · Total.
@@ -264,17 +264,26 @@ const caseLabelOf = (c: Ctx, item: LineItemData): string | undefined => {
   return id ? c.caseLabels?.get(id) : undefined;
 };
 
+/** A kit-priced kit's member prints `in kit` where a price would be (prototype); an itemised kit's member keeps its own. */
+const IN_KIT = <span className="text-table-cell text-muted">in kit</span>;
+
 /**
- * A kit member: `in kit`, its serial, and (per job only, owner decision 2026-12-01) an inline quantity for a bulk
- * member and a `Remove from this kit on this job` ⋯, both absent once the member has started in the warehouse.
+ * A kit member (`↳`, under its kit): its serial, `in kit` in the money columns of a kit-priced kit, and (per job only,
+ * owner decision 2026-12-01) an inline quantity for a bulk member and a `Remove from this kit on this job` ⋯, both
+ * absent once the member has started in the warehouse.
  */
-function kitChildRow(k: LineItemData, c: Ctx, inKit: boolean): LineRowData {
+function kitChildRow(parent: LineItemData, k: LineItemData, c: Ctx): LineRowData {
+  const inKit = !!parent.kitId;
   const m = equipmentRowModel(k);
   const h = inKit ? c.handlers : ({} as Partial<EquipmentHandlers>);
   const editQty = h.setKitMemberQuantity && kitMemberHasQuantity({ ...k, title: m.title });
   const remove = h.removeKitMember ? () => h.removeKitMember?.(k) : undefined;
+  const cells: Record<string, React.ReactNode> = {
+    ...(editQty ? { qty: <InlineEditableQuantity value={k.quantity} onSave={(next) => h.setKitMemberQuantity!(k, next)} /> } : {}),
+    ...(inKit && parent.pricingMode === "KIT_PRICE" ? { unit: IN_KIT, total: IN_KIT } : {}),
+  };
   return {
-    cells: editQty ? { qty: <InlineEditableQuantity value={k.quantity} onSave={(next) => h.setKitMemberQuantity!(k, next)} /> } : undefined,
+    cells: Object.keys(cells).length > 0 ? cells : undefined,
     menu: buildKitMemberActions({ ...k, title: m.title }, { onRemove: remove }),
     id: k.id,
     kind: "gear",
@@ -282,7 +291,6 @@ function kitChildRow(k: LineItemData, c: Ctx, inKit: boolean): LineRowData {
     selectable: false,
     title: m.title,
     subtitle: m.subtitle,
-    tags: ["in kit"],
     facts: { qty: m.facts.qty, unit: m.facts.unit, total: m.facts.total },
     titleExtras: titleExtras(k, c, { kitMember: true }),
   };
@@ -363,7 +371,7 @@ function removedAccessoryRow(parent: LineItemData, r: { key: string; name: strin
 function childRows(item: LineItemData, c: Ctx): LineRowData[] | undefined {
   const kids = (item.childLineItems ?? []) as LineItemData[];
   const rows = [
-    ...kids.map((k) => (k.childKind === "ACCESSORY" ? accessoryRow(item, k, c) : kitChildRow(k, c, !!item.kitId))),
+    ...kids.map((k) => (k.childKind === "ACCESSORY" ? accessoryRow(item, k, c) : kitChildRow(item, k, c))),
     ...(item.removedAccessories ?? []).map((r) => removedAccessoryRow(item, r, c)),
   ];
   const footer = accessoriesFooter(item, kids, c);
@@ -514,7 +522,7 @@ function lineRow(item: LineItemData, c: Ctx, where: LineWhere): LineRowData {
     kind: model.kind,
     title: model.title,
     subtitle: model.subtitle,
-    tags: model.tags,
+    kindTag: model.kindTag,
     flags: model.flags,
     facts: model.facts,
     phone: model.phone,
@@ -553,8 +561,8 @@ function subHireChildRow(item: LineItemData, shGroup: SubHireGroupData, c: Ctx):
     id: item.id,
     kind: model.kind,
     title: model.title,
+    // No kind tag: the order's head already says `Sub-hire`.
     subtitle: model.subtitle,
-    tags: model.tags,
     flags: model.flags,
     facts: model.facts,
     phone: model.phone,
@@ -710,10 +718,10 @@ function projectGroupSection(group: GroupData, cat: CategoryData | null, contain
   const section: LineRowSectionData = {
     id,
     title: group.title,
-    count: items.length,
+    // A Project Group is a line in its category: its kind tag says `Group · n` (prototype `.tag-grp`).
+    kindTag: { label: `Group · ${items.length}`, tone: "blue" },
     depth: 1,
     subtitle: groupSubtitle(group, items),
-    flags: [{ label: "Group", tone: "neutral" }],
     extras: c.comments ? <CommentButton target={c.comments} lineId={group.id} targetType="group" /> : undefined,
     menu: groupMenu(group, cat, items.length, label, c),
     cells: groupCells(group, items, c),
@@ -783,10 +791,10 @@ function subHireGroupSection(group: SubHireGroupData, cat: CategoryData | null, 
   const section: LineRowSectionData = {
     id,
     title: group.title,
-    count: kids.length,
+    kindTag: { label: "Sub-hire", tone: "purple" },
     depth: 1,
     subtitle: subHireSubtitle(group, kids.length, margin),
-    flags: [{ label: "Sub-hire", tone: "neutral" }, ...orderFlags({ draftOrder: c.draftSubHireIds.has(group.subHire.id), orderStatus: status })],
+    flags: orderFlags({ draftOrder: c.draftSubHireIds.has(group.subHire.id), orderStatus: status }),
     menu: subHireGroupMenu(group, c),
     cells: subHireGroupCells(group, margin, c),
   };

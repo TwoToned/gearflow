@@ -139,6 +139,17 @@ export interface RowFlag {
   tone: "error" | "warning" | "info" | "primary" | "success" | "neutral";
 }
 
+/**
+ * The line's KIND, named once right after its title (prototype `.tag` / `.tag-kit` / `.tag-grp` / `.tag-sub`):
+ * a small tinted tag, so a Kit, a Project Group and a sub-hire never read alike. The hue is the kind's, from the
+ * module hues: `amber` = gear (a kit, a sale from the fleet), `blue` = a Project Group, `purple` = a sub-hire,
+ * `neutral` = anything else (`Custom`, `Container`, `Sale · new stock`). Presentational only.
+ */
+export interface RowKindTag {
+  label: string;
+  tone: "amber" | "blue" | "purple" | "neutral";
+}
+
 /** One small tinted chip under an expanded row (a unit: `SK-0012 · LX-04`); click is the caller's verb. */
 export interface RowChip {
   id: string;
@@ -166,6 +177,8 @@ export interface LineRowData {
   subtitle?: ReactNode;
   /** Muted text after a middle dot. */
   tags?: string[];
+  /** The kind tag right after the title (`Kit`, `Sub-hire`); see `RowKindTag`. */
+  kindTag?: RowKindTag;
   glyphs?: StateGlyph[];
   flags?: RowFlag[];
   /** Keyed by the parent's column ids. */
@@ -241,6 +254,8 @@ export interface LineRowSectionData {
   title: string;
   /** Mono count after the title (`3`); omit for none. */
   count?: number;
+  /** The kind tag right after the title (a Project Group's `Group · 3`, a sub-hire's `Sub-hire`). */
+  kindTag?: RowKindTag;
   /** A muted line under the title (a group's `3 members · $1,200 bundle`). */
   subtitle?: string;
   /** Desktop + phone: small controls after the flags (a group's discussion badge). */
@@ -257,7 +272,11 @@ export interface LineRowSectionData {
   /** Tri-state "tick all in this section", driven by the caller. Absent = no box. */
   selectState?: "none" | "some" | "all";
   onToggleSelect?: () => void;
-  /** 1 = a nested section (a Project Group inside a category): indented title, lighter band. Default 0. */
+  /**
+   * 1 = a nested section (a Project Group or sub-hire inside a category). Its head sits at ROW level (checkbox in
+   * the select column, no band, like the line it is) and its rows render as CHILDREN of it: indented, `↳`, quieter.
+   * Default 0 (a category / case head).
+   */
   depth?: 0 | 1;
   /**
    * Desktop only: cell overrides by column id (same ids as `FactColumn.id`),
@@ -279,6 +298,14 @@ export interface FactColumn {
   optional?: boolean;
   /** Makes the header a sort button (needs `LineRowList`'s `onSort`); the key the caller sorts by. */
   sortKey?: string;
+  /**
+   * Desktop: keep this column's cells on ONE line (status words, money, qty, availability, dates): the item cell
+   * truncates instead (it takes the rest of the row and ellipsises). qty / money / availability facts are always one
+   * line; this extends it to the whole cell, `cells` overrides included (an inline price over its discount).
+   */
+  nowrap?: boolean;
+  /** Desktop: extra classes on the column's header and cells (a min width, e.g. `min-w-24`). */
+  className?: string;
 }
 
 /** The list's current sort: the active `sortKey` and its direction. */

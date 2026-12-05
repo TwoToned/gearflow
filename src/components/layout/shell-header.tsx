@@ -29,6 +29,9 @@ type Publish = (next: PublishedHeader | null) => void;
 
 const HeaderValueContext = createContext<HeaderValue>({ identity: undefined, getMenu: () => undefined });
 const PublishContext = createContext<Publish | null>(null);
+/** How many mounted pages render their OWN phone head (the job page, the warehouse job): > 0 hides the shell's. */
+const OwnHeadCountContext = createContext(0);
+const OwnHeadSetterContext = createContext<((delta: 1 | -1) => void) | null>(null);
 
 /** A menu's identity for change detection: its item keys, labels and shortcuts, one level of children. */
 function menuSignature(menu: ActionMenuSpec | undefined): string {
@@ -51,9 +54,15 @@ export function ShellHeaderProvider({ children }: { children: React.ReactNode })
   );
   // The value changes only with the signature; `getMenu` reads the ref, so it is always the latest spec.
   const value = useMemo<HeaderValue>(() => ({ identity: sig.identity, getMenu: () => menuRef.current }), [sig]);
+  const [ownHeads, setOwnHeads] = useState(0);
+  const bumpOwnHeads = useMemo(() => (delta: 1 | -1) => setOwnHeads((n) => Math.max(0, n + delta)), []);
   return (
     <PublishContext.Provider value={publish}>
-      <HeaderValueContext.Provider value={value}>{children}</HeaderValueContext.Provider>
+      <OwnHeadSetterContext.Provider value={bumpOwnHeads}>
+        <OwnHeadCountContext.Provider value={ownHeads}>
+          <HeaderValueContext.Provider value={value}>{children}</HeaderValueContext.Provider>
+        </OwnHeadCountContext.Provider>
+      </OwnHeadSetterContext.Provider>
     </PublishContext.Provider>
   );
 }
@@ -71,6 +80,25 @@ export function usePhoneHeader(header: PublishedHeader): void {
     publish?.({ identity: header.identity, menu: header.menu });
   });
   useEffect(() => () => publish?.(null), [publish]);
+}
+
+/**
+ * A page that renders its OWN phone head (back chevron, title, identity, ⋯ — prototype `.phonehead`) claims the
+ * phone's top row while `active`, so the shell's top bar hides on a phone: ONE head, never two stacked
+ * (the job page and the warehouse job). Released on unmount or when `active` turns false (e.g. desktop).
+ */
+export function useOwnPhoneHead(active: boolean): void {
+  const bump = useContext(OwnHeadSetterContext);
+  useEffect(() => {
+    if (!active || !bump) return;
+    bump(1);
+    return () => bump(-1);
+  }, [active, bump]);
+}
+
+/** True while a mounted page renders its own phone head (the top bar hides itself on a phone). */
+export function usePageOwnsPhoneHead(): boolean {
+  return useContext(OwnHeadCountContext) > 0;
 }
 
 type Item = ActionMenuSpec["items"][number];

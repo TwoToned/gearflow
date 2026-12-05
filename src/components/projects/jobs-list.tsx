@@ -121,14 +121,15 @@ function rowCtxFor(
 function jobNumberColumn(numbers: ReadonlyMap<string, string>): LeadColumn {
   return {
     header: "#",
-    className: "w-[88px]",
-    cell: (row) => <span className="t-mono tabular-nums text-ui-text text-muted">{numbers.get(row.id)}</span>,
+    // `whitespace-nowrap`: a number like `BCNSW-2701` widens the column past 88px rather than breaking at the hyphen.
+    className: "w-[88px] whitespace-nowrap",
+    cell: (row) => <span className="t-mono whitespace-nowrap tabular-nums text-ui-text text-muted">{numbers.get(row.id)}</span>,
   };
 }
 
 function statusCell(row: LineRowData, p: JobSource) {
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       {row.status && <StatusWord status={row.status} />}
       <ProjectLockGlyph status={p.status} />
     </span>

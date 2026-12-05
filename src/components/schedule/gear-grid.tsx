@@ -119,7 +119,8 @@ function ModelRow({ row, data, month, today, cols, onOpen, selection, menuFor }:
 
 export function GearGrid({ data, rows, range, today, categoryName, onOpenCell, selection, menuFor }: Props) {
   const month = range.zoom === "month";
-  const col = month ? 34 : 88;
+  // Week 64px: a week (264 + 7 × 64) fits the 1024px content area; the jobs timeline uses the same minimums.
+  const col = month ? 34 : 64;
   const cols = `${LABEL_PX}px repeat(${data.dayStarts.length}, minmax(${col}px, 1fr))`;
   const groups = groupByCategory(rows, categoryName);
   return (

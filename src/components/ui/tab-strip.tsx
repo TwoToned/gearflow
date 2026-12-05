@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
+import { SCROLL_CLIP_FADE, useScrollClip } from "@/hooks/use-scroll-clip";
 import { cn } from "@/lib/utils";
 
 export interface TabStripItem {
@@ -89,18 +90,28 @@ export function TabStrip({
     const ar = active.getBoundingClientRect();
     list.scrollBy({ left: ar.left - lr.left - list.clientWidth / 2 + ar.width / 2 });
   }, []);
+  const [listEl, setListEl] = React.useState<HTMLDivElement | null>(null);
+  const clipped = useScrollClip(listEl, "x");
+  const setList = React.useCallback((el: HTMLDivElement | null) => {
+    listRef.current = el;
+    setListEl(el);
+  }, []);
 
   return (
     <TabsPrimitive.Root value={value} onValueChange={onValueChange}>
       <TabsPrimitive.List
-        ref={listRef}
+        ref={setList}
         aria-label={ariaLabel}
         className={cn(
           "flex min-w-0 max-w-full items-end gap-6 overflow-x-auto border-b border-line",
           "[-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           phonePills && "max-md:gap-1.5 max-md:py-1",
+          // More tabs to the right than fit: fade the last visible word so the strip reads as scrollable, never as a
+          // tab cut off under the control beside it.
+          clipped && SCROLL_CLIP_FADE.x,
           className,
         )}
+        data-clipped={clipped ? "true" : undefined}
       >
         {items.map((t) => (
           <TabTrigger key={t.value} item={t} idPrefix={idPrefix} phonePills={phonePills} />

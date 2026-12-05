@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { api } from "../../../convex/_generated/api";
 import { MediaThumbnail } from "@/components/media/media-thumbnail";
-import { ToneText, TwoLineCell } from "@/components/ui/list-cells";
+import { oneLineCells, ToneText, TwoLineCell } from "@/components/ui/list-cells";
 import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import type { ListPrimary } from "@/components/ui/list-page-parts";
@@ -190,9 +190,11 @@ function KitsListInner({ orgId }: { orgId: string | undefined }) {
     const complete = completeCell(k.state);
     return {
       ...row,
-      cells: complete
-        ? { complete: <TwoLineCell first={<ToneText tone={complete.tone}>{complete.label}</ToneText>} second={complete.second} /> }
-        : undefined,
+      cells: {
+        ...(complete ? { complete: <TwoLineCell first={<ToneText tone={complete.tone}>{complete.label}</ToneText>} second={complete.second} /> } : {}),
+        // The job and the place are free text: one line, ellipsised, full text in the tooltip (never a 3-line cell).
+        ...oneLineCells(row, ["onJob", "location"]),
+      },
     };
   });
   const photos = React.useMemo(() => new Map(items.map((k) => [k.id, k.media])), [items]);

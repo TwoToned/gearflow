@@ -17,6 +17,7 @@ vi.mock("@/components/layout/notifications", () => ({ Notifications: () => <butt
 import { TopBar } from "@/components/layout/top-bar";
 import { BreadcrumbProvider } from "@/components/layout/breadcrumbs";
 import { PageMeta } from "@/components/layout/page-meta";
+import { useOwnPhoneHead } from "@/components/layout/shell-header";
 
 const renderBar = (title?: string) =>
   render(
@@ -90,5 +91,26 @@ describe("TopBar trail", () => {
     const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(nav.querySelectorAll("a").length).toBe(0);
     expect(nav.textContent).toBe("Home");
+  });
+
+  it("a page with its own phone head hides the shell top bar on a phone (one head, not two) until it unmounts", () => {
+    const OwnHead = ({ active }: { active: boolean }) => {
+      useOwnPhoneHead(active);
+      return null;
+    };
+    const tree = (mounted: boolean, active = true) => (
+      <BreadcrumbProvider>
+        <TopBar />
+        {mounted && <OwnHead active={active} />}
+      </BreadcrumbProvider>
+    );
+    const { container, rerender } = render(tree(true));
+    const header = () => container.querySelector("header")!;
+    expect(header().className).toContain("max-md:hidden");
+    rerender(tree(true, false)); // desktop: the page renders the standard header, so the bar is back
+    expect(header().className).not.toContain("max-md:hidden");
+    rerender(tree(true));
+    rerender(tree(false));
+    expect(header().className).not.toContain("max-md:hidden");
   });
 });

@@ -550,3 +550,13 @@ body {
     --sidebar-width: var(--sidebar-width-icon) !important;
   }
 }
+
+/* One utility for a horizontally scrolled strip (chip / segment / day-chip rows):
+   it scrolls, but never shows a grey scrollbar track under the chips. */
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

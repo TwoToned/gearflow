@@ -1,6 +1,8 @@
 import * as React from "react";
 import Link from "next/link";
 
+import { factText } from "@/lib/primitives/facts";
+import type { LineRowData } from "@/lib/primitives/types";
 import { intentStyles, type ColorIntent } from "@/lib/status-colors";
 import { cn } from "@/lib/utils";
 
@@ -10,7 +12,7 @@ import { cn } from "@/lib/utils";
  * built here has a text twin in `facts`. Colour comes only from `intentStyles` (never a literal).
  */
 
-/** A word in a status colour (`7d overdue`, `Needs repair`); `neutral` is the muted ink. */
+/** A word in a status colour (`7d overdue`, `Needs repair`); `neutral` is the muted ink. One line, always: a short word never breaks. */
 export function ToneText({
   tone = "neutral",
   mono,
@@ -28,7 +30,7 @@ export function ToneText({
     <span
       data-tone={tone}
       className={cn(
-        "text-table-cell",
+        "whitespace-nowrap text-table-cell",
         tone === "neutral" ? "text-ink-2" : intentStyles[tone].text,
         mono && "font-mono tabular-nums",
         bold && "font-medium",
@@ -40,10 +42,23 @@ export function ToneText({
   );
 }
 
-/** A cell with a second muted line under the main text (`Warehouse A` over `Shelf 3`). */
-export function TwoLineCell({ first, second, strong }: { first: React.ReactNode; second?: React.ReactNode; strong?: boolean }) {
+/**
+ * Long free text (a location, a job name) on ONE line, ellipsised past `max` (a Tailwind max-width class), with the
+ * full text as its tooltip. The cap is what keeps the table column from growing with the text; without it the cell
+ * would wrap to three lines instead.
+ */
+export function OneLineText({ text, max = "max-w-[12rem]", mono, className }: { text: string; max?: string; mono?: boolean; className?: string }) {
   return (
-    <span className="flex min-w-0 flex-col leading-tight">
+    <span title={text} className={cn("block truncate text-table-cell text-ink-2", max, mono && "font-mono tabular-nums", className)}>
+      {text}
+    </span>
+  );
+}
+
+/** A cell with a second muted line under the main text (`Warehouse A` over `Shelf 3`); each line truncates under `max`. */
+export function TwoLineCell({ first, second, strong, max, title }: { first: React.ReactNode; second?: React.ReactNode; strong?: boolean; max?: string; title?: string }) {
+  return (
+    <span title={title} className={cn("flex min-w-0 flex-col leading-tight", max)}>
       <span className={cn("truncate text-table-cell", strong ? "font-medium text-ink" : "text-ink-2")}>{first}</span>
       {second ? <span className="truncate text-caption text-muted">{second}</span> : null}
     </span>
@@ -82,4 +97,20 @@ export function FillBar({ used, capacity }: { used: number; capacity: number | n
       </span>
     </span>
   );
+}
+
+/** True when a fact has something to print (a dash is the empty cell's own text). */
+function printable(text: string): boolean {
+  return text !== "" && text !== "—";
+}
+
+/** Desktop cell overrides that print free-text facts (a job, a place) on one ellipsised line (`OneLineText`). */
+export function oneLineCells(row: LineRowData, ids: readonly string[]): Record<string, React.ReactNode> {
+  const out: Record<string, React.ReactNode> = {};
+  for (const id of ids) {
+    const fact = row.facts[id];
+    const text = fact ? factText(fact) : "";
+    if (printable(text)) out[id] = <OneLineText text={text} />;
+  }
+  return out;
 }

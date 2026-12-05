@@ -17,7 +17,7 @@ describe("equipmentRowModel", () => {
     const m = equipmentRowModel(line());
     expect(m.kind).toBe("gear");
     expect(m.title).toBe("Source Four");
-    expect(m.tags).toEqual([]);
+    expect(m.kindTag).toBeUndefined();
     expect(m.facts.qty).toEqual({ kind: "qty", value: 4 });
     expect(m.facts.unit).toEqual({ kind: "money", amount: 25 });
     expect(m.facts.total).toEqual({ kind: "money", amount: 100 });
@@ -43,12 +43,13 @@ describe("equipmentRowModel", () => {
     expect(pencil.flags).toContainEqual({ label: "Short 2", tone: "warning" });
   });
 
-  it("kinds and tags: kit, sub-hire, custom, sale", () => {
+  it("kinds and kind tags: kit, sub-hire, custom, sale", () => {
     expect(rowKind(line({ kitId: "k1" }))).toBe("kit");
     expect(rowKind(line({ subHireId: "s1" }))).toBe("subhire");
     expect(rowKind(line({ isCustomItem: true }))).toBe("custom");
     expect(rowKind(line({ type: "SALE" }))).toBe("sale");
-    expect(equipmentRowModel(line({ kitId: "k1" })).tags).toEqual(["Kit"]);
+    expect(equipmentRowModel(line({ kitId: "k1" })).kindTag).toEqual({ label: "Kit", tone: "amber" });
+    expect(equipmentRowModel(line({ subHireId: "s1" })).kindTag).toEqual({ label: "Sub-hire", tone: "purple" });
     const sub = equipmentRowModel(line({ subHireId: "s1", supplier: { name: "Scene Change" } }));
     expect(sub.facts.availability).toEqual({ kind: "text", label: "External · Scene Change" });
   });
@@ -82,8 +83,8 @@ describe("equipmentRowModel", () => {
   });
 
   it("kind tags carry the sale source", () => {
-    expect(equipmentRowModel(line({ type: "SALE", saleMode: "NEW_STOCK" })).tags).toEqual(["Sale", "new stock"]);
-    expect(equipmentRowModel(line({ type: "SALE", saleMode: "FROM_RENTAL_STOCK" })).tags).toEqual(["Sale", "from fleet"]);
+    expect(equipmentRowModel(line({ type: "SALE", saleMode: "NEW_STOCK" })).kindTag).toEqual({ label: "Sale · new stock", tone: "neutral" });
+    expect(equipmentRowModel(line({ type: "SALE", saleMode: "FROM_RENTAL_STOCK" })).kindTag).toEqual({ label: "Sale · from fleet", tone: "amber" });
   });
 
   it("the phone card puts the total on the right with ×qty under it", () => {

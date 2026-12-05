@@ -44,7 +44,7 @@ function Heading({ id, children, meta }: { id: string; children: ReactNode; meta
 /** The phone's sticky jump row: filled chips, the section you jumped to is the dark one. */
 function SectionChips({ active, onJump }: { active: TasksNotesSection; onJump: (key: TasksNotesSection) => void }) {
   return (
-    <nav aria-label="Jump to a section" className="sticky top-0 z-10 -mx-4 flex gap-2 overflow-x-auto border-b border-line bg-paper px-4 py-2 md:hidden">
+    <nav aria-label="Jump to a section" className="no-scrollbar sticky top-0 z-10 -mx-4 flex gap-2 overflow-x-auto border-b border-line bg-paper px-4 py-2 md:hidden">
       {SECTIONS.map((s) => (
         <button
           key={s.key}

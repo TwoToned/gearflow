@@ -298,8 +298,8 @@ describe("UX unification §5/§13 — row primitives on a phone", () => {
     expect(sheet).toContain("env(safe-area-inset-bottom)");
   });
 
-  it("the phone row's checkbox is 22px", () => {
-    expect(ui("line-row.tsx")).toContain("[&>span]:size-[22px]");
+  it("the phone row's checkbox is 22px (the one Checkbox owns it, prototype `.lrow .cb`)", () => {
+    expect(ui("checkbox.tsx")).toContain("max-md:size-[22px]");
   });
 });
 

@@ -10,9 +10,10 @@ import type { JobSection } from "@/lib/warehouse-job-rows";
 
 /** Asset tag · case, Qty, Status (prototype `renderTable`); the row's ⋯ is the last cell. */
 const JOB_COLUMNS: FactColumn[] = [
-  { id: "tag", header: "Asset tag · case" },
-  { id: "qty", header: "Qty", align: "end" },
-  { id: "status", header: "Status" },
+  // The tag cell keeps itself on one line (10-16rem, ellipsis, full text on hover); the item cell truncates.
+  { id: "tag", header: "Asset tag · case", nowrap: true },
+  { id: "qty", header: "Qty", align: "end", nowrap: true },
+  { id: "status", header: "Status", nowrap: true },
 ];
 
 /** Phone has no status column: the red chips ride the title line, the kit tag leads the sub-line. */

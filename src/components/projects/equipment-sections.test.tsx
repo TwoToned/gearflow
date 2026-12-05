@@ -203,10 +203,11 @@ describe("accessory, group and sub-hire rows", () => {
     expect(row.children?.[0].menu?.items.map((i) => i.key)).toEqual([]);
   });
 
-  it("a group says Group, its members and bundle, and has an availability cell", () => {
+  it("a group says Group · n (its own tag, not a kit's), its members and bundle, and has an availability cell", () => {
     const g = { ...group("g1", [line("m1"), line("m2")]), price: 100, quantity: 2, discount: 20 } as unknown as GroupData;
     const sec = buildEquipmentSections(input({ categories: [{ ...cat, groups: [g], mixedGroups: undefined, lineItems: [] } as unknown as CategoryData] })).sections[1];
-    expect(sec.section.flags).toEqual([{ label: "Group", tone: "neutral" }]);
+    expect(sec.section.kindTag).toEqual({ label: "Group · 2", tone: "blue" });
+    expect(sec.section.depth).toBe(1);
     expect(sec.section.subtitle).toBe("2 members · $200 − $20");
     expect(sec.section.cells).toHaveProperty("availability");
   });
@@ -223,7 +224,8 @@ describe("accessory, group and sub-hire rows", () => {
     ).sections;
     const sec = sections.find((s) => s.section.id === "shg-sh1")!.section;
     expect(sec.subtitle).toBe("SH-0012 · via Scene Change · 1 item · 23% margin · shown as sub-hired · not on quote");
-    expect(sec.flags?.map((f) => f.label)).toEqual(["Sub-hire", "Confirmed"]);
+    expect(sec.kindTag).toEqual({ label: "Sub-hire", tone: "purple" });
+    expect(sec.flags?.map((f) => f.label)).toEqual(["Confirmed"]);
   });
 
   it("the footer link names the optional accessories not yet added", () => {

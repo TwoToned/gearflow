@@ -29,7 +29,7 @@ interface Props {
 
 function Chips({ data, rows, day, onDay }: Pick<Props, "data" | "rows" | "day" | "onDay">) {
   return (
-    <div role="tablist" aria-label="Days" className="flex gap-2 overflow-x-auto pb-1">
+    <div role="tablist" aria-label="Days" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
       {data.dayStarts.map((ms, i) => {
         const key = keyOfMs(ms);
         const d = displayDate(key);

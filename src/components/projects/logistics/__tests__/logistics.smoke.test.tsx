@@ -45,7 +45,7 @@ import { LogisticsDatesSheet, type ScheduleSnapshot } from "../dates-sheet";
 import { DayMode } from "../day-mode";
 import { LaneBar } from "../lane-bar";
 import { SendOffersDialog } from "../send-offers-dialog";
-import { serviceResults } from "../add-service-bar";
+import { AddServicePhoneBar, serviceResults } from "../add-service-bar";
 import { Timeline } from "../timeline";
 import { logisticsColumns, serviceRow } from "../service-rows";
 import { groupByDay } from "@/lib/logistics-model";
@@ -187,6 +187,18 @@ describe("AddServiceBar results", () => {
     const tpl = [{ id: "t1", type: "LABOUR" as const, title: "Rigging crew", isActive: true }];
     expect(serviceResults("rig", null, tpl).map((r) => r.id)).toEqual(["tpl:t1"]);
     expect(serviceResults("", "labour", tpl).map((r) => r.title)).toEqual(["Labour", "Rigging crew"]);
+  });
+});
+
+describe("AddServicePhoneBar (phone)", () => {
+  it("is a solid primary button pinned to <body> (not an in-flow outline pill) and opens the add command", async () => {
+    const { container } = render(<AddServicePhoneBar templates={[]} onAdd={vi.fn()} onOpenEditor={vi.fn()} />);
+    const button = screen.getByRole("button", { name: /Add service/ });
+    // Portaled by PinnedAboveBottomNav: fixed above the bottom nav, outside the tab's own tree.
+    expect(container.contains(button)).toBe(false);
+    expect(button.closest(".fixed")).toBeTruthy();
+    await userEvent.click(button);
+    expect(await screen.findByRole("combobox")).toBeTruthy();
   });
 });
 

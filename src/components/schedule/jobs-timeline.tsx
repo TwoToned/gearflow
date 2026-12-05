@@ -23,6 +23,12 @@ import { cn } from "@/lib/utils";
  * Week and Month are the same grid with a different number of columns (D83).
  */
 const LABEL_PX = 264;
+/**
+ * The narrowest a day column gets before the board scrolls inside its own frame. Week: 64px, so a week (264 + 7 × 64 =
+ * 712) fits the 1024px content area beside the full sidebar; the columns still grow with `1fr` on a wider screen.
+ */
+const WEEK_COL_PX = 64;
+const MONTH_COL_PX = 34;
 
 /** The ticked jobs (always-on checkboxes, shift-click for a range): what the bulk bar acts on. */
 export interface JobSelection {
@@ -109,7 +115,7 @@ function BarText({ job, word, month }: { job: ScheduleJob; word: ClashWord | nul
   return (
     <>
       <span className="truncate font-mono">{range}</span>
-      {word &&<span className={cn("shrink-0 font-medium", intentStyles[word.intent].text)}>{word.label}</span>}
+      {word && <span className={cn("shrink-0 whitespace-nowrap font-medium", intentStyles[word.intent].text)}>{word.label}</span>}
     </>
   );
 }
@@ -156,10 +162,11 @@ function Label({ job, onOpen, menu, ticked, onTick }: { job: ScheduleJob; onOpen
 }
 
 export function JobsTimeline({ jobs, range, today, onOpenJob, onOpenDay, menuFor, selection }: Props) {
-  const cols = `${LABEL_PX}px repeat(${range.days.length}, minmax(${range.zoom === "month" ? 34 : 88}px, 1fr))`;
+  const col = range.zoom === "month" ? MONTH_COL_PX : WEEK_COL_PX;
+  const cols = `${LABEL_PX}px repeat(${range.days.length}, minmax(${col}px, 1fr))`;
   return (
     <div className="overflow-x-auto rounded-[var(--r-lg)] border border-line-2 bg-card" data-testid="schedule-timeline">
-      <div role="table" aria-label="Jobs by day" style={{ minWidth: LABEL_PX + range.days.length * (range.zoom === "month" ? 34 : 88) }}>
+      <div role="table" aria-label="Jobs by day" style={{ minWidth: LABEL_PX + range.days.length * col }}>
         <Header range={range} today={today} jobs={jobs} onOpenDay={onOpenDay} cols={cols} selection={selection} />
         {jobs.map((job) => (
           <div key={job.id} role="row" className="grid border-b border-line last:border-b-0" style={{ gridTemplateColumns: cols }}>

@@ -14,7 +14,7 @@ import { AssetCard } from "@/components/assets/asset-card";
 import { BulkLabelsDialog, BulkServiceDialog } from "@/components/assets/assets-bulk-dialogs";
 import { PrintLabelDialog } from "@/components/assets/detail/asset-dialogs";
 import { CameraScannerDialog } from "@/components/scanner/camera-scanner-dialog";
-import { JobLink, ToneText, TwoLineCell } from "@/components/ui/list-cells";
+import { JobLink, OneLineText, ToneText, TwoLineCell } from "@/components/ui/list-cells";
 import { BulkAddTagsDialog, BulkEditDialog } from "@/components/assets/bulk-asset-dialogs";
 import { CSVImportDialog } from "@/components/assets/csv-import-dialog";
 import { MediaThumbnail } from "@/components/media/media-thumbnail";
@@ -414,7 +414,13 @@ function dueAndShelfCells(row: LineRowData, a: AssetSource, extra: AssetExtras |
   if (due) cells.nextDue = <ToneText tone={due.tone}>{due.label}</ToneText>;
   // A unit on a shelf prints the enclosing place, with the shelf itself as the second line.
   const shelf = shelfOf(a);
-  if (shelf && row.facts.location) cells.location = <TwoLineCell first={factText(row.facts.location)} second={shelf} />;
+  // One line each, ellipsised (`Hurstville Entertainment Ce…`), the full place in the tooltip: never a 3-line cell.
+  if (row.facts.location) {
+    const place = factText(row.facts.location);
+    cells.location = shelf
+      ? <TwoLineCell first={place} second={shelf} max="max-w-[12rem]" title={`${place} · ${shelf}`} />
+      : <OneLineText text={place} />;
+  }
   return cells;
 }
 
@@ -432,9 +438,26 @@ function registryCells(row: LineRowData, a: AssetSource, extra: AssetExtras | un
 }
 
 function RowThumb({ row, items, photos }: { row: LineRowData; items: AssetSource[]; photos: ReturnType<typeof usePhotos> }) {
-  const a = items.find((i) => i.id === row.id);
-  const thumb = photos?.assetPhotos?.[row.id] ?? (a ? photos?.modelPhotos?.[a.modelId] : undefined);
-  return <MediaThumbnail url={thumb?.url} thumbnailUrl={thumb?.thumbnailUrl} alt={row.title} size={32} />;
+  const thumb = photoFor(row, items, photos);
+  if (thumb?.thumbnailUrl || thumb?.url) return <MediaThumbnail url={thumb.url} thumbnailUrl={thumb.thumbnailUrl} alt={row.title} size={32} />;
+  return <InitialTile category={items.find((i) => i.id === row.id)?.model?.category?.name} />;
+}
+
+/**
+ * A row with no photo prints a quiet tile with its category's first two letters (the prototype's `.thumb`), never a
+ * "missing image" glyph on every row. No category = an empty tile, so the tag column still lines up.
+ */
+function InitialTile({ category }: { category?: string | null }) {
+  const initials = category?.trim().slice(0, 2).toUpperCase() ?? "";
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="asset-initial-tile"
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-[7px] border border-line bg-paper-2 font-mono text-[9px] font-bold tracking-[0.02em] text-muted"
+    >
+      {initials}
+    </span>
+  );
 }
 
 /**

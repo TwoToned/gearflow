@@ -48,8 +48,8 @@ export function PlannerToolbar({ url, defs }: { url: PlannerUrl; defs: ListFilte
   const f = url.state.filters;
   const active = Object.keys(f).length > 0 || !!url.state.q.trim();
   return (
-    <div className="flex flex-col gap-1 md:flex-row md:items-center md:gap-3">
-      <div className="flex items-center gap-1">
+    <div className="flex flex-col gap-1 md:flex-row md:flex-wrap md:items-center md:gap-3">
+      <div className="flex shrink-0 items-center gap-1">
         <Button variant="ghost" size="icon" aria-label="Previous week" onClick={() => url.stepWeek(-1)}>
           <ChevronLeft className="size-5" />
         </Button>
@@ -63,7 +63,7 @@ export function PlannerToolbar({ url, defs }: { url: PlannerUrl; defs: ListFilte
           Today
         </Button>
       </div>
-      <div className="relative md:w-72">
+      <div className="relative md:w-72 md:shrink-0">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
         <Input
           type="search"
@@ -74,7 +74,9 @@ export function PlannerToolbar({ url, defs }: { url: PlannerUrl; defs: ListFilte
           className="h-11 pl-9 text-base md:h-9 md:text-ui-text"
         />
       </div>
-      <div className="flex min-w-0 items-center gap-2 overflow-x-auto md:flex-1 md:overflow-visible">
+      {/* Phone: a scrolled strip with no scrollbar track. Desktop: takes the rest of the row, or its own row when it
+          cannot fit, and wraps there, so a word never slides past the right edge. */}
+      <div className="no-scrollbar flex min-w-0 items-center gap-2 overflow-x-auto md:flex-[1_1_auto] md:flex-wrap md:overflow-visible">
         {defs.map((d) => (
           <FilterWord key={d.key} def={d} chosen={f[d.key] ?? []} onChange={(v) => url.setFilter(d.key, v)} />
         ))}

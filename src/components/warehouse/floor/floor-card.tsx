@@ -26,8 +26,8 @@ function Flags({ job, now, max }: { job: FloorJob; now: number; max?: number }) 
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-caption">
       {flags.map((f) => (
-        <span key={f.key} className={cn("inline-flex items-center gap-1", FLAG_TONE[f.tone])}>
-          <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+        <span key={f.key} className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap", FLAG_TONE[f.tone])}>
+          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
           {f.label}
         </span>
       ))}

@@ -33,7 +33,7 @@ interface Props {
 
 function Chips({ jobs, range, day, onDay }: Pick<Props, "jobs" | "range" | "day" | "onDay">) {
   return (
-    <div role="tablist" aria-label="Days" className="flex gap-2 overflow-x-auto pb-1">
+    <div role="tablist" aria-label="Days" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
       {dayFacts(jobs, range.days).map((f) => {
         const d = displayDate(f.day);
         const on = f.day === day;

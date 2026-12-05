@@ -165,10 +165,10 @@ export function jobFilters(
  * sub line (`jobRowOf({ phone })`).
  */
 export const JOB_COLUMNS: FactColumn[] = [
-  { id: "status", header: "Status", sortKey: "status" },
-  { id: "dates", header: "Dates", sortKey: "rentalStartDate" },
-  { id: "type", header: "Type", sortKey: "type" },
-  { id: "total", header: "Total", align: "end", sortKey: "total" },
+  { id: "status", header: "Status", sortKey: "status", nowrap: true },
+  { id: "dates", header: "Dates", sortKey: "rentalStartDate", nowrap: true },
+  { id: "type", header: "Type", sortKey: "type", nowrap: true },
+  { id: "total", header: "Total", align: "end", sortKey: "total", nowrap: true },
   // Opt-in from the page ⋯ › Columns.
   { id: "pm", header: "PM", optional: true },
   { id: "tags", header: "Tags", optional: true },

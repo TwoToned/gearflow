@@ -37,7 +37,8 @@ export function JobTabRow({
           items={jobTabItems(available, counts)}
           value={value}
           onValueChange={(v) => onValueChange(v as JobTabKey)}
-          className="border-b-0"
+          // Tighter words between md and xl, so the strip and the tab's primary (`+ Add case`) share a 1024px row.
+          className="border-b-0 md:gap-4 xl:gap-6"
         />
       </div>
       {Primary ? (

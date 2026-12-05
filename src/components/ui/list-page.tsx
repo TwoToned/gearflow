@@ -231,7 +231,7 @@ function RowsArea({ props, c }: { props: ListPageProps; c: Controller }) {
   const { rows } = c;
   if (rows.length === 0) return null;
   if (props.cardView && c.state.view === props.cardView.view) return <CardGrid rows={rows} c={c} cardView={props.cardView} />;
-  return (
+  const list = (
     <LineRowList
       {...(props.grouping && !c.isMobile ? { sections: groupSections(rows, props.grouping) } : { rows })}
       columns={props.columns}
@@ -243,6 +243,14 @@ function RowsArea({ props, c }: { props: ListPageProps; c: Controller }) {
       leading={props.leading}
       leadColumn={props.leadColumn}
     />
+  );
+  if (c.isMobile) return list;
+  // Desktop: a table wider than the page (many opt-in columns, a narrow window) scrolls inside its own frame, so the
+  // row ⋯ is never clipped off the right edge by the shell's `overflow-x-clip` main.
+  return (
+    <div data-slot="list-scroll" className="min-w-0 overflow-x-auto">
+      {list}
+    </div>
   );
 }
 

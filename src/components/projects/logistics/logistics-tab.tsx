@@ -22,7 +22,7 @@ import { useLocations } from "@/hooks/use-locations";
 import { mergeStops } from "@/lib/logistics-transport";
 import { useRowSelection } from "@/lib/primitives/use-row-selection";
 import { useCanDo } from "@/lib/use-permissions";
-import { AddServiceBar } from "./add-service-bar";
+import { AddServiceBar, AddServicePhoneBar } from "./add-service-bar";
 import { LogisticsFacts } from "./facts";
 import { LaneBar } from "./lane-bar";
 import { crewChildRows } from "./crew-children";
@@ -42,20 +42,6 @@ import { useLogisticsData } from "./use-logistics-data";
 import { whereSubtitle } from "./where-subtitle";
 import { useLogisticsWrites } from "./use-logistics-writes";
 import { useQuickAdd } from "./use-quick-add";
-
-/**
- * Sticks above the phone bottom nav while the tab is in view, but stays IN FLOW: at the
- * end of the tab it sits under the list instead of floating over whatever comes next
- * (spec principle 8: nothing floats over content).
- */
-function StickyAdd({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="sticky z-30 mt-3" style={{ bottom: "calc(3.5rem + env(safe-area-inset-bottom, 0px) + 0.5rem)" }}>
-      {children}
-    </div>
-  );
-}
-
 
 /** `?print=1` (the old runsheet link, redirected here) opens the print dialog once, when data is in. */
 function usePrintOnArrival(ready: boolean) {
@@ -157,15 +143,22 @@ function ListFooter({ m, data }: { m: ReturnType<typeof useBodyModel>; data: Dat
   );
 }
 
-/** Phone: one sticky `+ Add service` above the bottom nav, which the bulk bar replaces while anything is ticked. */
+/**
+ * Phone: one solid `+ Add service` pinned above the bottom nav (the Equipment tab's
+ * `+ Add line` dock), which the bulk bar replaces while anything is ticked. Both are
+ * fixed, so the tab body carries `max-md:pb-24` to keep its last row clear of them.
+ */
 function PhoneBar({ m, data }: { m: ReturnType<typeof useBodyModel>; data: Data }) {
   const isMobile = useIsMobile();
   if (!isMobile) return null;
   const noun = m.ui.view === "people" ? "assignment" : "service";
-  const add = <AddServiceBar templates={data.templates} onAdd={m.quick.add} onOpenEditor={m.quick.openEditor} />;
   return (
     <CanDo resource="project" action="update">
-      {m.selection.count > 0 ? <BulkBar noun={noun} selection={m.selection} actions={buildBulk(m.actions)} /> : <StickyAdd>{add}</StickyAdd>}
+      {m.selection.count > 0 ? (
+        <BulkBar noun={noun} selection={m.selection} actions={buildBulk(m.actions)} />
+      ) : (
+        <AddServicePhoneBar templates={data.templates} onAdd={m.quick.add} onOpenEditor={m.quick.openEditor} />
+      )}
     </CanDo>
   );
 }
@@ -197,7 +190,8 @@ function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
   const offerAll = m.can.crew ? () => ui.setOfferIds(pendingCrewIds) : undefined;
   const messageCrew = m.can.crew && data.crew.length > 0 ? () => ui.setMessageOpen(true) : undefined;
   return (
-    <div className="space-y-4 pt-4">
+    // Phone: the tab panel already pads its top, and the fixed `+ Add service` / bulk bar needs room under the list.
+    <div className="space-y-4 pt-4 max-md:pb-24 max-md:pt-0">
       <div className="space-y-4 print:hidden">
         <LogisticsFacts orgId={data.orgId} projectId={projectId} schedule={m.schedule} site={m.site} canEdit={m.can.project} onEditDates={() => ui.setDatesOpen(true)} />
         <LaneBar

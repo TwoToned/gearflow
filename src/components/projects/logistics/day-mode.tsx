@@ -147,7 +147,7 @@ export function DayMode({
   if (!current) return null;
   return (
     <div>
-      <div role="group" aria-label="Day" className="-mx-1 flex overflow-x-auto border-b border-line">
+      <div role="group" aria-label="Day" className="no-scrollbar -mx-1 flex overflow-x-auto border-b border-line">
         {groups.map((g) => (
           <DayChip key={g.key || "tbc"} group={g} active={g.key === current.key} onClick={() => onDay(g.key)} />
         ))}

@@ -37,23 +37,52 @@ export function StageActionBar({
   const isMobile = useIsMobile();
   const ticked = selection.count > 0;
   const status = ticked ? `${selection.count} selected${selectedNote ? ` · ${selectedNote}` : ""}` : idleText(hint, isMobile);
-  const bar = (
+  if (isMobile) {
+    return (
+      <PinnedAboveBottomNav>
+        <PhoneStageBar status={status} ticked={ticked} onClear={selection.clear}>{children}</PhoneStageBar>
+      </PinnedAboveBottomNav>
+    );
+  }
+  return (
+    <div role="toolbar" aria-label="Stage actions" className="flex flex-wrap items-center gap-2">
+      {children}
+      {status && <span className="text-caption text-muted tabular-nums">{status}</span>}
+      {ticked && <Button size="sm" variant="line" className="ml-auto" onClick={selection.clear}>Clear</Button>}
+    </div>
+  );
+}
+
+/**
+ * The phone's pinned stage bar (prototype `.phoneact`): the forward verb (always the first child: a button, or
+ * the Prep split) is a full-width 44px red bar, any sideways verbs sit beside it (a disabled one is hidden, as
+ * in the prototype), and the hint or `n selected` is one small centred line under it.
+ */
+function PhoneStageBar({ status, ticked, onClear, children }: {
+  status: string | undefined;
+  ticked: boolean;
+  onClear: () => void;
+  children: React.ReactNode;
+}) {
+  return (
     <div
       role="toolbar"
       aria-label="Stage actions"
-      className={cn(
-        "flex flex-wrap items-center gap-2",
-        isMobile && "rounded-[var(--r)] border-2 border-line-2 bg-elev px-3 py-2 shadow-[var(--sh-card)] [&_button]:min-h-11",
-      )}
+      className="flex flex-col gap-1.5 rounded-[var(--r)] border border-line bg-paper px-3 pb-2 pt-2.5 shadow-[var(--sh-card)]"
     >
-      {children}
-      {status && <span className={cn("text-caption text-muted tabular-nums", isMobile && ticked && "font-medium text-ink")}>{status}</span>}
-      {ticked && (isMobile ? (
-        <Button size="icon" variant="ghost" className="ml-auto" aria-label="Clear selection" onClick={selection.clear}><X className="h-4 w-4" /></Button>
-      ) : (
-        <Button size="sm" variant="line" className="ml-auto" onClick={selection.clear}>Clear</Button>
-      ))}
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-2 [&_button]:min-h-11 [&_button]:text-[15px]",
+          // The forward verb fills the row; inside the Prep split the label fills and the ▾ is a 44px square.
+          "[&>*:first-child]:min-w-40 [&>*:first-child]:flex-1",
+          "[&>div:first-child>button:first-child]:flex-1 [&>div:first-child>button:last-child]:w-11",
+          "[&>button:not(:first-child):disabled]:hidden",
+        )}
+      >
+        {children}
+        {ticked && <Button size="icon" variant="ghost" aria-label="Clear selection" onClick={onClear}><X className="h-4 w-4" /></Button>}
+      </div>
+      {status && <span className={cn("text-center text-caption text-muted tabular-nums", ticked && "font-medium text-ink")}>{status}</span>}
     </div>
   );
-  return isMobile ? <PinnedAboveBottomNav>{bar}</PinnedAboveBottomNav> : bar;
 }

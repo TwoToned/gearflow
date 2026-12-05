@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { SCROLL_CLIP_FADE, useScrollClip } from "@/hooks/use-scroll-clip";
 import { useNavItems } from "@/hooks/use-nav-items";
 import { RvltMark } from "@/components/brand/rvlt-mark";
 import { RvltFlowLogo } from "@/components/brand/rvlt-flow-logo";
@@ -67,6 +69,8 @@ export function AppSidebar() {
   const { isMobile, toggleSidebar } = useSidebar();
   const { groups, settings } = useNavItems();
   const ctx = { pathname, onNavigate: () => {} };
+  const [navEl, setNavEl] = useState<HTMLDivElement | null>(null);
+  const navClipped = useScrollClip(navEl, "y");
 
   if (isMobile) return null;
 
@@ -74,7 +78,14 @@ export function AppSidebar() {
     <Sidebar collapsible="icon" className="border-r border-line bg-paper-2">
       <div data-sidebar-view="full" className="flex min-h-0 flex-1 flex-col max-lg:hidden group-data-[collapsible=icon]:hidden">
         <Brand compact={false} />
-        <SidebarContent className="gap-0 px-2 py-2" aria-label="Main">
+        {/* The nav scrolls in the space between the head and the pinned foot; when rows run past the foot it fades
+            out above it (never a row half-drawn under Settings). */}
+        <SidebarContent
+          ref={setNavEl}
+          data-clipped={navClipped ? "true" : undefined}
+          className={cn("gap-0 px-2 py-2", navClipped && SCROLL_CLIP_FADE.y)}
+          aria-label="Main"
+        >
           <SidebarGroups groups={groups} ctx={ctx} />
         </SidebarContent>
         <SidebarFooter className="gap-0.5 border-t border-line p-2">

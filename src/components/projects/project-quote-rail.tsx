@@ -446,8 +446,9 @@ function QuoteRailHeader({
   viewedVersionQuoteWritable: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between">
-      <div className="min-w-0">
+    // Phone: the verb goes under the explainer, right-aligned, instead of pushing off the screen edge.
+    <div className="flex items-center justify-between max-md:flex-col max-md:items-end max-md:gap-2">
+      <div className="min-w-0 max-md:self-stretch">
         <h3 className="t-overline text-fg-3">Quotes</h3>
         <p className="t-micro text-fg-4">Sending freezes pricing at that revision. Flow generates the PDF; it does not email the client.</p>
       </div>

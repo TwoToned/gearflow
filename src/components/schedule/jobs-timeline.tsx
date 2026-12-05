@@ -112,9 +112,12 @@ function BarText({ job, word, month }: { job: ScheduleJob; word: ClashWord | nul
   const from = jobFrom(job);
   const to = jobTo(job);
   const range = from === to ? formatDateDayMonth(displayDate(from)) : `${formatDateDayMonth(displayDate(from))} – ${formatDateDayMonth(displayDate(to))}`;
+  // A one-day bar is one column wide: its date is the column's own head, and squeezed beside a clash word it printed
+  // `12 …`. The clash word wins; the date is dropped.
+  const showRange = !(word && from === to);
   return (
     <>
-      <span className="truncate font-mono">{range}</span>
+      {showRange && <span className="truncate font-mono">{range}</span>}
       {word && <span className={cn("shrink-0 whitespace-nowrap font-medium", intentStyles[word.intent].text)}>{word.label}</span>}
     </>
   );

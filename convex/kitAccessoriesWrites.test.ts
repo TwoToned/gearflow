@@ -72,6 +72,7 @@ describe("kitAccessories add", () => {
     ["neither bulkAssetId nor name", { }],
     ["both bulkAssetId and name", { bulkAssetId: "b1", name: "x" }],
     ["an empty (whitespace) name", { name: "   " }],
+    ["a stock item with a blank name", { bulkAssetId: "b1", name: "   " }],
     ["quantity 0", { name: "x", quantity: 0 }],
     ["quantity 1000", { name: "x", quantity: 1000 }],
     ["a fractional quantity", { name: "x", quantity: 1.5 }],

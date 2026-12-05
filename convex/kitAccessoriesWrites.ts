@@ -96,10 +96,11 @@ const label = (r: { name?: string; bulkAssetId?: string }) => r.name ?? r.bulkAs
 /** Every refusal of an add, in one place: shape, bounds, org-owned refs, free audit id, cap, duplicate. */
 async function checkAdd(
   ctx: MutationCtx,
-  a: { orgId: string; kitId: string; bulkAssetId?: string; name?: string; quantity: number; notes?: string; auditId: string },
+  a: { orgId: string; kitId: string; bulkAssetId?: string; name?: string; hasName: boolean; quantity: number; notes?: string; auditId: string },
 ) {
   // Exactly one of stock item / free text.
-  if ((a.bulkAssetId ? 1 : 0) + (a.name ? 1 : 0) !== 1) throw invalid("Pick a stock item or type a name, not both.");
+  if ((a.bulkAssetId ? 1 : 0) + (a.hasName ? 1 : 0) !== 1) throw invalid("Pick a stock item or type a name, not both.");
+  if (a.hasName && !a.name) throw invalid("Name can't be empty.");
   assertBounds({ name: a.name, quantity: a.quantity, notes: a.notes });
   const kit = await loadKit(ctx, a.orgId, a.kitId);
   if (a.bulkAssetId) await assertRefInOrg(ctx, "bulkAssets", a.bulkAssetId, a.orgId);
@@ -132,7 +133,7 @@ export const addNative = mutation({
     await requireOrgPermission(ctx, a.orgId, "kit", "update");
     const actor = await resolveActor(ctx, a.actor);
     const name = a.name?.trim();
-    const { kit, existing } = await checkAdd(ctx, { ...a, name });
+    const { kit, existing } = await checkAdd(ctx, { ...a, name, hasName: a.name !== undefined });
     const id = createId();
     const doc: RowFields = {
       id, organizationId: a.orgId, kitId: a.kitId, quantity: a.quantity, inclusion: a.inclusion,

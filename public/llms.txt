@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (828 agent-reachable)
+## Operations (829 agent-reachable)
 
 ### (uncategorised)
 - `assetsMixed.listPage` (query, scope: asset:read,bulkAsset:read)
@@ -316,6 +316,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `kits.listPage` (query, scope: kit:read)
 - `kitSerializedItems.getByAssetId` (query, scope: kit:read)
 - `kitsList.bookingGate` (query, scope: kit:read)
+- `kitsList.kitClash` (query, scope: kit:read)
 - `kitsList.listPage` (query, scope: kit:read)
 - `kitsList.segmentCounts` (query, scope: kit:read)
 - `kitUndoWrites.reinstateNative` (mutation, scope: kit:update)

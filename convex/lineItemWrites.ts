@@ -32,6 +32,7 @@ import {
   computeModelAvailability,
   findAssetConflict,
   findKitConflict,
+  kitBorrowClashMessage,
 } from "./lib/availabilityCore";
 import { computeGroupSuggestedPrice } from "./lib/suggestedPrice";
 import { enqueueWebhookEvent } from "./lib/webhookEnqueue";
@@ -2418,12 +2419,15 @@ export const addKitNative = mutation({
           excludeProjectId: projectId,
           rentalStart: kitWinStart,
           rentalEnd: kitWinEnd,
+          now: Date.now(),
         });
         if (conflict) {
           throw new ConvexError({
             code: "KIT_DOUBLE_BOOKED",
             title: "Kit already booked",
-            message: `Kit ${kit.assetTag} is on ${conflict.projectNumber ?? conflict.id} — ${conflict.name ?? ""} during those dates.`,
+            message: conflict.via === "booking"
+              ? `Kit ${kit.assetTag} is on ${conflict.project.projectNumber ?? conflict.project.id} — ${conflict.project.name ?? ""} during those dates.`
+              : kitBorrowClashMessage(kit.assetTag, conflict),
             hint: "Pick a different kit, adjust the rental dates, or remove it from the other project.",
           });
         }

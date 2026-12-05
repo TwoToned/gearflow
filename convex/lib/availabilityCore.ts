@@ -21,6 +21,8 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { getProjectWindow } from "./projectWindow";
 import { stockBackedQty } from "./stockBackedQty";
+import { loadBorrowedMembers } from "./kitBorrow";
+import { unlimitedBudget } from "./readBudget";
 
 // ─── Pure stock breakdown (copied byte-for-byte from overbooking-core.ts) ─────
 
@@ -341,23 +343,59 @@ export async function findAssetConflict(
   return conflictProjId ? (projectMap.get(conflictProjId) ?? null) : null;
 }
 
-// ─── Dated kit double-booking (mirror of line-items.ts:823-860) ───────────────
+// ─── Dated kit clash: its own bookings, and units borrowed out of it ──────────
 
 /**
- * Dated-only kit double-booking. Returns the FIRST other-project doc the kit is booked
- * on (a non-cancelled, non-child parent kit line) during `[rentalStart, rentalEnd]`, or
- * null. Bounded to the kit's referenced projects (parity-equivalent to the server's
- * whole-org conflictSet, which is only probed via `conflictSet.has(kitLine.projectId)`).
+ * Why a kit cannot go on a dated job. `booking`: the kit itself is on an overlapping job. `borrow`: one of its member
+ * units is on an overlapping job's other lines. `unknown`: the borrow read was cut, so the answer is not known and the
+ * write is refused (fail closed); there is no project to name.
+ */
+export type KitClash =
+  | { project: Doc<"projects">; via: "booking" | "borrow"; assetTag?: string }
+  | { project: null; via: "unknown"; assetTag?: undefined };
+
+/** The one wording for a borrow / unknown clash (a booking clash keeps each caller's own existing text). */
+export function kitBorrowClashMessage(kitTag: string, clash: KitClash): string {
+  if (clash.via === "unknown") return `Kit ${kitTag}: could not check borrowed members, try again`;
+  return `Kit ${kitTag}: ${clash.assetTag} is on job #${clash.project.projectNumber ?? clash.project.id}`;
+}
+
+/**
+ * THE kit-clash rule (R-3.1: `kitsList.kitClash`, `addKitNative` and the group-template apply all call it).
+ * 1. Dated booking: the FIRST other-project doc the kit is booked on (a non-cancelled, non-child parent kit line on the
+ *    project's LIVE version) during `[rentalStart, rentalEnd]`.
+ * 2. Else a borrow: a serialised member unit held by another job whose hold window overlaps, or has no dates.
+ * Bounded to the kit's referenced projects (parity-equivalent to a whole-org conflictSet).
  */
 export async function findKitConflict(
-  ctx: MutationCtx,
+  ctx: Pick<QueryCtx, "db">,
   opts: {
     kitId: string;
     orgId: string;
     excludeProjectId: string;
     rentalStart: number;
     rentalEnd: number;
+    now: number;
   },
+): Promise<KitClash | null> {
+  const booking = await findKitBookingConflict(ctx, opts);
+  if (booking) return { project: booking, via: "booking" };
+  const borrows = await loadBorrowedMembers(ctx, opts.orgId, opts.kitId, unlimitedBudget(), opts.now);
+  if (borrows === null) return { project: null, via: "unknown" };
+  const hit = borrows.find(
+    (b) =>
+      b.projectId !== opts.excludeProjectId &&
+      (b.holdStart === null || b.holdEnd === null || (b.holdStart <= opts.rentalEnd && b.holdEnd >= opts.rentalStart)),
+  );
+  if (!hit) return null;
+  const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", hit.projectId)).first();
+  if (!project || project.organizationId !== opts.orgId) return null;
+  return { project, via: "borrow", assetTag: hit.assetTag };
+}
+
+async function findKitBookingConflict(
+  ctx: Pick<QueryCtx, "db">,
+  opts: { kitId: string; orgId: string; excludeProjectId: string; rentalStart: number; rentalEnd: number },
 ): Promise<Doc<"projects"> | null> {
   const { kitId, orgId, excludeProjectId, rentalStart, rentalEnd } = opts;
 

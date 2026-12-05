@@ -27997,6 +27997,63 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "kitsList.kitClash",
+    "module": "kitsList",
+    "fn": "kitClash",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "kit",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "excludeProjectId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "kitId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "rentalEnd",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "rentalStart",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "4e7a5cb4d48c0e3f",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "Whether a kit clashes with a dated window: booked on an overlapping job, or a member unit borrowed onto one.",
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "kitsList.listPage",
     "module": "kitsList",
     "fn": "listPage",
@@ -76863,10 +76920,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1476,
-  agentReachable: 828,
-  queries: 510,
+  total: 1477,
+  agentReachable: 829,
+  queries: 511,
   mutations: 966,
-  agentReachableQueries: 371,
+  agentReachableQueries: 372,
   agentReachableMutations: 457,
 } as const;

@@ -48,12 +48,12 @@ const INTENT: Record<string, ColorIntent> = { AVAILABLE: "success", RESERVED: "i
 const hashed = (n: string) => (n.startsWith("#") ? n : `#${n}`);
 
 /** The members out on another job's line (the server's `why: "borrowed"` rows). */
-export const borrowedOf = (missing: KitMissingInput[]): KitMissingInput[] => missing.filter((m) => m.why === "borrowed");
+const borrowedOf = (missing: KitMissingInput[]): KitMissingInput[] => missing.filter((m) => m.why === "borrowed");
 /** The members that are genuinely missing (everything but a borrow). */
 export const missingOf = (missing: KitMissingInput[]): KitMissingInput[] => missing.filter((m) => m.why !== "borrowed");
 
 /** `On job #2360` for a borrowed item. */
-export const onJobWord = (m: KitMissingInput): string => `On job ${hashed(m.job?.projectNumber ?? "")}`.trimEnd();
+const onJobWord = (m: KitMissingInput): string => `On job ${hashed(m.job?.projectNumber ?? "")}`.trimEnd();
 
 /** `1 on job #2360` (one job) or `2 on other jobs`; null when nothing is borrowed. */
 export function borrowSummary(missing: KitMissingInput[]): string | null {

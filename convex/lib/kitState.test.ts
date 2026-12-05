@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
-import { deriveKitState, missingMembers, type KitSerializedMember } from "./kitState";
+import { deriveKitState, hasNonBorrowGap, missingMembers, type KitSerializedMember } from "./kitState";
 
 const ok = (id: string, over: Partial<NonNullable<KitSerializedMember["asset"]>> = {}): KitSerializedMember => ({
   assetId: id,
@@ -91,6 +91,12 @@ describe("deriveKitState", () => {
 
     test("precedence: CHECKED_OUT still wins over a borrow", () => {
       expect(deriveKitState({ ...base, kit: { status: "CHECKED_OUT" }, borrowed: [borrow()] }).key).toBe("CHECKED_OUT");
+    });
+
+    test("hasNonBorrowGap is the one rule: false for a borrow alone, true with a lost member or the marker", () => {
+      expect(hasNonBorrowGap(deriveKitState({ ...base, borrowed: [borrow()] }))).toBe(false);
+      expect(hasNonBorrowGap(deriveKitState({ ...base, serialized: [ok("b"), ok("x", { status: "LOST" })], borrowed: [borrow()] }))).toBe(true);
+      expect(hasNonBorrowGap(deriveKitState({ ...base, kit: { status: "INCOMPLETE" }, borrowed: [borrow()] }))).toBe(true);
     });
 
     test("no borrows: borrowed is []", () => {

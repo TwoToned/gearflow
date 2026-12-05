@@ -47,6 +47,16 @@ describe("kits list view", () => {
     expect(kitRowOf(kit()).subtitle).toBe("Shure ULXD4Q · 5 items");
   });
 
+  it("a borrow-only kit prints the borrow words in the flag, the Complete cell and the row's complete fact", () => {
+    const state = { key: "INCOMPLETE", missing: [{ label: "A-1", why: "borrowed", job: { projectNumber: "2360" } }], booking: null, reportedMissing: false };
+    const k = kit({ state });
+    expect(kitFlags(k)).toEqual([{ label: "1 on job #2360", tone: "warning" }]);
+    expect(completeCell(k.state)).toMatchObject({ label: "1 on job #2360" });
+    expect(kitRowOf(k).facts.complete).toEqual({ kind: "text", label: "1 on job #2360" });
+    const lost = kit({ state: { ...state, missing: [...state.missing, { label: "L", why: "lost" }] } });
+    expect(kitRowOf(lost).facts.complete).toEqual({ kind: "text", label: "Missing" });
+  });
+
   it("a blank price stays blank; no job prints a dash", () => {
     const row = kitRowOf(kit());
     expect(row.facts.value).toEqual({ kind: "money", amount: null });

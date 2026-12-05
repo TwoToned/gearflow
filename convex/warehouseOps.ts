@@ -29,7 +29,7 @@ import { nextOrdinal } from "./lib/lineItemUnits";
 import { assertModelNotArchived } from "./lib/modelArchive";
 import { nextStatusUnlessRetired } from "./lib/assetRetire";
 import { getKitByCuid as kitByCuid } from "./lib/kits";
-import { loadKitBookingGate } from "./lib/kitState";
+import { hasNonBorrowGap, loadKitBookingGate } from "./lib/kitState";
 import { resolveLiveVersionIdForProject, versionRows } from "./lib/versionScope";
 
 /**
@@ -736,7 +736,7 @@ async function assertKitsNotReportedMissing(ctx: Ctx, orgId: string, kitIds: str
     if (!kit || kit.organizationId !== orgId) continue;
     const state = await loadKitBookingGate(ctx, orgId, kit);
     // A borrow alone makes the kit Incomplete but is not "reported missing" (a separate borrow refusal owns it).
-    if (state.key !== "INCOMPLETE" || !(state.reportedMissing || state.missing.some((m) => m.why !== "borrowed"))) continue;
+    if (state.key !== "INCOMPLETE" || !hasNonBorrowGap(state)) continue;
     throw new ConvexError({
       code: "KIT_REPORTED_MISSING",
       title: "Kit cannot be checked out",

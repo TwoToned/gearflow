@@ -115,10 +115,15 @@ export function deriveKitState(input: KitStateInput): KitState {
     key,
     missing,
     booking,
-    blocksBooking: key === "IN_MAINTENANCE" || (key === "INCOMPLETE" && (reportedMissing || missing.some((m) => m.why !== "borrowed"))),
+    blocksBooking: key === "IN_MAINTENANCE" || (key === "INCOMPLETE" && hasNonBorrowGap({ reportedMissing, missing })),
     borrowed,
     reportedMissing,
   };
+}
+
+/** The ONE rule for "Incomplete for a reason other than a borrow": the marker is set, or a member is missing/lost/retired/short. */
+export function hasNonBorrowGap(s: Pick<KitState, "reportedMissing" | "missing">): boolean {
+  return s.reportedMissing || s.missing.some((m) => m.why !== "borrowed");
 }
 
 /** Pure: one `borrowed` item per borrowed asset (a unit count never doubles a member), naming the first borrowing job. */

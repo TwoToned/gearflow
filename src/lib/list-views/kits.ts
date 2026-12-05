@@ -147,7 +147,9 @@ export function completeCell(state: KitSource["state"]): { label: string; tone: 
 /** The "Complete" column: unknown (budget ran out) prints a dash, never a guess. */
 function completeFact(state: KitSource["state"]): Fact {
   if (!state) return DASH;
-  return { kind: "text", label: state.key === "INCOMPLETE" ? "Missing" : "Complete" };
+  if (state.key !== "INCOMPLETE") return { kind: "text", label: "Complete" };
+  const borrowOnly = !state.reportedMissing && missingOf(state.missing as never).length === 0;
+  return { kind: "text", label: (borrowOnly && borrowSummary(state.missing as never)) || "Missing" };
 }
 
 function kitFacts(k: KitSource): Record<string, Fact> {

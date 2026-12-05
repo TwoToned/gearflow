@@ -119,4 +119,17 @@ describe("check-out refuses a kit reported missing", () => {
     });
     await expect(op(t, "checkoutKit", "p2")).resolves.toBeTruthy();
   });
+
+  test("a borrow PLUS a lost member still throws KIT_REPORTED_MISSING", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("projectLineItems", { id: "loose", organizationId: ORG, projectId: "p1", versionId: "v-p1", assetId: "a1", quantity: 1, status: "CONFIRMED", createdAt: NOW, updatedAt: NOW } as never);
+      await ctx.db.insert("projectLineItemUnits", { id: "u-loose", organizationId: ORG, lineItemId: "loose", ordinal: 1, assetId: "a1", status: "PREPPED", prepStatus: "PACKED" } as never);
+      // A second member that is LOST (added after the project snapshot, so only the gate sees it).
+      await ctx.db.insert("assets", { id: "a2", organizationId: ORG, modelId: "m1", assetTag: "A-2", status: "LOST", condition: "GOOD", isActive: true, createdAt: NOW, updatedAt: NOW });
+      await ctx.db.insert("kitSerializedItems", { id: "ks2", organizationId: ORG, kitId: "k1", assetId: "a2", addedById: USER });
+    });
+    await expect(op(t, "checkoutKit", "p2")).rejects.toMatchObject({ data: { code: "KIT_REPORTED_MISSING" } });
+  });
 });

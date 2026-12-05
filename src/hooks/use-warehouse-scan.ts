@@ -37,6 +37,8 @@ export interface WarehouseScanDeps {
   act: (p: { lineItemId: string; assetId: string | null; name: string }) => Promise<ScanActOutcome>;
   /** Check-only: describe the item (flags, `Run check`) without writing. */
   describe: (p: { lineItemId: string; assetId: string | null; name: string }) => ScanActOutcome;
+  /** A kit unit scanned at pick onto a loose line: the host confirms before anything is written. */
+  borrow: (p: Extract<ScanPlan, { kind: "borrow" }>) => Promise<ScanActOutcome>;
   addAndAct: (offer: Offer) => Promise<ScanActOutcome>;
   /** Neutral "not saved, needs signal" for the online-direct stages when offline. */
   isOffline?: () => boolean;
@@ -78,6 +80,7 @@ export function useWarehouseScan(deps: WarehouseScanDeps) {
   const handlers: Record<ScanPlan["kind"], (p: never) => void | Promise<void>> = {
     setCase: (p: Extract<ScanPlan, { kind: "setCase" }>) => { d.current.setCase(p.containerId); push({ text: `Active case: ${p.label}`, tone: "neutral" }); },
     verifyKitMember: (p: Extract<ScanPlan, { kind: "verifyKitMember" }>) => { d.current.verifyKitMember(p); push({ text: `Verified: ${p.name}`, tone: "success" }); },
+    borrow: (p: Extract<ScanPlan, { kind: "borrow" }>) => guarded(() => (d.current.mode === "check" ? Promise.resolve(d.current.describe(p)) : d.current.borrow(p)), "Scan failed"),
     kit: (p: Extract<ScanPlan, { kind: "kit" }>) => guarded(() => d.current.actKit(p), "Failed to prep kit"),
     act: (p: Extract<ScanPlan, { kind: "act" }>) => guarded(async () => (d.current.mode === "check" ? d.current.describe(p) : d.current.act(p)), "Scan failed"),
     offerAdd: (p: Offer) => push({ text: `${p.name} is not on this job`, tone: "error", action: { label: "Add & prep", onSelect: () => guarded(() => d.current.addAndAct(p), "Could not add to job") } }),

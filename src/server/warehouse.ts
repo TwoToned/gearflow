@@ -14,11 +14,43 @@ import { filterAndGroupItems } from "@/lib/react-pdf/line-items-table-model";
 import { getKitById, getKitByAssetTag } from "@/lib/kits-read";
 import { getActiveAssetsByModel, getAssetById, getAssetByAssetTag, getAssetsByIds, getBulkAssetsByIds, getBulkAssetByAssetTag } from "@/lib/assets-read";
 import { getProjectById, getProjectByIdMapped, getProjectsByOrg } from "@/lib/projects-read";
+import { kitMemberScan, kitOnJob, type KitMemberScanStage, type KitMemberScanUnit } from "@/lib/kit-member-scan";
+
+type ScanUnit = KitMemberScanUnit & { assetId?: string | null };
+type ScanLine = { id: string; kitId?: string | null; isKitChild?: boolean | null; parentLineItemId?: string | null; projectId?: string | null };
+
+/**
+ * Stamp `projectNumber` on this asset's units that hold it on ANOTHER job away from its own kit (a live borrow), so
+ * the pure decision can name the job. Org-scoped reads only: `getById` checks the line's org, and the project is
+ * checked against the caller's org here.
+ */
+async function withBorrowedElsewhere(
+  convex: Awaited<ReturnType<typeof getConvexClient>>, organizationId: string, kitId: string, onThisJob: ReadonlySet<string>, units: ScanUnit[],
+): Promise<ScanUnit[]> {
+  const holds = (u: ScanUnit) => !onThisJob.has(u.lineItemId) && (u.prepStatus === "PACKED" || u.status === "CHECKED_OUT") && u.status !== "RETURNED" && u.status !== "CANCELLED";
+  const underOwnKit = async (line: ScanLine | null): Promise<boolean> => {
+    let cur = line;
+    for (let hop = 0; cur && hop < 4; hop++) {
+      if (cur.kitId === kitId) return true;
+      cur = cur.parentLineItemId ? ((await convex.query(api.projectLineItems.getById, { id: cur.parentLineItemId })) as ScanLine | null) : null;
+    }
+    return false;
+  };
+  return Promise.all(units.map(async (u) => {
+    if (!holds(u)) return u;
+    const line = (await convex.query(api.projectLineItems.getById, { id: u.lineItemId })) as ScanLine | null;
+    if (!line?.projectId || (await underOwnKit(line))) return u;
+    const project = await getProjectById(line.projectId);
+    return project && project.organizationId === organizationId ? { ...u, projectNumber: project.projectNumber } : u;
+  }));
+}
 
 export async function lookupAssetForScan(
   projectId: string,
   assetTag: string,
-  mode: "checkout" | "checkin" = "checkout"
+  mode: "checkout" | "checkin" = "checkout",
+  /** `pick` is the only stage that may start a borrow; omitted = Prepped (checkout) / Out (checkin). */
+  stage: KitMemberScanStage = mode === "checkin" ? "out" : "prepped",
 ) {
   const { organizationId } = await getOrgContext();
 
@@ -62,13 +94,33 @@ export async function lookupAssetForScan(
     return serialize({ found: true as const, type: "kit" as const, lineItemId: kitLineItem.id, assetId: null, assetName: kit.name, kitId: kit.id, kitAssetTag: kit.assetTag, reason: null });
   }
 
-  // If this serialized asset is inside a Kit, prompt to scan the Kit instead
+  // Units of this asset in the org (org-scoped by the index itself): resolved against this job's lines in JS.
+  const projectLineIds = new Set(projectLines.map((li) => li.id));
+  let orgUnits = asset
+    ? ((await convexScan.query(api.projectLineItemUnits.listByOrgAndAsset, { orgId: organizationId, assetId: asset.id })) as ScanUnit[])
+    : [];
+
+  // A serialised kit member: verify it with its kit, borrow it onto a loose line (pick, after a confirm), treat an
+  // already-borrowed unit as a normal one, or refuse. ONE decision, `kitMemberScan`.
   if (asset && asset.kitId) {
     const parentKit = await getKitById(asset.kitId);
-    return serialize({
-      found: true as const, type: "kit_member" as const, lineItemId: null, assetId: asset.id,
-      assetName: asset.model?.name ?? "", kitId: parentKit?.id || null, kitAssetTag: parentKit?.assetTag || null, reason: "asset_in_kit" as const,
-    });
+    const onJob = kitOnJob(projectLines, asset.kitId);
+    if (onJob) orgUnits = await withBorrowedElsewhere(convexScan, organizationId, asset.kitId, projectLineIds, orgUnits);
+    const decision = kitMemberScan({ asset: { id: asset.id, modelId: asset.modelId, kitId: asset.kitId, assetTag: asset.assetTag }, kitTag: parentKit?.assetTag, kitOnJob: onJob, lines: projectLines.map((li) => ({ ...li, quantity: li.quantity ?? 0 })), unitsForAsset: orgUnits, stage });
+    const assetName = asset.model?.name ?? "";
+    if (decision.kind === "borrow") {
+      return serialize({
+        found: true as const, type: "serialized" as const, lineItemId: decision.lineItemId, assetId: asset.id, assetName, reason: null,
+        borrowFromKit: { kitId: asset.kitId, kitTag: parentKit?.assetTag ?? "" },
+      });
+    }
+    if (decision.kind !== "loose") {
+      return serialize({
+        found: true as const, type: "kit_member" as const, lineItemId: null, assetId: asset.id,
+        assetName, kitId: parentKit?.id || null, kitAssetTag: parentKit?.assetTag || null, reason: "asset_in_kit" as const,
+        ...(decision.kind === "refuse" ? { refuseText: decision.text } : {}),
+      });
+    }
   }
 
   // If this serialized asset is a permanent accessory of another asset, prompt
@@ -127,22 +179,9 @@ export async function lookupAssetForScan(
   }
 
   // ── Resolve which order line this scan applies to ─────────────────────
-  // A deployed/assigned serialised asset is pinned to a line by a
-  // ProjectLineItemUnit, not by ProjectLineItem.assetId. Units live in Convex —
-  // pull the org's units once and resolve in JS (line-item → project mapping is
-  // local since the unit carries only lineItemId).
+  // A deployed/assigned serialised asset is pinned to a line by a ProjectLineItemUnit, not by
+  // ProjectLineItem.assetId (units are read above, once, org-scoped).
   let lineItem: (typeof projectLines)[number] | null = null;
-  const projectLineIds = new Set(projectLines.map((li) => li.id));
-  // Map of every line item in the org keyed by id → {projectId, status}, so a
-  // unit's line can be located on any project (for the "out elsewhere" check).
-  const orgUnits = asset
-    ? ((await convexScan.query(api.projectLineItemUnits.listByOrgAndAsset, { orgId: organizationId, assetId: asset.id })) as Array<{
-        assetId?: string | null;
-        lineItemId: string;
-        status: string;
-      }>)
-    : [];
-
   if (asset) {
     // Unit pinned to a line on THIS project (its line must not be CANCELLED).
     const unit = orgUnits.find((u) => projectLineIds.has(u.lineItemId)) ?? null;

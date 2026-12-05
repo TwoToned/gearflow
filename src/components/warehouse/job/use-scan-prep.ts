@@ -10,15 +10,16 @@ import { useServerMutation } from "@/hooks/use-server-mutation";
 import type { ScanActOutcome } from "@/hooks/use-warehouse-scan";
 import type { useScanFeedback } from "@/hooks/use-scan-feedback";
 import { pullItem, prepItemDirect, prepItemsBatch, deprepItemsBatch } from "@/server/check-records";
-import { rememberScanChoice, takeRememberedScanChoice } from "@/lib/warehouse-scan-memory";
+import { rememberBorrow, rememberScanChoice, takeRememberedBorrow, takeRememberedScanChoice } from "@/lib/warehouse-scan-memory";
 import { bulkUnpackedRemaining, modelDisplayName, prepActionAvailability, scanAccessoryOptions, type LineItem } from "@/components/warehouse/warehouse-types";
-import type { ScanAccessoryDecision, ScanAccessoryPromptData, ScanCheckMode } from "@/components/warehouse/scan-prep-dialogs";
+import type { KitBorrowPromptData, ScanAccessoryDecision, ScanAccessoryPromptData, ScanCheckMode } from "@/components/warehouse/scan-prep-dialogs";
 import type { CheckQueueItem } from "./use-check-queue";
 import type { CaseSelection } from "./use-case-selection";
 import type { CheckFlow, WarehouseWrites } from "./job-types";
 
 type Target = { lineItemId: string; assetId?: string | null; assetName?: string | null };
 type Opts = { includeAccessoryIds?: string[]; accessoriesOnly?: boolean };
+type BorrowTarget = { lineItemId: string; assetId: string; assetName: string; kitTag: string };
 type AddPrompt = { assetName: string; modelId: string; assetId: string | null; bulkAssetId: string | null; isBulk: boolean };
 type Feedback = ReturnType<typeof useScanFeedback>;
 
@@ -46,6 +47,7 @@ export function useScanPrep(deps: {
   const [scanBatch, setScanBatch] = useState<Array<CheckQueueItem & { needsCheck: boolean }>>([]);
   const [addPromptData, setAddPromptData] = useState<AddPrompt | null>(null);
   const [addPromptOpen, setAddPromptOpen] = useState(false);
+  const [borrowPrompt, setBorrowPrompt] = useState<{ target: BorrowTarget; data: KitBorrowPromptData } | null>(null);
 
   const scanFocus = () => scanInputRef.current?.focus();
   const nameOf = (target: Target, li: LineItem | undefined) => target.assetName || (li ? modelDisplayName(li) : "Asset");
@@ -134,11 +136,48 @@ export function useScanPrep(deps: {
       const parentPrepped = prepActionAvailability([li.id], [li]).canPrepAccessoriesOnly;
       // D10: "Remember for the next n" answers this line's following scans on this job without the sheet.
       const remembered = parentPrepped ? null : takeRememberedScanChoice(projectId, li.id);
-      if (remembered) return proceedScanPrep(target, { includeAccessoryIds: remembered.kind === "without" ? [] : remembered.accessoryIds });
+      if (remembered && remembered.kind !== "borrow") return proceedScanPrep(target, { includeAccessoryIds: remembered.kind === "without" ? [] : remembered.accessoryIds });
       setScanAccessoryPrompt({ target, data: { parentName: modelDisplayName(li), parentPrepped, options, rememberCount: Math.max(0, bulkUnpackedRemaining(li) - 1) } });
       return { text: `${name}: choose which accessories`, tone: "neutral" };
     }
     return proceedScanPrep(target, {});
+  };
+
+  /** The confirmed borrow: ONE prep with `borrowFromKit: true`; the server's refusal text goes to the scan strip and a toast as-is. */
+  const proceedBorrow = async (t: BorrowTarget): Promise<ScanActOutcome> => {
+    try {
+      await ensureContainerIfNeeded();
+      await prepItemsBatch(projectId, [{ lineItemId: t.lineItemId, assetId: t.assetId, prepContainer: selectedContainer || null, ...containerArgs(activeContainerId), borrowFromKit: true }]);
+      scanFeedback.play("success", { label: t.assetName, outcome: `Taken from kit ${t.kitTag}` });
+      const w = await announcePrepWrite({
+        doneTitle: `Prepped: ${t.assetName} (from kit ${t.kitTag})`, undoneTitle: `Undone — ${t.assetName} back in To pick`,
+        reverse: [{ lineItemId: t.lineItemId, assetId: t.assetId }], canUndo: canUndoPrep, deprep: deprepItemsBatch.bind(null, projectId),
+      });
+      scanFocus();
+      invalidate();
+      return { text: `Prepped: ${t.assetName} (from kit ${t.kitTag})`, undo: w.scanUndo };
+    } catch (e) {
+      scanFeedback.play("error", { label: t.assetName, outcome: e instanceof Error ? e.message : "Failed to prep" });
+      showError(e);
+      return { text: e instanceof Error && e.message ? e.message : "Failed to prep", tone: "error" };
+    }
+  };
+
+  /** A kit unit scanned onto a loose line: asks first, unless "Take it" was remembered for this line on this job. */
+  const routeBorrow = async (t: BorrowTarget): Promise<ScanActOutcome> => {
+    const li = lineItems.find((l) => l.id === t.lineItemId);
+    if (li && transitionNeedsCheck("PREP", { hasCheckItems: lineHasModelChecks(li) })) {
+      return { text: `${t.assetName}: this model needs a prep check, which a kit unit cannot take yet`, tone: "error" };
+    }
+    if (takeRememberedBorrow(projectId, t.lineItemId)) return proceedBorrow(t);
+    setBorrowPrompt({ target: t, data: { kitTag: t.kitTag, assetName: t.assetName, rememberCount: li ? Math.max(0, bulkUnpackedRemaining(li) - 1) : 0 } });
+    return { text: `${t.assetName}: confirm taking from kit ${t.kitTag}`, tone: "neutral" };
+  };
+
+  const decideBorrow = (prompt: { target: BorrowTarget; data: KitBorrowPromptData }, remember: boolean) => {
+    setBorrowPrompt(null);
+    if (remember) rememberBorrow(projectId, prompt.target.lineItemId, prompt.data.rememberCount);
+    void proceedBorrow(prompt.target);
   };
 
   const decideScanAccessories = (prompt: { target: Target; data: ScanAccessoryPromptData }, d: ScanAccessoryDecision, remember = false) => {
@@ -205,6 +244,7 @@ export function useScanPrep(deps: {
 
   return {
     scanCheckMode, setScanCheckMode, scanAccessoryPrompt, setScanAccessoryPrompt, scanModePrompt, setScanModePrompt, scanBatch, setScanBatch,
+    borrowPrompt, setBorrowPrompt, routeBorrow, decideBorrow,
     addPromptData, setAddPromptData, addPromptOpen, setAddPromptOpen, quickAddMutation, offerAdd,
     scanFocus, routeScanPrep, proceedScanPrep, decideScanAccessories, finishScanBatch,
   };

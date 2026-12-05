@@ -1006,3 +1006,15 @@ A public, token-authenticated dashboard page designed for wall-mounted TVs/monit
 - Location scoping: Tokens with `locationId` filter to projects at that location
 - Activity log: Token creation/revocation logged
 - Middleware: `/warehouse/display/` and `/api/warehouse/display/` are public routes
+
+## Scanning a kit unit onto a loose line (kit borrow)
+
+A serialised kit member scanned on **To pick** whose kit is not on the job is decided by ONE pure function,
+`kitMemberScan` (`src/lib/kit-member-scan.ts`), called by `lookupAssetForScan` and `lookupDeprepScan`: kit on this job
+verifies (unless the unit is borrowed onto another job: `{tag} is on job #n`); a unit already on a loose line of this
+job is a normal unit at every stage (Prepped, Out, Returned); at pick a loose, non-child line of the same model with
+room (`quantity` above `assignedQuantity`) offers a **borrow**; anything else keeps `This asset is in a kit (K) not on
+this job.` The borrow shows `Take from kit K?` (`Take it` / `Cancel`, `KitBorrowDialog`) and only then sends
+`borrowFromKit: true` through `prepItemsBatch`; `Remember for the next n` uses the existing scan memory
+(`rememberBorrow`). The decision is UX; the server guards stay the authority and their refusal text is shown as-is.
+A borrowed unit's Undo de-preps exactly that unit (`assetId`). A model that needs a prep check cannot take a borrow yet.

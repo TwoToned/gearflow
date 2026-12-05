@@ -25,11 +25,16 @@ export interface ScanLookup {
   assetStatus?: string;
   ttStatus?: string;
   ttNextDueDate?: string | null;
+  /** A kit member that may be borrowed onto `lineItemId` (pick stage): the sheet confirms before it is taken. */
+  borrowFromKit?: { kitId: string; kitTag: string };
+  /** The server's own refusal words for a kit member (`kitMemberScan`); never re-written here. */
+  refuseText?: string;
 }
 
 export type ScanPlan =
   | { kind: "setCase"; containerId: string; label: string }
   | { kind: "verifyKitMember"; kitId: string; assetId: string; name: string }
+  | { kind: "borrow"; lineItemId: string; assetId: string; kitId: string; kitTag: string; name: string }
   | { kind: "kit"; kitId: string; lineItemId: string; name: string }
   | { kind: "act"; lineItemId: string; assetId: string | null; name: string }
   | { kind: "offerAdd"; name: string; modelId: string; assetId: string | null; bulkAssetId: string | null; isBulk: boolean }
@@ -78,8 +83,14 @@ function memberPlan(r: ScanLookup, ctx: ScanContext): ScanPlan {
   if (r.kitId && r.assetId && ctx.kitOnJob?.(r.kitId)) {
     return { kind: "verifyKitMember", kitId: r.kitId, assetId: r.assetId, name: r.assetName ?? "" };
   }
+  if (r.refuseText) return refuse("error", r.refuseText);
   const kit = r.kitAssetTag ? ` (${r.kitAssetTag})` : "";
   return refuse("error", `This asset is in a kit${kit} not on this job.`);
+}
+
+function borrowPlan(r: ScanLookup): ScanPlan | null {
+  if (!r.borrowFromKit || !r.lineItemId || !r.assetId) return null;
+  return { kind: "borrow", lineItemId: r.lineItemId, assetId: r.assetId, kitId: r.borrowFromKit.kitId, kitTag: r.borrowFromKit.kitTag, name: r.assetName ?? "Asset" };
 }
 
 function accessoryPlan(r: ScanLookup): ScanPlan {
@@ -109,6 +120,8 @@ export function classifyScan(raw: string, result: ScanLookup | null, stage: Scan
   if (container) return { kind: "setCase", containerId: container.id, label: container.label };
   if (!result || !result.found) return refuse("warning", NOT_FOUND);
   if (result.type === "kit") return kitPlan(result);
+  const borrow = borrowPlan(result);
+  if (borrow) return borrow;
   if (result.type === "kit_member") return memberPlan(result, ctx);
   if (result.type === "asset_child") return accessoryPlan(result);
   if (result.lineItemId) return linePlan(result, result.lineItemId, stage, ctx);

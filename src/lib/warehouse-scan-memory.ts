@@ -7,7 +7,9 @@
  */
 export type RememberedScanChoice =
   | { kind: "with"; accessoryIds: string[] | undefined }
-  | { kind: "without" };
+  | { kind: "without" }
+  /** A kit-unit borrow answered "Take it" (see `rememberBorrow`). */
+  | { kind: "borrow" };
 
 type Entry = { choice: RememberedScanChoice; left: number };
 
@@ -29,4 +31,17 @@ export function takeRememberedScanChoice(projectId: string, lineItemId: string):
   if (entry.left <= 1) lines.delete(lineItemId);
   else entry.left -= 1;
   return entry.choice;
+}
+
+// A remembered "Take it" for kit borrows shares this store; its own key prefix keeps it apart from the line's accessory answer.
+const borrowKey = (lineItemId: string) => `borrow:${lineItemId}`;
+
+/** Remember "Take it" for the next `count` borrow scans onto `lineItemId` on this job. */
+export function rememberBorrow(projectId: string, lineItemId: string, count: number): void {
+  rememberScanChoice(projectId, borrowKey(lineItemId), { kind: "borrow" }, count);
+}
+
+/** True (spending one use) when a borrow onto this line was remembered; false = ask the sheet. */
+export function takeRememberedBorrow(projectId: string, lineItemId: string): boolean {
+  return takeRememberedScanChoice(projectId, borrowKey(lineItemId))?.kind === "borrow";
 }

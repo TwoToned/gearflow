@@ -105,6 +105,34 @@ and unbookable too.
   `groupTemplatesWrites.applyNative`, and `src/server/line-items.ts` `checkKitAvailability` (through the
   `kitsList.bookingGate` query). A kit blocks booking exactly when it is In maintenance or Incomplete.
 
+## Borrowing a unit from a kit (`convex/lib/kitBorrow.ts`, `kitBorrowGuard.ts`)
+A serialised kit member can be put on ANOTHER job's loose line (a hire that needs two receivers, not the rack).
+A borrow is **derived, never stored**: a unit is borrowed while its `projectLineItemUnits` row is PACKED or
+`CHECKED_OUT` on a line that is not under its own kit (`isBorrowUnit`), and it ends with no write when the unit is
+cancelled, returned or de-prepped. **The catalogue never changes**: `asset.kitId` and `kitSerializedItems` stay as
+they are, so nothing needs restoring.
+- **ONE helper**, `kitBorrow.ts`: `loadBorrowedMembers(kit)` (kit side), `loadBorrowsForAsset(asset)` (unit side),
+  `lineIsUnderKit`, `isBorrowUnit`. The hold window is `[start, max(end, now)]` while the unit is not returned (an
+  overdue unit holds to today; a dateless job always overlaps). `null` means "could not read it" and every caller
+  fails CLOSED (a refusal, `unknown`, or "not checked"), never a pass.
+- **ONE guard**, `kitBorrowGuard.ts` `assertSerialisedAssetMayJoinLine` / `assertMayBorrow`, on every path that puts
+  a serialised asset on a line (prep, check-and-pack, whole-line assign, swap). A kit member on a line that is not its
+  kit's is `ASSET_IN_KIT` unless the call carries `borrowFromKit: true` (only `prepItems` and `completeCheckAndPack`
+  start a borrow; the scan confirm sends it). A borrow then needs: the line's model (`KIT_BORROW_MODEL_MISMATCH`),
+  an available kit (`KIT_UNAVAILABLE`: retired, out, in maintenance), the kit not booked on another live job over this
+  job's dates (`KIT_BOOKED_ELSEWHERE`), and this unit not already on another job (`KIT_MEMBER_BORROWED`: one unit, one
+  job). A borrow already on the line (deploy, re-prep) passes.
+- **Kit state**: a borrowed member makes the kit read `Incomplete` with `why: "borrowed"` plus the job (see "Kit state
+  is DERIVED"); `hasNonBorrowGap` separates a borrow-only gap. `loadKitBookingGate` deliberately ignores borrows (it is
+  about state, not time); the time clash is `findKitConflict` (FEATUREDOCS/11).
+- **Deploy**: checking out a kit with a member borrowed by another job refuses `KIT_MEMBER_BORROWED`
+  (`warehouseOps.assertKitsNotBorrowed`, for the kit and each nested kit).
+- **Return**: `fulfillment.returnLocationFor` sends a returned borrowed unit to its KIT's location, not the job's
+  return default, so it goes back on the kit's shelf.
+- **Scanning** is `kitMemberScan` and its confirm `Take from kit K?` (FEATUREDOCS/12). Date moves see borrows in
+  `projectConflicts` (FEATUREDOCS/11).
+- **Known limitation**: a borrow out of a kit nested inside another kit is not flagged on a date move.
+
 ## Data Model
 - `Kit` has own `assetTag`, `status`, `condition`
 - `Kit.checkMode`: `KIT_LEVEL` (default) or `PER_ITEM` — controls whether kit-level check items are used or each child uses its model's checks

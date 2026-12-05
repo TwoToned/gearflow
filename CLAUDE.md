@@ -1012,6 +1012,13 @@ reverse writes for the exact ids it touched (`markUnreadManyNative`, `undismissM
   `loadKitBookingGate` (Convex) or `kitsList.bookingGate` (server actions); never re-test the stored value.
   Check-out has its own gate on the same state (`checkoutKitPreflight` → `KIT_REPORTED_MISSING`), because the
   add-line gate cannot see a kit reported missing AFTER it was booked.
+- **A kit unit borrowed onto another job is DERIVED, and has ONE helper, ONE guard, ONE clash** (FEATUREDOCS/09): `convex/lib/kitBorrow.ts`
+  (`loadBorrowedMembers` / `loadBorrowsForAsset`, hold `[start, max(end, now)]` while not returned; `null` = unknown, callers fail
+  closed), `kitBorrowGuard.ts` `assertSerialisedAssetMayJoinLine` on every assign path (only a prep with `borrowFromKit: true` starts
+  one; `ASSET_IN_KIT` / `KIT_MEMBER_BORROWED` / `KIT_BOOKED_ELSEWHERE` / `KIT_UNAVAILABLE` / `KIT_BORROW_MODEL_MISMATCH`) and
+  `availabilityCore.findKitConflict` (booking | borrow | unknown, `KIT_DOUBLE_BOOKED`). A borrow NEVER touches the catalogue
+  (`asset.kitId`, `kitSerializedItems`) and never a stored flag; a borrowed member reads Incomplete (`why: "borrowed"`) and
+  `loadKitBookingGate` ignores it. Never write a second borrow read, assign guard or kit-clash formula.
 - **A list read that fans out per row draws from ONE `ReadBudget`** (`convex/lib/readBudget.ts`): a row the budget
   cannot cover returns `null` (printed as a dash) and the response sets `truncated`. A list's sort is an explicit
   allow-list with no generic field fallback, and a cost key from a caller who cannot see cost falls back to the

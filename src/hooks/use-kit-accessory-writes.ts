@@ -52,20 +52,16 @@ export function useKitAccessoryWrites() {
   };
 
   return {
-    add: (kitId: string, data: AddInput) => {
-      const p = kitAccessoryAddSchema.parse(data);
-      return run(
-        () => addM({ orgId: requireOrg(), kitId, bulkAssetId: p.bulkAssetId, name: p.name, quantity: p.quantity, inclusion: p.inclusion, notes: p.notes, actor: actor(), auditId: createId(), now: Date.now() }),
+    add: (kitId: string, data: AddInput) =>
+      run(
+        () => { const p = kitAccessoryAddSchema.parse(data); return addM({ orgId: requireOrg(), kitId, bulkAssetId: p.bulkAssetId, name: p.name, quantity: p.quantity, inclusion: p.inclusion, notes: p.notes, actor: actor(), auditId: createId(), now: Date.now() }); },
         "Accessory added", "Accessory removed again", "Could not add the accessory",
-      );
-    },
-    update: (id: string, data: UpdateInput) => {
-      const p = kitAccessoryUpdateSchema.parse(data);
-      return run(
-        () => updateM({ orgId: requireOrg(), id, set: p, actor: actor(), auditId: createId(), now: Date.now() }),
+      ),
+    update: (id: string, data: UpdateInput) =>
+      run(
+        () => updateM({ orgId: requireOrg(), id, set: kitAccessoryUpdateSchema.parse(data), actor: actor(), auditId: createId(), now: Date.now() }),
         "Accessory updated", "Accessory change undone", "Could not update the accessory",
-      );
-    },
+      ),
     remove: (id: string) =>
       run(
         () => removeM({ orgId: requireOrg(), id, actor: actor(), auditId: createId(), now: Date.now() }),

@@ -169,6 +169,7 @@ function AddAccessoryDialog({ owner, open, onOpenChange, adding, onAdd }: {
   const submit = async () => {
     const ok = await onAdd({ ...(typed ? { name } : { bulkAssetId: bulkId }), quantity: qty, inclusion });
     if (!ok) return;
+    setSource("stock");
     setBulkId("");
     setName("");
     setQty(1);
@@ -279,9 +280,10 @@ export function ModelAccessoriesManager({ owner, accessories, canEdit = true, on
   const update = useServerMutation({
     mutationFn: async (values: { quantity: number; inclusion: Inclusion }) => {
       if (!editing) throw new Error("Nothing to edit");
-      return void (await writes.update(editing.id, values));
+      return (await writes.update(editing.id, values)) !== false;
     },
-    onSuccess: () => {
+    onSuccess: (ok) => {
+      if (ok === false) return;
       landed("Accessory updated");
       setEditing(null);
     },

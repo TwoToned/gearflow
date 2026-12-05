@@ -113,4 +113,30 @@ describe("KitAccessories", () => {
     h.toasts.find((t) => t.title === "Accessory removed")!.opts!.action!.onClick();
     await waitFor(() => expect(undo).toHaveBeenCalledWith(expect.objectContaining({ auditId: "audit2" })));
   });
+
+  it("an Edit the server refuses keeps the dialog open and shows no Undo toast", async () => {
+    h.mutations["kitAccessoriesWrites:updateNative"] = vi.fn(async () => { throw new Error("Quantity is too high."); });
+    render(<KitAccessories kitId="k1" orgId="org1" canEdit />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit Gaffer tape" }));
+    fireEvent.change(screen.getByLabelText("Quantity per asset"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(h.toasts.some((t) => /too high/.test(t.opts?.description ?? ""))).toBe(true));
+    expect(screen.getByRole("dialog", { name: /Edit Gaffer tape/ })).toBeTruthy();
+    expect(h.toasts.some((t) => t.title === "Accessory updated" || t.opts?.action?.label === "Undo")).toBe(false);
+  });
+
+  it("a bad quantity is refused through the toast, not thrown", async () => {
+    const user = userEvent.setup();
+    const add = vi.fn();
+    h.mutations["kitAccessoriesWrites:addNative"] = add;
+    render(<KitAccessories kitId="k1" orgId="org1" canEdit />);
+    fireEvent.click(screen.getByRole("button", { name: /Add/ }));
+    await user.click(screen.getByRole("combobox", { name: "Accessory is" }));
+    await user.click(await screen.findByRole("option", { name: /Typed name/ }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Clamp" } });
+    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(h.toasts.some((t) => t.title === "Could not add the accessory")).toBe(true));
+    expect(add).not.toHaveBeenCalled();
+  });
 });

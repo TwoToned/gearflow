@@ -2,7 +2,7 @@ import { v, ConvexError } from "convex/values";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireService } from "./lib/auth";
-import { accessoryChildrenOf, ensureBulkUnit, ensureSerialisedUnit, lineUnits, prepUnit, type PackedAccessoryUnit, syncLineItemRollup, resolveOrCreateContainerByLabel, removeCustomUnitAccessories } from "./lib/fulfillment";
+import { accessoryChildrenOf, packKitExtras, ensureBulkUnit, ensureSerialisedUnit, lineUnits, prepUnit, type PackedAccessoryUnit, syncLineItemRollup, resolveOrCreateContainerByLabel, removeCustomUnitAccessories } from "./lib/fulfillment";
 import { maybeAutoAdvanceProjectStatus } from "./lib/projectAutoStatus";
 import { isRelocatedAccessoryUnit, parentContainerResolver } from "./lib/accessoryRelocation";
 
@@ -501,14 +501,34 @@ async function setKitMemberUnitPrep(ctx: Ctx, child: { id: string; organizationI
   }
 }
 
+/** A kit's own extras (ACCESSORY children of the kit line, or of a nested kit's line): packed with the kit on prep via
+ *  the parent-less accessory pack, unpacked on de-prep. Their units are asset-less / bulk, never parent-unit scoped. */
+async function setKitExtrasPrep(ctx: Ctx, kitLineId: string, organizationId: string, now: number, mode: "PREP" | "DEPREP") {
+  if (mode === "PREP") {
+    await packKitExtras(ctx, organizationId, kitLineId);
+    return;
+  }
+  for (const extra of (await childLines(ctx, kitLineId, organizationId)).filter((c) => c.childKind === "ACCESSORY")) {
+    if (extra.status === "CHECKED_OUT" || extra.status === "CANCELLED") continue;
+    for (const u of await lineUnits(ctx, extra.id)) {
+      if (u.status !== "CHECKED_OUT" && u.status !== "RETURNED") await ctx.db.patch(u._id, { prepStatus: "PENDING", updatedAt: now });
+    }
+    await ctx.db.patch(extra._id, { prepStatus: "PENDING", updatedAt: now });
+    await syncLineItemRollup(ctx, extra.id);
+  }
+}
+
 async function setKitTreePrep(ctx: Ctx, parentLineItemId: string, organizationId: string, now: number, mode: "PREP" | "DEPREP") {
   const children = await childLines(ctx, parentLineItemId, organizationId);
   for (const child of children) {
+    // The kit's own extras are handled by `setKitExtrasPrep` below, never as members.
+    if (child.childKind === "ACCESSORY") continue;
     if (child.status === "CHECKED_OUT" || child.status === "CANCELLED") continue;
     if (mode === "PREP") await ctx.db.patch(child._id, { status: "CONFIRMED", prepStatus: "PACKED", updatedAt: now });
     else await ctx.db.patch(child._id, { prepStatus: "PENDING", updatedAt: now });
     if (!child.kitId) await setKitMemberUnitPrep(ctx, child, now, mode);
     for (const gc of await childLines(ctx, child.id, organizationId)) {
+      if (child.kitId && gc.childKind === "ACCESSORY") continue; // a nested kit's own extra
       if (gc.status === "CHECKED_OUT" || gc.status === "CANCELLED") continue;
       if (mode === "PREP") await ctx.db.patch(gc._id, { status: "CONFIRMED", prepStatus: "PACKED", updatedAt: now });
       else await ctx.db.patch(gc._id, { prepStatus: "PENDING", updatedAt: now });
@@ -518,6 +538,8 @@ async function setKitTreePrep(ctx: Ctx, parentLineItemId: string, organizationId
       if (!gc.kitId && gc.childKind !== "ACCESSORY") await setKitMemberUnitPrep(ctx, gc, now, mode);
     }
   }
+  await setKitExtrasPrep(ctx, parentLineItemId, organizationId, now, mode);
+  for (const nested of children.filter((c) => c.kitId && c.childKind !== "ACCESSORY")) await setKitExtrasPrep(ctx, nested.id, organizationId, now, mode);
   const parent = await lineByCuid(ctx, parentLineItemId);
   if (parent) {
     if (mode === "PREP") await ctx.db.patch(parent._id, { status: "CONFIRMED", prepStatus: "PACKED", updatedAt: now });

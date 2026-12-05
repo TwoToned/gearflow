@@ -1611,12 +1611,16 @@ async function packSingleGenericIntoContainer(
  *  asset), so checkout/return cascade them unscoped — see checkoutAccessoryChildren. */
 async function packParentlessAccessories(
   ctx: Ctx, organizationId: string, parentLineItemId: string, narrow: Set<string> | null = null,
+  /** A kit parent line carries no units of its own (its members do), so a kit's extras skip the whole-line wait. */
+  waitForWholeLine = true,
 ): Promise<PackedAccessoryUnit[]> {
   const packedNow: PackedAccessoryUnit[] = [];
-  const parent = await lineDocByCuid(ctx, parentLineItemId);
-  if (!parent) return packedNow;
-  const assigned = (await lineUnits(ctx, parentLineItemId)).reduce((n, u) => n + (u.quantity ?? 0), 0);
-  if (assigned < (parent.quantity ?? 0)) return packedNow; // wait for the whole line
+  if (waitForWholeLine) {
+    const parent = await lineDocByCuid(ctx, parentLineItemId);
+    if (!parent) return packedNow;
+    const assigned = (await lineUnits(ctx, parentLineItemId)).reduce((n, u) => n + (u.quantity ?? 0), 0);
+    if (assigned < (parent.quantity ?? 0)) return packedNow; // wait for the whole line
+  }
   const now = Date.now();
   for (const child of await accessoryChildrenOf(ctx, organizationId, parentLineItemId)) {
     // A narrowed call names a child by its line id (custom accessory) or its asset/bulk asset id.
@@ -1631,6 +1635,12 @@ async function packParentlessAccessories(
     await syncLineItemRollup(ctx, child.id);
   }
   return packedNow;
+}
+
+/** Pack a KIT parent line's own extras (its ACCESSORY children, no parent unit): the kit's prep packs them with the
+ *  kit. Reuses the parent-less accessory pack — never a second packer. */
+export async function packKitExtras(ctx: Ctx, organizationId: string, kitLineItemId: string): Promise<PackedAccessoryUnit[]> {
+  return packParentlessAccessories(ctx, organizationId, kitLineItemId, null, false);
 }
 
 /** The single asset-less unit backing a parent-less free-text accessory line; its

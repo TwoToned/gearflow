@@ -25,7 +25,7 @@ import { leaveCarriedTotalAlone, syncItemizedKitForLine } from "./lib/kitItemize
 import { loadKitBookingGate } from "./lib/kitState";
 import { takesFromPool } from "./lib/saleStockFacts";
 import { applyLineageAdd, applyLineageDelete, applyLineagePatch } from "./lib/lineagePool";
-import { expandAccessoryChildLines, reconcileLineAccessoryChildren, rescaleAccessoryChildrenToQuantity, accessoryChildrenOf, type AccessoryPlan } from "./lib/fulfillment";
+import { kitAccessoriesOf, kitCustomAccessoryKey, expandAccessoryChildLines, reconcileLineAccessoryChildren, rescaleAccessoryChildrenToQuantity, accessoryChildrenOf, type AccessoryPlan } from "./lib/fulfillment";
 import { createKitLineItemCore } from "./projectLineItems";
 import { assertKitAccessoryPlanKeys } from "./lib/kitAccessoryPlan";
 import {
@@ -1906,14 +1906,26 @@ async function loadSkipTarget(ctx: MutationCtx, id: string, organizationId: stri
   return line;
 }
 
-/** Which model-level accessory `accessoryId` is on this line: its inclusion tier, or a refusal. */
+/** Which catalog accessory `accessoryId` is on this line: its inclusion tier, or a refusal. A model line reads its
+ *  model's stock accessories; a KIT line reads the kit's own extras (a stock row by `bulkAssetId`, a free-text row by
+ *  its `k:<rowId>` key). */
 async function requireCatalogAccessory(ctx: MutationCtx, line: Doc<"projectLineItems">, accessoryId: string): Promise<"DEFAULT" | "OPTIONAL"> {
+  const inclusion = line.kitId ? await kitExtraInclusion(ctx, line, line.kitId, accessoryId) : await modelAccessoryInclusion(ctx, line, accessoryId);
+  if (!inclusion) throw new ConvexError({ code: "NOT_SKIPPABLE", message: "Only an accessory from the model's own list can be left behind for this job." });
+  return inclusion;
+}
+
+async function modelAccessoryInclusion(ctx: MutationCtx, line: Doc<"projectLineItems">, accessoryId: string) {
   const row = line.modelId
     ? await readAllOrRefuse(ctx.db.query("modelBulkAccessories").withIndex("by_modelId", (q) => q.eq("modelId", line.modelId!)), MAX_MODEL_ACCESSORIES, "This model's accessories")
     : [];
   const m = row.find((r) => r.organizationId === line.organizationId && r.bulkAssetId === accessoryId);
-  if (!m) throw new ConvexError({ code: "NOT_SKIPPABLE", message: "Only an accessory from the model's own list can be left behind for this job." });
-  return m.inclusion ?? "DEFAULT";
+  return m ? (m.inclusion ?? "DEFAULT") : null;
+}
+
+async function kitExtraInclusion(ctx: MutationCtx, line: Doc<"projectLineItems">, kitId: string, accessoryId: string) {
+  const m = (await kitAccessoriesOf(ctx, line.organizationId, kitId)).find((r) => (r.bulkAssetId ?? kitCustomAccessoryKey(r.id)) === accessoryId);
+  return m ? (m.inclusion ?? "DEFAULT") : null;
 }
 
 /**
@@ -1971,9 +1983,12 @@ export const setAccessoryExcludedNative = mutation({
   },
 });
 
+/** The key a plan names an accessory child by: a stock accessory's bulk asset, else a free-text accessory's key. */
+const accessoryChildKey = (c: { bulkAssetId?: string; customAccessoryKey?: string }): string | undefined => c.bulkAssetId ?? c.customAccessoryKey;
+
 /** A packed accessory cannot be skipped: dropping its child would delete the packing the floor already did. */
 async function assertAccessoryNotPacked(ctx: MutationCtx, line: Doc<"projectLineItems">, accessoryId: string): Promise<void> {
-  const child = (await accessoryChildrenOf(ctx, line.organizationId, line.id)).find((c) => c.bulkAssetId === accessoryId);
+  const child = (await accessoryChildrenOf(ctx, line.organizationId, line.id)).find((c) => accessoryChildKey(c) === accessoryId);
   if (!child) return;
   const units = await readAllOrRefuse(ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", child.id)), MAX_UNITS_PER_LINE, "This accessory's units");
   if (units.some((u) => u.prepStatus === "PACKED" || u.status === "CHECKED_OUT" || u.status === "RETURNED")) {
@@ -1984,7 +1999,7 @@ async function assertAccessoryNotPacked(ctx: MutationCtx, line: Doc<"projectLine
 /** The reconcile must have really done it: an asset-level accessory ignores `excluded`, so a skip that left its child
  *  standing is refused (the transaction rolls back) rather than reported as done. */
 async function assertAccessoryOutcome(ctx: MutationCtx, line: Doc<"projectLineItems">, accessoryId: string, excluded: boolean): Promise<void> {
-  const present = (await accessoryChildrenOf(ctx, line.organizationId, line.id)).some((c) => c.bulkAssetId === accessoryId);
+  const present = (await accessoryChildrenOf(ctx, line.organizationId, line.id)).some((c) => accessoryChildKey(c) === accessoryId);
   if (present === excluded) throw new ConvexError({ code: "NOT_SKIPPABLE", message: excluded ? "That accessory is fixed to this unit and cannot be left behind." : "That accessory could not be added back." });
 }
 

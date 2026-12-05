@@ -588,8 +588,21 @@ keyed `kitCustomAccessoryKey` (`k:<rowId>`). `addKitNative` takes an optional `a
 stored on the kit line; `updateAccessoryPlanNative` and `resyncProjectAccessoriesNative` accept a kit line and keep every
 existing gate (deployed lock, no bypass). A kit line's plan keys must be this kit's own rows
 (`assertKitAccessoryPlanKeys`, `convex/lib/kitAccessoryPlan.ts`). Extras carry no price, live in the kit line's version
-and never enter the ITEMIZED sum or `kitChildrenOf`; `Sync kits` (members only) is untouched. Warehouse cascades for kit
-extras are a separate step.
+and never enter the ITEMIZED sum or `kitChildrenOf`; `Sync kits` (members only) is untouched.
+
+**Kit extras in the warehouse** (`convex/warehouseOps.ts`, `checkRecordOps.ts`). The kit's own extras are ACCESSORY
+children of the KIT line (and of each nested kit's line), with no `parentUnitAssetId`. Every member cascade
+(`checkoutKitCore`, `checkinKitCore`, `undeployKitCore`, `unreturnKitCore`, `patchKitMemberUnits`,
+`serialisedKitMemberLines`) reads `kitMemberLines`, which drops `childKind === "ACCESSORY"` (raw `childLines` does not), so
+an extra is moved by exactly one path: `cascadeKitExtrasOut` / `In` / `Reverse`, which are the existing
+`checkoutAccessoryChildren` / `checkinAccessoryChildren` / `reverseAccessoryChildren` with the kit line as parent. Kit prep
+packs them with the kit (`setKitExtrasPrep` → `packKitExtras`, the parent-less accessory pack minus its whole-line wait,
+because a kit line holds no units): a stock extra gets one bulk unit, a free-text extra one asset-less unit that touches no
+asset. Like every accessory child, an extra never adjusts the shelf count on deploy or return. A deploy moves only what
+was packed, so an unpacked Default is still the deploy gate's to catch. `Skip for this job…` on a kit line is
+`setAccessoryExcludedNative` unchanged except that the catalogue it checks is the kit's `kitAccessories` (stock by
+`bulkAssetId`, free text by its `k:` key); the packed gate and the exact Undo are the same. Tests:
+`convex/kitAccessoriesWarehouse.test.ts`.
 
 ## Not in v1
 

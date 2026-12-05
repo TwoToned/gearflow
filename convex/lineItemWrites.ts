@@ -2482,12 +2482,8 @@ export const addKitNative = mutation({
     // kit.bulkItems.length. parentItem.description === kitLabel (the parent line's
     // description is `${assetTag} - ${name}`), so the summary reads it from kitLabel.
     if (emitActivity === true) {
-      const memberChildren = await ctx.db
-        // VERSION-SCOPE: safe — child/group rows are always stamped with their parent's versionId at write time (insert-side stamping + materializeVersionRowsNative's FK remap), and reached here only via an already-resolved, version-specific parent id — never mixes versions.
-        .query("projectLineItems")
-        .withIndex("by_parentLineItemId", (q) => q.eq("parentLineItemId", id))
-        .collect();
-      const memberCount = memberChildren.filter((c) => c.organizationId === organizationId).length;
+      // Real members only: the kit's extras are ACCESSORY children of the same parent (`kitChildrenOf` excludes them).
+      const memberCount = (await kitChildrenOf(ctx, organizationId, id)).length;
       await ctx.db.insert("activityEvents", {
         orgId: organizationId,
         actorUserId: actor.userId,

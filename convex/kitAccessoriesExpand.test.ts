@@ -155,4 +155,60 @@ describe("kit accessories expand on a kit line", () => {
     await addKit(t);
     expect((await extras(t)).every((c) => c.versionId === "v-p1")).toBe(true);
   });
+
+  test("kit_added memberCount counts real members, not extras", async () => {
+    const t = makeT();
+    await seed(t);
+    await addKit(t, { emitActivity: true });
+    expect((await extras(t)).length).toBe(2);
+    const events = await t.run((ctx) => ctx.db.query("activityEvents").collect());
+    const added = events.find((e) => e.action === "kit_added");
+    expect(added?.summary).toContain("(1 item)");
+  });
+
+  test("a kitAccessories row of another org on the same kitId is ignored by expansion", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run((ctx) => ctx.db.insert("kitAccessories", { organizationId: "org_2", kitId: "k1", addedById: "u2", id: "ka-x", bulkAssetId: "bOther", quantity: 5 }));
+    await addKit(t);
+    expect(await keys(t)).toEqual(["bDef", kitCustomAccessoryKey("ka-txt")].sort());
+  });
+
+  test("a plan.custom entry reusing one of the kit's own k: keys is refused", async () => {
+    const t = makeT();
+    await seed(t);
+    const custom = [{ key: kitCustomAccessoryKey("ka-txt"), name: "Sneaky", quantityPerParent: 1 }];
+    await expect(addKit(t, { accessoryPlan: { excluded: [], added: [], custom } })).rejects.toThrow();
+    await addKit(t);
+    await expect(updatePlan(t, { excluded: [], added: [], custom })).rejects.toThrow();
+  });
+
+  test("a stock kit extra counts as stock demand on the overbooking board, like a model bulk accessory", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      // Only 3 cables exist; each job's kit carries a Default extra of 2 of them.
+      for (const [id, qty] of [["bDef", 3], ["bOpt", 0], ["bOther", 0]] as const) {
+        const ba = await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", id)).first();
+        await ctx.db.patch(ba!._id, { totalQuantity: qty, availableQuantity: qty });
+      }
+      await ctx.db.insert("kits", { id: "k3", organizationId: ORG, assetTag: "KIT-3", name: "Rack 3", status: "AVAILABLE", condition: "GOOD", isActive: true, createdAt: NOW, updatedAt: NOW });
+      await ctx.db.insert("kitAccessories", { organizationId: ORG, kitId: "k3", addedById: USER, id: "ka-k3", bulkAssetId: "bDef", quantity: 2 });
+      for (const [id, status] of [["p1", "CONFIRMED"], ["p2", "CONFIRMED"]] as const) {
+        if (id === "p2") {
+          await ctx.db.insert("projects", { id: "p2", organizationId: ORG, projectNumber: "P2", name: "Gig 2", status, isTemplate: false, liveVersionId: "v-p2", createdAt: NOW, updatedAt: NOW });
+          await ctx.db.insert("projectVersions", { id: "v-p2", organizationId: ORG, projectId: "p2", number: 1, contentState: "ready", createdAt: NOW, createdById: "u1" });
+        }
+        const p = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", id)).first();
+        await ctx.db.patch(p!._id, { status, rentalStartDate: NOW, rentalEndDate: NOW + 2 * 86_400_000 });
+      }
+    });
+    // Two jobs overlap, so the same kit cannot be on both: each job books its own kit, both carrying the same cable extra.
+    await addKit(t);
+    await t.withIdentity(asUser).mutation(api.lineItemWrites.addKitNative, {
+      id: "kl2", organizationId: ORG, projectId: "p2", kitId: "k3", pricingMode: "KIT_PRICE", kitLabel: "KIT-3 - Rack 3", emitActivity: false, actor: ACTOR, auditId: "log9", now: NOW,
+    });
+    const board = await t.withIdentity(asUser).query(api.overbookingBoard.bundle, { orgId: ORG, rangeStart: NOW - 86_400_000, rangeEnd: NOW + 10 * 86_400_000 });
+    expect(board.gearHard.find((r) => r.modelId === "cable")).toMatchObject({ qty: 1 });
+  });
 });

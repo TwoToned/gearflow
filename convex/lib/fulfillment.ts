@@ -1167,13 +1167,13 @@ export async function kitAccessoriesOf(ctx: Ctx, organizationId: string, kitId: 
 /** The wanted set for a kit parent line: the kit's stock extras go through the SAME `isWantedModelBulk` /
  *  `resolveWantedModelBulkEntry` a model's bulk accessories do, its free-text extras through `isCustomAccessoryOn`
  *  (keyed `kitCustomAccessoryKey`) — one plan-application rule, a different template source. */
-async function wantedSetForKit(ctx: Ctx, parentLine: ReconcileParentLine, plan: AccessoryPlan | null): Promise<WantedSet> {
+async function wantedSetForKit(ctx: Ctx, parentLine: ReconcileParentLine, kitId: string, plan: AccessoryPlan | null): Promise<WantedSet> {
   const wantBulk: WantedBulk = new Map();
   const wantCustom: WantedCustom = new Map();
   const excluded = new Set(plan?.excluded ?? []);
   const added = new Map((plan?.added ?? []).map((a) => [a.bulkAssetId, a]));
   const parentQty = Math.max(parentLine.quantity, 1);
-  for (const r of await kitAccessoriesOf(ctx, parentLine.organizationId, parentLine.kitId!)) {
+  for (const r of await kitAccessoriesOf(ctx, parentLine.organizationId, kitId)) {
     if (r.bulkAssetId) {
       const b = { bulkAssetId: r.bulkAssetId, quantity: r.quantity, inclusion: r.inclusion };
       if (isWantedModelBulk(b, excluded, added)) wantBulk.set(b.bulkAssetId, await resolveWantedModelBulkEntry(ctx, b, added, parentQty));
@@ -1205,7 +1205,7 @@ function wantedKitCustomEntry(
  *  stays under the complexity ratchet (R-3.6). */
 async function computeWantedAccessorySet(ctx: Ctx, parentLine: ReconcileParentLine, plan: AccessoryPlan | null): Promise<WantedSet> {
   let base: WantedSet = { wantSerialised: new Map(), wantBulk: new Map(), wantCustom: new Map() };
-  if (parentLine.kitId) base = await wantedSetForKit(ctx, parentLine, plan);
+  if (parentLine.kitId) base = await wantedSetForKit(ctx, parentLine, parentLine.kitId, plan);
   else if (parentLine.assetId) base = await wantedSetForAsset(ctx, parentLine.organizationId, parentLine.assetId, plan);
   else if (parentLine.modelId) base = await wantedSetForModel(ctx, parentLine, plan);
   const wantCustom = await resolveCustomAccessories(

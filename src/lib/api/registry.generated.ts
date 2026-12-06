@@ -52046,6 +52046,58 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "projectServicesWrites.undoCreateServiceNative",
+    "module": "projectServicesWrites",
+    "fn": "undoCreateServiceNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "forwardAuditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "17187b363c499e66",
+    "returnsSha": "cb08e80e61dcbd4a",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "projectServicesWrites.undoDuplicateServiceNative",
     "module": "projectServicesWrites",
     "fn": "undoDuplicateServiceNative",
@@ -76977,10 +77029,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1478,
-  agentReachable: 830,
+  total: 1479,
+  agentReachable: 831,
   queries: 510,
-  mutations: 968,
+  mutations: 969,
   agentReachableQueries: 371,
-  agentReachableMutations: 459,
+  agentReachableMutations: 460,
 } as const;

@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (830 agent-reachable)
+## Operations (831 agent-reachable)
 
 ### (uncategorised)
 - `assetsMixed.listPage` (query, scope: asset:read,bulkAsset:read)
@@ -630,6 +630,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `projectServicesWrites.duplicateServiceNative` (mutation, scope: project:update)
 - `projectServicesWrites.generateServicesNative` (mutation, scope: project:update)
 - `projectServicesWrites.shiftScheduleNative` (mutation, scope: project:update)
+- `projectServicesWrites.undoCreateServiceNative` (mutation, scope: project:update)
 - `projectServicesWrites.undoDuplicateServiceNative` (mutation, scope: project:update)
 - `projectServicesWrites.updateServiceNative` (mutation, scope: project:update)
 - `projectServicesWrites.updateServiceStatusNative` (mutation, scope: project:update)

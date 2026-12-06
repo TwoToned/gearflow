@@ -642,7 +642,8 @@ equipment revenue, derived on read behind the job-cost line, never stored. FEATU
 ### The crew planner — one call-verb table, mail has no Undo
 Which planner verb a crew call offers (Offer / Confirm / Cancel) comes from ONE
 table, `convex/lib/crewCallTransitions.ts` (`canCrewCall`; `Mark unconfirmed` is its `unconfirm` row, CONFIRMED only, no mail,
-exact `undoMarkUnconfirmedManyNative`; `Message <name>…` is `sendCrewMessage`, confirm first, no Undo, crew only): the server gates
+exact `undoMarkUnconfirmedManyNative`; a hand-set status is its `set` row, every status, no mail, `setStatusManyNative` with the
+ids-only exact `undoSetStatusManyNative`; `Message <name>…` is `sendCrewMessage`, confirm first, no Undo, crew only): the server gates
 (`confirmManyNative`, `cancelManyNative`, `sendCrewOffers`) and the planner menus
 read it, so add a status there, not in a menu. `sendCrewOffers` refuses a call
 that is not PENDING/OFFERED (it would knock a yes back to OFFERED). Offer and
@@ -653,7 +654,9 @@ batches of `MAX_CREW_MAIL_BATCH`. The week starts on the ORG's week start
 (`useOrgWeekStartsOn`); a multi-day service is checked on every day it covers.
 The planner reads `plannerData` / `openCalls` as live subscriptions keyed on the URL week;
 editing a call stays on the job's Logistics tab (`updateNative` is a full
-replace). FEATUREDOCS/31 "Crew Planner".
+replace). Adding crew on a job (to a service or the whole job, Pending or Confirmed) is ONE `createManyNative` call
+(`serviceId`, `status`) with its `undoCreateManyNative`, never a loop of single creates. FEATUREDOCS/31 "Crew Planner"
+and "Crew on the job".
 
 ### Discount: the AMOUNT is stored, the PERCENTAGE is derived
 `projectLineItems.discount` / `projectGroups.discount` are always the **resolved

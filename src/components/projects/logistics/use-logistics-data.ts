@@ -18,8 +18,8 @@ import { useProjectCrewLiveSync } from "@/hooks/use-project-crew";
 import { useActiveOrganization } from "@/lib/auth-client";
 import type { LogisticsService } from "@/lib/logistics-model";
 import { api } from "../../../../convex/_generated/api";
-import type { CrewAssignmentRow } from "./people-view";
-import type { ServiceTemplateLite } from "./add-service-bar";
+import type { CrewAssignmentRow } from "./crew-view";
+import type { ServiceTemplateLite } from "./add-service";
 
 export type Conflict = { severity: "hard" | "soft"; label: string };
 

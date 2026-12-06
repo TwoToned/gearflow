@@ -108,14 +108,14 @@ function ExpandHarness() {
 }
 
 describe("Expand all / Collapse all", () => {
-  it("opens and closes every row's crew", async () => {
+  it("every row's crew starts open; Collapse all closes them and Expand all opens them again", async () => {
     const user = userEvent.setup();
     render(<ExpandHarness />);
-    expect(screen.queryByText("Priya K")).toBeNull();
-    await user.click(screen.getByText("expand"));
     expect(screen.getByText("Priya K")).toBeTruthy();
     await user.click(screen.getByText("collapse"));
     expect(screen.queryByText("Priya K")).toBeNull();
+    await user.click(screen.getByText("expand"));
+    expect(screen.getByText("Priya K")).toBeTruthy();
   });
 });
 

@@ -36,7 +36,7 @@ export function WhenCell({ s }: { s: LogisticsService }) {
   const Icon = isClientServiceType(s.type) ? Building2 : Truck;
   return (
     <div className="min-w-0">
-      <div className="t-mono text-table-cell text-ink">{whenText(s) || "—"}</div>
+      <div className="t-mono whitespace-nowrap text-table-cell text-ink">{whenText(s) || "—"}</div>
       {truck && (
         <div className="flex items-center gap-1 text-caption text-link">
           <Icon className="size-3 shrink-0" aria-hidden />
@@ -70,9 +70,10 @@ export function ChargeCell({ s, showCost }: { s: LogisticsService; showCost: boo
   const internal = !priced && hasMoney(s.costTotal);
   return (
     <div className="text-right">
-      <div className="t-mono text-table-cell text-ink">{priced ? formatCurrency(Number(s.lineTotal), undefined, { cents: false }) : internal ? "internal" : "—"}</div>
+      {/* `internal` is a word, so it prints in the body font; only a figure is mono. */}
+      <div className={cn("whitespace-nowrap text-table-cell", priced ? "t-mono text-ink" : "text-muted")}>{priced ? formatCurrency(Number(s.lineTotal), undefined, { cents: false }) : internal ? "internal" : "—"}</div>
       {priced && <div className="text-caption text-muted">on quote</div>}
-      {cost && <div className={cn("t-mono text-caption", cost.negative ? "text-t-out" : "text-muted")}>{cost.text}</div>}
+      {cost && <div className={cn("t-mono whitespace-nowrap text-caption", cost.negative ? "text-t-out" : "text-muted")}>{cost.text}</div>}
     </div>
   );
 }

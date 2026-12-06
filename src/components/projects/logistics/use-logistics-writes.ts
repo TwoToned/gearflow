@@ -15,6 +15,7 @@ import { refreshProjectDetail } from "@/hooks/use-project-detail";
 import { refreshProjectServices, refreshProjectServicesSummary } from "@/hooks/use-project-services";
 import { useProjectServiceWrites } from "@/hooks/use-project-service-writes";
 import { daysBetween, dayKeyOf, reverseMoves, type LogisticsService, type ServiceStatus, type ShiftMove } from "@/lib/logistics-model";
+import { assignmentStatusLabels } from "@/lib/status-labels";
 import { sendCrewOffers } from "@/server/crew-communication";
 
 type Undo = () => Promise<void>;
@@ -80,16 +81,36 @@ export function useLogisticsWrites(projectId: string) {
     );
   };
 
-  const setCrewStatus = (rows: { id: string; status: string }[], status: string) => {
-    const prev = new Map(rows.map((r) => [r.id, r.status]));
-    const ids = rows.map((r) => r.id);
-    return run(
-      () => asg.bulkStatus(ids, status),
-      () => (ids.length === 1 ? "Status updated" : `Updated ${plural(ids.length, "assignment")}`),
-      async () => {
-        for (const [p, group] of groupByPrevious(ids, prev)) await asg.bulkStatus(group, p);
-      },
-    );
+  /**
+   * Set crew calls' status by hand (`setStatusManyNative`: the ONE verb table's `set`, no mail). The Undo
+   * is the server's exact one, ids + the forward audit ids only; a call someone changed since is kept and
+   * named, never overwritten.
+   */
+  const setCrewStatus = async (rows: { id: string }[], status: string) => {
+    try {
+      const r = await asg.setStatusMany(rows.map((x) => x.id), status);
+      refreshLogistics(projectId);
+      const word = assignmentStatusLabels[status] ?? status;
+      const skipped = r.skipped.length ? ` · ${r.skipped.length} skipped (${[...new Set(r.skipped.map((k) => k.reason))].join(", ")})` : "";
+      if (r.changed.length === 0) { toast.success(`Nothing changed${skipped}`); return; }
+      const changed = r.changed;
+      toast.success(`${changed.length === 1 ? "Set" : `Set ${plural(changed.length, "call")}`} to ${word}${skipped}`, {
+        action: {
+          label: "Undo",
+          onClick: () => {
+            asg.undoSetStatusMany(changed).then(
+              (u) => {
+                refreshLogistics(projectId);
+                toast.success(u.kept.length ? `Undone · ${u.kept.length} kept (${[...new Set(u.kept.map((k) => k.reason))].join(", ")})` : "Undone");
+              },
+              (e: Error) => toast.error(e.message),
+            );
+          },
+        },
+      });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
   };
 
   /** Atomic shift of services + their crew calls; Undo is the same call, negative offsets. */

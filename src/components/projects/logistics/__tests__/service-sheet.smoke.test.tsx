@@ -93,11 +93,11 @@ describe("service sheet (opens)", () => {
     expect(screen.getByText(/Set a warehouse location/)).toBeTruthy();
   });
 
-  it("Pick crew hands the service id to the picker and Delete is confirmed", async () => {
+  it("Add crew hands the service id to the picker and Delete is confirmed", async () => {
     const user = userEvent.setup();
     const p = props(base());
     render(<ServiceSheet {...p} />);
-    await user.click(screen.getByRole("button", { name: /Pick crew/ }));
+    await user.click(screen.getByRole("button", { name: /Add crew/ }));
     expect(p.onPickCrew).toHaveBeenCalledWith("s1");
     await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("Delete service")).toBeTruthy();
@@ -144,7 +144,7 @@ describe("pricing lock", () => {
     const user = userEvent.setup();
     const p = props(base());
     const { rerender } = render(<ServiceSheet {...p} />);
-    // Pick crew writes immediately; the live query pushes the new assignment into the open sheet.
+    // Add crew writes immediately; the live query pushes the new assignment into the open sheet.
     const picked = base({
       crewAssignments: [{ id: "a9", status: "PENDING", estimatedCost: null, crewMember: { id: "m9", firstName: "New", lastName: "Hire", image: null } }],
     });

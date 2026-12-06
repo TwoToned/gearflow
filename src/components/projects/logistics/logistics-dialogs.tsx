@@ -12,11 +12,11 @@ import { CloneServicesDialog, CrewMessageDialog } from "../service-dialogs";
 import { ServiceSheet } from "./service-sheet/service-sheet";
 import { LogisticsDatesSheet, type ScheduleSnapshot } from "./dates-sheet";
 import type { LogisticsState } from "./logistics-state";
-import type { CrewAssignmentRow } from "./people-view";
-import { PickCrewSheet } from "./pick-crew-sheet";
+import type { CrewAssignmentRow } from "./crew-view";
+import { AddCrewSheet } from "./add-crew-sheet";
 import { SendOffersDialog, type OfferRow } from "./send-offers-dialog";
 import { refreshLogistics, type useLogisticsWrites } from "./use-logistics-writes";
-import type { ServiceTemplateLite } from "./add-service-bar";
+import type { ServiceTemplateLite } from "./add-service";
 
 export interface DialogsProps {
   projectId: string;
@@ -47,7 +47,7 @@ function ServiceEditor({ p }: { p: DialogsProps }) {
       venue={p.site.address}
       contact={p.contact}
       services={p.services}
-      onPickCrew={(id) => p.ui.setPickId(id)}
+      onPickCrew={(id) => p.ui.setAddCrew({ serviceId: id })}
       onRemoveCrew={(id) => void p.w.removeCrew([id])}
       onDelete={(id) => void p.w.deleteServices([id])}
     />
@@ -109,13 +109,14 @@ export function LogisticsDialogs({ p }: { p: DialogsProps }) {
         onViewHeld={() => { ui.setHeldOnly(true); ui.setView("people"); }}
       />
       <ServiceEditor p={p} />
-      <PickCrewSheet
-        open={ui.pickId !== null}
-        onOpenChange={(o) => !o && ui.setPickId(null)}
+      <AddCrewSheet
+        open={ui.addCrew !== null}
+        onOpenChange={(o) => !o && ui.setAddCrew(null)}
         orgId={p.orgId}
         projectId={p.projectId}
-        service={p.services.find((s) => s.id === ui.pickId) ?? null}
-        onRequestAvailability={() => { ui.setPickId(null); ui.setAvailOpen(true); }}
+        services={p.services}
+        initialServiceId={ui.addCrew?.serviceId ?? null}
+        onRequestAvailability={() => { ui.setAddCrew(null); ui.setAvailOpen(true); }}
       />
       <SendOffersDialog
         open={ui.offerIds !== null}

@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import type { LogisticsService } from "@/lib/logistics-model";
 import { schedulePatch, windowMoved, type ScheduleSnapshot } from "../dates-sheet";
 import { directionsHref } from "../day-mode";
-import { groupCrew, PEOPLE_COLUMNS, type CrewAssignmentRow } from "../people-view";
-import { rankMembers } from "../pick-crew-sheet";
+import { CREW_VIEW_COLUMNS, type CrewAssignmentRow } from "../crew-view";
+import { rankMembers } from "../add-crew-sheet";
 import { splitOffers } from "../send-offers-dialog";
 import { conflictRange } from "../use-logistics-data";
 import { quickAddValues } from "../use-quick-add";
@@ -31,12 +31,8 @@ describe("crew rows", () => {
   const a = (id: string, o: Partial<CrewAssignmentRow> = {}): CrewAssignmentRow => ({
     id, status: "PENDING", crewMember: { id: "m" + id, firstName: "A", lastName: id, email: "a@x.com" }, ...o,
   });
-  test("managers first, then phases in order, unphased last", () => {
-    const g = groupCrew([a("1", { phase: "BUMP_OUT" }), a("2"), a("3", { isProjectManager: true }), a("4", { phase: "BUMP_IN" })]);
-    expect(g.map((x) => x.title)).toEqual(["Project managers", "Bump out", "Bump in", "Other"]);
-  });
-  test("the Service column exists", () => {
-    expect(PEOPLE_COLUMNS.map((c) => c.id)).toContain("service");
+  test("the Crew view reads Role · Service · When · Status (Name is the title)", () => {
+    expect(CREW_VIEW_COLUMNS.map((c) => c.id)).toEqual(["role", "service", "when", "status"]);
   });
   test("conflict range spans every dated assignment, null when none are dated", () => {
     expect(conflictRange([a("1")])).toBeNull();

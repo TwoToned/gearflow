@@ -602,8 +602,13 @@ packs them with the kit (`setKitExtrasPrep` → `packKitExtras`, the parent-less
 because a kit line holds no units): a stock extra gets one bulk unit, a free-text extra one asset-less unit that touches no
 asset. Like every accessory child, an extra never adjusts the shelf count on deploy or return. A deploy moves only what
 was packed, so an unpacked Default is still the deploy gate's to catch: the warehouse page's one gate
-(`useDeployGate`) runs `computeMissingAccessories` over a kit line's extras too (Pack now runs the kit's own
-`prepKitChildren`; Leave logs the reason and the unpacked extra simply stays behind). `Skip for this job…` on a kit line is
+(`useDeployGate`) runs `computeMissingAccessories` over a kit line's extras too. Pack now packs EXACTLY the marked extras
+(`prepItems` with `accessoriesOnly` and no asset on the kit line: `prepUnit` routes a kit line to `packKitExtras` with the
+`includeAccessoryIds` narrow, refuses a kit not yet prepped, and never rolls up the unit-less kit line). Leave logs the
+reason, and because a kit deploys whole (no per-item narrowing) the gate hands the Leave extras' child line ids to the kit
+batch as `leaveAccessoryLineIds` (`checkOutKitsBatch` → `cascadeKitExtrasOut` → `checkoutAccessoryChildren`'s
+`leaveChildLineIds`), so a mixed Pack / Leave ships only what was packed. Scan-deploy of a kit does not open the gate.
+`Skip for this job…` on a kit line is
 `setAccessoryExcludedNative` unchanged except that the catalogue it checks is the kit's `kitAccessories` (stock by
 `bulkAssetId`, free text by its `k:` key); the packed gate and the exact Undo are the same. Tests:
 `convex/kitAccessoriesWarehouse.test.ts`.

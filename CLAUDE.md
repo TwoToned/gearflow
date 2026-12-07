@@ -1087,7 +1087,9 @@ is `kitCustomAccessoryKey` `k:<rowId>`, plan keys checked by `assertKitAccessory
 them only in `EditAccessoryPlanDialog` (`ModelAccessoriesManager` is the one list UI, owner-parameterised). Extras are out of
 `kitChildrenOf`, the `kit_added` count and an ITEMIZED kit's total, and the kit row's qty counts members only (`kitMemberCount`).
 **In the warehouse a member cascade reads `kitMemberLines` (drops ACCESSORY children) and extras move ONCE through
-`cascadeKitExtrasOut/In/Reverse`**; a new kit cascade that reads raw `childLines` moves them twice. Warehouse PDFs list extras under the kit,
+`cascadeKitExtrasOut/In/Reverse`**; a new kit cascade that reads raw `childLines` moves them twice. The deploy gate's
+Pack now packs only the marked extras (`prepItems` `accessoriesOnly` on the kit line → `packKitExtras` narrowed) and its
+Leave extras ride the kit batch deploy as `leaveAccessoryLineIds`, never a whole-kit re-prep. Warehouse PDFs list extras under the kit,
 client documents do not.
 
 ### Prisma v7

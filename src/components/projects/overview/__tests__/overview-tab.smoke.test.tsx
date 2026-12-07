@@ -44,9 +44,12 @@ vi.mock("@/hooks/use-authed-query", () => ({
   },
 }));
 const conflictsQuery = vi.fn(async () => [] as unknown[]);
+// ONE client object, as the real `useConvex()` returns: a fresh object per render would re-run the one-shot effect and
+// let a second call's answer replace the first (this test flaked on exactly that).
+const convexClient = { query: conflictsQuery };
 vi.mock("convex/react", async () => {
   const actual = await vi.importActual<typeof import("convex/react")>("convex/react");
-  return { ...actual, useConvex: () => ({ query: conflictsQuery }), useConvexAuth: () => ({ isAuthenticated: true, isLoading: false }) };
+  return { ...actual, useConvex: () => convexClient, useConvexAuth: () => ({ isAuthenticated: true, isLoading: false }) };
 });
 let canSeeActivity = true;
 vi.mock("@/hooks/use-nav-items", () => ({

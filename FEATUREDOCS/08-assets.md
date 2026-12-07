@@ -205,6 +205,7 @@ is no archived state; no Undo). Bulk: `Move contents n` and `Print bin labels n`
 A `ListPage` (`src/components/assets/models-list.tsx`, config in `src/lib/list-views/models.ts`) over
 `modelsList.listPage`: server-side search/filter/sort/paging, strip `All · With stock · No stock · Due for
 T&T · Archived` (counts from `modelsList.segmentCounts`; Due reuses the Assets list's `dueAssetMap` rule).
+A row's subtitle is category · maker · model number, less a maker or model number the name already says.
 Columns: Owned, Available (units available now: active serialised units + bulk `availableQuantity`), Day rate;
 opt-in from ⋯ › Columns: Value (replacement cost, redacted for a `noFinancials` key), Type, Tags. Page ⋯:
 Export CSV, Import CSV, Import rates…. Row ⋯ (fidelity pass): Open · Edit · Edit rates… · Assign checks… ·

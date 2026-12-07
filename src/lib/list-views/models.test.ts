@@ -56,6 +56,13 @@ describe("models list view", () => {
     expect(row.subtitle).toBe("Lighting → Heads · Martin · XB");
     expect(row.href).toBe("/assets/models/m1");
   });
+
+  it("the subtitle leaves out a maker or model number the name already says", () => {
+    const base = { id: "m2", owned: 1, available: 1, category: { name: "Microphones", parentName: "Audio" } };
+    expect(modelRowOf({ ...base, name: "4061 Lav Mic", manufacturer: "DPA", modelNumber: "4061" }).subtitle).toBe("Audio → Microphones · DPA");
+    expect(modelRowOf({ ...base, name: "Sennheiser EW-DX", manufacturer: "Sennheiser", modelNumber: null }).subtitle).toBe("Audio → Microphones");
+    expect(modelRowOf({ ...base, name: "Lav", manufacturer: "DPA", modelNumber: "4061" }).subtitle).toBe("Audio → Microphones · DPA · 4061");
+  });
 });
 
 describe("sales stock list view", () => {

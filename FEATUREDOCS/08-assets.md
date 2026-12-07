@@ -353,8 +353,8 @@ UX Phase 12 (§9d, D30-D34): a record page in the calm language of the job page.
   non-clear row with one action, the clear ones as a muted line), then `Now · Last
   scan · Value` (`asset-facts.tsx`: one component each, the same ones the context
   rail prints on every other tab, so nothing shows twice), the identity, and the
-  accessories as rows (`AssetAccessoriesManager`, read-only for callers without
-  `asset:update`). `Last scan` is read from records that already exist (scan logs and
+  accessories as rows under ONE `Accessories` heading (`AssetAccessoriesManager` adds only its
+  `Attach` button, no second label; read-only for callers without `asset:update`). `Last scan` is read from records that already exist (scan logs and
   check records; the page's own tag scan now writes one, see BK-A2 above). Cost is printed only when the server sent
   it (absent for a `noFinancials` key). The third column is `Value & owner` (an owner, or `Owned`).
 - **Where is it now** (`src/lib/asset-whereabouts.ts`): deployed (job link) /
@@ -527,7 +527,9 @@ mounts it. The model read stays the one-shot `models.detail`; every write refetc
 - **`assetHealth()`** (`convex/lib/assetHealth.ts`, pure, derived on read): the asset Overview
   checklist (test & tag, service, condition, whereabouts, double bookings, open repairs). A
   check that cannot run says `not checked` and never passes; a unit with anything unchecked
-  never reads `Ready to go`.
+  never reads `Ready to go`. A unit still out past its due-back day reads `Out, n days overdue`
+  (`daysOverdueBack`, whole UTC days), and the `Now` fact prints the same `· n days overdue` after
+  `Due back …`: one rule, never a second late formula on the page.
 - **Blank money stays blank** on the model, asset and bulk schemas (`blankableNumber`,
   `src/lib/validations/blankable.ts`).
 

@@ -134,8 +134,8 @@ export function AssetAccessoriesManager({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="t-overline text-muted">Accessories</p>
+      {/* The Overview already heads this block `Accessories`: no second label here. */}
+      <div className="flex items-center justify-end">
         <Button size="sm" variant="line" onClick={() => setOpen(true)}>
           <Plus className="mr-1 h-3.5 w-3.5" /> Attach
         </Button>

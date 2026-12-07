@@ -922,40 +922,55 @@ function SectionSelectSlot({ section }: { section: LineRowSectionData }) {
 function SectionTitle({ section, nested, phone }: { section: LineRowSectionData; nested: boolean; phone?: boolean }) {
   // On a phone the title keeps the line (`Audio Systems Hire` was cut to `A…` by `Combined price` and the subtotal):
   // the kind tag, note and flags move to the sub-line.
-  const words = (
-    <>
-      {section.kindTag && <KindTag tag={section.kindTag} />}
-      {section.note && <span className="truncate text-caption text-muted">{section.note}</span>}
-      {section.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
-    </>
-  );
-  const hasWords = !!(section.kindTag || section.note || section.flags?.length);
   return (
     <span className="min-w-0 flex-1">
       <span className="flex min-w-0 items-center gap-2">
         <ContainerIcon kind={sectionContainer(section)} />
         <span className="min-w-0 truncate text-ui-text font-semibold text-ink">{section.title}</span>
         {!phone && section.kindTag && <KindTag tag={section.kindTag} />}
-        {section.count != null &&
-          (nested ? (
-            <span className="t-mono text-muted">{section.count}</span>
-          ) : (
-            <span data-section-count className="t-mono rounded-full bg-elev px-1.5 leading-5 text-muted">{section.count}</span>
-          ))}
-        {!phone && section.note && <span className="truncate text-caption text-muted">{section.note}</span>}
-        {!phone && section.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+        <SectionCount count={section.count} nested={nested} />
+        {!phone && <SectionWords section={section} withTag={false} />}
         {section.extras}
       </span>
-      {phone && hasWords ? (
-        <span className="flex min-w-0 items-center gap-1.5 text-caption font-normal text-muted">
-          {words}
-          {section.subtitle && <span className="min-w-0 truncate">{section.subtitle}</span>}
-        </span>
-      ) : (
-        section.subtitle && <span className="block truncate text-caption font-normal text-muted">{section.subtitle}</span>
-      )}
+      <SectionSubLine section={section} phone={!!phone} />
     </span>
   );
+}
+
+/** A head's count: plain mono on a nested head, a pill on a category / case head. */
+function SectionCount({ count, nested }: { count: LineRowSectionData["count"]; nested: boolean }) {
+  if (count == null) return null;
+  if (nested) return <span className="t-mono text-muted">{count}</span>;
+  return (
+    <span data-section-count className="t-mono rounded-full bg-elev px-1.5 leading-5 text-muted">
+      {count}
+    </span>
+  );
+}
+
+/** A head's note and flag words (and its kind tag when `withTag`). */
+function SectionWords({ section, withTag }: { section: LineRowSectionData; withTag: boolean }) {
+  return (
+    <>
+      {withTag && section.kindTag && <KindTag tag={section.kindTag} />}
+      {section.note && <span className="truncate text-caption text-muted">{section.note}</span>}
+      {section.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+    </>
+  );
+}
+
+/** Under a head's title: the subtitle, led on a phone by the kind tag, note and flags. */
+function SectionSubLine({ section, phone }: { section: LineRowSectionData; phone: boolean }) {
+  const hasWords = !!(section.kindTag || section.note || section.flags?.length);
+  if (phone && hasWords) {
+    return (
+      <span className="flex min-w-0 items-center gap-1.5 text-caption font-normal text-muted">
+        <SectionWords section={section} withTag />
+        {section.subtitle && <span className="min-w-0 truncate">{section.subtitle}</span>}
+      </span>
+    );
+  }
+  return section.subtitle ? <span className="block truncate text-caption font-normal text-muted">{section.subtitle}</span> : null;
 }
 
 /** The amount and ⋯ at the end of a head that does not give them their own cells. */

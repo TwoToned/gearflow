@@ -519,6 +519,8 @@ See [FEATUREDOCS/66-finance-quotes-invoices-xero.md](./66-finance-quotes-invoice
   group FK switched from CASCADE to SET NULL in v0.10.0.0 so deleting
   a category no longer destroys its groups along with every contained
   line item)
+- Optional `subtitle` (max `CATEGORY_SUBTITLE_MAX`): a short muted line under the category's name on the Equipment tab
+  and the quote / invoice. See [Equipment tab: text lines and category subtitles](#equipment-tab-text-lines-and-category-subtitles).
 - Browser-direct mutations: `convex/projectCategoriesWrites.ts` (`createCategoryNative`,
   `updateCategoryNative`, `deleteCategoryNative`, `reorderCategoriesNative`) — the old
   `src/server/project-categories.ts` server actions are gone
@@ -629,6 +631,9 @@ line when it's added (`addLineItemSmartNative`) — `unitPrice = perUnitCharge`,
 ### Line Item Types
 - **EQUIPMENT**: Links to `modelId`, optionally `assetId`, `bulkAssetId`, or `kitId`
 - **SERVICE / LABOUR / TRANSPORT / MISC**: No asset link, just description + pricing
+- **TEXT** (a text line): the operator's own words between the gear (`Stage left`, `Rigged by our crew`), never priced,
+  counted or booked. Test it only with `isTextLine` (`convex/lib/textLine.ts`), never `type === "TEXT"`. See
+  [Equipment tab: text lines and category subtitles](#equipment-tab-text-lines-and-category-subtitles).
 - **Custom Items** (`isCustomItem: true`, type stays `EQUIPMENT`): Free-text items with no inventory reference. Set via "Custom Item" button in equipment tab. The `description` field serves as the display name. Shown with a muted "Custom" badge. Skips all availability checks and merge logic. Appears on all documents and in warehouse views.
 
 ### Custom Items
@@ -1305,6 +1310,39 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
   (`convex/lib/groupExtra.ts`), one dedicated write with an exact Undo, refused on a pricing-locked live version. See
   [74](./74-category-price-rollup-group-disclosure.md#charge-as-extra-a-member-that-bills-beside-the-bundle).
 - **Not built, by finding:** group `+ common items` (not in the prototype; only in the audit text).
+
+### Equipment tab: text lines and category subtitles
+Words on the plan that are not gear: a **text line** (a `projectLineItems` row of type `TEXT`, `convex/lib/textLine.ts`) and a
+**category subtitle** (`projectCategories.subtitle`). How they print on documents is [13-pdfs](./13-pdfs.md#text-lines-and-category-subtitles).
+
+- **Adding a text line.** Three ways, all through the ONE write `lineItemTextWrites.addTextLineNative` (max `TEXT_LINE_MAX`,
+  blank refused, checked first in the browser with the server's own `checkTextLineText`):
+  - the `+ Add` bar's `Text line` kind chip (type the words, Enter): lands in the bar's category, or uncategorised;
+  - a category head's ⋯ `Add a text line…`;
+  - a Project Group's ⋯ `Add a text line…` (it becomes a member of the group).
+  The toast's Undo is `undoAddTextLineNative` (ids only: the line id and the forward `auditId`).
+- **The row** is `LineRowData.kind: "text"` (`textRow` in `equipment-sections.tsx`): the words across the row, quiet, with no
+  select box, no cells, no kind tag and no flags. It sits loose in a category, inside a group (one step in, `↳`) or uncategorised,
+  and drags like any line. On desktop the words edit in place (`InlineEditableText`, blank refused). On a phone a tap opens the
+  edit dialog; a text row never opens the `RowEditorSheet`.
+- **Its ⋯** (`buildTextLineActions`, `src/lib/row-actions/text-line.ts`) has only the verbs words have: `Edit text…`,
+  `Move to category…`, `Move to group…`, and `Delete` (red, last, confirmed). There is no comment, marker, ROI, optional, price or
+  accessory verb. An edit is `editTextLineNative` (a toast with Undo `undoEditTextLineNative` only when something changed); Delete is
+  `removeTextLineNative` (Undo `undoRemoveTextLineNative`). The moves are the ordinary line moves.
+- **A category subtitle** shows as the category head's muted sub-line. The head's ⋯ offers `Add a subtitle…` or, once there is one,
+  `Edit subtitle…`, which opens a one-field dialog (max `CATEGORY_SUBTITLE_MAX`; leaving it blank removes it). The ONE write is
+  `projectCategoriesWrites.setCategorySubtitleNative`; its toast's Undo is `undoSetCategorySubtitleNative` (ids only).
+- **These verbs exist only for a caller who can manage line items** (the tab's `canDragEquipment`); without it the row has no
+  inline editor and an empty ⋯ (absent, never disabled).
+- **A text line never counts.** It is left out of:
+  - the category head's count, the Uncategorised count, the group's `Group · n` tag, its `n members` sub-line and its ⋯ counts;
+  - `summarizeBucket` / `summarizeJob` (lines, unpriced, subtotal: `countsAsLine` in `equipment-summary.ts`);
+  - the row model (never `Unpriced`) and the bulk index (`indexSelectableLines`), so it is never ticked or bulk-edited;
+  - every Filter word except `All` (Find still matches its words);
+  - `countTopLevelLineItemsByProject` (the Jobs list's line count);
+  - the new-job wizard's What step, which neither lists nor counts it (`wizard-sections.ts`).
+  `mapLineItemDoc` maps it to quantity 0, no price, no total and an empty status, so nothing downstream reads a default price or
+  `quantity 1`. The Packing tab already skips it (`isPlannableLine` plans only `EQUIPMENT`).
 
 ## Jobs list, run 2 (bulk Assign PM, No dates yet, Export this view)
 - **Bulk `Assign PM…`** is ONE write over `projects.projectManagerId`: `projectPmBulkWrites.assignManagerManyNative` (the

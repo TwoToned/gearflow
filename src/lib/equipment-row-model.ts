@@ -17,6 +17,7 @@ import type { Fact, FactColumn, RowFlag, RowKind, RowKindTag } from "@/lib/primi
 import { getStatusIntent } from "@/lib/status-colors";
 import { subHireStatusLabels } from "@/lib/status-labels";
 import { GEAR_STAGE_LABELS, type GearStageKey } from "@/lib/vocabulary";
+import { isTextLine } from "../../convex/lib/textLine";
 
 /**
  * The desktop columns the Equipment list shows, in order (spec §7.1): select · Item · Availability · Qty · Unit ·
@@ -57,6 +58,7 @@ function numOrNull(v: unknown): number | null {
 }
 
 export function rowKind(item: LineItemData): RowKind {
+  if (isTextLine(item)) return "text";
   const d = describeRow(item);
   if (d.source === "container") return "container";
   if (d.isKit) return "kit";
@@ -154,9 +156,11 @@ function numOrNullPrice(item: LineItemData): number | null {
 /**
  * A blank price is a missing price, not a $0 one: both a locked-add and a null
  * read as Unpriced. The ONE definition: the row flag, the category head, the
- * footer count and the `Unpriced` filter all read it.
+ * footer count and the `Unpriced` filter all read it. A text line has no price to
+ * miss (it is words, convex/lib/textLine.ts), so it is never Unpriced.
  */
 export function isUnpricedLine(item: LineItemData): boolean {
+  if (isTextLine(item)) return false;
   return !!item.pricedUnderLock || (!item.isKitChild && numOrNullPrice(item) == null && !item.isContainerLineItem);
 }
 

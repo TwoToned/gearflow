@@ -123,6 +123,13 @@ export function overdueDays(t: Pick<TestTagSource, "state" | "nextDueDate">, now
   return t.state === "OVERDUE" && t.nextDueDate != null ? Math.max(1, Math.floor((now - t.nextDueDate) / 86_400_000)) : undefined;
 }
 
+/** The row title: the description, less a trailing `(TAG)` that only repeats the item's own tag (the subtitle prints it). */
+function rowTitle(description: string, tag: string): string {
+  const suffix = ` (${tag})`;
+  const cut = description.toLowerCase().endsWith(suffix.toLowerCase()) ? description.slice(0, -suffix.length).trim() : description;
+  return cut || description;
+}
+
 export function testTagRowOf(t: TestTagSource, menu?: ActionMenuSpec): LineRowData {
   const facts: Record<string, Fact> = {
     lastTest: dateFact(t.lastTestDate),
@@ -134,7 +141,7 @@ export function testTagRowOf(t: TestTagSource, menu?: ActionMenuSpec): LineRowDa
     profile: textFact(t.profile),
     asset: textFact(t.linkedAsset?.assetTag),
   };
-  return { id: t.id, kind: "asset", title: t.description, subtitle: t.testTagId, facts, status: testTagStatus(t), menu, href: `/test-and-tag/${t.id}` };
+  return { id: t.id, kind: "asset", title: rowTitle(t.description, t.testTagId), subtitle: t.testTagId, facts, status: testTagStatus(t), menu, href: `/test-and-tag/${t.id}` };
 }
 
 // ─── Export ──────────────────────────────────────────────────────────────

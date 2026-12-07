@@ -199,7 +199,6 @@ export function MaintenanceRecord({ id, orgId }: { id: string; orgId: string | u
   return (
     <>
       <RecordShell
-        crumb={{ label: "Maintenance", href: "/maintenance" }}
         title={record.title}
         status={{ label: word.label, intent: word.intent, outline: word.outline }}
         meta={[maintenanceTypeLabels[record.type] ?? formatLabel(record.type), `${assetCount} asset${assetCount === 1 ? "" : "s"}`, record.assignedTo?.name].filter(Boolean)}

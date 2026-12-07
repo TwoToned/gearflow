@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { PageMeta } from "@/components/layout/page-meta";
@@ -55,7 +54,7 @@ function identityOf(meta: React.ReactNode[]): string {
 }
 
 export function RecordShell({
-  crumb,
+  parent,
   title,
   status,
   meta,
@@ -68,8 +67,11 @@ export function RecordShell({
   rail,
   phonePrimary,
 }: {
-  /** The list this record lives in: `Clients › name` links back. */
-  crumb: { label: string; href: string };
+  /**
+   * The record a nested page sits under (an order's supplier), named in the shell's trail. The trail is the top
+   * bar's (`Clients › Abu Thomas`); the page draws no second copy of it.
+   */
+  parent?: string;
   title: string;
   status: StatusValue;
   meta: React.ReactNode[];
@@ -94,14 +96,7 @@ export function RecordShell({
   return (
     <RecordBulkProvider value={setBulkActive}>
     <div className="flex flex-col gap-4">
-      <PageMeta title={title} />
-      <nav aria-label="Breadcrumb" className="text-caption text-muted">
-        <Link href={crumb.href} className="hover:text-ink">
-          {crumb.label}
-        </Link>
-        <span aria-hidden="true"> › </span>
-        <span className="text-ink-2">{title}</span>
-      </nav>
+      <PageMeta title={title} parent={parent} />
       <DetailHeader title={title} status={status} meta={meta} onEdit={onEdit} editAsPrimary primary={primary} menu={menu} phoneIdentity={phoneIdentity ?? identityOf(meta)} strip={banner} />
       <TabStrip items={tabs.map(({ panel: _panel, ...item }) => item)} value={active.value} onValueChange={setTab} idPrefix="rec" />
       <div className={cn("grid gap-8", showRail && "lg:grid-cols-[minmax(0,1fr)_260px]")} role="tabpanel" aria-labelledby={`rec-${active.value}`}>

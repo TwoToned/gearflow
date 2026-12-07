@@ -83,7 +83,6 @@ describe("RecordRows", () => {
 describe("RecordShell phone primary", () => {
   const shell = (bulk: boolean) => (
     <RecordShell
-      crumb={{ label: "Clients", href: "/clients" }}
       title="Hilton"
       status={{ label: "Active", intent: "success" }}
       meta={[]}

@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { buildTrail, type Crumb } from "@/lib/breadcrumbs";
+import { buildTrail, TRAIL_SEP, type Crumb } from "@/lib/breadcrumbs";
 import { NavLink } from "@/components/layout/nav-link";
 import { NAV_FOCUS } from "@/components/layout/nav-tone";
 import { ShellHeaderProvider } from "@/components/layout/shell-header";
@@ -31,20 +31,23 @@ export function BreadcrumbProvider({ children }: { children: React.ReactNode }) 
  * `undefined` (still loading) shows nothing rather than a raw id; the label is
  * cleared when the page unmounts so the next page never inherits it.
  */
-export function useBreadcrumbs(entityLabel: string | undefined): void {
+export function useBreadcrumbs(entityLabel: string | readonly (string | undefined)[] | undefined): void {
   const ctx = useContext(BreadcrumbContext);
   const setLabel = ctx?.setEntityLabel;
+  // A nested record names its parent too (`[supplier, order]`); joined into ONE string so an equal array from a
+  // fresh render never re-sets the context. A missing label (still loading) is simply omitted, never a raw id.
+  const key = entityLabel == null || typeof entityLabel === "string" ? entityLabel : entityLabel.some(Boolean) ? entityLabel.map((l) => l ?? "").join(TRAIL_SEP) : undefined;
   useEffect(() => {
-    setLabel?.(entityLabel);
+    setLabel?.(key);
     return () => setLabel?.(undefined);
-  }, [entityLabel, setLabel]);
+  }, [key, setLabel]);
 }
 
 /** The current trail (route segments from NAV + the page's entity label). */
 export function useTrail(): Crumb[] {
   const pathname = usePathname();
   const ctx = useContext(BreadcrumbContext);
-  return useMemo(() => buildTrail(pathname, ctx?.entityLabel), [pathname, ctx?.entityLabel]);
+  return useMemo(() => buildTrail(pathname, ctx?.entityLabel?.split(TRAIL_SEP)), [pathname, ctx?.entityLabel]);
 }
 
 /** `Jobs › #2341 Hilton › Equipment` — each segment a link, the last one ink. */

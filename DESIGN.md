@@ -472,6 +472,9 @@ Parent > Current Page
 Parent > Entity Name > Edit
 ```
 `ChevronRight` separator (3×3), `t-small text-fg-3`, links `hover:text-fg`.
+The trail lives ONCE, in the shell's top bar (`buildTrail`); a page never draws a second copy above its header. A
+nested record names its parent (`Suppliers › Factory Sound › FQ-20836`, `PageMeta parent`), and a word between two
+ids (`orders`) is the parent's tab, not a crumb.
 
 ### Section Headers
 Use the registry `SectionHeader` component. Two variants:

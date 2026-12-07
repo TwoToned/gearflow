@@ -487,7 +487,6 @@ export default function CrewMemberDetailPage({
   return (
     <>
       <RecordShell
-        crumb={{ label: "Crew", href: "/crew" }}
         title={fullName}
         status={statusWord}
         meta={[member.crewRole?.name ?? "No role assigned", member.department, crewMemberTypeLabels[member.type] || formatLabel(member.type), displayEmail, member.phone].filter(Boolean)}

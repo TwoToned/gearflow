@@ -35,6 +35,9 @@ const SEGMENT_LABELS: Record<string, string> = {
   "my-tasks": "My tasks",
 };
 
+/** Joins a page's record labels into the one context string (`useBreadcrumbs`); never appears in a label. */
+export const TRAIL_SEP = "\u001F";
+
 /** A cuid / uuid-looking segment: a record id, never display text. */
 export function isIdSegment(segment: string): boolean {
   return /^[a-z0-9_-]{20,}$/i.test(segment) || /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(segment);
@@ -66,34 +69,45 @@ function leadingCrumbs(item: NavItem, pathname: string): { crumbs: Crumb[]; base
   return { crumbs, base };
 }
 
-function tailCrumbs(rest: string[], base: string, entityLabel: string | undefined): Crumb[] {
+/** A word between two ids (`/suppliers/:id/orders/:id`'s `orders`): the parent record's tab, not a page of its own. */
+const isParentTab = (segs: string[], i: number): boolean => i > 0 && i + 1 < segs.length && isIdSegment(segs[i - 1]) && isIdSegment(segs[i + 1]);
+
+/**
+ * The segments after the module base. Record labels fill the id segments from the DEEPEST up (a single label
+ * names the record the page is about; `[supplier, order]` names both on `/suppliers/:id/orders/:id`). An id
+ * with no label is omitted, and a word BETWEEN two ids (`orders`) is a tab of the parent record, not a page.
+ */
+function tailCrumbs(rest: string[], base: string, labels: readonly string[]): Crumb[] {
   const out: Crumb[] = [];
+  const ids = rest.filter(isIdSegment).length;
   let href = base;
-  let entityUsed = false;
-  for (const seg of rest) {
+  let idIndex = 0;
+  rest.forEach((seg, i) => {
     href += `/${seg}`;
     if (isIdSegment(seg)) {
-      if (entityLabel && !entityUsed) out.push({ label: entityLabel, href });
-      entityUsed = true;
-    } else {
+      const label = labels[labels.length - (ids - idIndex)];
+      idIndex++;
+      if (label) out.push({ label, href });
+    } else if (!isParentTab(rest, i)) {
       out.push({ label: SEGMENT_LABELS[seg] ?? humanize(seg), href });
     }
-  }
+  });
   return out;
 }
 
 /** Trail for `pathname`. The last crumb has no `href`. Never empty ("Home" at worst). */
-export function buildTrail(pathname: string, entityLabel?: string): Crumb[] {
+export function buildTrail(pathname: string, entityLabel?: string | readonly string[]): Crumb[] {
+  const labels = entityLabel == null ? [] : typeof entityLabel === "string" ? [entityLabel] : entityLabel;
   const clean = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const item = findNavItem(clean);
   let crumbs: Crumb[];
   if (item) {
     const { crumbs: lead, base } = leadingCrumbs(item, clean);
     const rest = clean.slice(base.length).split("/").filter(Boolean);
-    crumbs = [...lead, ...tailCrumbs(rest, base, entityLabel)];
+    crumbs = [...lead, ...tailCrumbs(rest, base, labels)];
   } else {
     const segs = clean.split("/").filter(Boolean);
-    crumbs = tailCrumbs(segs, "", entityLabel);
+    crumbs = tailCrumbs(segs, "", labels);
   }
   if (crumbs.length === 0) crumbs = [{ label: MODULE_NAMES.home }];
   const last = crumbs.length - 1;

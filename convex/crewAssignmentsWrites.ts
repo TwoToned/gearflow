@@ -807,12 +807,33 @@ function newCallSchedule(a: NewCallBatch): { startDate?: number; endDate?: numbe
   return { startDate: s.date, endDate: s.endDate, startTime: crewStart ?? undefined, endTime: crewEnd ?? undefined, phase: serviceTypeToPhase(s.type) };
 }
 
+/** The item's role wins, then the service's. */
+const newCallRoleId = (a: NewCallBatch, item: NewCallItem): string | undefined => item.crewRoleId ?? a.service?.crewRoleId ?? undefined;
+
+/** The call's service, status and (for CONFIRMED) the confirmer stamp. */
+function newCallStatusFields(a: NewCallBatch) {
+  return {
+    ...(a.service ? { serviceId: a.service.id } : {}),
+    status: a.status, isProjectManager: false,
+    ...(a.status === "CONFIRMED" ? { confirmedAt: a.now, confirmedById: a.actor.userId } : {}),
+  };
+}
+
+/** The schedule as document fields: only what is set. */
+function newCallScheduleFields(sched: ReturnType<typeof newCallSchedule>) {
+  return {
+    ...(sched.phase ? { phase: sched.phase as AssignmentDoc["phase"] } : {}),
+    ...(sched.startDate != null ? { startDate: sched.startDate } : {}), ...(sched.startTime ? { startTime: sched.startTime } : {}),
+    ...(sched.endDate != null ? { endDate: sched.endDate } : {}), ...(sched.endTime ? { endTime: sched.endTime } : {}),
+  };
+}
+
 /**
  * Insert one unsent call (PENDING, or CONFIRMED with the confirmer stamp), priced like `createNative`
  * (member, then role); a locked job defaults to $0. On a service the item's role wins, then the service's.
  */
 async function insertNewCall(ctx: MutationCtx, a: NewCallBatch, item: NewCallItem, defaultToZero: boolean) {
-  const crewRoleId = item.crewRoleId ?? a.service?.crewRoleId ?? undefined;
+  const crewRoleId = newCallRoleId(a, item);
   if (crewRoleId) await assertRefInOrg(ctx, "crewRoles", crewRoleId, a.orgId);
   const dup = await ctx.db.query("crewAssignments").withIndex("by_cuid", (q) => q.eq("id", item.id)).first();
   if (dup) throw new ConvexError("Assignment already exists");
@@ -823,12 +844,8 @@ async function insertNewCall(ctx: MutationCtx, a: NewCallBatch, item: NewCallIte
   const doc = {
     id: item.id, organizationId: a.orgId, projectId: a.projectId, crewMemberId: item.crewMemberId,
     ...(crewRoleId ? { crewRoleId } : {}),
-    ...(a.service ? { serviceId: a.service.id } : {}),
-    status: a.status, isProjectManager: false,
-    ...(a.status === "CONFIRMED" ? { confirmedAt: a.now, confirmedById: a.actor.userId } : {}),
-    ...(sched.phase ? { phase: sched.phase as AssignmentDoc["phase"] } : {}),
-    ...(sched.startDate != null ? { startDate: sched.startDate } : {}), ...(sched.startTime ? { startTime: sched.startTime } : {}),
-    ...(sched.endDate != null ? { endDate: sched.endDate } : {}), ...(sched.endTime ? { endTime: sched.endTime } : {}),
+    ...newCallStatusFields(a),
+    ...newCallScheduleFields(sched),
     ...(estimatedCost != null ? { estimatedCost } : {}),
     createdAt: a.now, updatedAt: a.now,
   };
@@ -865,18 +882,23 @@ async function loadService(ctx: MutationCtx, serviceId: string, orgId: string): 
 async function recalcServicesAfterUndo(ctx: MutationCtx, orgId: string, serviceIds: Set<string>, rollup: ServiceRollup | undefined, now: number): Promise<void> {
   for (const serviceId of serviceIds) {
     if (rollup && rollup.id === serviceId && !(await serviceHasCrew(ctx, serviceId))) {
-      const s = await loadService(ctx, serviceId, orgId);
-      const cur = s ? rollupOf(s) : null;
-      if (s && cur && SERVICE_ROLLUP_FIELDS.every((f) => cur[f] === rollup.after[f])) {
-        const patch: Record<string, unknown> = { updatedAt: now };
-        for (const f of SERVICE_ROLLUP_FIELDS) patch[f] = rollup.before[f] ?? undefined;
-        await ctx.db.patch(s._id, patch);
-      }
+      await restoreRollupIfUntouched(ctx, orgId, rollup, now);
       continue;
     }
     await recalcServiceCostFromCrew(ctx, serviceId, orgId, now);
     await recalcServiceChargeFromCrew(ctx, serviceId, orgId, now);
   }
+}
+
+/** Put a crew-less service's roll-up back to "before", only while every field still holds what the add left. */
+async function restoreRollupIfUntouched(ctx: MutationCtx, orgId: string, rollup: ServiceRollup, now: number): Promise<void> {
+  const s = await loadService(ctx, rollup.id, orgId);
+  if (!s) return;
+  const cur = rollupOf(s);
+  if (!SERVICE_ROLLUP_FIELDS.every((f) => cur[f] === rollup.after[f])) return;
+  const patch: Record<string, unknown> = { updatedAt: now };
+  for (const f of SERVICE_ROLLUP_FIELDS) patch[f] = rollup.before[f] ?? undefined;
+  await ctx.db.patch(s._id, patch);
 }
 
 /**
@@ -986,31 +1008,9 @@ export const undoCreateManyNative = mutation({
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, a.orgId, "crew", "create");
     const actor = await resolveActor(ctx, a.actor);
-    const forward = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", a.forwardAuditId)).first();
-    const d = forward?.details as CreateManyDetails | undefined;
-    if (!forward || forward.organizationId !== a.orgId || d?.kind !== CREATE_MANY_KIND || !d.createdIds || d.serverSavedAt == null) throw new ConvexError("That assignment was not found, so it can't be undone.");
-    if (forward.userId !== actor.userId) throw new ConvexError("Only the person who assigned can undo it.");
-    assertWithinUndoWindow(d.serverSavedAt, Date.now(), "change");
-    const markerId = `undo:${a.forwardAuditId}`;
-    const marker = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", markerId)).first();
-    if (marker) throw new ConvexError("That assignment was already undone.");
-
+    const { forward, d, markerId } = await loadCreateManyForward(ctx, a.orgId, a.forwardAuditId, actor.userId);
     const created = { status: d.createdStatus ?? "PENDING", serviceIds: d.serviceIds ?? [] };
-    const kept: { id: string; crewMemberId: string; reason: string }[] = [];
-    const projectIds = new Set<string>();
-    const serviceIds = new Set<string>();
-    let removed = 0;
-    for (const id of d.createdIds) {
-      const doc = await ctx.db.query("crewAssignments").withIndex("by_cuid", (q) => q.eq("id", id)).first();
-      if (!doc || doc.organizationId !== a.orgId) continue; // already gone, or never this org's: nothing to keep or name
-      const reason = await whyCallStays(ctx, doc, created);
-      if (reason) { kept.push({ id, crewMemberId: doc.crewMemberId, reason }); continue; }
-      projectIds.add(doc.projectId);
-      if (doc.serviceId) serviceIds.add(doc.serviceId);
-      await ctx.db.delete(doc._id);
-      await bumpCountersForTable(ctx, "crewAssignments", doc, null);
-      removed++;
-    }
+    const { kept, projectIds, serviceIds, removed } = await deleteCallsStillAsCreated(ctx, a.orgId, d.createdIds ?? [], created);
     const reasons = [...new Set(kept.map((k) => k.reason))];
     // Nothing removed: no marker, so the Undo can be retried once whatever kept the calls is resolved.
     if (removed === 0) return { removed, kept, reasons };
@@ -1023,6 +1023,55 @@ export const undoCreateManyNative = mutation({
 });
 
 /**
+ * The forward `createManyNative` audit row an Undo reverses: this org's, of that kind, by this actor,
+ * inside the window and not yet undone. Throws otherwise.
+ */
+async function loadCreateManyForward(ctx: MutationCtx, orgId: string, forwardAuditId: string, userId: string) {
+  const forward = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", forwardAuditId)).first();
+  const d = forward?.details as CreateManyDetails | undefined;
+  if (!forward || forward.organizationId !== orgId || d?.kind !== CREATE_MANY_KIND || !d.createdIds || d.serverSavedAt == null) throw new ConvexError("That assignment was not found, so it can't be undone.");
+  if (forward.userId !== userId) throw new ConvexError("Only the person who assigned can undo it.");
+  assertWithinUndoWindow(d.serverSavedAt, Date.now(), "change");
+  const markerId = `undo:${forwardAuditId}`;
+  const marker = await ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", markerId)).first();
+  if (marker) throw new ConvexError("That assignment was already undone.");
+  return { forward, d, markerId };
+}
+
+/** Delete each created call still exactly as created; keep (and name) the rest. */
+async function deleteCallsStillAsCreated(ctx: MutationCtx, orgId: string, ids: string[], created: { status: string; serviceIds: string[] }) {
+  const kept: { id: string; crewMemberId: string; reason: string }[] = [];
+  const projectIds = new Set<string>();
+  const serviceIds = new Set<string>();
+  let removed = 0;
+  for (const id of ids) {
+    const doc = await ctx.db.query("crewAssignments").withIndex("by_cuid", (q) => q.eq("id", id)).first();
+    if (!doc || doc.organizationId !== orgId) continue; // already gone, or never this org's: nothing to keep or name
+    const reason = await whyCallStays(ctx, doc, created);
+    if (reason) { kept.push({ id, crewMemberId: doc.crewMemberId, reason }); continue; }
+    projectIds.add(doc.projectId);
+    if (doc.serviceId) serviceIds.add(doc.serviceId);
+    await ctx.db.delete(doc._id);
+    await bumpCountersForTable(ctx, "crewAssignments", doc, null);
+    removed++;
+  }
+  return { kept, projectIds, serviceIds, removed };
+}
+
+/** The call's own fields say it moved on since it was created (null = untouched). */
+function whyCallChanged(
+  doc: { status?: string; offeredAt?: number; respondedAt?: number; confirmedAt?: number; serviceId?: string; createdAt?: number; updatedAt?: number },
+  created: { status: string; serviceIds: string[] },
+): string | null {
+  if ((doc.status ?? "PENDING") !== created.status) return "it has moved on";
+  if (doc.serviceId && !created.serviceIds.includes(doc.serviceId)) return "it was attached to a service";
+  if (doc.updatedAt !== doc.createdAt) return "it was edited since";
+  // A CONFIRMED-created call carries the confirmer stamp from birth; only an offer or an answer moves it on.
+  const answered = doc.offeredAt != null || doc.respondedAt != null;
+  return answered || (created.status === "PENDING" && doc.confirmedAt != null) ? "it was offered" : null;
+}
+
+/**
  * Why this created call must NOT be deleted by an Undo (or null when it is still exactly as created):
  * its status must be the one it was created with (absent = PENDING) and it may sit only on the service
  * it was created on.
@@ -1032,11 +1081,8 @@ async function whyCallStays(
   doc: { id: string; status?: string; offeredAt?: number; respondedAt?: number; confirmedAt?: number; serviceId?: string; createdAt?: number; updatedAt?: number },
   created: { status: string; serviceIds: string[] },
 ): Promise<string | null> {
-  if ((doc.status ?? "PENDING") !== created.status) return "it has moved on";
-  if (doc.serviceId && !created.serviceIds.includes(doc.serviceId)) return "it was attached to a service";
-  if (doc.updatedAt !== doc.createdAt) return "it was edited since";
-  // A CONFIRMED-created call carries the confirmer stamp from birth; only an offer or an answer moves it on.
-  if (doc.offeredAt != null || doc.respondedAt != null || (created.status === "PENDING" && doc.confirmedAt != null)) return "it was offered";
+  const changed = whyCallChanged(doc, created);
+  if (changed) return changed;
   const shift = await ctx.db.query("crewShifts").withIndex("by_assignmentId", (q) => q.eq("assignmentId", doc.id)).first();
   if (shift) return "it has shifts";
   const entry = await ctx.db.query("crewTimeEntries").withIndex("by_assignmentId", (q) => q.eq("assignmentId", doc.id)).first();

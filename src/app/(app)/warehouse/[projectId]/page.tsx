@@ -52,6 +52,7 @@ import { useCaseSelection } from "@/components/warehouse/job/use-case-selection"
 import { useJobGates } from "@/components/warehouse/job/use-job-gates";
 import { useMoveToCase } from "@/components/warehouse/job/use-move-to-case";
 import { useStageActions } from "@/components/warehouse/job/use-stage-actions";
+import { stageInUrl, useOpeningStage } from "@/components/warehouse/job/use-opening-stage";
 import { useAssetPicker } from "@/components/warehouse/job/use-asset-picker";
 import { usePrepActions } from "@/components/warehouse/job/use-prep-actions";
 import { useDeployGate } from "@/components/warehouse/job/use-deploy-gate";
@@ -168,6 +169,9 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   const overbookedMap = useWarehouseOverbooked(orgId, projectId, lineItems);
   const extras = usePickExtras(projectId, warehouseWrites);
   const items = useJobItems(placed, cases.containerLabelById);
+  const stageCounts = { pick: items.pickPrepItems.length, prepped: items.preppedItems.length, out: items.checkedOutItems.length, returned: items.returnedItems.length, deprepped: items.deprepedItems.length };
+  // A link with no stage opens on the first stage holding lines: an out job opens on Out, never an empty To pick.
+  useOpeningStage(stageInUrl(searchParams), native.isLoading || !project ? null : stageCounts, setStageState);
   // `n need you` + Find (J14): ONE filter pair feeds every stage's sections.
   const [find, setFind] = useState("");
   const [onlyNeeds, setOnlyNeeds] = useState(false);
@@ -269,7 +273,6 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
     prepped: { title: "Nothing in Prepped", description: "Pick and prep items first." },
     out: { title: `Nothing in ${OUT_LABEL}`, description: "Deploy prepped gear first." },
   };
-  const stageCounts = { pick: items.pickPrepItems.length, prepped: items.preppedItems.length, out: items.checkedOutItems.length, returned: items.returnedItems.length, deprepped: items.deprepedItems.length };
   // The progress bar weighs UNITS (a 20-unit line is 20), the strip words keep counting lines.
   const unitsIn = (list: LineItem[], s: JobStage) => list.reduce((n, li) => n + stageQuantity(li, s), 0);
   const unitCounts = {

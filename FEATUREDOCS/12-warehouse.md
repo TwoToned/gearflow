@@ -23,7 +23,9 @@ Close-out`, counts on each), one `ScanDock` + result strip, one `JobTable`. The 
 Return and De-prep **tabs** below are now stages of that card; read the "Tab" headings as the stage of the
 same name. `?stage=` selects a stage; the old `?tab=` links (emails, bookmarks) alias onto it
 (`stageFromParams`: `pick-prep`→`pick`, `check-out`→`prepped`, `check-in`→`out`, `deprep`→`returned`,
-`close-out`→`closeout`). The page (`page.tsx`) stays **≤ 800 lines**, a hard test
+`close-out`→`closeout`). A link with neither (a floor card, Open job) opens on the first stage holding lines
+(`openingStage` in `job/use-opening-stage.ts`: To pick → Prepped → Out → Returned → De-prepped, else To pick), applied
+once before paint, so an out job opens on Out rather than an empty To pick. The page (`page.tsx`) stays **≤ 800 lines**, a hard test
 (`page-size.test.ts`); logic lives in `src/components/warehouse/job/use-*` hooks and dialogs.
 
 - **One scan pipeline.** Every stage's scan goes through `useWarehouseScan`: prep scans via `useScanPrep`,

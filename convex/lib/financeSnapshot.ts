@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
 import { versionRows, resolveVersionId, resolveEffectiveProjectForVersion } from "./versionScope";
 import { billsAsGroupExtra } from "./groupExtra";
+import { isTextLine } from "./textLine";
 
 export interface FinanceSnapshotLine {
   /** Mirrors `enums.InvoiceLineSourceType` (convex/lib/validators.ts).
@@ -198,6 +199,8 @@ export async function buildFinanceLines(
 
   for (const li of projectLines) {
     if (li.isKitChild || li.isOptional || li.status === "CANCELLED") continue;
+    // A text line is words on the document, never a billed row (convex/lib/textLine.ts).
+    if (isTextLine(li)) continue;
     // A priced group's flat price covers its OWN gear, so its members don't
     // bill separately — EXCEPT a sub-hire line, which carries its own client
     // charge independent of the host group's bundle price. `recalc.ts`'s

@@ -99,8 +99,18 @@ export interface StateGlyph {
 
 // ─── LineRow (§5.1) ──────────────────────────────────────────────────────
 
-/** @public Contract for the surface phases. */
+/**
+ * @public Contract for the surface phases.
+ *
+ * `text` is a TEXT row, not a record: the operator's own words across the row (a job's text line, `Stage left`).
+ * `LineRow` renders it quiet and full-width BEFORE the normal row (like a `link` row short-circuits): no select box
+ * and never in `visibleRowIds`, no facts, cells, kind tag, flags, glyphs, chips or children. `title` is the words
+ * (the accessible name and the phone's text), `titleNode` its desktop inline editor, `menu` its ⋯ and `onOpen` the
+ * whole-row open (the phone's tap). It is sortable like any row: `wrapRow` wraps it and `dragHandle` sits before the
+ * words. At depth 1 (a Project Group's member) it is indented with the faint `↳`, like any nested row.
+ */
 export type RowKind =
+  | "text"
   | "gear"
   | "kit"
   | "group"
@@ -256,7 +266,7 @@ export interface LineRowSectionData {
   count?: number;
   /** The kind tag right after the title (a Project Group's `Group · 3`, a sub-hire's `Sub-hire`). */
   kindTag?: RowKindTag;
-  /** A muted line under the title (a group's `3 members · $1,200 bundle`). */
+  /** A muted line under the title (a group's `3 members · $1,200 bundle`, a category's own subtitle). */
   subtitle?: string;
   /** Desktop + phone: small controls after the flags (a group's discussion badge). */
   extras?: ReactNode;

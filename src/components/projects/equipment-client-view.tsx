@@ -10,6 +10,7 @@ import type {
   ClientViewChild,
   ClientViewRow,
   ClientViewSection,
+  ClientViewTextRow,
   EquipmentClientView as ClientViewData,
 } from "@/lib/equipment-client-view";
 import type { StateGlyph } from "@/lib/primitives/types";
@@ -67,21 +68,38 @@ function rowMeta(row: ClientViewRow): string {
     .join(" · ");
 }
 
+function ChildLine({ child, depth }: { child: ClientViewChild; depth: 1 | 2 }) {
+  const indent = depth === 1 ? "pl-4" : "pl-8";
+  if (child.kind === "text") {
+    // A text line under a group's row: its words, quiet, no qty.
+    return (
+      <li data-client-child data-client-child-text className={cn("text-caption italic text-ink-2", indent)}>
+        <div className="whitespace-pre-line py-0.5">
+          <span>{child.name}</span>
+        </div>
+      </li>
+    );
+  }
+  return (
+    <li data-client-child className={cn("text-caption text-ink-2", indent)}>
+      <div className="flex items-baseline gap-2 py-0.5">
+        <span className="min-w-0 truncate">{child.name}</span>
+        <span className="t-mono text-muted">×{child.qty}</span>
+      </div>
+      {child.children.length > 0 && (
+        <ul>
+          <ChildLines items={child.children} depth={2} />
+        </ul>
+      )}
+    </li>
+  );
+}
+
 function ChildLines({ items, depth }: { items: ClientViewChild[]; depth: 1 | 2 }) {
   return (
     <>
       {items.map((c) => (
-        <li key={c.id} data-client-child className={cn("text-caption text-ink-2", depth === 1 ? "pl-4" : "pl-8")}>
-          <div className="flex items-baseline gap-2 py-0.5">
-            <span className="min-w-0 truncate">{c.name}</span>
-            <span className="t-mono text-muted">×{c.qty}</span>
-          </div>
-          {c.children.length > 0 && (
-            <ul>
-              <ChildLines items={c.children} depth={2} />
-            </ul>
-          )}
-        </li>
+        <ChildLine key={c.id} child={c} depth={depth} />
       ))}
     </>
   );
@@ -109,23 +127,33 @@ function Row({ row }: { row: ClientViewRow }) {
   );
 }
 
+/** A text line loose in a section: the operator's words, full width, quiet, no money. */
+function TextRow({ row }: { row: ClientViewTextRow }) {
+  return (
+    <li data-client-text={row.id} className="whitespace-pre-line py-1.5 text-caption italic text-ink-2">
+      {row.text}
+    </li>
+  );
+}
+
 function Section({ section }: { section: ClientViewSection }) {
   return (
     <section data-client-section={section.key} aria-label={section.title ?? "Other lines"} className="mt-2">
       {section.title && (
-        <div className="flex items-baseline justify-between gap-3 border-b border-line pb-1 pt-2.5">
-          <h3 className="text-ui-text font-semibold text-ink">{section.title}</h3>
-          {section.rollupText && (
-            <span className="shrink-0 text-caption text-muted">
-              {ROLLUP_SUBTOTAL_LABEL} <span className="font-mono text-ui-text font-semibold tabular-nums text-ink">{section.rollupText}</span>
-            </span>
-          )}
+        <div className="border-b border-line pb-1 pt-2.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 className="text-ui-text font-semibold text-ink">{section.title}</h3>
+            {section.rollupText && (
+              <span className="shrink-0 text-caption text-muted">
+                {ROLLUP_SUBTOTAL_LABEL} <span className="font-mono text-ui-text font-semibold tabular-nums text-ink">{section.rollupText}</span>
+              </span>
+            )}
+          </div>
+          {section.subtitle && <p data-client-section-subtitle className="text-caption text-muted">{section.subtitle}</p>}
         </div>
       )}
       <ul>
-        {section.rows.map((r) => (
-          <Row key={r.id} row={r} />
-        ))}
+        {section.rows.map((r) => (r.kind === "text" ? <TextRow key={r.id} row={r} /> : <Row key={r.id} row={r} />))}
       </ul>
     </section>
   );

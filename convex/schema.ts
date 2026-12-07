@@ -1712,7 +1712,10 @@ export default defineSchema({
     id: v.string(),
     organizationId: v.string(),
     projectId: v.string(),
-    type: v.optional(enums.LineItemType),
+    // `TEXT` = a text line (a heading or note inside a category / group): no model, quantity, price, status or
+    // stock, never money, demand or warehouse work. Written only by convex/lineItemTextWrites.ts; the one
+    // predicate is convex/lib/textLine.ts (`isTextLine`).
+    type: v.optional(enums.StoredLineItemType),
     // WS11 (#950) — set only on `type: "SALE"` lines, never inferred/derived.
     // NEW_STOCK = no rental-asset impact (decrements models.saleStockQuantity).
     // FROM_RENTAL_STOCK = sold out of owned stock (assetId -> AssetStatus
@@ -2046,6 +2049,11 @@ export default defineSchema({
     organizationId: v.string(),
     projectId: v.string(),
     name: v.string(),
+    // A short muted line under the category head ("Front of house · arrives Friday"), on the Equipment tab and
+    // under the section heading on the quote / invoice. Display only. Absent = none (blank is stored as an
+    // absent field, so "no subtitle" has one representation). Written only by
+    // `projectCategoriesWrites.setCategorySubtitleNative` (exact Undo); bounds in convex/lib/textLine.ts.
+    subtitle: v.optional(v.string()),
     // Category price rollup — `ROLLUP` prints every member line with its money
     // columns blank and ONE derived subtotal on the section header; `ITEMISED`
     // (absent = this, no backfill) is the legacy per-line pricing. Display +

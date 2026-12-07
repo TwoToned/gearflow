@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from "vitest";
 import type { DocumentLineItem } from "@/lib/pdfme/types";
-import { buildLineItemsTableModel, deriveRowDisplay, priceGatedCellText, QUOTE_TABLE_CONFIG, type TableModelConfig } from "./line-items-table-model";
+import { buildLineItemsTableModel, filterAndGroupItems, deriveRowDisplay, priceGatedCellText, QUOTE_TABLE_CONFIG, type TableModelConfig } from "./line-items-table-model";
 
 function makeItem(overrides: Partial<DocumentLineItem>): DocumentLineItem {
   return {
@@ -47,7 +47,7 @@ describe("buildLineItemsTableModel", () => {
       QUOTE_TABLE_CONFIG,
     );
     expect(model.sections.map((s) => [s.key, s.header])).toEqual([
-      ["Audio", { name: "Audio", rollupAmount: null }],
+      ["Audio", { name: "Audio", subtitle: null, rollupAmount: null }],
       ["_ungrouped", null],
     ]);
   });
@@ -72,7 +72,7 @@ describe("buildLineItemsTableModel", () => {
       ],
       QUOTE_TABLE_CONFIG,
     );
-    expect(model.sections[0].header).toEqual({ name: "Lighting", rollupAmount: 420 });
+    expect(model.sections[0].header).toEqual({ name: "Lighting", subtitle: null, rollupAmount: 420 });
   });
 
   it("numbers item rows across sections, skipping container rows", () => {
@@ -123,6 +123,55 @@ describe("buildLineItemsTableModel", () => {
     const group = makeItem({ id: "g", groupName: "Audio", isGroupRow: true, childLineItems: [member] });
     const row = buildLineItemsTableModel([group], QUOTE_TABLE_CONFIG).sections[0].rows[0];
     expect(row.kind === "item" && row.children?.[0].grandchildren.map((c) => c.id)).toEqual(["acc"]);
+  });
+});
+
+describe("text lines and category subtitles", () => {
+  const text = (over: Partial<DocumentLineItem>) => makeItem({ type: "TEXT", quantity: 0, status: "", description: "Stage left", ...over });
+
+  it("puts the category subtitle stamped on the bucket's rows on the section header", () => {
+    const model = buildLineItemsTableModel(
+      [makeItem({ id: "a", groupName: "Audio", sectionSubtitle: "Front of house" }), makeItem({ id: "b", groupName: "Audio", sectionSubtitle: "Front of house" })],
+      QUOTE_TABLE_CONFIG,
+    );
+    expect(model.sections[0].header).toEqual({ name: "Audio", subtitle: "Front of house", rollupAmount: null });
+  });
+
+  it("makes a loose text line its own row kind, in place, taking no row number", () => {
+    const model = buildLineItemsTableModel(
+      [makeItem({ id: "a", groupName: "Audio" }), text({ id: "t", groupName: "Audio" }), makeItem({ id: "b", groupName: "Audio" })],
+      { ...QUOTE_TABLE_CONFIG, showRowNumbers: true },
+    );
+    const rows = model.sections[0].rows.map((r) => (r.kind === "text" ? `text:${r.text}` : r.kind === "item" ? `${r.item.id}#${r.rowNum}` : r.kind));
+    expect(rows).toEqual(["a#1", "text:Stage left", "b#2"]);
+  });
+
+  it("a text line adds nothing to a rolled-up section's one price", () => {
+    const model = buildLineItemsTableModel(
+      [
+        makeItem({ id: "a", groupName: "Lighting", rollupCategory: true, priceHidden: true, lineTotal: 300 }),
+        text({ id: "t", groupName: "Lighting", rollupCategory: true, priceHidden: true }),
+      ],
+      QUOTE_TABLE_CONFIG,
+    );
+    expect(model.sections[0].header?.rollupAmount).toBe(300);
+  });
+
+  it("marks a text line under a group's row as a text child, with no grandchildren", () => {
+    const group = makeItem({ id: "g", groupName: "Audio", isGroupRow: true, childLineItems: [text({ id: "t", priceHidden: true }), makeItem({ id: "m", priceHidden: true })] });
+    const row = buildLineItemsTableModel([group], QUOTE_TABLE_CONFIG).sections[0].rows[0];
+    expect(row.kind === "item" && row.children?.map((c) => [c.item.id, c.isText, c.grandchildren.length])).toEqual([
+      ["t", true, 0],
+      ["m", false, 0],
+    ]);
+  });
+
+  it("never passes a status filter (it has no status), loose or under a group", () => {
+    const config = { ...WAREHOUSE, filterByStatus: ["CHECKED_OUT", ""] as string[] };
+    const { groups } = filterAndGroupItems([text({ id: "t", groupName: "Audio" }), makeItem({ id: "a", groupName: "Audio", status: "CHECKED_OUT" })], config);
+    expect(groups.get("Audio")?.map((i) => i.id)).toEqual(["a"]);
+    const onlyText = makeItem({ id: "g", groupName: "Audio", isGroupRow: true, childLineItems: [text({ id: "t2" })] });
+    expect(filterAndGroupItems([onlyText], config).groups.size).toBe(0);
   });
 });
 

@@ -1,5 +1,6 @@
 import type { Doc } from "../_generated/dataModel";
 import { computeTotals, type TotalsBundle } from "./recalc";
+import { isTextLine } from "./textLine";
 
 /**
  * Project Versioning v2, Phase 5b (#1232, parent #1221, design §5.1
@@ -150,7 +151,8 @@ function snapshotService(s: Doc<"projectServices">): CompareRowSnapshot {
  *  reconciliation step in `buildMoneyBridge` below, which would surface as a
  *  non-empty "unexplained" segment if that assumption were ever wrong. */
 function isComparableLine(li: Doc<"projectLineItems">): boolean {
-  return !li.isKitChild && !li.isOptional && li.status !== "CANCELLED";
+  // A text line is words, not a priced line (convex/lib/textLine.ts): it is never a row of the money diff.
+  return !li.isKitChild && !li.isOptional && li.status !== "CANCELLED" && !isTextLine(li);
 }
 
 /**

@@ -21,9 +21,11 @@ const VIEW: ViewData = {
     {
       key: "Lighting",
       title: "Lighting",
+      subtitle: null,
       rollupText: "$1,680.00",
       rows: [
         {
+          kind: "item",
           id: "r1",
           name: "Source Four LED",
           subtitle: null,

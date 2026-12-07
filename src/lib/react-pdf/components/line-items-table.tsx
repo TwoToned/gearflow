@@ -30,6 +30,12 @@
  * names this file's tests and callers already import are re-exported below.
  * Badges, per-unit labels and the checkbox decision stay here: only the
  * renderer reads them.
+ *
+ * Text lines (quote / invoice only — warehouse docs drop them in
+ * `structureLineItems`) render as ONE full-width cell of quiet oblique words:
+ * `TextRow` loose in a section, `TextChildRow` indented under a Project Group's
+ * row. A category's subtitle prints muted under its section heading
+ * (`GroupHeaderRow`). Helvetica only, no unicode symbols.
  */
 import type { ReactNode } from "react";
 import { Text, View } from "@react-pdf/renderer";
@@ -45,6 +51,7 @@ import {
   childQtyText,
   priceGatedCellText,
   qtyCellText,
+  textLineText,
   type ColumnDef,
   type RowDisplay,
   type TableModelChild,
@@ -171,9 +178,13 @@ function GroupHeaderRow({
   name,
   docColor,
   rollupAmount,
+  subtitle,
 }: {
   name: string;
   docColor: string;
+  /** The category's subtitle: a muted, smaller line under the heading, in the
+   *  same band. */
+  subtitle?: string | null;
   /** Category price rollup — the section's one price, already formatted. When
    *  set, the header becomes the only place this section's money appears; its
    *  rows print blank money cells. Labelled rather than bare, because a
@@ -197,10 +208,17 @@ function GroupHeaderRow({
         paddingVertical: "1.5mm",
         paddingHorizontal: "1.5mm",
         flexDirection: "row",
-        alignItems: "baseline",
+        alignItems: subtitle ? "flex-start" : "baseline",
       }}
     >
-      <Text style={{ flexGrow: 1, fontSize: FONT_SIZE.base, fontFamily: "Helvetica-Bold", color: docColor }}>{name}</Text>
+      {subtitle ? (
+        <View style={{ flexGrow: 1, flexShrink: 1 }}>
+          <Text style={{ fontSize: FONT_SIZE.base, fontFamily: "Helvetica-Bold", color: docColor }}>{name}</Text>
+          <Text style={{ fontSize: FONT_SIZE.note, color: COLORS.label, marginTop: "0.5mm" }}>{subtitle}</Text>
+        </View>
+      ) : (
+        <Text style={{ flexGrow: 1, fontSize: FONT_SIZE.base, fontFamily: "Helvetica-Bold", color: docColor }}>{name}</Text>
+      )}
       {rollupAmount != null && (
         <Text style={{ fontSize: FONT_SIZE.base, fontFamily: "Helvetica-Bold", color: docColor }}>
           {`${ROLLUP_SUBTOTAL_LABEL}  ${rollupAmount}`}
@@ -440,6 +458,34 @@ function ItemRow({
   );
 }
 
+// ─── Text lines ─────────────────────────────────────────────────────────────
+
+/** A text line loose in a section: one full-width cell of quiet oblique words
+ *  (they wrap), no row number, qty or money, no alt-row striping. */
+function TextRow({ text }: { text: string }) {
+  return (
+    <View
+      wrap={false}
+      style={{ borderBottomWidth: 0.5, borderBottomColor: COLORS.border, borderBottomStyle: "solid", paddingVertical: "1.5mm", paddingHorizontal: "1.5mm" }}
+    >
+      <Text style={{ fontSize: FONT_SIZE.base, fontFamily: "Helvetica-Oblique", color: COLORS.childText }}>{text}</Text>
+    </View>
+  );
+}
+
+/** A text line under a Project Group's row: the same full-width cell, indented
+ *  like a disclosed member. */
+function TextChildRow({ text }: { text: string }) {
+  return (
+    <View
+      wrap={false}
+      style={{ borderBottomWidth: 0.5, borderBottomColor: COLORS.border, borderBottomStyle: "solid", paddingVertical: "1.5mm", paddingHorizontal: "1.5mm", paddingLeft: "13.5mm" }}
+    >
+      <Text style={{ fontSize: FONT_SIZE.child, fontFamily: "Helvetica-Oblique", color: COLORS.childText }}>{text}</Text>
+    </View>
+  );
+}
+
 // ─── Kit / Group / Accessory children (level 2) ────────────────────────────
 
 function ChildDescriptionCell({ col, child, isNestedKit }: { col: ColumnDef; child: DocumentLineItem; isNestedKit: boolean }) {
@@ -612,6 +658,7 @@ function ChildrenBlock({ levelTwo, columns, config }: { levelTwo: TableModelChil
     <>
       {levelTwo.map((entry) => {
         const { item: child, isNestedKit, grandchildren } = entry;
+        if (entry.isText) return <TextChildRow key={child.id} text={textLineText(child)} />;
         const childName = childItemName(child);
 
         return (
@@ -680,6 +727,7 @@ export function LineItemsTable({ items, config, docColor }: { items: DocumentLin
               name={section.header.name}
               docColor={docColor}
               rollupAmount={section.header.rollupAmount == null ? null : formatCurrency(section.header.rollupAmount)}
+              subtitle={section.header.subtitle}
             />
           )}
           {section.rows.map((row) => {
@@ -694,6 +742,7 @@ export function LineItemsTable({ items, config, docColor }: { items: DocumentLin
                 />
               );
             }
+            if (row.kind === "text") return <TextRow key={item.id} text={row.text} />;
             const { display, rowNum: idx } = row;
 
             return (

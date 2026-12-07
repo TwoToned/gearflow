@@ -98,11 +98,41 @@ describe("mapUnitDoc", () => {
   });
 });
 
+describe("mapLineItemDoc — text lines", () => {
+  it("never dresses a text line up as a 1-qty quoted item: quantity 0, no price, no status, type kept", () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const doc: any = { id: "t1", organizationId: "o", projectId: "p", type: "TEXT", description: "Stage left", categoryId: "c1", groupId: "g1", sortOrder: 30, createdAt: EPOCH, updatedAt: EPOCH };
+    const r = mapLineItemDoc(doc);
+    expect(r).toMatchObject({
+      type: "TEXT",
+      description: "Stage left",
+      categoryId: "c1",
+      groupId: "g1",
+      sortOrder: 30,
+      quantity: 0,
+      unitPrice: null,
+      lineTotal: null,
+      discount: null,
+      pricingType: "FLAT",
+      duration: 1,
+      status: "",
+    });
+  });
+
+  it("leaves a gear line's defaults alone", () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const doc: any = { id: "l1", organizationId: "o", projectId: "p", createdAt: EPOCH, updatedAt: EPOCH };
+    expect(mapLineItemDoc(doc)).toMatchObject({ type: "EQUIPMENT", quantity: 1, pricingType: "PER_DAY", duration: 1, status: "QUOTED" });
+  });
+});
+
 describe("mapCategoryDoc / mapGroupDoc", () => {
   it("maps category scalars + dates", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const doc: any = { id: "c1", organizationId: "o", projectId: "p", name: "Audio", sortOrder: 1, createdAt: EPOCH, updatedAt: EPOCH };
     const r = mapCategoryDoc(doc);
+    expect(r.subtitle).toBeNull();
+    expect(mapCategoryDoc({ ...doc, subtitle: "Front of house" }).subtitle).toBe("Front of house");
     expect(r.name).toBe("Audio");
     expect(r.sortOrder).toBe(1);
     expect((r.createdAt as Date).getTime()).toBe(EPOCH);

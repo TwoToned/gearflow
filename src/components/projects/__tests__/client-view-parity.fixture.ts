@@ -12,6 +12,10 @@
  *   - `equipment-client-view.parity-pdf.test.tsx` (node): the quote PDF
  *     prints every one of `modelTuples`, in order.
  * Together: the view and the PDF show the same rows.
+ *
+ * Text lines (convex/lib/textLine.ts) and a category subtitle are covered: a
+ * text line loose in a category, inside a Project Group (always listed under the
+ * group's row), inside a rolled-up category, and uncategorised.
  */
 import { mapLineItemDoc } from "@/lib/project-line-item-read";
 import { indexChildren, reconstructScope } from "@/lib/project-line-item-tree-read";
@@ -47,9 +51,22 @@ function doc(fields: Record<string, unknown>): any {
   };
 }
 
+/** A stored text line: only its words and placement — no quantity, price or status (convex/lib/textLine.ts). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function textDoc(fields: Record<string, unknown>): any {
+  const d = doc({ type: "TEXT", ...fields });
+  delete d.quantity;
+  delete d.pricingType;
+  delete d.duration;
+  delete d.status;
+  return d;
+}
+
 const lineItemDocs = [
   // ── Audio (itemised) ──
   doc({ id: "y8", modelId: "m-y8", categoryId: "cat-audio", quantity: 8, unitPrice: 120, lineTotal: 960 }),
+  // A text line loose in the category, kept in its stored place among the ungrouped lines.
+  textDoc({ id: "txtStageLeft", description: "Stage left: delays and fills", categoryId: "cat-audio" }),
   doc({ id: "kit", kitId: "k1", description: "ULXD4Q wireless kit", categoryId: "cat-audio", quantity: 2, unitPrice: 340, lineTotal: 680 }),
   doc({ id: "kitMember", modelId: "m-rx", isKitChild: true, childKind: "KIT", parentLineItemId: "kit", categoryId: "cat-audio" }),
   doc({ id: "beltpack", modelId: "m-sk", categoryId: "cat-audio", quantity: 6, unitPrice: 25, lineTotal: 150 }),
@@ -61,6 +78,8 @@ const lineItemDocs = [
   doc({ id: "rig", description: "Confidence monitor rig", categoryId: "cat-audio" }),
   // A priced Project Group: 2 of 4 members disclosed, plus a kit parent (never disclosed).
   doc({ id: "lectern", description: "Timber lectern", categoryId: "cat-audio", groupId: "g-lectern", showInGroupOnDocs: true }),
+  // A text line inside the group: always listed under the group's row (no disclosure flag needed), never priced.
+  textDoc({ id: "txtClips", description: "All mics supplied with clips", categoryId: "cat-audio", groupId: "g-lectern" }),
   doc({ id: "gooseneck", modelId: "m-mx418", categoryId: "cat-audio", groupId: "g-lectern", quantity: 2, showInGroupOnDocs: true }),
   doc({ id: "lecternLight", description: "Lectern light", categoryId: "cat-audio", groupId: "g-lectern" }),
   // BK-E4: billed BESIDE the bundle, so the quote prints it as its own priced row under the group (never as a disclosed child).
@@ -70,9 +89,13 @@ const lineItemDocs = [
   // ── Lighting (rolled up) ──
   doc({ id: "aura", modelId: "m-aura", categoryId: "cat-light", quantity: 12, unitPrice: 85, lineTotal: 1020, revealPriceInRollup: true }),
   doc({ id: "s4", modelId: "m-s4", categoryId: "cat-light", quantity: 4, unitPrice: 50, lineTotal: 200 }),
+  // A text line in a rolled-up category: adds nothing to the combined price.
+  textDoc({ id: "txtRig", description: "Rigged from the house bars", categoryId: "cat-light" }),
   doc({ id: "truss", description: "Truss 3 m", categoryId: "cat-light", groupId: "g-wash", quantity: 4 }),
   // ── An uncategorized group ──
   doc({ id: "spareMic", description: "Spare handheld", groupId: "g-spare", showInGroupOnDocs: true }),
+  // ── An uncategorised text line ──
+  textDoc({ id: "txtDock", description: "Deliver to the loading dock on Kent St" }),
 ];
 
 function makeModel(id: string, name: string): ConvexModel {
@@ -111,6 +134,7 @@ const categories: CategoryForStructuring[] = [
     name: "Audio",
     sortOrder: 0,
     pricingDisplay: "ITEMISED",
+    subtitle: "Front of house, arrives Friday",
     groups: [{ id: "g-lectern", title: "Lectern package", description: null, quantity: 1, price: 850, discount: 85, discountMode: "%", sortOrder: 0 }],
   },
   {
@@ -174,20 +198,38 @@ export function clientViewOf(items: DocumentLineItem[]): EquipmentClientView {
   };
 }
 
-export type Tuple = [section: string, rollup: string, name: string, qty: string, unit: string, discount: string, total: string, members: string];
+export type Tuple = [
+  section: string,
+  rollup: string,
+  name: string,
+  qty: string,
+  unit: string,
+  discount: string,
+  total: string,
+  members: string,
+  subtitle: string,
+  kind: "item" | "text",
+];
 
-/** The quote's rows: section, rollup, name, qty, unit, discount, total, disclosed members. */
+/** The quote's rows: section, rollup, name (a text line's words), qty, unit, discount, total, disclosed members
+ *  (a text member is its words alone), the section's subtitle, and the row kind. A text row has blank cells. */
 export function modelTuples(view: EquipmentClientView): Tuple[] {
   return view.sections.flatMap((s) =>
-    s.rows.map((r): Tuple => [
-      s.title ?? "",
-      s.rollupText ?? "",
-      r.name,
-      r.qty,
-      r.unitPrice,
-      r.discount,
-      r.total,
-      r.children.map((c) => `${c.name}×${c.qty}`).join(","),
-    ]),
+    s.rows.map((r): Tuple =>
+      r.kind === "text"
+        ? [s.title ?? "", s.rollupText ?? "", r.text, "", "", "", "", "", s.subtitle ?? "", "text"]
+        : [
+            s.title ?? "",
+            s.rollupText ?? "",
+            r.name,
+            r.qty,
+            r.unitPrice,
+            r.discount,
+            r.total,
+            r.children.map((c) => (c.kind === "text" ? c.name : `${c.name}×${c.qty}`)).join(","),
+            s.subtitle ?? "",
+            "item",
+          ],
+    ),
   );
 }

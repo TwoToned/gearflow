@@ -37,6 +37,7 @@ import {
   type SubHireGroupForStructuring,
 } from "./structure-line-items";
 import { loadContainersForStructuring } from "./container-data-for-documents";
+import { isTextLine } from "../../../convex/lib/textLine";
 import { serializeDecimals, enrichDocumentLineItems, buildBillableServiceRows } from "./document-line-items";
 import type { DocumentData, DocumentLineItem, CrewEntry, CallSheetDayData, DocumentType } from "./types";
 import type { OrgDocumentSettings } from "@/lib/org-settings-types";
@@ -600,7 +601,7 @@ export async function buildDocumentData(
   // the STRUCTURED result (post-byContainer) so it reflects exactly what the
   // "Loose" section itself will show.
   const looseItemCount = byContainer
-    ? lineItems.filter((li) => li.groupName === "Loose" && !li.isContainerRow).reduce((sum, li) => sum + (li.quantity || 0), 0)
+    ? lineItems.filter((li) => li.groupName === "Loose" && !li.isContainerRow && !isTextLine(li)).reduce((sum, li) => sum + (li.quantity || 0), 0)
     : undefined;
 
   // ─── Append billable services as virtual line items ─────────────────────────
@@ -625,8 +626,9 @@ export async function buildDocumentData(
 
   // Compute totals for packing list / delivery docket / manifest. Excludes
   // `isContainerRow` synthetic header rows (byContainer mode) the same way
-  // it already excludes a container's own line item — neither is gear.
-  const topLevelItems = lineItems.filter((i) => !i.isKitChild && !i.isContainerLineItem && !i.isContainerRow);
+  // it already excludes a container's own line item — neither is gear. A text
+  // line (convex/lib/textLine.ts) is words, not gear: never counted.
+  const topLevelItems = lineItems.filter((i) => !i.isKitChild && !i.isContainerLineItem && !i.isContainerRow && !isTextLine(i));
   const totalItems = topLevelItems.reduce((sum, i) => {
     if (i.kitId && !i.isKitChild) {
       const children = i.childLineItems || [];
@@ -678,7 +680,8 @@ export async function buildDocumentData(
 
   // ─── Equipment summary ─────────────────────────────────────────────────
   const equipmentSummary = (() => {
-    const topLevel = lineItems.filter(i => !i.isKitChild && !i.isContainerLineItem);
+    // Text lines are words, not equipment: they never count as an item or a category.
+    const topLevel = lineItems.filter(i => !i.isKitChild && !i.isContainerLineItem && !isTextLine(i));
     if (topLevel.length === 0) return "No equipment assigned";
     const categories = new Set(topLevel.map(i => i.categoryName).filter(Boolean));
     const count = topLevel.reduce((sum, i) => sum + i.quantity, 0);

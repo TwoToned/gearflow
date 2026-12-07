@@ -104,6 +104,7 @@ import { useProject } from "@/hooks/use-projects";
 import { buildEquipmentSections, equipmentColumns, withSectionSelection, type EquipmentHandlers } from "./equipment-sections";
 import type { CommentCount } from "./equipment-row-extras";
 import { useEquipmentLineExtras } from "./use-equipment-line-extras";
+import { useEquipmentTextLines } from "./use-equipment-text-lines";
 import { createPurchaseOrderWithUndo } from "./create-purchase-order";
 import { useProjectPricingLock } from "@/hooks/use-project-lock";
 import { resolveLockCopy, scrollToLockStrip } from "@/lib/lock-copy";
@@ -1362,6 +1363,8 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
       flag === "showOnQuote" ? "Quote visibility updated" : "Client documents updated",
     );
   const lineCopyWrites = useEquipmentLineCopyWrites({ lineItemWrites, invalidate, projectId });
+  // Text lines + category subtitles (FEATUREDOCS/10): the ONE text writer, each toast with its exact Undo.
+  const textLines = useEquipmentTextLines({ orgId, projectId, versionId, invalidate });
   // Per-accessory case planning: every accessory line on the job goes through the packing tab's ONE `planInto`.
   const accessoryPlanLines = useMemo(
     () =>
@@ -1484,6 +1487,12 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
       }),
     moveSubHireGroup: (g) => setMoveSubHireGroup({ id: g.id, title: g.title }),
     inlineSubHirePrice: handleInlineSubHireGroupPriceUpdate,
+    // Text lines and subtitles are structural (never pricing-locked) and need `manage_line_items`, like any line edit.
+    editTextInline: canDragEquipment ? textLines.editInline : undefined,
+    openTextLine: canDragEquipment ? textLines.openEdit : undefined,
+    removeTextLine: canDragEquipment ? textLines.remove : undefined,
+    addTextLine: canDragEquipment ? textLines.openAdd : undefined,
+    editCategorySubtitle: canDragEquipment ? textLines.openSubtitle : undefined,
   };
   const built = buildEquipmentSections({
     categories: typedCategories,
@@ -1675,6 +1684,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
             showPhoneBar={selectedLineItemIds.length === 0}
             invalidate={invalidate}
             onOpenDialog={openAddDialog}
+            onAddText={canDragEquipment ? textLines.add : undefined}
             targets={typedCategories.map((c) => ({ id: c.id, label: c.name }))}
             templates={addTemplates}
             onApplyTemplate={
@@ -1905,6 +1915,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
 
       {/* Comment thread + Rename dialog (row ⋯ verbs that only open a surface) */}
       {lineExtras.overlays}
+      {textLines.overlays}
       {/* Edit accessories dialog (kebab → "Edit accessories") */}
       <EditAccessoryPlanDialog item={editAccessoryItem} onClose={() => setEditAccessoryItem(null)} />
       <AccessoryRemovalDialog

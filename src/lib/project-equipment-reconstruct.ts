@@ -33,6 +33,8 @@ import {
   type CategoryPricingDisplay,
   toCategoryPricingDisplay,
 } from "@/lib/category-pricing-display";
+import { isTextLine } from "../../convex/lib/textLine";
+import { TEXT_LINE_MAPPED_FIELDS } from "@/lib/text-line-mapped";
 
 type LineItemDoc = Doc<"projectLineItems">;
 type UnitDoc = Doc<"projectLineItemUnits">;
@@ -241,8 +243,17 @@ export interface MappedLineItem {
   updatedAt: Date | null;
 }
 
-/** Map a Convex `projectLineItems` doc → the full Prisma line-item row shape. */
+/**
+ * Map a Convex `projectLineItems` doc → the full Prisma line-item row shape. A text line reads as
+ * `TEXT_LINE_MAPPED_FIELDS` (src/lib/text-line-mapped.ts): no quantity, price or status.
+ */
 export function mapLineItemDoc(d: LineItemDoc): MappedLineItem {
+  const row = mapStoredLineItem(d);
+  if (!isTextLine(d)) return row;
+  return { ...row, ...TEXT_LINE_MAPPED_FIELDS };
+}
+
+function mapStoredLineItem(d: LineItemDoc): MappedLineItem {
   return {
     id: d.id,
     organizationId: d.organizationId,
@@ -383,6 +394,8 @@ export interface MappedCategory {
    *  reads as `ITEMISED`). Drives the equipment tab's rollup badge and the
    *  per-item reveal affordance. See src/lib/category-pricing-display.ts. */
   pricingDisplay: CategoryPricingDisplay;
+  /** The category's short muted line under its head (Equipment tab, quote / invoice section heading); null = none. */
+  subtitle: string | null;
   xeroAccountCode: string | null;
   xeroTaxType: string | null;
   sortOrder: number;
@@ -397,6 +410,7 @@ export function mapCategoryDoc(d: CategoryDoc): MappedCategory {
     projectId: d.projectId,
     name: d.name,
     pricingDisplay: toCategoryPricingDisplay(d.pricingDisplay),
+    subtitle: orNull(d.subtitle),
     xeroAccountCode: orNull(d.xeroAccountCode),
     xeroTaxType: orNull(d.xeroTaxType),
     sortOrder: d.sortOrder ?? 0,

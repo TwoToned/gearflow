@@ -1,6 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import type { MutationCtx } from "../_generated/server";
 import { versionRows } from "./versionScope";
+import { isTextLine } from "./textLine";
 
 /**
  * Project Versioning v2, Phase 3 (#1229, parent #1221, §4.4/§4.8) —
@@ -107,6 +108,9 @@ export async function carryRealityByLineage(
 
     const lineageId = line.lineageId ?? line.id;
     const match = incomingByLineage.get(lineageId);
+    // A text line has no physical reality (words only, convex/lib/textLine.ts): with no match in the incoming
+    // version it is simply gone, never re-created as an "unplanned" gear line because a thread hangs off it.
+    if (!match && isTextLine(line)) continue;
     const fulfilledQty = units.filter((u) => u.status === CHECKED_OUT_STATUS).length;
 
     let targetLineId: string;

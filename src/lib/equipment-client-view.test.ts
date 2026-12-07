@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { DocumentLineItem } from "@/lib/pdfme/types";
 import { buildLineItemsTableModel, QUOTE_TABLE_CONFIG } from "@/lib/react-pdf/line-items-table-model";
-import { toClientViewSections } from "./equipment-client-view";
+import { toClientViewSections, type ClientViewRow, type ClientViewSection } from "./equipment-client-view";
 
 function makeItem(overrides: Partial<DocumentLineItem>): DocumentLineItem {
   return {
@@ -27,6 +27,9 @@ function makeItem(overrides: Partial<DocumentLineItem>): DocumentLineItem {
   };
 }
 
+/** A section's gear rows (text rows aside). */
+const gear = (section: ClientViewSection): ClientViewRow[] => section.rows.filter((r): r is ClientViewRow => r.kind === "item");
+
 const view = (items: DocumentLineItem[]) => toClientViewSections(buildLineItemsTableModel(items, QUOTE_TABLE_CONFIG), QUOTE_TABLE_CONFIG);
 
 describe("toClientViewSections", () => {
@@ -37,7 +40,7 @@ describe("toClientViewSections", () => {
     ]);
     expect(section.title).toBe("Lighting");
     expect(section.rollupText).toBe("$445.00");
-    expect(section.rows.map((r) => [r.name, r.unitPrice, r.total, r.priceHidden])).toEqual([
+    expect(gear(section).map((r) => [r.name, r.unitPrice, r.total, r.priceHidden])).toEqual([
       ["Wash", "", "", true],
       ["Spot", "$85.00", "$85.00", false],
     ]);
@@ -55,14 +58,25 @@ describe("toClientViewSections", () => {
       makeItem({ id: "g", description: "Lectern package", groupName: "Audio", isGroupRow: true, childLineItems: [member], lineTotal: 850 }),
       makeItem({ id: "o", description: "Hazer", groupName: "Audio", isOptional: true, lineTotal: 90 }),
     ]);
-    expect(section.rows[0].children).toEqual([{ id: "m", name: "Gooseneck", qty: "2", children: [] }]);
-    expect(section.rows[1].isOptional).toBe(true);
+    expect(gear(section)[0].children).toEqual([{ id: "m", kind: "item", name: "Gooseneck", qty: "2", children: [] }]);
+    expect(gear(section)[1].isOptional).toBe(true);
   });
 
   it("joins the PDF's note lines into the subtitle", () => {
     const [section] = view([
       makeItem({ id: "s", description: "AD4Q", groupName: "Audio", subHireId: "sh", showSubhireOnDocs: true, supplierName: "Scene Change" }),
     ]);
-    expect(section.rows[0].subtitle).toBe("via Scene Change");
+    expect(gear(section)[0].subtitle).toBe("via Scene Change");
+  });
+
+  it("maps a category subtitle and text lines (loose and under a group's row) with no qty or money", () => {
+    const note = makeItem({ id: "t2", type: "TEXT", description: "Clips included", quantity: 0, status: "", priceHidden: true });
+    const [section] = view([
+      makeItem({ id: "g", description: "Lectern package", groupName: "Audio", sectionSubtitle: "Front of house", isGroupRow: true, childLineItems: [note], lineTotal: 850 }),
+      makeItem({ id: "t1", type: "TEXT", description: "Stage left", groupName: "Audio", sectionSubtitle: "Front of house", quantity: 0, status: "" }),
+    ]);
+    expect(section.subtitle).toBe("Front of house");
+    expect(section.rows[1]).toEqual({ kind: "text", id: "t1", text: "Stage left" });
+    expect(gear(section)[0].children).toEqual([{ id: "t2", kind: "text", name: "Clips included", qty: "", children: [] }]);
   });
 });

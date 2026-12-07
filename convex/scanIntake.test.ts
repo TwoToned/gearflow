@@ -153,7 +153,7 @@ describe("F15 synthetic atomic scan receipts", () => {
 
 });
 
-async function seedKit(t: T, opts?: { bulk?: boolean }) {
+async function seedKit(t: T, opts?: { bulk?: boolean; extras?: boolean }) {
   await t.run(async (ctx) => {
     // #1228 — createKitLineItemCore now resolves the project's live version.
     await ctx.db.insert("projects", { id: "p1", organizationId: ORG, projectNumber: "P1", name: "Gig", status: "CONFIRMED", isTemplate: false, liveVersionId: "v-p1", createdAt: NOW, updatedAt: NOW });
@@ -165,6 +165,10 @@ async function seedKit(t: T, opts?: { bulk?: boolean }) {
     if (opts?.bulk) {
       await ctx.db.insert("bulkAssets", { id: "b1", organizationId: ORG, modelId: "m1", assetTag: "B-1", availableQuantity: 10, totalQuantity: 10, isActive: true });
       await ctx.db.insert("kitBulkItems", { id: "kb1", organizationId: ORG, kitId: "k1", bulkAssetId: "b1", quantity: 3, addedById: USER });
+    }
+    if (opts?.extras) {
+      await ctx.db.insert("kitAccessories", { id: "ka-cloth", organizationId: ORG, kitId: "k1", name: "Cloth", quantity: 1, addedById: USER });
+      await ctx.db.insert("kitAccessories", { id: "ka-bag", organizationId: ORG, kitId: "k1", name: "Bag", quantity: 1, addedById: USER });
     }
   });
   await t.withIdentity(SERVICE).mutation(api.projectLineItems.createKitLineItem, { id: "kl1", organizationId: ORG, projectId: "p1", kitId: "k1", pricingMode: "KIT_PRICE", now: NOW });
@@ -308,4 +312,52 @@ test.each(['assetId','bulkAssetId'] as const)('valid accessory %s after many wro
  });
  await expect(t.withIdentity(asUser(ORG)).mutation(api.scanIntake.commit,{orgId:ORG,projectId:'p1',expectedUserId:USER,expectedVersionId:versionIdFor('p1',ORG),operationId:'valid-accessory',raw:'A-1',operation:'deploy',condition:'GOOD',notes:'',effect:{lineItemId:'li1',accessoryDecision:'verified',includeAccessoryIds:['selected']}})).rejects.toThrow(/blocking comment/i);
  expect(await t.run(ctx=>ctx.db.query('scanReceipts').collect())).toHaveLength(0);
+});
+
+describe("durable scan-deploy of a kit runs the deploy gate's decision on its extras", () => {
+  async function preppedKitWithUnpackedCloth(t: T) {
+    await member(t, "member");
+    await seedKit(t, { extras: true });
+    await t.withIdentity(SERVICE).mutation(api.checkRecordOps.prepKitChildren, { organizationId: ORG, projectId: "p1", parentLineItemId: "kl1", now: NOW, actor: { userId: USER, userName: "Al" } as never });
+    const extras = (await t.run((ctx) => ctx.db.query("projectLineItems").withIndex("by_parentLineItemId", (q) => q.eq("parentLineItemId", "kl1")).collect())).filter((c) => c.childKind === "ACCESSORY");
+    const cloth = extras.find((c) => c.customAccessoryKey === "k:ka-cloth")!;
+    const bag = extras.find((c) => c.customAccessoryKey === "k:ka-bag")!;
+    // The cloth reads unpacked (an extra added after the kit was prepped).
+    await t.run(async (ctx) => {
+      for (const u of await ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", cloth.id)).collect()) await ctx.db.patch(u._id, { prepStatus: "PENDING" });
+    });
+    return { cloth, bag };
+  }
+  const unitsOf = (t: T, lineId: string) => t.run((ctx) => ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", lineId)).collect());
+  const deployArgs = (effect: Record<string, unknown>) => ({
+    orgId: ORG, projectId: "p1", expectedUserId: USER, expectedVersionId: "v-p1", operationId: "kit-deploy", raw: "KIT-1",
+    operation: "deploy" as const, condition: "GOOD" as const, notes: "", effect: { kitId: "k1", lineItemId: "kl1", ...effect },
+  });
+
+  test("Leave keeps the extra behind, logs its reason once, and replays to one receipt", async () => {
+    const t = makeT();
+    const { cloth, bag } = await preppedKitWithUnpackedCloth(t);
+    const args = deployArgs({ accessoryDecision: "override", skippedAccessories: [{ accessoryLineItemId: cloth.id, tier: "DEFAULT", reason: "Client has one" }] });
+    const user = t.withIdentity(asUser(ORG));
+    await user.mutation(api.scanIntake.commit, args as never);
+    await user.mutation(api.scanIntake.commit, args as never);
+    expect((await lineById(t, "kl1"))?.status).toBe("CHECKED_OUT");
+    expect((await unitsOf(t, bag.id)).map((u) => u.status)).toEqual(["CHECKED_OUT"]);
+    expect((await unitsOf(t, cloth.id)).every((u) => u.status !== "CHECKED_OUT")).toBe(true);
+    expect((await lineById(t, cloth.id))?.status).not.toBe("CHECKED_OUT");
+    const logs = await t.run((ctx) => ctx.db.query("activityLogs").collect());
+    expect(logs.filter((l) => l.summary?.includes("Client has one"))).toHaveLength(1);
+    expect(await t.run((ctx) => ctx.db.query("scanReceipts").collect())).toHaveLength(1);
+  });
+
+  test("a kit refuses a verified-only narrowing and a Leave row outside the kit", async () => {
+    const t = makeT();
+    await preppedKitWithUnpackedCloth(t);
+    await t.run(async (ctx) => { await ctx.db.insert("projectLineItems", baseLine("stray", { versionId: "v-p1", childKind: "ACCESSORY", isKitChild: true, parentLineItemId: "other" })); });
+    const user = t.withIdentity(asUser(ORG));
+    await expect(user.mutation(api.scanIntake.commit, deployArgs({ accessoryDecision: "verified", includeAccessoryIds: [] }) as never)).rejects.toThrow(/Pack now or Leave/);
+    await expect(user.mutation(api.scanIntake.commit, deployArgs({ accessoryDecision: "override", skippedAccessories: [{ accessoryLineItemId: "stray", tier: "DEFAULT", reason: "x" }] }) as never)).rejects.toThrow(/captured parent version/);
+    expect((await lineById(t, "kl1"))?.status).not.toBe("CHECKED_OUT");
+    expect(await t.run((ctx) => ctx.db.query("scanReceipts").collect())).toHaveLength(0);
+  });
 });

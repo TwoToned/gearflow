@@ -607,7 +607,10 @@ was packed, so an unpacked Default is still the deploy gate's to catch: the ware
 `includeAccessoryIds` narrow, refuses a kit not yet prepped, and never rolls up the unit-less kit line). Leave logs the
 reason, and because a kit deploys whole (no per-item narrowing) the gate hands the Leave extras' child line ids to the kit
 batch as `leaveAccessoryLineIds` (`checkOutKitsBatch` → `cascadeKitExtrasOut` → `checkoutAccessoryChildren`'s
-`leaveChildLineIds`), so a mixed Pack / Leave ships only what was packed. Scan-deploy of a kit does not open the gate.
+`leaveChildLineIds`), so a mixed Pack / Leave ships only what was packed. Scan-deploy of a kit opens the same gate
+(`useDurableScans`): the saved scan is reviewed with the kit's identity and its Leave rows as `skippedAccessories` (never an
+`includeAccessoryIds` narrowing; `scanIntake.commit` refuses one, and a verified-only decision, for a kit), and the commit
+logs the reasons and passes them to `checkOutKit` as `leaveAccessoryLineIds`, all in the scan's one transaction.
 `Skip for this job…` on a kit line is
 `setAccessoryExcludedNative` unchanged except that the catalogue it checks is the kit's `kitAccessories` (stock by
 `bulkAssetId`, free text by its `k:` key); the packed gate and the exact Undo are the same. Tests:

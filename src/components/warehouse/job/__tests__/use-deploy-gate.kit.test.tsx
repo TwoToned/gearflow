@@ -112,3 +112,56 @@ describe("deploy gate confirm over a kit", () => {
     expect(setAccessoryGate).not.toHaveBeenCalled();
   });
 });
+
+describe("deploy gate over a SCANNED kit (durable review)", () => {
+  beforeEach(() => prepItemsBatch.mockReset());
+
+  function durableSetup(missing: Array<Record<string, unknown>>) {
+    const review = vi.fn(() => true);
+    const kitBatchOut = vi.fn();
+    const logOverride = vi.fn();
+    const { result } = renderHook(() =>
+      useDeployGate({
+        projectId: "p1",
+        lineItems: [kitLine([extra(), extra({ id: "x2" })])],
+        gates: {
+          verifiedKitItems: new Set<string>(),
+          accessoryGate: { durableOperationId: "op1", pendingCheckOutItems: [{ lineItemId: "kl1" }], missingDefaults: missing, missingOptionals: [] },
+          setAccessoryGate: vi.fn(), setAccessoryVerifyConfirm: vi.fn(),
+        } as never,
+        mutations: { kitBatchOutMutation: { mutate: kitBatchOut }, checkOutMutation: { mutateAsync: vi.fn() } } as never,
+        warehouseWrites: { logAccessoryCheckoutOverride: logOverride } as never,
+        stageActions: { takeAccessoryStage: (keys: Set<string>) => keys } as never,
+        isManagerTier: false,
+        packAccessories: vi.fn(),
+        durableRef: { current: { review } as never },
+        setSelectedOut: vi.fn(),
+      }),
+    );
+    return { result, review, kitBatchOut, logOverride };
+  }
+
+  it("mixed Pack / Leave hands the kit's decision to the saved scan: kit identity, Leave rows, no narrowing", async () => {
+    prepItemsBatch.mockResolvedValue({ packedAccessoryLineIds: ["x1"] });
+    const { result, review, kitBatchOut, logOverride } = durableSetup([missingRow("x1"), missingRow("x2")]);
+    await result.current.confirmAccessoryGate([
+      { id: "x1", action: "pack", reason: "" },
+      { id: "x2", action: "leave", reason: "Not needed" },
+    ] as never);
+    expect(prepItemsBatch).toHaveBeenCalledWith("p1", [{ lineItemId: "kl1", accessoriesOnly: true, includeAccessoryIds: ["x1"] }]);
+    expect(review).toHaveBeenCalledWith("op1", {
+      lineItemId: "kl1", kitId: "k1", accessoryDecision: "override",
+      skippedAccessories: [{ accessoryLineItemId: "x2", tier: "DEFAULT", reason: "Not needed" }],
+    });
+    // The server commit deploys and logs; the browser does neither for a saved scan.
+    expect(kitBatchOut).not.toHaveBeenCalled();
+    expect(logOverride).not.toHaveBeenCalled();
+  });
+
+  it("Pack now on every extra reviews the scan as all", async () => {
+    prepItemsBatch.mockResolvedValue({ packedAccessoryLineIds: ["x1"] });
+    const { result, review } = durableSetup([missingRow("x1")]);
+    await result.current.confirmAccessoryGate([{ id: "x1", action: "pack", reason: "" }] as never);
+    expect(review).toHaveBeenCalledWith("op1", { lineItemId: "kl1", kitId: "k1", accessoryDecision: "all" });
+  });
+});

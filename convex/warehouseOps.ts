@@ -898,13 +898,17 @@ async function checkoutKitCore(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLine, l
 /** Full singular kit checkout: parent-line lookup (org+project scoped) + project loc
  *  + preflight (composition parity + T&T) + write core. Shared by the requireService
  *  mirror AND the browser-direct `warehouseWrites.checkOutKit`. */
-export async function checkoutKitFull(ctx: Ctx, a: KitOpArgs): Promise<{ kitId: string; affectedKitIds: string[] }> {
+export async function checkoutKitFull(
+  ctx: Ctx, a: KitOpArgs,
+  /** Kit extras (ACCESSORY child line ids) the deploy gate marked Leave: they stay behind. */
+  leaveAccessoryLineIds?: string[],
+): Promise<{ kitId: string; affectedKitIds: string[] }> {
   const kitLine = await kitParentLine(ctx, a.projectId, a.organizationId, a.kitId);
   if (!kitLine) throw new ConvexError("Kit not found on this project");
   const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", a.projectId)).unique();
   const loc = project?.locationId ?? null;
   await checkoutKitPreflight(ctx, a, kitLine);
-  const affectedKitIds = await checkoutKitCore(ctx, a, kitLine, loc);
+  const affectedKitIds = await checkoutKitCore(ctx, a, kitLine, loc, leaveAccessoryLineIds?.length ? new Set(leaveAccessoryLineIds) : null);
   // #1296 — the kit case's own line item may itself be packed inside another
   // container (nesting, §3.5); its unit (if any) carries that containerId.
   await syncContainersForLines(ctx, a.organizationId, a.userId, a.now, [kitLine.id]);

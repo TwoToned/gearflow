@@ -9,6 +9,8 @@ import { formatCurrency, formatDate } from "@/lib/formatters";
 import { cn, focusRing } from "@/lib/utils";
 import { useMemberRoster } from "@/hooks/use-member-roster";
 import { ownerText } from "@/lib/asset-owner";
+import { useStableNow } from "@/hooks/use-stable-now";
+import { daysOverdueBack } from "../../../../convex/lib/assetHealth";
 
 /**
  * The four facts the asset page shows, each defined ONCE (spec §9d.2): Overview composes
@@ -32,11 +34,19 @@ const link = cn("font-semibold text-ink hover:text-link hover:underline rounded-
 
 /** Where it is now: the five-branch locator (deployed / maintenance / available / sold / status), with the job as a link. */
 export function NowFact({ asset }: { asset: Asset }) {
+  const now = useStableNow();
   const dueBack = asset.facts.dueBackAt;
+  // Only a unit still out can be late; the checklist's `Out, n days overdue` reads the same rule.
+  const late = asset.status === "CHECKED_OUT" ? daysOverdueBack(dueBack, now) : 0;
   return (
     <Fact label="Now">
       <Locator w={whereaboutsOf(asset)} />
-      {dueBack ? <p className="text-muted">Due back {formatDate(new Date(dueBack))}</p> : null}
+      {dueBack ? (
+        <p className="text-muted">
+          Due back {formatDate(new Date(dueBack))}
+          {late > 0 ? <span className="font-semibold text-warn"> · {late} {late === 1 ? "day" : "days"} overdue</span> : null}
+        </p>
+      ) : null}
       <ParentLine parent={asset.parentAsset} />
     </Fact>
   );

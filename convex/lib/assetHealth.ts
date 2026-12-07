@@ -92,6 +92,15 @@ function sameUtcDay(a: number, b: number) {
   return Math.floor(a / DAY) === Math.floor(b / DAY);
 }
 
+/**
+ * Whole UTC days a unit that is out is past its due-back day (0 = not late, or no due date). ONE rule for the
+ * Overview checklist's `Out, n days overdue` and the Now fact's `· n days overdue`.
+ */
+export function daysOverdueBack(dueBackAt: number | null | undefined, now: number): number {
+  if (dueBackAt == null) return 0;
+  return Math.max(0, Math.floor(now / DAY) - Math.floor(dueBackAt / DAY));
+}
+
 function testTagCheck(i: AssetHealthInput): HealthCheck | null {
   const tt = i.testTag;
   if (!tt) {
@@ -150,10 +159,13 @@ function whereaboutsCheck(i: AssetHealthInput): HealthCheck {
       return { id: "whereabouts", severity: "blocking", title: "Sold", ...tab };
     case "IN_MAINTENANCE":
       return { id: "whereabouts", severity: "warning", title: "In maintenance", actionLabel: "Maintenance", fix: { kind: "tab", tab: "maintenance" } };
-    case "CHECKED_OUT":
+    case "CHECKED_OUT": {
+      const late = daysOverdueBack(i.dueBackAt, i.now);
+      if (late > 0) return { id: "whereabouts", severity: "warning", title: `Out, ${plural(late, "day")} overdue`, ...tab };
       return i.dueBackAt != null && sameUtcDay(i.dueBackAt, i.now)
         ? { id: "whereabouts", severity: "warning", title: "Out, due back today", ...tab }
         : { id: "whereabouts", severity: "warning", title: "Out on a job", ...tab };
+    }
     default:
       return { id: "whereabouts", severity: "pass", title: "In the building" };
   }

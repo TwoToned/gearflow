@@ -1424,6 +1424,13 @@ export async function prepUnit(
   const now = Date.now();
   const packedNow: PackedAccessoryUnit[] = [];
   if (args.accessoriesOnly && !args.assetId) {
+    // A KIT line's own extras: only once the kit itself is prepped, and never a rollup of the kit line (it has no
+    // units of its own, so the rollup would zero its counters).
+    const kitLine = await lineDocByCuid(ctx, args.lineItemId);
+    if (kitLine?.kitId && kitLine.organizationId === args.organizationId) {
+      if (kitLine.prepStatus !== "PACKED") throw new ConvexError("Prep the kit before prepping its extras");
+      return packKitExtras(ctx, args.organizationId, args.lineItemId, args.includeAccessoryIds ?? null);
+    }
     // Bulk / untagged parent: no per-asset accessory units; this just re-runs the
     // whole-parent-packed rollup for its accessory lines.
     const flipped = await packParentlessAccessories(ctx, args.organizationId, args.lineItemId, args.includeAccessoryIds ?? null);
@@ -1638,9 +1645,12 @@ async function packParentlessAccessories(
 }
 
 /** Pack a KIT parent line's own extras (its ACCESSORY children, no parent unit): the kit's prep packs them with the
- *  kit. Reuses the parent-less accessory pack — never a second packer. */
-export async function packKitExtras(ctx: Ctx, organizationId: string, kitLineItemId: string): Promise<PackedAccessoryUnit[]> {
-  return packParentlessAccessories(ctx, organizationId, kitLineItemId, null, false);
+ *  kit. Reuses the parent-less accessory pack — never a second packer. `narrow` (child line / asset / bulk ids) packs
+ *  only the named extras: the deploy gate's per-extra "Pack now". */
+export async function packKitExtras(
+  ctx: Ctx, organizationId: string, kitLineItemId: string, narrow: Set<string> | null = null,
+): Promise<PackedAccessoryUnit[]> {
+  return packParentlessAccessories(ctx, organizationId, kitLineItemId, narrow, false);
 }
 
 /** The single asset-less unit backing a parent-less free-text accessory line; its

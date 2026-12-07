@@ -357,10 +357,12 @@ create/update permission gates.
 ## Project Detail Integration
 > **UX Phase 5a:** the "Labour & logistics" tab is now **Logistics**
 > (`src/components/projects/logistics/`, [84-job-logistics.md](./84-job-logistics.md)); `ServicesPanel`
-> and `CrewPanel` are gone. Crew are child rows under their service (read-only) and, with every verb
-> (offers, confirm, status, remove with Undo), in the **By person** view; **Pick crew** is one sheet;
-> `sendCrewOffers` sends offers; `shiftScheduleNative` moves services and crew calls with the job
-> dates. The text below describes the pre-5a panel; the data model and cost linkage are unchanged.
+> and `CrewPanel` are gone. Since the Logistics redesign (2026-12) crew are managed ON the job: child
+> rows under their service (open by default) with a status menu and a ⋯ on every call, `+ Add crew`
+> under every service, and the **Crew** view (grouped by day, `Whole job` for calls on no service);
+> **Add crew** is one sheet (see "Crew on the job" below); `sendCrewOffers` sends offers;
+> `shiftScheduleNative` moves services and crew calls with the job dates. The text below describes the
+> pre-5a panel; the data model and cost linkage are unchanged.
 
 There is **no separate "Crew" tab** — the "Labour & logistics" tab on the project
 detail page (`/projects/[id]`) is entirely owned by `ServicesPanel`
@@ -1197,6 +1199,36 @@ cost/charge rolled up) and re-times the assignment's `SCHEDULED` `crewShifts` (a
 surviving day keeps its own location/notes; new days get a shift; dropped days lose theirs; worked
 or cancelled shifts and shift-less assignments are untouched). An unrelated save (rename, price)
 does not rewrite crew times — only an actual schedule change does.
+
+## Crew on the job — manual status and Add crew (Logistics redesign, 2026-12)
+
+- **Set a call's status by hand.** `set` is a row of the ONE call-verb table
+  (`convex/lib/crewCallTransitions.ts`: `canCrewCall(status, "set")`, allowed FROM every status). The
+  write is `crewAssignmentsWrites.setStatusManyNative({ orgId, ids, status, now, actor, auditId })` →
+  `{ changed: {id, auditId}[], skipped: {id, reason}[] }`: a call that is another org's, already at that
+  status or refused by the table is skipped and named; moving to CONFIRMED stamps `confirmedAt` /
+  `confirmedById` only when the call has none. Each changed call records its own `recordFieldEdit`
+  (status + the confirm stamp). **Nobody is emailed** and costs do not move (`recalcServiceCostFromCrew`
+  sums `estimatedCost` whatever the status). The offer link needs no clearing: `/api/crew/respond/[token]`
+  answers only an OFFERED call. Its exact Undo, `undoSetStatusManyNative({ orgId, items, now, actor })` →
+  `{ restored, kept }`, takes ids + the forward audit ids only and runs through `undoFieldEdit` (author,
+  server window, once, compare-and-set): a call changed since is kept and named. Both are `danger:
+  "medium"`. The menus (`CrewStatusMenu`) carry the note "Sets the status. Nobody is emailed." `Send
+  offer` stays a separate verb that emails, confirms first and has no Undo.
+- **Add crew to a service or the whole job.** `crewAssignmentsWrites.createManyNative` (the Crew list's
+  `Assign n to job…`) gains an optional `serviceId` and `status: "PENDING" | "CONFIRMED"`. With a
+  service the server reads it (org-checked, same project) and takes its dates, crew times
+  (`deriveCrewTimes`, now in `convex/lib/serviceSchedule.ts`), phase and role (an item's role wins),
+  skips a member who already holds a live call ON THAT SERVICE (`already on this service`; a call on
+  another service of the job does not block), and recalcs that service's cost and charge. CONFIRMED stamps
+  the confirmer. The forward audit row records `createdStatus` and the services; `undoCreateManyNative`
+  deletes only calls still exactly as created (status compared to `createdStatus`) and recalcs each
+  service. Nobody is emailed: an offer goes out later through the confirm-first `sendCrewOffers`.
+- **The Add crew sheet** (`src/components/projects/logistics/add-crew-sheet.tsx`): `To` (a service, or
+  the whole job), `Add as` (`Pending — offer later` / `Confirmed — already booked`), a role filter, the
+  ranked roster with the advisory conflict badges, and `+ New crew member` inline (the People crew
+  create, `useCrewWrites().create` with its own exact Undo; the new person is then picked). Save is ONE
+  `createManyNative` call, its toast's Undo `undoCreateManyNative`.
 
 ## Crew record backend (BK-P)
 

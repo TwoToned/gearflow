@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (828 agent-reachable)
+## Operations (831 agent-reachable)
 
 ### (uncategorised)
 - `assetsMixed.listPage` (query, scope: asset:read,bulkAsset:read)
@@ -191,10 +191,12 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `crewAssignmentsWrites.generateShiftsNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.markUnconfirmedManyNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.setPreferredNative` (mutation, scope: crew:update)
+- `crewAssignmentsWrites.setStatusManyNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.unconfirmManyNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.undoCreateManyNative` (mutation, scope: crew:create)
 - `crewAssignmentsWrites.undoMarkUnconfirmedManyNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.undoSetPreferredNative` (mutation, scope: crew:update)
+- `crewAssignmentsWrites.undoSetStatusManyNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.updateNative` (mutation, scope: crew:update)
 - `crewAssignmentsWrites.updateStatusNative` (mutation, scope: crew:update)
 - `crewAvailabilities.getById` (query, scope: crew:read)
@@ -628,6 +630,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `projectServicesWrites.duplicateServiceNative` (mutation, scope: project:update)
 - `projectServicesWrites.generateServicesNative` (mutation, scope: project:update)
 - `projectServicesWrites.shiftScheduleNative` (mutation, scope: project:update)
+- `projectServicesWrites.undoCreateServiceNative` (mutation, scope: project:update)
 - `projectServicesWrites.undoDuplicateServiceNative` (mutation, scope: project:update)
 - `projectServicesWrites.updateServiceNative` (mutation, scope: project:update)
 - `projectServicesWrites.updateServiceStatusNative` (mutation, scope: project:update)

@@ -4,8 +4,8 @@
  * The desktop timeline: one list per day under a day header (`Tue 11 Nov ·
  * load in`, with that day's counts). Rows are the one `LineRow`; crew expand
  * under their service. The columns are fixed-layout so the lists line up
- * across days; only the first list prints a header row (spec 8 narrower-desktop
- * note: six columns, nothing wraps per word).
+ * across days; only the first list prints a header row. Every short fact is ONE
+ * line (the cells `whitespace-nowrap` / `truncate`): nothing wraps per word.
  */
 import { LineRowList, type RowExpansion } from "@/components/ui/line-row";
 import { dayChargeTotal, dayLabel, filledOf, crewShort, type DayGroup } from "@/lib/logistics-model";
@@ -88,7 +88,8 @@ export function Timeline({
               expansion={expansion}
               className={cn(
                 "table-fixed",
-                "[&_td:nth-child(2)]:w-28 [&_td:nth-child(4)]:w-64 [&_td:nth-child(5)]:w-36 [&_td:nth-last-child(2)]:w-40 [&_td:nth-last-child(1)]:w-12",
+                // Fixed, one-line columns (the redesign): When 128 · Crew 232 · Charge 96 · Status 132 · ⋯ 48; the title takes the rest.
+                "[&_:is(td,th):nth-child(2)]:w-32 [&_:is(td,th):nth-child(4)]:w-[232px] [&_:is(td,th):nth-child(5)]:w-24 [&_:is(td,th):nth-last-child(2)]:w-[132px] [&_:is(td,th):nth-last-child(1)]:w-12",
                 i > 0 && "[&_thead]:hidden",
               )}
             />

@@ -12,28 +12,28 @@ import { useSearchParams } from "next/navigation";
 
 import { CanDo } from "@/components/auth/permission-gate";
 import { ActionMenu } from "@/components/ui/action-menu";
+import { withPhoneFindAndFilter } from "@/lib/row-actions/logistics-page";
 import { BulkBar } from "@/components/ui/bulk-bar";
 import { FooterTotals } from "@/components/ui/footer-totals";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { counterLocation, groupByDay, inLane, matchesQuery, needsLine, totalsOf, warehouseRoleId, type LogisticsService } from "@/lib/logistics-model";
+import { counterLocation, dayLabel, defaultServiceDay, groupByDay, inLane, matchesQuery, needsLine, totalsOf, warehouseRoleId, type LogisticsService } from "@/lib/logistics-model";
 import { useCrewRoles } from "@/hooks/use-crew";
 import { useLocations } from "@/hooks/use-locations";
 import { mergeStops } from "@/lib/logistics-transport";
 import { useRowSelection } from "@/lib/primitives/use-row-selection";
 import { useCanDo } from "@/lib/use-permissions";
-import { AddServiceBar, AddServicePhoneBar } from "./add-service-bar";
+import { AddCrewButton, LogisticsAdd } from "./add-service";
 import { LogisticsFacts } from "./facts";
-import { LaneBar } from "./lane-bar";
+import { LaneBar, LaneFilter } from "./lane-bar";
 import { crewChildRows } from "./crew-children";
 import { serviceCells } from "./service-cells";
-import { DayCrewFooter, ProjectCrewSection } from "./project-crew";
 import { Input } from "@/components/ui/input";
 import { LogisticsContent } from "./logistics-content";
 import { LogisticsDialogs } from "./logistics-dialogs";
 import { buildBulk, buildCrewMenu, buildPageMenu, buildServiceMenu, dayTargetsOf, offerRowsFor, type ActionsCtx } from "./logistics-actions";
 import { useLogisticsState, useServiceExpansion } from "./logistics-state";
-import { crewRow } from "./people-view";
+import { crewRow, DayCrewFooter } from "./crew-view";
 import { useFormatters } from "@/components/providers/format-provider";
 import { PrintRunsheet } from "./print-runsheet";
 import { scheduleFromProject, siteFromProject } from "./schedule-from-project";
@@ -117,7 +117,10 @@ function useBodyModel(projectId: string, data: Data) {
     expand: ui.view === "timeline" && data.services.some((s) => s.crewAssignments.length > 0) ? expandAll : undefined,
   });
   usePrintOnArrival(true);
+  const jobWindow = React.useMemo(() => ({ start: loadInDay, end: loadOutDay }), [loadInDay, loadOutDay]);
+  const dayFor = React.useCallback((t: LogisticsService["type"]) => dayLabel(defaultServiceDay(t, jobWindow)), [jobWindow]);
   return {
+    dayFor,
     crewShown, can, w, ui, schedule, site, loadInDay, loadOutDay, where, groups, selection, actions, quick, pageMenu, expansion,
     showCost: cost.rows,
     showFooterCost: cost.footer,
@@ -129,14 +132,12 @@ function whereOf(project: Data["project"], site: { address: string }) {
   return { address: site.address, latitude: loc?.latitude ?? null, longitude: loc?.longitude ?? null };
 }
 
-/** Under the list: the AddBar and bulk bar on a desktop, the totals once. */
+/** Under the list: the bulk bar on a desktop, the totals once. */
 function ListFooter({ m, data }: { m: ReturnType<typeof useBodyModel>; data: Data }) {
   const isMobile = useIsMobile();
-  const add = <AddServiceBar templates={data.templates} onAdd={m.quick.add} onOpenEditor={m.quick.openEditor} />;
   const noun = m.ui.view === "people" ? "assignment" : "service";
   return (
     <>
-      {!isMobile && <CanDo resource="project" action="update">{add}</CanDo>}
       {!isMobile && m.selection.count > 0 && <BulkBar noun={noun} selection={m.selection} actions={buildBulk(m.actions)} />}
       <FooterTotals lines={logisticsTotalLines(data.summary, m.showFooterCost)} />
     </>
@@ -157,7 +158,7 @@ function PhoneBar({ m, data }: { m: ReturnType<typeof useBodyModel>; data: Data 
       {m.selection.count > 0 ? (
         <BulkBar noun={noun} selection={m.selection} actions={buildBulk(m.actions)} />
       ) : (
-        <AddServicePhoneBar templates={data.templates} onAdd={m.quick.add} onOpenEditor={m.quick.openEditor} />
+        <LogisticsAdd templates={data.templates} onAdd={m.quick.add} dayFor={m.dayFor} />
       )}
     </CanDo>
   );
@@ -165,8 +166,11 @@ function PhoneBar({ m, data }: { m: ReturnType<typeof useBodyModel>; data: Data 
 
 function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
   const { config } = useFormatters();
+  const isMobile = useIsMobile();
   const m = useBodyModel(projectId, data);
   const { ui, actions } = m;
+  // Phone: `Find…` in ⋯ reveals the search field (it stays while it holds a query).
+  const [findOpen, setFindOpen] = React.useState(false);
   const serviceMenu = (s: LogisticsService) => buildServiceMenu(s, actions);
   const crewById = React.useMemo(() => new Map(data.crew.map((a) => [a.id, a])), [data.crew]);
   // One service row: the crew cell and status menu as cells, the crew as interactive children.
@@ -182,7 +186,8 @@ function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
         conflicts: data.conflicts,
         menuFor: (a) => buildCrewMenu(a, actions),
         onSetStatus: m.can.crew ? (a, st) => void m.w.setCrewStatus([a], st) : undefined,
-        onAddCrew: m.can.crew ? () => ui.setPickId(s.id) : undefined,
+        onAddCrew: m.can.crew ? () => ui.setAddCrew({ serviceId: s.id }) : undefined,
+        onSendOffers: m.can.crew ? (ids) => ui.setOfferIds(ids) : undefined,
         onRequestAvailability: m.can.crew ? () => ui.setAvailOpen(true) : undefined,
       }),
     });
@@ -191,29 +196,52 @@ function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
   const messageCrew = m.can.crew && data.crew.length > 0 ? () => ui.setMessageOpen(true) : undefined;
   return (
     // Phone: the tab panel already pads its top, and the fixed `+ Add service` / bulk bar needs room under the list.
-    <div className="space-y-4 pt-4 max-md:pb-24 max-md:pt-0">
+    <div data-shortcut-scope="logistics" className="space-y-4 pt-4 max-md:pb-24 max-md:pt-0">
       <div className="space-y-4 print:hidden">
         <LogisticsFacts orgId={data.orgId} projectId={projectId} schedule={m.schedule} site={m.site} canEdit={m.can.project} onEditDates={() => ui.setDatesOpen(true)} />
         <LaneBar
           view={ui.view}
           onView={(v) => { ui.setHeldOnly(false); ui.setView(v); }}
-          lane={ui.lane}
-          onLane={(l) => { ui.setView("timeline"); ui.setLane(l); }}
+          crewCount={data.crew.length}
+          onNeeds={() => { ui.setView("timeline"); ui.setLane("needs"); }}
           needs={needsLine(totalsOf(data.services))}
           trailing={
             <>
-              <Input
-                type="search"
-                aria-label="Find a service or person"
-                placeholder="Find a service or person"
-                value={ui.q}
-                onChange={(e) => ui.setQ(e.target.value)}
-                className="h-8 w-48"
+              {!isMobile && (
+                <Input
+                  type="search"
+                  aria-label="Find a service or person"
+                  placeholder="Find a service or person"
+                  value={ui.q}
+                  onChange={(e) => ui.setQ(e.target.value)}
+                  className="h-8 w-64"
+                />
+              )}
+              {!isMobile && ui.view === "timeline" && <LaneFilter lane={ui.lane} onLane={ui.setLane} />}
+              <ActionMenu
+                spec={isMobile ? withPhoneFindAndFilter(m.pageMenu, { lane: ui.lane, onLane: ui.setLane, onFind: () => setFindOpen(true), showFilter: ui.view === "timeline" }) : m.pageMenu}
+                label="Logistics options"
               />
-              <ActionMenu spec={m.pageMenu} label="Logistics options" />
+              {!isMobile && ui.view === "timeline" && (
+                <CanDo resource="project" action="update">
+                  <LogisticsAdd templates={data.templates} onAdd={m.quick.add} dayFor={m.dayFor} />
+                </CanDo>
+              )}
+              {!isMobile && ui.view === "people" && m.can.crew && <AddCrewButton onClick={() => ui.setAddCrew({ serviceId: null })} />}
             </>
           }
         />
+        {isMobile && (findOpen || ui.q) && (
+          <Input
+            type="search"
+            autoFocus={findOpen && !ui.q}
+            aria-label="Find a service or person"
+            placeholder="Find a service or person"
+            value={ui.q}
+            onChange={(e) => ui.setQ(e.target.value)}
+            onBlur={() => { if (!ui.q) setFindOpen(false); }}
+          />
+        )}
         <LogisticsContent
           expansion={m.expansion}
           view={ui.view}
@@ -230,24 +258,21 @@ function LogisticsBody({ projectId, data }: { projectId: string; data: Data }) {
           loadInDay={m.loadInDay}
           loadOutDay={m.loadOutDay}
           serviceRow={serviceRowFor}
-          crewRow={(a) => crewRow(a, { config, conflict: data.conflicts[a.id], menu: buildCrewMenu(a, actions), onOpen: () => ui.setAssignmentId(a.id) })}
-          projectCrew={
-            <ProjectCrewSection
-              crew={data.crew}
-              services={data.services}
-              conflicts={data.conflicts}
-              menuFor={(a) => buildCrewMenu(a, actions)}
-              onSetStatus={m.can.crew ? (a, st) => void m.w.setCrewStatus([a], st) : undefined}
-              onOpen={(a) => ui.setAssignmentId(a.id)}
-              offerCount={pendingCrewIds.length}
-              onOfferAll={offerAll}
-              onMessage={messageCrew}
-              onRequestAvailability={m.can.crew ? () => ui.setAvailOpen(true) : undefined}
-              onCallSheet={() => ui.setCallSheetOpen(true)}
-            />
+          crewRow={(a) =>
+            crewRow(a, {
+              config,
+              conflict: data.conflicts[a.id],
+              menu: buildCrewMenu(a, actions),
+              onOpen: () => ui.setAssignmentId(a.id),
+              onSetStatus: m.can.crew ? (st) => void m.w.setCrewStatus([a], st) : undefined,
+            })
           }
+          offerCount={pendingCrewIds.length}
+          onOfferCrew={offerAll}
+          onMessageCrew={messageCrew}
           dayFooter={<DayCrewFooter offerCount={pendingCrewIds.length} onOfferAll={offerAll} onMessage={messageCrew} onCallSheet={() => ui.setCallSheetOpen(true)} />}
-          onSetCrewStatus={m.can.crew ? (id, current, st) => void m.w.setCrewStatus([{ id, status: current }], st) : undefined}
+          onSetCrewStatus={m.can.crew ? (id, _current, st) => void m.w.setCrewStatus([{ id }], st) : undefined}
+          onAddCrew={m.can.crew ? (serviceId) => ui.setAddCrew({ serviceId }) : undefined}
           serviceMenu={serviceMenu}
           onOpenService={(s) => ui.setEditId(s.id)}
           onOpenOrder={ui.setOrderId}

@@ -10,7 +10,7 @@ import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit, assertBulkSizeOk } from "./lib/rateLimiter";
 import { assertFinite } from "./lib/moneyGuards";
 import { assertArrayMax, assertNumRange, assertStrLen } from "./lib/fieldGuards";
-import { MAX_SHIFT_DAYS, MAX_SHIFT_GROUPS, MAX_SHIFT_SERVICES, serviceTypeToPhase, shiftDay } from "./lib/serviceSchedule";
+import { MAX_SHIFT_DAYS, MAX_SHIFT_GROUPS, MAX_SHIFT_SERVICES, deriveCrewTimes, serviceTypeToPhase, shiftDay } from "./lib/serviceSchedule";
 import { writeActivityLog } from "./lib/audit";
 import { recordRowOp, claimRowOpUndo } from "./lib/rowOpUndo";
 import { recalcProjectTotals, orgDefaultTaxRate } from "./lib/recalc";
@@ -79,23 +79,6 @@ function calculateServiceLineTotal(
   // never add to the line total even if a caller reaches this without the guard above.
   const disc = Math.max(0, discount ?? 0);
   return Math.max(0, round(unitPrice - disc));
-}
-
-/** DELIVERY/PICKUP with no crew work window default to scheduledTime → +1 hr. */
-function deriveCrewTimes(
-  startTime: string | undefined,
-  endTime: string | undefined,
-  scheduledTime: string | undefined,
-  type: string,
-): { crewStart: string | null; crewEnd: string | null } {
-  if (startTime) return { crewStart: startTime, crewEnd: endTime || null };
-  if ((type === "DELIVERY" || type === "PICKUP") && scheduledTime) {
-    const [h, m] = scheduledTime.split(":").map(Number);
-    const endH = (h + 1) % 24;
-    const padded = `${String(endH).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-    return { crewStart: scheduledTime, crewEnd: padded };
-  }
-  return { crewStart: null, crewEnd: null };
 }
 
 // ─── Service → crew schedule sync ─────────────────────────────────────────────
@@ -706,15 +689,30 @@ export const createServiceNative = mutation({
     const taxRate = await orgDefaultTaxRate(ctx, a.orgId);
     await recalcProjectTotals(ctx, a.projectId, a.orgId, taxRate, a.now);
 
-    await logService(ctx, {
-      orgId: a.orgId, actor, auditId: a.auditId, now: a.now,
-      action: "created", entityId: a.id, entityName: a.title,
-      summary: `Created ${SERVICE_TYPE_LABELS[a.type]} service "${a.title}"`, projectId: a.projectId,
+    // The row-op audit row is what `undoCreateServiceNative` reads back (ids only).
+    await recordRowOp(ctx, {
+      orgId: a.orgId, entityType: "service", entityId: a.id, entityName: a.title,
+      auditId: a.auditId, actor, now: a.now, action: "created",
+      summary: `Created ${SERVICE_TYPE_LABELS[a.type]} service "${a.title}"`,
+      op: { op: "add", table: "projectServices", rowId: a.id, snapshot: null },
+      projectId: a.projectId,
       metadata: afterLockAuditMetadata(defaultToZero),
     });
 
     return { id: a.id };
   },
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// undoCreateServiceNative — the exact Undo of createServiceNative (Logistics' `+ Add`). Ids only,
+// the same rule as Duplicate's Undo (`undoAddedService`): it removes the service only while it is still
+// exactly as created (never edited, no crew on it, not linked to a line); otherwise it refuses and names
+// why. A service created WITH crew therefore has no Undo.
+// ─────────────────────────────────────────────────────────────────────────────
+export const undoCreateServiceNative = mutation({
+  returns: v.object({ removed: v.boolean() }),
+  args: { id: v.string(), orgId: v.string(), forwardAuditId: v.string(), now: v.number(), actor: actorValidator },
+  handler: async (ctx, a) => undoAddedService(ctx, a),
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1906,38 +1904,51 @@ export const duplicateServiceNative = mutation({
 export const undoDuplicateServiceNative = mutation({
   returns: v.object({ removed: v.boolean() }),
   args: { id: v.string(), orgId: v.string(), forwardAuditId: v.string(), now: v.number(), actor: actorValidator },
-  handler: async (ctx, a) => {
-    await assertWritesEnabled(ctx, "projectService");
-    await enforceBrowserWriteLimit(ctx);
-    await requireOrgPermission(ctx, a.orgId, "project", "update");
-    const actor = await resolveActor(ctx, a.actor);
-
-    const copy = await ctx.db.query("projectServices").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
-    if (!copy || copy.organizationId !== a.orgId) throw new ConvexError({ code: "NOT_FOUND", message: "That service no longer exists." });
-    const changed = (why: string) => new ConvexError({ code: "CHANGED_SINCE", message: `Can't undo: ${why}.` });
-    if (copy.updatedAt !== copy.createdAt) throw changed("it was edited");
-    if (copy.lineItemId) throw changed("it was linked to a line");
-    const call = await ctx.db.query("crewAssignments").withIndex("by_serviceId", (q) => q.eq("serviceId", copy.id)).first();
-    if (call) throw changed("crew was added to it");
-
-    const op = await claimRowOpUndo(ctx, {
-      orgId: a.orgId, entityType: "service", entityId: a.id, entityName: copy.title,
-      auditId: a.forwardAuditId, actor, now: a.now, table: "projectServices",
-    });
-    if (op.op !== "add" || op.rowId !== a.id) throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
-
-    await ctx.db.delete(copy._id);
-    const taxRate = await orgDefaultTaxRate(ctx, a.orgId);
-    await recalcProjectTotals(ctx, copy.projectId, a.orgId, taxRate, a.now);
-    return { removed: true };
-  },
+  handler: async (ctx, a) => undoAddedService(ctx, a),
 });
+
+/**
+ * The ONE Undo of a service ADD (a create or a duplicate), ids only: the forward audit row proves
+ * author, server window and once (`claimRowOpUndo`). It deletes the service ONLY while it is still
+ * exactly as added: never edited, no crew call on it, no converted line item. Anything else refuses
+ * the whole Undo and names why (nothing half-removed).
+ */
+async function undoAddedService(
+  ctx: MutationCtx,
+  a: { id: string; orgId: string; forwardAuditId: string; now: number; actor: Actor },
+): Promise<{ removed: true }> {
+  await assertWritesEnabled(ctx, "projectService");
+  await enforceBrowserWriteLimit(ctx);
+  await requireOrgPermission(ctx, a.orgId, "project", "update");
+  const actor = await resolveActor(ctx, a.actor);
+
+  const added = await ctx.db.query("projectServices").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
+  if (!added || added.organizationId !== a.orgId) throw new ConvexError({ code: "NOT_FOUND", message: "That service no longer exists." });
+  const changed = (why: string) => new ConvexError({ code: "CHANGED_SINCE", message: `Can't undo: ${why}.` });
+  if (added.updatedAt !== added.createdAt) throw changed("it was edited");
+  if (added.lineItemId) throw changed("it was linked to a line");
+  const call = await ctx.db.query("crewAssignments").withIndex("by_serviceId", (q) => q.eq("serviceId", added.id)).first();
+  if (call) throw changed("crew was added to it");
+
+  const op = await claimRowOpUndo(ctx, {
+    orgId: a.orgId, entityType: "service", entityId: a.id, entityName: added.title,
+    auditId: a.forwardAuditId, actor, now: a.now, table: "projectServices",
+  });
+  if (op.op !== "add" || op.rowId !== a.id) throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
+
+  await ctx.db.delete(added._id);
+  const taxRate = await orgDefaultTaxRate(ctx, a.orgId);
+  await recalcProjectTotals(ctx, added.projectId, a.orgId, taxRate, a.now);
+  return { removed: true };
+}
 
 export const agentOps: AgentOpsAnnotations = {
   // A copy that adds a PLANNED service with no crew; exactly reversible while untouched.
   duplicateServiceNative: { danger: "medium" },
   // Deletes only the untouched copy the duplicate made (ids only; names why it refuses otherwise).
   undoDuplicateServiceNative: { danger: "high" },
+  // Deletes only the untouched service a create made (no crew, never edited; ids only).
+  undoCreateServiceNative: { danger: "high" },
   bulkDeleteServicesNative: { danger: "high" }, // cascade-deletes N services (+ crew assignments/shifts/time entries)
   bulkUpdateServiceStatusNative: { danger: "medium" },
   cloneServicesNative: { danger: "medium" },

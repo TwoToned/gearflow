@@ -1,17 +1,22 @@
 "use client";
 
 /**
- * The toolbar line (spec 8, playbook 3.2): views and lanes are WORDS with the
- * active one underlined, never segmented controls; one `needs you` word reads
- * `3 short of crew · 4 to offer · 1 unanswered` and sets the Needs crew lane.
- * Phone: the same words scroll sideways under the search-less header.
+ * The Logistics toolbar (the redesign, 2026-12): the two views as WORDS (`Timeline`,
+ * `Crew n`), the derived needs line (`3 short of crew · 4 to offer`, which filters to
+ * Needs crew), then the caller's trailing controls (search, ⋯, `+ Add`). The lanes are a
+ * `Filter ▾` menu now, not a second row of words, so the line never wraps on a laptop.
+ * Phone: the same words scroll sideways.
  */
+import { ChevronDown } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { LANES, LANE_LABELS, type Lane } from "@/lib/logistics-model";
 import { cn } from "@/lib/utils";
 
 export type LogisticsView = "timeline" | "people";
-
-const VIEW_LABELS: Record<LogisticsView, string> = { timeline: "Timeline", people: "By person" };
 
 function Word({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -29,32 +34,49 @@ function Word({ active, onClick, children }: { active: boolean; onClick: () => v
   );
 }
 
+/** `Filter ▾` (`Filter: Transport ▾` while one is on): the old lanes as one menu. */
+export function LaneFilter({ lane, onLane }: { lane: Lane; onLane: (l: Lane) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="line" size="sm" className="whitespace-nowrap">
+          {lane === "all" ? "Filter" : `Filter: ${LANE_LABELS[lane]}`}
+          <ChevronDown className="size-3.5" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuRadioGroup value={lane} onValueChange={(v) => onLane(v as Lane)}>
+          {LANES.map((l) => (
+            <DropdownMenuRadioItem key={l} value={l}>{LANE_LABELS[l]}</DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function LaneBar({
-  view, onView, lane, onLane, needs, trailing,
+  view, onView, crewCount, onNeeds, needs, trailing,
 }: {
   view: LogisticsView;
   onView: (v: LogisticsView) => void;
-  lane: Lane;
-  onLane: (l: Lane) => void;
+  /** Calls on the job, printed after `Crew`. */
+  crewCount: number;
+  /** The needs line filters the timeline to Needs crew. */
+  onNeeds: () => void;
   needs: string;
   trailing?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line pb-1">
       <div role="group" aria-label="View" className="flex items-center gap-3">
-        {(Object.keys(VIEW_LABELS) as LogisticsView[]).map((v) => (
-          <Word key={v} active={view === v} onClick={() => onView(v)}>{VIEW_LABELS[v]}</Word>
-        ))}
+        <Word active={view === "timeline"} onClick={() => onView("timeline")}>Timeline</Word>
+        <Word active={view === "people"} onClick={() => onView("people")}>
+          Crew<span className="t-mono ml-1.5 text-caption text-muted">{crewCount}</span>
+        </Word>
       </div>
-      {view === "timeline" && (
-        <div role="group" aria-label="Lane" className="no-scrollbar flex items-center gap-3 overflow-x-auto">
-          {LANES.map((l) => (
-            <Word key={l} active={lane === l} onClick={() => onLane(l)}>{LANE_LABELS[l]}</Word>
-          ))}
-        </div>
-      )}
       {needs ? (
-        <button type="button" onClick={() => onLane("needs")} className="text-caption font-medium text-t-out hover:underline">
+        <button type="button" onClick={onNeeds} className="whitespace-nowrap text-caption font-medium text-t-out hover:underline">
           {needs}
         </button>
       ) : (

@@ -233,12 +233,15 @@ export function useWarehouseWrites() {
     checkOutKitsBatch: async (
       projectId: string,
       kitIds: string[],
+      /** Kit extras (ACCESSORY child line ids) the deploy gate marked Leave: they stay behind. */
+      leaveAccessoryLineIds?: string[],
     ): Promise<AnnouncedWrite<{ succeeded: string[]; errors: { kitId: string; message: string }[]; autoStatus: string | null }>> => {
       const org = requireOrg();
       const res = await checkOutKitsBatchM({
         orgId: org,
         projectId,
         kitIds,
+        ...(leaveAccessoryLineIds?.length ? { leaveAccessoryLineIds } : {}),
         // One audit id per input kit — the mutation dedupes and only consumes as many
         // as succeed (succeeded ⊆ deduped ⊆ input), so this always covers them.
         auditIds: kitIds.map(() => createId()),

@@ -299,7 +299,7 @@ export function invoiceDateLines(i: Pick<InvoiceSource, "pill" | "issuedAt" | "d
 }
 
 /** What a row says when its job could not be read (a deleted job's quote or invoice), never a bare dash. */
-export const JOB_NOT_FOUND = "Job not found";
+const JOB_NOT_FOUND = "Job not found";
 
 /** A quote's Job cell: the job NAME over its client; an invoice's: the name over `#num · client`. */
 export function jobCellLines(p: HubProjectSource | null, withNumber: boolean): [string, string?] {

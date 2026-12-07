@@ -86,8 +86,12 @@ async function seed(t: T) {
   await job(t, "allback", "CHECKED_OUT", { rentalEndDate: NOW - 3 * DAY }, [BACK, BACK]);
   // NOT overdue: gear out but the end is still ahead.
   await job(t, "ontime", "CHECKED_OUT", { rentalEndDate: NOW + 2 * DAY }, [OUT]);
-  // NOT overdue: terminal status, template, no end date, no live version.
+  // Overdue whatever the status says (one gear rule): a Completed job and a Cancelled one with gear out.
   await job(t, "closed", "COMPLETED", { rentalEndDate: NOW - 9 * DAY }, [OUT]);
+  await job(t, "cancelled", "CANCELLED", { rentalEndDate: NOW - 4 * DAY }, [OUT, BACK]);
+  // NOT overdue: a Completed job with everything back.
+  await job(t, "doneback", "COMPLETED", { rentalEndDate: NOW - 9 * DAY }, [BACK]);
+  // NOT overdue: template, no end date, no live version.
   await job(t, "tmpl", "CHECKED_OUT", { rentalEndDate: NOW - 9 * DAY, isTemplate: true }, [OUT]);
   await job(t, "nodate", "CHECKED_OUT", {}, [OUT]);
   await job(t, "noversion", "CHECKED_OUT", { rentalEndDate: NOW - 9 * DAY, liveVersionId: undefined });
@@ -95,7 +99,7 @@ async function seed(t: T) {
   await job(t, "foreign", "CHECKED_OUT", { rentalEndDate: NOW - 5 * DAY }, [OUT, OUT], OTHER);
 }
 
-const OVERDUE = ["late", "partial", "projend"];
+const OVERDUE = ["cancelled", "closed", "late", "partial", "projend"];
 
 describe("pure rules", () => {
   test("due date falls back to the project end", () => {
@@ -104,10 +108,11 @@ describe("pure rules", () => {
     expect(returnDueAt({})).toBeUndefined();
   });
 
-  test("a candidate is open, dated in the past, not a template, with a live version", () => {
+  test("a candidate is dated in the past, not a template, with a live version, whatever its status", () => {
     const p = { status: "PREPPING", rentalEndDate: NOW - 1, liveVersionId: "v" } as const;
     expect(isOverdueCandidate(p, NOW)).toBe(true);
-    expect(isOverdueCandidate({ ...p, status: "RETURNED" }, NOW)).toBe(false);
+    const completed = { ...p, status: "COMPLETED" };
+    expect(isOverdueCandidate(completed, NOW)).toBe(true);
     expect(isOverdueCandidate({ ...p, isTemplate: true }, NOW)).toBe(false);
     expect(isOverdueCandidate({ ...p, rentalEndDate: NOW + 1 }, NOW)).toBe(false);
     expect(isOverdueCandidate({ ...p, liveVersionId: undefined }, NOW)).toBe(false);
@@ -119,8 +124,9 @@ describe("one definition, three readers", () => {
     const t = makeT();
     await seed(t);
     const s = await t.withIdentity(asUser).query(api.dashboardStats.bundle, { orgId: ORG, now: NOW });
-    expect(s.overdueReturnJobs).toBe(3);
-    expect(s.overdueReturns).toBe(4); // late 2 + partial 1 + projend 1
+    expect(s.overdueReturnJobs).toBe(5);
+    expect(s.overdueReturns).toBe(6); // late 2 + partial 1 + projend 1 + closed 1 + cancelled 1
+    expect(s.overdueClosedJobs).toBe(2); // closed (Completed) + cancelled
     expect(s.overdueTruncated).toBe(false);
   });
 
@@ -129,7 +135,7 @@ describe("one definition, three readers", () => {
     await seed(t);
     const page = await t.withIdentity(asUser).query(api.projects.listPage, { orgId: ORG, now: NOW, overdue: true });
     expect(page.items.map((p) => p.id).sort()).toEqual(OVERDUE);
-    expect(page.total).toBe(3);
+    expect(page.total).toBe(5);
   });
 
   test("Needs you carries the same overdue jobs", async () => {
@@ -138,6 +144,7 @@ describe("one definition, three readers", () => {
     const ids = await t.withIdentity(asUser).query(api.projects.needsYouIds, { orgId: ORG, now: NOW });
     for (const id of OVERDUE) expect(ids).toContain(id);
     expect(ids).not.toContain("allback");
+    expect(ids).not.toContain("doneback");
     expect(ids).not.toContain("ontime");
     expect(ids).not.toContain("foreign");
   });
@@ -156,18 +163,20 @@ describe("bounds", () => {
     const t = makeT();
     await t.run(async (ctx) => {
       await ctx.db.insert("members", { id: "m1", organizationId: ORG, userId: USER, role: "owner" });
-      for (let i = 0; i < OVERDUE_PROBE_CAP; i++) {
-        await ctx.db.insert("projects", {
-          id: `c${i}`, organizationId: ORG, projectNumber: `C${i}`, name: `C${i}`, status: "CONFIRMED",
-          isTemplate: false, liveVersionId: `v-c${i}`, rentalEndDate: NOW - DAY - i,
-        });
-      }
     });
-    // The one job with gear out ended before every other candidate: past the cap it is not probed.
+    // OVERDUE_PROBE_CAP jobs with gear out, each ended more recently than `oldest`.
+    for (let i = 0; i < OVERDUE_PROBE_CAP; i++) await job(t, `c${i}`, "CHECKED_OUT", { rentalEndDate: NOW - DAY - i }, [OUT]);
     await job(t, "oldest", "CHECKED_OUT", { rentalEndDate: NOW - 400 * DAY }, [OUT]);
     const s = await t.withIdentity(asUser).query(api.dashboardStats.bundle, { orgId: ORG, now: NOW });
     expect(s.overdueTruncated).toBe(true);
-    expect(s.overdueReturnJobs).toBe(0);
+    expect(s.overdueReturnJobs).toBe(OVERDUE_PROBE_CAP);
+  });
+
+  test("the More sheet's Returns count is the same job count", async () => {
+    const t = makeT();
+    await seed(t);
+    const r = await t.withIdentity(asUser).query(api.navCounts.get, { orgId: ORG, source: "returnsOverdue", now: NOW });
+    expect(r).toMatchObject({ value: 5, truncated: false });
   });
 });
 

@@ -24,14 +24,18 @@ column visibility, `colVis`, stays local). Config + row mapping live in
   set Home's Active jobs tile counts), Quoting, Booked, Out, Done, **Needs you**
   (`projects.needsYouIds`, derived on read: an unresolved blocking discussion, an overdue return,
   a quote untouched for the stale window, or a hard-overbooked job).
-- **Overdue returns: one rule** (`convex/lib/overdueReturns.ts`, UX Phase 11 D85/D86). A job that
-  is not a template, not closed (`RETURNED`/`COMPLETED`/`INVOICED`/`CANCELLED`), whose end date
-  (`rentalEndDate ?? projectEndDate`) has passed and whose LIVE version still has a `CHECKED_OUT`
-  line. It feeds the `overdue=1` filter, the Needs-you set and Home's Overdue returns tile
-  (`dashboardStats.bundle`: `overdueReturnJobs` = jobs, `overdueReturns` = lines still out,
-  `overdueTruncated`), so a tile's number is the list it opens. Bounded: open jobs per status
-  (1000), past-end candidates probed most recently ended first (500), lines per job (1000); a hit
-  cap sets `truncated`. Before Phase 11, Needs you used "status is Out and the end date passed"
+- **Overdue returns: one rule** (`convex/lib/overdueReturns.ts`, UX Phase 11 D85/D86; one gear rule
+  2026-12-08). A job that is not a template, whose end date (`rentalEndDate ?? projectEndDate`) has
+  passed and whose LIVE version still has a `CHECKED_OUT` line, **whatever its status**: gear out on
+  a Completed, Invoiced, Returned or Cancelled job is still out, exactly what the floor's Returning
+  mode lists (it used to exclude those statuses, so Home said `all back` while the floor showed jobs
+  months overdue). It feeds the `overdue=1` filter (a cancelled job in it shows in `All`), the
+  Needs-you set (cancelled included), the phone More sheet's Returns count and Home's Overdue returns
+  tile (`dashboardStats.bundle`: `overdueReturnJobs` = jobs, `overdueReturns` = lines still out,
+  `overdueClosedJobs` = how many of the jobs have a finished status, `overdueTruncated`), so a tile's
+  number is the list it opens. Bounded: the org-wide read discovers jobs from CHECKED_OUT lines (2000)
+  and loads at most 1000 of them, past-end candidates are probed most recently ended first (500),
+  lines per job (1000); a hit cap sets `truncated`. Before Phase 11, Needs you used "status is Out and the end date passed"
   instead: it now also catches a part-deployed Booked job with gear out past its end, and no
   longer flags an Out job whose gear is all back (or a job with no live version).
 - **Filter words:** Status (multi; cancelled via page ⋯ › Show cancelled), Type, Client (name

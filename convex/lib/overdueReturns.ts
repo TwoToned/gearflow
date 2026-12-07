@@ -2,16 +2,23 @@ import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 
 /**
- * Overdue returns: ONE definition (UX Phase 11, D85/D86, R-3.1).
+ * Overdue returns: ONE definition (UX Phase 11, D85/D86, R-3.1; one gear rule, 2026-12-08).
  *
  * A job is an overdue return when ALL of the following hold:
  * - it is not a template;
- * - its status is not terminal (RETURNED, COMPLETED, INVOICED or CANCELLED);
  * - its end date, `rentalEndDate ?? projectEndDate`, has passed;
  * - at least one line on its LIVE version is still CHECKED_OUT.
  *
- * Three surfaces read it:
+ * Its STATUS does not matter. Gear on a job marked Completed, Invoiced, Returned
+ * or Cancelled is still physically out, and the warehouse floor's Returning mode
+ * already lists it, so every surface counts it too. (It used to exclude those
+ * statuses, so Home said `all back` while the floor showed jobs 180 days
+ * overdue.) A job whose status says it is finished is counted separately as
+ * `closedJobCount`, so Home can name them.
+ *
+ * Four surfaces read it:
  * - Home's Overdue returns tile (`dashboardStats.bundle`): jobs, with the line count as its sub-line;
+ * - the phone More sheet's Returns count (`navCounts`);
  * - the Jobs list's `overdue=1` filter (`projects.listPage`);
  * - the Jobs "Needs you" set (`needsYouProjectIds`).
  * So the number a tile shows is the list it opens.
@@ -19,31 +26,25 @@ import type { QueryCtx } from "../_generated/server";
  * Gear is checked, not status: a part-deployed PREPPING job with gear out past
  * its end is overdue. An `Out` job whose gear is all back is not.
  *
- * Bounded twice:
+ * Bounded:
+ * - the org-wide read (`overdueReturnsForOrg`) discovers jobs from at most
+ *   `OVERDUE_OUT_LINE_CAP` CHECKED_OUT lines, then loads at most
+ *   `OVERDUE_JOB_CAP` of those jobs (the same discovery the floor's Returning
+ *   mode uses);
  * - at most `OVERDUE_PROBE_CAP` past-end candidates are probed for out lines,
  *   most recently ended first;
  * - each probe reads at most `OVERDUE_LINE_CAP` lines.
- * Either cap being hit sets `truncated`, so a caller can print `n+`, never a
+ * Any cap being hit sets `truncated`, so a caller can print `n+`, never a
  * wrong exact number.
  */
 
-/** Statuses that end the gear's time out; a job in one of them is never an overdue return. */
-export const RETURN_TERMINAL_STATUSES: ReadonlySet<string> = new Set(["RETURNED", "COMPLETED", "INVOICED", "CANCELLED"]);
+/** Statuses that say a job is finished. Gear out on one is still overdue; Home names these jobs. */
+export const CLOSED_JOB_STATUSES: ReadonlySet<string> = new Set(["RETURNED", "COMPLETED", "INVOICED", "CANCELLED"]);
 
-/** Every non-terminal status, read one index range at a time (org + status in the index). */
-const OPEN_STATUSES = [
-  "ENQUIRY",
-  "QUOTING",
-  "QUOTED",
-  "AWAITING_PAYMENT",
-  "CONFIRMED",
-  "PREPPING",
-  "CHECKED_OUT",
-  "ON_SITE",
-] as const;
-
-/** Per-status bound on open jobs read (open work is small by nature; stale enquiries are the long tail). */
-export const OVERDUE_STATUS_CAP = 1000;
+/** Bound on CHECKED_OUT lines read org-wide to discover jobs with gear out. */
+export const OVERDUE_OUT_LINE_CAP = 2000;
+/** Bound on jobs loaded from those lines. */
+export const OVERDUE_JOB_CAP = 1000;
 /** Bound on past-end candidates probed for CHECKED_OUT lines. */
 export const OVERDUE_PROBE_CAP = 500;
 /** Bound on CHECKED_OUT lines counted per job. */
@@ -56,6 +57,8 @@ export interface OverdueReturns {
   projectIds: Set<string>;
   /** CHECKED_OUT live lines across those jobs (the tile's sub-line). Only counted with `countLines`; else the job count. */
   lineCount: number;
+  /** How many of those jobs have a finished status (`CLOSED_JOB_STATUSES`). */
+  closedJobCount: number;
   /** A cap was hit: the counts are a lower bound. */
   truncated: boolean;
 }
@@ -65,12 +68,12 @@ export function returnDueAt(p: Pick<Project, "rentalEndDate" | "projectEndDate">
   return p.rentalEndDate ?? p.projectEndDate ?? undefined;
 }
 
-/** Pure: could `p` be an overdue return at `now` (everything but the line check)? */
+/** Pure: could `p` be an overdue return at `now` (everything but the line check)? Status is not asked. */
 export function isOverdueCandidate(
-  p: Pick<Project, "isTemplate" | "status" | "rentalEndDate" | "projectEndDate" | "liveVersionId">,
+  p: Pick<Project, "isTemplate" | "rentalEndDate" | "projectEndDate" | "liveVersionId">,
   now: number,
 ): boolean {
-  if (p.isTemplate === true || RETURN_TERMINAL_STATUSES.has(p.status ?? "")) return false;
+  if (p.isTemplate === true) return false;
   const due = returnDueAt(p);
   // A job with no live version has no version-scoped lines to be out (pre-#1228 backfill).
   return due != null && due < now && !!p.liveVersionId;
@@ -107,20 +110,24 @@ export async function overdueReturnsFromRows(
 
   const projectIds = new Set<string>();
   let lineCount = 0;
+  let closedJobCount = 0;
   probed.forEach((p, i) => {
     const lines = outLines[i];
     if (lines.length === 0) return;
     if (lines.length > OVERDUE_LINE_CAP) truncated = true;
     projectIds.add(p.id);
+    if (CLOSED_JOB_STATUSES.has(p.status ?? "")) closedJobCount += 1;
     lineCount += Math.min(lines.length, OVERDUE_LINE_CAP);
   });
-  return { projectIds, lineCount, truncated };
+  return { projectIds, lineCount, closedJobCount, truncated };
 }
 
 /**
- * The org's overdue returns, reading only its OPEN jobs: one `by_organizationId_status`
- * range per non-terminal status (org and status in the index, then the cap), never
- * the org's whole project history.
+ * The org's overdue returns. Jobs are DISCOVERED from the org's CHECKED_OUT lines
+ * (`by_organizationId_status`, capped), whatever the job's status, exactly as the
+ * floor's Returning mode finds them; each is loaded by `by_cuid` (global, so
+ * org-checked) and then judged by `overdueReturnsFromRows`. Never the org's whole
+ * project history.
  */
 export async function overdueReturnsForOrg(
   ctx: QueryCtx,
@@ -128,16 +135,17 @@ export async function overdueReturnsForOrg(
   now: number,
   opts: { countLines?: boolean } = {},
 ): Promise<OverdueReturns> {
-  const perStatus = await Promise.all(
-    OPEN_STATUSES.map((status) =>
-      ctx.db
-        .query("projects")
-        .withIndex("by_organizationId_status", (q) => q.eq("organizationId", orgId).eq("status", status))
-        .take(OVERDUE_STATUS_CAP + 1),
-    ),
+  const outLines = await ctx.db
+    .query("projectLineItems")
+    .withIndex("by_organizationId_status", (q) => q.eq("organizationId", orgId).eq("status", "CHECKED_OUT"))
+    .take(OVERDUE_OUT_LINE_CAP + 1);
+  const ids = [...new Set(outLines.slice(0, OVERDUE_OUT_LINE_CAP).map((l) => l.projectId))];
+  const discoveryTruncated = outLines.length > OVERDUE_OUT_LINE_CAP || ids.length > OVERDUE_JOB_CAP;
+  const loaded = await Promise.all(
+    ids.slice(0, OVERDUE_JOB_CAP).map((id) => ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", id)).first()),
   );
-  const statusTruncated = perStatus.some((rows) => rows.length > OVERDUE_STATUS_CAP);
-  const rows = perStatus.flatMap((r) => r.slice(0, OVERDUE_STATUS_CAP));
+  // by_cuid is GLOBAL: keep only this org's jobs (R-8.4.3).
+  const rows = loaded.filter((p): p is Project => p != null && p.organizationId === orgId);
   const result = await overdueReturnsFromRows(ctx, rows, now, opts);
-  return { ...result, truncated: result.truncated || statusTruncated };
+  return { ...result, truncated: result.truncated || discoveryTruncated };
 }

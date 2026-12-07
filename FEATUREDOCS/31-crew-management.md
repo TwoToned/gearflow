@@ -1248,7 +1248,8 @@ does not rewrite crew times — only an actual schedule change does.
   per-dialog `messageId`. Confirm first, no Undo, never a client. Used by the record ⋯, the rail link and the Crew list
   (the old `mailto:` is gone). The mockup's SMS channel is not built (no SMS provider).
 - **Resend offer** on the Overview health row goes through the same verb table (`canCrewCall(status, "offer")`), with a
-  confirm and no Undo.
+  confirm and no Undo. The row names the call `<job #> <role>`: the call's role, else the person's own, else the word
+  `call` (`TTP-C1 call not confirmed`, never a bare `TTP-C1 not confirmed`).
 
 ### Timesheets fidelity pass
 - `Job ▾` and `Dates ▾` (This week / Last week / Last 30 days) filters and Job / Total sort keys: `crewTimeEntries.allEntries` filters carry `jobId` (project ids, `general` = no job) and

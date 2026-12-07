@@ -311,7 +311,7 @@ export default function CrewMemberDetailPage({
   const health: HealthItem[] = [
     // `Resend offer ›` comes from the planner's ONE verb table (canCrewCall); it emails, so it confirms first and has no Undo.
     ...unconfirmedCalls.map((a) => {
-      const label = [a.project?.projectNumber, a.crewRole?.name].filter(Boolean).join(" ");
+      const label = unconfirmedCallLabel(a, member.crewRole?.name);
       const ago = a.status === "OFFERED" && a.offeredAt ? ` · offered ${Math.max(0, Math.floor((now.getTime() - new Date(a.offeredAt).getTime()) / 86_400_000))} d ago` : "";
       const canOffer = canUpdate && !!member.email && canCrewCall(a.status, "offer");
       return {
@@ -823,4 +823,9 @@ function AddTimeEntryDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** `TTP-C1 Rigger`: the call's role, else the person's own, else just `call` (never a bare `TTP-C1 not confirmed`). */
+function unconfirmedCallLabel(a: { project?: { projectNumber?: string | null } | null; crewRole?: { name?: string | null } | null }, memberRole: string | null | undefined): string {
+  return [a.project?.projectNumber, a.crewRole?.name ?? memberRole ?? "call"].filter(Boolean).join(" ");
 }

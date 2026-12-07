@@ -1,4 +1,4 @@
-import { ArrowRightLeft, BookmarkPlus, Eye, EyeOff, Package, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowRightLeft, BookmarkPlus, Eye, EyeOff, Package, Pencil, Plus, Trash2, Type } from "lucide-react";
 
 import { canRevealPriceInRollup } from "@/lib/category-pricing-display";
 import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primitives/types";
@@ -15,6 +15,8 @@ export interface GroupActionCtx {
   onEdit?: () => void;
   onAddEquipment?: () => void;
   onAddKit?: () => void;
+  /** Opens the text line dialog aimed at this group (a text member, `addTextLineNative`, exact Undo). */
+  onAddText?: () => void;
   onSaveAsTemplate?: () => void;
   onMoveToCategory?: () => void;
   onTogglePriceReveal?: () => void;
@@ -41,6 +43,7 @@ export const buildGroupActions: RowActionBuilder<GroupActionRow, GroupActionCtx>
     ctx.onEditPrice && { key: "edit-price", label: "Edit price", group: "edit", icon: Pencil, onSelect: ctx.onEditPrice },
     ctx.onAddEquipment && { key: "add-equipment", label: "Add lines to the group", group: "edit", icon: Plus, onSelect: ctx.onAddEquipment },
     ctx.onAddKit && { key: "add-kit", label: "Add kit", group: "edit", icon: Package, onSelect: ctx.onAddKit },
+    ctx.onAddText && { key: "add-text", label: "Add a text line…", group: "edit", icon: Type, onSelect: ctx.onAddText },
     ctx.onSaveAsTemplate && { key: "save-template", label: "Save as template", group: "organise", icon: BookmarkPlus, onSelect: ctx.onSaveAsTemplate },
     ctx.onMoveToCategory && { key: "move-category", label: "Move to…", group: "organise", kbd: "M", icon: ArrowRightLeft, onSelect: ctx.onMoveToCategory },
     revealEntry(row, ctx),

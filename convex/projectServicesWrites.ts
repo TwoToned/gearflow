@@ -22,6 +22,7 @@ import { getProjectWindow } from "./lib/projectWindow";
 import * as enums from "./lib/validators";
 import { assertPricingUnlocked, afterLockAuditMetadata, defaultsToZeroOnInsert } from "./lib/projectLocks";
 import { liveRows, requireLiveVersionId, resolveWriteVersionId, versionRows } from "./lib/versionScope";
+import { isTextLine } from "./lib/textLine";
 
 /**
  * Native PROJECT-SERVICE write mutations (Phase 3 browser-direct — replaces the
@@ -1584,6 +1585,8 @@ export const convertLineItemToServiceNative = mutation({
 
     const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", a.lineItemId)).first();
     if (!line || line.organizationId !== a.orgId) throw new ConvexError("Line item not found");
+    // A text line has nothing to bill: it never becomes a service (convex/lib/textLine.ts).
+    if (isTextLine(line)) throw new ConvexError({ code: "TEXT_LINE", message: "A text line can't become a service." });
     const convertProject = await requireProjectInOrg(ctx, line.projectId, a.orgId);
     // #1221 follow-up — the new service must land on the SAME version as the
     // line it's converted from (an existing, already-versioned row), never

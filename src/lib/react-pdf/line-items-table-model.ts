@@ -12,11 +12,18 @@
  * rules (R-3.1, UX unification §13). Every function here was moved verbatim
  * out of `line-items-table.tsx`; that file re-exports the ones its tests and
  * callers already import from it.
+ *
+ * Text lines (`isTextLine`, convex/lib/textLine.ts) are their own row kind: a
+ * full-width row of words with no row number and no qty/money cells, whether
+ * loose in a section (`kind: "text"`) or under a Project Group's row
+ * (`TableModelChild.isText`). They have no status, so a status-filtered table
+ * never shows one (warehouse docs drop them earlier, in `structureLineItems`).
  */
 import type { DocumentLineItem, TablePluginConfig } from "@/lib/pdfme/types";
 import { formatCurrency } from "@/lib/pdfme/plugins/helpers";
 import { discountCellText, breakdownLabel, isSubhireIndicatorVisible } from "@/lib/pdfme/line-item-format";
 import { rollupSubtotal } from "@/lib/category-pricing-display";
+import { isTextLine } from "../../../convex/lib/textLine";
 
 /** The table's config minus the document colour, which only the renderer
  *  reads. Every decision here takes this, so a caller with no colour (the
@@ -192,6 +199,8 @@ export function filterAndGroupItems(items: DocumentLineItem[], config: TableMode
     // bypass the status filter everywhere else `filterByStatus` applies.
     const isReturnSheet = config.documentType === "return-sheet";
     const passesStatus = (i: DocumentLineItem): boolean => {
+      // A text line has no status, so it never passes a status filter.
+      if (isTextLine(i)) return false;
       if (i.type === "SALE") return !isReturnSheet;
       if (isBulk(i)) return i.checkedOutQuantity > 0;
       return statuses.includes(i.status);
@@ -212,6 +221,7 @@ export function filterAndGroupItems(items: DocumentLineItem[], config: TableMode
       // passes the filter, or the parent + all members silently drop.
       if (i.isGroupRow && (i.childLineItems?.length ?? 0) > 0) {
         return i.childLineItems!.some((c) => {
+          if (isTextLine(c)) return false;
           if (c.type === "SALE") return !isReturnSheet;
           if (isBulk(c)) return c.checkedOutQuantity > 0;
           return statuses.includes(c.status);
@@ -350,6 +360,9 @@ export function rollupAmountForBucket(items: DocumentLineItem[], config: TableMo
  *  level-3 rows under it. */
 export interface TableModelChild {
   item: DocumentLineItem;
+  /** A text line under a Project Group's row: prints its words across the
+   *  row, indented like a disclosed member, with no qty or money. */
+  isText: boolean;
   /** A kit nested inside a kit: its own members print below it. */
   isNestedKit: boolean;
   /** Level-3 rows (a nested kit's members, or this child's own accessories),
@@ -378,6 +391,19 @@ export function childQtyText(child: TableModelChild): string {
   return child.isNestedKit ? String((child.item.childLineItems || []).length) : String(child.item.quantity);
 }
 
+/** A text line loose in a section: its words across the whole row. No row
+ *  number (it isn't an item), no qty, no money. */
+export interface TableModelTextRow {
+  kind: "text";
+  item: DocumentLineItem;
+  text: string;
+}
+
+/** A text line's printed words. */
+export function textLineText(item: DocumentLineItem): string {
+  return item.description ?? "";
+}
+
 /** A `byContainer` container band (`isContainerRow`). */
 interface TableModelContainerRow {
   kind: "container";
@@ -386,9 +412,10 @@ interface TableModelContainerRow {
 
 interface TableModelSection {
   key: string;
-  /** The section's plain header band, or `null` when it prints none. */
-  header: { name: string; rollupAmount: number | null } | null;
-  rows: Array<TableModelItemRow | TableModelContainerRow>;
+  /** The section's plain header band, or `null` when it prints none.
+   *  `subtitle` is the category's muted line under the heading. */
+  header: { name: string; subtitle: string | null; rollupAmount: number | null } | null;
+  rows: Array<TableModelItemRow | TableModelTextRow | TableModelContainerRow>;
 }
 
 export interface LineItemsTableModel {
@@ -409,7 +436,12 @@ function sectionHeader(
 ): TableModelSection["header"] {
   if (key === ungroupedKey || !config.showGroupHeaders) return null;
   if (items.some((item) => item.isContainerRow && (item.containerDepth ?? 0) === 0)) return null;
-  return { name: key, rollupAmount: rollupAmountForBucket(items, config) };
+  return {
+    name: key,
+    // `structureLineItems` stamps the category's subtitle on every row of its bucket.
+    subtitle: items.find((i) => i.sectionSubtitle)?.sectionSubtitle ?? null,
+    rollupAmount: rollupAmountForBucket(items, config),
+  };
 }
 
 /** The level-2 rows under a parent, or `null` when none render.
@@ -424,25 +456,32 @@ function sectionHeader(
 function renderedChildren(item: DocumentLineItem, display: RowDisplay, config: TableModelConfig): TableModelChild[] | null {
   const shouldRenderChildren = display.isParentWithChildren && (config.showKitChildren || item.isGroupRow === true);
   if (!shouldRenderChildren) return null;
-  return byStatus(item.childLineItems || [], config).map((child) => {
-    const isNestedKit = !!child.kitId && (child.childLineItems?.length ?? 0) > 0;
-    const childHasAccessories = !child.kitId && (child.childLineItems?.some((gc) => gc.childKind === "ACCESSORY") ?? false);
-    return {
-      item: child,
-      isNestedKit,
-      grandchildren: isNestedKit || childHasAccessories ? byStatus(child.childLineItems || [], config) : [],
-    };
-  });
+  return byStatus(item.childLineItems || [], config).map((child) => modelChild(child, config));
+}
+
+/** One level-2 row: a text line (words only, nothing under it), or gear with its level-3 rows. */
+function modelChild(child: DocumentLineItem, config: TableModelConfig): TableModelChild {
+  if (isTextLine(child)) return { item: child, isText: true, isNestedKit: false, grandchildren: [] };
+  const isNestedKit = !!child.kitId && (child.childLineItems?.length ?? 0) > 0;
+  return { item: child, isText: false, isNestedKit, grandchildren: grandchildrenOf(child, isNestedKit, config) };
+}
+
+/** A nested kit's members, or a gear child's own accessories (status-filtered); none otherwise. */
+function grandchildrenOf(child: DocumentLineItem, isNestedKit: boolean, config: TableModelConfig): DocumentLineItem[] {
+  const childHasAccessories = !child.kitId && (child.childLineItems?.some((gc) => gc.childKind === "ACCESSORY") ?? false);
+  return isNestedKit || childHasAccessories ? byStatus(child.childLineItems || [], config) : [];
 }
 
 function byStatus(rows: DocumentLineItem[], config: TableModelConfig): DocumentLineItem[] {
-  return config.filterByStatus ? rows.filter((r) => config.filterByStatus!.includes(r.status)) : rows;
+  // A text line has no status, so a status filter never keeps one.
+  return config.filterByStatus ? rows.filter((r) => !isTextLine(r) && config.filterByStatus!.includes(r.status)) : rows;
 }
 
 /**
  * Every decision `LineItemsTable` makes, as data: the columns, the sections in
  * order, each section's header (and rolled-up price), each row's display
- * facts and running row number, and the children that render under it.
+ * facts and running row number (text rows take none), and the children that
+ * render under it.
  */
 export function buildLineItemsTableModel(items: DocumentLineItem[], config: TableModelConfig): LineItemsTableModel {
   const { ungroupedKey, groups } = filterAndGroupItems(items, config);
@@ -452,6 +491,7 @@ export function buildLineItemsTableModel(items: DocumentLineItem[], config: Tabl
     header: sectionHeader(key, groupItems, ungroupedKey, config),
     rows: groupItems.map((item) => {
       if (item.isContainerRow) return { kind: "container", item };
+      if (isTextLine(item)) return { kind: "text", item, text: textLineText(item) };
       globalIdx++;
       const display = deriveRowDisplay(item, config);
       return { kind: "item", item, display, rowNum: globalIdx, children: renderedChildren(item, display, config) };

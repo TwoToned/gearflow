@@ -31,6 +31,8 @@ import {
   type CategoryPricingDisplay,
   toCategoryPricingDisplay,
 } from "@/lib/category-pricing-display";
+import { isTextLine } from "../../convex/lib/textLine";
+import { TEXT_LINE_MAPPED_FIELDS } from "@/lib/text-line-mapped";
 
 /**
  * Convex read layer for the project **equipment line-item tree** — the I/O +
@@ -245,8 +247,17 @@ export type MappedLineItem = Omit<
   updatedAt: Date | null;
 };
 
-/** Map a Convex `projectLineItems` doc → the full Prisma line-item row shape. */
+/**
+ * Map a Convex `projectLineItems` doc → the full Prisma line-item row shape. A text line reads as
+ * `TEXT_LINE_MAPPED_FIELDS` (src/lib/text-line-mapped.ts): no quantity, price or status.
+ */
 export function mapLineItemDoc(d: LineItemDoc): MappedLineItem {
+  const row = mapStoredLineItem(d);
+  if (!isTextLine(d)) return row;
+  return { ...row, ...TEXT_LINE_MAPPED_FIELDS };
+}
+
+function mapStoredLineItem(d: LineItemDoc): MappedLineItem {
   return {
     id: d.id,
     organizationId: d.organizationId,
@@ -403,12 +414,14 @@ export function mapUnitDoc(d: UnitDoc): MappedUnit {
 /** Derived from `Doc<"projectCategories">` (R-8.2.4) so schema drift is a compile error. */
 export type MappedCategory = Omit<
   CategoryDoc,
-  "_id" | "_creationTime" | "pricingDisplay" | "xeroAccountCode" | "xeroTaxType" | "sortOrder" | "createdAt" | "updatedAt"
+  "_id" | "_creationTime" | "pricingDisplay" | "subtitle" | "xeroAccountCode" | "xeroTaxType" | "sortOrder" | "createdAt" | "updatedAt"
 > & {
   /** Category price rollup — normalised to one of the two literals here (absent
    *  reads as `ITEMISED`) so no consumer downstream has to apply the default
    *  itself. See src/lib/category-pricing-display.ts. */
   pricingDisplay: CategoryPricingDisplay;
+  /** The muted line under the category head (convex/lib/textLine.ts); absent on the row = `null`. */
+  subtitle: string | null;
   xeroAccountCode: string | null;
   xeroTaxType: string | null;
   sortOrder: number;
@@ -423,6 +436,7 @@ export function mapCategoryDoc(d: CategoryDoc): MappedCategory {
     projectId: d.projectId,
     name: d.name,
     pricingDisplay: toCategoryPricingDisplay(d.pricingDisplay),
+    subtitle: orNull(d.subtitle),
     xeroAccountCode: orNull(d.xeroAccountCode),
     xeroTaxType: orNull(d.xeroTaxType),
     sortOrder: d.sortOrder ?? 0,
@@ -641,6 +655,8 @@ export interface DocCategoryWithGroups {
   /** Category price rollup — drives whether this section's members print their
    *  own prices or one derived subtotal on the header row. */
   pricingDisplay: CategoryPricingDisplay;
+  /** The category's subtitle, printed under its section heading on a quote / invoice. */
+  subtitle: string | null;
   groups: MappedGroup[];
 }
 
@@ -748,6 +764,7 @@ export async function buildDocumentLineItemData(projectId: string, organizationI
       name: c.name,
       sortOrder: c.sortOrder,
       pricingDisplay: c.pricingDisplay,
+      subtitle: c.subtitle,
       groups: mappedGroups
         .filter((g) => g.categoryId === c.id)
         .sort((a, b) => a.sortOrder - b.sortOrder),
@@ -775,6 +792,7 @@ export async function buildDocumentLineItemData(projectId: string, organizationI
       // The synthetic bucket has no row to carry a setting, so it always
       // itemises — there is no category for an operator to have rolled up.
       pricingDisplay: "ITEMISED",
+      subtitle: null,
       groups: uncategorizedGroups,
     });
   }

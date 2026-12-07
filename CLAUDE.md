@@ -735,6 +735,24 @@ line bills through its own bucket and a kit parent / member or container can't c
 LIVE version, with an exact Undo (`undoChargeAsExtraNative`, ids only, re-runs the lock + member gate, restores only
 that field). A copy (duplicate job / template) keeps it. FEATUREDOCS/74.
 
+### Text lines and category subtitles — words only, ONE predicate, ONE writer
+A **text line** is a `projectLineItems` row with `type: "TEXT"` (`StoredLineItemType`; the add / patch arg union
+`LineItemType` has no `TEXT`, so the ordinary writes refuse one by construction). It holds only `description` (1–500)
+and its placement (category, inside a Project Group, or uncategorised; `sortOrder`, version, lineage) and NEVER a
+model, asset, kit, quantity, price, status, units or children. Ask **`isTextLine(line)`** (`convex/lib/textLine.ts`,
+pure, imported by `src/` too), never `type === "TEXT"`. It stays out of money, stock demand and warehouse work by
+construction (no `lineTotal`, no model / asset ids, not `EQUIPMENT`), and by that predicate where a reader counts or
+bills any line: `buildFinanceLines`, allocation, charge-as-extra, convert-to-service, `patchNative` / `patchManyNative`
+(`TEXT_LINE`), calendar / client / template line counts, version compare, make-live reality, the Equipment counts and
+`mapLineItemDoc` (no `quantity ?? 1` / `status ?? "QUOTED"` default for it). A new reader that counts or bills lines
+asks it once. `convex/lineItemTextWrites.ts` is the ONE writer (add / edit / remove, each with an ids-only exact Undo
+from its own audit row); a move or reorder is the ordinary `moveLineItemNative` / `reorderNative`. Documents print a
+text line on the QUOTE and INVOICE only, in its place (a group's text line prints under the collapsed group row, never
+with a price); warehouse docs drop it (packer-walk / case order would misplace a positional note).
+`projectCategories.subtitle` (≤ 120, absent = none) is display only: written by `setCategorySubtitleNative`
+(`fieldEditUndo` Undo), shown muted under the category head on the Equipment tab and under the category heading on the
+quote / invoice and Client view. FEATUREDOCS/10 and 13.
+
 ### People lists and records (UX Phase 13) — one renderer, derived facts, server-side exact Undos
 `/crew`, `/clients`, `/suppliers` are three configs (`src/lib/list-views/people.ts`) of ONE `PeopleList`
 (`src/components/people/`) over `ListPage`; the crew manager dashboard and the client / supplier stat tiles

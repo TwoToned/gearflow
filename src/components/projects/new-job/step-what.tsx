@@ -24,7 +24,7 @@ import { buildBulkEquipmentActions } from "@/lib/row-actions/bulk-equipment";
 import type { CategoryData, GroupData, LineItemData } from "@/components/projects/equipment-row-types";
 import type { OverbookedInfo } from "@/lib/overbooking-core";
 import type { LineRowData } from "@/lib/primitives/types";
-import { sectionLines, shortModels, wizardSections, type WizardSection } from "./wizard-sections";
+import { groupMembers, sectionLines, shortModels, wizardSections, type WizardSection } from "./wizard-sections";
 import { useWizardGroups } from "./use-wizard-groups";
 
 /**
@@ -100,9 +100,9 @@ function whatSections(writes: LineWrites, data: WizardLines, onRemoveLine: (id: 
     };
   };
   return data.sections.flatMap((s): LineRowListSection[] => [
-    { section: { id: s.id, title: s.title, count: s.lines.length + s.groups.reduce((n, g) => n + (g.lineItems?.length ?? 0), 0) }, rows: s.lines.map(rowOf) },
+    { section: { id: s.id, title: s.title, count: s.lines.length + s.groups.reduce((n, g) => n + groupMembers(g).length, 0) }, rows: s.lines.map(rowOf) },
     ...s.groups.map((g): LineRowListSection => {
-      const members = (g.lineItems ?? []).filter((l) => !l.isKitChild);
+      const members = groupMembers(g);
       return {
         section: {
           id: `grp-${g.id}`, title: g.title, kindTag: { label: `Group · ${members.length}`, tone: "blue" }, depth: 1,

@@ -42,6 +42,19 @@
  * string matching — a member's own `categoryId` can be null even when its
  * `groupId` is set, since only the GROUP is guaranteed to carry a resolvable
  * category (via the pseudo-category), not each individual member row.
+ *
+ * Text lines (`type: "TEXT"`, `isTextLine` in convex/lib/textLine.ts) — words the
+ * operator wrote between the gear. Collapse mode keeps each one IN PLACE: loose in
+ * its category bucket among the ungrouped lines (stored order), in the
+ * "Uncategorized" bucket, or — inside a Project Group — as a child of the group's
+ * collapsed row (always listed, never priced; `disclosedGroupChildren`). Expand and
+ * byContainer modes DROP them: warehouse docs re-order rows into packer-walk / case
+ * order, so a note positioned between two lines on the quote would land beside the
+ * wrong gear there.
+ *
+ * Category subtitles — collapse mode stamps the category's `subtitle` onto every
+ * row of its bucket as `sectionSubtitle` (the same way `rollupCategory` marks a
+ * rolled-up section), so the table model can read it per bucket.
  */
 import type { DocumentLineItem } from "./types";
 import {
@@ -51,6 +64,7 @@ import {
 } from "@/lib/category-pricing-display";
 import { disclosedGroupChildren } from "@/lib/group-child-disclosure";
 import { isChargeAsExtraFlag } from "../../../convex/lib/groupExtra";
+import { isTextLine } from "../../../convex/lib/textLine";
 import { structureLineItemsByContainer, type ContainerForStructuring } from "./structure-line-items-by-container";
 
 export type { ContainerForStructuring } from "./structure-line-items-by-container";
@@ -68,6 +82,12 @@ export interface CategoryForStructuring {
    * See `src/lib/category-pricing-display.ts`.
    */
   pricingDisplay?: CategoryPricingDisplay | null;
+  /**
+   * The muted line under the category heading (`projectCategories.subtitle`).
+   * Collapse mode stamps it onto every row of the bucket as `sectionSubtitle`.
+   * Optional so fixtures/callers that predate it stay valid; absent = none.
+   */
+  subtitle?: string | null;
   groups: Array<{
     id: string;
     title: string;
@@ -158,8 +178,9 @@ export function getPackerSortOrder(): (
  * Restructure raw line items into the ordered array PDF templates consume.
  * See file header for the two modes.
  *
- * Returns the rawLineItems unchanged when no categories exist — legacy
- * projects without any category structure fall through this path.
+ * Returns the line items unchanged when no categories exist (minus any text
+ * lines, on a warehouse doc) — legacy projects without any category structure
+ * fall through this path.
  *
  * When `expandProjectGroups` is true AND `subHireGroups` are passed in,
  * items belonging to any sub-hire group get pulled out of their target
@@ -169,19 +190,23 @@ export function getPackerSortOrder(): (
  * the same separation on the delivery docket.
  */
 export function structureLineItems(
-  rawLineItems: DocumentLineItem[],
+  inputLineItems: DocumentLineItem[],
   categories: CategoryForStructuring[] | undefined,
   options: StructureOptions = {},
   subHireGroups: SubHireGroupForStructuring[] = [],
 ): DocumentLineItem[] {
+  // Warehouse docs (expand / byContainer) never print a text line: they re-order
+  // rows into packer-walk / case order, so a positional note would land beside
+  // the wrong gear. See the file header.
   if (options.byContainer) {
-    return structureLineItemsByContainer(rawLineItems, options.containers ?? []);
+    return structureLineItemsByContainer(withoutTextLines(inputLineItems), options.containers ?? []);
   }
+  const expand = options.expandProjectGroups ?? false;
+  const rawLineItems = expand ? withoutTextLines(inputLineItems) : inputLineItems;
   if (!categories || categories.length === 0) {
     return rawLineItems;
   }
 
-  const expand = options.expandProjectGroups ?? false;
   const packerSort = options.packerSort ?? false;
   const packerCompare = packerSort ? getPackerSortOrder() : null;
 
@@ -253,20 +278,26 @@ export function structureLineItems(
     // group's member rows would double-count, so the marker is never stamped
     // there. See src/lib/category-pricing-display.ts.
     const rollup = !expand && isRollupCategory(cat.pricingDisplay);
-    /** Stamp a row with its rollup state: `rollupCategory` marks the section
-     *  (every row, revealed ones included — they still count toward the
-     *  subtotal), `priceHidden` marks THIS row's money cells as blank. */
-    const withRollup = <T extends DocumentLineItem>(li: T, reveal?: boolean | null): T =>
-      rollup
+    // The category subtitle prints under the section heading on client-facing
+    // docs only (collapse mode), like the rollup price.
+    const subtitle = !expand ? cat.subtitle?.trim() || null : null;
+    /** Stamp a row with its section state: `rollupCategory` marks a rolled-up
+     *  section (every row, revealed ones included — they still count toward the
+     *  subtotal), `priceHidden` marks THIS row's money cells as blank, and
+     *  `sectionSubtitle` carries the category's subtitle on every row. */
+    const withRollup = <T extends DocumentLineItem>(li: T, reveal?: boolean | null): T => {
+      const stamped = subtitle ? { ...li, sectionSubtitle: subtitle } : li;
+      return rollup
         ? {
-            ...li,
+            ...stamped,
             rollupCategory: true,
             priceHidden: isLinePriceHidden({
               pricingDisplay: cat.pricingDisplay,
               revealPriceInRollup: reveal ?? li.revealPriceInRollup ?? false,
             }),
           }
-        : li;
+        : stamped;
+    };
 
     // Ungrouped items in this category (have categoryId but no groupId).
     // Sub-hire items are excluded — they get their own section below.
@@ -433,4 +464,9 @@ export function structureLineItems(
   }
 
   return structured;
+}
+
+/** Drop text lines (warehouse docs never print them — see the file header). */
+function withoutTextLines(items: DocumentLineItem[]): DocumentLineItem[] {
+  return items.some(isTextLine) ? items.filter((li) => !isTextLine(li)) : items;
 }

@@ -25,6 +25,7 @@
 import type { MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { isChargeAsExtraFlag } from "./groupExtra";
+import { isTextLine } from "./textLine";
 
 export type AllocationBasisValue =
   | "DIRECT"
@@ -193,7 +194,7 @@ const isSaleLine = (l: AllocLine): boolean => l.type === "SALE";
  *  as a custom/container line, just a different reported basis (see
  *  `nonGearBasis`) so a report can tell "sale" from "custom/container" apart. */
 const isNonGear = (l: AllocLine): boolean =>
-  l.isCustomItem === true || l.isContainerLineItem === true || isSaleLine(l);
+  l.isCustomItem === true || l.isContainerLineItem === true || isSaleLine(l) || isTextLine(l);
 
 /** The basis to stamp on an `isNonGear` line — SALE gets its own EXCLUDED_SALE
  *  label (WS11 #950) instead of the generic EXCLUDED_NON_GEAR, so ROI reports
@@ -692,7 +693,10 @@ export async function applyProjectAllocation(
     now: number;
   },
 ): Promise<void> {
-  const { projectId, orgId, groups, lines, now } = args;
+  const { projectId, orgId, groups, now } = args;
+  // A text line is words, not gear: it never enters a pool and is never stamped with an allocation
+  // (convex/lib/textLine.ts). `isNonGear` also excludes it, for a caller of the pure `allocateProject`.
+  const lines = args.lines.filter((l) => !isTextLine(l));
 
   const modelIds = [...new Set(lines.map((l) => l.modelId).filter(Boolean))] as string[];
   const kitIds = [...new Set(lines.map((l) => l.kitId).filter(Boolean))] as string[];

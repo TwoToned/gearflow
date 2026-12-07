@@ -75,6 +75,18 @@ function addGroupResult(groups: GroupAddSource | undefined, r: AddBarResult): vo
   void groups?.add(fresh ? { title: r.id.slice(GROUP_NEW.length) } : { templateId: r.id.slice("group:".length), title: r.title });
 }
 
+/**
+ * The `Text line` kind (FEATUREDOCS/10 "Text lines"): the typed words become a text line in the bar's target (`to
+ * <category>`, else uncategorised) straight away, through the tab's one add closure (exact Undo in its toast). Offered
+ * only when the surface passes that closure; with no chip picked, free text offers it after the custom / sub-hire forms.
+ */
+const TEXT_KIND = { key: "text", label: "Text line" };
+const TEXT_PREFIX = "text:";
+
+function textOffer(query: string): AddBarResult {
+  return { id: `${TEXT_PREFIX}${query}`, kind: "text", title: `Add "${query}" as a text line`, detail: "Words on the quote, never priced" };
+}
+
 /** The Templates chip: lists the org's saved group templates the moment it is chosen (`browse`), no query needed. */
 const TEMPLATE_KIND = { key: "template", label: "Templates", browse: true };
 
@@ -97,6 +109,7 @@ function templateResults(templates: readonly AddTemplate[] | undefined, query: s
 
 /** A chip whose results need no catalogue read: a dialog kind's one "Add … as a …" offer, or the saved templates. */
 function earlyResults(kind: string | null, query: string, templates: readonly AddTemplate[] | undefined): AddBarResult[] | null {
+  if (kind === TEXT_KIND.key) return [textOffer(query)];
   if (kind && DIALOG_KINDS[kind]) {
     return [{ id: `dialog:${kind}`, kind, title: `Add "${query}" as a ${DIALOG_NOUN[kind]}`, detail: "Opens the form" }];
   }
@@ -106,20 +119,22 @@ function earlyResults(kind: string | null, query: string, templates: readonly Ad
 /** What adding a result that is not a catalogue line does: open its form, or apply the template. */
 function specialAdd(
   r: AddBarResult,
-  h: { dialog: (kind: UnifiedAddKind) => void; template: (r: AddBarResult) => Promise<void> },
+  h: { dialog: (kind: UnifiedAddKind) => void; template: (r: AddBarResult) => Promise<void>; text: (words: string) => Promise<void> },
 ): (() => void | Promise<void>) | null {
   if (r.kind === "template") return () => h.template(r);
+  if (r.kind === TEXT_KIND.key) return () => h.text(r.id.slice(TEXT_PREFIX.length));
   return DIALOG_KINDS[r.kind] ? () => h.dialog(dialogKindFor(r)) : null;
 }
 
-/** A second Enter on a result opens its form; a template has none, so it does nothing. */
+/** A second Enter on a result opens its form; a template and a text line have none, so it does nothing. */
 function openEditorFor(r: AddBarResult, open: (kind: UnifiedAddKind, modelId?: string) => void): void {
-  if (r.kind !== "template") open(dialogKindFor(r), r.kind === "gear" ? r.id : undefined);
+  if (r.kind !== "template" && r.kind !== TEXT_KIND.key) open(dialogKindFor(r), r.kind === "gear" ? r.id : undefined);
 }
 
-/** The popover's kind chips: the Templates chip only when there are saved templates and a way to apply one. */
-function kindsFor(templates: readonly AddTemplate[] | undefined, onApply: unknown) {
-  return templates?.length && onApply ? [...ADD_KINDS, TEMPLATE_KIND] : ADD_KINDS;
+/** The popover's kind chips: `Text line` with a way to add one, `Templates` only with saved templates and a way to apply one. */
+function kindsFor(templates: readonly AddTemplate[] | undefined, onApply: unknown, onAddText?: unknown) {
+  const base = onAddText ? [...ADD_KINDS, TEXT_KIND] : ADD_KINDS;
+  return templates?.length && onApply ? [...base, TEMPLATE_KIND] : base;
 }
 
 const DIALOG_KINDS: Record<string, UnifiedAddKind> = { "sub-hire": "sub-hire", custom: "custom", sale: "sale" };
@@ -239,6 +254,7 @@ function useEquipmentAdd({
   onAdded,
   templates,
   onApplyTemplate,
+  onAddText,
 }: {
   projectId: string;
   orgId?: string;
@@ -257,6 +273,8 @@ function useEquipmentAdd({
   /** Saved group templates + the tab's one apply closure (absent = no Templates chip). */
   templates?: readonly AddTemplate[];
   onApplyTemplate?: (templateId: string, title: string, categoryId?: string) => Promise<void>;
+  /** The tab's one text line add (its toast carries the exact Undo); absent = no `Text line` kind. */
+  onAddText?: (text: string, target: { categoryId?: string }) => Promise<unknown>;
 }) {
   const convex = useConvex();
   const writes = useLineItemWrites();
@@ -272,10 +290,11 @@ function useEquipmentAdd({
       const tagged = kind === "kit" || kind === "custom" ? [] : await tagResults(convex, orgId, query, labels.current);
       const models = [...tagged, ...modelResults(hits, existingQtyByModel, labels.current, free).filter((r) => !tagged.some((t) => t.id === r.id))];
       const kits = kind === "gear" ? [] : kitResults((await convex.query(api.search.kits, { orgId, query })) as KitHit[], labels.current);
-      // No chip chosen: saved templates match too, and free text also offers the two kinds that are not in the catalogue.
-      return [...models, ...kits, ...(kind === null ? [...templateResults(templates, query), ...freeTextOffers(query)] : [])];
+      // No chip chosen: saved templates match too, and free text also offers the kinds that are not in the catalogue.
+      const offers = kind === null ? [...templateResults(templates, query), ...freeTextOffers(query), ...(onAddText ? [textOffer(query)] : [])] : [];
+      return [...models, ...kits, ...offers];
     },
-    [convex, orgId, projectId, existingQtyByModel, templates],
+    [convex, orgId, projectId, existingQtyByModel, templates, onAddText],
   );
 
   const openDialog = React.useCallback(
@@ -306,9 +325,16 @@ function useEquipmentAdd({
     [groups, catalogSearch],
   );
 
+  const addText = React.useCallback(
+    async (words: string) => {
+      if (onAddText) await onAddText(words, { categoryId });
+    },
+    [onAddText, categoryId],
+  );
+
   const catalogAdd = React.useCallback(
     async (r: AddBarResult) => {
-      const special = specialAdd(r, { dialog: openDialog, template: applyTemplate });
+      const special = specialAdd(r, { dialog: openDialog, template: applyTemplate, text: addText });
       if (special) return special();
       if (!writes.enabled) return void toast.error("Not ready, try again in a moment.");
       try {
@@ -327,7 +353,7 @@ function useEquipmentAdd({
         toast.error(e instanceof Error ? e.message : "Could not add. Press Enter again to open the form.");
       }
     },
-    [writes, projectId, versionId, invalidate, openDialog, categoryId, onAdded, applyTemplate],
+    [writes, projectId, versionId, invalidate, openDialog, categoryId, onAdded, applyTemplate, addText],
   );
   const add = React.useCallback((r: AddBarResult) => (r.kind === "group" ? addGroupResult(groups, r) : catalogAdd(r)), [groups, catalogAdd]);
 
@@ -421,12 +447,15 @@ export function EquipmentAdd({
   targets,
   templates,
   onApplyTemplate,
+  onAddText,
 }: {
   projectId: string;
   orgId?: string;
   versionId?: string;
   disabledReason?: string;
   existingQtyByModel?: ReadonlyMap<string, number>;
+  /** The tab's one text line add: present = a `Text line` kind, landing in `to <category>` (else uncategorised). */
+  onAddText?: (text: string, target: { categoryId?: string }) => Promise<unknown>;
   /** The job's categories, for `to <category>`. */
   targets?: AddTarget[];
   /** Saved group templates and the tab's one apply closure: both present = a `Templates` chip. */
@@ -457,6 +486,7 @@ export function EquipmentAdd({
     onAdded,
     templates,
     onApplyTemplate,
+    onAddText,
   });
   const disabled = !!disabledReason;
   useAddHotkey(() => setOpen(true), !disabled);
@@ -465,7 +495,7 @@ export function EquipmentAdd({
     <>
     <TargetPicker targets={targets ?? []} value={categoryId ?? ""} onChange={setTargetId} />
     <AddBarCommand
-      kinds={kindsFor(templates, onApplyTemplate)}
+      kinds={kindsFor(templates, onApplyTemplate, onAddText)}
       allLabel="All"
       search={search}
       onAdd={add}

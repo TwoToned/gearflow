@@ -9,6 +9,8 @@ import { writeActivityLog } from "./lib/audit";
 import { assertProjectInOrg } from "./projectLineItems";
 import * as enums from "./lib/validators";
 import { liveRows, resolveWriteVersionId, versionRows } from "./lib/versionScope";
+import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
+import { checkCategorySubtitle } from "./lib/textLine";
 
 /** Fetch a project by cuid, confirm it's the caller's org. */
 async function requireProjectForGuard(ctx: MutationCtx, projectId: string, orgId: string) {
@@ -408,7 +410,87 @@ export const reorderCategoriesNative = mutation({
   },
 });
 
+// ─── Category subtitle (FEATUREDOCS/10 "Category subtitles") ─────────────────
+//
+// `projectCategories.subtitle` is a short muted line under the category head (Equipment tab, quote / invoice
+// section heading). Display only, so structural: never lock-gated, no recalc. ONE write with an exact Undo
+// (`recordFieldEdit` / `undoFieldEdit`, ids only): blank clears the field (absent = no subtitle, one representation).
+
+const SUBTITLE_ENTITY = "projectCategory";
+
+export const setCategorySubtitleNative = mutation({
+  returns: v.object({ changed: v.boolean(), auditId: v.union(v.string(), v.null()) }),
+  args: {
+    id: v.string(),
+    orgId: v.string(),
+    // Blank / null clears it.
+    subtitle: v.union(v.string(), v.null()),
+    now: v.number(),
+    actor: actorValidator,
+    auditId: v.string(),
+  },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "projectCategory");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "project", "manage_line_items");
+    const actor = await resolveActor(ctx, a.actor);
+    const checked = checkCategorySubtitle(a.subtitle);
+    if (!checked.ok) throw new ConvexError({ code: "INVALID_SUBTITLE", message: checked.message });
+    const category = await requireCategoryInOrg(ctx, a.id, a.orgId);
+    await requireProjectForGuard(ctx, category.projectId, a.orgId);
+    const diff = diffFields(category, { ...category, subtitle: checked.value ?? undefined }, ["subtitle"]);
+    if (!diff) return { changed: false, auditId: null };
+    await ctx.db.patch(category._id, { subtitle: checked.value ?? undefined, updatedAt: a.now });
+    await recordFieldEdit(ctx, {
+      orgId: a.orgId,
+      entityType: SUBTITLE_ENTITY,
+      entityId: a.id,
+      entityName: category.name,
+      auditId: a.auditId,
+      actor,
+      summary: checked.value ? `Set the subtitle of category "${category.name}"` : `Cleared the subtitle of category "${category.name}"`,
+      diff,
+      now: a.now,
+      links: { projectId: category.projectId },
+    });
+    return { changed: true, auditId: a.auditId };
+  },
+});
+
+export const undoSetCategorySubtitleNative = mutation({
+  returns: v.object({ ok: v.boolean() }),
+  args: { id: v.string(), orgId: v.string(), auditId: v.string(), now: v.number(), actor: actorValidator },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "projectCategory");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "project", "manage_line_items");
+    const actor = await resolveActor(ctx, a.actor);
+    const category = await requireCategoryInOrg(ctx, a.id, a.orgId);
+    await undoFieldEdit(ctx, {
+      orgId: a.orgId,
+      entityType: SUBTITLE_ENTITY,
+      entityId: a.id,
+      entityName: category.name,
+      auditId: a.auditId,
+      actor,
+      now: a.now,
+      load: async () => requireCategoryInOrg(ctx, a.id, a.orgId),
+      apply: async (doc, plan) => {
+        const restored = plan.set.subtitle;
+        if (restored !== undefined && typeof restored !== "string") {
+          throw new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
+        }
+        await ctx.db.patch(doc._id, { subtitle: plan.clear.includes("subtitle") ? undefined : restored, updatedAt: a.now });
+      },
+    });
+    return { ok: true };
+  },
+});
+
 export const agentOps: AgentOpsAnnotations = {
+  // Display only (a muted line under the category head), exactly reversible.
+  setCategorySubtitleNative: { danger: "low" },
+  undoSetCategorySubtitleNative: { danger: "low" },
   createCategoryNative: { danger: "medium" },
   // Cascade-deletes the category's groups + all categorySlots, and un-categorizes
   // every affected line item — delete/archive tier (§9).

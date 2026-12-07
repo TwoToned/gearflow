@@ -96,6 +96,13 @@ export interface DocumentLineItem {
    * warehouse doc expands groups and prints no money at all.
    */
   rollupCategory?: boolean;
+  /**
+   * DERIVED by `structureLineItems` (collapse mode only): the owning category's
+   * subtitle (`projectCategories.subtitle`), stamped on every row of its bucket
+   * so the table model can print it under the section heading from any one row
+   * — the same per-bucket trick as `rollupCategory`. Absent = no subtitle.
+   */
+  sectionSubtitle?: string | null;
   lineTotal: number | null;
   priceBreakdown?: string | null;
   priceOverridden?: boolean;
@@ -131,6 +138,11 @@ export interface DocumentLineItem {
    * See gearflow-table.ts's filter block and document-composer.ts's
    * `getFilteredParentItems` — both must special-case `type === "SALE"`
    * identically (CLAUDE.md's PDF five-consumer-audit rule).
+   *
+   * `"TEXT"` = a text line (words, no gear — test it ONLY with `isTextLine`,
+   * convex/lib/textLine.ts): quantity 0, no price, an empty status. Quote /
+   * invoice print it as a full-width text row in place; warehouse docs never see
+   * it (`structureLineItems` drops it in expand / byContainer mode).
    */
   type?: string | null;
   isOptional: boolean;

@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (831 agent-reachable)
+## Operations (839 agent-reachable)
 
 ### (uncategorised)
 - `assetsMixed.listPage` (query, scope: asset:read,bulkAsset:read)
@@ -530,6 +530,12 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `lineItemMergeMaps.list` (query, scope: project:read)
 - `lineItemRoiWrites.setRoiExclusionManyNative` (mutation, scope: project:manage_line_items)
 - `lineItemRoiWrites.undoRoiExclusionManyNative` (mutation, scope: project:manage_line_items)
+- `lineItemTextWrites.addTextLineNative` (mutation, scope: project:manage_line_items)
+- `lineItemTextWrites.editTextLineNative` (mutation, scope: project:manage_line_items)
+- `lineItemTextWrites.removeTextLineNative` (mutation, scope: project:manage_line_items)
+- `lineItemTextWrites.undoAddTextLineNative` (mutation, scope: project:manage_line_items)
+- `lineItemTextWrites.undoEditTextLineNative` (mutation, scope: project:manage_line_items)
+- `lineItemTextWrites.undoRemoveTextLineNative` (mutation, scope: project:manage_line_items)
 - `lineItemWrites.addCustomNative` (mutation, scope: project:manage_line_items)
 - `lineItemWrites.addKitNative` (mutation, scope: project:manage_line_items)
 - `lineItemWrites.patchManyNative` (mutation, scope: project:manage_line_items)
@@ -556,6 +562,8 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `projectCategoriesWrites.createCategoryNative` (mutation, scope: project:manage_line_items)
 - `projectCategoriesWrites.deleteCategoryNative` (mutation, scope: project:manage_line_items)
 - `projectCategoriesWrites.reorderCategoriesNative` (mutation, scope: project:manage_line_items)
+- `projectCategoriesWrites.setCategorySubtitleNative` (mutation, scope: project:manage_line_items)
+- `projectCategoriesWrites.undoSetCategorySubtitleNative` (mutation, scope: project:manage_line_items)
 - `projectCategoriesWrites.updateCategoryNative` (mutation, scope: project:manage_line_items)
 - `projectContainerPlanWrites.restorePlannedContainersNative` (mutation, scope: project:manage_line_items)
 - `projectContainerPlanWrites.undoDeleteContainerNative` (mutation, scope: project:manage_line_items)

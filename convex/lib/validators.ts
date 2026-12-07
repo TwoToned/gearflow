@@ -144,6 +144,21 @@ export const LineItemType = v.union(
   // `saleMode` on projectLineItems). Forces pricingType FLAT / duration 1.
   v.literal("SALE"),
 );
+/**
+ * What `projectLineItems.type` may STORE: every `LineItemType`, plus `TEXT` — a text line (a heading or note
+ * the user wrote inside a category or group; no model, quantity, price or stock). Deliberately NOT part of
+ * `LineItemType`, so every add / patch mutation whose args take `LineItemType` refuses a `TEXT` line by
+ * construction: the ONE writer is `convex/lineItemTextWrites.ts`. See convex/lib/textLine.ts.
+ */
+export const StoredLineItemType = v.union(
+  v.literal("EQUIPMENT"),
+  v.literal("SERVICE"),
+  v.literal("LABOUR"),
+  v.literal("TRANSPORT"),
+  v.literal("MISC"),
+  v.literal("SALE"),
+  v.literal("TEXT"),
+);
 
 /** WS11 (#950) — how a SALE line's stock was sourced. Never inferred: stamped
  *  explicitly at add time, and never changes for the life of the line. */

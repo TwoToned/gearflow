@@ -15,7 +15,7 @@ vi.mock("@/hooks/use-line-item-writes", () => ({
   useLineItemWrites: () => ({ enabled: true, add, addKit, remove: vi.fn() }),
 }));
 
-import { EquipmentAddBar, freeWords } from "./equipment-add-bar";
+import { EquipmentAdd, EquipmentAddBar, freeWords } from "./equipment-add-bar";
 
 const onOpenDialog = vi.fn();
 const invalidate = vi.fn();
@@ -64,5 +64,37 @@ describe("EquipmentAddBar", () => {
     expect(freeWords({ free: 3, total: 10, dated: true })).toBe("3 of 10 free");
     expect(freeWords({ free: 0, total: 10, dated: true })).toBe("none free of 10");
     expect(freeWords({ free: 6, total: 10, dated: false })).toBe("6 of 10 free (no dates yet)");
+  });
+
+  it("the Text line kind adds the typed words to the bar's target straight away; a second Enter adds nothing more", async () => {
+    const onAddText = vi.fn().mockResolvedValue(true);
+    render(
+      <EquipmentAdd
+        projectId="p1"
+        orgId="o1"
+        invalidate={invalidate}
+        onOpenDialog={onOpenDialog}
+        showPhoneBar={false}
+        onAddText={onAddText}
+        targets={[{ id: "c1", label: "Audio" }]}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Add/ }));
+    await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Add to category" }), "c1");
+    await userEvent.click(screen.getByRole("button", { name: "Text line" }));
+    const input = screen.getAllByRole("combobox").find((el) => el.tagName === "INPUT")!;
+    await userEvent.type(input, "Stage left");
+    await screen.findByRole("option", { name: /as a text line/ });
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(onAddText).toHaveBeenCalledWith("Stage left", { categoryId: "c1" }));
+    await userEvent.keyboard("{Enter}");
+    expect(onAddText).toHaveBeenCalledTimes(1);
+    expect(onOpenDialog).not.toHaveBeenCalled();
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it("without the add closure there is no Text line kind (the wizard's bar)", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Text line" })).toBeNull();
   });
 });

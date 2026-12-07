@@ -30,17 +30,27 @@
  * no money and bills nothing new. The group still bills as one line, exactly as
  * it did. The flag is purely "does this row appear".
  *
+ * ## Text lines are always listed
+ *
+ * A text line inside a group (`isTextLine`, convex/lib/textLine.ts) is words the
+ * operator wrote FOR the document ("All mics supplied with clips"), so it is
+ * listed under the group's row whether or not `showInGroupOnDocs` is set — the
+ * flag exists to opt GEAR back in; a note has nothing to hide. It prints as a
+ * text row (no quantity, never a price) in its stored place among the disclosed
+ * members.
+ *
  * ## Scope
  *
  * Consulted only for a line that is a member of a Project Group
  * (`groupId != null`) and only in collapse mode — a warehouse document already
- * expands every group and lists every member, disclosed or not, because the
- * packers need the full list. A stale `true` on a line that later leaves its
+ * expands every group and lists every gear member, disclosed or not, because the
+ * packers need the full list (and drops text lines — see structure-line-items.ts). A stale `true` on a line that later leaves its
  * group therefore changes nothing.
  */
 
 import type { DocumentLineItem } from "@/lib/pdfme/types";
 import { isChargeAsExtraFlag } from "../../convex/lib/groupExtra";
+import { isTextLine } from "../../convex/lib/textLine";
 
 /**
  * Is this member disclosed on client-facing documents? Strict: anything that
@@ -83,6 +93,9 @@ export function canDiscloseGroupChild(member: {
  * own, so it prints as its own PRICED row under the group's row, never as a price-less disclosed child (one line
  * can't be both).
  *
+ * A text line in the group is always included (see "Text lines are always
+ * listed" above), in its stored place among the disclosed members.
+ *
  * Kit parents are excluded: a kit inside a group is itself a collapsing
  * container, and exploding one here would disclose a second level of contents
  * nobody asked for. Kit CHILDREN never reach this list either — they hang off
@@ -98,7 +111,8 @@ export function disclosedGroupChildren(
   const disclosed = members
     // A member charged as an extra prints as its OWN priced row beside the group (`structureLineItems`), never here.
     .filter((m) => !isChargeAsExtraFlag(m.chargeAsExtra))
-    .filter((m) => isGroupChildDisclosed(m.showInGroupOnDocs))
+    // A text line is always listed; gear only when the operator disclosed it.
+    .filter((m) => isTextLine(m) || isGroupChildDisclosed(m.showInGroupOnDocs))
     .filter(canDiscloseGroupChild)
     .map((m) => ({ ...m, priceHidden: true }));
   return disclosed.length > 0 ? disclosed : undefined;

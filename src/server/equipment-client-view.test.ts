@@ -85,7 +85,7 @@ describe("getEquipmentClientView", () => {
     expect(convexMock.query).not.toHaveBeenCalled();
     expect(buildDocumentLineItemData).toHaveBeenCalledWith("p1", "org_1", undefined);
     expect(view.totals).toEqual(LIVE_MONEY);
-    expect(view.sections.flatMap((s) => s.rows.map((r) => [r.name, r.qty, r.total]))).toEqual([["Lectern", "2", "$100.00"]]);
+    expect(view.sections.flatMap((s) => s.rows.map((r) => (r.kind === "item" ? [r.name, r.qty, r.total] : [r.text])))).toEqual([["Lectern", "2", "$100.00"]]);
   });
 
   it("threads a viewed version through every read and prints that version's totals", async () => {
@@ -112,7 +112,7 @@ describe("getEquipmentClientView", () => {
     ]);
     const view = await getEquipmentClientView({ projectId: "p1" });
     const services = view.sections.find((s) => s.title === "Services");
-    expect(services?.rows.map((r) => r.name)).toEqual(["Audio engineer"]);
+    expect(services?.rows.map((r) => (r.kind === "item" ? r.name : r.text))).toEqual(["Audio engineer"]);
     const json = JSON.stringify(view);
     expect(json).not.toContain("costTotal");
     expect(json).not.toContain("A-1");

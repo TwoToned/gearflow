@@ -19,6 +19,8 @@ import { buildKitMemberActions, kitMemberHasQuantity } from "@/lib/row-actions/k
 import { buildGearLineActions, type GearLineActionCtx } from "@/lib/row-actions/gear-line";
 import { buildGroupActions } from "@/lib/row-actions/group";
 import { buildSubHireActions } from "@/lib/row-actions/subhire";
+import { buildTextLineActions } from "@/lib/row-actions/text-line";
+import { isTextLine } from "../../../convex/lib/textLine";
 import type { CustomUnitContextValue } from "./custom-unit-context";
 import { toCustomUnitLine } from "./equipment-row-descriptors";
 import type { CategoryData, GroupData, LineItemData, MixedGroupSlot, SubHireGroupData } from "./equipment-row-types";
@@ -31,6 +33,7 @@ import { AccessoryIncludedToggle, CellFigure, CommentButton, GroupDisclosureEye,
 import { canSubHireShortfall } from "./equipment-bulk";
 import { groupAmount, marginPercent, summarizeCategory } from "./equipment-summary";
 import { InlineEditableDiscount, InlineEditablePercent, InlineEditablePrice, InlineEditableQuantity, InlineEditableText } from "./line-item-inline-cells";
+import { TEXT_LINE_MAX } from "../../../convex/lib/textLine";
 import { canDiscloseGroupChild } from "@/lib/group-child-disclosure";
 
 /**
@@ -137,6 +140,16 @@ export interface EquipmentHandlers {
   editSubHirePrice: (group: SubHireGroupData) => void;
   moveSubHireGroup: (group: SubHireGroupData) => void;
   inlineSubHirePrice: (group: SubHireGroupData, patch: { cost?: number | null; charge?: number | null }) => Promise<unknown>;
+  // text lines + category subtitles (FEATUREDOCS/10); each absent = the member cannot edit lines = no verb.
+  /** The desktop inline editor's save (`editTextLineNative`, exact Undo); blank is refused, never saved. */
+  editTextInline?: (item: LineItemData, text: string) => Promise<unknown>;
+  /** `Edit text…` and the phone row tap: the edit dialog. */
+  openTextLine?: (item: LineItemData) => void;
+  removeTextLine?: (item: LineItemData) => void;
+  /** `Add a text line…` on a category or group head: the add dialog aimed there. */
+  addTextLine?: (target: { categoryId?: string; groupId?: string; label: string }) => void;
+  /** `Add a subtitle…` / `Edit subtitle…` on a category head. */
+  editCategorySubtitle?: (cat: CategoryData) => void;
 }
 
 export interface EquipmentSectionsInput {
@@ -498,10 +511,62 @@ function titleParts(item: LineItemData, c: Ctx, inGroup: boolean, title: string)
   };
 }
 
-function lineRow(item: LineItemData, c: Ctx, where: LineWhere): LineRowData {
-  const over = item.subHireId != null ? undefined : c.overbookedMap[item.id];
+/** A text line's words, edited in place on desktop (Enter or blur saves; blank is refused by the handler). */
+function textNode(item: LineItemData, text: string, save: (item: LineItemData, text: string) => Promise<unknown>): React.ReactNode {
+  return (
+    <InlineEditableText
+      value={text}
+      placeholder="Write the text line"
+      maxLength={TEXT_LINE_MAX}
+      truncate={false}
+      ariaLabel={`Text line: ${text}`}
+      onSave={(next) => save(item, next)}
+      className="text-ui-text text-ink-2"
+    />
+  );
+}
+
+/**
+ * A text line (`isTextLine`, convex/lib/textLine.ts): a quiet `kind: "text"` row in its place, never a record. No
+ * select box (never a bulk target), no availability, stage, qty or money cells, no kind tag, and a ⋯ of words verbs only
+ * (`buildTextLineActions`). Sortable like any line (the caller registers it).
+ */
+function textRow(item: LineItemData, c: Ctx, where: LineWhere): LineRowData {
+  const h = c.handlers;
+  const text = item.description ?? "";
+  const open = h.openTextLine ? () => h.openTextLine?.(item) : undefined;
+  // The text verbs come as one set (the member can edit lines); the moves are the ordinary line moves.
+  const canEdit = !!open;
+  return {
+    id: item.id,
+    kind: "text",
+    title: text,
+    selectable: false,
+    facts: {},
+    titleNode: h.editTextInline ? textNode(item, text, h.editTextInline) : undefined,
+    onOpen: open,
+    menu: buildTextLineActions(
+      { text },
+      {
+        onEditText: open,
+        onMoveToCategory: canEdit ? () => h.moveLineToCategory(item.id, where.catId) : undefined,
+        onMoveToGroup: canEdit ? () => h.moveLineToGroup(item.id, where.groupId) : undefined,
+        onRemove: h.removeTextLine ? () => h.removeTextLine?.(item) : undefined,
+      },
+    ),
+  };
+}
+
+/** The line's open review marker (a resolved one is no marker). */
+function openMarkerKind(item: LineItemData, c: Ctx): "needs_review" | "follow_up" | null {
   const marker = c.markerByTarget?.get(item.id);
-  const markerKind = marker && marker.status !== "resolved" ? (marker.status as "needs_review" | "follow_up") : null;
+  return marker && marker.status !== "resolved" ? (marker.status as "needs_review" | "follow_up") : null;
+}
+
+function lineRow(item: LineItemData, c: Ctx, where: LineWhere): LineRowData {
+  if (isTextLine(item)) return textRow(item, c, where);
+  const over = item.subHireId != null ? undefined : c.overbookedMap[item.id];
+  const markerKind = openMarkerKind(item, c);
   const ctx: EquipmentRowCtx = {
     overbooked: over,
     stockFree: c.stockMap?.[item.id],
@@ -629,8 +694,12 @@ function groupItems(c: Ctx, group: GroupData, inRollup: boolean): LineItemData[]
   return items;
 }
 
+/** A group's members as it counts them: its gear lines, never a text line (words, not a member). */
+const gearMembers = (members: LineItemData[]) => members.filter((m) => !isTextLine(m));
+
 /** The group's sub-line: `n members · $bundle − disc · n shown on docs` (every part derived from the group's own rows). */
-function groupSubtitle(group: GroupData, members: LineItemData[]): string {
+function groupSubtitle(group: GroupData, all: LineItemData[]): string {
+  const members = gearMembers(all);
   const parts = [`${members.length} member${members.length === 1 ? "" : "s"}`];
   const price = num(group.price);
   if (price != null) {
@@ -659,6 +728,7 @@ function groupMenu(group: GroupData, cat: CategoryData | null, itemCount: number
       onEditPrice: () => h.editGroupPrice(group),
       onAddEquipment: () => h.addToTarget({ categoryId: where, groupId: group.id, label }, "own-stock"),
       onAddKit: () => h.addToTarget({ categoryId: where, groupId: group.id, label }, "kit"),
+      onAddText: h.addTextLine ? () => h.addTextLine?.({ categoryId: where, groupId: group.id, label }) : undefined,
       onSaveAsTemplate: cat ? () => h.saveGroupAsTemplate(group) : undefined,
       onMoveToCategory: () => h.moveGroup(group),
       onTogglePriceReveal: () => h.toggleGroupPriceReveal(group),
@@ -719,11 +789,11 @@ function projectGroupSection(group: GroupData, cat: CategoryData | null, contain
     id,
     title: group.title,
     // A Project Group is a line in its category: its kind tag says `Group · n` (prototype `.tag-grp`).
-    kindTag: { label: `Group · ${items.length}`, tone: "blue" },
+    kindTag: { label: `Group · ${gearMembers(items).length}`, tone: "blue" },
     depth: 1,
     subtitle: groupSubtitle(group, items),
     extras: c.comments ? <CommentButton target={c.comments} lineId={group.id} targetType="group" /> : undefined,
-    menu: groupMenu(group, cat, items.length, label, c),
+    menu: groupMenu(group, cat, gearMembers(items).length, label, c),
     cells: groupCells(group, items, c),
   };
   sectionMetaFor(c, id, container, containerIds, !c.canDrag || !cat);
@@ -853,17 +923,21 @@ function categoryHead(cat: CategoryData, count: number, c: Ctx, index: number, t
   return {
     id: `cat-${cat.id}`,
     title: cat.name,
+    // The category's own muted line under its head (display only, set from this ⋯).
+    subtitle: cat.subtitle || undefined,
     count,
     // Derived, never stored; blank (not $0) when nothing in the category is priced.
     amount: summary.amount,
     flags: categoryFlags(summary, cat.pricingDisplay === "ROLLUP"),
     menu: buildCategoryActions(
-      { name: cat.name, pricingDisplay: cat.pricingDisplay },
+      { name: cat.name, pricingDisplay: cat.pricingDisplay, subtitle: cat.subtitle },
       {
         onAddEquipment: target("own-stock"),
         onAddKit: target("kit"),
         onAddCustom: target("custom"),
+        onAddText: h.addTextLine ? () => h.addTextLine?.({ categoryId: cat.id, label: cat.name }) : undefined,
         onRename: () => h.renameCategory(cat),
+        onEditSubtitle: h.editCategorySubtitle ? () => h.editCategorySubtitle?.(cat) : undefined,
         onMoveUp: move && index > 0 ? () => move(cat, "up") : undefined,
         onMoveDown: move && index < total - 1 ? () => move(cat, "down") : undefined,
         onSetPricingDisplay: (next) => h.setPricingDisplay(cat, next),
@@ -900,7 +974,8 @@ function categorySections(cat: CategoryData, catIds: string[], c: Ctx): LineRowL
   const index = catIds.indexOf(`cat-${cat.id}`);
   const groupCount = cat.groups.filter((g) => groupItems(c, g, where.inRollup) != null).length;
   const head: LineRowListSection = {
-    section: categoryHead(cat, loose.length + groupCount, c, index, catIds.length),
+    // `n` counts lines and groups, never a text line (words, not a line).
+    section: categoryHead(cat, gearMembers(loose).length + groupCount, c, index, catIds.length),
     rows: [],
     collapsed,
     onCollapsedChange: (next) => c.handlers.setCategoryCollapsed(cat.id, next),
@@ -936,7 +1011,7 @@ function uncategorisedSections(c: Ctx): LineRowListSection[] {
   const where: LineWhere = { inRollup: false, inGroup: false };
   const out: LineRowListSection[] = [
     {
-      section: { id: "uncat-zone", title: "Uncategorised", count: loose.length },
+      section: { id: "uncat-zone", title: "Uncategorised", count: gearMembers(loose).length },
       rows: lineRows(loose, c, where, "uncategorized-standalone", loose.map((i) => liId(i.id))),
     },
   ];

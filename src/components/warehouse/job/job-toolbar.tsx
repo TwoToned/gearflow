@@ -50,6 +50,25 @@ function ChecksControl({ checks }: { checks: NonNullable<JobToolbarProps["checks
   );
 }
 
+/** `n need you` filters the list to lines that need a person; with nothing to filter it stays off a phone. */
+function NeedsChip({ needs }: { needs: JobToolbarProps["needs"] }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={needs.on}
+      onClick={needs.toggle}
+      className={cn(
+        "inline-flex min-h-11 items-center rounded-full border px-3 text-caption font-medium [@media(pointer:fine)]:min-h-8",
+        // A phone has no room for a filter with nothing to filter: it wrapped to a line of its own, floating right.
+        needs.count === 0 && !needs.on && "max-md:hidden",
+        needs.on ? "border-ink bg-ink text-paper" : needs.count > 0 ? "border-t-out/50 text-t-out" : "border-line text-muted",
+      )}
+    >
+      {needs.count > 0 ? `${needs.count} need${needs.count === 1 ? "s" : ""} you` : "Nothing needs you"}
+    </button>
+  );
+}
+
 interface JobToolbarProps {
   stage: JobStageKey;
   cases: CaseChip[];
@@ -86,19 +105,7 @@ export function JobToolbar({
         <span className="text-caption text-muted">{note}</span>
       ) : null}
       <div className="flex-1" />
-      <button
-        type="button"
-        aria-pressed={needs.on}
-        onClick={needs.toggle}
-        className={cn(
-          "inline-flex min-h-11 items-center rounded-full border px-3 text-caption font-medium [@media(pointer:fine)]:min-h-8",
-          // A phone has no room for a filter with nothing to filter: it wrapped to a line of its own, floating right.
-          needs.count === 0 && !needs.on && "max-md:hidden",
-          needs.on ? "border-ink bg-ink text-paper" : needs.count > 0 ? "border-t-out/50 text-t-out" : "border-line text-muted",
-        )}
-      >
-        {needs.count > 0 ? `${needs.count} need${needs.count === 1 ? "s" : ""} you` : "Nothing needs you"}
-      </button>
+      <NeedsChip needs={needs} />
       <div className="hidden w-40 md:block">
         <SearchInput aria-label="Find" placeholder="Find" value={find.value} onChange={(e) => find.onChange(e.target.value)} className="h-8" />
       </div>

@@ -10,6 +10,18 @@ const ICONS: Record<string, LucideIcon> = {
   pick: Search, prepped: Package, out: Truck, returned: Undo2, deprepped: Archive, closeout: Flag,
 };
 
+/** Scrolls the active stage into view, sideways only: never scrolls the page to the strip. */
+function useActiveInView(rowEl: HTMLDivElement | null, refs: React.RefObject<(HTMLButtonElement | null)[]>, active: number) {
+  React.useEffect(() => {
+    const btn = refs.current[active];
+    if (!rowEl || !btn) return;
+    const { offsetLeft, offsetWidth } = btn;
+    if (offsetLeft < rowEl.scrollLeft || offsetLeft + offsetWidth > rowEl.scrollLeft + rowEl.clientWidth) {
+      rowEl.scrollTo({ left: Math.max(0, offsetLeft - (rowEl.clientWidth - offsetWidth) / 2) });
+    }
+  }, [rowEl, refs, active]);
+}
+
 /**
  * The job's stage strip (spec §9.2, prototype `.steps`): an icon, a mono count and the stage word per stage,
  * the active one underlined, the stages before it counted green, and a thin progress bar under the row
@@ -30,15 +42,7 @@ export function JobStageStrip({
   const active = options.findIndex((o) => o.key === value);
   const [rowEl, setRowEl] = React.useState<HTMLDivElement | null>(null);
   const clipped = useScrollClip(rowEl, "x");
-  React.useEffect(() => {
-    // Sideways only: never scroll the page to the strip.
-    const btn = refs.current[active];
-    if (!rowEl || !btn) return;
-    const { offsetLeft, offsetWidth } = btn;
-    if (offsetLeft < rowEl.scrollLeft || offsetLeft + offsetWidth > rowEl.scrollLeft + rowEl.clientWidth) {
-      rowEl.scrollLeft = Math.max(0, offsetLeft - (rowEl.clientWidth - offsetWidth) / 2);
-    }
-  }, [rowEl, active]);
+  useActiveInView(rowEl, refs, active);
   const onKeyDown = (e: React.KeyboardEvent, i: number) => {
     const last = options.length - 1;
     const to = e.key === "ArrowRight" ? (i === last ? 0 : i + 1) : e.key === "ArrowLeft" ? (i === 0 ? last : i - 1) : e.key === "Home" ? 0 : e.key === "End" ? last : -1;

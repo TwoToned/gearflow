@@ -34,13 +34,20 @@ describe("equipmentRowModel", () => {
     expect(blank.flags).toContainEqual({ label: "Unpriced", tone: "warning" });
   });
 
-  it("an overbooked line reads Short n in error; pencilled-only is a warning", () => {
+  it("an overbooked line reads Short n in error; pencilled-only is a warning, in the column and the flag alike", () => {
     const base = { overBy: 2, totalStock: 4, effectiveStock: 4, totalBooked: 6 };
     const hard = equipmentRowModel(line(), { overbooked: { ...base, hardOverBy: 2 } });
-    expect(hard.flags).toContainEqual({ label: "Short 2", tone: "error" });
+    expect(hard.flags).toContainEqual({ label: "Short 2", tone: "error", phoneOnly: true });
     expect(hard.facts.availability).toEqual({ kind: "availability", state: "short", short: 2 });
     const pencil = equipmentRowModel(line(), { overbooked: { ...base, hardOverBy: 0 } });
-    expect(pencil.flags).toContainEqual({ label: "Short 2", tone: "warning" });
+    expect(pencil.flags).toContainEqual({ label: "Short 2", tone: "warning", phoneOnly: true });
+    expect(pencil.facts.availability).toEqual({ kind: "availability", state: "short", short: 2, soft: true });
+  });
+
+  it("Short n is said once: the desktop column, or the phone flag (its folded availability is hidden)", () => {
+    const short = equipmentRowModel(line(), { overbooked: { overBy: 1, totalStock: 4, effectiveStock: 4, totalBooked: 5, hardOverBy: 1 } });
+    expect(short.phone.hide).toContain("availability");
+    expect(equipmentRowModel(line()).phone.hide).not.toContain("availability");
   });
 
   it("kinds and kind tags: kit, sub-hire, custom, sale", () => {

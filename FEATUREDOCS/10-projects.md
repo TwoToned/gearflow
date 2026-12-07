@@ -1250,7 +1250,9 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
   under the parent's box; quieter words), as kit members and accessories do under their line, and a kit member of a
   kit-priced kit prints `in kit` under Unit and Total. **Availability** is derived from the one overbooking sweep (`reconstructOverbookedStatus` fills an optional
   `stockOut` map with `stockPositionOf(effective, booked)`; `useNativeEquipmentTab` returns it as `stockMap`): `2 of 10 free`,
-  `Short 2`, `External · <supplier>`, `30 to sell`, `All free` (a group), `Free` (a container). **Sub-line** (`subtitleOf`):
+  `Short 2`, `External · <supplier>`, `30 to sell`, `All free` (a group), `Free` (a container). `Short n` is said once: in the
+  Availability column on desktop (orange when only pencilled work causes it, red for a hard conflict), as the title's flag
+  on a phone (`RowFlag.phoneOnly`, and the folded availability is hidden). **Sub-line** (`subtitleOf`):
   kit `n items · kit price|itemised`; sub-hire `SH-0012 · via Supplier · n items`; serials (collapsing to `n serials assigned`
   past two); `→ <planned case>` (labels from `projectContainers.listForProject`, read only with `warehouse:read`);
   `accessories n`; the note; `price set by hand`. A group head's sub-line is `n members · $bundle − disc · n shown on docs`; a

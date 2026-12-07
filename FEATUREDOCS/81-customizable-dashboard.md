@@ -82,7 +82,9 @@ The same eleven kinds, grid and per-user save, in a calmer skin:
   | Crew booked | `/crew` |
 
   The Overdue returns tile counts **jobs** (`overdueReturnJobs`, `n+` when truncated); the
-  lines still out (`overdueReturns`) are its sub-line, `67 items to chase`.
+  lines still out (`overdueReturns`) are its sub-line, `67 items to chase`, followed by the
+  closed jobs among them (`overdueClosedJobs`, `· 6 on closed jobs`, `src/lib/overdue-returns-words.ts`).
+  The Needs attention line carries the same words as its detail.
 - **Needs attention** is a set of dot-word lines with a mono count, derived by the pure
   `src/lib/needs-attention.ts`.
   - **Gating.** Each read is skipped when the role can't READ what it counts

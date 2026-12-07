@@ -8,6 +8,7 @@ import { useNativeDashboardStats } from "@/hooks/use-native-dashboard";
 import { AnimatedNumber } from "@/components/ui/motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DASHBOARD_LINKS, type DashboardLink } from "@/lib/dashboard-links";
+import { overdueTileSub } from "@/lib/overdue-returns-words";
 import { useWidgetEditMode } from "@/components/dashboard/widget-chrome";
 import { cn, focusRing } from "@/lib/utils";
 
@@ -76,7 +77,7 @@ export function StatActiveJobsWidget({ orgId }: { orgId: string | undefined }) {
   return <StatTile label="Active jobs" value={stats?.activeProjects} loading={isLoading} sub="in flight" link={DASHBOARD_LINKS.activeJobs} />;
 }
 
-/** D85: the number is JOBS (what `?overdue=1` lists); the lines still out are the sub-line. */
+/** D85: the number is JOBS (what `?overdue=1` lists); the lines still out, and the closed jobs among them, are the sub-line. */
 export function StatOverdueReturnsWidget({ orgId }: { orgId: string | undefined }) {
   const { data: stats, isLoading } = useNativeDashboardStats(orgId);
   const jobs = stats?.overdueReturnJobs ?? 0;
@@ -87,7 +88,7 @@ export function StatOverdueReturnsWidget({ orgId }: { orgId: string | undefined 
       value={stats?.overdueReturnJobs}
       truncated={stats?.overdueTruncated}
       loading={isLoading}
-      sub={jobs > 0 ? `${lines} item${lines === 1 ? "" : "s"} to chase` : "all back"}
+      sub={overdueTileSub({ jobs, lines, closed: stats?.overdueClosedJobs })}
       link={DASHBOARD_LINKS.overdueReturns}
       bad
     />

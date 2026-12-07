@@ -227,6 +227,89 @@ function NewMemberForm({ onCreated, onCancel }: { onCreated: (id: string) => voi
   );
 }
 
+/** The sheet's sub-title: where the crew go, and how many are still needed there. */
+function addCrewSubtitle(service: LogisticsService | null): string {
+  if (!service) return "On the job, not tied to a service";
+  const needed = crewShort(service);
+  return service.title + " · " + dayLabel(dayKeyOf(service.date)) + (needed > 0 ? " · " + needed + " needed" : "");
+}
+
+/** The role filter word, `+ New crew member` and `Request availability instead`. */
+function PickTools({
+  roleName, roleOnly, onRoleOnly, creating, onCreate, onRequestAvailability,
+}: {
+  roleName: string | null;
+  roleOnly: boolean;
+  onRoleOnly: () => void;
+  creating: boolean;
+  onCreate: () => void;
+  onRequestAvailability: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-3 text-ui-text">
+      {roleName && (
+        <button
+          type="button"
+          aria-pressed={roleOnly}
+          onClick={onRoleOnly}
+          className={roleOnly ? "font-medium text-ink underline decoration-red decoration-2 underline-offset-4" : "text-muted"}
+        >
+          {"Role: " + roleName}
+        </button>
+      )}
+      <button type="button" onClick={onCreate} className={cn("text-link hover:underline", creating && "hidden")}>
+        + New crew member
+      </button>
+      <button type="button" onClick={onRequestAvailability} className="ml-auto text-link hover:underline">
+        Request availability instead
+      </button>
+    </div>
+  );
+}
+
+/** The ranked roster, with its loading and empty words. */
+function MemberList({
+  loading, list, picked, onToggle,
+}: { loading: boolean; list: ReturnType<typeof rankMembers>; picked: Set<string>; onToggle: (id: string) => void }) {
+  return (
+    <ul className="-mx-1 min-h-0 flex-1 overflow-y-auto">
+      {loading && <li className="p-3 text-muted">Loading crew…</li>}
+      {!loading && list.length === 0 && <li className="p-3 text-muted">No crew to add. Try all roles, or add a new crew member.</li>}
+      {list.map((m) => (
+        <MemberRow key={m.id} m={m} checked={picked.has(m.id)} onToggle={() => onToggle(m.id)} />
+      ))}
+    </ul>
+  );
+}
+
+/** The ranked roster for where the crew go: people already on that service are left out. */
+function rosterFor(service: LogisticsService | null, members: Member[] | undefined, roleOnly: boolean) {
+  const taken = new Set(service ? filledOf(service).map((a) => a.crewMember.id) : []);
+  const roleId = roleOnly ? (service?.crewRole?.id ?? null) : null;
+  return rankMembers(members ?? [], taken, roleId);
+}
+
+const toggled = (set: Set<string>, id: string): Set<string> => {
+  const n = new Set(set);
+  if (!n.delete(id)) n.add(id);
+  return n;
+};
+
+const memberName = (members: Member[] | undefined, id: string): string => {
+  const m = members?.find((x) => x.id === id);
+  return m ? nameOf(m) : "someone";
+};
+
+const targetOf = (service: LogisticsService | null) => ({ serviceId: service?.id ?? null, title: service ? service.title : "the job" });
+
+function AddButton({ count, saving, onClick }: { count: number; saving: boolean; onClick: () => void }) {
+  return (
+    <Button onClick={onClick} disabled={count === 0 || saving}>
+      {count ? "Add " + count : "Add"}
+    </Button>
+  );
+}
+
 function AddCrewBody({
   orgId, projectId, services, initialServiceId, onDone, onRequestAvailability,
 }: {
@@ -246,15 +329,11 @@ function AddCrewBody({
   const members = useMembers(orgId, projectId, service);
   const { add, saving } = useAddCrew(orgId, projectId);
 
-  const taken = new Set(service ? filledOf(service).map((a) => a.crewMember.id) : []);
-  const roleId = roleOnly ? service?.crewRole?.id ?? null : null;
-  const list = rankMembers(members ?? [], taken, roleId);
-  const needed = service ? crewShort(service) : 0;
-  const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (!n.delete(id)) n.add(id); return n; });
-  const names = (id: string) => { const m = members?.find((x) => x.id === id); return m ? nameOf(m) : "someone"; };
+  const list = rosterFor(service, members, roleOnly);
+  const toggle = (id: string) => setPicked((p) => toggled(p, id));
 
   async function save() {
-    const ok = await add([...picked], { serviceId: service?.id ?? null, title: service ? service.title : "the job" }, addAs, names);
+    const ok = await add([...picked], targetOf(service), addAs, (id) => memberName(members, id));
     if (ok) onDone();
   }
 
@@ -262,31 +341,19 @@ function AddCrewBody({
     <>
       <SheetHeader>
         <SheetTitle>Add crew</SheetTitle>
-        <SheetDescription>
-          {service ? service.title + " · " + dayLabel(dayKeyOf(service.date)) + (needed > 0 ? " · " + needed + " needed" : "") : "On the job, not tied to a service"}
-        </SheetDescription>
+        <SheetDescription>{addCrewSubtitle(service)}</SheetDescription>
       </SheetHeader>
       <div className="grid gap-3 px-1">
         <ToField services={services} value={to} onChange={(v) => { setTo(v); setRoleOnly(true); }} />
         <AddAsField value={addAs} onChange={setAddAs} />
-        <div className="flex items-center gap-3 text-ui-text">
-          {service?.crewRole && (
-            <button
-              type="button"
-              aria-pressed={roleOnly}
-              onClick={() => setRoleOnly((v) => !v)}
-              className={roleOnly ? "font-medium text-ink underline decoration-red decoration-2 underline-offset-4" : "text-muted"}
-            >
-              {"Role: " + service.crewRole.name}
-            </button>
-          )}
-          <button type="button" onClick={() => setCreating(true)} className={cn("text-link hover:underline", creating && "hidden")}>
-            + New crew member
-          </button>
-          <button type="button" onClick={onRequestAvailability} className="ml-auto text-link hover:underline">
-            Request availability instead
-          </button>
-        </div>
+        <PickTools
+          roleName={service?.crewRole?.name ?? null}
+          roleOnly={roleOnly}
+          onRoleOnly={() => setRoleOnly((v) => !v)}
+          creating={creating}
+          onCreate={() => setCreating(true)}
+          onRequestAvailability={onRequestAvailability}
+        />
         {creating && (
           <NewMemberForm
             onCancel={() => setCreating(false)}
@@ -294,18 +361,10 @@ function AddCrewBody({
           />
         )}
       </div>
-      <ul className="-mx-1 min-h-0 flex-1 overflow-y-auto">
-        {members === undefined && <li className="p-3 text-muted">Loading crew…</li>}
-        {members !== undefined && list.length === 0 && <li className="p-3 text-muted">No crew to add. Try all roles, or add a new crew member.</li>}
-        {list.map((m) => (
-          <MemberRow key={m.id} m={m} checked={picked.has(m.id)} onToggle={() => toggle(m.id)} />
-        ))}
-      </ul>
+      <MemberList loading={members === undefined} list={list} picked={picked} onToggle={toggle} />
       <SheetFooter>
         <Button variant="line" onClick={onDone}>Cancel</Button>
-        <Button onClick={() => void save()} disabled={picked.size === 0 || saving}>
-          {picked.size ? "Add " + picked.size : "Add"}
-        </Button>
+        <AddButton count={picked.size} saving={saving} onClick={() => void save()} />
       </SheetFooter>
     </>
   );

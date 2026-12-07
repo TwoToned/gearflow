@@ -7,7 +7,8 @@ import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { api } from "../../../../convex/_generated/api";
 import { toast } from "sonner";
-import { formatCurrency, formatDate, formatWeekdayDayMonth } from "@/lib/formatters";
+import { formatCurrency, formatDateDayMonth, formatWeekdayDayMonth } from "@/lib/formatters";
+import { daysUntilValidUntil } from "@/lib/quote-validity";
 import { useQuoteWrites } from "@/hooks/use-quote-writes";
 import { useServerMutation } from "@/hooks/use-server-mutation";
 import { CanDo } from "@/components/auth/permission-gate";
@@ -104,8 +105,14 @@ const STATUS_WORD: Record<string, string> = {
   SUPERSEDED: "superseded",
 };
 
-/** `v3 sent 4 Nov · valid until 4 Dec`, `v3 accepted Thu 6 Nov · PO 77812`, `v2 · not sent yet`. */
-function quoteStateWords(view: Pick<QuoteView, "live" | "status" | "revision" | "acceptedAt" | "acceptanceRef">): string {
+/**
+ * `v3 sent 4 Nov · valid until 4 Dec` (`· expires today` on its last day), `v3 accepted Thu 6 Nov · PO 77812`,
+ * `v2 · not sent yet`. Day and month only, as the Finance tile prints them: the year twice on one line is noise.
+ */
+export function quoteStateWords(
+  view: Pick<QuoteView, "live" | "status" | "revision" | "acceptedAt" | "acceptanceRef">,
+  now: number,
+): string {
   const { live, status, revision } = view;
   if (!live) return `v${revision} · not sent yet`;
   const word = STATUS_WORD[status] ?? status.toLowerCase();
@@ -115,9 +122,10 @@ function quoteStateWords(view: Pick<QuoteView, "live" | "status" | "revision" | 
     return `v${live.version} ${word}${on}${ref}`;
   }
   if (status !== "SENT") return `v${live.version} ${word}`;
-  const sent = live.sentAt ? ` ${formatDate(new Date(live.sentAt))}` : "";
-  const valid = live.validUntil ? ` · valid until ${formatDate(new Date(live.validUntil))}` : "";
-  return `v${live.version} sent${sent}${valid}`;
+  const sent = live.sentAt ? ` ${formatDateDayMonth(live.sentAt)}` : "";
+  const valid = live.validUntil ? ` · valid until ${formatDateDayMonth(live.validUntil)}` : "";
+  const today = daysUntilValidUntil(live.validUntil, now) === 0 ? " · expires today" : "";
+  return `v${live.version} sent${sent}${valid}${today}`;
 }
 
 /**
@@ -226,7 +234,7 @@ export function QuoteMoneyLine({
           <OverviewLine>
             <b className="font-mono font-semibold tabular-nums">{formatCurrency(view.amount)}</b>
             {view.amount != null ? <span className="text-muted"> inc GST</span> : null}{" "}
-            <span className="text-muted">· {quoteStateWords(view)}</span>
+            <span className="text-muted">· {quoteStateWords(view, now)}</span>
           </OverviewLine>
           {view.live?.snapshotId ? (
             <QuoteDriftLine

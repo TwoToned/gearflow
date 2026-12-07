@@ -106,7 +106,7 @@ describe("text lines on the Equipment tab", () => {
     expect(without.onOpen).toBeUndefined();
   });
 
-  it("never counts: the category head's n, the group's `Group · n` and `n members`, the Uncategorised count", () => {
+  it("never counts: the category head's n, the group's `Group · n`, the Uncategorised count", () => {
     const { sections } = buildEquipmentSections(input());
     const head = sections[0].section;
     // a + group g1 (the text line t1 is not a line)
@@ -114,7 +114,7 @@ describe("text lines on the Equipment tab", () => {
     expect(head.flags).toEqual([]);
     const grp = sections.find((s) => s.section.id === "grp-g1")!.section;
     expect(grp.kindTag?.label).toBe("Group · 1");
-    expect(grp.subtitle).toBe("1 member · $100");
+    expect(grp.subtitle).toBe("$100");
     expect(sections.find((s) => s.section.id === "uncat-zone")!.section.count).toBe(0);
   });
 

@@ -73184,6 +73184,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "array"
       },
       {
+        "name": "leaveAccessoryLineIds",
+        "optional": true,
+        "type": "array"
+      },
+      {
         "name": "now",
         "optional": false,
         "type": "number"
@@ -73205,7 +73210,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "06a488beea0d4e16",
+    "argsSha": "2a29e2a41d2b73e5",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -74456,6 +74461,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "array"
       },
       {
+        "name": "leaveAccessoryLineIds",
+        "optional": true,
+        "type": "array"
+      },
+      {
         "name": "now",
         "optional": false,
         "type": "number"
@@ -74472,7 +74482,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "868f4eebad168a71",
+    "argsSha": "fb5ade98d75771b5",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,

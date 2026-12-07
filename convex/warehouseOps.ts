@@ -248,12 +248,17 @@ async function deployAccessoryUnitRows(
  *  Absent ⇒ every not-yet-deployed accessory unit in scope cascades (today's behaviour). */
 async function checkoutAccessoryChildren(
   ctx: Ctx,
-  p: { organizationId: string; projectId: string; parentLineItemId: string; parentUnitAssetId: string | null; userId: string; projectLocationId: string | null; includeAccessoryIds?: Set<string> | null; now: number },
+  p: {
+    organizationId: string; projectId: string; parentLineItemId: string; parentUnitAssetId: string | null; userId: string;
+    projectLocationId: string | null; includeAccessoryIds?: Set<string> | null;
+    /** Accessory child LINES to leave behind (a kit's extras the deploy gate marked Leave). */
+    leaveChildLineIds?: Set<string> | null; now: number;
+  },
 ): Promise<{ assetsTouched: string[] }> {
   const children = (
     // VERSION-SCOPE: safe — child/group rows are always stamped with their parent's versionId at write time (insert-side stamping + materializeVersionRowsNative's FK remap), and reached here only via an already-resolved, version-specific parent id — never mixes versions.
     await ctx.db.query("projectLineItems").withIndex("by_parentLineItemId", (q) => q.eq("parentLineItemId", p.parentLineItemId)).collect()
-  ).filter((c) => c.organizationId === p.organizationId && c.childKind === "ACCESSORY");
+  ).filter((c) => c.organizationId === p.organizationId && c.childKind === "ACCESSORY" && !p.leaveChildLineIds?.has(c.id));
   if (children.length === 0) return { assetsTouched: [] };
 
   // Accessories packed into a DIFFERENT container than their parent ship with
@@ -715,9 +720,9 @@ async function cascadeKitAccessoriesReverse(ctx: Ctx, kitParentLineId: string, o
 
 /** Deploy a kit's own extras (ACCESSORY children of the kit line and of each nested kit line) with the kit: the SAME
  *  accessory cascade a member's accessories use, with the kit line as parent and no parent unit. */
-async function cascadeKitExtrasOut(ctx: Ctx, kitLineId: string, organizationId: string, p: { projectId: string; userId: string; loc: string | null; now: number }) {
+async function cascadeKitExtrasOut(ctx: Ctx, kitLineId: string, organizationId: string, p: { projectId: string; userId: string; loc: string | null; leave?: Set<string> | null; now: number }) {
   for (const parentLineItemId of await kitExtrasParentIds(ctx, kitLineId, organizationId)) {
-    await checkoutAccessoryChildren(ctx, { organizationId, projectId: p.projectId, parentLineItemId, parentUnitAssetId: null, userId: p.userId, projectLocationId: p.loc, now: p.now });
+    await checkoutAccessoryChildren(ctx, { organizationId, projectId: p.projectId, parentLineItemId, parentUnitAssetId: null, userId: p.userId, projectLocationId: p.loc, leaveChildLineIds: p.leave, now: p.now });
   }
 }
 
@@ -850,7 +855,7 @@ async function checkoutKitPreflight(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLi
  *  were already taken out of the shared pool when they were added to the kit
  *  (`kitWrites.addBulkItemNative`), so deploy / return / un-deploy / un-return
  *  must not consume or restore it again. */
-async function checkoutKitCore(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLine, loc: string | null): Promise<string[]> {
+async function checkoutKitCore(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLine, loc: string | null, leaveExtras: Set<string> | null = null): Promise<string[]> {
     const children = await kitMemberLines(ctx, kitLine.id, a.organizationId);
     const nestedKitChildren = children.filter((c) => c.kitId);
     const nestedKitIds = nestedKitChildren.map((c) => c.kitId!) as string[];
@@ -884,7 +889,7 @@ async function checkoutKitCore(ctx: Ctx, a: KitOpArgs, kitLine: KitParentLine, l
     // asset-level accessories with the kit.
     await patchKitMemberUnits(ctx, kitLine.id, a.organizationId, ["CONFIRMED"], () => ({ status: "CHECKED_OUT", checkedOutAt: a.now, checkedOutById: a.userId }), a.now);
     await cascadeKitAccessoriesOut(ctx, kitLine.id, a.organizationId, { projectId: a.projectId, userId: a.userId, loc, now: a.now });
-    await cascadeKitExtrasOut(ctx, kitLine.id, a.organizationId, { projectId: a.projectId, userId: a.userId, loc, now: a.now });
+    await cascadeKitExtrasOut(ctx, kitLine.id, a.organizationId, { projectId: a.projectId, userId: a.userId, loc, leave: leaveExtras, now: a.now });
 
     await scanLog(ctx, { organizationId: a.organizationId, kitId: a.kitId, projectId: a.projectId, action: "CHECK_OUT", scannedById: a.userId, scannedAt: a.now, notes: "Kit deployed with all contents" });
     return [a.kitId, ...nestedKitIds];
@@ -937,6 +942,7 @@ export async function checkoutKitsBatchCore(ctx: Ctx, a: KitsBatchArgs): Promise
     const succeeded: string[] = [];
     const errors: KitBatchResult["errors"] = [];
     const affected = new Set<string>();
+    const leaveExtras = a.leaveAccessoryLineIds?.length ? new Set(a.leaveAccessoryLineIds) : null;
     for (const kitId of a.kitIds) {
       const ka: KitOpArgs = { organizationId: a.organizationId, projectId: a.projectId, userId: a.userId, kitId, now: a.now };
       const kitLine = await kitParentLine(ctx, a.projectId, a.organizationId, kitId);
@@ -950,7 +956,7 @@ export async function checkoutKitsBatchCore(ctx: Ctx, a: KitsBatchArgs): Promise
         errors.push({ kitId, message: kitBatchErrorMessage(e), ...(code ? { code } : {}) });
         continue;
       }
-      const aff = await checkoutKitCore(ctx, ka, kitLine, loc);
+      const aff = await checkoutKitCore(ctx, ka, kitLine, loc, leaveExtras);
       succeeded.push(kitId);
       for (const k of aff) affected.add(k);
     }
@@ -958,7 +964,10 @@ export async function checkoutKitsBatchCore(ctx: Ctx, a: KitsBatchArgs): Promise
 }
 
 export const checkoutKitsBatch = mutation({
-  args: { organizationId: v.string(), projectId: v.string(), userId: v.string(), kitIds: v.array(v.string()), now: v.number() },
+  args: {
+    organizationId: v.string(), projectId: v.string(), userId: v.string(), kitIds: v.array(v.string()),
+    leaveAccessoryLineIds: v.optional(v.array(v.string())), now: v.number(),
+  },
   handler: async (ctx, a) => {
     await requireService(ctx);
     return checkoutKitsBatchCore(ctx, a);
@@ -1704,7 +1713,11 @@ export const undeployKit = mutation({
  * ONE transaction, so a genuine mid-execution failure would roll the whole batch back;
  * the client surfaces the error and the operator retries.) `defLoc` resolved once.
  */
-export type KitsBatchArgs = { organizationId: string; projectId: string; userId: string; kitIds: string[]; now: number };
+export type KitsBatchArgs = {
+  organizationId: string; projectId: string; userId: string; kitIds: string[];
+  /** Deploy only: kit extras (ACCESSORY child line ids) the deploy gate marked Leave stay behind. */
+  leaveAccessoryLineIds?: string[]; now: number;
+};
 export type KitBatchResult = { succeeded: string[]; errors: { kitId: string; message: string; code?: string }[]; affectedKitIds: string[] };
 
 /** Core batch Deployed → Prepped (per-kit org/project re-check, defLoc once). Shared. */

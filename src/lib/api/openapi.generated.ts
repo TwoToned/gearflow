@@ -64688,6 +64688,9 @@ export const OPENAPI_DOCUMENT = {
                       "kitIds": {
                         "type": "array"
                       },
+                      "leaveAccessoryLineIds": {
+                        "type": "array"
+                      },
                       "projectId": {
                         "type": "string"
                       }

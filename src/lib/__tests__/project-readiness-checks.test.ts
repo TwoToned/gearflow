@@ -330,8 +330,11 @@ describe("packing check (#1296 build plan phase 4)", () => {
       "packing",
     );
     expect(c.severity).toBe("warning");
-    expect(c.title).toBe("2 of 5 lines not planned");
+    expect(c.title).toBe("2 of 5 lines have no case yet");
+    expect(c.detail).toBe("Plan them on the Packing tab before the warehouse starts prepping.");
     expect(c.actionLabel).toBe("Open Packing");
+    const none = byId(buildReadinessChecks(input({ packing: { totalCount: 6, notPlannedCount: 6 } })), "packing");
+    expect(none.title).toBe("No line has a case yet");
   });
 
   test("passes once every plannable line has a container", () => {

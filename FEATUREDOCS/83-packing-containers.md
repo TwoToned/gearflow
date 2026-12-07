@@ -497,7 +497,7 @@ the lines went into, or the one case they were unplanned from.
 
 **Readiness row** (`convex/lib/projectReadiness.ts`'s
 `computeProjectPackingReadiness`, wired into `projectReadiness.forProject`'s
-`packing` section): "N of M lines not planned yet" — a WARNING, never
+`packing` section): "N of M lines have no case yet" ("No line has a case yet" when none do) — a WARNING, never
 blocking (Q8 — unpacked gear is a legitimate "Loose" manifest section, not a
 violation), dropped entirely when the project has no plannable equipment
 (same "nothing to carry a permanent row for" convention as the crew/services

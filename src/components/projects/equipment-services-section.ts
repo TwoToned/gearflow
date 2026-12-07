@@ -38,7 +38,9 @@ function serviceRow(s: ServiceSource): LineRowData {
     id: `service-${s.id}`,
     kind: "service",
     title: s.title,
-    tags: ["Service", ...(typeLabel ? [typeLabel] : [])],
+    // Every row here is a service (the head says so): the sub-line names its type, unless the title already is it
+    // (`Labour`, never `Labour · Service · Labour` in tag type).
+    subtitle: typeLabel && typeLabel.toLowerCase() !== s.title.trim().toLowerCase() ? typeLabel : undefined,
     facts: { total: { kind: "money", amount: Number(s.lineTotal) } },
     selectable: false,
   };

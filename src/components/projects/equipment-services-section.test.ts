@@ -26,4 +26,10 @@ describe("Services on documents section", () => {
     s.section.menu!.items[0].onSelect();
     expect(c.onOpenLogistics).toHaveBeenCalled();
   });
+
+  it("names a service's type once, in plain words, never as mono tags", () => {
+    const s = buildServicesSection([svc(), svc({ id: "s2", title: "Labour" })], ctx())!;
+    expect(s.rows.map((r) => [r.title, r.subtitle])).toEqual([["Crew call", "Labour"], ["Labour", undefined]]);
+    expect(s.rows.every((r) => r.tags == null)).toBe(true);
+  });
 });

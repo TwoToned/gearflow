@@ -439,6 +439,30 @@ describe("kit per-unit — member serial reassign (Phase 4)", () => {
     });
     await expect(reassign(t, (await memberUnit(t)).id as string, "a2")).rejects.toThrow(/not available/i);
   });
+
+  test("refuses a replacement that is a member of ANOTHER kit (an unguarded borrow)", async () => {
+    const t = makeT();
+    await seedKitWithSpare(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("kits", { id: "k2", organizationId: ORG, assetTag: "KIT-2", name: "Other", status: "AVAILABLE", condition: "GOOD", isActive: true, createdAt: NOW, updatedAt: NOW });
+      const a2 = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", "a2")).unique();
+      await ctx.db.patch(a2!._id, { kitId: "k2" });
+    });
+    const err = await reassign(t, (await memberUnit(t)).id as string, "a2").then(() => null, (e: unknown) => e);
+    expect((err as ConvexError<{ code: string }>).data.code).toBe("ASSET_IN_KIT");
+    expect((await memberUnit(t)).assetId).toBe("a1");
+  });
+
+  test("still allows a replacement that is a member of the SAME kit", async () => {
+    const t = makeT();
+    await seedKitWithSpare(t);
+    await t.run(async (ctx) => {
+      const a2 = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", "a2")).unique();
+      await ctx.db.patch(a2!._id, { kitId: "k1" });
+    });
+    const res = await reassign(t, (await memberUnit(t)).id as string, "a2");
+    expect(res.moved).toBe(true);
+  });
 });
 
 describe("kit per-unit — pre-change kit (no units)", () => {

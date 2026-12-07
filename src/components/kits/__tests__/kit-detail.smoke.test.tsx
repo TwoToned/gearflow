@@ -29,6 +29,7 @@ vi.mock("@/components/kits/kit-allocation-panel", () => ({ KitAllocationPanel: (
 vi.mock("@/components/kits/delete-kit-dialog", () => ({ DeleteKitDialog: () => null }));
 vi.mock("@/components/activity/activity-timeline", () => ({ ActivityTimeline: () => <div>activity timeline</div> }));
 vi.mock("@/components/media/media-uploader", () => ({ MediaUploader: () => <div>uploader</div> }));
+vi.mock("@/components/kits/record/kit-accessories", () => ({ KitAccessories: () => <div>kit accessories</div> }));
 
 import { KitDetailPage } from "@/components/kits/record/kit-detail";
 

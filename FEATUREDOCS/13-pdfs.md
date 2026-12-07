@@ -1155,6 +1155,7 @@ still clear of the line) still pass unmodified.
   the pre-redesign section defaults.
 
 ## Child Rendering (Kits, Prep-Kits, Accessories)
+- **Kit row qty counts members only** (`kitMemberCount`): a kit's extras (`childKind: "ACCESSORY"`) list under it on warehouse docs but never add to its qty cell. Client documents (quote / invoice) never list the extras (`showKitChildren: false`).
 All document templates use a unified line item hierarchy with up to 3 levels:
 - **Level 1**: Regular items and kit parents (group headers)
 - **Level 2**: Kit children, indented sub-rows

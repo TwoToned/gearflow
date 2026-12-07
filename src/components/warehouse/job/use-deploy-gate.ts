@@ -2,6 +2,7 @@
 
 import type { MutableRefObject } from "react";
 import { toast } from "sonner";
+import { prepKitChildren } from "@/server/check-records";
 import { prefillOverrideReason } from "@/lib/warehouse-accessory-rules";
 import {
   accessoryAssetIds,
@@ -72,7 +73,17 @@ export function useDeployGate(deps: {
     return { missingDefaults, missingOptionals };
   }
 
-  function runCheckOut(items: CheckOutItem[]) {
+  /** A kit PARENT line (top-level, `kitId`): it deploys through the kit batch, never `checkOutMutation`. */
+  const kitIdOfParent = (lineItemId: string): string | undefined => {
+    const li = lineItems.find((l) => l.id === lineItemId);
+    return li && li.kitId && !li.isKitChild ? li.kitId : undefined;
+  };
+
+  function runCheckOut(allItems: CheckOutItem[]) {
+    const kitIds = allItems.map((i) => kitIdOfParent(i.lineItemId)).filter((k): k is string => !!k);
+    const items = allItems.filter((i) => !kitIdOfParent(i.lineItemId));
+    if (kitIds.length > 0) mutations.kitBatchOutMutation.mutate(kitIds);
+    if (items.length === 0) return;
     // Accessories always cascade with their parent (permanently attached), except for the per-item
     // `includeAccessoryIds` narrowing an item may carry (Deploy Verified Only / the gate's Leave rows).
     mutations.checkOutMutation
@@ -120,14 +131,14 @@ export function useDeployGate(deps: {
     const outKeys = stageActions.takeAccessoryStage(new Set(keys), "DEPLOY", isMoveableAtDeployStage);
     const bulkQtyMap = new Map<string, number>();
     const plainIds: string[] = [];
-    const kitIds: string[] = [];
+    const kitLineIds: string[] = [];
     for (const key of outKeys) {
       if (key.includes(":")) { const id = key.split(":")[0]; bulkQtyMap.set(id, (bulkQtyMap.get(id) || 0) + 1); continue; }
-      const li = lineItems.find((l) => l.id === key);
-      if (li && li.kitId && !li.isKitChild) { if (li.kitId) kitIds.push(li.kitId); } else plainIds.push(key);
+      if (kitIdOfParent(key)) kitLineIds.push(key); else plainIds.push(key);
     }
-    if (kitIds.length > 0) mutations.kitBatchOutMutation.mutate(kitIds);
+    // A kit's own extras go through the SAME missing-accessories gate as a loose line's (runCheckOut routes the kit lines).
     const items: CheckOutItem[] = [
+      ...kitLineIds.map((id) => ({ lineItemId: id })),
       ...plainIds.map((id) => ({ lineItemId: id, assetId: lineItems.find((l) => l.id === id)?.assetId || undefined })),
       ...Array.from(bulkQtyMap.entries()).map(([lineItemId, quantity]) => ({ lineItemId, quantity })),
     ];
@@ -138,13 +149,29 @@ export function useDeployGate(deps: {
   /** "Deploy this case": tick the case's entries so the existing Deploy path (gate included) is the one trigger. */
   const handleDeployContainer = (entries: GroupEntry[]) => setSelectedOut(new Set(keysForGroupEntries(entries)));
 
+  /** Pack a kit's extras now: the kit's own (idempotent) prep, which packs its extras with its members. False = failed (toasted). */
+  const packKitParents = async (kitLineIds: string[]): Promise<boolean> => {
+    try {
+      for (const id of kitLineIds) await prepKitChildren(projectId, id);
+      return true;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not pack the kit's accessories");
+      return false;
+    }
+  };
+
   /** Pack the marked rows now. Returns false (gate stays open, nothing deployed) on a failed OR short pack. */
   const packMarked = async (packIds: Set<string>, byId: Map<string, MissingAccessory>): Promise<boolean> => {
     if (packIds.size === 0) return true;
     const parents = [...new Set([...packIds].map((id) => byId.get(id)!.parentLineItemId))];
-    const packed = await packAccessories(parents, "parent", packIds);
+    const kitParents = parents.filter((id) => kitIdOfParent(id));
+    const kitPacked = await packKitParents(kitParents);
+    if (!kitPacked) return false; // the handler already toasted
+    const packedKitIds = new Set([...packIds].filter((id) => kitParents.includes(byId.get(id)!.parentLineItemId)));
+    const loose = parents.filter((id) => !kitParents.includes(id));
+    const packed = loose.length > 0 ? await packAccessories(loose, "parent", new Set([...packIds].filter((id) => !packedKitIds.has(id)))) : new Set<string>();
     if (!packed) return false; // the handler already toasted
-    const short = [...packIds].filter((id) => !packed.has(id));
+    const short = [...packIds].filter((id) => !packed.has(id) && !packedKitIds.has(id));
     if (short.length === 0) return true;
     toast.error(`${short.length} accessor${short.length === 1 ? "y" : "ies"} could not be packed. Pack again, or choose Leave and give a reason.`);
     return false;

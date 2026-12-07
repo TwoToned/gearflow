@@ -165,6 +165,7 @@ describe("kitWrites.undoCreateNative", () => {
     checkRecords: { id: "r", organizationId: ORG, context: "AD_HOC", checkItemId: "ci1", checkItemLabelSnapshot: "x", checkItemTypeSnapshot: "PASS_FAIL", result: "PASS", performedById: "u", kitId: "new1" },
     assetScanLogs: { id: "r", organizationId: ORG, action: "SCAN_VERIFY", scannedById: "u", kitId: "new1" },
     kitRevenueAllocations: { id: "r", organizationId: ORG, kitId: "new1", modelId: "m", allocationPercent: 50 },
+    kitAccessories: { id: "r", organizationId: ORG, kitId: "new1", name: "Tape", quantity: 1, addedById: "u" },
   };
   test.each(Object.keys(REFERENCES))("refuses once a %s row names the kit, and keeps the kit", async (table) => {
     const t = makeT();

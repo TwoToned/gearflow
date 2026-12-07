@@ -43,6 +43,12 @@ unbookable (Retired wins); an archived or retired MEMBER counts as missing, so i
 and unbookable too.
 - **Missing**: a serialised member whose asset is gone, `LOST` or retired; a bulk member whose bulk asset
   is gone or holds less in total than the kit needs. A member in maintenance is "in repair", not missing.
+- **Borrowed** (`convex/lib/kitBorrow.ts`): a serialised member packed or out on another job's loose line is
+  named in `state.missing` with `why: "borrowed"` and the job, so the kit reads `Incomplete · 1 on job #2360`
+  (`Incomplete · 2 on other jobs`), and the Contents row says `On job #2360`, never `Missing`. A borrow alone
+  does not block the date-agnostic booking gate and is not "reported missing" at check-out; any other missing
+  member or the marker still does. A cut read makes the state unknown (a dash), never a guess.
+  Copy (`src/lib/kit-record.ts`): `Incomplete · {n} on job #N`, `Incomplete · {n} on other jobs`, contents row `On job #N`.
 - **Reserved**: a parent kit line on the LIVE version of a confirmed-or-later job that has not ended.
   A reservation never blocks adding the kit to a job (the dated double-booking check owns clashes).
 - **The stored `INCOMPLETE` is the human-cleared "reported missing" marker** (review ruling on D75). A
@@ -100,12 +106,49 @@ and unbookable too.
   `groupTemplatesWrites.applyNative`, and `src/server/line-items.ts` `checkKitAvailability` (through the
   `kitsList.bookingGate` query). A kit blocks booking exactly when it is In maintenance or Incomplete.
 
+## Borrowing a unit from a kit (`convex/lib/kitBorrow.ts`, `kitBorrowGuard.ts`)
+A serialised kit member can be put on ANOTHER job's loose line (a hire that needs two receivers, not the rack).
+A borrow is **derived, never stored**: a unit is borrowed while its `projectLineItemUnits` row is PACKED or
+`CHECKED_OUT` on a line that is not under its own kit (`isBorrowUnit`), and it ends with no write when the unit is
+cancelled, returned or de-prepped. **The catalogue never changes**: `asset.kitId` and `kitSerializedItems` stay as
+they are, so nothing needs restoring.
+- **ONE helper**, `kitBorrow.ts`: `loadBorrowedMembers(kit)` (kit side), `loadBorrowsForAsset(asset)` (unit side),
+  `lineIsUnderKit`, `isBorrowUnit`. The hold window is `[start, max(end, now)]` while the unit is not returned (an
+  overdue unit holds to today; a dateless job always overlaps). `null` means "could not read it" and every caller
+  fails CLOSED (a refusal, `unknown`, or "not checked"), never a pass.
+- **ONE guard**, `kitBorrowGuard.ts` `assertSerialisedAssetMayJoinLine` / `assertMayBorrow`, on every path that puts
+  a serialised asset on a line (prep, check-and-pack, whole-line assign, the kit-member serial swap
+  `reassignKitMemberSerial`, and the line `swap_asset` / `swapLineItemAsset`). A kit member on a line that is not its
+  kit's is `ASSET_IN_KIT` unless the call carries `borrowFromKit: true` (only `prepItems` and `completeCheckAndPack`
+  start a borrow; the scan confirm sends it; `completeCheckAndPack` is danger-high, so an API caller needs `confirm`).
+  The kit-member serial swap passes `borrowFromKit: false`, so putting another kit's unit into a kit slot is
+  `ASSET_IN_KIT`; a loose or same-kit unit still swaps. `swap_asset` throws the same shared `ASSET_IN_KIT`. A borrow
+  then needs: the line's model (`KIT_BORROW_MODEL_MISMATCH`), an available kit (`KIT_UNAVAILABLE`: retired, out, in
+  maintenance), the kit not on THIS job (one unit may not fill the kit slot and a loose line: `ASSET_IN_KIT`), the kit
+  not booked on another live job over this job's dates (`KIT_BOOKED_ELSEWHERE`), and this unit not already on another
+  job (`KIT_MEMBER_BORROWED`: one unit, one job). A borrow already on the line (deploy, re-prep) passes.
+- **Kit state**: a borrowed member makes the kit read `Incomplete` with `why: "borrowed"` plus the job (see "Kit state
+  is DERIVED"); `hasNonBorrowGap` separates a borrow-only gap. `loadKitBookingGate` deliberately ignores borrows (it is
+  about state, not time); the time clash is `findKitConflict` (FEATUREDOCS/11).
+- **Prep and deploy**: prepping a kit (`prepKitChildren` / `prepKitsBatch`; the batch skips that kit with its own
+  error) and checking one out both refuse `KIT_MEMBER_BORROWED` while a member is borrowed by another job
+  (`checkRecordOps.assertKitTreeMembersNotBorrowed`, `warehouseOps.assertKitsNotBorrowed`, for the kit and each nested
+  kit).
+- **Return**: `fulfillment.returnLocationFor` sends a returned borrowed unit to its KIT's location, not the job's
+  return default, so it goes back on the kit's shelf. A force-return of the unit (`forceReturnAssetCore`) does the same.
+- **Scanning** is `kitMemberScan` and its confirm `Take from kit K?` (FEATUREDOCS/12). A date move is NOT warned about
+  a borrow overlap before it saves (`useDateMoveGate` reads `overbookingBoard.dateMoveImpact`, which does not know
+  borrows); after the save the clash shows in Overview readiness (`projectConflicts`, FEATUREDOCS/11), and deploying
+  the kit is blocked while the unit is on the other job.
+- **Known limitation**: a borrow out of a kit nested inside another kit is not flagged on a date move.
+
 ## Data Model
 - `Kit` has own `assetTag`, `status`, `condition`
 - `Kit.checkMode`: `KIT_LEVEL` (default) or `PER_ITEM` — controls whether kit-level check items are used or each child uses its model's checks
 - Contents: `KitSerializedItem[]` (Kit → Asset, one asset per kit) and `KitBulkItem[]` (Kit → BulkAsset with quantity)
 - `KitCheckItem[]`: check items assigned to the kit (used when `checkMode=KIT_LEVEL`)
 - Join tables use `addedAt` (not `createdAt`), plus `position`, `sortOrder`, `addedById`, `notes`
+- `kitAccessories[]` (`convex/schema.ts`, `by_kitId`): the kit's Default / Optional extras, a stock item (`bulkAssetId`) XOR free text (`name`), at most 200 per kit. Not a catalogue member: it never touches `asset.kitId`, `kitSerializedItems` or bulk availability. See "Kit accessories on the kit page".
 
 ## Kit Form (`KitForm`)
 `src/components/kits/kit-form.tsx` — the create/edit form (`/kits/new` +
@@ -138,6 +181,7 @@ rail + live preview, single clean page, "More details" accordion.
 - Child line items: `isKitChild: true`, `parentLineItemId` pointing to parent
 - Detection: `!!lineItem.kitId && !lineItem.isKitChild` = kit parent
 - Children can themselves be kits (nested kits)
+- Kit extras are `childKind: "ACCESSORY"` children of the kit parent line (`isKitChild: true`, no `parentUnitAssetId`). They are never priced, never in an ITEMIZED kit's total, excluded from `kitChildrenOf` and from the `kit_added` member count, and the kit row's qty counts members only (`kitMemberCount`). Detail: FEATUREDOCS/48 "Kit accessories (kit lines)".
 
 ## Nested Kits
 - A kit inside another kit becomes a child line item with its own `kitId`
@@ -230,6 +274,7 @@ A kit's bulk members leave `bulkAssets.availableQuantity` **when they are added 
 - `deleteNative` (`convex/kitWrites.ts`, hard delete): blocked when any `ProjectLineItem` references the kit (historical data preservation). Transaction clears `kitId` on assets, deletes `KitSerializedItem`/`KitBulkItem`/`KitCheckItem`, removes the `Kit` row
 - `deletability` query (`convex/kits.ts`) feeds the dialog: returns `{ canArchive, canHardDelete, referencingLineItems, reason }` so the UI disables the hard-delete option with a human-readable reason
 - Permission gate: `kit:delete`
+- `deleteNative` also deletes the kit's `kitAccessories` rows (`deleteKitAccessories`, org-filtered; kit-scoped metadata with no history). There is no Undo for a hard delete.
 
 ## Group Templates with Kit Items
 - `GroupTemplateItem` supports **either** a `modelId` **or** a `kitId` (Zod XOR refine in `src/lib/validations/group-template.ts`)
@@ -298,3 +343,16 @@ feature, not part of membership resync.
   the batch. There is no bulk `Duplicate` (a copy needs a tag reserved per kit and a decision on members).
 - `Condition` is a filter word (`kitsList.listPage` `conditionIn`; absent reads GOOD). Page ⋯: `Export this view (CSV)`
   (`exportKitsView`, no cost) and `Show retired kits`.
+
+## Kit accessories on the kit page
+
+A kit's Default / Optional accessories ("extras": a bulk stock item or a typed name, never priced) are
+managed on the kit page's **Contents** tab under **Accessories** (`src/components/kits/record/kit-accessories.tsx`,
+live from `kitAccessories.listByKit`). Add / Edit / Remove are absent without `kit:update`; each write announces
+ONE toast whose Undo is `kitAccessoriesWrites.undoNative` (ids only, `useKitAccessoryWrites`). The 200-row cap and
+duplicate refusals are the server's own messages.
+
+**Writes and the job.** `kitAccessoriesWrites` `addNative` / `updateNative` / `removeNative` each record an audit row that the exact
+ids-only `undoNative` reads (refuses unless the row is still as the write left it). A row is a stock item or free text, never both;
+inclusion is `DEFAULT` or `OPTIONAL`. On a job the extras expand as ACCESSORY children of the kit line (FEATUREDOCS/48, FEATUREDOCS/12
+for the warehouse). The kit page's list is `ModelAccessoriesManager` parameterised by owner (model or kit), the same component the model page uses.

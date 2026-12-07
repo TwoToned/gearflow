@@ -9,7 +9,7 @@ import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { writeActivityLog } from "./lib/audit";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { createKitLineItemCore } from "./projectLineItems";
-import { findKitConflict } from "./lib/availabilityCore";
+import { findKitConflict, kitBorrowClashMessage } from "./lib/availabilityCore";
 import { getProjectWindow } from "./lib/projectWindow";
 import { recalcProjectTotals } from "./lib/recalc";
 import { assertRefInOrg } from "./lib/orgRef";
@@ -548,10 +548,13 @@ export const applyNative = mutation({
           excludeProjectId: a.projectId,
           rentalStart: kitTemplateWinStart!,
           rentalEnd: kitTemplateWinEnd!,
+          now: Date.now(),
         });
         if (conflict) {
           kitWarnings.push(
-            `${label}: already booked on ${conflict.projectNumber ?? conflict.id} during those dates`,
+            conflict.via === "booking"
+              ? `${label}: already booked on ${conflict.project.projectNumber ?? conflict.project.id} during those dates`
+              : kitBorrowClashMessage(kit.assetTag, conflict),
           );
           continue;
         }

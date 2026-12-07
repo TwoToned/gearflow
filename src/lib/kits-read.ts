@@ -32,6 +32,11 @@ export async function getKitBookingGate(orgId: string, id: string): Promise<{ ke
   return await (await getConvexClient()).query(api.kitsList.bookingGate, { orgId, id });
 }
 
+/** The kit's dated clash (its own booking or a borrowed member), one rule server-side. `null` = no clash. */
+export async function getKitClash(orgId: string, kitId: string, rentalStart: number, rentalEnd: number, excludeProjectId?: string) {
+  return await (await getConvexClient()).query(api.kitsList.kitClash, { orgId, kitId, rentalStart, rentalEnd, excludeProjectId });
+}
+
 export async function getKitsByOrg(orgId: string): Promise<ConvexKit[]> {
   return await (await getConvexClient()).query(api.kits.list, { orgId });
 }

@@ -106,6 +106,8 @@ import type * as invoiceLines from "../invoiceLines.js";
 import type * as invoices from "../invoices.js";
 import type * as invoicesWrites from "../invoicesWrites.js";
 import type * as jobTypePaperwork from "../jobTypePaperwork.js";
+import type * as kitAccessories from "../kitAccessories.js";
+import type * as kitAccessoriesWrites from "../kitAccessoriesWrites.js";
 import type * as kitAllocations from "../kitAllocations.js";
 import type * as kitAllocationsWrites from "../kitAllocationsWrites.js";
 import type * as kitBulkItems from "../kitBulkItems.js";
@@ -500,6 +502,8 @@ declare const fullApi: ApiFromModules<{
   invoices: typeof invoices;
   invoicesWrites: typeof invoicesWrites;
   jobTypePaperwork: typeof jobTypePaperwork;
+  kitAccessories: typeof kitAccessories;
+  kitAccessoriesWrites: typeof kitAccessoriesWrites;
   kitAllocations: typeof kitAllocations;
   kitAllocationsWrites: typeof kitAllocationsWrites;
   kitBulkItems: typeof kitBulkItems;

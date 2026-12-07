@@ -10,7 +10,7 @@ import { useWarehouseWrites } from "@/hooks/use-warehouse-writes";
 import { showError } from "@/lib/show-error";
 import type { CheckRecordFormValues } from "@/lib/validations/check-item";
 import { containerArgs, type ContainerChoice } from "@/lib/warehouse-container-choice";
-import { pullItem, prepItemDirect, unpackItem } from "@/server/check-records";
+import { pullItem, prepItemDirect, prepItemsBatch, unpackItem } from "@/server/check-records";
 
 /** The check form sheet + its submit / pass-all handlers (moved out of the page unchanged). */
 export function CheckFlowSheet({
@@ -93,7 +93,12 @@ export function CheckFlowSheet({
                   // is nothing to record here, so just skip the save.
                   continue;
                 }
-                if (item.context === "PREP") {
+                if (item.context === "PREP" && item.borrowFromKit) {
+                  await prepItemsBatch(projectId, [{
+                    lineItemId: item.lineItemId, assetId: item.assetId || undefined, prepContainer: selectedContainer || null,
+                    ...containerArgs(activeContainerId), borrowFromKit: true,
+                  }]);
+                } else if (item.context === "PREP") {
                   await prepItemDirect(
                     projectId,
                     item.lineItemId,
@@ -146,6 +151,7 @@ export function CheckFlowSheet({
                   ...containerArgs(activeContainerId),
                   checks,
                   includeAccessoryIds: item.includeAccessoryIds,
+                  borrowFromKit: item.borrowFromKit,
                 });
               } else if (item.fromDeprep) {
                 await checkRecordWrites.completeCheckAndDeprep({
@@ -219,6 +225,7 @@ export function CheckFlowSheet({
                   ...containerArgs(activeContainerId),
                   checks,
                   includeAccessoryIds: checkFormData.includeAccessoryIds,
+                  borrowFromKit: checkFormData.borrowFromKit,
                 });
                 toast.success("Item checked and packed");
               }

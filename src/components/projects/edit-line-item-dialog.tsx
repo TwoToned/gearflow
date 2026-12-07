@@ -101,6 +101,8 @@ interface EditLineItemDialogProps {
   /** Opens `EditAccessoryPlanDialog` for this line (the ONE accessory editor).
    *  Omitted hides the Accessories row. */
   onEditAccessories?: (item: LineItemData) => void;
+  /** The kit line's kit has at least one extra (the same fact the row ⋯ uses); ignored for non-kit lines. */
+  kitHasAccessories?: boolean;
   /** The Reporting section's `Exclude from ROI` (the same write the row menu runs). Fired from Save, and only when
    *  the box was changed, exactly like the placement move; omitted hides the section. */
   onToggleRoi?: (item: LineItemData) => void;
@@ -130,6 +132,7 @@ export function EditLineItemDialog(props: EditLineItemDialogProps) {
 
 function EditLineItemDialogBody({
   item,
+  kitHasAccessories,
   projectId,
   rentalStartDate,
   rentalEndDate,
@@ -169,7 +172,7 @@ function EditLineItemDialogBody({
 
   // Accessories — same eligibility the row ⋯ uses; the server's
   // `assertLineOwnsAccessoryPlan` re-checks regardless (UX only).
-  const showAccessories = !!onEditAccessories && canEditAccessoryPlan(item);
+  const showAccessories = !!onEditAccessories && canEditAccessoryPlan({ ...item, kitHasAccessories });
 
   // Optimistic-concurrency baseline — captured once when the editor opens
   // (the body remounts per item.id, so the initializer runs fresh each open).

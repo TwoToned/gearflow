@@ -1087,6 +1087,29 @@ export default defineSchema({
     .index("by_organizationId", ["organizationId"])
     .index("by_modelId", ["modelId"]),
 
+  // KitAccessory — a Default/Optional extra a KIT ships with (an extension cable, a
+  // case key), the kit-level twin of the model accessory tables. Exactly one of
+  // `bulkAssetId` (stock) / `name` (free text, no stock) is set. Chosen per job through
+  // the same accessoryPlan arrays as a model accessory; a free-text row's plan key is
+  // `kitCustomAccessoryKey(id)` ("k:<id>"). Writes: convex/kitAccessoriesWrites.ts.
+  kitAccessories: defineTable({
+    id: v.string(),
+    organizationId: v.string(),
+    kitId: v.string(),
+    bulkAssetId: v.optional(v.string()),
+    name: v.optional(v.string()),
+    quantity: v.number(),
+    inclusion: v.optional(enums.AccessoryInclusion),
+    sortOrder: v.optional(v.number()),
+    notes: v.optional(v.string()),
+    addedAt: v.optional(v.number()),
+    addedById: v.string(),
+  })
+    .index("by_cuid", ["id"])
+    .index("by_organizationId", ["organizationId"])
+    .index("by_kitId", ["kitId"])
+    .index("by_bulkAssetId", ["bulkAssetId"]),
+
   // Location
   locations: defineTable({
     id: v.string(),

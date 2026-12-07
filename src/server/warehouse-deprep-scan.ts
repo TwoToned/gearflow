@@ -7,6 +7,7 @@ import { getKitByAssetTag } from "@/lib/kits-read";
 import { getAssetByAssetTag, getBulkAssetByAssetTag } from "@/lib/assets-read";
 import { getModelById } from "@/lib/models-read";
 import { api } from "../../convex/_generated/api";
+import { kitMemberScan, kitOnJob } from "@/lib/kit-member-scan";
 import type { DeprepScanResult } from "@/lib/warehouse-deprep-scan";
 
 const NOT_WAITING = "Not waiting to be de-prepped on this job";
@@ -39,9 +40,13 @@ export async function lookupDeprepScan(projectId: string, tag: string): Promise<
       : { kind: "refuse" as const, text: line ? `${kit.name}: ${NOT_WAITING.toLowerCase()}` : "Kit not assigned to this job" });
   }
   if (asset) {
-    if (asset.kitId) return serialize({ kind: "refuse" as const, text: "This asset is in a kit: scan the kit barcode to de-prep it." });
     const lineIds = new Map(lines.map((l) => [l.id, l]));
     const units = await convex.query(api.projectLineItemUnits.listByOrgAndAsset, { orgId: organizationId, assetId: asset.id });
+    // A kit member is de-prepped with its kit, unless it is BORROWED onto a loose line of this job: then it is a normal unit.
+    if (asset.kitId) {
+      const decision = kitMemberScan({ asset: { id: asset.id, modelId: asset.modelId, kitId: asset.kitId }, kitOnJob: kitOnJob(lines, asset.kitId), lines: lines.map((l) => ({ ...l, quantity: l.quantity ?? 0 })), unitsForAsset: units, stage: "returned" });
+      if (decision.kind !== "loose") return serialize({ kind: "refuse" as const, text: "This asset is in a kit: scan the kit barcode to de-prep it." });
+    }
     const unit = units.find((u) => lineIds.has(u.lineItemId) && u.status === "RETURNED" && u.prepStatus === "PACKED");
     const model = await getModelById(asset.modelId);
     const name = [model?.name, asset.customName ? `(${asset.customName})` : null].filter(Boolean).join(" ") || asset.assetTag;

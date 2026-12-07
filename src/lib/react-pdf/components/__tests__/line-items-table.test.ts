@@ -228,6 +228,18 @@ describe("qtyCellText", () => {
     expect(qtyCellText(kit, true, config)).toBe("1");
   });
 
+  it("delivery-docket: a kit's deployed extras are not counted among its members", () => {
+    const kit = makeItem({
+      kitId: "k1",
+      childLineItems: [
+        makeItem({ id: "a", status: "CHECKED_OUT" }),
+        makeItem({ id: "x", status: "CHECKED_OUT", childKind: "ACCESSORY" }),
+      ],
+    });
+    const config = makeConfig({ documentType: "delivery-docket", showKitChildren: false });
+    expect(qtyCellText(kit, true, config)).toBe("1");
+  });
+
   it("delivery-docket: a bulk non-kit item shows checkedOutQuantity, a serialised one shows 1", () => {
     const bulk = makeItem({ bulkAssetId: "b1", quantity: 5, checkedOutQuantity: 3 });
     const serial = makeItem({ quantity: 1 });

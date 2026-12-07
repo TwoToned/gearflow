@@ -27,19 +27,54 @@ export function kitTabItems(counts: { contents?: number; checks?: number; files?
   });
 }
 
+/** One item the server's derived state names; `why: "borrowed"` carries the job holding it. */
+export interface KitMissingInput {
+  kind: "asset" | "bulk";
+  id: string;
+  label: string;
+  why: string;
+  job?: { projectId?: string; projectNumber: string; projectName?: string };
+}
+
 export interface KitStateInput {
   key: string;
-  missing: { kind: "asset" | "bulk"; id: string; label: string; why: string }[];
+  missing: KitMissingInput[];
   booking: { projectId: string; projectNumber: string; projectName: string; start: number | null } | null;
   reportedMissing: boolean;
 }
 
 const INTENT: Record<string, ColorIntent> = { AVAILABLE: "success", RESERVED: "info", INCOMPLETE: "warning", IN_MAINTENANCE: "warning", CHECKED_OUT: "info", RETIRED: "neutral" };
 
-/** The header dot-word: the derived state key through the one label table. */
+const hashed = (n: string) => (n.startsWith("#") ? n : `#${n}`);
+
+/** The members out on another job's line (the server's `why: "borrowed"` rows). */
+const borrowedOf = (missing: KitMissingInput[]): KitMissingInput[] => missing.filter((m) => m.why === "borrowed");
+/** The members that are genuinely missing (everything but a borrow). */
+export const missingOf = (missing: KitMissingInput[]): KitMissingInput[] => missing.filter((m) => m.why !== "borrowed");
+
+/** `On job #2360` for a borrowed item. */
+const onJobWord = (m: KitMissingInput): string => `On job ${hashed(m.job?.projectNumber ?? "")}`.trimEnd();
+
+/** `1 on job #2360` (one job) or `2 on other jobs`; null when nothing is borrowed. */
+export function borrowSummary(missing: KitMissingInput[]): string | null {
+  const b = borrowedOf(missing);
+  if (b.length === 0) return null;
+  const jobs = new Set(b.map((m) => m.job?.projectNumber ?? ""));
+  return jobs.size === 1 ? `${b.length} on job ${hashed([...jobs][0])}` : `${b.length} on other jobs`;
+}
+
+/** The borrow summary, only for an Incomplete kit short by borrows alone (no marker, nothing else missing). */
+function borrowOnlySummary(state: KitStateInput | null): string | null {
+  if (!state || state.key !== "INCOMPLETE" || state.reportedMissing || missingOf(state.missing).length > 0) return null;
+  return borrowSummary(state.missing);
+}
+
+/** The header dot-word: the derived state key through the one label table (a kit short only by borrows says where). */
 export function kitStatusWord(state: KitStateInput | null, storedStatus: string): { label: string; intent: ColorIntent; outline?: boolean } {
   const key = state?.key ?? storedStatus;
-  return { label: kitStatusLabels[key] ?? key, intent: INTENT[key] ?? "neutral", ...(key === "RETIRED" ? { outline: true } : {}) };
+  const summary = borrowOnlySummary(state);
+  const base = kitStatusLabels[key] ?? key;
+  return { label: summary ? `${base} · ${summary}` : base, intent: INTENT[key] ?? "neutral", ...(key === "RETIRED" ? { outline: true } : {}) };
 }
 
 // ─── Health ──────────────────────────────────────────────────────────────
@@ -59,24 +94,32 @@ const ORDER = { error: 0, unknown: 1, warn: 2, pass: 3 } as const;
  * warns otherwise; a kit with no recorded condition is `unknown`, never a pass.
  */
 export function kitHealth(i: { state: KitStateInput | null; condition: string | null }): KitHealthRow[] {
-  const rows = [reportedRow(i.state), missingRow(i.state), maintenanceRow(i.state), ...conditionRows(i.condition), wholeRow(i.state)];
+  const rows = [reportedRow(i.state), missingRow(i.state), borrowedRow(i.state), maintenanceRow(i.state), ...conditionRows(i.condition), wholeRow(i.state)];
   return rows.filter((r): r is KitHealthRow => r != null).sort((a, b) => ORDER[a.tone] - ORDER[b.tone]);
 }
 
 function reportedRow(s: KitStateInput | null): KitHealthRow | null {
-  if (!s?.reportedMissing || s.missing.length > 0) return null;
+  if (!s?.reportedMissing || missingOf(s.missing).length > 0) return null;
   return { key: "reported", tone: "error", title: "Reported missing", detail: "a return said something was not back", fix: { label: "Mark complete", verb: "markComplete" } };
 }
 
 function missingRow(s: KitStateInput | null): KitHealthRow | null {
-  if (!s || s.missing.length === 0) return null;
+  const gone = s ? missingOf(s.missing) : [];
+  if (!s || gone.length === 0) return null;
   return {
     key: "missing",
     tone: s.booking ? "error" : "warn",
-    title: `${plural(s.missing.length, "item")} missing: ${s.missing.map((m) => m.label).join(", ")}`,
+    title: `${plural(gone.length, "item")} missing: ${gone.map((m) => m.label).join(", ")}`,
     detail: s.booking ? `needed for ${s.booking.projectNumber}` : "since the last check",
     fix: { label: "Open", tab: "contents" },
   };
+}
+
+/** A borrowed member warns (the dated clash on a booking owns the block). */
+function borrowedRow(s: KitStateInput | null): KitHealthRow | null {
+  const b = s ? borrowedOf(s.missing) : [];
+  if (b.length === 0) return null;
+  return { key: "borrowed", tone: "warn", title: `${plural(b.length, "item")} on other jobs: ${b.map((m) => `${m.label} (${onJobWord(m).replace("On job ", "")})`).join(", ")}`, fix: { label: "Open", tab: "contents" } };
 }
 
 function maintenanceRow(s: KitStateInput | null): KitHealthRow | null {
@@ -117,6 +160,8 @@ export interface KitMember {
   position: string | null;
   quantity: number | null;
   missing: boolean;
+  /** `On job #2360` while the member is borrowed onto another job's line (never also `missing`). */
+  onJob: string | null;
 }
 
 export function kitMembers(
@@ -126,10 +171,11 @@ export function kitMembers(
   },
   state: KitStateInput | null,
 ): KitMember[] {
-  const gone = new Set((state?.missing ?? []).map((m) => `${m.kind}:${m.id}`));
+  const gone = new Set(missingOf(state?.missing ?? []).map((m) => `${m.kind}:${m.id}`));
+  const out = new Map(borrowedOf(state?.missing ?? []).map((m) => [`${m.kind}:${m.id}`, onJobWord(m)]));
   return [
-    ...d.serializedItems.map((s): KitMember => ({ rowId: s.id, memberId: s.assetId, kind: "asset", tag: s.asset.assetTag, name: s.asset.model?.name ?? "", position: s.position, quantity: null, missing: gone.has(`asset:${s.assetId}`) })),
-    ...d.bulkItems.map((b): KitMember => ({ rowId: b.id, memberId: b.bulkAsset.id, kind: "bulk", tag: b.bulkAsset.model?.name ?? "Bulk stock", name: "", position: b.position, quantity: b.quantity, missing: gone.has(`bulk:${b.bulkAsset.id}`) })),
+    ...d.serializedItems.map((s): KitMember => ({ rowId: s.id, memberId: s.assetId, kind: "asset", tag: s.asset.assetTag, name: s.asset.model?.name ?? "", position: s.position, quantity: null, missing: gone.has(`asset:${s.assetId}`), onJob: out.get(`asset:${s.assetId}`) ?? null })),
+    ...d.bulkItems.map((b): KitMember => ({ rowId: b.id, memberId: b.bulkAsset.id, kind: "bulk", tag: b.bulkAsset.model?.name ?? "Bulk stock", name: "", position: b.position, quantity: b.quantity, missing: gone.has(`bulk:${b.bulkAsset.id}`), onJob: out.get(`bulk:${b.bulkAsset.id}`) ?? null })),
   ];
 }
 

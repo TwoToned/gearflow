@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (839 agent-reachable)
+## Operations (845 agent-reachable)
 
 ### (uncategorised)
 - `assetsMixed.listPage` (query, scope: asset:read,bulkAsset:read)
@@ -291,6 +291,11 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `xeroSyncLogs.listRecentForOrg` (query, scope: invoice:read)
 
 ### kit
+- `kitAccessories.listByKit` (query, scope: kit:read)
+- `kitAccessoriesWrites.addNative` (mutation, scope: kit:update)
+- `kitAccessoriesWrites.removeNative` (mutation, scope: kit:update)
+- `kitAccessoriesWrites.undoNative` (mutation, scope: kit:update)
+- `kitAccessoriesWrites.updateNative` (mutation, scope: kit:update)
 - `kitAllocations.getKitAllocation` (query, scope: kit:read)
 - `kitAllocationsWrites.clearNative` (mutation, scope: kit:update)
 - `kitAllocationsWrites.replaceNative` (mutation, scope: kit:update)
@@ -318,6 +323,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `kits.listPage` (query, scope: kit:read)
 - `kitSerializedItems.getByAssetId` (query, scope: kit:read)
 - `kitsList.bookingGate` (query, scope: kit:read)
+- `kitsList.kitClash` (query, scope: kit:read)
 - `kitsList.listPage` (query, scope: kit:read)
 - `kitsList.segmentCounts` (query, scope: kit:read)
 - `kitUndoWrites.reinstateNative` (mutation, scope: kit:update)

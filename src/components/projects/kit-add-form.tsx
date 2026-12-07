@@ -34,6 +34,10 @@ import { useActiveOrganization } from "@/lib/auth-client";
 import { useKitSearch, useKit } from "@/hooks/use-kits";
 import { useCategories } from "@/hooks/use-categories";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useKitAccessoryDetails } from "@/hooks/use-kit-accessory-details";
+import type { CustomAccessoryInput } from "@/hooks/use-line-item-writes";
+import { derivePlanToSave } from "@/lib/accessory-plan-editor";
+import { AccessorySelectionFields } from "./accessory-selection-fields";
 
 type KitPricingMode = "KIT_PRICE" | "ITEMIZED";
 
@@ -75,6 +79,17 @@ export function KitAddForm({
   const lineItemWrites = useLineItemWrites();
 
   const [selectedKitId, setSelectedKitId] = useState("");
+  // The kit's extras: Defaults ride along unless unticked (with a typed reason), Optionals only when ticked.
+  const kitExtras = useKitAccessoryDetails(selectedKitId || undefined) ?? [];
+  const [extraSelection, setExtraSelection] = useState<Record<string, boolean>>({});
+  const [extraReasons, setExtraReasons] = useState<Record<string, string>>({});
+  const [extraCustom, setExtraCustom] = useState<CustomAccessoryInput[]>([]);
+  const pickKit = (id: string) => {
+    setSelectedKitId(id);
+    setExtraSelection({});
+    setExtraReasons({});
+    setExtraCustom([]);
+  };
   const [kitPricingMode, setKitPricingMode] = useState<KitPricingMode>("KIT_PRICE");
   const [kitUnitPrice, setKitUnitPrice] = useState("");
   const [kitDiscount, setKitDiscount] = useState("");
@@ -154,6 +169,10 @@ export function KitAddForm({
         groupId: effectiveGroupId,
         kitLabel: resolvedKitLabel,
         versionId,
+        // Omitted when the kit has no extras and none were typed: the server's default plan applies.
+        accessoryPlan: kitExtras.length > 0 || extraCustom.length > 0
+          ? derivePlanToSave(kitExtras, extraSelection, extraReasons, extraCustom)
+          : undefined,
       }),
     onSuccess: () => {
       onInvalidate();
@@ -181,7 +200,7 @@ export function KitAddForm({
           <Field label="Kit" required>
             <ComboboxPicker
               value={selectedKitId}
-              onChange={setSelectedKitId}
+              onChange={pickKit}
               options={kitOptions}
               onSearchChange={setKitQuery}
               loading={kits === undefined}
@@ -199,6 +218,24 @@ export function KitAddForm({
             </div>
           )}
         </section>
+
+        {selectedKitId && kitExtras.length > 0 && (
+          <section className="space-y-4 border-t border-line pt-5">
+            <SectionTitle title="Extras" hint="Which of the kit's extras go on this job. They are never charged." />
+            <AccessorySelectionFields
+              accessories={kitExtras}
+              quantity={1}
+              selection={extraSelection}
+              onSelectionChange={setExtraSelection}
+              excludeReasons={extraReasons}
+              onExcludeReasonsChange={setExtraReasons}
+              custom={extraCustom}
+              onCustomChange={setExtraCustom}
+              showHeading={false}
+              ownerNoun="copy of this kit"
+            />
+          </section>
+        )}
 
         {/* Pricing */}
         <section className="space-y-4 border-t border-line pt-5">

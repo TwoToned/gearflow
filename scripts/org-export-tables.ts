@@ -66,6 +66,7 @@ export const DIRECT_TABLES = [
   // restoring, even though the secret itself is encrypted ciphertext.
   "miraOrgSettings",
   "kitBulkItems",
+  "kitAccessories",
   "kitCheckItems",
   "kitMedia",
   "kitRevenueAllocations",
@@ -303,7 +304,7 @@ export const CLASSIFIED_TABLES: string[] = [...EXPORTED_TABLES, ...EXCLUDED_TABL
 // by_organizationId index).
 // Job paperwork (owner decision 2026-12-02): +1 — jobTypePaperwork (DIRECT, the file categories a job type
 // requires; has its own by_organizationId index).
-export const EXPECTED_TABLE_COUNT = 135;
+export const EXPECTED_TABLE_COUNT = 136;
 
 /**
  * Assert the classification is internally consistent (no dupes, expected total).

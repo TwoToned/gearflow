@@ -23,3 +23,14 @@ describe("scan sheet memory (D10): job-scoped, in memory", () => {
     expect(globalThis.localStorage?.length ?? 0).toBe(0);
   });
 });
+
+describe("remembered borrow", () => {
+  it("answers n borrow scans of the line and never the line's accessory answer", async () => {
+    const { rememberBorrow, takeRememberedBorrow } = await import("../warehouse-scan-memory");
+    rememberBorrow("pBorrow", "L1", 2);
+    expect(takeRememberedScanChoice("pBorrow", "L1")).toBeNull();
+    expect(takeRememberedBorrow("pBorrow", "L1")).toBe(true);
+    expect(takeRememberedBorrow("pBorrow", "L1")).toBe(true);
+    expect(takeRememberedBorrow("pBorrow", "L1")).toBe(false);
+  });
+});

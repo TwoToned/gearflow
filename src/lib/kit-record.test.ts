@@ -17,6 +17,29 @@ describe("tabs and status", () => {
   });
 });
 
+describe("a borrowed member", () => {
+  const job = (n: string) => ({ projectId: `p${n}`, projectNumber: n, projectName: "Gala" });
+  const b = (id: string, n: string) => ({ kind: "asset" as const, id, label: `T-${id}`, why: "borrowed", job: job(n) });
+  it("the word names the one job, or says other jobs", () => {
+    expect(kitStatusWord(state({ key: "INCOMPLETE", missing: [b("a1", "2360")] }), "AVAILABLE").label).toBe("Incomplete · 1 on job #2360");
+    expect(kitStatusWord(state({ key: "INCOMPLETE", missing: [b("a1", "2360"), b("a2", "2361")] }), "AVAILABLE").label).toBe("Incomplete · 2 on other jobs");
+  });
+  it("a kit that is also missing something keeps the plain word", () => {
+    const lost = { kind: "asset" as const, id: "a3", label: "T-a3", why: "lost" };
+    expect(kitStatusWord(state({ key: "INCOMPLETE", missing: [b("a1", "2360"), lost] }), "AVAILABLE").label).toBe("Incomplete");
+  });
+  it("kitMembers marks the member On job #n, not Missing", () => {
+    const d = { serializedItems: [{ id: "r1", assetId: "a1", position: null, asset: { assetTag: "T-a1", model: null } }], bulkItems: [] };
+    expect(kitMembers(d, state({ key: "INCOMPLETE", missing: [b("a1", "2360")] }))[0]).toMatchObject({ missing: false, onJob: "On job #2360" });
+  });
+  it("health: not a missing row, and the kit is not whole", () => {
+    const rows = kitHealth({ state: state({ key: "INCOMPLETE", missing: [b("a1", "2360")] }), condition: "GOOD" });
+    expect(rows.find((r) => r.key === "missing")).toBeUndefined();
+    expect(rows.find((r) => r.key === "borrowed")).toMatchObject({ tone: "warn" });
+    expect(rows.find((r) => r.key === "whole")).toBeUndefined();
+  });
+});
+
 describe("health", () => {
   const missing = [{ kind: "asset" as const, id: "a1", label: "ULXD-02", why: "lost" }];
   it("a missing item on a booked kit blocks it", () => {

@@ -26,7 +26,8 @@ export type AssetHistoryReason =
   | "ORDER"
   | "MEDIA"
   | "CASE"
-  | "MODEL_ACCESSORY";
+  | "MODEL_ACCESSORY"
+  | "KIT_ACCESSORY";
 
 const REASON_TEXT: Record<AssetHistoryReason, string> = {
   JOB: "it has been on a job",
@@ -40,6 +41,7 @@ const REASON_TEXT: Record<AssetHistoryReason, string> = {
   MEDIA: "it has photos",
   CASE: "it is a case on a job",
   MODEL_ACCESSORY: "it is a default accessory of a model",
+  KIT_ACCESSORY: "it is an accessory of a kit",
 };
 
 export const assetHistoryText = (r: AssetHistoryReason) => REASON_TEXT[r];
@@ -98,7 +100,7 @@ async function firstReason(rules: [AssetHistoryReason, () => boolean | Promise<b
 
 async function bulkReason(ctx: QueryCtx, orgId: string, id: string): Promise<AssetHistoryReason | null> {
   const db = ctx.db;
-  const [lines, units, maint, checks, scans, kit, tt, kids, cases, modelAcc] = await Promise.all([
+  const [lines, units, maint, checks, scans, kit, tt, kids, cases, modelAcc, kitAcc] = await Promise.all([
     db.query("projectLineItems").withIndex("by_bulkAssetId", (q) => q.eq("bulkAssetId", id)).take(3),
     db.query("projectLineItemUnits").withIndex("by_bulkAssetId", (q) => q.eq("bulkAssetId", id)).take(3),
     db.query("maintenanceRecordAssets").withIndex("by_bulkAssetId", (q) => q.eq("bulkAssetId", id)).take(3),
@@ -109,6 +111,7 @@ async function bulkReason(ctx: QueryCtx, orgId: string, id: string): Promise<Ass
     db.query("assetBulkChildren").withIndex("by_bulkAssetId", (q) => q.eq("bulkAssetId", id)).take(3),
     db.query("projectContainers").withIndex("by_bulkAssetId", (q) => q.eq("bulkAssetId", id)).take(3),
     db.query("modelBulkAccessories").withIndex("by_bulkAssetId", (q) => q.eq("bulkAssetId", id)).take(3),
+    db.query("kitAccessories").withIndex("by_bulkAssetId", (q) => q.eq("bulkAssetId", id)).take(3),
   ]);
   return firstReason([
     ["JOB", () => inOrg(lines, orgId) || inOrg(units, orgId)],
@@ -120,6 +123,7 @@ async function bulkReason(ctx: QueryCtx, orgId: string, id: string): Promise<Ass
     ["KIT", () => inOrg(kit, orgId)],
     ["ACCESSORY", () => inOrg(kids, orgId)],
     ["MODEL_ACCESSORY", () => inOrg(modelAcc, orgId)],
+    ["KIT_ACCESSORY", () => inOrg(kitAcc, orgId)],
   ]);
 }
 

@@ -9718,7 +9718,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "54b0a98aed0be5cd",
+    "argsSha": "f9c8419f31a6d9d8",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -10413,6 +10413,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "borrowFromKit",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "bulkAssetId",
         "optional": true,
         "type": "string"
@@ -10469,7 +10474,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "f42f091f5031ac31",
+    "argsSha": "0cbc1a7a018cddc8",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -25159,6 +25164,276 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "kitAccessories.listByKit",
+    "module": "kitAccessories",
+    "fn": "listByKit",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "kit",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "kitId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "0287fa8fff3317e4",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "List a kit's Default/Optional accessories (stock items and free-text extras), sorted by sortOrder.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitAccessoriesWrites.addNative",
+    "module": "kitAccessoriesWrites",
+    "fn": "addNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "kit",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "bulkAssetId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "inclusion",
+        "optional": false,
+        "type": "union"
+      },
+      {
+        "name": "kitId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "name",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "notes",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "quantity",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "f238f33c6fbb873e",
+    "returnsSha": "20cb8b46d6ac3c5b",
+    "stability": "tracks-app",
+    "summary": "Add a Default or Optional accessory (a stock item or a free-text extra) to a kit; its Undo is undoNative.",
+    "danger": "low",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitAccessoriesWrites.removeNative",
+    "module": "kitAccessoriesWrites",
+    "fn": "removeNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "kit",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "1b5be13d9916835f",
+    "returnsSha": "20cb8b46d6ac3c5b",
+    "stability": "tracks-app",
+    "summary": "Remove an accessory from a kit; its Undo is undoNative.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitAccessoriesWrites.undoNative",
+    "module": "kitAccessoriesWrites",
+    "fn": "undoNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "kit",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "587465854904d661",
+    "returnsSha": "8b114161049d5d20",
+    "stability": "tracks-app",
+    "summary": "Exactly undo a kit accessory add / edit / remove by its audit id (refused if changed since, by another person, or after 10 minutes).",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "kitAccessoriesWrites.updateNative",
+    "module": "kitAccessoriesWrites",
+    "fn": "updateNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "kit",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "set",
+        "optional": false,
+        "type": "object"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "2f86f3ed7fdd11f1",
+    "returnsSha": "d710277cafc4a2e8",
+    "stability": "tracks-app",
+    "summary": "Change a kit accessory's quantity, Default/Optional tier or notes; its Undo is undoNative.",
+    "danger": "low",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "kitAllocations.getKitAllocation",
     "module": "kitAllocations",
     "fn": "getKitAllocation",
@@ -28111,6 +28386,58 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "kitsList.kitClash",
+    "module": "kitsList",
+    "fn": "kitClash",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "kit",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "kit",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "excludeProjectId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "kitId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "rentalEnd",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "rentalStart",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "ed2bf9eba4644f4d",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "Whether a kit clashes with a dated window: booked on an overlapping job, or a member unit borrowed onto one.",
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "kitsList.listPage",
     "module": "kitsList",
     "fn": "listPage",
@@ -30536,6 +30863,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "agentReachable": true,
     "args": [
       {
+        "name": "accessoryPlan",
+        "optional": true,
+        "type": "object"
+      },
+      {
         "name": "actor",
         "optional": false,
         "type": "object"
@@ -30632,7 +30964,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "efff8403a7c57e2b",
+    "argsSha": "5699c370742553b7",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -77480,10 +77812,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1487,
-  agentReachable: 839,
-  queries: 510,
-  mutations: 977,
-  agentReachableQueries: 371,
-  agentReachableMutations: 468,
+  total: 1493,
+  agentReachable: 845,
+  queries: 512,
+  mutations: 981,
+  agentReachableQueries: 373,
+  agentReachableMutations: 472,
 } as const;

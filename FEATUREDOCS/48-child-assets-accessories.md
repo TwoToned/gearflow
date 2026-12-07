@@ -579,6 +579,35 @@ every warehouse doc and is hidden on quote/invoice, same as any accessory
 Tests: `convex/customAccessories.test.ts` (expand, plan exclude/add, reconcile in/out, prep→deploy→return),
 `accessory-plan-editor.test.ts`, `custom-accessory-fields.smoke.test.tsx`.
 
+## Kit accessories (kit lines)
+
+A kit line expands the kit's `kitAccessories` rows (Default / Optional, stock or free text) as ACCESSORY children of the
+kit parent line, through the same resolver a model line uses: the kit branch of `computeWantedAccessorySet`
+(`wantedSetForKit`) calls `isWantedModelBulk` / `resolveWantedModelBulkEntry` / `isCustomAccessoryOn`, with free-text rows
+keyed `kitCustomAccessoryKey` (`k:<rowId>`). `addKitNative` takes an optional `accessoryPlan` (absent = every Default),
+stored on the kit line; `updateAccessoryPlanNative` and `resyncProjectAccessoriesNative` accept a kit line and keep every
+existing gate (deployed lock, no bypass). A kit line's plan keys must be this kit's own rows
+(`assertKitAccessoryPlanKeys`, `convex/lib/kitAccessoryPlan.ts`). Extras carry no price, live in the kit line's version
+and never enter the ITEMIZED sum or `kitChildrenOf`; `Sync kits` (members only) is untouched. The kit is therefore the THIRD accessory
+owner after the model's bulk and custom lists, with ONE resolver and ONE editor (`EditAccessoryPlanDialog`, also opened by the Edit Item button).
+A stock extra is stock demand on the overbooking board exactly like a model bulk accessory (it is an ordinary ACCESSORY child line with a `bulkAssetId`).
+
+**Kit extras in the warehouse** (`convex/warehouseOps.ts`, `checkRecordOps.ts`). The kit's own extras are ACCESSORY
+children of the KIT line (and of each nested kit's line), with no `parentUnitAssetId`. Every member cascade
+(`checkoutKitCore`, `checkinKitCore`, `undeployKitCore`, `unreturnKitCore`, `patchKitMemberUnits`,
+`serialisedKitMemberLines`) reads `kitMemberLines`, which drops `childKind === "ACCESSORY"` (raw `childLines` does not), so
+an extra is moved by exactly one path: `cascadeKitExtrasOut` / `In` / `Reverse`, which are the existing
+`checkoutAccessoryChildren` / `checkinAccessoryChildren` / `reverseAccessoryChildren` with the kit line as parent. Kit prep
+packs them with the kit (`setKitExtrasPrep` → `packKitExtras`, the parent-less accessory pack minus its whole-line wait,
+because a kit line holds no units): a stock extra gets one bulk unit, a free-text extra one asset-less unit that touches no
+asset. Like every accessory child, an extra never adjusts the shelf count on deploy or return. A deploy moves only what
+was packed, so an unpacked Default is still the deploy gate's to catch: the warehouse page's one gate
+(`useDeployGate`) runs `computeMissingAccessories` over a kit line's extras too (Pack now runs the kit's own
+`prepKitChildren`; Leave logs the reason and the unpacked extra simply stays behind). `Skip for this job…` on a kit line is
+`setAccessoryExcludedNative` unchanged except that the catalogue it checks is the kit's `kitAccessories` (stock by
+`bulkAssetId`, free text by its `k:` key); the packed gate and the exact Undo are the same. Tests:
+`convex/kitAccessoriesWarehouse.test.ts`.
+
 ## Not in v1
 
 Bulk parents (only serialised assets can be parents), nested accessories,
@@ -784,3 +813,19 @@ with the parent exactly as above.
   logs "No reason recorded").
 - **De-prep scan.** A serial tag carries its `assetId` to `deprepItems`, so THAT unit de-preps; an accessory
   tag goes through the unit-level `DEPREP`; a bulk bin asks for a count and matches only that bin's units.
+
+- **Kit accessories UI.** A kit's accessories are managed on the kit page's Contents tab under "Accessories"
+  (FEATUREDOCS/09). It reuses `ModelAccessoriesManager` with `owner: { kind: "kit" }`: a kit offers only a bulk
+  asset or a typed name (never a serialised model), and the model page's behaviour is unchanged.
+- **Picking a kit's extras per job.** A kit line gets the SAME picker and `Edit accessories` as a model line (no second
+  editor). The kit add form lists the kit's extras (Defaults ticked, Optionals unticked; unticking a Default asks for a
+  typed reason, stored as `excludedReasons`) and sends `accessoryPlan` to `addKitNative`. `useKitAccessoryDetails`
+  (`src/hooks/use-kit-accessory-details.ts`) shapes `kitAccessories.listByKit` as the catalog rows the picker already
+  takes (plan key = `bulkAssetId`, or `kitCustomAccessoryKey(rowId)` for a typed extra), and `useAccessoryPlanEditor`
+  reads it for a kit parent line. Eligibility stays ONE predicate, `canEditAccessoryPlan`: a kit line is eligible only
+  when the kit has extras (`kitHasAccessories`, from `useKitsWithAccessories` in the Equipment tab); otherwise the verb
+  is absent. The AddBar's Enter on a kit adds with the default plan (Defaults on, Optionals off), as a model add uses
+  `includeAccessories: true`; edit afterwards via `Edit accessories`.
+- **Documents.** Warehouse docs (packing list, return sheet, delivery docket; `showKitChildren: true`) list a kit's extras
+  under the kit beside its members, filtered by status like the members; client docs (quote, invoice) print the kit row
+  only and its total is unchanged by extras. Proven end to end in `src/lib/pdfme/kit-accessories-docs.test.tsx`.

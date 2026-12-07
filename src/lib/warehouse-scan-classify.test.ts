@@ -9,6 +9,17 @@ const ctx: ScanContext = {
 const run = (r: ScanLookup | null, stage: "pick" | "prepped" | "out" | "returned" = "pick", raw = "X") => classifyScan(raw, r, stage, ctx);
 const text = (p: ReturnType<typeof run>) => (p.kind === "refuse" ? `${p.tone}|${p.text}` : p.kind);
 
+describe("classifyScan: kit borrow", () => {
+  it("borrow lookup → borrow plan", () => {
+    expect(run({ found: true, type: "serialized", lineItemId: "l1", assetId: "a1", assetName: "Lamp", borrowFromKit: { kitId: "k9", kitTag: "K-0042" } })).toEqual({
+      kind: "borrow", lineItemId: "l1", assetId: "a1", kitId: "k9", kitTag: "K-0042", name: "Lamp",
+    });
+  });
+  it("a kit member refusal carries the server's own text", () => {
+    expect(text(run({ found: true, type: "kit_member", kitId: "k9", assetId: "a1", refuseText: "A-1 is on job #7" }))).toBe("error|A-1 is on job #7");
+  });
+});
+
 describe("classifyScan: legacy branch table", () => {
   it("case tag makes the case active, before any lookup", () => {
     expect(run(null, "pick", "CASE-1")).toEqual({ kind: "setCase", containerId: "c1", label: "LX-04" });

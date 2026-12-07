@@ -102,6 +102,7 @@ const BULK: Record<string, { reason: RegExp; seed: Seed }> = {
   KIT: { reason: /part of a kit/, seed: put((ctx, org) => ctx.db.insert("kitBulkItems", { id: "kb1", organizationId: org, kitId: "k1", bulkAssetId: "b1", quantity: 1, addedById: "u1" } as never)) },
   CASE: { reason: /case on a job/, seed: put((ctx, org) => ctx.db.insert("projectContainers", { id: "c1", organizationId: org, kind: "BULK_ASSET", bulkAssetId: "b1", label: "Tub", lineItemId: "x", projectId: "p1" } as never)) },
   MODEL_ACCESSORY: { reason: /default accessory of a model/, seed: put((ctx, org) => ctx.db.insert("modelBulkAccessories", { id: "mba1", organizationId: org, modelId: "m1", bulkAssetId: "b1", quantity: 1, addedById: "u1" })) },
+  KIT_ACCESSORY: { reason: /accessory of a kit/, seed: put((ctx, org) => ctx.db.insert("kitAccessories", { id: "ka1", organizationId: org, kitId: "k1", bulkAssetId: "b1", quantity: 1, addedById: "u1" })) },
   SCAN: { reason: /scan history/, seed: put((ctx, org) => ctx.db.insert("assetScanLogs", { id: "s1", organizationId: org, bulkAssetId: "b1", action: "CHECK_OUT", scannedById: "u1" })) },
 };
 

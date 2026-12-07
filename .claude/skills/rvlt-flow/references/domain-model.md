@@ -46,6 +46,22 @@ unit ("Wireless rack A"). On a job it collapses to a single line for the client
 but explodes to its members on warehouse documents, because packers need every
 component.
 
+**Kit accessories ("extras")** — a kit can carry Default / Optional extras (a stock
+item or a typed name) set on the kit page's Contents tab. On a job they ride with
+the kit line as accessory children, picked per job with "Edit accessories", packed
+with the kit and deployed once with it. They are never priced and never part of an
+ITEMIZED kit's total, and the kit row's quantity counts its members only. Warehouse
+documents list them under the kit; client documents do not.
+
+**Borrowing a unit from a kit** — when every unit of a model lives in a kit, a
+job can still take one unit (two receivers, not the whole rack): at pick the
+packer scans the unit and confirms "Take from kit". The kit then reads
+Incomplete ("1 on job #2360") until the unit comes back, and the unit returns
+to the kit's shelf. A unit can be on only one job at a time, a kit that is booked
+on another job over the dates (or retired, out, in maintenance) cannot lend, and
+a kit with a member out on another job cannot deploy. The kit's contents are
+never edited by a borrow.
+
 **Accessory / child asset** — an item permanently attached to a parent so it
 travels with it (the clamp with the fixture, the cable with the mic). A model
 can define **default** accessories (auto-attach when the model is added to a

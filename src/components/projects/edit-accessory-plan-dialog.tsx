@@ -65,6 +65,7 @@ export function EditAccessoryPlanDialog({ item, onClose }: EditAccessoryPlanDial
           onExcludeReasonsChange={editor.setExcludeReasons}
           custom={editor.custom}
           onCustomChange={editor.setCustom}
+          ownerNoun={item?.kitId && !item.modelId ? "copy of this kit" : undefined}
         />
         <DialogFooter>
           <Button type="button" variant="line" onClick={onClose}>

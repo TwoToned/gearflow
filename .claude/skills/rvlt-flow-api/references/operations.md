@@ -44,7 +44,7 @@ FESTIVAL, CONFERENCE, OTHER`.
 | Lines using an asset / model | `projectLineItems.listByAssetId` / `.listByModelId` | read | `project:read` | `assetId` / `modelId` |
 | Add gear (curated `add_line_items`) | `lineItemWrites.addNative` | M | `project:manage_line_items`, `asset:update` | `projectId`, `fields{ quantity, modelId? \| assetId? \| bulkAssetId?, type?, unitPrice?, pricingType?, duration?, discount?, discountMode?, taxRate?, isOptional?, notes?, description?, categoryId?, groupId?, groupName? }`, `includeAccessories`, `allowOverbook` |
 | Add a non-stock line (service, labour, transport, misc) | `lineItemWrites.addCustomNative` | M | `project:manage_line_items` | `projectId`, `fields{ type, description, quantity, unitPrice?, pricingType?, … }` |
-| Add a whole kit | `lineItemWrites.addKitNative` | M | `project:manage_line_items` | `projectId`, `kitId`, `kitLabel`, `pricingMode`, `unitPrice?`, `categoryId?`, `groupId?` |
+| Add a whole kit | `lineItemWrites.addKitNative` | M | `project:manage_line_items` | `projectId`, `kitId`, `kitLabel`, `pricingMode`, `unitPrice?`, `categoryId?`, `groupId?`, `accessoryPlan?` (the kit's extras to include or skip; absent = every Default) |
 | Edit a line | `lineItemWrites.patchNative` | M | `project:manage_line_items` | `id`, `entityName`, `set{…}`, `allowOverbook` |
 | Edit many | `lineItemWrites.patchManyNative` | M | `project:manage_line_items` | `ids[]`, `patch{…}` |
 | Remove | `lineItemWrites.removeNative` / `.removeManyNative` | **H** | `project:manage_line_items` | `id` / `ids[]` |
@@ -84,6 +84,11 @@ whose pricing is locked fails `PRICING_LOCKED`.
 | Models (catalogue) | `models.list` / `.getById` / `.detail` / `.counts` | read | `model:read` | — / `id` |
 | Categories | `categories.list` / `.detail` | read | `model:read` | — / `id` |
 | Kits | `kits.list` / `.listPage` / `.getById` / `.getByAssetTag` | read | `kit:read` | — / filters / `id` / `assetTag` |
+| A kit's accessories (extras) | `kitAccessories.listByKit` | read | `kit:read` | `kitId` |
+| Add a kit accessory | `kitAccessoriesWrites.addNative` | M | `kit:update` | `kitId`, one of `bulkAssetId` / `name`, `quantity` (1-999), `inclusion` (`DEFAULT` / `OPTIONAL`), `notes?`; at most 200 per kit. Returns `{ id, auditId }` |
+| Edit a kit accessory | `kitAccessoriesWrites.updateNative` | M | `kit:update` | `id` (the accessory's), `set{ quantity?, inclusion?, notes? }`. Returns `{ id, auditId }` |
+| Remove a kit accessory | `kitAccessoriesWrites.removeNative` | M | `kit:update` | `id` (the accessory's). Returns `{ id, auditId }` |
+| Undo a kit accessory write | `kitAccessoriesWrites.undoNative` | M | `kit:update` | `auditId` (the `auditId` the add / edit / remove returned) |
 | Locations | `locations.list` / `.listSimple` / `.detail` | read | `location:read` | — / `id` |
 
 Asset statuses: `AVAILABLE, CHECKED_OUT, IN_MAINTENANCE, RETIRED, LOST,

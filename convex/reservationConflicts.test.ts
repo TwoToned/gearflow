@@ -147,6 +147,19 @@ describe("swapLineItemAsset (browser-direct)", () => {
     expect(audit?.userId).toBe(USER);
   });
 
+  test("refuses a kit member with ASSET_IN_KIT (the shared refusal)", async () => {
+    const t = makeT(); await seed(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("kits", { id: "k1", organizationId: ORG, assetTag: "KIT-9", name: "Rack", status: "AVAILABLE", condition: "GOOD", isActive: true, createdAt: NOW, updatedAt: NOW });
+      const a2 = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", "A2")).first();
+      await ctx.db.patch(a2!._id, { kitId: "k1" });
+    });
+    const err = await t.withIdentity(asUser).mutation(api.projectLineItems.swapLineItemAsset, {
+      organizationId: ORG, lineItemId: "L1", newAssetId: "A2", now: NOW, actor, auditId: "a1",
+    }).then(() => null, (e: unknown) => e);
+    expect((err as { data: { code: string; message: string } }).data).toMatchObject({ code: "ASSET_IN_KIT", message: expect.stringContaining("KIT-9") });
+  });
+
   test("rejects swapping onto an asset already booked in the window (atomic guard)", async () => {
     const t = makeT(); await seed(t);
     await t.run(async (ctx) => {

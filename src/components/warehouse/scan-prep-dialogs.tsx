@@ -189,3 +189,47 @@ export function ScanModeBar({
     </>
   );
 }
+
+export interface KitBorrowPromptData {
+  kitTag: string;
+  assetName: string;
+  /** Units of this line still to pick after this scan: "Remember for the next n" is offered when > 0 (D10). */
+  rememberCount: number;
+}
+
+/**
+ * "Take from kit K-0042?": a serialised unit of a kit that is NOT on this job is scanned onto a loose line. The unit
+ * leaves its kit's contents unchanged, so this is a deliberate, confirmed step (the server still guards it).
+ */
+export function KitBorrowDialog({
+  prompt, onDecide, onCancel,
+}: {
+  prompt: KitBorrowPromptData;
+  onDecide: (remember: boolean) => void;
+  onCancel: () => void;
+}) {
+  const [remember, setRemember] = useState(false);
+  return (
+    <Dialog open onOpenChange={(open) => !open && onCancel()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{`Take from kit ${prompt.kitTag}?`}</DialogTitle>
+          <DialogDescription>
+            <span className="font-medium text-ink">{prompt.assetName}</span> belongs to kit {prompt.kitTag}, which is not on this job.
+            The kit keeps it in its contents; it comes back to the kit when this job returns it.
+          </DialogDescription>
+        </DialogHeader>
+        {prompt.rememberCount > 0 && (
+          <label className="flex items-center gap-2 text-ui-text text-ink cursor-pointer">
+            <Checkbox checked={remember} onCheckedChange={(v) => setRemember(v === true)} aria-label={`Remember for the next ${prompt.rememberCount}`} />
+            <span>Remember for the next {prompt.rememberCount} unit{prompt.rememberCount === 1 ? "" : "s"} on this job</span>
+          </label>
+        )}
+        <DialogFooter className="flex-col sm:flex-row gap-2">
+          <Button variant="line" size="sm" onClick={onCancel}>Cancel</Button>
+          <Button size="sm" onClick={() => onDecide(remember)}>Take it</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

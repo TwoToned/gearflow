@@ -10,6 +10,7 @@ import { clampPageSize, collectCapped } from "./lib/pagination";
 import { resolveNow } from "./lib/projectSegments";
 import { loadKitBookingGate, loadKitStates, type KitState } from "./lib/kitState";
 import { ReadBudget } from "./lib/readBudget";
+import { findKitConflict, kitBorrowClashMessage } from "./lib/availabilityCore";
 
 /**
  * UX Phase 14 (14a-2) list reads for Kits. A kit's state is DERIVED (convex/lib/kitState.ts, D75);
@@ -248,7 +249,31 @@ export const bookingGate = query({
   },
 });
 
+/**
+ * Whether a kit clashes with a dated window: booked on an overlapping job, or a member unit borrowed onto one. The ONE
+ * rule (`findKitConflict`) the add-kit writes use too; `conflictsWith` is the caller's ready-to-print line.
+ */
+export const kitClash = query({
+  args: { orgId: v.string(), kitId: v.string(), rentalStart: v.number(), rentalEnd: v.number(), excludeProjectId: v.optional(v.string()) },
+  handler: async (ctx, { orgId, kitId, rentalStart, rentalEnd, excludeProjectId }) => {
+    await requireOrgReadFor(ctx, orgId, "kit");
+    const kit = await ctx.db.query("kits").withIndex("by_cuid", (q) => q.eq("id", kitId)).first();
+    if (!kit || kit.organizationId !== orgId) return null;
+    const clash = await findKitConflict(ctx, { kitId, orgId, excludeProjectId: excludeProjectId ?? "", rentalStart, rentalEnd, now: Date.now() });
+    if (!clash) return null;
+    return {
+      projectNumber: clash.project?.projectNumber ?? null,
+      projectName: clash.project?.name ?? null,
+      via: clash.via,
+      assetTag: clash.assetTag ?? null,
+      message: clash.via === "booking" ? null : kitBorrowClashMessage(kit.assetTag, clash),
+    };
+  },
+});
+
 export const agentOps: AgentOpsAnnotations = {
   listPage: { summary: "One page of the Kits list with derived state (Incomplete / Reserved / Available), item count and filters." },
   segmentCounts: { summary: "Strip counts for the Kits list (all, complete, missing items, on a job, in maintenance, retired) and whether the read budget cut them short." },
-  bookingGate: { summary: "A kit's derived booking state: whether it can be added to a job, and what is missing." },};
+  bookingGate: { summary: "A kit's derived booking state: whether it can be added to a job, and what is missing." },
+  kitClash: { summary: "Whether a kit clashes with a dated window: booked on an overlapping job, or a member unit borrowed onto one." },
+};

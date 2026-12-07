@@ -11,7 +11,7 @@ import { getProjectWindow } from "@/lib/project-window";
 import { getModelWithCategoryMap } from "@/lib/model-category-join";
 import { getAssetByAssetTag, getAssetsByOrg, getBulkAssetsByIds, type ConvexAsset, type ConvexBulkAsset } from "@/lib/assets-read";
 import { getProjectById, getProjectsByOrg } from "@/lib/projects-read";
-import { getKitById, getKitBookingGate } from "@/lib/kits-read";
+import { getKitById, getKitBookingGate, getKitClash } from "@/lib/kits-read";
 import { getLocationById } from "@/lib/locations-read";
 import { stockBackedQty } from "../../convex/lib/stockBackedQty";
 import { modelCustomAccessoryKey } from "../../convex/lib/fulfillment";
@@ -319,38 +319,12 @@ export async function checkKitAvailability(
     return serialize({ available: false, conflictsWith: `Kit status: ${kitGate.key.replace("_", " ")}` });
   }
 
-  const kitAvailAllProjects = await getProjectsByOrg(organizationId);
-  const kitAvailConflictProjectIds = kitAvailAllProjects
-    .filter((p) => {
-      if (p.isTemplate) return false;
-      if (["CANCELLED", "RETURNED", "COMPLETED", "INVOICED"].includes(p.status ?? "")) return false;
-      if (excludeProjectId && p.id === excludeProjectId) return false;
-      // WS2 (#941) — availability reads the PROJECT window (falls back to rental
-      // when unset), not the rental window directly.
-      const { start: pStart, end: pEnd } = getProjectWindow(p);
-      if (pStart == null || pEnd == null) return false;
-      return pStart <= endDate.getTime() && pEnd >= startDate.getTime();
-    })
-    .map((p) => p.id);
-  const kitAvailProjectMap = new Map(kitAvailAllProjects.map((p) => [p.id, p]));
-  const kitAvailConflictSet = new Set(kitAvailConflictProjectIds);
-
-  const kitAvailOrgLines = await (await getConvexClient()).query(api.projectLineItems.listByKitId, { kitId, orgId: organizationId });
-  const conflict = kitAvailOrgLines.find(
-    (li) =>
-      li.kitId === kitId &&
-      !li.isKitChild &&
-      li.status !== "CANCELLED" &&
-      kitAvailConflictSet.has(li.projectId),
-  );
-
-  if (conflict) {
-    const conflictKitAvailProject = kitAvailProjectMap.get(conflict.projectId);
+  // ONE rule (`findKitConflict`, via `kitsList.kitClash`): the kit's own bookings AND units borrowed out of it.
+  const clash = await getKitClash(organizationId, kitId, startDate.getTime(), endDate.getTime(), excludeProjectId);
+  if (clash) {
     return serialize({
       available: false,
-      conflictsWith: conflictKitAvailProject
-        ? `${conflictKitAvailProject.projectNumber} - ${conflictKitAvailProject.name}`
-        : conflict.projectId,
+      conflictsWith: clash.message ?? `${clash.projectNumber} - ${clash.projectName}`,
     });
   }
 

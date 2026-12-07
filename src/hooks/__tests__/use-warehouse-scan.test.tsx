@@ -15,6 +15,7 @@ function setup(over: Partial<WarehouseScanDeps> = {}) {
     actKit: vi.fn().mockResolvedValue({ text: "Kit prepped" }),
     act: vi.fn().mockResolvedValue({ text: "Prepped SM58", undo }),
     describe: vi.fn().mockReturnValue({ text: "SM58 · Needs check", tone: "warning", action: { label: "Run check", onSelect: vi.fn() } }),
+    borrow: vi.fn().mockResolvedValue({ text: "Prepped from kit" }),
     addAndAct: vi.fn().mockResolvedValue({ text: "Added and prepped" }),
     play: vi.fn(),
     ...over,

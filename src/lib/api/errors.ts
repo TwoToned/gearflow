@@ -203,6 +203,108 @@ const CODE_SPECS: Record<string, CodeSpec> = {
       hint: "This asset belongs to a kit. Add the kit to the project, or remove the asset from the kit first.",
     },
   },
+  KIT_MEMBER_BORROWED: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "return_borrowed_unit",
+      hint: "Return the unit from job #N, or take a unit from another kit.",
+    },
+  },
+  KIT_BOOKED_ELSEWHERE: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "take_from_another_kit",
+      hint: "The kit is booked on another job over these dates. Take a unit from another kit, or move one of the jobs.",
+    },
+  },
+  KIT_UNAVAILABLE: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "take_from_another_kit",
+      hint: "The kit is retired, out or in maintenance. Take a unit from another kit, or a loose one.",
+    },
+  },
+  KIT_BORROW_MODEL_MISMATCH: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "pick_matching_model",
+      hint: "The unit is a different model from the line. Pick a unit of the line's model.",
+    },
+  },
+  KIT_BORROW_CHECK_INCOMPLETE: {
+    category: "gate",
+    retryable: true,
+    status: 409,
+    recovery: {
+      action: "retry_later",
+      hint: "The kit-borrow check could not finish, so the job is not reported clear. Try again in a moment.",
+    },
+  },
+  KIT_DOUBLE_BOOKED: {
+    category: "conflict",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "take_from_another_kit",
+      hint: "The kit is already booked on another job during those dates. Pick a different kit, adjust the dates, or remove it from the other job.",
+    },
+  },
+  KIT_REPORTED_MISSING: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "complete_the_kit",
+      hint: "The kit was reported missing items. Complete them (Mark complete on the kit) before it goes out.",
+    },
+  },
+  NOT_A_KIT_ACCESSORY: {
+    category: "validation",
+    retryable: false,
+    status: 400,
+    recovery: {
+      action: "fix_arguments",
+      hint: "Name only the kit's own extras, and do not give a custom accessory one of their keys.",
+    },
+  },
+  NOT_SKIPPABLE: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: {
+      action: "use_supported_operation",
+      hint: "Only an accessory from the model's or kit's own list can be left behind for a job; one fixed to a unit cannot.",
+    },
+  },
+  KIT_ACCESSORY_INVALID: {
+    category: "validation",
+    retryable: false,
+    status: 400,
+    recovery: {
+      action: "fix_arguments",
+      hint: "Give exactly one of bulkAssetId (stock) or name (free text), a whole quantity 1-999, and at most 200 accessories per kit.",
+    },
+  },
+  KIT_ACCESSORY_DUPLICATE: {
+    category: "conflict",
+    retryable: false,
+    status: 409,
+    recovery: { action: "edit_existing", hint: "The kit already has that accessory. Edit its quantity instead of adding it again." },
+  },
+  KIT_ACCESSORY_CHANGED: {
+    category: "conflict",
+    retryable: false,
+    status: 409,
+    recovery: { action: "refetch", hint: "The accessory changed since the write you are undoing, so it can't be reversed. Re-read the kit's accessories." },
+  },
   CONFIRMATION_REQUIRED: {
     category: "gate",
     retryable: true,

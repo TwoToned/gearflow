@@ -2,7 +2,8 @@ import { v, ConvexError } from "convex/values";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireService } from "./lib/auth";
-import { accessoryChildrenOf, ensureBulkUnit, ensureSerialisedUnit, lineUnits, prepUnit, type PackedAccessoryUnit, syncLineItemRollup, resolveOrCreateContainerByLabel, removeCustomUnitAccessories } from "./lib/fulfillment";
+import { accessoryChildrenOf, packKitExtras, ensureBulkUnit, ensureSerialisedUnit, lineUnits, prepUnit, type PackedAccessoryUnit, syncLineItemRollup, resolveOrCreateContainerByLabel, removeCustomUnitAccessories } from "./lib/fulfillment";
+import { assertKitMemberNotBorrowed } from "./lib/kitBorrowGuard";
 import { maybeAutoAdvanceProjectStatus } from "./lib/projectAutoStatus";
 import { isRelocatedAccessoryUnit, parentContainerResolver } from "./lib/accessoryRelocation";
 
@@ -104,6 +105,8 @@ export async function prepItemCore(
     assetId?: string; bulkAssetId?: string;
     quantity?: number; containerId?: string | null; prepContainer?: string | null;
     includeAccessoryIds?: string[];
+    /** Pick-time borrow (the packer confirmed): carried by the check-form pack too. */
+    borrowFromKit?: boolean;
   },
 ): Promise<{ id: string }> {
   const line = await lineByCuid(ctx, a.lineItemId);
@@ -114,6 +117,7 @@ export async function prepItemCore(
     assetId: a.assetId ?? null, bulkAssetId: a.assetId ? null : (a.bulkAssetId ?? line.bulkAssetId ?? null),
     quantity: a.quantity, containerId,
     includeAccessoryIds: a.includeAccessoryIds ? new Set(a.includeAccessoryIds) : null,
+    borrowFromKit: a.borrowFromKit,
   });
   return { id: a.lineItemId };
 }
@@ -162,6 +166,8 @@ export const prepItems = mutation({
         prepContainer: v.optional(v.union(v.string(), v.null())),
         includeAccessoryIds: v.optional(v.array(v.string())),
         accessoriesOnly: v.optional(v.boolean()),
+        /** Pick-time borrow of a kit's serialised unit onto this line (the packer confirmed "Take from kit"). */
+        borrowFromKit: v.optional(v.boolean()),
       }),
     ),
     now: v.number(),
@@ -194,6 +200,7 @@ export const prepItems = mutation({
         containerId,
         includeAccessoryIds: item.includeAccessoryIds ? new Set(item.includeAccessoryIds) : null,
         accessoriesOnly: item.accessoriesOnly,
+        borrowFromKit: item.borrowFromKit,
       });
       // What THIS call packed, per parent unit — never a re-read of line state (an accessory already packed
       // for another unit / earlier is not "packed now"). Only accessories-only items report.
@@ -495,14 +502,43 @@ async function setKitMemberUnitPrep(ctx: Ctx, child: { id: string; organizationI
   }
 }
 
+/** A kit's own extras (ACCESSORY children of the kit line, or of a nested kit's line): packed with the kit on prep via
+ *  the parent-less accessory pack, unpacked on de-prep. Their units are asset-less / bulk, never parent-unit scoped. */
+async function setKitExtrasPrep(ctx: Ctx, kitLineId: string, organizationId: string, now: number, mode: "PREP" | "DEPREP") {
+  if (mode === "PREP") {
+    await packKitExtras(ctx, organizationId, kitLineId);
+    return;
+  }
+  for (const extra of (await childLines(ctx, kitLineId, organizationId)).filter((c) => c.childKind === "ACCESSORY")) {
+    if (extra.status === "CHECKED_OUT" || extra.status === "CANCELLED") continue;
+    for (const u of await lineUnits(ctx, extra.id)) {
+      if (u.status !== "CHECKED_OUT" && u.status !== "RETURNED") await ctx.db.patch(u._id, { prepStatus: "PENDING", updatedAt: now });
+    }
+    await ctx.db.patch(extra._id, { prepStatus: "PENDING", updatedAt: now });
+    await syncLineItemRollup(ctx, extra.id);
+  }
+}
+
+/** Refuse prepping a kit tree while one of its serialised members is borrowed onto a job (KIT_MEMBER_BORROWED, like the deploy gate). Reads only. */
+async function assertKitTreeMembersNotBorrowed(ctx: Ctx, parentLineItemId: string, organizationId: string, now: number) {
+  for (const child of await childLines(ctx, parentLineItemId, organizationId)) {
+    if (child.childKind === "ACCESSORY") continue;
+    const members = child.kitId ? (await childLines(ctx, child.id, organizationId)).filter((g) => g.childKind !== "ACCESSORY" && !g.kitId) : [child];
+    for (const m of members) if (m.assetId) await assertKitMemberNotBorrowed(ctx, { orgId: organizationId, assetId: m.assetId, now });
+  }
+}
+
 async function setKitTreePrep(ctx: Ctx, parentLineItemId: string, organizationId: string, now: number, mode: "PREP" | "DEPREP") {
   const children = await childLines(ctx, parentLineItemId, organizationId);
   for (const child of children) {
+    // The kit's own extras are handled by `setKitExtrasPrep` below, never as members.
+    if (child.childKind === "ACCESSORY") continue;
     if (child.status === "CHECKED_OUT" || child.status === "CANCELLED") continue;
     if (mode === "PREP") await ctx.db.patch(child._id, { status: "CONFIRMED", prepStatus: "PACKED", updatedAt: now });
     else await ctx.db.patch(child._id, { prepStatus: "PENDING", updatedAt: now });
     if (!child.kitId) await setKitMemberUnitPrep(ctx, child, now, mode);
     for (const gc of await childLines(ctx, child.id, organizationId)) {
+      if (child.kitId && gc.childKind === "ACCESSORY") continue; // a nested kit's own extra
       if (gc.status === "CHECKED_OUT" || gc.status === "CANCELLED") continue;
       if (mode === "PREP") await ctx.db.patch(gc._id, { status: "CONFIRMED", prepStatus: "PACKED", updatedAt: now });
       else await ctx.db.patch(gc._id, { prepStatus: "PENDING", updatedAt: now });
@@ -512,6 +548,8 @@ async function setKitTreePrep(ctx: Ctx, parentLineItemId: string, organizationId
       if (!gc.kitId && gc.childKind !== "ACCESSORY") await setKitMemberUnitPrep(ctx, gc, now, mode);
     }
   }
+  await setKitExtrasPrep(ctx, parentLineItemId, organizationId, now, mode);
+  for (const nested of children.filter((c) => c.kitId && c.childKind !== "ACCESSORY")) await setKitExtrasPrep(ctx, nested.id, organizationId, now, mode);
   const parent = await lineByCuid(ctx, parentLineItemId);
   if (parent) {
     if (mode === "PREP") await ctx.db.patch(parent._id, { status: "CONFIRMED", prepStatus: "PACKED", updatedAt: now });
@@ -525,6 +563,7 @@ export const prepKitChildren = mutation({
     await requireService(ctx);
     const parent = await lineByCuid(ctx, a.parentLineItemId);
     if (!parent || parent.projectId !== a.projectId || parent.organizationId !== a.organizationId) throw new ConvexError("Kit line item not found");
+    await assertKitTreeMembersNotBorrowed(ctx, a.parentLineItemId, a.organizationId, a.now);
     await setKitTreePrep(ctx, a.parentLineItemId, a.organizationId, a.now, "PREP");
     await autoAdvanceOnPrep(ctx, a);
     return { success: true };
@@ -551,6 +590,13 @@ export const prepKitsBatch = mutation({
       const parent = await lineByCuid(ctx, parentLineItemId);
       if (!parent || parent.projectId !== a.projectId || parent.organizationId !== a.organizationId) {
         errors.push({ lineItemId: parentLineItemId, message: "Kit line item not found" });
+        continue;
+      }
+      try {
+        await assertKitTreeMembersNotBorrowed(ctx, parentLineItemId, a.organizationId, a.now);
+      } catch (e) {
+        // Read-only pre-check: nothing was written for this kit, so skip it with its own error.
+        errors.push({ lineItemId: parentLineItemId, message: e instanceof ConvexError && typeof (e.data as { message?: unknown })?.message === "string" ? (e.data as { message: string }).message : "Kit has a member on another job" });
         continue;
       }
       await setKitTreePrep(ctx, parentLineItemId, a.organizationId, a.now, "PREP");

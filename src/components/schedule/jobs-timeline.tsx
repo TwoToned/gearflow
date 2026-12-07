@@ -118,7 +118,16 @@ function BarText({ job, word, month }: { job: ScheduleJob; word: ClashWord | nul
   return (
     <>
       {showRange && <span className="truncate font-mono">{range}</span>}
-      {word && <span className={cn("shrink-0 whitespace-nowrap font-medium", intentStyles[word.intent].text)}>{word.label}</span>}
+      {/* Alone in a narrow bar the word ellipsises (`would cl…`, the full word in the tooltip) rather than being clipped
+          mid-letter; beside a range the range gives way first. */}
+      {word && (
+        <span
+          title={showRange ? undefined : word.label}
+          className={cn(showRange ? "shrink-0 whitespace-nowrap" : "min-w-0 truncate", "font-medium", intentStyles[word.intent].text)}
+        >
+          {word.label}
+        </span>
+      )}
     </>
   );
 }

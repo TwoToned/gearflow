@@ -145,6 +145,10 @@ describe("Schedule (smoke)", () => {
     render(<SchedulePage />);
     const table = screen.getByRole("table", { name: "Jobs by day" });
     expect(within(table).getByRole("button", { name: "#2399 Job 2399" }).textContent).toBe("would clash");
+    // Alone in a one-column bar the word ellipsises (never clipped mid-letter) and keeps its full text as a tooltip.
+    const lone = within(within(table).getByRole("button", { name: "#2399 Job 2399" })).getByText("would clash");
+    expect(lone.className).toContain("truncate");
+    expect(lone.getAttribute("title")).toBe("would clash");
     expect(within(table).getByRole("button", { name: "#2350 Job 2350" }).textContent).toMatch(/13 Nov – 14 Nov\s*would clash/);
   });
 

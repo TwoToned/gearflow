@@ -34,7 +34,7 @@ function MaintenanceDetailContent({ params }: { params: Promise<{ id: string }> 
   if (!record) {
     return (
       <div className="mx-auto max-w-3xl rounded-[var(--r-lg)] border border-line border-l-2 border-l-t-out bg-card p-6 text-center">
-        <p className="text-ui-text text-ink-2">Job not found.</p>
+        <p className="text-ui-text text-ink-2">Maintenance record not found.</p>
         <p className="mt-1 text-caption text-muted">It may have been deleted, or you don&apos;t have access to it.</p>
         <Button variant="line" size="sm" className="mt-4" asChild>
           <Link href="/maintenance">Back to maintenance</Link>

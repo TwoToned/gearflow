@@ -200,7 +200,8 @@ async function deleteLineAndSlot(ctx: MutationCtx, line: Doc<"projectLineItems">
     // VERSION-SCOPE: safe — categorySlots has no versionId of its own; reached through this one line's id.
     .query("categorySlots")
     .withIndex("by_lineItemId", (q) => q.eq("lineItemId", line.id))
-    .collect();
+    // A line holds one slot; the small cap only bounds the read.
+    .take(8);
   for (const s of slots) await ctx.db.delete(s._id);
   await deleteCommentsAndMarkersForTarget(ctx, orgId, line.id);
   await ctx.db.delete(line._id);

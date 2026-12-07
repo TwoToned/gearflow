@@ -541,7 +541,8 @@ the same shape bulk children use). Two sources, one materialisation:
 
 - **Per model** — `modelCustomAccessories` (`convex/modelCustomAccessoriesWrites.ts`;
   `DEFAULT`/`OPTIONAL` tier like `modelBulkAccessories`; UI: `ModelCustomAccessoriesManager`
-  on the Model page). Identified on lines as `modelCustomAccessoryKey(id)` = `"m:<id>"`.
+  on the Model page, under the block's ONE `Accessories` heading as `Custom`, next to the stock list
+  `ModelAccessoriesManager` labels `From stock` there; a kit page's manager keeps `Accessories`). Identified on lines as `modelCustomAccessoryKey(id)` = `"m:<id>"`.
   The picker lists them next to the bulk rows (`ModelAccessoryDetail.bulkAssetId` carries
   that key, `assetTag` the name), and `accessoryPlan.excluded` / `.added` use the key —
   so deselecting a default (with a typed reason) or opting into an optional needs no

@@ -1,6 +1,7 @@
 import { getConvexClient } from "@/lib/convex-client";
 import { api } from "../../convex/_generated/api";
 import { mapLineItemDoc, type MappedLineItem } from "@/lib/project-line-item-read";
+import { isTextLine } from "../../convex/lib/textLine";
 
 /**
  * Convex read layer for **project line-item COUNTS / flags** — the cross-domain
@@ -102,7 +103,7 @@ export function countCheckedOutInProjects(
 }
 
 /**
- * Per-project count of TOP-LEVEL (non kit-child) line items, restricted to a set
+ * Per-project count of TOP-LEVEL (non kit-child, non text) line items, restricted to a set
  * of project ids. Replaces the templates `_count`:
  *   `_count: { lineItems: { where: { isKitChild: false } } }`
  * Returns a Map keyed by projectId.
@@ -114,7 +115,8 @@ export function countTopLevelLineItemsByProject(
   const wanted = new Set(projectIds);
   const map = new Map<string, number>();
   for (const li of lineItems) {
-    if (li.isKitChild) continue;
+    // A text line is words, not a line item (convex/lib/textLine.ts): never counted.
+    if (li.isKitChild || isTextLine(li)) continue;
     if (!wanted.has(li.projectId)) continue;
     map.set(li.projectId, (map.get(li.projectId) ?? 0) + 1);
   }

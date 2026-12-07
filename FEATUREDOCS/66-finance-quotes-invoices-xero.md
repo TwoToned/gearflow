@@ -969,7 +969,9 @@ text — a dead revision doesn't earn a filled shape). `Badge` gained `info`/
 vocabulary DESIGN.md defines, rather than being lossily mapped onto the
 pre-existing ok/warn/overbooked set. Expiry is colour **and** words — "Valid
 until 25 Aug (3 days left)" in warn inside `QUOTE_EXPIRING_SOON_DAYS`, "Expired
-2 days ago" in the error tone past it — never colour alone (a11y).
+2 days ago" in the error tone past it — never colour alone (a11y). On its last day it says
+"(expires today)", never "(0 days left)" (the job rail's `ValidityLabel` and the Finance
+position tile's `validityDetail` alike).
 
 ## Org-level Finance section (#992 — Phase F of #985)
 
@@ -1751,7 +1753,7 @@ can't both spend the same rotating refresh token.
 - **Position tiles** (`finance/position-tiles.tsx`, words in `src/lib/finance-position.ts`):
   each is a big figure, a status word, a detail line and the NEXT ACTION. Quote (`Quote · v3`,
   the FROZEN total from the snapshot, `6 Nov · PO 77812` once accepted or `valid until … · n
-  days`; a draft shows live pricing and says so; `Send quote vN` / `Mark accepted` / `Create
+  days` (`valid until … · expires today` on the last day, never `0 days`); a draft shows live pricing and says so; `Send quote vN` / `Mark accepted` / `Create
   quote vN+1`), Invoiced (`$x of $y`, the `deriveInvoicingState` headline as the word: Not
   started · Draft · Awaiting payment · **Overdue** · Partially paid · **Deposit paid** · Paid in
   full, `$z not yet raised · 1 draft`, `Invoice ▾`), Paid (`$x of $y issued`, the oldest unpaid

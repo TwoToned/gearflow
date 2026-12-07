@@ -10,7 +10,9 @@ answers with ONE reactive bundle (`overbookingBoard.bundle`, one window); the mo
 computations stand.
 - **Fidelity pass:** columns are Model (the kind is an inline red/amber dot-word after the name) · Short by ·
   Jobs (links) · Dates · Sub-hire (`reorder instead` for sale stock, `n/a` for crew; a gear row's `Requested ·
-  <supplier>` is not on the board yet). The primary `Sub-hire n short` (n = hard gear rows, needs `subHire:create`)
+  <supplier>` is not on the board yet). A crew row's `Short by` is words: `1/2` for missing crew, the call's status
+  word (`Pending`, `Offered`) for an unconfirmed call, `Unavailable` / `On two jobs` for a clash, never the raw enum.
+  The primary `Sub-hire n short` (n = hard gear rows, needs `subHire:create`)
   narrows the list to `Kind: Overbooked`, where each row offers `Sub-hire…`: that dialog opens one job's Equipment
   tab, so there is no batch write and no bulk verb. `This week` prints red when non-zero.
 - **Strip = the window**: `This week` (7 days, the default) · `Next 30 days` · `All` (90 days), in the URL (`?seg=`).

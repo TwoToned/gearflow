@@ -10,6 +10,7 @@
 import { toCsv } from "@/lib/csv";
 import { formatDate } from "@/lib/formatters";
 import { shortDaysText } from "@/lib/crew-short-days";
+import { assignmentStatusLabels, formatLabel } from "@/lib/status-labels";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, StatusValue } from "@/lib/primitives/types";
@@ -215,7 +216,8 @@ function crewRows(data: OverbookingBoardData): OverbookingRowSource[] {
     kindLabel: "Crew unconfirmed",
     severity: "soft" as const,
     title: `${r.projectNumber} ${r.projectName}`,
-    shortText: r.status,
+    // The call's own status word (`Pending`, `Offered`), never the raw enum.
+    shortText: assignmentStatusLabels[r.status] ?? formatLabel(r.status),
     whenAt: r.startDate,
     whenText: r.startDate != null ? `Starts ${formatDate(new Date(r.startDate))}` : "—",
     jobs: [{ id: r.projectId, projectNumber: r.projectNumber, name: r.projectName }],
@@ -227,7 +229,8 @@ function crewRows(data: OverbookingBoardData): OverbookingRowSource[] {
     kindLabel: "Crew clash",
     severity: r.severity,
     title: r.label,
-    shortText: r.severity,
+    // hard = an unavailable block over a call; soft = two calls on different jobs at once.
+    shortText: r.severity === "hard" ? "Unavailable" : "On two jobs",
     whenAt: r.a.startDate,
     whenText: span(r.a.startDate, r.a.endDate),
     jobs: [r.a, ...(r.b ? [r.b] : [])].map((p) => ({ id: p.projectId, projectNumber: p.projectNumber, name: p.projectName })),

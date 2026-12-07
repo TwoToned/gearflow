@@ -64,6 +64,13 @@ describe("TasksNotesTab", () => {
     expect(scrolled).toEqual(["Files"]);
   });
 
+  it("every section after the first in its column gets the gap above it (the heading's own first: rule never could)", () => {
+    const { container } = render(tab(null));
+    const headings = ["tn-tasks", "tn-files", "tn-notes", "tn-discussion"].map((id) => container.querySelector(`#${id}`)!);
+    for (const h of headings) expect(h.closest("section")!.className).toContain("pt-8");
+    expect(headings[0].parentElement!.className).not.toMatch(/\bpt-/);
+  });
+
   it("the section heading carries its counts beside the label, and the chip row marks the section you jumped to", async () => {
     const user = userEvent.setup();
     render(tab(null));

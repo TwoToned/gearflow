@@ -88,6 +88,8 @@ describe("assetHealth", () => {
     expect(row(health({ status: "IN_MAINTENANCE" }), "whereabouts")?.severity).toBe("warning");
     expect(row(health({ status: "CHECKED_OUT", dueBackAt: NOW + 3 * DAY }), "whereabouts")?.title).toBe("Out on a job");
     expect(row(health({ status: "CHECKED_OUT", dueBackAt: NOW + 1000 }), "whereabouts")?.title).toBe("Out, due back today");
+    expect(row(health({ status: "CHECKED_OUT", dueBackAt: NOW - 3 * DAY }), "whereabouts")?.title).toBe("Out, 3 days overdue");
+    expect(row(health({ status: "CHECKED_OUT", dueBackAt: NOW - DAY }), "whereabouts")?.title).toBe("Out, 1 day overdue");
     expect(row(health({ status: "RESERVED" }), "whereabouts")?.severity).toBe("pass");
   });
 

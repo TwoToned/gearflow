@@ -5,6 +5,7 @@ import { useFormatters } from "@/components/providers/format-provider";
 import { useState, Suspense, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useActivityLogs } from "@/hooks/use-activity-log";
+import { activityLogDescription } from "@/lib/activity-log-filters";
 import { Download } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -296,11 +297,15 @@ function ActivityLogContent() {
   const scopeLabel = urlEntityId
     ? `${entityTypeLabels[urlEntityType ?? ""] ?? urlEntityType ?? "entity"} ${urlEntityId.slice(0, 8)}…`
     : null;
-  const description = scopeLabel
-    ? `Filtered to ${scopeLabel} · ${formatNumber(total)} ${total === 1 ? "event" : "events"}`
-    : total > 0
-      ? `${formatNumber(total)} recorded ${total === 1 ? "event" : "events"} across your workspace`
-      : "Audit trail of every action taken by your team.";
+  const description = activityLogDescription(
+    {
+      total,
+      capped: data?.capped === true,
+      scopeLabel,
+      filtered: Boolean(queryFilters.search || queryFilters.entityType || queryFilters.action || agentAuthored !== undefined),
+    },
+    formatNumber,
+  );
 
   return (
     <FadeIn className="space-y-6">

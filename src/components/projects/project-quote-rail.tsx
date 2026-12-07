@@ -1007,7 +1007,8 @@ function ValidityLabel({ validUntil, now }: { validUntil: number; now: number })
     return <span className="font-medium text-t-out">Expired {formatDate(new Date(validUntil))} ({Math.abs(daysLeft)} day{Math.abs(daysLeft) === 1 ? "" : "s"} ago)</span>;
   }
   if (daysLeft <= QUOTE_EXPIRING_SOON_DAYS) {
-    return <span className="font-medium text-warn">Valid until {validUntilStr} ({daysLeft} day{daysLeft === 1 ? "" : "s"} left)</span>;
+    // The last day says so (the Finance hub's `expires today`), never `(0 days left)`.
+    return <span className="font-medium text-warn">Valid until {validUntilStr} ({daysLeft === 0 ? "expires today" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`})</span>;
   }
   return <span className="text-fg-4">Valid until {validUntilStr}</span>;
 }

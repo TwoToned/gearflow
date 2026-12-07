@@ -32,6 +32,9 @@ describe("financePositionTiles", () => {
       action: { key: "accept-quote", label: "Mark accepted" },
     });
     expect(by(tiles([], { liveQuote: null }), "quote")).toMatchObject({ action: { key: "send-quote" } });
+    // The last day says so, never `0 days`.
+    const today = tiles([], { liveQuote: { version: 3, status: "SENT", validUntil: NOW, frozenTotal: 4000 } });
+    expect(by(today, "quote").detail).toBe("valid until 11-24 · expires today");
   });
 
   test("an accepted quote shows the accepted date and reference, and offers the next version", () => {

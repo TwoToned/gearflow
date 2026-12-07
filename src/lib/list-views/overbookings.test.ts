@@ -38,6 +38,9 @@ describe("flattenBoard", () => {
     expect(rows.find((r) => r.id === "gear:hard:m1")).toMatchObject({ group: "overbooked", severity: "hard", shortText: "2 short", href: "/projects/p1" });
     expect(rows.find((r) => r.id === "sale:m3")).toMatchObject({ group: "sale", shortText: "4 to procure", href: "/assets/models/m3" });
     expect(rows.find((r) => r.id === "svc:s1")).toMatchObject({ group: "crew", shortText: "1/2", severity: "hard" });
+    // Crew words, never the raw enum or severity key.
+    expect(rows.find((r) => r.id.startsWith("dbl:"))?.shortText).toBe("On two jobs");
+    expect(rows.find((r) => r.id === "asg:a1")?.shortText).toBe("Offered");
     expect(rows.find((r) => r.id === "dbl:c2:0")!.jobs.map((j) => j.projectNumber)).toEqual(["PRJ-1", "PRJ-2"]);
   });
 

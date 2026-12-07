@@ -49,6 +49,8 @@ interface Props {
   canEdit?: boolean;
   /** Called after an add/remove/update so the parent detail page can refetch (the model page; a kit subscribes live). */
   onChanged?: () => void;
+  /** The list's own label. A model page already heads the whole block `Accessories`, so it says `From stock` here. */
+  heading?: string;
 }
 
 type AddValues = { bulkAssetId?: string; name?: string; quantity: number; inclusion: Inclusion };
@@ -183,7 +185,7 @@ function AddAccessoryDialog({ owner, open, onOpenChange, adding, onAdd }: {
           <DialogTitle>Add accessory</DialogTitle>
         </DialogHeader>
         <p className="text-caption text-muted">
-          Default accessories auto-attach when this {owner.kind} is added to a project
+          Default accessories auto-attach when this {owner.kind} is added to a job
           (the PM can deselect one per line). Optional accessories are offered as
           a pick at add-time and never auto-attach.
         </p>
@@ -250,7 +252,7 @@ function AddAccessoryDialog({ owner, open, onOpenChange, adding, onAdd }: {
   );
 }
 
-export function ModelAccessoriesManager({ owner, accessories, canEdit = true, onChanged }: Props) {
+export function ModelAccessoriesManager({ owner, accessories, canEdit = true, onChanged, heading = "Accessories" }: Props) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<AccessoryRow | null>(null);
   const writes = useOwnerWrites(owner);
@@ -293,9 +295,7 @@ export function ModelAccessoriesManager({ owner, accessories, canEdit = true, on
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <p className="t-overline text-muted">
-          Accessories
-        </p>
+        <p className="t-overline text-muted">{heading}</p>
         {canEdit ? (
           <Button size="sm" variant="line" onClick={() => setOpen(true)}>
             <Plus className="mr-1 h-3.5 w-3.5" /> Add
@@ -307,8 +307,7 @@ export function ModelAccessoriesManager({ owner, accessories, canEdit = true, on
         <div className="rounded-[var(--r)] border-2 border-dashed border-line-2 p-4 text-center text-ui-text text-muted">
           <Cable className="mx-auto mb-1 h-5 w-5 opacity-60" />
           No accessories yet. Defaults travel with every {isModel ? "asset of this model" : "copy of this kit"} onto
-          projects automatically; optionals are offered as a pick when adding to a
-          project.
+          jobs automatically; optionals are offered as a pick when adding to a job.
         </div>
       ) : (
         <ul className="space-y-1.5">

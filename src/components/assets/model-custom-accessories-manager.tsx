@@ -14,6 +14,8 @@ type Inclusion = "DEFAULT" | "OPTIONAL";
 export type CustomAccessory = { id: string; name: string; quantity: number; inclusion?: Inclusion };
 
 const INCLUSION_LABEL: Record<Inclusion, string> = { DEFAULT: "default", OPTIONAL: "optional" };
+/** The select's own words: capitalised, as its options are (the row tag above stays a quiet lowercase word). */
+const INCLUSION_CHOICE: Record<Inclusion, string> = { DEFAULT: "Default", OPTIONAL: "Optional" };
 
 /**
  * Model-level CUSTOM accessories: a free-text item (not in inventory) every unit
@@ -57,7 +59,7 @@ export function ModelCustomAccessoriesManager({
 
   return (
     <div className="space-y-3" data-testid="model-custom-accessories">
-      <p className="t-overline text-muted">Custom accessories</p>
+      <p className="t-overline text-muted">Custom</p>
       <p className="text-caption text-muted">
         Not in inventory? Type it in — it travels and prints like any other accessory.
       </p>
@@ -91,7 +93,7 @@ export function ModelCustomAccessoriesManager({
         <div className="flex gap-2">
           <Select value={inclusion} onValueChange={(v) => setInclusion(v as Inclusion)}>
             <SelectTrigger aria-label="Inclusion">
-              <SelectValue>{INCLUSION_LABEL[inclusion]}</SelectValue>
+              <SelectValue>{INCLUSION_CHOICE[inclusion]}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="DEFAULT">Default (auto-attaches)</SelectItem>

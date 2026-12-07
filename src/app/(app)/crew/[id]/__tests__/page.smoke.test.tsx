@@ -106,6 +106,12 @@ describe("the crew record", () => {
     expect(screen.queryByText("White card")).toBeNull(); // the Overview names the kind and the date, never the label
   });
 
+  it("an unconfirmed call with no role says 'call', never a bare 'TTP-C1 not confirmed'", async () => {
+    setup({ member: { crewRole: null, assignments: [{ id: "a1", status: "PENDING", project: { id: "p1", projectNumber: "TTP-C1", name: "Corrections" }, crewRole: null }] } });
+    await renderPage();
+    expect(screen.getByText("TTP-C1 call not confirmed")).toBeTruthy();
+  });
+
   it("Rates exist only when the server sent them (the pay line): absent, never zero or a dash", async () => {
     setup();
     await renderPage();

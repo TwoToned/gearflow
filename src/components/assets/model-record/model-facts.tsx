@@ -135,7 +135,7 @@ export function AccessoriesBlock({ model, onChanged, compact }: { model: ModelDe
         }
       >
         <div className="space-y-5">
-          <ModelAccessoriesManager owner={{ kind: "model", id: model.id }} accessories={bulk.map((c) => ({ id: c.id, quantity: c.quantity, inclusion: c.inclusion, label: c.bulkAsset?.model?.name ?? c.bulkAsset?.assetTag ?? "" }))} onChanged={onChanged} />
+          <ModelAccessoriesManager heading="From stock" owner={{ kind: "model", id: model.id }} accessories={bulk.map((c) => ({ id: c.id, quantity: c.quantity, inclusion: c.inclusion, label: c.bulkAsset?.model?.name ?? c.bulkAsset?.assetTag ?? "" }))} onChanged={onChanged} />
           <ModelCustomAccessoriesManager modelId={model.id} customAccessories={custom} onChanged={onChanged} />
         </div>
       </CanDo>

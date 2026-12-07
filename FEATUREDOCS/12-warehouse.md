@@ -45,7 +45,8 @@ same name. `?stage=` selects a stage; the old `?tab=` links (emails, bookmarks) 
   `Pack now` packs exactly the marked accessories (`includeAccessoryIds`) and compares them with what the
   server says THIS call packed (`checkRecordOps.prepItems` → `packedAccessoryUnits` per parent unit and
   `packedAccessoryLineIds`, never a re-read of line state). A short pack keeps the gate open and deploys
-  nothing.
+  nothing. A kit line's extras go through the same gate: Pack now is the narrowed kit-extras pack and the
+  Leave rows travel to the kit batch deploy as `leaveAccessoryLineIds` (FEATUREDOCS/48).
 - **Return check.** `ReturnCheckDialog` (condition + notes for the selection; "Received scans save as …"
   for the dock). The old `ReturnConditionBar` is gone.
 - **Phone pack mode (§9.4).** A row tap opens `JobRowSheet` (status + case, tags, count, accessories first

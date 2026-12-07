@@ -2,7 +2,7 @@
 
 import type { MutableRefObject } from "react";
 import { toast } from "sonner";
-import { prepKitChildren } from "@/server/check-records";
+import { prepItemsBatch } from "@/server/check-records";
 import { prefillOverrideReason } from "@/lib/warehouse-accessory-rules";
 import {
   accessoryAssetIds,
@@ -79,10 +79,11 @@ export function useDeployGate(deps: {
     return li && li.kitId && !li.isKitChild ? li.kitId : undefined;
   };
 
-  function runCheckOut(allItems: CheckOutItem[]) {
+  /** `leaveAccessoryLineIds`: kit extras the gate marked Leave; the kit batch deploys without them. */
+  function runCheckOut(allItems: CheckOutItem[], leaveAccessoryLineIds: string[] = []) {
     const kitIds = allItems.map((i) => kitIdOfParent(i.lineItemId)).filter((k): k is string => !!k);
     const items = allItems.filter((i) => !kitIdOfParent(i.lineItemId));
-    if (kitIds.length > 0) mutations.kitBatchOutMutation.mutate(kitIds);
+    if (kitIds.length > 0) mutations.kitBatchOutMutation.mutate({ kitIds, leaveAccessoryLineIds });
     if (items.length === 0) return;
     // Accessories always cascade with their parent (permanently attached), except for the per-item
     // `includeAccessoryIds` narrowing an item may carry (Deploy Verified Only / the gate's Leave rows).
@@ -149,14 +150,20 @@ export function useDeployGate(deps: {
   /** "Deploy this case": tick the case's entries so the existing Deploy path (gate included) is the one trigger. */
   const handleDeployContainer = (entries: GroupEntry[]) => setSelectedOut(new Set(keysForGroupEntries(entries)));
 
-  /** Pack a kit's extras now: the kit's own (idempotent) prep, which packs its extras with its members. False = failed (toasted). */
-  const packKitParents = async (kitLineIds: string[]): Promise<boolean> => {
+  /** Pack EXACTLY the marked extras of these kit lines (never the rest: a Leave extra stays unpacked). Resolves the
+   *  extra lines the server reports packed, or null on failure (toasted). */
+  const packKitExtras = async (kitLineIds: string[], packIds: Set<string>, byId: Map<string, MissingAccessory>): Promise<ReadonlySet<string> | null> => {
+    if (kitLineIds.length === 0) return new Set();
     try {
-      for (const id of kitLineIds) await prepKitChildren(projectId, id);
-      return true;
+      const items = kitLineIds.map((lineItemId) => ({
+        lineItemId, accessoriesOnly: true as const,
+        includeAccessoryIds: [...packIds].filter((id) => byId.get(id)!.parentLineItemId === lineItemId),
+      }));
+      const res = await prepItemsBatch(projectId, items);
+      return new Set(res?.packedAccessoryLineIds ?? []);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not pack the kit's accessories");
-      return false;
+      toast.error(e instanceof Error ? e.message : "Could not pack the kit's extras");
+      return null;
     }
   };
 
@@ -165,13 +172,13 @@ export function useDeployGate(deps: {
     if (packIds.size === 0) return true;
     const parents = [...new Set([...packIds].map((id) => byId.get(id)!.parentLineItemId))];
     const kitParents = parents.filter((id) => kitIdOfParent(id));
-    const kitPacked = await packKitParents(kitParents);
+    const kitPacked = await packKitExtras(kitParents, packIds, byId);
     if (!kitPacked) return false; // the handler already toasted
-    const packedKitIds = new Set([...packIds].filter((id) => kitParents.includes(byId.get(id)!.parentLineItemId)));
     const loose = parents.filter((id) => !kitParents.includes(id));
-    const packed = loose.length > 0 ? await packAccessories(loose, "parent", new Set([...packIds].filter((id) => !packedKitIds.has(id)))) : new Set<string>();
+    const looseIds = new Set([...packIds].filter((id) => !kitParents.includes(byId.get(id)!.parentLineItemId)));
+    const packed = loose.length > 0 ? await packAccessories(loose, "parent", looseIds) : new Set<string>();
     if (!packed) return false; // the handler already toasted
-    const short = [...packIds].filter((id) => !packed.has(id) && !packedKitIds.has(id));
+    const short = [...packIds].filter((id) => !packed.has(id) && !kitPacked.has(id));
     if (short.length === 0) return true;
     toast.error(`${short.length} accessor${short.length === 1 ? "y" : "ies"} could not be packed. Pack again, or choose Leave and give a reason.`);
     return false;
@@ -180,7 +187,12 @@ export function useDeployGate(deps: {
   /** Hand the final items to the durable review (scan deploy) or deploy them now. */
   const finishGate = (gate: NonNullable<typeof accessoryGate>, items: CheckOutItem[], decision: { accessoryDecision: "all" } | { accessoryDecision: "override"; skipped: Array<{ accessoryLineItemId: string; tier: "DEFAULT" | "OPTIONAL"; reason: string }> }) => {
     setAccessoryGate(null);
-    if (!gate.durableOperationId) { runCheckOut(items); return; }
+    if (!gate.durableOperationId) {
+      // A kit deploys as a whole (no per-item narrowing), so its Leave extras travel as an explicit leave list.
+      const leave = decision.accessoryDecision === "override" ? decision.skipped.map((s) => s.accessoryLineItemId) : [];
+      runCheckOut(items, leave);
+      return;
+    }
     const item = items[0];
     const base = { lineItemId: item.lineItemId, assetId: item.assetId };
     if (decision.accessoryDecision === "all") durableRef.current?.review(gate.durableOperationId, { ...base, accessoryDecision: "all" });

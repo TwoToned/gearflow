@@ -4,8 +4,8 @@ import { renderHook } from "@testing-library/react";
 import { useDeployGate } from "@/components/warehouse/job/use-deploy-gate";
 import type { LineItem } from "@/components/warehouse/warehouse-types";
 
-const prepKitChildren = vi.fn();
-vi.mock("@/server/check-records", () => ({ prepKitChildren: (...a: unknown[]) => prepKitChildren(...a) }));
+const prepItemsBatch = vi.fn();
+vi.mock("@/server/check-records", () => ({ prepItemsBatch: (...a: unknown[]) => prepItemsBatch(...a) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 const extra = (over: Record<string, unknown> = {}) =>
@@ -35,7 +35,7 @@ function setup(children: LineItem[]) {
 }
 
 describe("deploy gate over a kit line's extras", () => {
-  beforeEach(() => prepKitChildren.mockReset());
+  beforeEach(() => prepItemsBatch.mockReset());
 
   it("a kit whose Default extra is unpacked opens the gate and does NOT deploy", async () => {
     const { result, setAccessoryGate, kitBatchOut } = setup([extra()]);
@@ -50,37 +50,65 @@ describe("deploy gate over a kit line's extras", () => {
     const { result, setAccessoryGate, kitBatchOut, checkOut } = setup([extra({ prepStatus: "PACKED" })]);
     await result.current.handleCheckOutSelected(["kl1"]);
     expect(setAccessoryGate).not.toHaveBeenCalled();
-    expect(kitBatchOut).toHaveBeenCalledWith(["k1"]);
+    expect(kitBatchOut).toHaveBeenCalledWith({ kitIds: ["k1"], leaveAccessoryLineIds: [] });
     expect(checkOut).not.toHaveBeenCalled();
   });
 });
 
+function confirmSetup(extras: LineItem[], missing: Array<Record<string, unknown>>) {
+  const setAccessoryGate = vi.fn();
+  const kitBatchOut = vi.fn();
+  const logOverride = vi.fn(() => Promise.resolve());
+  const { result } = renderHook(() =>
+    useDeployGate({
+      projectId: "p1",
+      lineItems: [kitLine(extras)],
+      gates: {
+        verifiedKitItems: new Set<string>(),
+        accessoryGate: { pendingCheckOutItems: [{ lineItemId: "kl1" }], missingDefaults: missing, missingOptionals: [] },
+        setAccessoryGate, setAccessoryVerifyConfirm: vi.fn(),
+      } as never,
+      mutations: { kitBatchOutMutation: { mutate: kitBatchOut }, checkOutMutation: { mutateAsync: vi.fn() } } as never,
+      warehouseWrites: { logAccessoryCheckoutOverride: logOverride } as never,
+      stageActions: { takeAccessoryStage: (keys: Set<string>) => keys } as never,
+      isManagerTier: false,
+      packAccessories: vi.fn(),
+      durableRef: { current: null },
+      setSelectedOut: vi.fn(),
+    }),
+  );
+  return { result, kitBatchOut, logOverride, setAccessoryGate };
+}
+const missingRow = (id: string) => ({ parentLineItemId: "kl1", parentName: "Rack", accessoryLineItemId: id, accessoryName: id, tier: "DEFAULT" as const, officeNote: "" });
+
 describe("deploy gate confirm over a kit", () => {
-  it("Pack now packs the kit's extras through the kit's own prep, then deploys the kit", async () => {
-    prepKitChildren.mockResolvedValue({ success: true });
-    const setAccessoryGate = vi.fn();
-    const kitBatchOut = vi.fn();
-    const missing = { parentLineItemId: "kl1", parentName: "Rack", accessoryLineItemId: "x1", accessoryName: "Cloth", tier: "DEFAULT" as const, officeNote: "" };
-    const { result } = renderHook(() =>
-      useDeployGate({
-        projectId: "p1",
-        lineItems: [kitLine([extra()])],
-        gates: {
-          verifiedKitItems: new Set<string>(),
-          accessoryGate: { pendingCheckOutItems: [{ lineItemId: "kl1" }], missingDefaults: [missing], missingOptionals: [] },
-          setAccessoryGate, setAccessoryVerifyConfirm: vi.fn(),
-        } as never,
-        mutations: { kitBatchOutMutation: { mutate: kitBatchOut }, checkOutMutation: { mutateAsync: vi.fn() } } as never,
-        warehouseWrites: {} as never,
-        stageActions: { takeAccessoryStage: (keys: Set<string>) => keys } as never,
-        isManagerTier: false,
-        packAccessories: vi.fn(),
-        durableRef: { current: null },
-        setSelectedOut: vi.fn(),
-      }),
-    );
+  beforeEach(() => prepItemsBatch.mockReset());
+
+  it("Pack now packs exactly the marked extras of the kit line, then deploys the kit", async () => {
+    prepItemsBatch.mockResolvedValue({ packedAccessoryLineIds: ["x1"] });
+    const { result, kitBatchOut } = confirmSetup([extra()], [missingRow("x1")]);
     await result.current.confirmAccessoryGate([{ id: "x1", action: "pack", reason: "" }] as never);
-    expect(prepKitChildren).toHaveBeenCalledWith("p1", "kl1");
-    expect(kitBatchOut).toHaveBeenCalledWith(["k1"]);
+    expect(prepItemsBatch).toHaveBeenCalledWith("p1", [{ lineItemId: "kl1", accessoriesOnly: true, includeAccessoryIds: ["x1"] }]);
+    expect(kitBatchOut).toHaveBeenCalledWith({ kitIds: ["k1"], leaveAccessoryLineIds: [] });
+  });
+
+  it("mixed Pack / Leave packs only the Pack extra and deploys the kit leaving the Leave extra behind", async () => {
+    prepItemsBatch.mockResolvedValue({ packedAccessoryLineIds: ["x1"] });
+    const { result, kitBatchOut, logOverride } = confirmSetup([extra(), extra({ id: "x2" })], [missingRow("x1"), missingRow("x2")]);
+    await result.current.confirmAccessoryGate([
+      { id: "x1", action: "pack", reason: "" },
+      { id: "x2", action: "leave", reason: "Not needed" },
+    ] as never);
+    expect(prepItemsBatch).toHaveBeenCalledWith("p1", [{ lineItemId: "kl1", accessoriesOnly: true, includeAccessoryIds: ["x1"] }]);
+    expect(logOverride).toHaveBeenCalledWith("p1", "Rack", [{ accessoryLineItemId: "x2", tier: "DEFAULT", reason: "Not needed" }]);
+    expect(kitBatchOut).toHaveBeenCalledWith({ kitIds: ["k1"], leaveAccessoryLineIds: ["x2"] });
+  });
+
+  it("a short kit-extras pack keeps the gate open and deploys nothing", async () => {
+    prepItemsBatch.mockResolvedValue({ packedAccessoryLineIds: [] });
+    const { result, kitBatchOut, setAccessoryGate } = confirmSetup([extra()], [missingRow("x1")]);
+    await result.current.confirmAccessoryGate([{ id: "x1", action: "pack", reason: "" }] as never);
+    expect(kitBatchOut).not.toHaveBeenCalled();
+    expect(setAccessoryGate).not.toHaveBeenCalled();
   });
 });

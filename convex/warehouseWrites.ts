@@ -1345,15 +1345,23 @@ export const checkOutKit = mutation({
   },
 });
 
+/** A kit holds at most 200 extras (`kitAccessories`); a deploy batch's leave list is capped well above one kit's. */
+const MAX_LEAVE_EXTRAS = 2000;
+
 // ─── checkOutKitsBatch — bulk whole-kit deploy. Parity: checkOutKitsBatch server
 // action (dedupe [...new Set()], empty → {succeeded:[],errors:[]}, blocking gate once,
 // one audit per succeeded kit, partial-success). warehouse:check_out. ────────────────
 export const checkOutKitsBatch = mutation({
-  args: { orgId: v.string(), projectId: v.string(), kitIds: v.array(v.string()), auditIds: v.array(v.string()), now: v.number(), actor: actorValidator },
+  args: {
+    orgId: v.string(), projectId: v.string(), kitIds: v.array(v.string()), auditIds: v.array(v.string()),
+    /** Kit extras (ACCESSORY child line ids) the deploy gate marked Leave: they stay behind. */
+    leaveAccessoryLineIds: v.optional(v.array(v.string())), now: v.number(), actor: actorValidator,
+  },
   handler: async (ctx, a) => {
     await assertWritesEnabled(ctx, "warehouse");
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, a.orgId, "warehouse", "check_out");
+    assertArrayMax(a.leaveAccessoryLineIds, "leaveAccessoryLineIds", MAX_LEAVE_EXTRAS);
     const actor = await resolveActor(ctx, a.actor);
 
     const unique = [...new Set(a.kitIds)];
@@ -1375,7 +1383,8 @@ export const checkOutKitsBatch = mutation({
     // write) — matching undeployKitsBatch. No up-front throw on a ghost id.
 
     const res = await checkoutKitsBatchCore(ctx, {
-      organizationId: a.orgId, projectId: a.projectId, userId: actor.userId, kitIds: unique, now: a.now,
+      organizationId: a.orgId, projectId: a.projectId, userId: actor.userId, kitIds: unique,
+      leaveAccessoryLineIds: a.leaveAccessoryLineIds, now: a.now,
     });
 
     for (let i = 0; i < res.succeeded.length; i++) {

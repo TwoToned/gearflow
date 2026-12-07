@@ -65,8 +65,8 @@ export function useStageMutations({
   // Bulk kit deploy/return — one round-trip for all selected kits (was one
   // checkOutKit/checkInKit per kit). Per-kit errors come back from the server.
   type KitBatchResult = { succeeded: string[]; errors: { kitId: string; message: string }[] };
-  const kitBatchOutMutation = useServerMutation<KitBatchResult, string[]>({
-    mutationFn: (kitIds: string[]) => warehouseWrites.checkOutKitsBatch(projectId, kitIds),
+  const kitBatchOutMutation = useServerMutation<KitBatchResult, { kitIds: string[]; leaveAccessoryLineIds?: string[] }>({
+    mutationFn: ({ kitIds, leaveAccessoryLineIds }) => warehouseWrites.checkOutKitsBatch(projectId, kitIds, leaveAccessoryLineIds),
     onSuccess: (res) => {
       // The success toast (with Undo) now fires from inside useWarehouseWrites
       // (#1222) — a second one here would duplicate it.

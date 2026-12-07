@@ -195,6 +195,60 @@ describe("kit extras in the warehouse", () => {
     expect(cloth.line.status).toBe("RETURNED");
   });
 
+  test("deploy gate mixed Pack / Leave: only the marked extra packs, and the Leave extra stays behind on deploy", async () => {
+    const t = makeT();
+    await seed(t);
+    await prep(t);
+    // Both extras read unpacked again (as for an extra added after the kit was prepped).
+    const cableLine = (await extra(t, "bDef")).line;
+    const clothLine = (await extra(t, CLOTH)).line;
+    await t.run(async (ctx) => {
+      for (const id of [cableLine.id, clothLine.id]) {
+        for (const u of await ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", id)).collect()) {
+          await ctx.db.patch(u._id, { prepStatus: "PENDING" });
+        }
+        const l = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", id)).unique();
+        await ctx.db.patch(l!._id, { prepStatus: "PENDING" });
+      }
+    });
+
+    // "Pack now" on the cable only: the narrowed kit-extras pack.
+    const res = await svc(t).mutation(api.checkRecordOps.prepItems, {
+      organizationId: ORG, projectId: "p1", now: NOW, actor: ACTOR as never,
+      items: [{ lineItemId: "kl1", accessoriesOnly: true, includeAccessoryIds: [cableLine.id] }],
+    });
+    expect(res.packedAccessoryLineIds).toEqual([cableLine.id]);
+    expect((await extra(t, "bDef")).units[0].prepStatus).toBe("PACKED");
+    expect((await extra(t, CLOTH)).units.every((u) => u.prepStatus !== "PACKED")).toBe(true);
+    // The kit line keeps its own prep state (no rollup over a unit-less kit line).
+    const kit = await t.run(async (ctx) => ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", "kl1")).unique());
+    expect(kit?.prepStatus).toBe("PACKED");
+
+    // "Leave" on the cloth: the kit deploys without it.
+    const out2 = await svc(t).mutation(api.warehouseOps.checkoutKitsBatch, {
+      organizationId: ORG, projectId: "p1", userId: USER, kitIds: ["k1"], leaveAccessoryLineIds: [clothLine.id], now: NOW,
+    });
+    expect(out2.succeeded).toEqual(["k1"]);
+    const cable = await extra(t, "bDef");
+    expect(cable.units.map((u) => u.status)).toEqual(["CHECKED_OUT"]);
+    expect(cable.line.status).toBe("CHECKED_OUT");
+    const cloth = await extra(t, CLOTH);
+    expect(cloth.units.every((u) => u.status !== "CHECKED_OUT")).toBe(true);
+    expect(cloth.line.status).not.toBe("CHECKED_OUT");
+  });
+
+  test("a narrowed kit-extras pack refuses a kit that is not prepped yet", async () => {
+    const t = makeT();
+    await seed(t);
+    const cableLine = (await extra(t, "bDef")).line;
+    await expect(
+      svc(t).mutation(api.checkRecordOps.prepItems, {
+        organizationId: ORG, projectId: "p1", now: NOW, actor: ACTOR as never,
+        items: [{ lineItemId: "kl1", accessoriesOnly: true, includeAccessoryIds: [cableLine.id] }],
+      }),
+    ).rejects.toThrow(/Prep the kit/);
+  });
+
   test("kit without extras behaves as before", async () => {
     const t = makeT();
     await seed(t, { extras: false });

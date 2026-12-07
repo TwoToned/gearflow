@@ -36,7 +36,7 @@ src/
 │   │                      # is a Convex httpAction, not a Next.js route — see
 │   │                      # FEATUREDOCS/35), admin-register, cron
 │   ├── layout.tsx         # Root layout: fonts, theme, DomPatch, GlobalErrorBoundary,
-│   │                      # OverlayLockReset, toaster (see CLAUDE.md "DOM Safety")
+│   │                      # OverlayLockReset, ChunkReload, toaster (see CLAUDE.md "DOM Safety")
 │   └── globals.css        # Theme variables, base styles, iOS PWA fixes
 ├── components/            # React components, one directory per domain
 │                          # (assets, projects, kits, crew, warehouse, collaboration,

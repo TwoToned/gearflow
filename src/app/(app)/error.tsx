@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { isChunkLoadFailure, reloadForChunkFailure } from "@/lib/chunk-load-failure";
 
 /**
  * Route-level error boundary for the authenticated app shell.
@@ -24,6 +25,12 @@ export default function AppError({
   const isTransientAuth = /unauthor|authentication required/i.test(
     error.message ?? "",
   );
+
+  // A stale chunk after a deploy: a fresh page load is the only cure, and it happens once (lib/chunk-load-failure.ts).
+  const isStaleChunk = isChunkLoadFailure(error);
+  useEffect(() => {
+    if (isStaleChunk) reloadForChunkFailure();
+  }, [isStaleChunk]);
 
   useEffect(() => {
     // Transient auth/loading errors resolve themselves once the Convex token

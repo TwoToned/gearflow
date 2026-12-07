@@ -108,6 +108,8 @@ Spec: `docs/designs/ux-unification-2026-10.md` §5.1–§5.4; shared types in `s
   `DetailHeader` `editAsPrimary` renders `Edit` as the red primary (People records); the job page keeps its in-page compact phone
   head (`phone`) while other records publish `phoneIdentity` to the shell top bar. The Finance hub's `+ New ▾` is a `ListPage`
   menu primary (`buildFinanceNewMenu`), and the Timesheets totals are `ListPage`'s `footer` line.
+  The count footer (`ListFooter`) prints the range only once there is a second page (`38 jobs · 1–25`, but `3 jobs`); the
+  phone's last batch is `Show 5 more`, never `· 0 left`.
   **`LineRowData.kind: "text"`** is a quiet full-width words row (an Equipment text line): it short-circuits before the normal row
   like a `link` row, renders no box, facts, cells, kind tag, flags or children, and is never in `visibleRowIds`. It uses `title`
   (the words, which wrap), `titleNode` (the desktop inline editor), `menu` and `onOpen` (the phone tap), stays sortable through

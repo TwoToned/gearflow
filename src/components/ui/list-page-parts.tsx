@@ -486,8 +486,8 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
 }
 
 /**
- * Desktop: `38 jobs · 1–25 ‹ 1 / 2 ›`. Phone: `Showing 25 of 38` and a
- * `Show 25 more` button (the page accumulates rows; no pager).
+ * Desktop: `38 jobs · 1–25 ‹ 1 / 2 ›` (one page: `3 jobs`, no range). Phone: `Show 25 more · 13 left`
+ * (the last batch: `Show 13 more`), then `38 jobs` (the page accumulates rows; no pager).
  */
 export function ListFooter({
   total,
@@ -520,7 +520,7 @@ export function ListFooter({
             onClick={() => onPage(page + 1)}
             className="min-h-12 w-full border-t border-line text-ui-text font-medium text-blue hover:bg-paper-2"
           >
-            Show {more} more · {total - shown - more} left
+            Show {more} more{total - shown - more > 0 ? ` · ${total - shown - more} left` : ""}
           </button>
         ) : (
           <span className="text-center">
@@ -533,7 +533,9 @@ export function ListFooter({
   return (
     <div className="flex items-center justify-between border-t border-line py-2 text-caption text-muted">
       <span>
-        {total} {word} · {from}–{to}
+        {/* The range only says something once there is a second page: `3 records`, never `3 records · 1–3`. */}
+        {total} {word}
+        {pages > 1 && ` · ${from}–${to}`}
       </span>
       {pages > 1 && <Pager page={page} pages={pages} onPage={onPage} />}
     </div>

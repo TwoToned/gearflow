@@ -72,16 +72,17 @@ function LineRow({ line, rule }: { line: NeedsAttentionLine; rule: boolean }) {
     <Link
       href={line.link.href}
       title={line.link.tip}
-      className={cn("group flex min-h-11 items-center gap-2.5 py-1 text-[13.5px] text-ink", rule && "border-t border-line", focusRing)}
+      className={cn("group flex min-h-11 flex-wrap items-center gap-x-2.5 py-1 text-[13.5px] text-ink", rule && "border-t border-line", focusRing)}
     >
-      <span className="min-w-0 flex-1 group-hover:underline">
+      {/* A 10rem basis + wrap: in a narrow column the detail drops under the words instead of being drawn over them. */}
+      <span className="min-w-0 flex-1 basis-40 group-hover:underline">
         <StatusWord
           status={{ label: line.count, intent: TONE_INTENT[line.tone] }}
           className="font-mono text-[13.5px] font-semibold"
         />{" "}
         {line.text}
       </span>
-      {line.detail && <span className="whitespace-nowrap font-mono text-[12.5px] text-muted">{line.detail}</span>}
+      {line.detail && <span className="ml-auto whitespace-nowrap font-mono text-[12.5px] text-muted">{line.detail}</span>}
     </Link>
   );
 }

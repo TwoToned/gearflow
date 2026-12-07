@@ -31,6 +31,8 @@ describe("job lifecycle", () => {
     expect(progressFor("QUOTING")?.subLabel).toBe("quoting");
     expect(progressFor("CHECKED_OUT")?.subLabel).toBe("out");
     expect(progressFor("CONFIRMED")?.subLabel).toBeUndefined();
+    expect(progressFor("COMPLETED")?.subLabel).toBeUndefined();
+    expect(progressFor("INVOICED")?.subLabel).toBe("invoiced");
     expect(progressFor("CANCELLED")).toBeNull();
   });
 

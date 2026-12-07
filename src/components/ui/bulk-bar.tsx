@@ -208,16 +208,48 @@ export function BulkBar({ selection, actions, noun = "item", detail, leading, cl
   return bar;
 }
 
+/** Every mounted dock's height; the tallest is published as `--pinned-dock-h` for the shell's `main` to clear. */
+const dockHeights = new Map<symbol, number>();
+const DOCK_GAP_PX = 8;
+
+function publishDockHeight() {
+  const h = Math.max(0, ...dockHeights.values());
+  const root = document.documentElement.style;
+  if (h > 0) root.setProperty("--pinned-dock-h", `${Math.ceil(h) + DOCK_GAP_PX}px`);
+  else root.removeProperty("--pinned-dock-h");
+}
+
 /**
  * The phone dock: portaled to `<body>` and pinned above the bottom nav (see the BulkBar note on why the
- * portal is load-bearing). Shared by `BulkBar` and the warehouse job's sticky action bar so the two can
- * never disagree about where "above the nav" is.
+ * portal is load-bearing). Shared by `BulkBar`, the list primaries, the job tabs' add bars and the warehouse job's
+ * sticky action bar so they can never disagree about where "above the nav" is. It also publishes its own height
+ * (`--pinned-dock-h`), which the shell's `main` adds to its bottom padding on a phone (`globals.css`), so the end of
+ * any page scrolls clear of the bar instead of stopping underneath it. One rule, no per-page spacer.
  */
 export function PinnedAboveBottomNav({ children }: { children: React.ReactNode }) {
+  const [el, setEl] = React.useState<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    if (!el) return;
+    const key = Symbol("dock");
+    const measure = () => {
+      dockHeights.set(key, el.getBoundingClientRect().height);
+      publishDockHeight();
+    };
+    measure();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    return () => {
+      ro?.disconnect();
+      dockHeights.delete(key);
+      publishDockHeight();
+    };
+  }, [el]);
   if (typeof document === "undefined") return <>{children}</>;
   // env() lives in an inline style, not a Tailwind arbitrary value (project convention).
   return createPortal(
     <div
+      ref={setEl}
+      data-slot="pinned-dock"
       className="fixed inset-x-2 z-40"
       style={{ bottom: "calc(3.5rem + env(safe-area-inset-bottom, 0px) + 0.5rem)" }}
     >

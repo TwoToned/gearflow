@@ -224,6 +224,33 @@ describe("LineRowSection", () => {
     expect(screen.getByRole("button", { name: "Lighting actions" })).toBeTruthy();
   });
 
+  it("phone: the head's title keeps its line; the kind tag, note and flags go under it", () => {
+    mobile.value = true;
+    render(
+      <LineRowSection
+        section={{ ...section, amount: 1275, kindTag: { label: "Sub-hire", tone: "purple" }, note: "2 suppliers", flags: [{ label: "Combined price", tone: "info" }] }}
+        columns={columns}
+      />,
+    );
+    const title = screen.getByText("Lighting");
+    const titleLine = title.parentElement!;
+    expect(titleLine.textContent).not.toContain("Combined price");
+    expect(titleLine.textContent).not.toContain("Sub-hire");
+    const sub = titleLine.nextElementSibling!;
+    expect(sub.textContent).toContain("Sub-hire");
+    expect(sub.textContent).toContain("2 suppliers");
+    expect(sub.textContent).toContain("Combined price");
+  });
+
+  it("desktop: the head's kind tag and flags stay beside the title", () => {
+    render(
+      <table><tbody><LineRowSection section={{ ...section, kindTag: { label: "Sub-hire", tone: "purple" }, flags: [{ label: "Combined price", tone: "info" }] }} columns={columns} /></tbody></table>,
+    );
+    const titleLine = screen.getByText("Lighting").parentElement!;
+    expect(titleLine.textContent).toContain("Sub-hire");
+    expect(titleLine.textContent).toContain("Combined price");
+  });
+
   it("depth 1 is a line in its category: no band, its box in the same 48px select column as every row", () => {
     render(<table><tbody><LineRowSection section={{ ...section, depth: 1, selectState: "none" }} columns={columns} /></tbody></table>);
     const tr = document.querySelector("tr[data-section-id='s']")!;
@@ -494,28 +521,39 @@ describe("LineRow: nesting and kind tags (prototype `tr.child`, `.tag-kit` / `.t
     mobile.value = false;
   });
 
-  it("desktop: a group's members are indented, marked ↳ and quieter; a top-level line is not", () => {
+  it("desktop: a group's members step in WITH their box (in the title cell, after a guide rail) and are quieter; a top-level line is not", () => {
     render(<Nested />);
     const member = document.querySelector("tr[data-row-id='m1']")!;
     expect(member.getAttribute("data-depth")).toBe("1");
-    expect(member.querySelector("[data-child-glyph]")?.textContent).toBe("↳");
-    const titleCell = member.querySelectorAll("td")[1];
-    expect(titleCell.className).toContain("pl-10");
+    const [selectCell, titleCell] = member.querySelectorAll("td");
+    // rail 1 hangs under the top-level box in the select column; the member's own box moves into its title cell
+    expect(selectCell.querySelector("[data-nest-rail]")).not.toBeNull();
+    expect(selectCell.querySelector("[role='checkbox']")).toBeNull();
+    expect(titleCell.className).toContain("pl-5");
+    expect(within(titleCell as HTMLElement).getByRole("checkbox", { name: "Select EW-DX SK" })).toBeTruthy();
     expect(within(member as HTMLElement).getByText("EW-DX SK").className).toContain("text-ink-2");
     const top = document.querySelector("tr[data-row-id='kit']")!;
     expect(top.hasAttribute("data-depth")).toBe(false);
-    expect(top.querySelector("[data-child-glyph]")).toBeNull();
-    // members keep their own box (selection semantics unchanged)
-    expect(screen.getByRole("checkbox", { name: "Select EW-DX SK" })).toBeTruthy();
+    expect(top.querySelector("[data-nest-rail]")).toBeNull();
   });
 
-  it("desktop: a kit member under its kit is indented and marked ↳ too", async () => {
+  it("desktop: a kit member steps in under its kit with a rail; nothing to tick keeps a spacer so titles align", async () => {
     render(<Nested />);
     await userEvent.click(screen.getByRole("button", { name: "Expand" }));
     const child = document.querySelector("tr[data-child-row][data-depth='1']")!;
     expect(child.textContent).toContain("Receiver");
-    expect(child.querySelector("[data-child-glyph]")).not.toBeNull();
-    expect(child.querySelectorAll("td")[1].className).toContain("pl-10");
+    expect(child.querySelector("[data-nest-rail]")).not.toBeNull();
+    expect(child.querySelectorAll("td")[1].className).toContain("pl-5");
+    expect(child.querySelector("[role='checkbox']")).toBeNull();
+  });
+
+  it("desktop: containers lead with their icon and read semibold; a category head is a band with a count pill", () => {
+    render(<Nested />);
+    expect(document.querySelector("tr[data-row-id='kit'] [data-container-icon='kit']")).not.toBeNull();
+    expect(screen.getByText("RF Kit").className).toContain("font-semibold");
+    expect(document.querySelector("tr[data-section-id='grp'] [data-container-icon='group']")).not.toBeNull();
+    expect(document.querySelector("tr[data-section-id='cat']")!.className).toContain("bg-card");
+    expect(document.querySelector("tr[data-section-id='grp']")!.className).not.toContain("bg-card");
   });
 
   it("desktop: a kit and a group carry different tinted kind tags", () => {
@@ -535,12 +573,29 @@ describe("LineRow: nesting and kind tags (prototype `tr.child`, `.tag-kit` / `.t
     expect(grip.closest("td")).toBe(document.querySelector("tr[data-row-id='kit']")!.querySelectorAll("td")[1]);
   });
 
-  it("phone: a member card is indented and marked ↳", () => {
+  it("phone: a member card steps in with its box after a guide rail", () => {
     mobile.value = true;
     render(<Nested />);
     const card = document.querySelector("[data-row-id='m1']")!;
     expect(card.getAttribute("data-depth")).toBe("1");
-    expect(card.querySelector("[data-child-glyph]")).not.toBeNull();
+    expect(card.querySelector("[data-nest-rail]")).not.toBeNull();
+    expect(card.firstElementChild!.className).toContain("pl-10");
+  });
+
+  it("phone: a row's title keeps its line; the kind tag and flags lead the sub-line", () => {
+    mobile.value = true;
+    const row: LineRowData = {
+      id: "sh", kind: "gear", title: "Digital Mixer", subtitle: "Allpro", facts: {},
+      kindTag: { label: "Sub-hire", tone: "purple" },
+      flags: [{ label: "Price hidden", tone: "neutral" }, { label: "Returned", tone: "success" }],
+    };
+    render(<LineRowList rows={[row]} columns={columns} />);
+    const title = screen.getByText("Digital Mixer");
+    const titleLine = title.closest("div")!;
+    expect(titleLine.textContent).not.toContain("Sub-hire");
+    expect(titleLine.textContent).not.toContain("Returned");
+    const sub = titleLine.nextElementSibling!;
+    expect(sub.textContent).toMatch(/^Sub-hire.*Price hidden.*Returned.*Allpro$/);
   });
 });
 

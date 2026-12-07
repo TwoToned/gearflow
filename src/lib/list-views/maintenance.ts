@@ -56,13 +56,13 @@ export function maintenanceBuiltInViews(userId: string | undefined): UrlBuiltInV
 
 /** Asset / Status / Due / Assigned by default; Cost, Reported by, Completed and Tags are opt-in (D43). */
 export const MAINTENANCE_COLUMNS: FactColumn[] = [
-  { id: "asset", header: "Asset" },
-  { id: "status", header: "Status", sortKey: "status" },
-  { id: "due", header: "Due", sortKey: "scheduledDate" },
-  { id: "assigned", header: "Assigned" },
-  { id: "cost", header: "Cost", align: "end", sortKey: "cost", optional: true },
+  { id: "asset", header: "Asset", className: "min-w-40" },
+  { id: "status", header: "Status", sortKey: "status", nowrap: true },
+  { id: "due", header: "Due", sortKey: "scheduledDate", nowrap: true },
+  { id: "assigned", header: "Assigned", className: "min-w-40" },
+  { id: "cost", header: "Cost", align: "end", sortKey: "cost", optional: true, nowrap: true },
   { id: "reportedBy", header: "Reported by", optional: true },
-  { id: "completed", header: "Completed", sortKey: "completedDate", optional: true },
+  { id: "completed", header: "Completed", sortKey: "completedDate", optional: true, nowrap: true },
   { id: "tags", header: "Tags", optional: true },
 ];
 

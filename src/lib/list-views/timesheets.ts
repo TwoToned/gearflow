@@ -106,12 +106,12 @@ export function timesheetFilters(
 const PAY_COLUMN_IDS = new Set(["rate", "total"]);
 
 const ALL_COLUMNS: FactColumn[] = [
-  { id: "job", header: "Job", sortKey: "job" },
-  { id: "date", header: "Date", sortKey: "date" },
-  { id: "hours", header: "Hours", align: "end", sortKey: "totalHours" },
-  { id: "rate", header: "Rate", align: "end" },
-  { id: "total", header: "Total", align: "end", sortKey: "total" },
-  { id: "status", header: "Status", sortKey: "status" },
+  { id: "job", header: "Job", sortKey: "job", className: "min-w-40" },
+  { id: "date", header: "Date", sortKey: "date", nowrap: true },
+  { id: "hours", header: "Hours", align: "end", sortKey: "totalHours", nowrap: true },
+  { id: "rate", header: "Rate", align: "end", nowrap: true },
+  { id: "total", header: "Total", align: "end", sortKey: "total", nowrap: true },
+  { id: "status", header: "Status", sortKey: "status", nowrap: true },
   // Opt-in from ⋯ › Columns.
   { id: "approvedBy", header: "Approved by", optional: true },
   { id: "notes", header: "Notes", optional: true },

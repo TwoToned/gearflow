@@ -157,6 +157,7 @@ export const NOT_IN_NAV: Readonly<Record<string, string>> = {
   "/maintenance/due": "redirect to the Maintenance page's Check off cycle dialog (`/maintenance?dialog=checkoff`, Phase 14)",
   "/test-and-tag/registry": "redirect to the Test & tag list's All word (`/test-and-tag?seg=all`, Phase 14, D44)",
   "/maintenance/new": "redirect to the Maintenance sheet (`/maintenance?new=1`, Phase 14)",
+  "/assets": "redirect to the Assets registry (`/assets/registry`), so the module root is never a 404",
   "/assets/models/new": "create flow",
   "/assets/registry/new": "redirect to the Assets list's create sheet (`/assets/registry?new=serialized|bulk`, Phase 12)",
   "/clients/new": "create flow",

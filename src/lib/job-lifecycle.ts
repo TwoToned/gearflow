@@ -71,13 +71,15 @@ export function nextStage(status: string): { label: string; status: string } | n
 /**
  * The `DetailHeader.progress` shape, or null when the job is off the pipeline
  * (cancelled: the page shows the off-pipeline notice instead). The sub-label
- * is the status word, shown only on a two-status stage: `Quote · quoted`.
+ * is the status word, shown only on a two-status stage (`Quote · quoted`) and never when it just repeats the stage.
  */
 export function progressFor(status: string) {
   const currentIndex = stageIndexForStatus(status);
   if (currentIndex < 0) return null;
   const stage = LIFECYCLE_STAGES[currentIndex];
-  const subLabel = stage.statuses.length > 1 ? projectStatusLabel(status).toLowerCase() : undefined;
+  const word = projectStatusLabel(status).toLowerCase();
+  // A status that only repeats its stage's own name (`Completed · completed`, `On site · on site`) adds nothing.
+  const subLabel = stage.statuses.length > 1 && word !== stage.label.toLowerCase() ? word : undefined;
   return {
     steps: LIFECYCLE_STAGES.map((s) => ({ key: s.key, label: s.label })),
     currentIndex,

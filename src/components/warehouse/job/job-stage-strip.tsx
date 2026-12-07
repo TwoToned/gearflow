@@ -3,17 +3,31 @@
 import * as React from "react";
 import { Archive, Flag, Package, Search, Truck, Undo2, type LucideIcon } from "lucide-react";
 import type { StageFilterOption } from "@/components/ui/stage-filter";
+import { SCROLL_CLIP_FADE, useScrollClip } from "@/hooks/use-scroll-clip";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<string, LucideIcon> = {
   pick: Search, prepped: Package, out: Truck, returned: Undo2, deprepped: Archive, closeout: Flag,
 };
 
+/** Scrolls the active stage into view, sideways only: never scrolls the page to the strip. */
+function useActiveInView(rowEl: HTMLDivElement | null, refs: React.RefObject<(HTMLButtonElement | null)[]>, active: number) {
+  React.useEffect(() => {
+    const btn = refs.current[active];
+    if (!rowEl || !btn) return;
+    const { offsetLeft, offsetWidth } = btn;
+    if (offsetLeft < rowEl.scrollLeft || offsetLeft + offsetWidth > rowEl.scrollLeft + rowEl.clientWidth) {
+      rowEl.scrollTo({ left: Math.max(0, offsetLeft - (rowEl.clientWidth - offsetWidth) / 2) });
+    }
+  }, [rowEl, refs, active]);
+}
+
 /**
  * The job's stage strip (spec §9.2, prototype `.steps`): an icon, a mono count and the stage word per stage,
  * the active one underlined, the stages before it counted green, and a thin progress bar under the row
  * (`progress` 0..1: the share of lines that have left To pick). Close-out is last and carries no count.
- * Controlled (the page keeps the stage in the URL). Scrolls sideways on a phone; arrow keys move focus.
+ * Controlled (the page keeps the stage in the URL). Scrolls sideways on a phone, its cut edge fading (never a stage
+ * cut to a bare icon) and the active stage scrolled into view; arrow keys move focus.
  */
 export function JobStageStrip({
   options, value, onChange, progress, label = "Job stage",
@@ -26,6 +40,9 @@ export function JobStageStrip({
 }) {
   const refs = React.useRef<(HTMLButtonElement | null)[]>([]);
   const active = options.findIndex((o) => o.key === value);
+  const [rowEl, setRowEl] = React.useState<HTMLDivElement | null>(null);
+  const clipped = useScrollClip(rowEl, "x");
+  useActiveInView(rowEl, refs, active);
   const onKeyDown = (e: React.KeyboardEvent, i: number) => {
     const last = options.length - 1;
     const to = e.key === "ArrowRight" ? (i === last ? 0 : i + 1) : e.key === "ArrowLeft" ? (i === 0 ? last : i - 1) : e.key === "Home" ? 0 : e.key === "End" ? last : -1;
@@ -35,7 +52,7 @@ export function JobStageStrip({
   };
   return (
     <div className="relative">
-      <div role="toolbar" aria-label={label} className="flex items-center gap-5 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div ref={setRowEl} role="toolbar" aria-label={label} className={cn("no-scrollbar flex items-center gap-5 overflow-x-auto border-b border-line", clipped && SCROLL_CLIP_FADE.x)}>
         {options.map((o, i) => {
           const on = o.key === value;
           const Icon = ICONS[o.key] ?? Package;

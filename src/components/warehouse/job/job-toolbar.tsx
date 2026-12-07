@@ -41,11 +41,31 @@ function ChecksControl({ checks }: { checks: NonNullable<JobToolbarProps["checks
       <span className="text-caption text-muted">Checks</span>
       {word("inline", "As I scan")}
       {word("batch", "Bulk after")}
-      {checks.mode === "ask" && <span className="text-caption text-muted">asked on the first scan that needs one</span>}
+      {/* Desktop only: on a phone it wrapped to a line of its own under the two words. Unchosen, the first scan asks. */}
+      {checks.mode === "ask" && <span className="hidden text-caption text-muted md:inline">asked on the first scan that needs one</span>}
       {checks.pending > 0 && (
         <Button size="sm" variant="line" onClick={checks.onRun}>Run checks · {checks.pending}</Button>
       )}
     </div>
+  );
+}
+
+/** `n need you` filters the list to lines that need a person; with nothing to filter it stays off a phone. */
+function NeedsChip({ needs }: { needs: JobToolbarProps["needs"] }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={needs.on}
+      onClick={needs.toggle}
+      className={cn(
+        "inline-flex min-h-11 items-center rounded-full border px-3 text-caption font-medium [@media(pointer:fine)]:min-h-8",
+        // A phone has no room for a filter with nothing to filter: it wrapped to a line of its own, floating right.
+        needs.count === 0 && !needs.on && "max-md:hidden",
+        needs.on ? "border-ink bg-ink text-paper" : needs.count > 0 ? "border-t-out/50 text-t-out" : "border-line text-muted",
+      )}
+    >
+      {needs.count > 0 ? `${needs.count} need${needs.count === 1 ? "s" : ""} you` : "Nothing needs you"}
+    </button>
   );
 }
 
@@ -77,7 +97,7 @@ export function JobToolbar({
 }) {
   const note = STAGE_NOTE[stage];
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="job-toolbar">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2" data-testid="job-toolbar">
       {stage === "pick" && checks ? <ChecksControl checks={checks} /> : null}
       {stage === "pick" || stage === "prepped" ? (
         <CaseChips cases={cases} choice={choice} onChoose={onChoose} onNew={onNewCase} />
@@ -85,17 +105,7 @@ export function JobToolbar({
         <span className="text-caption text-muted">{note}</span>
       ) : null}
       <div className="flex-1" />
-      <button
-        type="button"
-        aria-pressed={needs.on}
-        onClick={needs.toggle}
-        className={cn(
-          "inline-flex min-h-11 items-center rounded-full border px-3 text-caption font-medium [@media(pointer:fine)]:min-h-8",
-          needs.on ? "border-ink bg-ink text-paper" : needs.count > 0 ? "border-t-out/50 text-t-out" : "border-line text-muted",
-        )}
-      >
-        {needs.count > 0 ? `${needs.count} need${needs.count === 1 ? "s" : ""} you` : "Nothing needs you"}
-      </button>
+      <NeedsChip needs={needs} />
       <div className="hidden w-40 md:block">
         <SearchInput aria-label="Find" placeholder="Find" value={find.value} onChange={(e) => find.onChange(e.target.value)} className="h-8" />
       </div>

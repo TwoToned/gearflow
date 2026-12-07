@@ -59,6 +59,12 @@ export function PackingBoard({
         emptyText={unplannedEmptyText}
       />
       <div className="grid gap-3 xl:grid-cols-2">
+        {containers.length === 0 ? (
+          // No case exists yet: say so where the cases go, rather than leave most of the tab blank.
+          <p className="rounded-[var(--r)] border-2 border-dashed border-line-2 p-4 text-center text-ui-text text-muted xl:col-span-2">
+            No cases yet. Use <b className="font-semibold text-ink">Add case</b> to make one, then drag lines into it.
+          </p>
+        ) : null}
         {cases.map((bucket) => {
           const container = containers.find((c) => c.id === bucket.containerId);
           const parent = container?.parentContainerId ? containers.find((c) => c.id === container.parentContainerId) : undefined;

@@ -577,6 +577,9 @@ a head (`The floor · n`, date · next out · overdue), the scope strip
 (`Today · This week · Mine · All` + `Returning n`) with the filter words
 `Client ▾ · Flags ▾ · Packer ▾` (6b's `FilterWord`), the ONE scan dock, and
 five **derived** columns `To pick · Prepping · Ready · Out · Returning`.
+On desktop an empty column keeps room for its head and a smaller share of the
+width (`floorColumnTemplate`, `floor-board.tsx`), so the columns holding jobs
+have room for a job's name.
 
 - **The column is derived, never stored or dragged (D27).** `warehouseStage()`
   in `convex/lib/warehouseStage.ts` reads the job's unit counts

@@ -62,6 +62,15 @@ describe("FloorPage (desktop)", () => {
     expect(within(within(board).getByRole("region", { name: "Returning" })).getByText("Expo")).toBeTruthy();
   });
 
+  it("an empty stage keeps room for its head and gives the rest to the stages holding jobs", () => {
+    render(<FloorPage />);
+    const template = screen.getByTestId("floor-board").style.getPropertyValue("--floor-cols").split(" ");
+    const stages = ["To pick", "Prepping", "Ready", "Out", "Returning"];
+    const full = new Set(stages.filter((name) => within(screen.getByRole("region", { name })).queryAllByRole("button", { name: /^Actions for/ }).length > 0));
+    stages.forEach((name, i) => expect(template[i]).toBe(full.has(name) ? "minmax(0,1fr)" : "minmax(min-content,0.45fr)"));
+    expect(full.size).toBeGreaterThan(0);
+  });
+
   it("card ⋯ opens; Admin › Mark returned asks to confirm, then runs the one status write", async () => {
     render(<FloorPage />);
     await userEvent.click(screen.getByRole("button", { name: "Actions for #2342" }));

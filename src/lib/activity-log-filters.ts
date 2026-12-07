@@ -35,3 +35,29 @@ export function endMs(d?: string | Date): number | undefined {
   end.setHours(23, 59, 59, 999);
   return end.getTime();
 }
+
+/**
+ * The Activity log's header line. The read scans a bounded window (`activityLog.list`'s
+ * `SCAN_CAP`) and says so with `capped`; a capped count is never printed as a confident
+ * total: `The newest 10,000 events across your workspace`, or `at least n` once filtered.
+ */
+export function activityLogDescription(
+  { total, capped, scopeLabel, filtered }: { total: number; capped: boolean; scopeLabel: string | null; filtered: boolean },
+  formatNumber: (n: number) => string,
+): string {
+  const events = `${formatNumber(total)} ${total === 1 ? "event" : "events"}`;
+  const narrowed = capped && (filtered || !!scopeLabel) ? `at least ${events}` : events;
+  if (scopeLabel) return `Filtered to ${scopeLabel} · ${narrowed}`;
+  if (filtered) return filteredLine(total, narrowed);
+  return wholeLogLine(total, capped, events);
+}
+
+function filteredLine(total: number, count: string): string {
+  if (total === 0) return "No events match";
+  return `${count} ${total === 1 ? "matches" : "match"}`;
+}
+
+function wholeLogLine(total: number, capped: boolean, events: string): string {
+  if (total === 0) return "Audit trail of every action taken by your team.";
+  return capped ? `The newest ${events} across your workspace` : `${events} recorded across your workspace`;
+}

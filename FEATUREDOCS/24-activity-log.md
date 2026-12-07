@@ -43,6 +43,10 @@ equivalent for them anymore.
 - Full-width table with filter bar: entity type, action, date range, search, CSV export.
 - Expandable rows show field changes ("field: old -> new").
 - Paginated, sortable by timestamp (newest first).
+- **The header's count is honest about the scan window**: `activityLog.list` reads the newest
+  `SCAN_CAP` (10,000) rows and returns `capped`; `activityLogDescription`
+  (`src/lib/activity-log-filters.ts`) then prints `The newest 10,000 events across your workspace`
+  or `at least n` once filtered, never a capped count as the workspace's total.
 - **Reason / Justification column** (`src/app/(app)/activity/page.tsx`): reads
   `metadata.justification ?? metadata.reason` — the two names the codebase uses
   for "why a caller had to type an explanation" (see below) — and renders it

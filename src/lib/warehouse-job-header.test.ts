@@ -11,6 +11,7 @@ describe("warehouse header props", () => {
     const p = warehouseHeaderProps({ ...base(), loadsOut: "Tue 06:30", truck: "Van 2", packing: ["Sam"] });
     expect(p.variant).toBe("warehouse");
     expect(p.packerFacts).toEqual({ loadsOut: "Tue 06:30", truck: "Van 2", packing: ["Sam"] });
+    expect(p.link?.label).toBe("View job"); // the UI word is Job, never "project"
   });
   it("case labels only when the job has cases", () => {
     const keys = (has: boolean) => warehouseHeaderProps({ ...base(), hasContainers: has }).documents!.items.map((i) => i.key);

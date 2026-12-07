@@ -44,7 +44,7 @@ export interface DetailHeaderProps {
   back?: { href: string; label: string };
   /** Warehouse variant: the job number, mono, before the title. */
   number?: string;
-  /** Warehouse variant: a visible line button before `Documents ▾` (`View project ↗`). */
+  /** Warehouse variant: a visible line button before `Documents ▾` (`View job ↗`). */
   link?: { label: string; onSelect: () => void };
   /** Warehouse variant: the packer's facts replace the meta line. */
   variant?: "job" | "warehouse";
@@ -310,7 +310,7 @@ function PhoneHeader({
 
 /**
  * The warehouse job's phone head (prototype `.phonehead`, J27): one 56px row, `‹`, the title over a mono number ·
- * status word · truck line, and ONE ⋯. Documents ▾ and View project fold into that ⋯ (the page menu), so nothing
+ * status word · truck line, and ONE ⋯. Documents ▾ and View job fold into that ⋯ (the page menu), so nothing
  * the desktop header offers is lost.
  */
 function phoneFactsLine(f: PackerFacts | undefined): string | undefined {

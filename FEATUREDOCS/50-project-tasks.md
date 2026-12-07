@@ -53,7 +53,10 @@ Reads in [`convex/projectTasks.ts`](../convex/projectTasks.ts); browser-direct w
   (`tasks` in `src/lib/job-tabs.ts`; `?tab=notes` and `?tab=files` are aliases that land on
   it and scroll to their section). Its badge is `done/total` plus a red `n overdue`.
   `src/components/projects/tasks-notes/tasks-notes-tab.tsx` hosts the sections (Slice A
-  stacks the three existing bodies; later slices replace each). **Task links are deferred**
+  stacks the three existing bodies; later slices replace each). The space between sections is
+  the SECTION's own top padding (`SECTION_GAP`, `pt-8 first:pt-0`), never the heading's: a heading
+  is always its section's first child, so a `first:` rule on it never applied and the sections ran
+  into each other. **Task links are deferred**
   (owner ruling 2026-11-24: no schema until decided).
 - **"Overdue" is one rule** (`convex/lib/taskDue.ts`): `dueDate` is stored as UTC midnight of
   the typed date, so its calendar day is the UTC day of that instant; "today" is the day

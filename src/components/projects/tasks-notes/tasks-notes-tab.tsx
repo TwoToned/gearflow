@@ -22,6 +22,8 @@ import { cn, focusRing } from "@/lib/utils";
  * collapse to ONE below `xl` (the context sidebar keeps its width); a phone gets a
  * sticky `Tasks · Notes · Files · Discussion` chip row that jumps to each.
  */
+const SECTION_GAP = "pt-8 first:pt-0";
+
 const SECTIONS: { key: TasksNotesSection; label: string }[] = [
   { key: "tasks", label: "Tasks" },
   { key: "notes", label: "Notes" },
@@ -29,10 +31,14 @@ const SECTIONS: { key: TasksNotesSection; label: string }[] = [
   { key: "discussion", label: "Discussion" },
 ];
 
-/** `TASKS · 5 open · 1 overdue`: the label is the heading, the counts (`meta`) sit beside it. */
+/**
+ * `TASKS · 5 open · 1 overdue`: the label is the heading, the counts (`meta`) sit beside it. The gap ABOVE a
+ * section is the section's (`SECTION_GAP`): a heading is always its section's first child, so a `first:` rule on
+ * the heading never let any section breathe (`No tasks yet.` ran straight into `FILES`).
+ */
 function Heading({ id, children, meta }: { id: string; children: ReactNode; meta?: ReactNode }) {
   return (
-    <div className="flex items-baseline gap-0 pb-2 pt-6 first:pt-0">
+    <div className="flex items-baseline gap-0 pb-2">
       <h2 id={id} className="scroll-mt-28 text-overline uppercase tracking-wide text-muted">
         {children}
       </h2>
@@ -107,7 +113,7 @@ export function TasksNotesTab({
       <SectionChips active={active} onJump={jump} />
       <div className="grid gap-x-10 xl:grid-cols-2">
         <div className="min-w-0">
-          <section ref={slot("tasks")}>
+          <section ref={slot("tasks")} className={SECTION_GAP}>
             <Heading id="tn-tasks" meta={<TasksHeadingMeta projectId={projectId} />}>
               Tasks
             </Heading>
@@ -115,7 +121,7 @@ export function TasksNotesTab({
             {/* Keyed by org: switching organisation must drop the selection and any open sheet. */}
             <TasksSection key={orgId} projectId={projectId} orgId={orgId} onOpenLink={openLink} onSelectionChange={setSelectedTasks} />
           </section>
-          <section ref={slot("files")}>
+          <section ref={slot("files")} className={SECTION_GAP}>
             <Heading id="tn-files" meta={<FilesHeadingMeta projectId={projectId} orgId={orgId} />}>
               Files
             </Heading>
@@ -123,12 +129,13 @@ export function TasksNotesTab({
             <FilesSection projectId={projectId} orgId={orgId} />
           </section>
         </div>
-        <div className="min-w-0">
-          <section ref={slot("notes")}>
+        {/* Stacked below xl, the second column's first section needs the same gap the first column's sections get. */}
+        <div className="min-w-0 pt-8 xl:pt-0">
+          <section ref={slot("notes")} className={SECTION_GAP}>
             <Heading id="tn-notes">Notes</Heading>
             <NotesSection projectId={projectId} orgId={orgId} composed={composedNotes} onSave={onSaveNote} />
           </section>
-          <section ref={slot("discussion")}>
+          <section ref={slot("discussion")} className={SECTION_GAP}>
             <Heading id="tn-discussion" meta={<DiscussionHeadingMeta projectId={projectId} orgId={orgId} />}>
               Discussion
             </Heading>

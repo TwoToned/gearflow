@@ -108,4 +108,9 @@ Spec: `docs/designs/ux-unification-2026-10.md` §5.1–§5.4; shared types in `s
   `DetailHeader` `editAsPrimary` renders `Edit` as the red primary (People records); the job page keeps its in-page compact phone
   head (`phone`) while other records publish `phoneIdentity` to the shell top bar. The Finance hub's `+ New ▾` is a `ListPage`
   menu primary (`buildFinanceNewMenu`), and the Timesheets totals are `ListPage`'s `footer` line.
+  **`LineRowData.kind: "text"`** is a quiet full-width words row (an Equipment text line): it short-circuits before the normal row
+  like a `link` row, renders no box, facts, cells, kind tag, flags or children, and is never in `visibleRowIds`. It uses `title`
+  (the words, which wrap), `titleNode` (the desktop inline editor), `menu` and `onOpen` (the phone tap), stays sortable through
+  `wrapRow` / `dragHandle`, and at depth 1 indents with `↳`. A category's own subtitle rides the existing
+  `LineRowSectionData.subtitle`. See [10-projects](./10-projects.md#equipment-tab-text-lines-and-category-subtitles).
 - **Adopted by Job › Logistics (Phase 5a):** services are `LineRow`s (kind `service`) with crew as read-only children; `BulkBar`, `FooterTotals`, `ActionMenu` (row ⋯ holds status), `StatusWord`. A phone **day mode** (`logistics/day-mode.tsx`) renders the same data as cards. Derived rows that are not LineRows (sub-hire stops) use a plain `TransportStopRow`. See [84-job-logistics.md](./84-job-logistics.md).

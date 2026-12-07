@@ -59,6 +59,7 @@ const dateOf = (iso: string | null): string | null => (iso ? formatDate(iso) : n
 
 /** The Overview: one headline word, `n of m checks clear` with each failing check's action, then three fact columns. */
 function Overview({ record, word, checks, health, parts }: { record: RecordDetail; word: StateWord; checks: MaintenanceChecks; health: HealthItem[]; parts: PartsRead | undefined }) {
+  // A job with no parts has no parts cost: never a `$0.00` row (blank, not zero).
   const cost = parts?.cost ?? null;
   const sub = [record.status === "COMPLETED" ? resultLabel(record.result) && `Result: ${resultLabel(record.result)}` : null, cost?.total != null ? `${formatCurrency(cost.total)} so far` : null].filter(Boolean).join(" · ");
   const onOrder = parts && parts.summary.onOrder > 0 ? ` · ${parts.summary.onOrder} on order` : "";
@@ -76,7 +77,7 @@ function Overview({ record, word, checks, health, parts }: { record: RecordDetai
       <div className="grid gap-8 md:grid-cols-3">
         <Facts title="Dates" facts={[{ label: "Scheduled", value: dateOf(record.scheduledDate) }, { label: "Completed", value: dateOf(record.completedDate) }, { label: "Next due", value: dateOf(record.nextDueDate) }]} />
         <Facts title="Job" facts={[{ label: "Type", value: maintenanceTypeLabels[record.type] ?? formatLabel(record.type) }, { label: "Assigned to", value: record.assignedTo?.name }, { label: "Reported by", value: record.reportedBy?.name }, { label: "Result", value: resultLabel(record.result) }]} />
-        {cost ? <Facts title="Cost" facts={[{ label: "Parts", value: formatCurrency(cost.parts) }, { label: "Labour", value: cost.labour == null ? null : formatCurrency(cost.labour) }, { label: "Total", value: cost.total == null ? null : formatCurrency(cost.total) }]} /> : <div />}
+        {cost ? <Facts title="Cost" facts={[{ label: "Parts", value: parts?.summary.count ? formatCurrency(cost.parts) : null }, { label: "Labour", value: cost.labour == null ? null : formatCurrency(cost.labour) }, { label: "Total", value: cost.total == null ? null : formatCurrency(cost.total) }]} /> : <div />}
       </div>
       {record.description ? <p className="max-w-prose whitespace-pre-wrap text-table-cell text-ink-2">{record.description}</p> : null}
       {record.tags.length > 0 ? <p className="text-caption text-muted">{record.tags.join(" · ")}</p> : null}

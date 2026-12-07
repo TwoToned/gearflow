@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   bookSpans,
+  callRoleName,
   callStatusWord,
   callsOn,
   candidatesFor,
@@ -284,5 +285,15 @@ describe("multi-day open calls (a Tue–Thu run)", () => {
     const plan = planSuggestedOffers([run, wed], [ben], weekDays(WEEK));
     expect(plan.offers.map((o) => `${o.open.serviceId}:${o.member.id}`)).toEqual(["run:ben"]);
     expect(plan.unfilled.map((o) => o.serviceId)).toEqual(["wed"]);
+  });
+});
+
+describe("callRoleName", () => {
+  it("the call's role, else the person's, else `No role` (never blank)", () => {
+    const call = (crewRole: { name: string } | null) => ({ crewRole }) as unknown as PlannerCall;
+    const member = (crewRole: { id: string; name: string } | null) => ({ crewRole }) as unknown as PlannerMember;
+    expect(callRoleName(call({ name: "A1" }), member({ id: "r", name: "Rigger" }))).toBe("A1");
+    expect(callRoleName(call(null), member({ id: "r", name: "Rigger" }))).toBe("Rigger");
+    expect(callRoleName(call(null), member(null))).toBe("No role");
   });
 });

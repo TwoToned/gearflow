@@ -142,8 +142,8 @@ function weekCalls(members: PlannerMember[], week: string): PlannerCall[] {
   return [...seen.values()];
 }
 
-/** `#2341 Rigger` → the role the call is for, falling back to the person's own. */
-export const callRoleName = (c: PlannerCall, m?: PlannerMember): string => c.crewRole?.name ?? m?.crewRole?.name ?? "";
+/** `#2341 Rigger` → the role the call is for, falling back to the person's own; neither says `No role`, never blank. */
+export const callRoleName = (c: PlannerCall, m?: PlannerMember): string => c.crewRole?.name ?? m?.crewRole?.name ?? "No role";
 export const callTimes = (c: { startTime?: string | null; endTime?: string | null }): string =>
   c.startTime || c.endTime ? `${c.startTime ?? "—"}–${c.endTime ?? "—"}` : "";
 

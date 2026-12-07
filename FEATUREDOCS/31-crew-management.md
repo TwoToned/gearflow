@@ -576,6 +576,8 @@ legend are gone (every block prints its own word).
   the same transaction as the OFFERED patch (a yes that lands between the
   action's read and its write wins). `cancelManyNative` also clears the call's
   `responseToken`.
+- **A call's role word** (`callRoleName`) is the call's role, else the person's, else `No role` — never
+  blank, so two calls for one person on one day never read the same on the grid or the sheet.
 - **The call sheet** shows role, times, status (with when it was offered) and
   the person's day, and the block ⋯ verbs as buttons (the same spec). It holds
   only ids and reads the call from the live data, so an Offer / Confirm shows the

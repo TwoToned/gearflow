@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // UX fidelity (spec §8): crew rows under a service (status that is a menu, ⋯ with the call verbs,
-// rate per unit, `+ Add crew · n needed`), the service row's crew cell, and the Project crew table.
+// rate per unit, `+ Add crew` under every service), the service row's crew cell, and the Crew view.
 // Menus are exercised by OPENING them.
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -14,8 +14,8 @@ import { LineRowList } from "@/components/ui/line-row";
 import { logisticsColumns, logisticsLeadColumn, serviceRow } from "../service-rows";
 import { serviceCells } from "../service-cells";
 import { crewChildRows } from "../crew-children";
-import { ProjectCrewSection, projectCrewSummary } from "../project-crew";
-import type { CrewAssignmentRow } from "../people-view";
+import { CrewView, crewRow as crewViewRow, groupCrewByDay, projectCrewSummary, type CrewAssignmentRow } from "../crew-view";
+import { useRowSelection } from "@/lib/primitives/use-row-selection";
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
@@ -86,6 +86,29 @@ describe("crew rows under a service", () => {
     expect(within(menu).queryByRole("menuitem", { name: "Pending" })).toBeNull();
     await user.click(within(menu).getByRole("menuitem", { name: "Offered" }));
     expect(onSetStatus).toHaveBeenCalledWith(expect.objectContaining({ id: "a2" }), "OFFERED");
+    // The menu says what a hand-set does: no mail.
+  });
+
+  it("the status menu says nobody is emailed", async () => {
+    const user = userEvent.setup();
+    render(<Harness s={service()} />);
+    await user.click(screen.getByRole("button", { name: "Expand" }));
+    await user.click(screen.getByRole("button", { name: "Priya K status" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText("Sets the status. Nobody is emailed.")).toBeTruthy();
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Pending", "Offered", "Accepted", "Declined", "Cancelled", "Completed"]);
+  });
+
+  it("a fully crewed service still offers + Add crew, and a service with no crew is expandable to add some", async () => {
+    const user = userEvent.setup();
+    const full = service({ crewCountRequired: 2, crewAssignments: service().crewAssignments.map((a) => ({ ...a, status: "CONFIRMED" })) });
+    const { unmount } = render(<Harness s={full} />);
+    await user.click(screen.getByRole("button", { name: "Expand" }));
+    expect(screen.getByRole("button", { name: "+ Add crew" })).toBeTruthy();
+    unmount();
+    render(<Harness s={service({ crewCountRequired: 0, crewAssignments: [] })} />);
+    await user.click(screen.getByRole("button", { name: "Expand" }));
+    expect(screen.getByRole("button", { name: "+ Add crew" })).toBeTruthy();
   });
 
   it("the crew row ⋯ (its own column, not the status cell) carries the call verbs: a PENDING call can be sent an offer, removal is last", async () => {
@@ -112,7 +135,7 @@ describe("crew rows under a service", () => {
   });
 });
 
-describe("Project crew", () => {
+describe("Crew view", () => {
   it("summarises the crew, and labour only when every row carries its pay", () => {
     expect(projectCrewSummary([crewRow("a", { status: "CONFIRMED" }), crewRow("b")])).toBe("2 on the job · 1 confirmed · est. labour $900.00");
     const { estimatedCost: _e, ...noPay } = crewRow("c");
@@ -120,33 +143,45 @@ describe("Project crew", () => {
     expect(projectCrewSummary([crewRow("a"), noPay as CrewAssignmentRow])).toBe("2 on the job · 0 confirmed");
   });
 
-  it("lists role, service and availability, offers Offer all · n, and its status is a menu", async () => {
-    const user = userEvent.setup();
-    const onOfferAll = vi.fn();
-    const onSetStatus = vi.fn();
-    render(
-      <ProjectCrewSection
-        crew={[crewRow("Sam"), crewRow("Priya", { status: "CONFIRMED" })]}
-        services={[service()]}
-        conflicts={{ Sam: { severity: "soft", label: "Pencilled: #2411" } }}
-        menuFor={() => undefined}
-        onSetStatus={onSetStatus}
-        onOpen={() => {}}
+  it("groups calls by the day they start, Whole job last for calls on no service", () => {
+    const g = groupCrewByDay([
+      crewRow("late", { startDate: "2026-11-13T00:00:00.000Z" }),
+      crewRow("job", { serviceId: null, service: null, startDate: null }),
+      crewRow("early"),
+      crewRow("pm", { isProjectManager: true }),
+    ]);
+    expect(g.map((x) => x.key)).toEqual(["2026-11-11", "2026-11-13", "whole"]);
+    expect(g[2].title).toBe("Whole job");
+    expect(g[0].rows.map((r) => r.id)).toEqual(["pm", "early"]);
+  });
+
+  function View({ onSetStatus, onOffer }: { onSetStatus: (id: string, st: string) => void; onOffer: () => void }) {
+    const rows = [crewRow("Sam"), crewRow("Priya", { status: "CONFIRMED" }), crewRow("Jo", { serviceId: null, service: null })];
+    const selection = useRowSelection(rows.map((r) => r.id));
+    return (
+      <CrewView
+        rows={rows}
+        selection={selection}
+        rowFor={(a) => crewViewRow(a, { conflict: a.id === "Sam" ? { severity: "soft", label: "Pencilled: #2411" } : undefined, onSetStatus: (st) => onSetStatus(a.id, st) })}
         offerCount={1}
-        onOfferAll={onOfferAll}
+        onOffer={onOffer}
         onMessage={() => {}}
-        onRequestAvailability={() => {}}
-        onCallSheet={() => {}}
-      />,
+      />
     );
-    expect(screen.getByRole("heading", { name: /Project crew/ })).toBeTruthy();
+  }
+
+  it("lists Name · Role · Service · When · Status, flags clashes, sends offers, and its status is a menu", async () => {
+    const user = userEvent.setup();
+    const onSetStatus = vi.fn();
+    const onOffer = vi.fn();
+    render(<View onSetStatus={onSetStatus} onOffer={onOffer} />);
+    for (const h of ["Name", "Role", "Service", "When", "Status"]) expect(screen.getAllByText(h).length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: /Whole job/ })).toBeTruthy();
     expect(screen.getByText("Pencilled: #2411")).toBeTruthy();
-    for (const h of ["Role", "Service", "When", "Availability", "Status"]) expect(screen.getAllByText(h).length).toBeGreaterThan(0);
-    await user.click(screen.getByRole("button", { name: "Offer all · 1" }));
-    expect(onOfferAll).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Call sheet" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Send 1 offer" }));
+    expect(onOffer).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole("button", { name: "Sam K status" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Offered" }));
-    expect(onSetStatus).toHaveBeenCalledWith(expect.objectContaining({ id: "Sam" }), "OFFERED");
+    await user.click(await screen.findByRole("menuitem", { name: "Confirmed" }));
+    expect(onSetStatus).toHaveBeenCalledWith("Sam", "CONFIRMED");
   });
 });

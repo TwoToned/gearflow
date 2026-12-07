@@ -49,7 +49,7 @@ export function CaseChips({
       title={disabled ? "Sealed — unseal it to pack more" : undefined}
       onClick={() => onChoose(nextCaseChoice(choice, clicked))}
       className={cn(
-        "inline-flex min-h-11 items-center gap-1.5 text-caption font-medium [@media(pointer:fine)]:min-h-8",
+        "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap text-caption font-medium [@media(pointer:fine)]:min-h-8",
         filled
           ? cn("rounded-full border px-3", active ? "border-control-line bg-elev text-ink" : "border-line-2 text-muted hover:text-ink")
           : cn("border-b-2 px-1", active ? "border-red text-ink" : "border-transparent text-muted hover:text-ink"),
@@ -61,12 +61,17 @@ export function CaseChips({
     </button>
   );
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-3">
-      <span className="text-caption text-muted">{label}</span>
+    // On a phone the underlined words are ONE sideways strip (a job with six cases wrapped to five 44px rows).
+    <div
+      role="group"
+      aria-label={label}
+      className={cn("flex items-center gap-3", filled ? "flex-wrap" : "no-scrollbar max-md:w-full max-md:overflow-x-auto md:flex-wrap")}
+    >
+      <span className="shrink-0 whitespace-nowrap text-caption text-muted">{label}</span>
       {word("loose", "Loose", null, choice === null, null)}
       {cases.map((c) => word(c.id, c.label, c.packed, choice === c.id, c.id, !!c.sealed && choice !== c.id))}
       {onNew && (
-        <button type="button" onClick={onNew} className="inline-flex min-h-11 items-center gap-1 text-caption text-muted hover:text-ink [@media(pointer:fine)]:min-h-8">
+        <button type="button" onClick={onNew} className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap text-caption text-muted hover:text-ink [@media(pointer:fine)]:min-h-8">
           <Plus aria-hidden="true" className="size-3.5" /> New
         </button>
       )}

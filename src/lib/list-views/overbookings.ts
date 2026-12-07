@@ -81,10 +81,10 @@ export const OVERBOOKING_ITEM_SORT_KEY = "what";
 
 /** Model (the kind is an inline dot-word after it) · Short by · Jobs (links) · Dates · Sub-hire. */
 export const OVERBOOKING_COLUMNS: FactColumn[] = [
-  { id: "short", header: "Short by", align: "end" },
-  { id: "jobs", header: "Jobs" },
-  { id: "when", header: "Dates", sortKey: "when" },
-  { id: "subhire", header: "Sub-hire" },
+  { id: "short", header: "Short by", align: "end", nowrap: true },
+  { id: "jobs", header: "Jobs", className: "min-w-40" },
+  { id: "when", header: "Dates", sortKey: "when", nowrap: true },
+  { id: "subhire", header: "Sub-hire", nowrap: true },
 ];
 
 /**

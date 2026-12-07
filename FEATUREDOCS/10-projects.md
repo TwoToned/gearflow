@@ -1249,9 +1249,11 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
   order status. Kind tags (`RowKindTag`, one renderer `KindTag`, a tinted tag right after the title, prototype `.tag-kit` /
   `.tag-grp` / `.tag-sub`, so a kit never reads like a group): `Kit` (amber), `Sub-hire` (purple), `Custom` · `Container` ·
   `Sale · new stock` (neutral), `Sale · from fleet` (amber); a Project Group head says `Group · n` (blue) and a sub-hire
-  order head `Sub-hire`. A Project Group head is a line in its category (its box in the same select column, no band); its
-  members render one level in (`↳`, indented, quieter), as kit members and accessories do under their line, and a kit
-  member of a kit-priced kit prints `in kit` under Unit and Total. **Availability** is derived from the one overbooking sweep (`reconstructOverbookedStatus` fills an optional
+  order head `Sub-hire`. A category head is a `card` band (semibold, count pill); a Project Group / sub-hire head is a
+  container line in its category (its box in the same select column, no band, led by its icon, semibold), as is a kit row
+  (`Package` icon). Its members step in one level WITH their box (the box moves into the title cell after a guide rail
+  under the parent's box; quieter words), as kit members and accessories do under their line, and a kit member of a
+  kit-priced kit prints `in kit` under Unit and Total. **Availability** is derived from the one overbooking sweep (`reconstructOverbookedStatus` fills an optional
   `stockOut` map with `stockPositionOf(effective, booked)`; `useNativeEquipmentTab` returns it as `stockMap`): `2 of 10 free`,
   `Short 2`, `External · <supplier>`, `30 to sell`, `All free` (a group), `Free` (a container). **Sub-line** (`subtitleOf`):
   kit `n items · kit price|itemised`; sub-hire `SH-0012 · via Supplier · n items`; serials (collapsing to `n serials assigned`

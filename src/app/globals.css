@@ -560,3 +560,12 @@ body {
     display: none;
   }
 }
+
+/* Phone: a pinned dock (`PinnedAboveBottomNav`: a list's + New, a job tab's add bar, BulkBar, the warehouse stage bar)
+   floats over the end of the page. It publishes its height as --pinned-dock-h, and the shell's scroll area adds it to
+   its bottom padding so the last row always scrolls clear of the bar. Unset = the plain 1rem. */
+@media (max-width: 859px) {
+  main[data-slot="app-main"] {
+    padding-bottom: calc(1rem + var(--pinned-dock-h, 0px));
+  }
+}

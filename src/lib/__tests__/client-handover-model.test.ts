@@ -5,7 +5,7 @@ import {
 } from "../logistics-model";
 import { quickAddValues } from "@/components/projects/logistics/use-quick-add";
 import { whereLine } from "@/components/projects/logistics/service-rows";
-import { serviceResults } from "@/components/projects/logistics/add-service-bar";
+import { serviceAddResults } from "@/components/projects/logistics/add-service";
 
 const svc = (o: Partial<LogisticsService>): LogisticsService => ({
   id: "s", type: "CLIENT_PICKUP", title: "t", date: null, endDate: null, startTime: null, endTime: null,
@@ -39,9 +39,9 @@ describe("client pick up / drop off (model)", () => {
     expect(byId("b")?.offsetDays).toBe(-1);
   });
 
-  it("the AddBar offers both as chips and results", () => {
-    expect(serviceResults("", "clientpickup", []).map((r) => r.title)).toEqual(["Client pick up"]);
-    expect(serviceResults("client", null, []).map((r) => r.title).sort()).toEqual(["Client drop off", "Client pick up"]);
+  it("the add menu lists both and typing narrows to them", () => {
+    expect(serviceAddResults("", []).map((r) => r.title)).toEqual(expect.arrayContaining(["Client pick up", "Client drop off"]));
+    expect(serviceAddResults("client", []).filter((r) => r.kind === "service").map((r) => r.title).sort()).toEqual(["Client drop off", "Client pick up"]);
   });
 
   it("quick add: our counter, one Warehouse person, no price, no truck", () => {

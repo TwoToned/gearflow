@@ -1,12 +1,9 @@
 "use client";
 
 /**
- * AddBar's Enter: create the service now with smart defaults. A template result
- * applies the template's own defaults on top. The toast offers Undo, which is
- * genuinely reversible here (a brand-new service has no crew or invoice to
- * lose), and remembers the new id so a second Enter can open it in the editor.
+ * The Logistics `+ Add` menu's pick: create the service now with smart defaults (a
+ * template's own defaults on top, a typed name as a Misc service), then open its sheet.
  */
-import * as React from "react";
 import { toast } from "sonner";
 
 import type { AddBarResult } from "@/components/ui/add-bar";
@@ -14,7 +11,7 @@ import { useProjectServiceWrites } from "@/hooks/use-project-service-writes";
 import { dayLabel, defaultServiceDay, TYPE_WORDS, type ServiceType } from "@/lib/logistics-model";
 import type { ProjectServiceFormValues } from "@/lib/validations/project-service";
 import { isClientServiceType } from "../../../../convex/lib/serviceTypes";
-import { parseResultId, type ServiceTemplateLite } from "./add-service-bar";
+import { parseResultId, type ServiceTemplateLite } from "./add-service";
 import { refreshLogistics } from "./use-logistics-writes";
 
 export interface QuickAddContext {
@@ -90,40 +87,47 @@ export function quickAddValues(
   };
 }
 
+/**
+ * Picking a menu row: create the service now with the defaults, then open its sheet
+ * (one action). The toast's Undo is the server's exact `undoCreateServiceNative` (ids
+ * only; it refuses once the service was edited, crewed or linked).
+ */
 export function useQuickAdd(ctx: QuickAddContext, onOpenEditor: (serviceId: string) => void) {
   const svc = useProjectServiceWrites();
-  const created = React.useRef(new Map<string, string>());
 
   async function add(r: AddBarResult): Promise<void> {
     const parsed = parseResultId(r.id);
     const tpl = "templateId" in parsed ? ctx.templates.find((t) => t.id === parsed.templateId) : undefined;
-    const type = "type" in parsed ? parsed.type : tpl?.type;
+    const type: ServiceType | undefined = "type" in parsed ? parsed.type : "ownTitle" in parsed ? "MISC" : tpl?.type;
     if (!type) return;
     try {
       const values = quickAddValues(type, ctx, tpl);
-      const { id } = await svc.create(ctx.projectId, values);
-      created.current.set(r.id, id);
+      if ("ownTitle" in parsed) values.title = parsed.ownTitle;
+      const created = await svc.create(ctx.projectId, values);
       refreshLogistics(ctx.projectId);
+      onOpenEditor(created.id);
       toast.success("Added " + values.title + " · " + dayLabel(String(values.date)), {
         action: {
           label: "Undo",
           onClick: () => {
-            svc.remove(id).then(
-              () => { refreshLogistics(ctx.projectId); toast.success("Undone"); },
-              (e: Error) => toast.error(e.message),
+            svc.undoCreate(created).then(
+              () => { refreshLogistics(ctx.projectId); toast.success("Undone · " + values.title + " removed"); },
+              (e: unknown) => toast.error(errorMessage(e)),
             );
           },
         },
       });
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(errorMessage(e));
     }
   }
 
-  function openEditor(r: AddBarResult): void {
-    const id = created.current.get(r.id);
-    if (id) onOpenEditor(id);
-  }
+  return { add };
+}
 
-  return { add, openEditor };
+/** A ConvexError's own words (its `data.message`), else the error's message. */
+function errorMessage(e: unknown): string {
+  const data = (e as { data?: { message?: string } | string }).data;
+  if (typeof data === "string") return data;
+  return data?.message ?? (e instanceof Error ? e.message : "Something went wrong");
 }

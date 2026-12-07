@@ -1,6 +1,7 @@
-import { CalendarClock, ChevronsDownUp, ChevronsUpDown, ClipboardList, Copy, FileText, GanttChart, MessageSquare, Printer, Send, Sparkles, Eye, EyeOff } from "lucide-react";
+import { CalendarClock, Filter, Search, ChevronsDownUp, ChevronsUpDown, ClipboardList, Copy, FileText, GanttChart, MessageSquare, Printer, Send, Sparkles, Eye, EyeOff } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec } from "@/lib/primitives/types";
+import { LANES, LANE_LABELS, type Lane } from "@/lib/logistics-model";
 
 export interface LogisticsPageCtx {
   hasServices: boolean;
@@ -97,4 +98,25 @@ function costEntry(c: LogisticsPageCtx): Entry {
 export function logisticsPageMenu(c: LogisticsPageCtx): ActionMenuSpec {
   const items = [...editEntries(c), ...organiseEntries(c), ...documentEntries(c), costEntry(c)];
   return { items: items.filter((i): i is ActionItem => !!i) };
+}
+
+/**
+ * Phone: the toolbar's search and `Filter ▾` live in ⋯ (a phone has no room for them on the
+ * bar). `Find…` reveals the search field; `Filter ▸` picks a lane, ticking the current one.
+ */
+export function withPhoneFindAndFilter(
+  spec: ActionMenuSpec,
+  c: { lane: Lane; onLane: (l: Lane) => void; onFind: () => void; showFilter: boolean },
+): ActionMenuSpec {
+  const find: ActionItem = { key: "find", label: "Find…", group: "edit", icon: Search, onSelect: c.onFind };
+  const filter: ActionItem = {
+    key: "filter",
+    label: "Filter",
+    group: "edit",
+    icon: Filter,
+    meta: c.lane === "all" ? undefined : LANE_LABELS[c.lane],
+    onSelect: () => {},
+    children: LANES.map((l) => ({ key: "lane-" + l, label: LANE_LABELS[l], group: "edit" as const, current: l === c.lane, onSelect: () => c.onLane(l) })),
+  };
+  return { items: [find, ...(c.showFilter ? [filter] : []), ...spec.items] };
 }

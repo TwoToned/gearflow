@@ -35,3 +35,22 @@ export function serviceTypeToPhase(type: string): string {
     default: return "FULL_DURATION"; // MISC
   }
 }
+
+/** A crew call's clock times on a service: its work window, or for a DELIVERY / PICKUP with
+ *  no window, `scheduledTime` → +1 hr. One definition for the service write path and
+ *  `crewAssignmentsWrites.createManyNative` (adding crew to a service). */
+export function deriveCrewTimes(
+  startTime: string | undefined,
+  endTime: string | undefined,
+  scheduledTime: string | undefined,
+  type: string,
+): { crewStart: string | null; crewEnd: string | null } {
+  if (startTime) return { crewStart: startTime, crewEnd: endTime || null };
+  if ((type === "DELIVERY" || type === "PICKUP") && scheduledTime) {
+    const [h, m] = scheduledTime.split(":").map(Number);
+    const endH = (h + 1) % 24;
+    const padded = `${String(endH).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    return { crewStart: scheduledTime, crewEnd: padded };
+  }
+  return { crewStart: null, crewEnd: null };
+}

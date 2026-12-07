@@ -6,7 +6,7 @@
  * window, the rate per unit (individual crew pay: present only when the server
  * sent it), a status word that is its own menu, and a ⋯ with the call verbs
  * (`crewActions`, which reads the ONE crew-call table). Beneath them,
- * `+ Add crew · n needed` and `Request availability`.
+ * `+ Add crew` (under every service), `Send n offers` and `Request availability`.
  *
  * Built from the same `LogisticsService` the parent row reads; the only
  * extra lookups are the project-crew row (email, times, phase) and the
@@ -15,11 +15,10 @@
 import { PersonAvatar } from "@/components/ui/avatar";
 import { crewShort, rateText, type LogisticsAssignment, type LogisticsService } from "@/lib/logistics-model";
 import type { ActionMenuSpec, Fact, LineRowData } from "@/lib/primitives/types";
-import { CREW_STATUSES } from "@/lib/row-actions/crew";
 import { getStatusIntent } from "@/lib/status-colors";
 import { assignmentStatusLabels, phaseLabels } from "@/lib/status-labels";
-import type { CrewAssignmentRow } from "./people-view";
-import { StatusAndActions } from "./crew-ui";
+import type { CrewAssignmentRow } from "./crew-view";
+import { CrewStatusMenu } from "./crew-ui";
 import type { Conflict } from "./use-logistics-data";
 
 export interface CrewChildDeps {
@@ -29,12 +28,12 @@ export interface CrewChildDeps {
   /** Absent = the caller cannot change a status: the word is plain. */
   onSetStatus?: (assignment: LogisticsAssignment, status: string) => void;
   onAddCrew?: () => void;
+  /** Opens the send-offers confirm for these PENDING calls (absent = no link). */
+  onSendOffers?: (ids: string[]) => void;
   onRequestAvailability?: () => void;
 }
 
 const personName = (a: LogisticsAssignment) => `${a.crewMember.firstName} ${a.crewMember.lastName}`;
-
-const STATUS_OPTIONS = CREW_STATUSES.map((s) => ({ key: s, label: assignmentStatusLabels[s] }));
 
 function windowText(row: CrewAssignmentRow | undefined): string {
   if (!row) return "";
@@ -85,14 +84,7 @@ function crewChildRow(s: LogisticsService, a: LogisticsAssignment, d: CrewChildD
       crew: <span className="text-table-cell text-ink-2">{row?.crewRole?.name ?? s.crewRole?.name ?? ""}</span>,
       // The rate per unit; a call with pay withheld (or none resolved) prints nothing, never `$0`.
       charge: <span className="font-mono text-table-cell tabular-nums text-ink-2">{rate ?? ""}</span>,
-      status: (
-        <StatusAndActions
-          status={status}
-          options={STATUS_OPTIONS.filter((o) => o.key !== a.status)}
-          onSelect={d.onSetStatus ? (k) => d.onSetStatus!(a, k) : undefined}
-          label={`${personName(a)} status`}
-        />
-      ),
+      status: <CrewStatusMenu status={a.status} name={personName(a)} onSelect={d.onSetStatus ? (k) => d.onSetStatus!(a, k) : undefined} />,
     },
   };
 }
@@ -105,31 +97,35 @@ function ActionLink({ onClick, children }: { onClick: () => void; children: Reac
   );
 }
 
-/** The footer under a service's crew: `+ Add crew · 1 needed` and `Request availability`. */
+/**
+ * The link row under EVERY service's crew: `+ Add crew` (`· n needed` when short), `Send n offers`
+ * when calls wait on one, and `Request availability`.
+ */
 function footerRow(s: LogisticsService, d: CrewChildDeps): LineRowData | null {
   if (!d.onAddCrew && !d.onRequestAvailability) return null;
   const short = crewShort(s);
+  const pending = s.crewAssignments.filter((a) => a.status === "PENDING").map((a) => a.id);
   return {
     id: `${s.id}:crew-actions`,
     kind: "crew",
-    title: "",
+    // The links sit in the wide title column (one line, never squeezed into the Crew cell).
+    title: "Add crew",
+    titleNode: (
+      <span className="flex items-center gap-x-4 whitespace-nowrap">
+        {d.onAddCrew && <ActionLink onClick={d.onAddCrew}>{short > 0 ? `+ Add crew · ${short} needed` : "+ Add crew"}</ActionLink>}
+        {d.onSendOffers && pending.length > 0 && <ActionLink onClick={() => d.onSendOffers!(pending)}>{`Send ${pending.length} offer${pending.length === 1 ? "" : "s"}`}</ActionLink>}
+        {d.onRequestAvailability && <ActionLink onClick={d.onRequestAvailability}>Request availability</ActionLink>}
+      </span>
+    ),
     facts: {},
     selectable: false,
-    cells: {
-      crew: (
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {d.onAddCrew && <ActionLink onClick={d.onAddCrew}>{short > 0 ? `+ Add crew · ${short} needed` : "+ Add crew"}</ActionLink>}
-          {d.onRequestAvailability && <ActionLink onClick={d.onRequestAvailability}>Request availability</ActionLink>}
-        </span>
-      ),
-    },
   };
 }
 
-/** The expanded rows for a service; undefined when it has no crew and nothing to add (the row is then not expandable). */
+/** The expanded rows for a service: its calls, then the link row (so every service can take crew). */
 export function crewChildRows(s: LogisticsService, d: CrewChildDeps): LineRowData[] | undefined {
   const rows = s.crewAssignments.map((a) => crewChildRow(s, a, d));
   const footer = footerRow(s, d);
-  if (rows.length === 0 && !(footer && crewShort(s) > 0)) return undefined;
-  return footer ? [...rows, footer] : rows;
+  const all = footer ? [...rows, footer] : rows;
+  return all.length ? all : undefined;
 }

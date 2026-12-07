@@ -82,7 +82,7 @@ export function CrewSection(props: {
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="line" size="sm" className="touch-target" onClick={onPick}>
           <Plus className="mr-1.5 h-3.5 w-3.5" />
-          {short > 0 ? `Pick crew · ${short} needed` : "Pick crew"}
+          {short > 0 ? `Add crew · ${short} needed` : "Add crew"}
         </Button>
         {hasPending && (
           <Button type="button" variant="line" size="sm" disabled={s.crewStatus.isPending} onClick={() => onBulk("OFFERED")}>

@@ -80,7 +80,7 @@ describe("Equipment text lines and category subtitles (desktop)", () => {
       expect(row.textContent).not.toMatch(/\$/);
     }
     expect(textRow("gt").getAttribute("data-depth")).toBe("1");
-    expect(textRow("gt").querySelector("[data-child-glyph]")).toBeTruthy();
+    expect(textRow("gt").querySelector("[data-nest-rail]")).toBeTruthy();
     // A gear row still has its box; the text row spans the fact columns.
     expect(within(document.querySelector("tr[data-row-id='a']") as HTMLElement).getByRole("checkbox")).toBeTruthy();
     expect(textRow("t1").querySelectorAll("td")).toHaveLength(3);

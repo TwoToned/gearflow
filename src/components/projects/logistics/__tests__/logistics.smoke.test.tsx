@@ -43,9 +43,8 @@ vi.mock("@/hooks/use-project-services", () => ({ refreshProjectServices: vi.fn()
 
 import { LogisticsDatesSheet, type ScheduleSnapshot } from "../dates-sheet";
 import { DayMode } from "../day-mode";
-import { LaneBar } from "../lane-bar";
+import { LaneBar, LaneFilter } from "../lane-bar";
 import { SendOffersDialog } from "../send-offers-dialog";
-import { AddServicePhoneBar, serviceResults } from "../add-service-bar";
 import { Timeline } from "../timeline";
 import { logisticsColumns, serviceRow } from "../service-rows";
 import { groupByDay } from "@/lib/logistics-model";
@@ -109,7 +108,7 @@ describe("Timeline (desktop)", () => {
     render(<TimelineHarness onEdit={() => {}} />);
     await user.click(screen.getByRole("button", { name: "Delivery actions" }));
     expect(await screen.findByRole("menuitem", { name: /Edit/ })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /Pick crew · 1 needed/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /Add crew · 1 needed/ })).toBeTruthy();
     const items = screen.getAllByRole("menuitem").map((i) => i.textContent);
     expect(items[items.length - 1]).toMatch(/Delete/);
   });
@@ -136,7 +135,7 @@ describe("Timeline (desktop)", () => {
 });
 
 describe("DayMode (phone)", () => {
-  function Day({ day = "2026-11-11" }: { day?: string }) {
+  function Day({ day = "2026-11-11", onSetCrewStatus, onAddCrew }: { day?: string; onSetCrewStatus?: (id: string, cur: string, st: string) => void; onAddCrew?: (id: string) => void }) {
     const groups = groupByDay(services);
     const selection = useRowSelection(services.map((s) => s.id));
     return (
@@ -148,57 +147,63 @@ describe("DayMode (phone)", () => {
         menuFor={(s) => serviceActions(s, { onEdit: () => {}, onSetStatus: () => {} })}
         onOpen={() => {}}
         onOpenOrder={() => {}}
+        onSetCrewStatus={onSetCrewStatus}
+        onAddCrew={onAddCrew}
       />
     );
   }
 
-  it("shows the day's cards with the call time in mono, directions and a crew list; row menu is a bottom sheet", async () => {
+  it("shows the day's cards with the call time in mono and directions; row menu is a bottom sheet", async () => {
     mobile.value = true;
     const user = userEvent.setup();
     render(<Day />);
     expect(screen.getAllByText("08:00 – 16:00").length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Directions" })[0].getAttribute("href")).toContain("-33.8,151.2");
-    expect(screen.getByText(/Crew on the day/)).toBeTruthy();
+    // The crew live on their card now: no second list beneath.
+    expect(screen.queryByText(/Crew on the day/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Delivery actions" }));
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByText("Edit")).toBeTruthy();
   });
+
+  it("each card lists its crew with a status menu (no mail) and its own + Add crew", async () => {
+    mobile.value = true;
+    const user = userEvent.setup();
+    const onSetCrewStatus = vi.fn();
+    const onAddCrew = vi.fn();
+    render(<Day onSetCrewStatus={onSetCrewStatus} onAddCrew={onAddCrew} />);
+    const statusButtons = screen.getAllByRole("button", { name: / status$/ });
+    expect(statusButtons.length).toBeGreaterThan(0);
+    await user.click(statusButtons[0]);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText("Sets the status. Nobody is emailed.")).toBeTruthy();
+    await user.click(within(menu).getAllByRole("menuitem")[0]);
+    expect(onSetCrewStatus).toHaveBeenCalledTimes(1);
+    await user.click(screen.getAllByRole("button", { name: /^\+ Add crew/ })[0]);
+    expect(onAddCrew).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("LaneBar", () => {
-  it("lanes are words with the active one pressed; the needs word sets the Needs crew lane", async () => {
+  it("the views are words (Timeline, Crew n); the needs word filters to Needs crew", async () => {
+    const onView = vi.fn();
+    const onNeeds = vi.fn();
+    const user = userEvent.setup();
+    render(<LaneBar view="timeline" onView={onView} crewCount={7} onNeeds={onNeeds} needs="3 short of crew · 1 unanswered" />);
+    expect(screen.getByRole("button", { name: "Timeline" }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: /^Crew\s*7$/ }));
+    expect(onView).toHaveBeenCalledWith("people");
+    await user.click(screen.getByRole("button", { name: /3 short of crew/ }));
+    expect(onNeeds).toHaveBeenCalledTimes(1);
+  });
+
+  it("the lanes are one Filter menu", async () => {
     const onLane = vi.fn();
     const user = userEvent.setup();
-    render(<LaneBar view="timeline" onView={() => {}} lane="all" onLane={onLane} needs="3 short of crew · 1 unanswered" />);
-    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
-    await user.click(screen.getByRole("button", { name: "Transport" }));
+    render(<LaneFilter lane="all" onLane={onLane} />);
+    await user.click(screen.getByRole("button", { name: /Filter/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Transport" }));
     expect(onLane).toHaveBeenCalledWith("transport");
-    await user.click(screen.getByRole("button", { name: /3 short of crew/ }));
-    expect(onLane).toHaveBeenCalledWith("needs");
-  });
-});
-
-describe("AddServiceBar results", () => {
-  it("Call is a one-level choice, never a silent default", () => {
-    expect(serviceResults("", "call", []).map((r) => r.title)).toEqual(["Bump in", "Bump out"]);
-    expect(serviceResults("", "delivery", []).map((r) => r.id)).toEqual(["type:DELIVERY"]);
-  });
-  it("templates are results under their own kind and typing narrows", () => {
-    const tpl = [{ id: "t1", type: "LABOUR" as const, title: "Rigging crew", isActive: true }];
-    expect(serviceResults("rig", null, tpl).map((r) => r.id)).toEqual(["tpl:t1"]);
-    expect(serviceResults("", "labour", tpl).map((r) => r.title)).toEqual(["Labour", "Rigging crew"]);
-  });
-});
-
-describe("AddServicePhoneBar (phone)", () => {
-  it("is a solid primary button pinned to <body> (not an in-flow outline pill) and opens the add command", async () => {
-    const { container } = render(<AddServicePhoneBar templates={[]} onAdd={vi.fn()} onOpenEditor={vi.fn()} />);
-    const button = screen.getByRole("button", { name: /Add service/ });
-    // Portaled by PinnedAboveBottomNav: fixed above the bottom nav, outside the tab's own tree.
-    expect(container.contains(button)).toBe(false);
-    expect(button.closest(".fixed")).toBeTruthy();
-    await userEvent.click(button);
-    expect(await screen.findByRole("combobox")).toBeTruthy();
   });
 });
 

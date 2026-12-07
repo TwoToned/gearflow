@@ -6,7 +6,7 @@
  * it, so the menu never offers a verb the write would skip. Plain module: no
  * Convex runtime import, so `src/` can use it.
  */
-export type CrewCallVerb = "offer" | "confirm" | "unconfirm" | "cancel";
+export type CrewCallVerb = "offer" | "confirm" | "unconfirm" | "cancel" | "set";
 
 const FROM: Record<CrewCallVerb, ReadonlySet<string>> = {
   // A call still waiting on an offer, or a resend of one already out.
@@ -17,6 +17,9 @@ const FROM: Record<CrewCallVerb, ReadonlySet<string>> = {
   unconfirm: new Set(["CONFIRMED"]),
   // Anything still standing; declined / completed / cancelled calls stay as they are.
   cancel: new Set(["PENDING", "OFFERED", "ACCEPTED", "CONFIRMED"]),
+  // Set the status by hand (Logistics' crew status menu, `setStatusManyNative`): a manual override,
+  // allowed from every status. Nobody is emailed and it has an exact Undo, so nothing needs gating.
+  set: new Set(["PENDING", "OFFERED", "ACCEPTED", "DECLINED", "CONFIRMED", "CANCELLED", "COMPLETED"]),
 };
 
 /** Cancelling a call in one of these tells the crew member (the offer reached them). */

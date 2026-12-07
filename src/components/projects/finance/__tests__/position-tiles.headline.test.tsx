@@ -15,18 +15,20 @@ function headline(text: string) {
 }
 
 describe("TileHeadline", () => {
-  it("prints the whole amount, with the `of …` reference as its own muted part, and never truncates on a phone", () => {
+  it("prints the whole amount, with the `of …` reference as its own muted part, and never truncates at any width", () => {
     const dd = headline("$784.71 of $3,138.85");
     expect(dd.textContent).toBe("$784.71 of $3,138.85");
-    expect(dd.className).not.toMatch(/(^|\s)truncate(\s|$)/);
-    const ref = dd.querySelector("span")!;
+    expect(dd.className).not.toMatch(/truncate/);
+    const [figure, ref] = dd.querySelectorAll("span");
+    expect(figure.textContent).toBe("$784.71");
     expect(ref.textContent).toBe("of $3,138.85");
-    expect(ref.className).toContain("max-md:text-muted");
+    expect(ref.className).toContain("text-muted");
+    expect(ref.className).toContain("whitespace-nowrap");
   });
 
   it("a headline with no reference is one figure", () => {
     const dd = headline("75%");
     expect(dd.textContent).toBe("75%");
-    expect(dd.querySelector("span")).toBeNull();
+    expect(dd.querySelectorAll("span")).toHaveLength(1);
   });
 });

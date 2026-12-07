@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Layers, Package, Truck } from "lucide-react";
 
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -23,11 +23,12 @@ import { cn } from "@/lib/utils";
  * 40 px ⋯ (D39). One level of 44 px children with no actions. Whole row opens;
  * calm language: hairlines, no card chrome, flags as dot-words, tags muted.
  *
- * Nesting (prototype `tr.child`): a child row (kit member, accessory) and every row of a nested section (a
- * Project Group's members, a sub-hire's lines) is indented one step per depth, led by a faint `↳` (an accessory
- * keeps its own circle instead), and quieter (ink-2, regular weight). The select column is one fixed 48 px
- * column for the header, every row, child and section head, so the boxes line up; the drag grip lives in the
- * title cell before the chevron (prototype `.grip`).
+ * Hierarchy: a category / case head is a tinted `card` band (semibold title, count pill), never a row look-alike.
+ * A container (a kit row, a Project Group or sub-hire head) is a semibold title led by its kind icon. A nested row
+ * (kit member, accessory, a group's member) steps in one 28 px step per depth WITH its box: a top-level row's box
+ * sits in the fixed 48 px select column (header, rows, heads line up there); a nested row's box moves into its
+ * title cell, after a 1 px guide rail under its parent's box (`NestRails`), and its words are quieter (ink-2,
+ * regular). The drag grip lives in the title cell before the chevron (prototype `.grip`).
  *
  * Render rows inside `<LineRowList>`, which supplies the table (desktop) or
  * the list (phone) and the select-page header.
@@ -72,19 +73,54 @@ function useRowExpansion(id: string, expansion: RowExpansion | undefined): [bool
   return [expanded, set];
 }
 
-/** Desktop title-cell indent per depth (one 40px step, prototype `padding-left:40px`). */
-const INDENT = ["", "pl-10", "pl-20", "pl-30"] as const;
-/** Phone child indent per depth (prototype `.lrow.child{padding-left:40px}`). */
-const PHONE_INDENT = ["pl-4", "pl-10", "pl-16", "pl-24"] as const;
+/**
+ * Nesting geometry (desktop): a nested row's title cell pads by depth and its box (`-ml-3` into the pad) lands one
+ * 28 px step right of its parent's box: depth 1 at x+30, depth 2 at x+58 of the title cell (the top-level box is
+ * the select column's, at 26 px). `LINK_PAD` lines an action row / chip row up with the members' titles.
+ */
+const INDENT = ["", "pl-5", "pl-12", "pl-19"] as const;
+const LINK_PAD = ["pl-8", "pl-13", "pl-20", "pl-27"] as const;
+/** Phone: one 36 px step per depth; the box starts at the pad (`PHONE_INDENT`), its centre 26 px + 36 per depth. */
+const PHONE_INDENT = ["pl-1", "pl-10", "pl-19", "pl-28"] as const;
+/** Phone: an action / chip row at a depth starts where that depth's titles do (after the box slot). */
+const PHONE_LINK_PAD = ["pl-10", "pl-22", "pl-31", "pl-40"] as const;
 const indentOf = (depth: number, table: readonly string[] = INDENT): string => table[Math.min(depth, table.length - 1)];
 
-/** The faint `↳` that marks a row as inside the one above it. */
-function ChildGlyph() {
+/**
+ * The guide rails of a nested row: one 1 px line per level, each under the box of the row it belongs to, so a
+ * kit's or group's members read as one block hanging off it. Desktop splits them: rail 1 (under a top-level box)
+ * lives in the select cell, rails 2+ in the title cell. Phone draws all of them in the card. The host is `relative`.
+ */
+function NestRails({ depth, at }: { depth: number; at: "select" | "title" | "phone" }) {
+  const levels = Array.from({ length: Math.max(depth, 0) }, (_, i) => i + 1);
+  const xs =
+    at === "select" ? (depth > 0 ? [25] : []) : at === "title" ? levels.filter((k) => k >= 2).map((k) => 28 * (k - 1) + 1) : levels.map((k) => 25 + 36 * (k - 1));
   return (
-    <span aria-hidden="true" data-child-glyph className="shrink-0 text-faint">
-      ↳
-    </span>
+    <>
+      {xs.map((x) => (
+        <span key={x} aria-hidden="true" data-nest-rail className="pointer-events-none absolute inset-y-0 w-px bg-line-2" style={{ left: x }} />
+      ))}
+    </>
   );
+}
+
+/** A nested row's box slot in its title cell: the box, or (nothing to tick) a same-width spacer so titles align. */
+function NestBox({ row, selection, selectable }: { row: LineRowData; selection?: RowSelection; selectable: boolean }) {
+  if (selection && selectable) return <SelectBox row={row} selection={selection} className="-my-2 -ml-3" />;
+  return <span aria-hidden="true" className="-ml-3 w-11 shrink-0" />;
+}
+
+/** The icon that leads a container's title: a kit, a Project Group, a sub-hire. */
+type ContainerKind = "kit" | "group" | "subhire";
+const CONTAINER_ICON = { kit: Package, group: Layers, subhire: Truck } as const;
+const rowContainer = (row: LineRowData): ContainerKind | undefined => (row.kind === "kit" || row.kind === "group" ? row.kind : undefined);
+const sectionContainer = (s: LineRowSectionData): ContainerKind | undefined =>
+  s.depth !== 1 ? undefined : s.kindTag?.tone === "purple" ? "subhire" : "group";
+
+function ContainerIcon({ kind }: { kind?: ContainerKind }) {
+  if (!kind) return null;
+  const Icon = CONTAINER_ICON[kind];
+  return <Icon aria-hidden="true" data-container-icon={kind} className="size-4 shrink-0 text-muted" />;
 }
 
 /** A fact column's header and cells: end-aligned figures, one line when `nowrap`, plus the column's own classes. */
@@ -191,11 +227,21 @@ function ChipList({ chips }: { chips: RowChip[] }) {
 /** The expanded chips: a full-width `<tr>` on desktop (`span` given), a block on phone. */
 function ChipRow({ chips, span, depth = 1 }: { chips?: RowChip[]; span?: number; depth?: number }) {
   if (!chips?.length) return null;
-  if (!span) return <div className={cn("bg-paper-2/40 py-1.5 pr-3", indentOf(depth, PHONE_INDENT))}><ChipList chips={chips} /></div>;
+  if (!span) {
+    return (
+      <div className={cn("relative py-1.5 pr-3", indentOf(depth, PHONE_LINK_PAD))}>
+        <NestRails depth={depth} at="phone" />
+        <ChipList chips={chips} />
+      </div>
+    );
+  }
   return (
     <tr data-chip-row>
-      <td />
-      <td colSpan={span} className={cn("py-1.5 pr-3", indentOf(depth))}><ChipList chips={chips} /></td>
+      <td className="relative"><NestRails depth={depth} at="select" /></td>
+      <td colSpan={span} className={cn("relative py-1.5 pr-3", indentOf(depth, LINK_PAD))}>
+        <NestRails depth={depth} at="title" />
+        <ChipList chips={chips} />
+      </td>
     </tr>
   );
 }
@@ -204,7 +250,9 @@ function ChipRow({ chips, span, depth = 1 }: { chips?: RowChip[]; span?: number;
 const hasExpansion = (row: LineRowData) => !!(row.children?.length || row.chips?.length);
 
 function Title({ row, linkRef, quiet }: { row: LineRowData; linkRef: React.Ref<HTMLAnchorElement>; quiet?: boolean }) {
-  const cls = cn("min-w-0 truncate text-ui-text", quiet ? "font-normal text-ink-2" : "font-medium text-ink");
+  // A container (kit, group) is semibold and never quiet; a nested plain line is quieter than a top-level one.
+  const container = !!rowContainer(row);
+  const cls = cn("min-w-0 truncate text-ui-text", container ? "font-semibold text-ink" : quiet ? "font-normal text-ink-2" : "font-medium text-ink");
   if (row.titleNode) return <span className="min-w-0 flex-1">{row.titleNode}</span>;
   return row.href ? (
     <Link ref={linkRef} href={row.href} className={cn(cls, "outline-none focus-visible:underline")}>
@@ -227,9 +275,10 @@ function useWholeRowOpen(row: LineRowData) {
 }
 
 /** The row's box. The Checkbox itself is 15 px on desktop and 22 px on a phone (prototype `.cb`). */
-function SelectBox({ row, selection }: { row: LineRowData; selection: RowSelection }) {
+function SelectBox({ row, selection, className }: { row: LineRowData; selection: RowSelection; className?: string }) {
   return (
     <Checkbox
+      className={className}
       aria-label={`Select ${row.title}`}
       checked={selection.isSelected(row.id)}
       // Radix fires onCheckedChange without the event, so read shift from the click.
@@ -310,19 +359,25 @@ function ChildActions({ child }: { child: LineRowData }) {
 /** A child row is ticked on its own when it is an accessory or `actioned` (unless `selectable: false`), or an `actioned` child (a Logistics crew call). */
 const isSelectableChild = (c: LineRowData) => (c.kind === "accessory" || c.actioned === true) && c.selectable !== false;
 
-/** A child row's title cell: lead, title (or node), flags, tags, extras, then the sub-line. */
-function ChildTitleCell({ child, columns, depth }: { child: LineRowData; columns: FactColumn[]; depth: number }) {
+/** A child row's title cell: rails, its box (or spacer), lead, then title (or node), flags, tags, extras over the sub-line. */
+function ChildTitleCell({ child, columns, depth, selection }: { child: LineRowData; columns: FactColumn[]; depth: number; selection?: RowSelection }) {
   return (
-    <td className={cn(TITLE_CELL, "text-table-cell text-ink-2", indentOf(depth))}>
-      <span className="flex min-w-0 items-center gap-2">
-        {child.lead ?? <ChildGlyph />}
-        <span className={cn("min-w-0 truncate", child.struck && "text-muted line-through")}>{child.titleNode ?? child.title}</span>
-        {child.kindTag && <KindTag tag={child.kindTag} />}
-        {child.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
-        <Tags tags={child.tags} hidden={hasTagColumn(columns)} />
-        {child.titleExtras}
-      </span>
-      {child.subtitle && <div className="truncate text-caption text-muted">{child.subtitle}</div>}
+    <td className={cn(TITLE_CELL, "relative text-table-cell text-ink-2", indentOf(depth))}>
+      <NestRails depth={depth} at="title" />
+      <div className="flex min-w-0 items-center gap-2">
+        <NestBox row={child} selection={selection} selectable={isSelectableChild(child)} />
+        {child.lead}
+        <div className="min-w-0 flex-1">
+          <span className="flex min-w-0 items-center gap-2">
+            <span className={cn("min-w-0 truncate", child.struck && "text-muted line-through")}>{child.titleNode ?? child.title}</span>
+            {child.kindTag && <KindTag tag={child.kindTag} />}
+            {child.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+            <Tags tags={child.tags} hidden={hasTagColumn(columns)} />
+            {child.titleExtras}
+          </span>
+          {child.subtitle && <div className="truncate text-caption text-muted">{child.subtitle}</div>}
+        </div>
+      </div>
     </td>
   );
 }
@@ -330,8 +385,11 @@ function ChildTitleCell({ child, columns, depth }: { child: LineRowData; columns
 function ChildLinkRow({ child, span, depth }: { child: LineRowData & { link: NonNullable<LineRowData["link"]> }; span: number; depth: number }) {
   return (
     <tr data-child-row data-link-row className="h-9">
-      <td />
-      <td colSpan={span - 1} className={indentOf(depth)}><LinkButton link={child.link} /></td>
+      <td className="relative"><NestRails depth={depth} at="select" /></td>
+      <td colSpan={span - 1} className={cn("relative", indentOf(depth, LINK_PAD))}>
+        <NestRails depth={depth} at="title" />
+        <LinkButton link={child.link} />
+      </td>
     </tr>
   );
 }
@@ -340,9 +398,9 @@ function ChildDesktop({ child, columns, span, selection, wrapChild, leadColumn, 
   if (child.link) return <ChildLinkRow child={child as LineRowData & { link: NonNullable<LineRowData["link"]> }} span={span + (leadColumn ? 1 : 0)} depth={depth} />;
   const tr = (
     <tr data-child-row data-depth={depth} data-row-id={wrapChild ? child.id : undefined} className="group/row h-11">
-      <td className={SELECT_CELL}>{selection && isSelectableChild(child) && <SelectBox row={child} selection={selection} />}</td>
+      <td className={cn(SELECT_CELL, "relative")}><NestRails depth={depth} at="select" /></td>
       {leadColumn && <td className={cn("px-2", leadColumn.className)}>{leadColumn.cell(child)}</td>}
-      <ChildTitleCell child={child} columns={columns} depth={depth} />
+      <ChildTitleCell child={child} columns={columns} depth={depth} selection={selection} />
       {columns.map((c) => (
         <td key={c.id} className={columnClass(c)}>
           <Cell row={child} id={c.id} />
@@ -368,23 +426,32 @@ function LeadingSlot({ row, leading }: { row: LineRowData; leading?: (row: LineR
   return leading ? <>{leading(row)}</> : null;
 }
 
-/** A row's title cell: (`↳` when nested) grip, toggle, leading slot, title, kind tag, flags, glyphs, tags, extras and the sub-line. */
-function RowTitleCell({ row, columns, leading, linkRef, toggle, grip, depth }: { row: LineRowData; columns: FactColumn[]; leading?: RowProps["leading"]; linkRef: React.Ref<HTMLAnchorElement>; toggle: React.ReactNode; grip: React.ReactNode; depth: number }) {
+/**
+ * A row's title cell: (nested: rails + its box) grip, toggle, leading slot, then the title line (container icon,
+ * title, kind tag, flags, glyphs, tags, extras) over the sub-line, which lines up under the title.
+ */
+function RowTitleCell({ row, columns, leading, linkRef, toggle, grip, depth, selection }: { row: LineRowData; columns: FactColumn[]; leading?: RowProps["leading"]; linkRef: React.Ref<HTMLAnchorElement>; toggle: React.ReactNode; grip: React.ReactNode; depth: number; selection?: RowSelection }) {
   return (
-    <td className={cn(TITLE_CELL, "py-1.5 pr-3", indentOf(depth))}>
+    <td className={cn(TITLE_CELL, "relative py-1.5 pr-3", indentOf(depth))}>
+      <NestRails depth={depth} at="title" />
       <div className="flex min-w-0 items-center gap-2">
-        {depth > 0 && <ChildGlyph />}
+        {depth > 0 && <NestBox row={row} selection={selection} selectable={row.selectable !== false} />}
         {grip}
         {toggle}
         <LeadingSlot row={row} leading={leading} />
-        <Title row={row} linkRef={linkRef} quiet={depth > 0} />
-        {row.kindTag && <KindTag tag={row.kindTag} />}
-        {row.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
-        <StateGlyphs glyphs={row.glyphs} />
-        <Tags tags={row.tags} hidden={hasTagColumn(columns)} />
-        {row.titleExtras}
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <ContainerIcon kind={rowContainer(row)} />
+            <Title row={row} linkRef={linkRef} quiet={depth > 0} />
+            {row.kindTag && <KindTag tag={row.kindTag} />}
+            {row.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+            <StateGlyphs glyphs={row.glyphs} />
+            <Tags tags={row.tags} hidden={hasTagColumn(columns)} />
+            {row.titleExtras}
+          </div>
+          {row.subtitle && <div className="truncate text-caption text-muted">{row.subtitle}</div>}
+        </div>
       </div>
-      {row.subtitle && <div className={cn("truncate text-caption text-muted", depth > 0 && "pl-5")}>{row.subtitle}</div>}
     </td>
   );
 }
@@ -400,11 +467,11 @@ function DesktopRow({ row, columns, selection, wrapRow, wrapChild, dragHandle, l
         onClick={open}
         className={cn("group/row h-12 border-t border-line hover:bg-elev", openable && "cursor-pointer")}
       >
-        <td className={SELECT_CELL}>
-          <MaybeSelect row={row} selection={selection} />
+        <td className={cn(SELECT_CELL, "relative")}>
+          {depth > 0 ? <NestRails depth={depth} at="select" /> : <MaybeSelect row={row} selection={selection} />}
         </td>
         {leadColumn && <td className={cn("px-2 py-1.5", leadColumn.className)}>{leadColumn.cell(row)}</td>}
-        <RowTitleCell row={row} columns={columns} leading={leading} linkRef={linkRef} toggle={toggle} grip={dragHandle?.(row)} depth={depth} />
+        <RowTitleCell row={row} columns={columns} leading={leading} linkRef={linkRef} toggle={toggle} grip={dragHandle?.(row)} depth={depth} selection={selection} />
         {columns.map((c) => (
           <td key={c.id} className={columnClass(c)}>
             <Cell row={row} id={c.id} />
@@ -433,7 +500,8 @@ function DesktopExpansion({ row, columns, selection, wrapChild, leadColumn, dept
 
 function PhoneChildLink({ link, depth }: { link: NonNullable<LineRowData["link"]>; depth: number }) {
   return (
-    <div data-child-row data-link-row className={cn("flex min-h-11 items-center bg-paper-2/40 pr-3", indentOf(depth, PHONE_INDENT))}>
+    <div data-child-row data-link-row className={cn("relative flex min-h-11 items-center pr-3", indentOf(depth, PHONE_LINK_PAD))}>
+      <NestRails depth={depth} at="phone" />
       <LinkButton link={link} className="min-h-11" />
     </div>
   );
@@ -457,9 +525,10 @@ function PhoneChildTail({ child }: { child: LineRowData }) {
 function PhoneChild({ child, selection, depth }: { child: LineRowData; selection?: RowSelection; depth: number }) {
   if (child.link) return <PhoneChildLink link={child.link} depth={depth} />;
   return (
-    <div data-child-row data-depth={depth} className={cn("flex min-h-11 items-center gap-2 bg-paper-2/40 py-1 pr-3 text-table-cell text-ink-2", indentOf(depth, PHONE_INDENT))}>
-      {!child.lead && <ChildGlyph />}
-      {selection && isSelectableChild(child) && <SelectBox row={child} selection={selection} />}
+    <div data-child-row data-depth={depth} className={cn("relative flex min-h-11 items-center gap-2 py-1 pr-3 text-table-cell text-ink-2", indentOf(depth, PHONE_INDENT))}>
+      <NestRails depth={depth} at="phone" />
+      {/* The box slot is kept when there is nothing to tick, so a kit's members line up with ticked siblings. */}
+      {selection && isSelectableChild(child) ? <SelectBox row={child} selection={selection} /> : <span aria-hidden="true" className="w-11 shrink-0" />}
       {child.lead}
       <span className={cn("min-w-0 flex-1 truncate", child.struck && "text-muted line-through")}>
         {child.titleNode ?? child.title}
@@ -472,14 +541,30 @@ function PhoneChild({ child, selection, depth }: { child: LineRowData; selection
   );
 }
 
+/**
+ * The phone card's title line: the title (and its container icon / glyphs) ONLY. The kind tag and flags never share
+ * it: on a 375px card `Sub-hire · Price hidden · Returned` squeezed `Digital Mixer` to nothing. They lead the sub-line.
+ */
 function TitleLine({ row, linkRef, quiet }: { row: LineRowData; linkRef: React.Ref<HTMLAnchorElement>; quiet?: boolean }) {
   return (
     <>
+      <ContainerIcon kind={rowContainer(row)} />
       <Title row={row} linkRef={linkRef} quiet={quiet} />
-      {row.kindTag && <KindTag tag={row.kindTag} />}
-      {row.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
       <StateGlyphs glyphs={row.glyphs} />
     </>
+  );
+}
+
+/** The phone card's sub-line: the kind tag and flag words first (one line, never wrapping), then the muted text. */
+function PhoneSubLine({ row, sub }: { row: LineRowData; sub: React.ReactNode }) {
+  const lead = !!(row.kindTag || row.flags?.length);
+  if (!lead) return sub ? <div className="truncate text-caption text-muted">{sub}</div> : null;
+  return (
+    <div className="flex min-w-0 items-center gap-1.5 text-caption text-muted">
+      {row.kindTag && <KindTag tag={row.kindTag} />}
+      {row.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+      {sub && <span className="min-w-0 truncate">{sub}</span>}
+    </div>
   );
 }
 
@@ -527,12 +612,12 @@ function PhoneRow({ row, columns, selection, wrapRow, leading, expansion, depth 
   const nested = depth > 0;
   const toggle = hasExpansion(row) ? <ExpandToggle open={expanded} onToggle={() => setExpanded(!expanded)} /> : null;
   const card = (
-    <div data-row-id={row.id} data-depth={depthAttr(depth)} className={cn("border-t border-line", nested && "bg-paper-2/40")}>
+    <div data-row-id={row.id} data-depth={depthAttr(depth)} className="border-t border-line">
       <div
         onClick={open}
-        className={cn("flex min-h-[62px] items-center gap-1 pr-1", nested ? "pl-6" : "pl-1", openable && "cursor-pointer")}
+        className={cn("relative flex min-h-[62px] items-center gap-1 pr-1", indentOf(depth, PHONE_INDENT), openable && "cursor-pointer")}
       >
-        {nested && <ChildGlyph />}
+        <NestRails depth={depth} at="phone" />
         <MaybeSelect row={row} selection={selection} />
         {toggle}
         <LeadingSlot row={row} leading={leading} />
@@ -540,7 +625,7 @@ function PhoneRow({ row, columns, selection, wrapRow, leading, expansion, depth 
           <div className="flex min-w-0 items-center gap-1.5">
             <TitleLine row={row} linkRef={linkRef} quiet={nested} />
           </div>
-          {sub && <div className="truncate text-caption text-muted">{sub}</div>}
+          <PhoneSubLine row={row} sub={sub} />
         </div>
         <PhoneCardEnd row={row} right={right} />
       </div>
@@ -574,15 +659,19 @@ function PhoneExpansion({ row, selection, depth }: { row: LineRowData; selection
 function LinkRow({ row, columns, phone, leadColumn, depth = 0 }: { row: LineRowData & { link: NonNullable<LineRowData["link"]> }; columns: FactColumn[]; phone: boolean; leadColumn?: LeadColumn; depth?: number }) {
   if (phone) {
     return (
-      <div data-row-id={row.id} data-link-row className={cn("flex min-h-11 items-center border-t border-line pr-3", depth > 0 ? "bg-paper-2/40 pl-12" : "pl-10")}>
+      <div data-row-id={row.id} data-link-row className={cn("relative flex min-h-11 items-center border-t border-line pr-3", indentOf(depth, PHONE_LINK_PAD))}>
+        <NestRails depth={depth} at="phone" />
         <LinkButton link={row.link} className="min-h-11" />
       </div>
     );
   }
   return (
     <tr data-row-id={row.id} data-link-row className="h-9 border-t border-line">
-      <td />
-      <td colSpan={columns.length + 2 + (leadColumn ? 1 : 0)} className={depth > 0 ? indentOf(depth) : "pl-8"}><LinkButton link={row.link} /></td>
+      <td className="relative"><NestRails depth={depth} at="select" /></td>
+      <td colSpan={columns.length + 2 + (leadColumn ? 1 : 0)} className={cn("relative", indentOf(depth, LINK_PAD))}>
+        <NestRails depth={depth} at="title" />
+        <LinkButton link={row.link} />
+      </td>
     </tr>
   );
 }
@@ -601,16 +690,17 @@ type TextRowProps = Pick<RowProps, "row" | "columns" | "wrapRow" | "dragHandle" 
 /** The phone text row: the words and the ⋯ on one quiet line; a tap is the row's `onOpen`. */
 function PhoneTextRow({ row, depth = 0 }: Pick<TextRowProps, "row" | "depth">) {
   const { open, openable } = useWholeRowOpen(row);
-  const nested = depth > 0;
   return (
     <div
       data-row-id={row.id}
       data-depth={depthAttr(depth)}
       data-text-row
       onClick={open}
-      className={cn("flex min-h-11 items-center gap-2 border-t border-line pr-1", nested ? "bg-paper-2/40 pl-6" : "pl-10", openable && "cursor-pointer")}
+      className={cn("relative flex min-h-11 items-center gap-1 border-t border-line pr-1", indentOf(depth, PHONE_INDENT), openable && "cursor-pointer")}
     >
-      {nested && <ChildGlyph />}
+      <NestRails depth={depth} at="phone" />
+      {/* No box to tick, but the slot is kept so the words line up with the titles around them. */}
+      <span aria-hidden="true" className="w-11 shrink-0" />
       <span className="flex min-w-0 flex-1 py-2"><TextWords row={row} phone /></span>
       {row.menu && <ActionMenu spec={row.menu} label={`${row.title} actions`} />}
     </div>
@@ -619,17 +709,18 @@ function PhoneTextRow({ row, depth = 0 }: Pick<TextRowProps, "row" | "depth">) {
 
 /**
  * A text row (`kind: "text"`, see `RowKind`): the operator's words across the row, quiet (ink-2, regular weight,
- * no fill), with nothing a record has: no box, cells, facts or tags. Grip and ⋯ like every other row; nested = `↳`, one step in.
+ * no fill), with nothing a record has: no box, cells, facts or tags. Grip and ⋯ like every other row; nested = the rails and an empty box slot, like a member.
  */
 function TextRow({ row, columns, wrapRow, dragHandle, leadColumn, phone, depth = 0 }: TextRowProps) {
   const { open, openable } = useWholeRowOpen(row);
   if (phone) return applyWrap(wrapRow, row, <PhoneTextRow row={row} depth={depth} />);
   const tr = (
     <tr data-row-id={row.id} data-depth={depthAttr(depth)} data-text-row onClick={open} className={cn("group/row h-10 border-t border-line hover:bg-elev", openable && "cursor-pointer")}>
-      <td className={SELECT_CELL} />
-      <td colSpan={columns.length + 1 + (leadColumn ? 1 : 0)} className={cn("py-1.5 pr-3", indentOf(depth))}>
+      <td className={cn(SELECT_CELL, "relative")}><NestRails depth={depth} at="select" /></td>
+      <td colSpan={columns.length + 1 + (leadColumn ? 1 : 0)} className={cn("relative py-1.5 pr-3", indentOf(depth))}>
+        <NestRails depth={depth} at="title" />
         <div className="flex min-w-0 items-center gap-2">
-          {depth > 0 && <ChildGlyph />}
+          {depth > 0 && <NestBox row={row} selectable={false} />}
           {dragHandle?.(row)}
           <TextWords row={row} />
         </div>
@@ -860,20 +951,20 @@ function SectionHead({
   // The box sits in the same 48 px select column as every row's (desktop always; phone only when there is one).
   const slot = !phone || !!section.selectState;
   return (
-    <div className={sectionHeadClass(slot, !phone && !nested)}>
+    <div className={sectionHeadClass(slot, !nested)}>
       {slot && <SectionSelectSlot section={section} />}
       {gripSpace && nested && !phone && <span aria-hidden="true" className={ROW_GRIP_SPACER_CLASS} />}
       <ExpandToggle open={!collapsed} onToggle={onToggle} />
-      <SectionTitle section={section} nested={nested} />
+      <SectionTitle section={section} nested={nested} phone={phone} />
       {section.hint && <span className="hidden text-caption text-muted md:inline">{section.hint}</span>}
       {!withCells && <SectionHeadTail section={section} />}
     </div>
   );
 }
 
-/** A desktop category / case head gets the prototype's air above it (`tr.sect` padding-top). */
-function sectionHeadClass(slot: boolean, airAbove: boolean): string {
-  return cn("flex min-h-11 w-full items-center gap-2 pr-1", !slot && "pl-1", airAbove && "pt-2");
+/** A head's flex line; a category / case head (a band) is a little taller than a row's 44 px. */
+function sectionHeadClass(slot: boolean, band: boolean): string {
+  return cn("flex w-full items-center gap-2 pr-1", band ? "min-h-12" : "min-h-11", !slot && "pl-1");
 }
 
 /** The head's slot in the 48 px select column (`-mr-2` eats the flex gap, so the chevron starts where a row's title cell does). */
@@ -881,21 +972,62 @@ function SectionSelectSlot({ section }: { section: LineRowSectionData }) {
   return <span className="-mr-2 inline-flex w-12 shrink-0 items-center pl-1">{section.selectState && <SectionBox section={section} />}</span>;
 }
 
-/** Title (a nested head reads as a line: medium, not semibold), kind tag, count, note, flags, extras, then the sub-line. */
-function SectionTitle({ section, nested }: { section: LineRowSectionData; nested: boolean }) {
+/**
+ * Title, kind tag, count, note, flags, extras, then the sub-line. A category / case head is a heading (semibold,
+ * the count in a pill); a nested head is a container line (its kind icon, semibold).
+ */
+function SectionTitle({ section, nested, phone }: { section: LineRowSectionData; nested: boolean; phone?: boolean }) {
+  // On a phone the title keeps the line (`Audio Systems Hire` was cut to `A…` by `Combined price` and the subtotal):
+  // the kind tag, note and flags move to the sub-line.
   return (
     <span className="min-w-0 flex-1">
       <span className="flex min-w-0 items-center gap-2">
-        <span className={cn("min-w-0 truncate text-ui-text text-ink", nested ? "font-medium" : "font-semibold")}>{section.title}</span>
-        {section.kindTag && <KindTag tag={section.kindTag} />}
-        {section.count != null && <span className="t-mono text-muted">{section.count}</span>}
-        {section.note && <span className="truncate text-caption text-muted">{section.note}</span>}
-        {section.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+        <ContainerIcon kind={sectionContainer(section)} />
+        <span className="min-w-0 truncate text-ui-text font-semibold text-ink">{section.title}</span>
+        {!phone && section.kindTag && <KindTag tag={section.kindTag} />}
+        <SectionCount count={section.count} nested={nested} />
+        {!phone && <SectionWords section={section} withTag={false} />}
         {section.extras}
       </span>
-      {section.subtitle && <span className="block truncate text-caption font-normal text-muted">{section.subtitle}</span>}
+      <SectionSubLine section={section} phone={!!phone} />
     </span>
   );
+}
+
+/** A head's count: plain mono on a nested head, a pill on a category / case head. */
+function SectionCount({ count, nested }: { count: LineRowSectionData["count"]; nested: boolean }) {
+  if (count == null) return null;
+  if (nested) return <span className="t-mono text-muted">{count}</span>;
+  return (
+    <span data-section-count className="t-mono rounded-full bg-elev px-1.5 leading-5 text-muted">
+      {count}
+    </span>
+  );
+}
+
+/** A head's note and flag words (and its kind tag when `withTag`). */
+function SectionWords({ section, withTag }: { section: LineRowSectionData; withTag: boolean }) {
+  return (
+    <>
+      {withTag && section.kindTag && <KindTag tag={section.kindTag} />}
+      {section.note && <span className="truncate text-caption text-muted">{section.note}</span>}
+      {section.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+    </>
+  );
+}
+
+/** Under a head's title: the subtitle, led on a phone by the kind tag, note and flags. */
+function SectionSubLine({ section, phone }: { section: LineRowSectionData; phone: boolean }) {
+  const hasWords = !!(section.kindTag || section.note || section.flags?.length);
+  if (phone && hasWords) {
+    return (
+      <span className="flex min-w-0 items-center gap-1.5 text-caption font-normal text-muted">
+        <SectionWords section={section} withTag />
+        {section.subtitle && <span className="min-w-0 truncate">{section.subtitle}</span>}
+      </span>
+    );
+  }
+  return section.subtitle ? <span className="block truncate text-caption font-normal text-muted">{section.subtitle}</span> : null;
 }
 
 /** The amount and ⋯ at the end of a head that does not give them their own cells. */
@@ -938,12 +1070,12 @@ function sectionCellsRow({
 }
 
 /**
- * A category / case head is a quiet label on the page (desktop: no band, prototype `tr.sect`; phone: the
- * `paper-2` hairline head). A nested head (a Project Group) is a LINE in its category, so it reads as a row.
+ * A category / case head is a HEADING, never a row look-alike: a `card` band under a `line-2` rule (desktop and
+ * phone). A nested head (a Project Group, a sub-hire) is a container LINE in its category: a hairline, no band.
  */
-function sectionBand(section: LineRowSectionData, phone?: boolean): string {
+function sectionBand(section: LineRowSectionData): string {
   if (section.depth === 1) return "border-t border-line";
-  return cn("border-t border-line", phone && "bg-paper-2/40");
+  return "border-t border-line-2 bg-card";
 }
 
 function SectionBox({ section }: { section: LineRowSectionData }) {
@@ -995,7 +1127,7 @@ export function LineRowSection({
   };
   const withCells = !isMobile && !!section.cells && Object.keys(section.cells).length > 0;
   const head = <SectionHead section={section} collapsed={isCollapsed} onToggle={toggle} withCells={withCells} phone={isMobile} gripSpace={gripSpace} />;
-  const el = isMobile ? <div data-section-id={section.id} className={sectionBand(section, true)}>{head}</div> : sectionRow({ section, columns, head, leadColumn, withCells });
+  const el = isMobile ? <div data-section-id={section.id} className={sectionBand(section)}>{head}</div> : sectionRow({ section, columns, head, leadColumn, withCells });
   return wrapSection ? wrapSection(el) : el;
 }
 

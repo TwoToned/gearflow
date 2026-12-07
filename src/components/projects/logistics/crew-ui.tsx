@@ -10,11 +10,12 @@
 import { ChevronDown } from "lucide-react";
 
 import { PersonAvatar } from "@/components/ui/avatar";
-import { ActionMenu } from "@/components/ui/action-menu";
 import { StatusWord } from "@/components/ui/status-word";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { CREW_STATUSES } from "@/lib/row-actions/crew";
+import { canCrewCall } from "../../../../convex/lib/crewCallTransitions";
 import type { CrewCellModel } from "@/lib/logistics-model";
-import type { ActionMenuSpec, StatusValue } from "@/lib/primitives/types";
+import type { StatusValue } from "@/lib/primitives/types";
 import { getStatusIntent, intentStyles } from "@/lib/status-colors";
 import { assignmentStatusLabels } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
@@ -26,17 +27,17 @@ export function CrewCell({ model }: { model: CrewCellModel }) {
   const shown = model.people.slice(0, MAX_AVATARS);
   const extra = model.people.length - shown.length;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-table-cell">
+    <div className="flex min-w-0 items-center gap-x-2 overflow-hidden whitespace-nowrap text-table-cell">
       {model.role && (
         <span
-          className="rounded-[3px] border border-line px-1.5 text-caption font-medium text-ink-2"
+          className="min-w-0 shrink truncate rounded-[3px] border border-line px-1.5 text-caption font-medium text-ink-2"
           style={model.role.color ? { borderColor: model.role.color, color: model.role.color } : undefined}
         >
           {model.role.name}
         </span>
       )}
       {shown.length > 0 && (
-        <span className="flex -space-x-1" aria-label="Crew on this service">
+        <span className="flex shrink-0 -space-x-1" aria-label="Crew on this service">
           {shown.map((p) => (
             <span
               key={p.id}
@@ -49,14 +50,14 @@ export function CrewCell({ model }: { model: CrewCellModel }) {
           {extra > 0 && <span className="t-mono ml-2 self-center text-caption text-muted">+{extra}</span>}
         </span>
       )}
-      <span className="t-mono text-ink-2">{model.count}</span>
-      {model.needed > 0 && <span className="text-caption font-medium text-t-out">{model.needed} needed</span>}
-      {model.toOffer > 0 && <span className="text-caption font-medium text-warn">{model.toOffer} to offer</span>}
+      <span className="t-mono shrink-0 text-ink-2">{model.count}</span>
+      {model.needed > 0 && <span className="shrink-0 text-caption font-medium text-t-out">{model.needed} needed</span>}
+      {model.toOffer > 0 && <span className="shrink-0 text-caption font-medium text-warn">{model.toOffer} to offer</span>}
     </div>
   );
 }
 
-export interface StatusOption {
+interface StatusOption {
   key: string;
   label: string;
 }
@@ -67,12 +68,14 @@ export interface StatusOption {
  * plain word, never a disabled control.
  */
 export function StatusMenu({
-  status, options, onSelect, label,
+  status, options, onSelect, label, note,
 }: {
   status: StatusValue;
   options: StatusOption[];
   onSelect?: (key: string) => void;
   label: string;
+  /** A muted line at the top of the menu saying what picking does. */
+  note?: string;
 }) {
   if (!onSelect) return <StatusWord status={status} />;
   return (
@@ -89,6 +92,11 @@ export function StatusMenu({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
+        {note ? (
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="max-w-56 text-caption font-normal text-muted">{note}</DropdownMenuLabel>
+          </DropdownMenuGroup>
+        ) : null}
         {options.map((o) => (
           <DropdownMenuItem key={o.key} onClick={() => onSelect(o.key)}>{o.label}</DropdownMenuItem>
         ))}
@@ -97,20 +105,21 @@ export function StatusMenu({
   );
 }
 
-/** A crew call's status menu plus its ⋯, side by side in the status cell. */
-export function StatusAndActions({
-  status, options, onSelect, label, menu,
-}: {
-  status: StatusValue;
-  options: StatusOption[];
-  onSelect?: (key: string) => void;
-  label: string;
-  menu?: ActionMenuSpec;
-}) {
+/** What the crew status menu says it does: a hand-set status sends no mail (offers are their own verb). */
+const CREW_STATUS_NOTE = "Sets the status. Nobody is emailed.";
+
+/**
+ * A crew call's status word as a menu of every other status the ONE verb table lets a
+ * hand set reach (`canCrewCall(_, "set")`). Picking one calls `setStatusManyNative`
+ * through the caller (an exact Undo in the toast); it never emails anyone.
+ */
+export function CrewStatusMenu({ status, name, onSelect }: { status: string; name: string; onSelect?: (status: string) => void }) {
+  const value = { label: assignmentStatusLabels[status] ?? status, intent: getStatusIntent("assignment", status) };
+  const options = canCrewCall(status, "set")
+    ? CREW_STATUSES.filter((s) => s !== status).map((s) => ({ key: s, label: assignmentStatusLabels[s] ?? s }))
+    : [];
   return (
-    <span className="inline-flex items-center gap-1">
-      <StatusMenu status={status} options={options} onSelect={onSelect} label={label} />
-      {menu && <ActionMenu spec={menu} label={`${label} actions`} />}
-    </span>
+    <StatusMenu status={value} options={options} onSelect={options.length ? onSelect : undefined} label={`${name} status`} note={CREW_STATUS_NOTE} />
   );
 }
+

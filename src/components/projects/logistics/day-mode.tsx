@@ -3,10 +3,11 @@
 /**
  * Phone day mode (spec 8, D4): the same services as the desktop timeline, one
  * day at a time. Day chips (a red count where crew are needed), then cards
- * with the call time in mono, status, where + Directions, the note, crew
- * avatars ringed by status; tap a card to edit. The day's crew list sits
- * beneath. This REPLACES the old `/runsheet` page: one rendering of one data
- * set, and there is no read-only fork of it.
+ * with the call time in mono, status, where + Directions, the note, and the
+ * service's crew as lines, each with its status menu (a hand-set, no mail),
+ * then `+ Add crew` (the redesign, 2026-12: the crew live ON their card, never
+ * a second list beneath). Tap a card to edit. This REPLACES the old `/runsheet`
+ * page: one rendering of one data set, and there is no read-only fork of it.
  */
 import { useFormatters } from "@/components/providers/format-provider";
 import { PersonAvatar } from "@/components/ui/avatar";
@@ -14,14 +15,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { StatusWord } from "@/components/ui/status-word";
 import {
-  crewShort, dayShortLabel, filledOf, rateText, whenText,
+  crewShort, dayShortLabel, rateText, whenText,
   type DayGroup, type LogisticsService,
 } from "@/lib/logistics-model";
-import { CREW_STATUSES } from "@/lib/row-actions/crew";
-import { StatusMenu } from "./crew-ui";
+import { CrewStatusMenu } from "./crew-ui";
 import type { ActionMenuSpec, RowSelection } from "@/lib/primitives/types";
-import { getStatusIntent, intentStyles } from "@/lib/status-colors";
-import { assignmentStatusLabels } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
 import { crewText, personName, serviceStatusValue, whereLine } from "./service-rows";
 import { TransportStopRow } from "./transport-stop-row";
@@ -52,33 +50,48 @@ function DayChip({ group, active, onClick }: { group: DayGroup; active: boolean;
   );
 }
 
-function CrewStack({ s }: { s: LogisticsService }) {
-  const people = filledOf(s);
-  if (people.length === 0 && !s.crewCountRequired) return null;
+/** The service's crew, one line each (name, role · rate, status menu), then `+ Add crew`. */
+function CrewLines({
+  s, onSetStatus, onAddCrew,
+}: { s: LogisticsService; onSetStatus?: (id: string, current: string, status: string) => void; onAddCrew?: () => void }) {
+  const people = s.crewAssignments;
   const short = crewShort(s);
+  if (people.length === 0 && !s.crewCountRequired && !onAddCrew) return null;
   return (
-    <div className="mt-2 flex items-center gap-2">
-      <span className="flex -space-x-1">
-        {people.map((a) => (
-          <span
-            key={a.id}
-            title={personName(a) + " · " + (assignmentStatusLabels[a.status] ?? a.status)}
-            className={cn("rounded-full ring-2", intentStyles[getStatusIntent("assignment", a.status)].ring)}
-          >
-            <PersonAvatar name={personName(a)} src={a.crewMember.image ?? undefined} className="size-7" />
-          </span>
-        ))}
-      </span>
-      <span className={cn("text-caption", short ? "font-medium text-t-out" : "text-muted")}>
-        {short ? crewText(s) + " · " + short + " needed" : crewText(s)}
-      </span>
+    <div className="mt-2">
+      {people.map((a) => (
+        <div key={a.id} className="flex min-h-11 items-center gap-2">
+          <PersonAvatar name={personName(a)} src={a.crewMember.image ?? undefined} className="size-7" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-ui-text text-ink">{personName(a)}</div>
+            {(s.crewRole?.name || rateText(a)) && (
+              <div className="truncate text-caption text-muted">{[s.crewRole?.name, rateText(a)].filter(Boolean).join(" · ")}</div>
+            )}
+          </div>
+          <CrewStatusMenu status={a.status} name={personName(a)} onSelect={onSetStatus ? (st) => onSetStatus(a.id, a.status, st) : undefined} />
+        </div>
+      ))}
+      {onAddCrew ? (
+        <button type="button" onClick={onAddCrew} className={cn("inline-flex min-h-11 items-center text-caption font-medium", short ? "text-t-out" : "text-link")}>
+          {short ? `+ Add crew · ${short} needed` : "+ Add crew"}
+        </button>
+      ) : short ? (
+        <div className="text-caption font-medium text-t-out">{crewText(s) + " · " + short + " needed"}</div>
+      ) : null}
     </div>
   );
 }
 
 function DayCard({
-  s, selection, menu, onOpen,
-}: { s: LogisticsService; selection: RowSelection; menu?: ActionMenuSpec; onOpen: () => void }) {
+  s, selection, menu, onOpen, onSetCrewStatus, onAddCrew,
+}: {
+  s: LogisticsService;
+  selection: RowSelection;
+  menu?: ActionMenuSpec;
+  onOpen: () => void;
+  onSetCrewStatus?: (id: string, current: string, status: string) => void;
+  onAddCrew?: () => void;
+}) {
   const directions = directionsHref(s);
   const when = whenText(s);
   return (
@@ -121,15 +134,17 @@ function DayCard({
           </a>
         )}
         {s.notes && <div className="truncate text-caption text-muted">{s.notes}</div>}
-        <CrewStack s={s} />
+        <CrewLines s={s} onSetStatus={onSetCrewStatus} onAddCrew={onAddCrew} />
       </div>
     </div>
   );
 }
 
 export function DayMode({
-  groups, day, onDay, selection, menuFor, onOpen, onOpenOrder, footer, onSetCrewStatus,
+  groups, day, onDay, selection, menuFor, onOpen, onOpenOrder, footer, onSetCrewStatus, onAddCrew,
 }: {
+  /** Absent = the caller cannot add crew: no `+ Add crew` link. */
+  onAddCrew?: (serviceId: string) => void;
   /** Under the day's crew: `Offer all · n`, `Call sheet · Message crew`. */
   footer?: React.ReactNode;
   /** Absent = the caller cannot edit crew: the status stays a plain word. */
@@ -158,38 +173,18 @@ export function DayMode({
       </h2>
       {current.services.length === 0 && !current.stops?.length && <p className="p-4 text-muted">Nothing on this day.</p>}
       {current.services.map((s) => (
-        <DayCard key={s.id} s={s} selection={selection} menu={menuFor(s)} onOpen={() => onOpen(s)} />
+        <DayCard
+          key={s.id}
+          s={s}
+          selection={selection}
+          menu={menuFor(s)}
+          onOpen={() => onOpen(s)}
+          onSetCrewStatus={onSetCrewStatus}
+          onAddCrew={onAddCrew ? () => onAddCrew(s.id) : undefined}
+        />
       ))}
       {current.stops?.map((st) => <TransportStopRow key={st.id} stop={st} onOpen={onOpenOrder} />)}
-      <DayCrew services={current.services} onSetStatus={onSetCrewStatus} />
       {footer}
     </div>
   );
 }
-
-/** The day's crew with their status words, beneath the cards. */
-function DayCrew({ services, onSetStatus }: { services: LogisticsService[]; onSetStatus?: (id: string, current: string, status: string) => void }) {
-  const rows = services.flatMap((s) => s.crewAssignments.map((a) => ({ a, s })));
-  if (rows.length === 0) return null;
-  return (
-    <section aria-label="Crew on the day" className="mt-4">
-      <h3 className="t-overline px-1 text-ink">{"Crew on the day · " + rows.length}</h3>
-      {rows.map(({ a, s }) => (
-        <div key={a.id} className="flex min-h-12 items-center gap-2 border-t border-line px-1">
-          <PersonAvatar name={personName(a)} src={a.crewMember.image ?? undefined} className="size-7" />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-ui-text text-ink">{personName(a)}</div>
-            <div className="truncate text-caption text-muted">{[s.title, s.crewRole?.name, rateText(a)].filter(Boolean).join(" · ")}</div>
-          </div>
-          <StatusMenu
-            status={{ label: assignmentStatusLabels[a.status] ?? a.status, intent: getStatusIntent("assignment", a.status) }}
-            options={CREW_STATUSES.filter((st) => st !== a.status).map((st) => ({ key: st, label: assignmentStatusLabels[st] }))}
-            onSelect={onSetStatus ? (st) => onSetStatus(a.id, a.status, st) : undefined}
-            label={personName(a) + " status"}
-          />
-        </div>
-      ))}
-    </section>
-  );
-}
-

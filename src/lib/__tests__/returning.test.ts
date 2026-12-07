@@ -34,8 +34,10 @@ describe("outcome strip and filters", () => {
     expect(filterReturning([g1, g2], { outcome: "late", job: null, now: NOW }).map((g) => g.projectId)).toEqual(["p2"]);
     expect(filterReturning([g1, g2], { outcome: null, job: "p2", now: NOW }).map((g) => g.projectId)).toEqual(["p2"]);
   });
-  it("only scannable lines with something out are returnable", () => {
-    expect(returnableLines([a, b, returningLine({ lineItemId: "s", scannable: false, out: 1 })]).map((l) => l.lineItemId)).toEqual(["a"]);
+  it("lines with something out are returnable, custom ones included; a sub-hire line is not", () => {
+    const custom = returningLine({ lineItemId: "c", kind: "custom", scannable: false, out: 1 });
+    const subHire = returningLine({ lineItemId: "s", kind: "subhire", scannable: false, out: 1 });
+    expect(returnableLines([a, b, custom, subHire]).map((l) => l.lineItemId)).toEqual(["a", "c"]);
   });
 });
 

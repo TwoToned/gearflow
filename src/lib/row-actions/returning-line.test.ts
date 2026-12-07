@@ -22,6 +22,18 @@ describe("returning line ⋯ (absent, never disabled)", () => {
     expect(keys(buildReturningLineActions(returningLine({ out: 0, damaged: 1 }), ctx()).items)).toEqual(["units", "repair"]);
     expect(keys(buildReturningLineActions(returningLine({ out: 2 }), ctx({ canReturn: false, canRepair: false })).items)).toEqual(["units"]);
   });
+  it("a custom line (no serials) can be received or written off, never shown as units; a sub-hire line gets no return verb", () => {
+    const spec = buildReturningLineActions(returningLine({ kind: "custom", scannable: false, out: 1 }), ctx());
+    expect(keys(spec.items)).toEqual(["return", "damaged", "missing"]);
+    const writeOff = spec.items.at(-1)!;
+    expect(writeOff.label).toBe("Write off");
+    expect(writeOff.confirm?.confirmLabel).toBe("Write off");
+    expect(keys(buildReturningLineActions(returningLine({ kind: "subhire", scannable: false, out: 1 }), ctx()).items)).toEqual([]);
+  });
+  it("Return everything still out covers a job whose only gear out is custom", () => {
+    const g = returningGroup({}, [returningLine({ kind: "custom", scannable: false, out: 1 })]);
+    expect(keys(buildReturningGroupActions(g, ctx()).items)).toEqual(["return-all", "open"]);
+  });
   it("a kit says Return kit and has no unit chips", () => {
     const spec = buildReturningLineActions(returningLine({ kind: "kit", kitId: "k1" }), ctx());
     expect(spec.items[0].label).toBe("Return kit");

@@ -33,7 +33,7 @@ const actorValidator = v.object({ userId: v.string(), userName: v.string() });
 const ENTITY = "lineItem";
 const TABLE = "projectLineItems";
 
-async function guards(ctx: MutationCtx, orgId: string, supplied: { userId: string; userName: string }) {
+async function requireOrgTextLineWriter(ctx: MutationCtx, orgId: string, supplied: { userId: string; userName: string }) {
   await assertWritesEnabled(ctx, "lineItem");
   await enforceBrowserWriteLimit(ctx);
   await requireOrgPermission(ctx, orgId, "project", "manage_line_items");
@@ -122,7 +122,7 @@ export const addTextLineNative = mutation({
     auditId: v.string(),
   },
   handler: async (ctx, a) => {
-    const actor = await guards(ctx, a.orgId, a.actor);
+    const actor = await requireOrgTextLineWriter(ctx, a.orgId, a.actor);
     const text = checkedText(a.text);
     const project = await requireProject(ctx, a.projectId, a.orgId);
     const versionId = await resolveWriteVersionId(ctx, project, a.versionId);
@@ -170,7 +170,7 @@ export const undoAddTextLineNative = mutation({
   returns: v.object({ ok: v.boolean() }),
   args: { orgId: v.string(), id: v.string(), auditId: v.string(), now: v.number(), actor: actorValidator },
   handler: async (ctx, a) => {
-    const actor = await guards(ctx, a.orgId, a.actor);
+    const actor = await requireOrgTextLineWriter(ctx, a.orgId, a.actor);
     const line = await loadTextLine(ctx, a.id, a.orgId);
     const op = await claimRowOpUndo(ctx, {
       orgId: a.orgId,
@@ -212,7 +212,7 @@ export const editTextLineNative = mutation({
   returns: v.object({ changed: v.boolean(), auditId: v.union(v.string(), v.null()) }),
   args: { orgId: v.string(), id: v.string(), text: v.string(), now: v.number(), actor: actorValidator, auditId: v.string() },
   handler: async (ctx, a) => {
-    const actor = await guards(ctx, a.orgId, a.actor);
+    const actor = await requireOrgTextLineWriter(ctx, a.orgId, a.actor);
     const text = checkedText(a.text);
     const line = await loadTextLine(ctx, a.id, a.orgId);
     const diff = diffFields(line, { ...line, description: text }, ["description"]);
@@ -238,7 +238,7 @@ export const undoEditTextLineNative = mutation({
   returns: v.object({ ok: v.boolean() }),
   args: { orgId: v.string(), id: v.string(), auditId: v.string(), now: v.number(), actor: actorValidator },
   handler: async (ctx, a) => {
-    const actor = await guards(ctx, a.orgId, a.actor);
+    const actor = await requireOrgTextLineWriter(ctx, a.orgId, a.actor);
     const line = await loadTextLine(ctx, a.id, a.orgId);
     await undoFieldEdit(ctx, {
       orgId: a.orgId,
@@ -275,7 +275,7 @@ export const removeTextLineNative = mutation({
   returns: v.object({ projectId: v.string(), auditId: v.string() }),
   args: { orgId: v.string(), id: v.string(), now: v.number(), actor: actorValidator, auditId: v.string() },
   handler: async (ctx, a) => {
-    const actor = await guards(ctx, a.orgId, a.actor);
+    const actor = await requireOrgTextLineWriter(ctx, a.orgId, a.actor);
     const line = await loadTextLine(ctx, a.id, a.orgId);
     await assertAuditIdFree(ctx, a.auditId);
     const snapshot = rowSnapshot(line);
@@ -328,7 +328,7 @@ export const undoRemoveTextLineNative = mutation({
   returns: v.object({ ok: v.boolean() }),
   args: { orgId: v.string(), id: v.string(), auditId: v.string(), now: v.number(), actor: actorValidator },
   handler: async (ctx, a) => {
-    const actor = await guards(ctx, a.orgId, a.actor);
+    const actor = await requireOrgTextLineWriter(ctx, a.orgId, a.actor);
     const op = await claimRowOpUndo(ctx, {
       orgId: a.orgId,
       entityType: ENTITY,

@@ -102,7 +102,8 @@ function ScopeStrip({ scope, counts, returningCount, onScope, onReturning, filte
       />
       {filters}
       <button type="button" onClick={onReturning} className="ml-auto inline-flex min-h-11 shrink-0 items-center whitespace-nowrap gap-1.5 text-caption font-medium text-ink [@media(pointer:fine)]:min-h-8">
-        Returning <span className="font-mono text-muted tabular-nums">{returningCount}</span>
+        {/* The count is UNITS still out, next to a Returning column that counts JOBS: name the noun so the two never read as one number. */}
+        Returning <span className="font-mono text-muted tabular-nums">{returningCount} out</span>
       </button>
     </div>
   );

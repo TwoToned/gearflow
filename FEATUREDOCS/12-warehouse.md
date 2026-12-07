@@ -575,7 +575,7 @@ one.
 
 `/warehouse` is **the floor** (spec §9c, `src/components/warehouse/floor/`):
 a head (`The floor · n`, date · next out · overdue), the scope strip
-(`Today · This week · Mine · All` + `Returning n`) with the filter words
+(`Today · This week · Mine · All` + `Returning n out`, n = units still out, not jobs) with the filter words
 `Client ▾ · Flags ▾ · Packer ▾` (6b's `FilterWord`), the ONE scan dock, and
 five **derived** columns `To pick · Prepping · Ready · Out · Returning`.
 On desktop an empty column keeps room for its head and a smaller share of the
@@ -772,7 +772,7 @@ not fixed here.
 
 ### Nav
 Sidebar: the "Returns" sub-item under Warehouse opens `/warehouse?mode=returning`
-(`src/lib/nav.ts`). On the floor: the strip's `Returning n` word, page ⋯
+(`src/lib/nav.ts`). On the floor: the strip's `Returning n out` word, page ⋯
 `Returning mode`, and the dock's `Receive` word. `/warehouse/returns` is in
 `NOT_IN_NAV` as a redirect.
 

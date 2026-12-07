@@ -75,7 +75,7 @@ function SuppliersListInner({ orgId }: { orgId: string | undefined }) {
     ),
   );
 
-  const create = canCreate ? { label: "New supplier", onSelect: goNew } : undefined;
+  const create = canCreate ? { label: "+ New supplier", onSelect: goNew } : undefined;
   const model: PeopleListModel = {
     key: "suppliers",
     spec: SUPPLIERS_SPEC,

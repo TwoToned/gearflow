@@ -314,7 +314,8 @@ All live in `src/components/ui/`; types in `src/lib/primitives/types.ts`.
 - **Hover:** Left-edge 2px red bar (opacity 0→1) + subtle `bg-elevated` tint
 - **IDs/tags:** `t-mono` (Geist Mono), `muted`
 - **Values:** Right-aligned, `tabular-nums`, 500 weight
-- **List pages (Jobs, Assets; `ListPage` over `LineRowList`):** head with title, one primary and a
+- **List pages (Jobs, Assets; `ListPage` over `LineRowList`):** head with title, one primary (a create verb
+  leads with `+`: `+ New job`, `+ New client`, `+ Log maintenance`) and a
   ⋯; a calm segment strip with counts (underlined word, no pills); a toolbar of search, filter
   WORDS (`Status: 2 chosen ✕`, never chips), saved views and the view words (`Table · Board`,
   `Table · Grid`); sortable header words with `aria-sort`; flags are red dot-words, status is a

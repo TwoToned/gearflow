@@ -142,7 +142,7 @@ function subtitleOf(item: LineItemData, ctx: EquipmentRowCtx = {}, kind: RowKind
 }
 
 /** Pencilled-only overage (or one inherited from a parent) is softer than a hard conflict (OverbookedBadge's rule). */
-function softShort(info: OverbookedInfo): boolean {
+export function softShort(info: OverbookedInfo): boolean {
   return !!info.inherited || (info.hardOverBy ?? info.overBy) === 0;
 }
 

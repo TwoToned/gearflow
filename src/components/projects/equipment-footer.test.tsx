@@ -11,6 +11,7 @@ const summary = (over: Partial<BucketSummary> = {}): BucketSummary => ({
   lines: 12,
   shortUnits: 3,
   shortLines: 2,
+  shortHard: true,
   unpriced: 1,
   amount: 5000,
   subHireCharge: null,

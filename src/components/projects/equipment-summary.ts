@@ -13,7 +13,7 @@
  * (CLAUDE.md "$0 is a PRICE"). Cost is only ever read from a sub-hire group,
  * and is `null` whenever the server did not send it.
  */
-import { isUnpricedLine } from "@/lib/equipment-row-model";
+import { isUnpricedLine, softShort } from "@/lib/equipment-row-model";
 import { billsAsGroupExtra } from "../../../convex/lib/groupExtra";
 import type { OverbookedInfo } from "@/lib/overbooking-core";
 import type { CategoryData, GroupData, LineItemData, SubHireGroupData } from "./equipment-row-types";
@@ -38,6 +38,8 @@ export interface BucketSummary {
   shortUnits: number;
   /** Lines short of stock (the footer's `n short`). */
   shortLines: number;
+  /** Any short line is a HARD conflict (not only pencilled work): the `n short` word is red, else orange like its lines. */
+  shortHard: boolean;
   /** Loose lines and groups still without a price (members of a group are priced by the bundle, never counted). */
   unpriced: number;
   /** Derived subtotal; `null` when nothing in the bucket is priced. */
@@ -73,7 +75,9 @@ export function summarizeBucket(
 ): BucketSummary {
   const lines = loose.filter((i) => !isHiddenFromList(i));
   const members = groups.flatMap((g) => (g.lineItems ?? []).filter((i) => !isHiddenFromList(i)));
-  const shorts = [...lines, ...members].map((i) => shortOf(overbookedMap, i));
+  const all = [...lines, ...members];
+  const shorts = all.map((i) => shortOf(overbookedMap, i));
+  const shortHard = all.some((i) => shortOf(overbookedMap, i) > 0 && !softShort(overbookedMap[i.id]!));
   const hire = subHireTotals(subHireGroups);
   const amount = sumOrNull([
     ...lines.filter((i) => !i.isOptional).map((i) => num(i.lineTotal)),
@@ -84,6 +88,7 @@ export function summarizeBucket(
     lines: lines.length + groups.length + subHireGroups.length,
     shortUnits: shorts.reduce((n, s) => n + s, 0),
     shortLines: shorts.filter((s) => s > 0).length,
+    shortHard,
     // Members of a group are priced by its bundle, so only loose lines and the groups themselves count.
     unpriced: lines.filter(isUnpricedLine).length + groups.filter((g) => num(g.price) == null).length,
     amount,
@@ -124,6 +129,7 @@ export function summarizeJob(input: EquipmentSummaryInput): BucketSummary {
     lines: parts.reduce((s, p) => s + p.lines, 0),
     shortUnits: parts.reduce((s, p) => s + p.shortUnits, 0),
     shortLines: parts.reduce((s, p) => s + p.shortLines, 0),
+    shortHard: parts.some((p) => p.shortHard),
     unpriced: parts.reduce((s, p) => s + p.unpriced, 0),
     amount: sumOrNull((p) => p.amount),
     subHireCharge: sumOrNull((p) => p.subHireCharge),

@@ -817,9 +817,10 @@ function categorySlots(cat: CategoryData): MixedGroupSlot[] {
 }
 
 /** The head's words: `n short` (error), `n unpriced` (warning), `Combined price` (a fact, not a problem). */
-function categoryFlags(summary: { shortUnits: number; unpriced: number }, rolledUp: boolean): RowFlag[] {
+function categoryFlags(summary: { shortUnits: number; shortHard: boolean; unpriced: number }, rolledUp: boolean): RowFlag[] {
   const out: RowFlag[] = [];
-  if (summary.shortUnits > 0) out.push({ label: `${summary.shortUnits} short`, tone: "error" });
+  // The same colour as its lines: red for a hard conflict, orange when only pencilled work makes it short.
+  if (summary.shortUnits > 0) out.push({ label: `${summary.shortUnits} short`, tone: summary.shortHard ? "error" : "warning" });
   if (summary.unpriced > 0) out.push({ label: `${summary.unpriced} unpriced`, tone: "warning" });
   if (rolledUp) out.push({ label: ROLLUP_SUBTOTAL_LABEL, tone: "info" });
   return out;

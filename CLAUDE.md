@@ -1430,7 +1430,7 @@ once per click and adds no guard of its own; never derive a second reverse mutat
   accessories selectable there); both write the one `verifiedKitItems` set.
 - **`page.tsx` must stay ≤ 800 lines** (`page-size.test.ts`, a real assertion, no ratchet): put logic in
   `components/warehouse/job/use-*` hooks and dialogs.
-- Phone: `StageActionBar` + `JobRowSheet`; the pinned dock is `PinnedAboveBottomNav` (shared with `BulkBar`).
+- Phone: `StageActionBar` + `JobRowSheet`; the pinned dock is `PinnedAboveBottomNav` (shared with `BulkBar`); it publishes `--pinned-dock-h` and the shell `main` pads by it on a phone, so no page adds its own spacer.
 - **Row facts are DERIVED by `warehouseDetail.rowFacts`, never stored or recomputed client-side** (shelf, `PO-n due`,
   skipped accessories, the latest failed check per unit, truck + packer): one `ReadBudget`, a cut means the fact is
   ABSENT (a unit never checked is `…`, never a pass). A skipped accessory is `accessoryPlan.excluded` +

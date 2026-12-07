@@ -140,6 +140,14 @@ describe("Schedule (smoke)", () => {
     expect(within(screen.getByRole("table")).getByRole("button", { name: "#2360 Job 2360" }).textContent).toContain("not checked");
   });
 
+  it("a one-day bar with a clash word prints the word alone (its date is the column head), a longer bar keeps its range", () => {
+    q.jobs = [...jobs, mk("2399", "2026-11-14", "2026-11-14", { status: "QUOTED", holds: false, clash: "wouldClash", clashes: [] })];
+    render(<SchedulePage />);
+    const table = screen.getByRole("table", { name: "Jobs by day" });
+    expect(within(table).getByRole("button", { name: "#2399 Job 2399" }).textContent).toBe("would clash");
+    expect(within(table).getByRole("button", { name: "#2350 Job 2350" }).textContent).toMatch(/13 Nov – 14 Nov\s*would clash/);
+  });
+
   it("Month is the real calendar month: 30 day columns in November, and the query covers it", () => {
     nav.search = "zoom=month";
     render(<SchedulePage />);

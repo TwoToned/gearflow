@@ -43,9 +43,9 @@ export const LOCATION_ITEM_HEADER = "Location";
 export const LOCATION_ITEM_SORT_KEY = "name";
 
 export const LOCATION_COLUMNS: FactColumn[] = [
-  { id: "assets", header: "Assets", align: "end", sortKey: "assets" },
-  { id: "capacity", header: "Capacity", align: "end", sortKey: "capacity" },
-  { id: "lastMovement", header: "Last movement", sortKey: "lastMovement" },
+  { id: "assets", header: "Assets", align: "end", sortKey: "assets", nowrap: true },
+  { id: "capacity", header: "Capacity", align: "end", sortKey: "capacity", nowrap: true },
+  { id: "lastMovement", header: "Last movement", sortKey: "lastMovement", nowrap: true },
   { id: "address", header: "Address", optional: true },
   { id: "tags", header: "Tags", optional: true },
 ];

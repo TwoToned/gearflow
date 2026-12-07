@@ -466,6 +466,7 @@ a row tap opens `JobRowSheet` (`src/components/warehouse/job/job-row-sheet.tsx`,
 case, tags and count, the accessories first (each with its own `Pack` / `Verify` action), a tick action and the
 row's menu under ⋯. The ticked-row verbs live in `StageActionBar`, which on a phone is portaled to `<body>` and
 pinned above the bottom nav through `PinnedAboveBottomNav` (the dock `BulkBar` uses; the portal is
-load-bearing, see that component). Controls are ≥ 44 px. The scan dock and result strip are the same
+load-bearing, see that component). The dock publishes its height (`--pinned-dock-h`) and the shell's `main` adds it
+to its phone bottom padding, so the last row of any page scrolls clear of a pinned bar. Controls are ≥ 44 px. The scan dock and result strip are the same
 components as desktop; the camera scanner rules above are unchanged. Not yet in the sheet: `Pack into` case
 chips and unit chips. The scan sheet's "Remember for the next n" is in memory per job, never `localStorage`.

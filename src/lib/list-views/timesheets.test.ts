@@ -10,6 +10,7 @@ import {
   timeEntryRowOf,
   timesheetColumns,
   timesheetSegments,
+  TIMESHEET_SEGMENT_EMPTY,
   timesheetsQueryArgs,
   totalsText,
   type TimeEntrySource,
@@ -140,5 +141,14 @@ describe("rows", () => {
   it("totals: money only for a pay-visible caller", () => {
     expect(totalsText({ hours: 361, pay: 16962 }, true)).toBe("Totals · 361h · $16,962");
     expect(totalsText({ hours: 361 }, false)).toBe("Totals · 361h");
+  });
+});
+
+describe("TIMESHEET_SEGMENT_EMPTY", () => {
+  it("an empty segment names itself; All keeps the page's first-run copy", () => {
+    expect(TIMESHEET_SEGMENT_EMPTY.submitted.title).toBe("Nothing to approve");
+    expect(TIMESHEET_SEGMENT_EMPTY.approved.title).toBe("Nothing approved yet");
+    expect(TIMESHEET_SEGMENT_EMPTY.queried.title).toBe("Nothing queried");
+    expect(TIMESHEET_SEGMENT_EMPTY.all).toBeUndefined();
   });
 });

@@ -262,7 +262,9 @@ org switch drops the selection and the seen rows.
   (`src/lib/list-views/timesheets.ts`): strip **Submitted · Approved · Queried ·
   All** (Submitted is the default), `Person` and `Status ▾` filters (the strip
   and Status intersect), sort by person / date / hours / status, the pager, and
-  saved views (old `crewMemberId` filters convert to `person` on read).
+  saved views (old `crewMemberId` filters convert to `person` on read). An empty
+  segment names itself (`TIMESHEET_SEGMENT_EMPTY`: `Nothing to approve`, `Nothing
+  approved yet`, `Nothing queried`); only All says `No time entries yet`.
 - Columns: person (role) · job (number + name, description, query reason in
   amber) · date (times and break under it) · hours · **Rate (pay)** · **Total**
   · status; Approved by and Notes are opt-in under ⋯ › Columns. Rate (pay) and

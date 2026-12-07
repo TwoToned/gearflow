@@ -62,7 +62,9 @@ gating unchanged from `src/lib/job-header.ts`). The tab strip becomes pills belo
 that same content IS the page (When · Where · Who and Recent); rendering both
 would show the same facts twice. The facts are shaped once in
 `src/lib/project-context.ts` (`projectScheduleRows`, `directionsHref`) and shared
-by both renderings (R-3.1).
+by both renderings (R-3.1). The rail's Schedule prints the rental span through
+`rentalSpanText`: `Not set` with no start, ONE date for a single-day job (never `5 Dec – 5 Dec`)
+or a missing end, otherwise `from – to`.
 
 **The header's progress line and lock glyph stay above the tabs** (FEATUREDOCS/10
 "Project Detail Page Layout"): they change what you can do in every tab.
@@ -174,7 +176,8 @@ $1,240.50 matches its stored PDF), with "inc GST" on the quote, the outstanding
 figure whatever it is (`$0.00` and `$0.40` included), and the derivation's own
 "Fully invoiced" / "Job total not set" reason when nothing can be raised.
 
-- **Quote** — `$23,880.00 inc GST · v3 sent 4 Nov · valid until 4 Dec` (or `v3 accepted`,
+- **Quote** — `$23,880.00 inc GST · v3 sent 4 Nov · valid until 4 Dec` (day and month only, no
+  year; `· expires today` on its last day; or `v3 accepted`,
   `v2 · not sent yet`, …), a drift line when the job no longer matches the sent
   version (`see what changed ›` → Finance), then text links: the next move
   (`Send quote` for a never-sent draft, `Record accept` for a sent one, never

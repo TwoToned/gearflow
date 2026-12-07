@@ -1283,6 +1283,7 @@ Two modes selected by `options.expandProjectGroups`:
 
 - **collapse** (`quote`, `invoice`): each Project Group
   collapses into one synthetic `isGroupRow: true` row. Children dropped
+  (except disclosed members and text lines, below)
   so the client sees "Lighting Package x1 @ $5000" rather than every
   itemised lamp. Sub-hire items stay inside their target category so
   category subtotals roll up correctly.
@@ -1416,6 +1417,48 @@ kits/accessories; for a group row in collapse mode the attached children are
 *already* exactly the deliberate disclosures, so gating them would make the
 toggle silently do nothing on the documents it exists for.
 
+### Text lines and category subtitles
+
+A **text line** is a `projectLineItems` row with `type: "TEXT"` (words the
+operator wrote between the gear, `convex/lib/textLine.ts`; test it only with
+`isTextLine`, never `type === "TEXT"`). `mapLineItemDoc`
+(`src/lib/project-line-item-read.ts`) maps it to quantity 0, no price/discount/
+total and an EMPTY status, never the `quantity 1` / `QUOTED` / `PER_DAY` defaults
+a gear row's absent fields get. A **category subtitle** is
+`projectCategories.subtitle` (`mapCategoryDoc` → `subtitle: string | null`,
+carried into `buildDocumentLineItemData`'s categories).
+
+- **Quote / invoice (collapse mode)** print every text line IN PLACE as one
+  full-width row of quiet oblique words (`TextRow` in `line-items-table.tsx`): no
+  row number, no qty, no money, no striping. Loose in a category it keeps its
+  stored place among the ungrouped lines; uncategorised it prints in the
+  "Uncategorized" section; inside a Project Group it prints UNDER the group's
+  collapsed row, indented like a disclosed member (`TextChildRow`) —
+  `disclosedGroupChildren` always includes a group's text lines, whatever
+  `showInGroupOnDocs` says (that flag opts GEAR back in; a note has nothing to
+  hide), stamped `priceHidden`. A text line in a rolled-up category adds nothing
+  to the combined price (`lineTotal` is null). The category subtitle prints
+  muted and smaller under the section heading, in the same band
+  (`GroupHeaderRow`): `structureLineItems` stamps it on every row of the bucket as
+  `sectionSubtitle` (collapse mode only, like `rollupCategory`) and the model's
+  section header reads it (`header.subtitle`).
+- **Warehouse docs (packing list, return sheet, delivery docket, manifest, and
+  the labels)** DROP text lines in `structureLineItems` (expand mode, byContainer
+  mode, and the category-less early return when expanding), and print no
+  subtitle. Decision (text lines + subtitles, 2026-12-05): those docs re-order rows into
+  packer-walk / case order, so a note positioned between two lines on the quote
+  would land beside the wrong gear on a pick or delivery sheet.
+- **Counts**: `buildDocumentData`'s `total_items`, `total_weight`,
+  `loose_item_count` and the call sheet's "N items across M categories" skip text
+  lines (`isTextLine`). The Equipment tab's Client view reads the same model, so
+  it shows the subtitle and the text rows exactly as the quote prints them.
+
+Proof: `src/lib/pdfme/text-lines-documents.test.tsx` runs flat Convex docs
+through the whole chain (map → reconstruct → enrich → structure → model →
+render) for all six paged docs; unit coverage in `structure-line-items.test.ts`
+and `line-items-table-model.test.ts`; the Client view parity fixture carries a
+subtitle and text lines loose, in a group, rolled up and uncategorised.
+
 ## PDF Data-Shape Consumers (audit checklist)
 
 Any change to the `DocumentLineItem` shape (new field, new synthetic row
@@ -1425,6 +1468,19 @@ PDF footgun section for the pre-#790 history of exactly this):
 
 1. **`line-items-table.tsx` rendering** — what gets drawn (bold, indented, badges, per-unit expansion, etc.), from the model `buildLineItemsTableModel` (`src/lib/react-pdf/line-items-table-model.ts`) builds, plus the pure formatting helpers it imports from `line-item-format.ts`.
 2. **`filterAndGroupItems`'s status filter** (`line-items-table-model.ts`, re-exported from `line-items-table.tsx`) — miss this → items disappear from docket / return-sheet.
+
+**Special rows every consumer must handle** (each fails a naive status or
+count check):
+- **Synthetic group rows** (`isGroupRow`) — a hard-coded `status`, so the filter
+  passes one iff a child passes.
+- **Container header rows** (`isContainerRow`, byContainer mode) — a derived
+  summary `status`; pass iff a real row in the same section passes.
+- **Text lines** (`isTextLine`) — NO status (empty string), quantity 0, no money.
+  The filter never passes one (top level or as a group child, `byStatus`), the
+  model gives them their own row kind (`kind: "text"`, or `TableModelChild.isText`
+  under a group) that takes no row number, and the renderer draws them as one
+  full-width cell. Warehouse docs never receive them (`structureLineItems` drops
+  them), so the filter rule is a backstop, not the mechanism.
 
 The Equipment tab's **Client view** is not a third consumer: it reads the
 SAME model (`buildLineItemsTableModel(items, QUOTE_TABLE_CONFIG)`, mapped by

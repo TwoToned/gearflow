@@ -5,12 +5,13 @@ import { useFormatters } from "@/components/providers/format-provider";
 import { useState, Suspense, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useActivityLogs } from "@/hooks/use-activity-log";
-import { activityLogDescription } from "@/lib/activity-log-filters";
+import { activityLogDescription, activityScopeLabel } from "@/lib/activity-log-filters";
 import { Download } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
 import { formatDateWithTime } from "@/lib/formatters";
+import { formatLabel } from "@/lib/status-labels";
 import { exportActivityLogCSV } from "@/server/activity-log";
 import { useTablePreferences } from "@/lib/use-table-preferences";
 import { Button } from "@/components/ui/button";
@@ -172,7 +173,7 @@ function useActivityColumns(): ColumnDef<AnyLog>[] {
       mobile: "badge",
       filterOptions: Object.entries(actionLabels).map(([value, label]) => ({ value, label })),
       cell: (row) => (
-        <StatusIndicator category="activity" value={row.action} label={actionLabels[row.action] || row.action} variant="pill" />
+        <StatusIndicator category="activity" value={row.action} label={actionLabels[row.action] || formatLabel(row.action)} variant="pill" />
       ),
     },
     {
@@ -185,7 +186,7 @@ function useActivityColumns(): ColumnDef<AnyLog>[] {
       filterOptions: Object.entries(entityTypeLabels).map(([value, label]) => ({ value, label })),
       cell: (row) => (
         <span className="text-sm text-fg-3">
-          {entityTypeLabels[row.entityType] || row.entityType}
+          {entityTypeLabels[row.entityType] || formatLabel(row.entityType)}
         </span>
       ),
     },
@@ -295,9 +296,8 @@ function ActivityLogContent() {
 
   // Build contextual description
   const scopeLabel = urlEntityId
-    ? `${entityTypeLabels[urlEntityType ?? ""] ?? urlEntityType ?? "entity"} ${urlEntityId.slice(0, 8)}…`
-    : null;
-  const description = activityLogDescription(
+    ? activityScopeLabel(entityTypeLabels[urlEntityType ?? ""] ?? (urlEntityType ? formatLabel(urlEntityType) : "record"), items, urlEntityId)
+    : null;  const description = activityLogDescription(
     {
       total,
       capped: data?.capped === true,

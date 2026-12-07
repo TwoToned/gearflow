@@ -47,6 +47,10 @@ equivalent for them anymore.
   `SCAN_CAP` (10,000) rows and returns `capped`; `activityLogDescription`
   (`src/lib/activity-log-filters.ts`) then prints `The newest 10,000 events across your workspace`
   or `at least n` once filtered, never a capped count as the workspace's total.
+- **A record-scoped log names the record** (`?entityType=&entityId=`, the `All activity ›` links):
+  `Filtered to Job 261201 The Romeos Band · 31 events`, the name read from the rows' own `entityName`
+  (`activityScopeLabel`), else `this job`; never a raw id. An action or entity type the label maps miss
+  prints through `formatLabel` (`Updated`), never the raw stored word.
 - **Reason / Justification column** (`src/app/(app)/activity/page.tsx`): reads
   `metadata.justification ?? metadata.reason` — the two names the codebase uses
   for "why a caller had to type an explanation" (see below) — and renders it

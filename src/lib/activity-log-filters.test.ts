@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityLogDescription } from "./activity-log-filters";
+import { activityLogDescription, activityScopeLabel } from "./activity-log-filters";
 
 const fmt = (n: number) => n.toLocaleString("en-AU");
 const base = { total: 10_000, capped: false, scopeLabel: null, filtered: false };
@@ -18,5 +18,14 @@ describe("activityLogDescription", () => {
     expect(activityLogDescription({ ...base, total: 1, filtered: true }, fmt)).toBe("1 event matches");
     expect(activityLogDescription({ ...base, total: 0, filtered: true }, fmt)).toBe("No events match");
     expect(activityLogDescription({ ...base, total: 0 }, fmt)).toBe("Audit trail of every action taken by your team.");
+  });
+});
+
+describe("activityScopeLabel", () => {
+  it("names the record from its own rows, never a raw id", () => {
+    expect(activityScopeLabel("Job", [{ entityId: "other", entityName: "X" }, { entityId: "d9ps", entityName: "261201 The Romeos Band" }], "d9ps")).toBe(
+      "Job 261201 The Romeos Band",
+    );
+    expect(activityScopeLabel("Job", [], "d9ps")).toBe("this job");
   });
 });

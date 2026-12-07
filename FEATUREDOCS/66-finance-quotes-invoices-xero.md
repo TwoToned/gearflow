@@ -1918,7 +1918,8 @@ Every verb calls an EXISTING write or route; the hub invents none, and a verb th
 - The four money words render in the head's sub-line slot (UNDER `Finance`, above the strip). Still absent below the job-cost line.
 - Desktop cells are two-line (`src/components/finance/hub-cells.tsx`, text from the pure builders in `list-views/finance.ts`): Status + a line
   (`quoteStatusLine`: `5d left` / `expires today` / `expired 3d ago`; `invoiceStatusLine`: `18d overdue · $2,950 to go`, money only when sent),
-  Date (`quoteDateLines` / `invoiceDateLines`: Sent over valid-to, Due over issued · paid) and Job (name over client / `#num · client`).
+  Date (`quoteDateLines` / `invoiceDateLines`: Sent over valid-to, Due over issued · paid; a paid or void invoice is `Issued 6 Dec`
+  over `$x paid`, never the Status word again) and Job (name over client / `#num · client`).
   The phone keeps the single-line facts; `facts.status` carries the line there.
 - Head ⋯ (`hubPageMenu`): `Export Quotes|Invoices (CSV)` (rows on the page, same `toCsv` guard) and `Xero settings`; Columns joins when a list has optional columns.
   Saved Views (`UrlSavedViewsMenu`, tableId `finance-quotes|invoices`) with two built-ins each. The `Deposit due` rows carry `Raise a deposit invoice…`

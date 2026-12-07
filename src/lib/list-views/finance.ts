@@ -286,16 +286,17 @@ export function quoteDateLines(q: Pick<QuoteSource, "sentAt" | "validUntil">, ti
   return [`Sent ${dateLabel(q.sentAt, timeZone, config)}`, q.validUntil != null ? `valid to ${dateLabel(q.validUntil, timeZone, config)}` : undefined];
 }
 
-/** The two-line date cell of an invoice: `Due 18 Nov` over `issued 4 Nov · $x paid`; a draft or void has one line. */
+/**
+ * The two-line date cell of an invoice: `Due 18 Nov` over `issued 4 Nov · $x paid`; a draft has one line.
+ * The Status column already says Paid / Void, so a paid or void invoice's cell is its dates, never the word again.
+ */
 export function invoiceDateLines(i: Pick<InvoiceSource, "pill" | "issuedAt" | "dueDate" | "total" | "outstanding">, timeZone?: string | null, config: FormatConfig = DEFAULT_FORMAT_CONFIG): [string, string?] {
-  if (i.pill === "VOID") return ["Voided"];
   if (i.issuedAt == null) return ["Not issued"];
   const issued = `issued ${dateLabel(i.issuedAt, timeZone, config)}`;
   const paid = i.total != null && i.outstanding != null && i.total - i.outstanding > 0 ? `${dollars(i.total - i.outstanding, config)} paid` : undefined;
-  const second = [issued, paid].filter(Boolean).join(" · ");
-  if (i.pill === "PAID") return ["Paid", second];
-  if (i.dueDate == null) return [`Issued ${dateLabel(i.issuedAt, timeZone, config)}`, paid];
-  return [`Due ${dateLabel(i.dueDate, timeZone, config)}`, second];
+  if (i.pill === "VOID") return [`Issued ${dateLabel(i.issuedAt, timeZone, config)}`];
+  if (i.pill === "PAID" || i.dueDate == null) return [`Issued ${dateLabel(i.issuedAt, timeZone, config)}`, paid];
+  return [`Due ${dateLabel(i.dueDate, timeZone, config)}`, [issued, paid].filter(Boolean).join(" · ")];
 }
 
 /** What a row says when its job could not be read (a deleted job's quote or invoice), never a bare dash. */

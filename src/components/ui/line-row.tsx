@@ -441,7 +441,9 @@ function RowTitleCell({ row, columns, leading, linkRef, toggle, grip, depth, sel
         {toggle}
         <LeadingSlot row={row} leading={leading} />
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
+          {/* Wraps: in a narrow column the flags drop under the title rather than crushing it to `T…` (an asset tag
+              beside `job overdue`); the title still truncates when it alone is wider than the column. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
             <ContainerIcon kind={rowContainer(row)} />
             <Title row={row} linkRef={linkRef} quiet={depth > 0} />
             {row.kindTag && <KindTag tag={row.kindTag} />}

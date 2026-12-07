@@ -121,6 +121,16 @@ describe("LineRow", () => {
     expect(document.querySelector("[data-row-id='a']")!.textContent).not.toContain("—");
   });
 
+  it("a phone-only subtitle (it repeats a desktop column) is dropped on desktop and kept on a phone", () => {
+    const row: LineRowData = { id: "q", kind: "job", title: "#2341 v3", subtitle: "Hilton gala", subtitleOnPhone: true, facts: {} };
+    const { unmount } = render(<LineRowList rows={[row]} columns={columns} />);
+    expect(screen.queryByText("Hilton gala")).toBeNull();
+    unmount();
+    mobile.value = true;
+    render(<LineRowList rows={[row]} columns={columns} />);
+    expect(document.querySelector("[data-row-id='q']")!.textContent).toContain("Hilton gala");
+  });
+
   it("a flag never wraps or shrinks beside a truncating title", () => {
     mobile.value = true;
     render(<Harness />);

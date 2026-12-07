@@ -449,7 +449,7 @@ function RowTitleCell({ row, columns, leading, linkRef, toggle, grip, depth, sel
             <Tags tags={row.tags} hidden={hasTagColumn(columns)} />
             {row.titleExtras}
           </div>
-          {row.subtitle && <div className="truncate text-caption text-muted">{row.subtitle}</div>}
+          {row.subtitle && !row.subtitleOnPhone && <div className="truncate text-caption text-muted">{row.subtitle}</div>}
         </div>
       </div>
     </td>

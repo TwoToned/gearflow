@@ -175,6 +175,11 @@ export interface LineRowData {
    * with its pin icon and `Directions` link) is shown as given, with the folded facts after it.
    */
   subtitle?: ReactNode;
+  /**
+   * The subtitle repeats a desktop column (a quote's job name, beside the Job column), so desktop drops it; the phone,
+   * which has no columns, keeps it.
+   */
+  subtitleOnPhone?: boolean;
   /** Muted text after a middle dot. */
   tags?: string[];
   /** The kind tag right after the title (`Kit`, `Sub-hire`); see `RowKindTag`. */

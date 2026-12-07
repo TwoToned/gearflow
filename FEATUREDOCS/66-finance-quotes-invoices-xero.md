@@ -1833,6 +1833,9 @@ this month → `…&seg=all`, Overdue → `…&seg=overdue`), each tab's own str
 Accepted · Expired; Invoices: All · Draft · Deposit due · Issued · Paid · Overdue), search, sort and paging in
 the URL. It replaced the five stacked cards (`financeOrg.bundle` stays for the API/MCP; the page no longer reads
 it). Surfaces: `src/components/finance/finance-hub.tsx`, the pure config `src/lib/list-views/finance.ts`.
+A quote row is named `#num vN`; its job name is the Job column's top line on desktop, so it rides the sub-line only
+on a phone (`subtitleOnPhone`). A row whose job could not be read (a deleted job's quote or invoice) says
+`Quote vN` / `Job not found`, never `— vN` or a bare dash.
 
 Reads (`convex/financeHub.ts`, derived facts in `convex/lib/financeHubFacts.ts`): `quotesPage`, `invoicesPage`
 and `hubCounts`, so the strip, the head counts, the money words and the table are derived from the same loaders.

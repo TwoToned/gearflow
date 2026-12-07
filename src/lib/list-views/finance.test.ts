@@ -89,6 +89,21 @@ describe("rows read the DERIVED words the server sent", () => {
     expect(quoteStatusLine(quote({ daysLeft: 0 }))).toBe("expires today");
   });
 
+  it("the job name rides the phone sub-line only: desktop already prints it in the Job column", () => {
+    const r = quoteRow(quote());
+    expect(r.subtitle).toBe("Hilton gala");
+    expect(r.subtitleOnPhone).toBe(true);
+  });
+
+  it("a quote whose job is gone says so, never `— v4` or a bare dash", () => {
+    const r = quoteRow(quote({ project: null, version: 4 }));
+    expect(r.title).toBe("Quote v4");
+    expect(r.subtitle).toBe("Job not found");
+    expect(r.href).toBeUndefined();
+    expect(jobCellLines(null, false)).toEqual(["Job not found"]);
+    expect(jobCellLines(null, true)).toEqual(["Job not found"]);
+  });
+
   it("an expired quote says how long ago until it is dismissed", () => {
     const fresh = quoteRow(quote({ status: "EXPIRED", daysLeft: -2 }));
     expect(fresh.status?.label).toBe("Expired");

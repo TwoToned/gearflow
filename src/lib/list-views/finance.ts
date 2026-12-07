@@ -298,9 +298,12 @@ export function invoiceDateLines(i: Pick<InvoiceSource, "pill" | "issuedAt" | "d
   return [`Due ${dateLabel(i.dueDate, timeZone, config)}`, second];
 }
 
+/** What a row says when its job could not be read (a deleted job's quote or invoice), never a bare dash. */
+export const JOB_NOT_FOUND = "Job not found";
+
 /** A quote's Job cell: the job NAME over its client; an invoice's: the name over `#num · client`. */
 export function jobCellLines(p: HubProjectSource | null, withNumber: boolean): [string, string?] {
-  if (!p) return ["—"];
+  if (!p) return [JOB_NOT_FOUND];
   return [p.name, withNumber ? `${p.projectNumber} · ${p.clientName ?? "No client"}` : (p.clientName ?? undefined)];
 }
 
@@ -310,12 +313,14 @@ function projectFacts(p: HubProjectSource | null) {
 }
 
 export function quoteRow(q: QuoteSource, menu?: ActionMenuSpec, timeZone?: string | null, config: FormatConfig = DEFAULT_FORMAT_CONFIG): LineRowData {
-  const num = q.project?.projectNumber ?? "—";
   return {
     id: q.id,
     kind: "job",
-    title: `${num} v${q.version}`,
-    subtitle: q.project?.name,
+    // A quote is named by its job's number; with the job gone it is still `Quote v4`, never `— v4`.
+    title: `${q.project?.projectNumber ?? "Quote"} v${q.version}`,
+    // The job name is the desktop Job column's top line, so only the phone (no columns) prints it here.
+    subtitle: q.project?.name ?? JOB_NOT_FOUND,
+    subtitleOnPhone: true,
     facts: defined({
       ...projectFacts(q.project),
       status: text(quoteStatusLine(q)),

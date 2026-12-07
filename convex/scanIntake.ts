@@ -100,6 +100,23 @@ async function returnVerifiedKitItems(ctx: MutationCtx, a: CommitArgs, common: C
     return advance(res);
 }
 
+/** The deploy gate's decision on a kit's own extras: the Leave rows are logged with their reasons and stay behind.
+ *  A kit deploys whole, so it never narrows by `includeAccessoryIds` (that is the loose line's narrowing). */
+async function kitLeaveList(ctx: MutationCtx, a: CommitArgs, common: Common): Promise<string[] | undefined> {
+    if (!a.effect.accessoryDecision)
+        return undefined;
+    if (a.effect.accessoryDecision !== 'all' && a.effect.accessoryDecision !== 'override')
+        throw new ConvexError('A kit takes Pack now or Leave per extra, not a verified-only deploy');
+    if (a.effect.includeAccessoryIds?.length)
+        throw new ConvexError('A kit deploys whole: leave extras behind instead of narrowing');
+    await validateAccessories(ctx, a);
+    const skipped = a.effect.skippedAccessories ?? [];
+    if (a.effect.accessoryDecision === 'all' || skipped.length === 0)
+        return undefined;
+    await ctx.runMutation(api.warehouseWrites.logAccessoryCheckoutOverride, { ...common, parentName: a.effect.lineItemId!, skipped });
+    return skipped.map((x) => x.accessoryLineItemId);
+}
+
 async function commitKit(ctx: MutationCtx, a: CommitArgs, common: Common): Promise<AutoAdvance> {
     const parent = await validatedKitParent(ctx, a);
     if (a.operation === 'return' && a.effect.kitDecision === 'verified') {
@@ -109,7 +126,7 @@ async function commitKit(ctx: MutationCtx, a: CommitArgs, common: Common): Promi
         if (a.operation === 'return' && a.effect.kitDecision !== 'all')
             throw new ConvexError('Kit requires review decision');
         if (a.operation === 'deploy')
-            return advance(await ctx.runMutation(api.warehouseWrites.checkOutKit, { ...common, kitId: a.effect.kitId!, notes: a.notes || undefined, auditId: a.operationId }));
+            return advance(await ctx.runMutation(api.warehouseWrites.checkOutKit, { ...common, kitId: a.effect.kitId!, notes: a.notes || undefined, leaveAccessoryLineIds: await kitLeaveList(ctx, a, common), auditId: a.operationId }));
         else
             return advance(await ctx.runMutation(api.warehouseWrites.checkInKit, { ...common, kitId: a.effect.kitId!, returnCondition: a.condition, notes: a.notes || undefined, auditId: a.operationId }));
     }

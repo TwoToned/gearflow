@@ -1302,14 +1302,23 @@ export const logAccessoryCheckoutOverride = mutation({
   },
 });
 
+/** A kit holds at most 200 extras (`kitAccessories`); a deploy batch's leave list is capped well above one kit's. */
+const MAX_LEAVE_EXTRAS = 2000;
+
 // ─── checkOutKit — whole-kit deploy (singular). Parity: checkOutKit server action.
 // warehouse:check_out. Blocking gate + single audit. ────────────────────────────────
 export const checkOutKit = mutation({
-  args: { orgId: v.string(), projectId: v.string(), kitId: v.string(), notes: v.optional(v.string()), auditId: v.string(), now: v.number(), actor: actorValidator },
+  args: {
+    orgId: v.string(), projectId: v.string(), kitId: v.string(), notes: v.optional(v.string()),
+    /** Kit extras (ACCESSORY child line ids) the deploy gate marked Leave: they stay behind. */
+    leaveAccessoryLineIds: v.optional(v.array(v.string())),
+    auditId: v.string(), now: v.number(), actor: actorValidator,
+  },
   handler: async (ctx, a) => {
     await assertWritesEnabled(ctx, "warehouse");
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, a.orgId, "warehouse", "check_out");
+    assertArrayMax(a.leaveAccessoryLineIds, "leaveAccessoryLineIds", MAX_LEAVE_EXTRAS);
     const actor = await resolveActor(ctx, a.actor);
 
     await assertNoBlockingCommentsInMutation(ctx, a.orgId, a.projectId, { actionLabel: "check out this kit" });
@@ -1319,7 +1328,7 @@ export const checkOutKit = mutation({
 
     const res = await checkoutKitFull(ctx, {
       organizationId: a.orgId, projectId: a.projectId, userId: actor.userId, kitId: a.kitId, now: a.now,
-    });
+    }, a.leaveAccessoryLineIds);
 
     await writeActivityLog(ctx, {
       id: a.auditId,
@@ -1344,9 +1353,6 @@ export const checkOutKit = mutation({
     return { ...res, ...autoAdvanceFields(autoAdvance) };
   },
 });
-
-/** A kit holds at most 200 extras (`kitAccessories`); a deploy batch's leave list is capped well above one kit's. */
-const MAX_LEAVE_EXTRAS = 2000;
 
 // ─── checkOutKitsBatch — bulk whole-kit deploy. Parity: checkOutKitsBatch server
 // action (dedupe [...new Set()], empty → {succeeded:[],errors:[]}, blocking gate once,

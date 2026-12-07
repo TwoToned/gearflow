@@ -64601,6 +64601,9 @@ export const OPENAPI_DOCUMENT = {
                       "kitId": {
                         "type": "string"
                       },
+                      "leaveAccessoryLineIds": {
+                        "type": "array"
+                      },
                       "notes": {
                         "type": "string"
                       },

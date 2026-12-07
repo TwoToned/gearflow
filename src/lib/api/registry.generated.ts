@@ -74399,6 +74399,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "leaveAccessoryLineIds",
+        "optional": true,
+        "type": "array"
+      },
+      {
         "name": "notes",
         "optional": true,
         "type": "string"
@@ -74420,7 +74425,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "e19297a50674c75f",
+    "argsSha": "b8e225620b959768",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,

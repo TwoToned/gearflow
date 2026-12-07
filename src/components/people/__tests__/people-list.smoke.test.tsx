@@ -93,7 +93,7 @@ describe("PeopleList (crew config)", () => {
 
   it("no Rate column without pay visibility", () => {
     render(<PeopleList model={model({ pay: false })} />);
-    expect(screen.queryByText("Rate /day")).toBeNull();
+    expect(screen.queryByText("Day rate")).toBeNull();
   });
 
   it("phone: the title opens the People switcher with the OTHER two lists", () => {

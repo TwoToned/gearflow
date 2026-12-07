@@ -47,7 +47,7 @@ describe("People URL specs", () => {
 });
 
 describe("pay and money columns are absent, not empty", () => {
-  it("crew Rate /day only with pay", () => {
+  it("crew Day rate only with pay", () => {
     expect(crewColumns(true).map((c) => c.id)).toContain("rate");
     expect(crewColumns(false).map((c) => c.id)).not.toContain("rate");
   });

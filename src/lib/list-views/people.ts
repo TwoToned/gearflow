@@ -85,7 +85,7 @@ export function crewColumns(payVisible: boolean): FactColumn[] {
     { id: "status", header: "Status", sortKey: "status", nowrap: true },
     { id: "next", header: "Next call", sortKey: "next", nowrap: true },
     { id: "week", header: "This week", sortKey: "week", align: "end", nowrap: true },
-    ...(payVisible ? [{ id: "rate", header: "Rate /day", sortKey: "rate", align: "end" as const, nowrap: true }] : []),
+    ...(payVisible ? [{ id: "rate", header: "Day rate", sortKey: "rate", align: "end" as const, nowrap: true }] : []),
     { id: "phone", header: "Phone", sortKey: "phone", nowrap: true },
     { id: "email", header: "Email", sortKey: "email", optional: true },
     { id: "type", header: "Type", sortKey: "type", optional: true },

@@ -459,6 +459,7 @@ export function reconstructProjectCategories(bundle: EquipmentTabBundleData): Ca
         id: cat.id,
         name: cat.name,
         pricingDisplay: cat.pricingDisplay,
+        subtitle: cat.subtitle,
         sortOrder: cat.sortOrder,
         groups: catGroups,
         subHireGroupTargets: catSubHireGroups,

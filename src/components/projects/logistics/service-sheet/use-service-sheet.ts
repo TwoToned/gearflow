@@ -137,7 +137,7 @@ export function useServiceSheet(args: { service: LogisticsService; projectId: st
   const payVisible = useRatesVisible(orgId);
 
   const save = useServerMutation({
-    // Crew is whatever is live NOW (Pick crew writes immediately), plus the rate edits made here.
+    // Crew is whatever is live NOW (Add crew writes immediately), plus the rate edits made here.
     mutationFn: (data: ProjectServiceFormValues) => writes.update(service.id, { ...data, crew: rows }),
     onSuccess: () => { toast.success("Service updated"); refreshLogistics(projectId); onClose(); },
     onError: (e) => toast.error(e.message),

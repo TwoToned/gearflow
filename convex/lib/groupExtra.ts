@@ -22,7 +22,10 @@
  * own bucket (`subHireGroupedRevenue`), so it is never counted here (no double count).
  */
 
+import { isTextLine } from "./textLine";
+
 type ExtraCandidate = {
+  type?: string | null;
   groupId?: string | null;
   subHireId?: string | null;
   isOptional?: boolean | null;
@@ -45,6 +48,8 @@ export const isChargeAsExtraFlag = (value: unknown): boolean => value === true;
 export function canChargeAsExtra(line: ExtraCandidate): boolean {
   return (
     line.groupId != null &&
+    // A text line is words, never money (convex/lib/textLine.ts).
+    !isTextLine(line) &&
     line.subHireId == null &&
     !line.isKitChild &&
     !line.isContainerLineItem &&
@@ -58,7 +63,7 @@ export function canChargeAsExtra(line: ExtraCandidate): boolean {
  * the group's bundle? `groupPriced` is `bundlePrice > 0`, the same test everything else uses.
  */
 export function billsAsGroupExtra(line: ExtraCandidate, groupPriced: boolean): boolean {
-  if (line.groupId == null || line.subHireId != null) return false;
+  if (line.groupId == null || line.subHireId != null || isTextLine(line)) return false;
   if (line.isOptional || line.isKitChild || line.status === "CANCELLED") return false;
   if (isChargeAsExtraFlag(line.chargeAsExtra)) return true;
   return !groupPriced && line.isCustomItem === true;

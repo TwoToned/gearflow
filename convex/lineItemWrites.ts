@@ -57,6 +57,7 @@ import {
   type SaleActor,
 } from "./lib/saleStock";
 import { liveRows, resolveWriteVersionId, versionRows } from "./lib/versionScope";
+import { isTextLine } from "./lib/textLine";
 
 /** Fetch the line's parent project, org-checked — every gate site needs the
  *  project's `status` to resolve its lock tier. */
@@ -641,6 +642,11 @@ export const patchNative = mutation({
     // client must never patch (see LINE_IMMUTABLE_ON_PATCH), then bound-check the money
     // fields it CAN set — a browser-direct caller bypasses the server-side Zod.
     const setObj = sanitizeClientSet(set, LINE_IMMUTABLE_ON_PATCH);
+    // A text line has no model, quantity or price, and its ONE writer is lineItemTextWrites (exact Undo); nor may
+    // a patch turn a line into one (convex/lib/textLine.ts).
+    if (isTextLine(doc) || isTextLine(setObj as { type?: string })) {
+      throw new ConvexError({ code: "TEXT_LINE", message: "Edit a text line from its own row: it has no quantity or price." });
+    }
     // A line that took stock from the new-stock pool cannot change `type`: the units it holds would
     // leave the pool's accounting (SALE -> EQUIPMENT strands them), and nothing reconciles them.
     if (((setObj.type !== undefined && setObj.type !== doc.type) || clear.includes("type")) && takesFromPool(doc)) {
@@ -955,8 +961,8 @@ export const patchManyNative = mutation({
 
     for (const id of ids) {
       const doc = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", id)).first();
-      // Missing / cross-org (by_cuid is GLOBAL) / a child item → skipped, never edited.
-      if (!doc || doc.organizationId !== orgId || doc.isKitChild) {
+      // Missing / cross-org (by_cuid is GLOBAL) / a child item / a text line (no price or terms) → skipped, never edited.
+      if (!doc || doc.organizationId !== orgId || doc.isKitChild || isTextLine(doc)) {
         skipped++;
         continue;
       }

@@ -1263,3 +1263,80 @@ describe("structureLineItems — Uncategorized-zone Project Group (2026-07-28)",
     expect(groupRow?.childLineItems?.map(c => c.id)).toEqual(["k10"]);
   });
 });
+
+describe("structureLineItems — text lines and category subtitles", () => {
+  // A text line as buildDocumentLineItemData maps it: `type: "TEXT"`, quantity 0, no price, empty status.
+  const text = (over: Partial<DocumentLineItem>) =>
+    makeLineItem({ type: "TEXT", quantity: 0, status: "", pricingType: "FLAT", ...over });
+  const categories = (): CategoryForStructuring[] => [
+    {
+      ...makeCategory("cat-a", "Audio", 0, [makeGroup("grp-1", "Lectern package", 0, { price: 850 })]),
+      subtitle: "Front of house",
+    },
+    { ...makeCategory("cat-l", "Lighting", 1), pricingDisplay: "ROLLUP" },
+  ];
+  const raw = (): DocumentLineItem[] => [
+    makeLineItem({ id: "y8", categoryName: "Audio", model: { name: "Y8" }, lineTotal: 960 }),
+    text({ id: "tLoose", categoryName: "Audio", description: "Stage left" }),
+    makeLineItem({ id: "k10", categoryName: "Audio", model: { name: "K10" }, lineTotal: 200 }),
+    makeLineItem({ id: "lectern", categoryName: "Audio", groupId: "grp-1", groupTitle: "Lectern package", description: "Timber lectern", showInGroupOnDocs: true }),
+    text({ id: "tGroup", categoryName: "Audio", groupId: "grp-1", groupTitle: "Lectern package", description: "Clips included" }),
+    makeLineItem({ id: "goose", categoryName: "Audio", groupId: "grp-1", groupTitle: "Lectern package", model: { name: "MX418" } }),
+    makeLineItem({ id: "aura", categoryName: "Lighting", model: { name: "Aura" }, lineTotal: 1020 }),
+    text({ id: "tRollup", categoryName: "Lighting", description: "Rigged from house bars" }),
+    text({ id: "tUncat", description: "Deliver to the dock" }),
+  ];
+
+  it("collapse mode keeps each text line in its place: loose, under the group's row, rolled up, uncategorised", () => {
+    const result = structureLineItems(raw(), categories());
+    expect(result.map((r) => [r.id, r.groupName])).toEqual([
+      ["group-grp-1", "Audio"],
+      ["y8", "Audio"],
+      ["tLoose", "Audio"],
+      ["k10", "Audio"],
+      ["aura", "Lighting"],
+      ["tRollup", "Lighting"],
+      ["tUncat", "Uncategorized"],
+    ]);
+    // Inside the group: always listed (no disclosure flag), in stored order, never priced.
+    const group = result.find((r) => r.id === "group-grp-1");
+    expect(group?.childLineItems?.map((c) => [c.id, c.priceHidden])).toEqual([
+      ["lectern", true],
+      ["tGroup", true],
+    ]);
+  });
+
+  it("a text line is listed under its group's row even when no gear member is disclosed", () => {
+    const items = raw().map((r) => (r.id === "lectern" ? { ...r, showInGroupOnDocs: false } : r));
+    const group = structureLineItems(items, categories()).find((r) => r.id === "group-grp-1");
+    expect(group?.childLineItems?.map((c) => c.id)).toEqual(["tGroup"]);
+  });
+
+  it("stamps the category subtitle on every row of its bucket, collapse mode only", () => {
+    const result = structureLineItems(raw(), categories());
+    expect(result.filter((r) => r.groupName === "Audio").every((r) => r.sectionSubtitle === "Front of house")).toBe(true);
+    expect(result.filter((r) => r.groupName !== "Audio").some((r) => r.sectionSubtitle)).toBe(false);
+    const expanded = structureLineItems(raw(), categories(), { expandProjectGroups: true });
+    expect(expanded.some((r) => r.sectionSubtitle)).toBe(false);
+  });
+
+  it("a text line in a rolled-up category contributes nothing to its subtotal", () => {
+    const lighting = structureLineItems(raw(), categories()).filter((r) => r.groupName === "Lighting");
+    expect(lighting.every((r) => r.rollupCategory)).toBe(true);
+    expect(lighting.find((r) => r.id === "tRollup")?.lineTotal).toBeNull();
+  });
+
+  it("expand mode (warehouse docs) drops every text line, the group's included", () => {
+    const result = structureLineItems(raw(), categories(), { expandProjectGroups: true, packerSort: true });
+    const ids = [...result.map((r) => r.id), ...result.flatMap((r) => r.childLineItems?.map((c) => c.id) ?? [])];
+    expect(ids).toEqual(expect.arrayContaining(["y8", "k10", "lectern", "goose", "aura"]));
+    expect(ids.filter((id) => id.startsWith("t"))).toEqual([]);
+  });
+
+  it("byContainer mode and a category-less expand drop text lines; a category-less quote keeps them", () => {
+    const byContainer = structureLineItems(raw(), categories(), { expandProjectGroups: true, byContainer: true, containers: [] });
+    expect(byContainer.some((r) => r.type === "TEXT")).toBe(false);
+    expect(structureLineItems(raw(), [], { expandProjectGroups: true }).some((r) => r.type === "TEXT")).toBe(false);
+    expect(structureLineItems(raw(), []).filter((r) => r.type === "TEXT")).toHaveLength(4);
+  });
+});

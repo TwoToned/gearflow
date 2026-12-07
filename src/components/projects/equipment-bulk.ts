@@ -7,6 +7,7 @@ import type { BulkEquipmentRow } from "@/lib/row-actions/bulk-equipment";
 import type { OverbookedMap, EquipmentSummaryInput } from "./equipment-summary";
 import type { LineItemData } from "./equipment-row-types";
 import { isHiddenFromList } from "./equipment-rows";
+import { isTextLine } from "../../../convex/lib/textLine";
 
 export interface IndexedLine {
   item: LineItemData;
@@ -14,11 +15,11 @@ export interface IndexedLine {
   inGroup: boolean;
 }
 
-/** Every selectable top-level line by id (loose lines and Project Group members). */
+/** Every selectable top-level line by id (loose lines and Project Group members); a text line is never selectable. */
 export function indexSelectableLines(input: Omit<EquipmentSummaryInput, "overbookedMap">): Map<string, IndexedLine> {
   const out = new Map<string, IndexedLine>();
   const add = (items: LineItemData[] | undefined, inGroup: boolean) => {
-    for (const item of items ?? []) if (!isHiddenFromList(item)) out.set(item.id, { item, inGroup });
+    for (const item of items ?? []) if (!isHiddenFromList(item) && !isTextLine(item)) out.set(item.id, { item, inGroup });
   };
   for (const cat of input.categories) {
     add(cat.lineItems, false);

@@ -48,6 +48,8 @@ export interface LineItemData {
   excludeFromRoi?: boolean;
   notes?: string | null;
   isOptional?: boolean;
+  /** `EQUIPMENT` / `SUBHIRE` / `SALE` / … or `TEXT` (a text line: words only, no money or stock; test it with
+   *  `isTextLine`, convex/lib/textLine.ts, never `type === "TEXT"`). */
   type?: string;
   /** Set only when `type === "SALE"` — which stock pool the sale drew from.
    *  Drives the Sale badge's sub-label (equipment-row-descriptors.ts). */
@@ -243,6 +245,9 @@ export interface CategoryData {
    *  quote/invoice. Optional so fixtures predating the feature stay valid;
    *  absent reads as `ITEMISED`. See src/lib/category-pricing-display.ts. */
   pricingDisplay?: CategoryPricingDisplay;
+  /** The category's own short muted line under its head (`projectCategories.subtitle`, display only; null / absent
+   *  = none). Set from the head's ⋯ (`setCategorySubtitleNative`, exact Undo). See convex/lib/textLine.ts. */
+  subtitle?: string | null;
   sortOrder: number;
   groups: GroupData[];
   subHireGroupTargets?: SubHireGroupData[];

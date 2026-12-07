@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import type { LogisticsService } from "@/lib/logistics-model";
 import { crewActions, crewBulkActions } from "./crew";
-import { logisticsPageMenu, type LogisticsPageCtx } from "./logistics-page";
+import { logisticsPageMenu, withPhoneFindAndFilter, type LogisticsPageCtx } from "./logistics-page";
 import { serviceActions, serviceBulkActions } from "./service";
 
 const svc = (o: Partial<LogisticsService> = {}): LogisticsService => ({
@@ -22,7 +22,7 @@ describe("serviceActions", () => {
   });
   test("pick crew names how many are needed; offers name how many go out", () => {
     const spec = serviceActions(svc(), { onPickCrew: noop, onSendOffers: noop });
-    expect(spec.items.map((i) => i.label)).toEqual(["Pick crew · 2 needed", "Send 1 offer"]);
+    expect(spec.items.map((i) => i.label)).toEqual(["Add crew · 2 needed", "Send 1 offer"]);
   });
   test("move-to omits the day the service is already on; delete is danger, last, and confirms", () => {
     const spec = serviceActions(svc(), {
@@ -46,7 +46,7 @@ describe("serviceBulkActions (spec 8, 2026-11-04)", () => {
   test("labels carry the counts and danger sorts last", () => {
     const rows = [svc({ id: "a" }), svc({ id: "b", crewCountRequired: 0, crewAssignments: [] })];
     const labels = serviceBulkActions(rows, all).map((a) => a.label(0));
-    expect(labels).toEqual(["Pick crew · 1 short", "Send 1 offer", "Confirm 2", "Set status…", "Delete"]);
+    expect(labels).toEqual(["Add crew · 1 short", "Send 1 offer", "Confirm 2", "Set status…", "Delete"]);
   });
   test("verbs with nothing to act on are absent", () => {
     const done = svc({ status: "CONFIRMED", crewCountRequired: 0, crewAssignments: [] });
@@ -91,5 +91,26 @@ describe("logisticsPageMenu", () => {
     const item = logisticsPageMenu(base).items.find((i) => i.key === "offer-all");
     expect(item?.label).toBe("Offer all · 2");
     expect(item?.confirm?.body).toContain("1 of them clash");
+  });
+});
+
+describe("withPhoneFindAndFilter (phone ⋯)", () => {
+  const spec = { items: [{ key: "dates", label: "Edit dates", group: "edit" as const, onSelect: () => {} }] };
+  test("Find… leads, Filter ticks the current lane and picks one, the page items follow", () => {
+    const onLane = vi.fn();
+    const onFind = vi.fn();
+    const out = withPhoneFindAndFilter(spec, { lane: "site", onLane, onFind, showFilter: true });
+    expect(out.items.map((i) => i.key)).toEqual(["find", "filter", "dates"]);
+    const filter = out.items[1];
+    expect(filter.meta).toBe("Site");
+    expect(filter.children?.find((c) => c.current)?.key).toBe("lane-site");
+    filter.children?.find((c) => c.key === "lane-transport")?.onSelect();
+    expect(onLane).toHaveBeenCalledWith("transport");
+    out.items[0].onSelect();
+    expect(onFind).toHaveBeenCalled();
+  });
+  test("the Crew view has no lanes: Filter is absent", () => {
+    const out = withPhoneFindAndFilter(spec, { lane: "all", onLane: () => {}, onFind: () => {}, showFilter: false });
+    expect(out.items.map((i) => i.key)).toEqual(["find", "dates"]);
   });
 });

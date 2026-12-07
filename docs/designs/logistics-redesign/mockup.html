@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Logistics redesign: today vs proposed</title>
+<style>
+  :root {
+    --paper:#141210; --paper-2:#1A1613; --card:#211C17; --elev:#2A241D;
+    --ink:#F5EFE2; --ink-2:#CDC4B2; --muted:#9E9483; --faint:#6E665A;
+    --line:#332C24; --line-2:#473E32; --red:#E0363D; --red-text:#EE5A5F; --red-soft:rgba(224,54,61,.16);
+    --ok:#4FD888; --warn:#EBA53A; --t-out:#F26F73; --link:#5B8DEF; --blue-soft:rgba(91,141,239,.14);
+    --r:14px; --r-lg:20px; --sh-card:0 3px 0 #0C0A08;
+    --sans:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.45 var(--sans); }
+  .page { max-width:1320px; margin:0 auto; padding:40px 32px 80px; }
+  h1 { font:800 28px/1.15 var(--sans); letter-spacing:-.02em; margin:0 0 6px; }
+  h2 { font:700 20px/1.2 var(--sans); letter-spacing:-.02em; margin:56px 0 6px; }
+  h3 { font:700 14px/1.3 var(--sans); margin:24px 0 8px; }
+  p.lead { color:var(--ink-2); max-width:820px; margin:0 0 8px; }
+  .muted { color:var(--muted); } .ink2 { color:var(--ink-2); } .caption { font-size:12px; }
+  .mono { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+  .nowrap { white-space:nowrap; } .trunc { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .link { color:var(--link); } .red { color:var(--red-text); } .warn { color:var(--warn); } .ok { color:var(--ok); } .tout { color:var(--t-out); }
+
+  /* Today */
+  .today { display:grid; grid-template-columns: 1fr 260px; gap:20px; align-items:start; }
+  .shot { border:1px solid var(--line-2); border-radius:var(--r); overflow:hidden; background:#000; }
+  .shot img { display:block; width:100%; }
+  ol.problems { margin:12px 0 0; padding-left:20px; color:var(--ink-2); }
+  ol.problems li { margin:4px 0; }
+  ol.problems b { color:var(--ink); }
+
+  /* Frame */
+  .frame { background:var(--paper-2); border:1px solid var(--line-2); border-radius:var(--r-lg); padding:20px 22px; position:relative; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; color:var(--ink-2); border:1px solid var(--line-2); border-radius:999px; padding:1px 8px; margin-bottom:12px; }
+
+  /* Toolbar */
+  .toolbar { display:flex; align-items:center; gap:16px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .word { color:var(--muted); padding:6px 2px; }
+  .word.on { color:var(--ink); font-weight:500; text-decoration:underline; text-decoration-color:var(--red); text-decoration-thickness:2px; text-underline-offset:7px; }
+  .count { font-family:var(--mono); font-size:12px; color:var(--muted); margin-left:4px; }
+  .sep { width:1px; height:18px; background:var(--line-2); }
+  .grow { flex:1; }
+  .search { width:240px; height:34px; border:1px solid var(--line-2); border-radius:var(--r); background:var(--paper); color:var(--faint); padding:7px 12px; font-size:13.5px; }
+  .btn { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 14px; border-radius:var(--r); border:1px solid var(--line-2); background:transparent; color:var(--ink); font:500 14px var(--sans); white-space:nowrap; }
+  .btn.primary { background:var(--red); border-color:var(--red); color:#fff; box-shadow:0 3px 0 #B21F26; }
+  .btn.sm { height:30px; padding:0 11px; font-size:13px; }
+  .dots { color:var(--muted); letter-spacing:2px; padding:0 4px; }
+  .needs { font-size:12px; font-weight:500; }
+
+
+  .kbd { font-family:var(--mono); font-size:11px; border:1px solid rgba(255,255,255,.45); border-radius:6px; padding:0 5px; margin-left:4px; }
+  .pop { position:absolute; width:420px; background:var(--elev); border:1px solid var(--line-2); border-radius:var(--r); box-shadow:0 6px 0 #0C0A08; padding:8px; z-index:5; }
+  .pop.static { position:static; }
+  .poptop { display:flex; align-items:center; gap:8px; padding:2px 6px 8px; }
+  .tosel { font-size:13px; font-weight:500; }
+  .popsearch { height:38px; border:1px solid var(--line-2); border-radius:var(--r); background:var(--paper); padding:8px 12px; color:var(--faint); font-size:13.5px; margin-bottom:4px; }
+  .popsearch.typed { color:var(--ink); }
+  .pop .grp { font-size:11px; font-weight:600; color:var(--muted); padding:8px 8px 2px; }
+  .ritem { display:grid; grid-template-columns:18px 1fr auto; gap:10px; align-items:center; padding:6px 8px; border-radius:10px; }
+  .ritem.hi { background:rgba(255,255,255,.06); }
+  .ritem .t { font-weight:500; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ritem .d { color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ritem .det { color:var(--muted); font-size:12px; white-space:nowrap; }
+  .ritem .glyph { color:var(--ink-2); }
+  .popfoot { display:flex; gap:14px; color:var(--faint); font-size:11px; padding:8px 8px 2px; border-top:1px solid var(--line); margin-top:6px; }
+  .compare { display:grid; grid-template-columns: 300px 420px 1fr; gap:24px; align-items:start; margin-top:16px; }
+  .compare .shot img { width:100%; }
+  .day { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:9px 12px; margin:18px 0 2px; }
+  /* Grid table */
+  .day { display:flex; align-items:baseline; gap:10px; margin:22px 0 4px; padding:0 4px; }
+  .day b { font-weight:700; font-size:13px; }
+  .day .grow + .mono { color:var(--ink-2); }
+  .grid { display:grid; grid-template-columns: 28px 118px minmax(0,1fr) 232px 96px 132px 28px; column-gap:14px; align-items:center; }
+  .grid.crewv { grid-template-columns: 28px minmax(170px,1.2fr) minmax(120px,.9fr) minmax(140px,1fr) 170px 132px 28px; }
+  .thead { font-size:12px; color:var(--muted); padding:8px 4px; border-bottom:1px solid var(--line); }
+  .row { padding:10px 4px; border-bottom:1px solid var(--line); min-height:56px; position:relative; }
+  .row:hover { background:transparent; box-shadow: inset 3px 0 0 var(--red); }
+  .row.child { min-height:44px; padding-top:6px; padding-bottom:6px; background:rgba(0,0,0,.12); }
+  .row.addcrew { min-height:36px; padding-top:4px; padding-bottom:4px; background:rgba(0,0,0,.12); }
+  .cb { width:16px; height:16px; border:1.5px solid var(--line-2); border-radius:5px; }
+  .when { font-family:var(--mono); font-size:13px; white-space:nowrap; }
+  .when small { display:block; font-family:var(--sans); color:var(--link); font-size:12px; }
+  .title { display:flex; align-items:center; gap:8px; min-width:0; }
+  .title .name { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .title .type { color:var(--muted); font-size:12px; white-space:nowrap; }
+  .where { color:var(--muted); font-size:12px; display:flex; gap:6px; min-width:0; margin-top:2px; }
+  .where .trunc { flex:0 1 auto; }
+  .glyph { width:16px; height:16px; color:var(--muted); flex:none; display:inline-block; }
+  .menu .glyph, .bsheet .glyph { color:var(--ink-2); }
+  .menu .own { display:grid; grid-template-columns:20px 1fr auto; gap:10px; align-items:center; padding:6px 10px; }
+  .menu .own .input { height:32px; }
+  .chev { color:var(--muted); font-size:11px; width:10px; flex:none; }
+  .crew { display:flex; align-items:center; gap:8px; min-width:0; white-space:nowrap; }
+  .role { border:1px solid var(--link); color:var(--link); border-radius:4px; padding:0 6px; font-size:12px; max-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:none; }
+  .role.amber { border-color:var(--warn); color:var(--warn); }
+  .avs { display:flex; }
+  .av { width:24px; height:24px; border-radius:50%; display:inline-grid; place-items:center; font-size:10px; font-weight:700; color:#141210; margin-left:-5px; box-shadow:0 0 0 2px var(--paper-2); }
+  .av:first-child { margin-left:0; }
+  .av.ring-ok { box-shadow:0 0 0 2px var(--ok); } .av.ring-warn { box-shadow:0 0 0 2px var(--warn); } .av.ring-mute { box-shadow:0 0 0 2px var(--line-2); }
+  .h1 { background:#7FB3F5; } .h2 { background:#E9B35A; } .h3 { background:#7AD8A2; } .h4 { background:#C59BF0; } .h5 { background:#F09A7A; } .h6 { background:#6FD3C9; }
+  .money { text-align:right; font-family:var(--mono); white-space:nowrap; }
+  .money small { display:block; font-family:var(--sans); color:var(--muted); font-size:12px; }
+  .money .plain { font-family:var(--sans); color:var(--muted); }
+  .status { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; font-size:13.5px; padding:4px 6px; border-radius:10px; }
+  .status::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .status::after { content:"⌄"; color:var(--muted); font-size:12px; margin-left:2px; }
+  .status.plain::after { content:none; }
+  .s-ok { color:var(--ok); } .s-warn { color:var(--warn); } .s-mute { color:var(--ink-2); } .s-out { color:var(--t-out); } .s-blue { color:var(--link); }
+  .person { display:flex; align-items:center; gap:10px; min-width:0; }
+  .person .av { margin:0; box-shadow:none; flex:none; }
+  .person .nm { font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pill { font-size:11px; border:1px solid var(--line-2); color:var(--ink-2); border-radius:999px; padding:0 7px; white-space:nowrap; }
+  .pill.tout { border-color:rgba(242,111,115,.5); color:var(--t-out); }
+  .rail { width:2px; background:var(--line-2); align-self:stretch; justify-self:end; margin-right:-6px; }
+  .footer { display:flex; justify-content:flex-end; gap:24px; padding:14px 4px 0; }
+  .footer .mono { color:var(--ink); }
+
+  /* Overlay: menu */
+  .menu { position:absolute; width:340px; background:var(--elev); border:1px solid var(--line-2); border-radius:var(--r); box-shadow:0 6px 0 #0C0A08; padding:6px; z-index:5; }
+  .menu .item { display:grid; grid-template-columns:20px 1fr; gap:4px 10px; align-items:center; padding:7px 10px; border-radius:10px; }
+  .menu .item.hi { background:rgba(255,255,255,.06); }
+  .menu .item .t { font-weight:500; }
+  .menu .item .d { grid-column:2; color:var(--muted); font-size:12px; margin-top:-2px; }
+  .menu .grp { font-size:11px; font-weight:600; color:var(--muted); padding:8px 10px 2px; }
+  .menu hr { border:0; border-top:1px solid var(--line); margin:6px 4px; }
+  .menu .note { color:var(--muted); font-size:12px; padding:6px 10px 4px; }
+  .menu.small { width:250px; }
+  .menu .opt { padding:7px 10px; border-radius:10px; display:flex; align-items:center; gap:8px; }
+  .menu .opt::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .menu .opt.cur { background:rgba(255,255,255,.06); }
+
+  /* Sheet */
+  .sheetwrap { display:grid; grid-template-columns: 1fr 420px; gap:0; border:1px solid var(--line-2); border-radius:var(--r-lg); overflow:hidden; }
+  .dim { background:repeating-linear-gradient(0deg, rgba(0,0,0,.35), rgba(0,0,0,.35)); background-color:var(--paper-2); padding:20px; color:var(--faint); }
+  .sheet { background:var(--card); border-left:1px solid var(--line-2); padding:20px; display:flex; flex-direction:column; gap:14px; }
+  .sheet h4 { margin:0; font:700 20px/1.2 var(--sans); }
+  .field label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .select { height:38px; border:1px solid var(--line-2); border-radius:var(--r); background:var(--paper); padding:8px 12px; display:flex; justify-content:space-between; }
+  .seg { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .choice { border:1px solid var(--line-2); border-radius:var(--r); padding:8px 12px; }
+  .choice.on { border-color:var(--ink); box-shadow:var(--sh-card); }
+  .choice b { display:block; font-weight:600; } .choice span { color:var(--muted); font-size:12px; }
+  .mrow { display:grid; grid-template-columns:18px 32px 1fr auto; gap:10px; align-items:center; padding:8px 2px; border-top:1px solid var(--line); }
+  .mrow .av { width:32px; height:32px; margin:0; box-shadow:none; font-size:11px; }
+  .mrow .cb.on { background:var(--red); border-color:var(--red); }
+  .newp { border:1px dashed var(--line-2); border-radius:var(--r); padding:12px; display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .input { height:36px; border:1px solid var(--line-2); border-radius:12px; background:var(--paper); padding:8px 10px; color:var(--faint); font-size:13px; }
+  .sheet .foot { display:flex; justify-content:flex-end; gap:8px; margin-top:auto; padding-top:8px; border-top:1px solid var(--line); }
+
+  /* Phone */
+  .phones { display:flex; gap:28px; flex-wrap:wrap; align-items:flex-start; }
+  .phone { width:375px; height:760px; border:1px solid var(--line-2); border-radius:36px; background:var(--paper); overflow:hidden; position:relative; flex:none; }
+  .phone .bar { height:52px; display:flex; align-items:center; padding:0 16px; gap:10px; border-bottom:1px solid var(--line); }
+  .phone .body { padding:12px 14px 140px; }
+  .chips { display:flex; gap:16px; padding:6px 0 10px; border-bottom:1px solid var(--line); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:12px; margin-top:10px; }
+  .card .top { display:flex; align-items:center; gap:10px; }
+  .card .top .when { font-size:15px; }
+  .card .ttl { font-weight:600; margin-top:6px; display:flex; gap:8px; align-items:center; }
+  .card .crewline { display:flex; align-items:center; gap:10px; padding:8px 0 0; margin-top:8px; border-top:1px solid var(--line); }
+  .card .crewline .nm { flex:1; min-width:0; }
+  .pin { position:absolute; left:12px; right:12px; bottom:76px; }
+  .pin .btn { width:100%; justify-content:center; height:44px; }
+  .nav { position:absolute; left:0; right:0; bottom:0; height:64px; border-top:1px solid var(--line); display:flex; justify-content:space-around; align-items:center; color:var(--muted); font-size:11px; }
+  .bsheet { position:absolute; left:0; right:0; bottom:0; background:var(--card); border-top-left-radius:24px; border-top-right-radius:24px; border-top:1px solid var(--line-2); padding:10px 14px 24px; }
+  .bsheet .grab { width:40px; height:4px; border-radius:4px; background:var(--line-2); margin:0 auto 10px; }
+  .bsheet .item { display:grid; grid-template-columns:22px 1fr; gap:2px 12px; align-items:center; min-height:52px; border-top:1px solid var(--line); padding:6px 2px; }
+  .bsheet .item .d { grid-column:2; color:var(--muted); font-size:12px; }
+  .shade { position:absolute; inset:0; background:rgba(0,0,0,.55); }
+
+  .notes { display:grid; grid-template-columns: repeat(3, 1fr); gap:16px; margin-top:16px; }
+  .note { border:1px solid var(--line); border-radius:var(--r); padding:14px; background:var(--card); }
+  .note b { display:block; margin-bottom:4px; }
+  .note p { margin:0; color:var(--ink-2); font-size:13px; }
+  .note p b { display:inline; margin:0; }
+  .callout { font-size:12px; color:var(--warn); }
+  .num { display:inline-grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--red); color:#fff; font-size:11px; font-weight:700; margin-right:6px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><symbol id="i-truck" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3h9v8H1zM10 6h3l2 3v2h-5z"/><circle cx="4" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/></symbol><symbol id="i-counter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 14V6l6-4 6 4v8M5 14v-4h6v4"/></symbol><symbol id="i-down" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v9M4 7l4 4 4-4M2 14h12"/></symbol><symbol id="i-up" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11V2M4 6l4-4 4 4M2 14h12"/></symbol><symbol id="i-hat" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h12M3 12a5 5 0 0 1 10 0M7 7V4h2v3"/></symbol><symbol id="i-wrench" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2a3 3 0 0 0-2.8 4L2 11.2 4.8 14 10 8.8A3 3 0 0 0 14 6l-2 1-2-2 1-2z"/></symbol><symbol id="i-tpl" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2h8v12l-4-3-4 3z"/></symbol><symbol id="i-plus" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M3 8h10"/></symbol></svg>
+<div class="page">
+  <h1>Job › Logistics: a calmer services and crew tab</h1>
+  <p class="lead">Design proposal, 5 Dec 2026. The first section is the live tab today (Active End Of Year Concert). Everything after it is the proposal. The facts strip, dates sheet and service sheet stay as they are.</p>
+
+  <!-- ───────────── TODAY ───────────── -->
+  <h2>Today</h2>
+  <div class="today">
+    <div>
+      <div class="shot"><img src="today-desktop.jpg" alt="Logistics tab today, desktop"></div>
+      <ol class="problems">
+        <li><b>Short facts wrap.</b> The When cell breaks <span class="mono">13:00 – 23:00</span> onto three lines; in Project crew, Role, Service and When are squeezed into narrow columns while the Name column takes the rest.</li>
+        <li><b>The same crew are listed twice.</b> Under each service (once you expand it) and again in the Project crew table below the timeline, with two different column sets.</li>
+        <li><b>Adding is two things.</b> A row of type tabs <i>and</i> a search box (“Add a delivery, call, labour or template…”) at the bottom of the list: you pick a tab, then still search.</li>
+        <li><b>Crew are hard to manage.</b> <span class="mono">+ Add crew</span> only appears under a service that is short, so a full or headcount-less service offers no way to add someone, and there is no way to put a person on the job without a service. The status menu exists, but it sits in the table you have to scroll to.</li>
+        <li><b>Small things.</b> The toolbar search is cut (“Find a service or per”), “internal” prints in the number font, the Rate column shows with no figures.</li>
+      </ol>
+    </div>
+    <div>
+      <div class="shot"><img src="today-phone.jpg" alt="Logistics tab today, phone"></div>
+      <p class="caption muted" style="margin-top:8px">Phone today: the search box and lanes eat the first screen; the day’s card starts below the fold.</p>
+    </div>
+  </div>
+
+  <!-- ───────────── DESKTOP TIMELINE ───────────── -->
+  <h2><span class="num">1</span>Desktop: Timeline</h2>
+  <p class="lead">One list: services by day, their crew always shown under them, and <b>+ Add crew</b> under every service. Fixed columns that never wrap; long text ellipsises. The Project crew table under the timeline goes (that is what the Crew view is for). <b>+ Add</b> sits where it sits on Equipment (red, far right, <span class="mono">A</span>) and opens the same popover. The lanes move into <b>Filter</b>, like Equipment.</p>
+
+  <div class="frame">
+    <span class="tag">Timeline · + Add open (same popover as Equipment)</span>
+    <div class="toolbar">
+      <span class="word on">Timeline</span><span class="word">Crew<span class="count">7</span></span>
+      <span class="needs tout">1 short of crew · 1 to offer</span>
+      <span class="grow"></span>
+      <span class="search">⌕ Find a service or person</span>
+      <span class="btn">Filter ⌄</span>
+      <span class="dots">•••</span>
+      <span class="btn primary">+ Add <span class="kbd">A</span></span>
+    </div>
+
+    <div class="pop" style="right:22px; top:60px;">
+      <div class="poptop"><span class="muted caption">To</span><span class="tosel">Fri 4 Dec · load in ⌄</span></div>
+      <div class="popsearch">⌕ <span>Name a service, or pick one</span></div>
+      <div class="grp">Services</div>
+      <div class="ritem hi"><svg class="glyph"><use href="#i-truck"/></svg><div class="rt"><div class="t">Delivery</div><div class="d">We take the gear to the venue</div></div><span class="det">load-in day</span></div>
+      <div class="ritem"><svg class="glyph"><use href="#i-truck"/></svg><div class="rt"><div class="t">Pickup</div><div class="d">We collect it after</div></div><span class="det">load-out day</span></div>
+      <div class="ritem"><svg class="glyph"><use href="#i-down"/></svg><div class="rt"><div class="t">Bump in</div><div class="d">Crew call at the venue</div></div><span class="det">load-in day</span></div>
+      <div class="ritem"><svg class="glyph"><use href="#i-up"/></svg><div class="rt"><div class="t">Bump out</div><div class="d">Crew call at the venue</div></div><span class="det">load-out day</span></div>
+      <div class="ritem"><svg class="glyph"><use href="#i-hat"/></svg><div class="rt"><div class="t">Labour</div><div class="d">Show op, tech, any crew time</div></div><span class="det"></span></div>
+      <div class="ritem"><svg class="glyph"><use href="#i-counter"/></svg><div class="rt"><div class="t">Client pick up</div><div class="d">They collect from our counter</div></div><span class="det">load-in day</span></div>
+      <div class="ritem"><svg class="glyph"><use href="#i-counter"/></svg><div class="rt"><div class="t">Client drop off</div><div class="d">They return to our counter</div></div><span class="det">load-out day</span></div>
+      <div class="ritem"><svg class="glyph"><use href="#i-wrench"/></svg><div class="rt"><div class="t">Other</div><div class="d">Anything else to schedule or charge</div></div><span class="det"></span></div>
+      <div class="grp">Templates</div>
+      <div class="ritem"><svg class="glyph"><use href="#i-tpl"/></svg><div class="rt"><div class="t">3-tonne truck delivery</div><div class="d">Delivery · 3T truck</div></div><span class="det">$280</span></div>
+      <div class="ritem"><svg class="glyph"><use href="#i-tpl"/></svg><div class="rt"><div class="t">Bump in crew of 4</div><div class="d">Bump in · 4 × Stagehand</div></div><span class="det">$1,000</span></div>
+      <div class="popfoot"><span>↵ add and open</span><span>↑↓ move</span><span>esc close</span></div>
+    </div>
+
+    <div class="grid thead" style="margin-top:6px">
+      <span></span><span>When</span><span>Service</span><span>Crew</span><span style="text-align:right">Charge</span><span>Status</span><span></span>
+    </div>
+
+    <div class="day"><b>Fri 4 Dec</b><span class="muted caption">load in · 3 services · 5 crew</span><span class="grow"></span><span class="mono">$1,780</span></div>
+
+    <div class="grid row">
+      <span class="cb"></span>
+      <span class="when">07:00–08:00<small>drop 07:30</small></span>
+      <div style="min-width:0"><div class="title"><span class="chev">▾</span><svg class="glyph"><use href="#i-truck"/></svg><span class="name">Delivery</span></div>
+        <div class="where"><span class="trunc">16 Macmahon St, Hurstville NSW 2220 · 3T truck</span><span class="link nowrap">Directions</span></div></div>
+      <div class="crew"><span class="role">Driver</span><span class="avs"><span class="av h3 ring-ok">TK</span></span><span class="mono ink2">1 of 1</span></div>
+      <div class="money">$280<small>on quote</small></div>
+      <span class="status s-ok">Confirmed</span><span class="dots">•••</span>
+    </div>
+    <div class="grid row child">
+      <span class="cb"></span><span class="when muted">07:00–08:00</span>
+      <div class="person" style="padding-left:28px"><span class="av h3">TK</span><span class="nm">Tom Kerr</span><span class="muted caption nowrap">Driver</span></div>
+      <span></span><div class="money ink2">$45/hr</div><span class="status s-ok">Confirmed</span><span class="dots">•••</span>
+    </div>
+    <div class="grid row addcrew"><span></span><span></span><span style="padding-left:28px" class="link caption">+ Add crew</span><span></span><span></span><span></span><span></span></div>
+
+    <div class="grid row">
+      <span class="cb"></span>
+      <span class="when">08:00–14:00</span>
+      <div style="min-width:0"><div class="title"><span class="chev">▾</span><svg class="glyph"><use href="#i-down"/></svg><span class="name">Bump In / Technical setup and line check</span><span class="type">Bump in</span></div>
+        <div class="where"><span class="trunc">Hurstville Entertainment Centre · stage door off Woodville St</span></div></div>
+      <div class="crew"><span class="role amber">Stagehand</span><span class="avs"><span class="av h1 ring-ok">AL</span><span class="av h4 ring-warn">JS</span><span class="av h5 ring-mute">RB</span></span><span class="mono ink2">3 of 4</span><span class="caption tout">1 needed</span></div>
+      <div class="money">$1,000<small>on quote</small></div>
+      <span class="status s-mute">Planned</span><span class="dots">•••</span>
+    </div>
+    <div class="grid row child">
+      <span class="cb"></span><span class="when muted">08:00–14:00</span>
+      <div class="person" style="padding-left:28px"><span class="av h1">AL</span><span class="nm">Amy Lau</span><span class="muted caption nowrap">Stagehand</span></div>
+      <span></span><div class="money ink2">$420/day</div><span class="status s-ok">Confirmed</span><span class="dots">•••</span>
+    </div>
+    <div class="grid row child">
+      <span class="cb"></span><span class="when muted">08:00–14:00</span>
+      <div class="person" style="padding-left:28px"><span class="av h4">JS</span><span class="nm">Jordan Seymour-Whitfield</span><span class="muted caption nowrap">Stagehand</span><span class="pill tout">Booked: Clue</span></div>
+      <span></span><div class="money ink2">$420/day</div><span class="status s-warn">Offered</span><span class="dots">•••</span>
+    </div>
+    <div class="grid row child">
+      <span class="cb"></span><span class="when muted">08:00–14:00</span>
+      <div class="person" style="padding-left:28px"><span class="av h5">RB</span><span class="nm">Rosa Bell</span><span class="muted caption nowrap">Stagehand</span></div>
+      <span></span><div class="money ink2">$420/day</div><span class="status s-mute">Pending</span><span class="dots">•••</span>
+    </div>
+    <div class="grid row addcrew"><span></span><span></span><span style="padding-left:28px" class="caption"><span class="link">+ Add crew · 1 needed</span><span class="muted"> &nbsp;·&nbsp; </span><span class="link">Send 1 offer</span></span><span></span><span></span><span></span><span></span></div>
+
+    <div class="grid row">
+      <span class="cb"></span>
+      <span class="when">13:00–23:00</span>
+      <div style="min-width:0"><div class="title"><span class="chev">▾</span><svg class="glyph"><use href="#i-hat"/></svg><span class="name">Show op</span><span class="type">Labour</span></div>
+        <div class="where"><span class="trunc">16 Macmahon St, Hurstville NSW 2220, Australia</span><span class="link nowrap">Directions</span></div></div>
+      <div class="crew"><span class="role">Audio Engineer (A1)</span><span class="avs"><span class="av h2 ring-ok">PM</span></span><span class="mono ink2">1 of 1</span></div>
+      <div class="money">$500<small>on quote</small></div>
+      <span class="status s-ok">Confirmed</span><span class="dots">•••</span>
+    </div>
+    <div class="grid row child">
+      <span class="cb"></span><span class="when muted">13:00–23:00</span>
+      <div class="person" style="padding-left:28px"><span class="av h2">PM</span><span class="nm">Peter Miller</span><span class="muted caption nowrap">Audio Engineer (A1)</span></div>
+      <span></span><div class="money ink2">$650/day</div><span class="status s-ok">Confirmed</span><span class="dots">•••</span>
+    </div>
+    <div class="grid row addcrew"><span></span><span></span><span style="padding-left:28px" class="link caption">+ Add crew</span><span></span><span></span><span></span><span></span></div>
+
+    <div class="day"><b>Sat 5 Dec</b><span class="muted caption">load out · 2 services · 2 crew</span><span class="grow"></span><span class="mono">$780</span></div>
+    <div class="grid row">
+      <span class="cb"></span>
+      <span class="when">23:00–02:00<small>next day</small></span>
+      <div style="min-width:0"><div class="title"><span class="chev">▸</span><svg class="glyph"><use href="#i-up"/></svg><span class="name">Bump out</span></div>
+        <div class="where"><span class="trunc">Hurstville Entertainment Centre</span></div></div>
+      <div class="crew"><span class="role amber">Stagehand</span><span class="avs"><span class="av h1 ring-ok">AL</span><span class="av h3 ring-ok">TK</span></span><span class="mono ink2">2 of 2</span></div>
+      <div class="money"><span class="plain">internal</span><small>not on quote</small></div>
+      <span class="status s-mute">Planned</span><span class="dots">•••</span>
+    </div>
+    <div class="grid row">
+      <span class="cb"></span>
+      <span class="when">08:00–09:00</span>
+      <div style="min-width:0"><div class="title"><span class="chev" style="visibility:hidden">▸</span><svg class="glyph"><use href="#i-truck"/></svg><span class="name">Pickup</span></div>
+        <div class="where"><span class="trunc">16 Macmahon St, Hurstville NSW 2220 · 3T truck</span></div></div>
+      <div class="crew"><span class="link caption">+ Add crew</span></div>
+      <div class="money">$280<small>on quote</small></div>
+      <span class="status s-mute">Planned</span><span class="dots">•••</span>
+    </div>
+
+    <div class="footer"><span class="muted">On quote</span><span class="mono">$2,560</span></div>
+  </div>
+
+  <div class="notes">
+    <div class="note"><b>Columns that hold</b><p>When 118px, Crew 232px, Charge 96px, Status 132px; the service name takes the rest and ellipsises. Times print <span class="mono">08:00–14:00</span> (no spaces), an overnight call says <i>next day</i> underneath.</p></div>
+    <div class="note"><b>Crew always under their service</b><p>Expanded by default (Collapse all stays in ⋯). Each person: avatar, name, role, rate (only past the pay line), status menu, ⋯. <span class="link">+ Add crew</span> under every service, full or not.</p></div>
+    <div class="note"><b>“internal” is a word</b><p>An unpriced service with a cost reads <i>internal · not on quote</i> in the body font; the figure font is for figures.</p></div>
+  </div>
+
+
+  <h3>Same popover as adding gear</h3>
+  <div class="compare">
+    <div><div class="shot"><img src="gear-add-today.png" alt="Equipment + Add popover today"></div><p class="caption muted">Equipment today: To · kind words · search · results (title, muted line, detail on the right).</p></div>
+    <div><div class="pop static">
+      <div class="poptop"><span class="muted caption">To</span><span class="tosel">Fri 4 Dec · load in ⌄</span></div>
+      <div class="popsearch typed">⌕ Generator run</div>
+      <div class="ritem hi"><svg class="glyph"><use href="#i-plus"/></svg><div class="rt"><div class="t">Add “Generator run” as your own service</div><div class="d">Opens the form · kind Other, change it there</div></div><span class="det"></span></div>
+      <div class="popfoot"><span>↵ add and open</span><span>esc close</span></div>
+    </div><p class="caption muted">Services, typing a name nothing matches: the last row offers it as your own service, the way Equipment offers <i>Add “x” as a custom item</i>.</p></div>
+    <div class="note"><b>What is shared, what differs</b><p>Shared: the red <b>+ Add</b> with <span class="mono">A</span>, the <b>To</b> line (a day here, a placement there), the search field, the result rows, keyboard, the phone bottom sheet and pinned red bar, Undo in the toast. Different on purpose: the list shows straight away with no kind words to pick first (eight services and your templates, not a catalogue of hundreds), and Enter opens the new service at once, because a service always needs a time or crew filled in.</p></div>
+  </div>
+
+  <!-- ───────────── CREW VIEW ───────────── -->
+  <h2><span class="num">2</span>Desktop: Crew</h2>
+  <p class="lead">“By person” and the Project crew table become one <b>Crew</b> view: everyone on the job, grouped by day, with the whole-job verbs on top. In this view the same red <b>+ Add</b> (<span class="mono">A</span>) adds crew, to a service or to the job with no service.</p>
+  <div class="frame" style="padding-bottom:150px">
+    <span class="tag">Crew view · status menu open</span>
+    <div class="toolbar">
+      <span class="word">Timeline</span><span class="word on">Crew<span class="count">7</span></span>
+      <span class="muted caption">7 on the job · 5 confirmed · est. labour $3,180</span>
+      <span class="grow"></span>
+      <span class="search">Find a person</span>
+      <span class="btn sm">Send 2 offers</span><span class="btn sm">Message crew</span>
+      <span class="dots">•••</span>
+      <span class="btn primary">+ Add <span class="kbd">A</span></span>
+    </div>
+    <div class="grid crewv thead" style="margin-top:6px"><span></span><span>Name</span><span>Role</span><span>Service</span><span>When</span><span>Status</span><span></span></div>
+
+    <div class="day"><b>Fri 4 Dec</b><span class="muted caption">5 crew</span></div>
+    <div class="grid crewv row"><span class="cb"></span><div class="person"><span class="av h2">PM</span><span class="nm">Peter Miller</span><span class="pill">★ PM</span></div><span class="trunc ink2">Audio Engineer (A1)</span><span class="trunc ink2">Show op</span><span class="mono nowrap ink2">13:00–23:00</span><span class="status s-ok">Confirmed</span><span class="dots">•••</span></div>
+    <div class="grid crewv row" style="position:relative"><span class="cb"></span><div class="person"><span class="av h4">JS</span><span class="nm">Jordan Seymour-Whitfield</span></div><span class="trunc ink2">Stagehand</span><span class="trunc ink2">Bump In / Technical setup and line check</span><span class="mono nowrap ink2">08:00–14:00</span><span class="status s-warn">Offered</span><span class="dots">•••</span>
+      <div class="menu small" style="right:40px; top:44px;">
+        <div class="opt s-mute">Pending</div>
+        <div class="opt cur s-warn">Offered</div>
+        <div class="opt s-blue">Accepted</div>
+        <div class="opt s-ok">Confirmed</div>
+        <div class="opt s-out">Declined</div>
+        <div class="opt s-mute">Cancelled</div>
+        <div class="opt s-mute">Completed</div>
+        <hr><div class="note">Sets the status by hand. Nobody is emailed. Undo in the toast.</div>
+      </div>
+</div>
+    <div class="grid crewv row"><span class="cb"></span><div class="person"><span class="av h5">RB</span><span class="nm">Rosa Bell</span><span class="pill">no email</span></div><span class="trunc ink2">Stagehand</span><span class="trunc ink2">Bump In / Technical setup and line check</span><span class="mono nowrap ink2">08:00–14:00</span><span class="status s-mute">Pending</span><span class="dots">•••</span></div>
+    <div class="day"><b>Whole job</b><span class="muted caption">not on a service · 1 crew</span></div>
+    <div class="grid crewv row"><span class="cb"></span><div class="person"><span class="av h6">CN</span><span class="nm">Cass Nguyen</span></div><span class="trunc ink2">Production Manager</span><span class="muted">—</span><span class="mono nowrap ink2">Fri 4 – Sat 5</span><span class="status s-ok">Confirmed</span><span class="dots">•••</span></div>
+  </div>
+
+  <!-- ───────────── ADD CREW SHEET ───────────── -->
+  <h2><span class="num">3</span>Add crew (from a service, or from the Crew view)</h2>
+  <p class="lead">Today’s Pick crew sheet, grown into the one way to put people on a job. It opens pointed at the service you came from; from the Crew view you choose the service or <i>the whole job</i>. <b>Add as</b> lets you skip the offer for someone already booked by phone. Not in the list? Add them right here.</p>
+  <div class="sheetwrap">
+    <div class="dim">(the tab, dimmed)</div>
+    <div class="sheet">
+      <h4>Add crew</h4>
+      <div class="field"><label>To</label><div class="select"><span>Bump In / Technical setup … · Fri 4 Dec</span><span class="muted">⌄</span></div><div class="caption muted" style="margin-top:4px">or “The whole job, no service”</div></div>
+      <div class="field"><label>Add as</label><div class="seg"><div class="choice on"><b>Pending</b><span>Offer them later</span></div><div class="choice"><b>Confirmed</b><span>Already booked</span></div></div></div>
+      <div class="caption"><span style="text-decoration:underline; text-decoration-color:var(--red); text-underline-offset:4px">Role: Stagehand</span> &nbsp; <span class="muted">All roles</span><span class="link" style="float:right">Request availability instead</span></div>
+      <div>
+        <div class="mrow"><span class="cb on"></span><span class="av h6">DW</span><div style="min-width:0"><div class="trunc" style="font-weight:500">Dana Wright</div><div class="caption muted">Stagehand · $420/day</div></div><span class="caption muted">Available</span></div>
+        <div class="mrow"><span class="cb"></span><span class="av h1">MK</span><div style="min-width:0"><div class="trunc" style="font-weight:500">Marcus King</div><div class="caption muted">Stagehand · $400/day</div></div><span class="caption warn">Pencilled</span></div>
+        <div class="mrow"><span class="cb"></span><span class="av h3">ST</span><div style="min-width:0"><div class="trunc" style="font-weight:500">Sam Taylor</div><div class="caption muted">Stagehand · $380/day</div></div><span class="caption tout">Booked: Clue</span></div>
+      </div>
+      <div>
+        <div class="link caption" style="margin-bottom:8px">Not in the list? + New crew member</div>
+        <div class="newp"><span class="input">First name</span><span class="input">Last name</span><span class="input">Phone</span><span class="input">Email (for offers)</span></div>
+      </div>
+      <div class="foot"><span class="btn">Cancel</span><span class="btn primary">Add 1</span></div>
+    </div>
+  </div>
+
+  <!-- ───────────── PHONE ───────────── -->
+  <h2><span class="num">4</span>Phone</h2>
+  <p class="lead">Day chips, then the day’s cards straight away: time on one line, title, where, the crew with their status words, <span class="link">+ Add crew</span>. Search and lanes move into ⋯. The pinned red <b>+ Add service</b> (Equipment’s is <b>+ Add line</b>) opens the same search and list as a bottom sheet, exactly like adding gear.</p>
+  <div class="phones">
+    <div class="phone">
+      <div class="bar"><span class="muted">‹</span><b class="trunc" style="flex:1">Active End Of Year Concert</b><span class="dots">•••</span></div>
+      <div class="body">
+        <div class="chips"><span class="word on">Timeline</span><span class="word">Crew 7</span><span class="grow"></span><span class="needs tout" style="align-self:center">1 short</span></div>
+        <div class="chips" style="border:0; padding-bottom:0"><span class="word on">Fri 4</span><span class="word">Sat 5</span></div>
+        <div class="card">
+          <div class="top"><span class="when">08:00–14:00</span><span class="grow"></span><span class="status s-mute">Planned</span></div>
+          <div class="ttl"><svg class="glyph"><use href="#i-down"/></svg><span class="trunc">Bump In / Technical setup and line check</span></div>
+          <div class="where"><span class="trunc">Hurstville Entertainment Centre · stage door</span></div>
+          <div class="crewline"><span class="av h1" style="margin:0">AL</span><span class="nm trunc">Amy Lau</span><span class="status s-ok">Confirmed</span></div>
+          <div class="crewline"><span class="av h4" style="margin:0">JS</span><span class="nm trunc">Jordan Seymour-Whitfield</span><span class="status s-warn">Offered</span></div>
+          <div class="crewline"><span class="av h5" style="margin:0">RB</span><span class="nm trunc">Rosa Bell</span><span class="status s-mute">Pending</span></div>
+          <div class="crewline"><span class="link caption">+ Add crew · 1 needed</span></div>
+        </div>
+        <div class="card">
+          <div class="top"><span class="when">13:00–23:00</span><span class="grow"></span><span class="status s-ok">Confirmed</span></div>
+          <div class="ttl"><svg class="glyph"><use href="#i-hat"/></svg><span class="trunc">Show op</span></div>
+          <div class="where"><span class="trunc">16 Macmahon St, Hurstville NSW 2220</span></div>
+          <div class="crewline"><span class="av h2" style="margin:0">PM</span><span class="nm trunc">Peter Miller</span><span class="status s-ok">Confirmed</span></div>
+        </div>
+      </div>
+      <div class="pin"><span class="btn primary">+ Add service</span></div>
+      <div class="nav"><span>Home</span><span class="red">Jobs</span><span>Scan</span><span>Warehouse</span><span>More</span></div>
+    </div>
+
+    <div class="phone">
+      <div class="bar"><span class="muted">‹</span><b class="trunc" style="flex:1">Active End Of Year Concert</b><span class="dots">•••</span></div>
+      <div class="body"><div class="chips"><span class="word on">Timeline</span><span class="word">Crew 7</span></div></div>
+      <div class="shade"></div>
+      <div class="bsheet">
+        <div class="grab"></div>
+        <b style="font-size:18px">Add</b>
+        <div class="popsearch" style="margin-top:10px">⌕ Name a service, or pick one</div>
+        <div class="caption muted" style="padding:4px 2px">To Fri 4 Dec · load in ⌄</div>
+        <div>
+          <div class="item"><svg class="glyph"><use href="#i-truck"/></svg><span>Delivery</span><span class="d">We take the gear to the venue</span></div>
+          <div class="item"><svg class="glyph"><use href="#i-truck"/></svg><span>Pickup</span><span class="d">We collect it after</span></div>
+          <div class="item"><svg class="glyph"><use href="#i-down"/></svg><span>Bump in</span><span class="d">Crew call · load-in day</span></div>
+          <div class="item"><svg class="glyph"><use href="#i-up"/></svg><span>Bump out</span><span class="d">Crew call · load-out day</span></div>
+          <div class="item"><svg class="glyph"><use href="#i-hat"/></svg><span>Labour</span><span class="d">Show op, tech, any crew time</span></div>
+          <div class="item"><svg class="glyph"><use href="#i-counter"/></svg><span>Client pick up · drop off</span><span class="d">At our counter</span></div>
+          <div class="item"><svg class="glyph"><use href="#i-wrench"/></svg><span>Other</span><span class="d">Anything else</span></div>
+          <div class="item"><svg class="glyph"><use href="#i-tpl"/></svg><span>3-tonne truck delivery</span><span class="d">Template · Delivery · $280</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────────── BEHIND IT ───────────── -->
+  <h2>What changes behind it</h2>
+  <div class="notes">
+    <div class="note"><b>Add service</b><p>Equipment’s <span class="mono">AddBarCommand</span> popover, reused: the default kinds and your templates listed on open, a typed name offered as your own service (kind Other, changeable in the sheet). Same quick-add defaults as today (the type’s day from the job window, the venue, a template’s own values), then the service sheet opens on the new row. The toast’s Undo becomes an exact server Undo (ids only, refuses once the service was edited or got crew), like Duplicate’s.</p></div>
+    <div class="note"><b>Add crew</b><p>One write adds the picked people to a service (or the job) in one go, as Pending or Confirmed, with one exact Undo. A new crew member is created through the existing crew create (its own Undo). Pay rules unchanged: rates only past the pay line.</p></div>
+    <div class="note"><b>Set status by hand</b><p>A <i>set</i> row in the one crew-call table (<span class="mono">canCrewCall</span>): any status to any other, no email. One write records before/after per call; Undo takes ids only and refuses if a call moved on since. Send offer stays a separate verb that emails, confirms first, has no Undo.</p></div>
+  </div>
+</div>
+</body>
+</html>

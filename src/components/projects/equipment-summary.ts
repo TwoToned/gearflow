@@ -11,10 +11,13 @@
  * unless optional, and a sub-hire group is its `charge`. A line with no price
  * contributes nothing and a category with nothing priced is BLANK, never $0
  * (CLAUDE.md "$0 is a PRICE"). Cost is only ever read from a sub-hire group,
- * and is `null` whenever the server did not send it.
+ * and is `null` whenever the server did not send it. A text line (words only,
+ * convex/lib/textLine.ts) is never a line here: not in `n lines`, `n short`,
+ * `n unpriced` or the subtotal.
  */
 import { isUnpricedLine } from "@/lib/equipment-row-model";
 import { billsAsGroupExtra } from "../../../convex/lib/groupExtra";
+import { isTextLine } from "../../../convex/lib/textLine";
 import type { OverbookedInfo } from "@/lib/overbooking-core";
 import type { CategoryData, GroupData, LineItemData, SubHireGroupData } from "./equipment-row-types";
 import { isHiddenFromList } from "./equipment-rows";
@@ -64,6 +67,9 @@ export function groupAmount(g: GroupData): number | null {
   return bundle + extras.reduce((s, i) => s + (num(i.lineTotal) ?? 0), 0);
 }
 
+/** A line the table counts: shown in the list and not a text line. */
+const countsAsLine = (i: LineItemData): boolean => !isHiddenFromList(i) && !isTextLine(i);
+
 /** Summarise one bucket of the table (a category, the uncategorised bucket, or the whole job). */
 export function summarizeBucket(
   loose: LineItemData[],
@@ -71,8 +77,8 @@ export function summarizeBucket(
   subHireGroups: SubHireGroupData[],
   overbookedMap: OverbookedMap,
 ): BucketSummary {
-  const lines = loose.filter((i) => !isHiddenFromList(i));
-  const members = groups.flatMap((g) => (g.lineItems ?? []).filter((i) => !isHiddenFromList(i)));
+  const lines = loose.filter(countsAsLine);
+  const members = groups.flatMap((g) => (g.lineItems ?? []).filter(countsAsLine));
   const shorts = [...lines, ...members].map((i) => shortOf(overbookedMap, i));
   const hire = subHireTotals(subHireGroups);
   const amount = sumOrNull([

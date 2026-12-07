@@ -1,4 +1,5 @@
 import type { CategoryData, GroupData, LineItemData } from "@/components/projects/equipment-row-types";
+import { isTextLine } from "../../../../convex/lib/textLine";
 
 /** One category head of the What step: its loose lines and its Project Groups (spec 7c.6, prototype `tr.grp`). */
 export interface WizardSection {
@@ -10,8 +11,15 @@ export interface WizardSection {
 
 const UNCATEGORISED_SECTION = "uncategorised";
 
-/** A category's loose lines are top-level gear: a kit's members and accessories ride on their parent line. */
-const topLevel = (lines: LineItemData[] | undefined): LineItemData[] => (lines ?? []).filter((l) => !l.isKitChild);
+/**
+ * A category's loose lines are top-level gear: a kit's members and accessories ride on their parent line. A text line
+ * (words, convex/lib/textLine.ts) is not gear: the What step neither lists nor counts it (it shows on the job's
+ * Equipment tab once the job is made).
+ */
+const topLevel = (lines: LineItemData[] | undefined): LineItemData[] => (lines ?? []).filter((l) => !l.isKitChild && !isTextLine(l));
+
+/** A Project Group's members as the What step lists and counts them. */
+export const groupMembers = (g: GroupData): LineItemData[] => topLevel(g.lineItems);
 
 /** The draft's lines grouped under their category head; a head with nothing under it is dropped. */
 export function wizardSections(
@@ -26,7 +34,7 @@ export function wizardSections(
 
 /** Every top-level line on the draft: loose lines and the members of its groups. */
 export function sectionLines(sections: WizardSection[]): LineItemData[] {
-  return sections.flatMap((s) => [...s.lines, ...s.groups.flatMap((g) => topLevel(g.lineItems))]);
+  return sections.flatMap((s) => [...s.lines, ...s.groups.flatMap(groupMembers)]);
 }
 
 /** Lines still carrying no price (a blank is a missing price, never $0). Kit members are not priced on their own. */

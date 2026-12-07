@@ -11,6 +11,7 @@ import type { LineItemData } from "@/components/projects/equipment-row-types";
 import { isLinePriceHidden } from "@/lib/category-pricing-display";
 import { isUnpricedLine } from "@/lib/equipment-row-model";
 import type { OverbookedInfo } from "@/lib/overbooking-core";
+import { isTextLine } from "../../convex/lib/textLine";
 
 export const EQUIPMENT_FILTERS = ["all", "short", "unpriced", "subhire", "optional", "hidden", "review"] as const;
 export type EquipmentFilter = (typeof EQUIPMENT_FILTERS)[number];
@@ -52,7 +53,7 @@ export interface EquipmentFilterCtx {
   hasOpenMarker: boolean;
 }
 
-/** Find: name, note, and a kit/accessory member's name (the prototype's "group member"). */
+/** Find: name (a text line's words), note, and a kit/accessory member's name (the prototype's "group member"). */
 export function lineMatchesFind(item: LineItemData, q: string): boolean {
   const needle = q.trim().toLowerCase();
   if (!needle) return true;
@@ -82,7 +83,12 @@ const TESTS: Record<EquipmentFilter, LineTest> = {
   review: (_item, ctx) => ctx.hasOpenMarker,
 };
 
+/**
+ * A text line (words, convex/lib/textLine.ts) is never Short, Unpriced, Sub-hire, Optional, Hidden on documents or
+ * Needs review: only `All` keeps it. Find still matches its words (they are its `description`).
+ */
 export function lineMatchesFilter(item: LineItemData, filter: EquipmentFilter, ctx: EquipmentFilterCtx): boolean {
+  if (isTextLine(item)) return filter === "all";
   return TESTS[filter](item, ctx);
 }
 

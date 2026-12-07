@@ -11,7 +11,7 @@ import { crewActions, crewBulkActions } from "@/lib/row-actions/crew";
 import { logisticsPageMenu } from "@/lib/row-actions/logistics-page";
 import { serviceActions, serviceBulkActions, type MoveTarget } from "@/lib/row-actions/service";
 import { sendCrewOfferAll } from "@/server/crew-communication";
-import { assignmentName, type CrewAssignmentRow } from "./people-view";
+import { assignmentName, type CrewAssignmentRow } from "./crew-view";
 import type { Conflict } from "./use-logistics-data";
 import type { OfferRow } from "./send-offers-dialog";
 import type { LogisticsState } from "./logistics-state";
@@ -36,7 +36,7 @@ export function buildServiceMenu(s: LogisticsService, c: ActionsCtx) {
   const { can, w, ui } = c;
   return serviceActions(s, {
     onEdit: when(can.project, () => ui.setEditId(s.id)),
-    onPickCrew: when(can.crew, () => ui.setPickId(s.id)),
+    onPickCrew: when(can.crew, () => ui.setAddCrew({ serviceId: s.id })),
     onSendOffers: when(can.crew, () => ui.setOfferIds(pendingIds(s))),
     onMessageCrew: when(can.crew, () => ui.setServiceMessage({ id: s.id, title: s.title })),
     onDuplicate: when(can.project, () => void w.duplicateService(s)),
@@ -82,7 +82,7 @@ function serviceBulk(c: ActionsCtx): BulkAction[] {
   const done = (p: Promise<unknown>) => void p.then(clear);
   const confirmable = selectedServices.filter((s) => s.status !== "CONFIRMED" && s.status !== "CANCELLED");
   return serviceBulkActions(selectedServices, {
-    onPickCrew: when(can.crew, () => ui.setPickId(selectedServices.find((s) => crewShort(s) > 0)?.id ?? null)),
+    onPickCrew: when(can.crew, () => ui.setAddCrew({ serviceId: selectedServices.find((s) => crewShort(s) > 0)?.id ?? selectedServices[0]?.id ?? null })),
     onSendOffers: when(can.crew, () => ui.setOfferIds(selectedServices.flatMap(pendingIds))),
     onConfirm: when(can.project, () => done(w.setServiceStatus(confirmable, "CONFIRMED"))),
     onSetStatus: when(can.project, (st) => done(w.setServiceStatus(selectedServices, st))),

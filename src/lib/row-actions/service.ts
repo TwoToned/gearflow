@@ -35,7 +35,7 @@ function crewItems(s: LogisticsService, ctx: ServiceActionCtx): Entry[] {
   return [
     ctx.onPickCrew && {
       key: "pick-crew",
-      label: short ? `Pick crew · ${short} needed` : "Add crew",
+      label: short ? `Add crew · ${short} needed` : "Add crew",
       group: "edit",
       icon: short ? Users : UserPlus,
       onSelect: ctx.onPickCrew,
@@ -115,13 +115,13 @@ export interface ServiceBulkCtx {
   onDelete?: () => void;
 }
 
-/** Spec §8 (2026-11-04): `Pick crew · N short`, `Send N offers`, `Confirm N`, `Set status…`, `Delete`. */
+/** Spec §8 (2026-11-04): `Add crew · N short`, `Send N offers`, `Confirm N`, `Set status…`, `Delete`. */
 export function serviceBulkActions(rows: LogisticsService[], ctx: ServiceBulkCtx): BulkAction[] {
   const short = rows.filter((s) => crewShort(s) > 0).length;
   const offers = rows.reduce((n, s) => n + toOffer(s), 0);
   const confirmable = rows.filter((s) => s.status !== "CONFIRMED" && s.status !== "CANCELLED").length;
   const out: (BulkAction | false | undefined)[] = [
-    ctx.onPickCrew && short > 0 && { key: "pick-crew", group: "edit", icon: Users, label: () => `Pick crew · ${short} short`, onSelect: ctx.onPickCrew },
+    ctx.onPickCrew && short > 0 && { key: "pick-crew", group: "edit", icon: Users, label: () => `Add crew · ${short} short`, onSelect: ctx.onPickCrew },
     ctx.onSendOffers && offers > 0 && { key: "send-offers", group: "edit", icon: Send, label: () => `Send ${offers} offer${offers === 1 ? "" : "s"}`, onSelect: ctx.onSendOffers },
     ctx.onConfirm && confirmable > 0 && { key: "confirm", group: "organise", label: () => `Confirm ${confirmable}`, onSelect: ctx.onConfirm },
     ctx.onSetStatus && {

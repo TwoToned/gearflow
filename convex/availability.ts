@@ -17,6 +17,7 @@ import {
 import type { Doc } from "./_generated/dataModel";
 import { liveRows } from "./lib/versionScope";
 import { stockBackedQty } from "./lib/stockBackedQty";
+import { isTextLine } from "./lib/textLine";
 
 /**
  * Equipment availability / bookings — browser-native replacement for the deleted
@@ -80,7 +81,8 @@ function toBookingLineItem(d: Doc<"projectLineItems">): BookingLineItem {
  *  (it holds no stock, so it is not a booking at all). */
 function toBookingLineItems(docs: Doc<"projectLineItems">[]): BookingLineItem[] {
   return docs
-    .filter((d) => !((d.offInventoryQuantity ?? 0) > 0 && stockBackedQty(d) === 0))
+    // A text line holds no stock and is no booking (convex/lib/textLine.ts).
+    .filter((d) => !isTextLine(d) && !((d.offInventoryQuantity ?? 0) > 0 && stockBackedQty(d) === 0))
     .map(toBookingLineItem);
 }
 
@@ -317,7 +319,7 @@ export const calendarData = query({
         const projectDoc = projectDocById.get(p.id);
         if (!projectDoc) return;
         const lines = (await liveRows(ctx, projectDoc, "projectLineItems"))
-          .filter((d) => d.organizationId === orgId)
+          .filter((d) => d.organizationId === orgId && !isTextLine(d))
           .map(toBookingLineItem);
         const c = countLineItemsByProject([p.id], lines).get(p.id) ?? 0;
         countByProject.set(p.id, c);

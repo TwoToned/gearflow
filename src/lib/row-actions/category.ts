@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Eye, EyeOff, Package, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, Package, Pencil, Plus, Sparkles, Trash2, Type } from "lucide-react";
 
 import type { CategoryPricingDisplay } from "@/lib/category-pricing-display";
 import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primitives/types";
@@ -6,13 +6,19 @@ import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primiti
 export interface CategoryActionRow {
   name: string;
   pricingDisplay?: CategoryPricingDisplay;
+  /** The category's own subtitle (null / absent = none): the menu says `Add a subtitle…` or `Edit subtitle…`. */
+  subtitle?: string | null;
 }
 
 export interface CategoryActionCtx {
   onAddEquipment?: () => void;
   onAddKit?: () => void;
   onAddCustom?: () => void;
+  /** Opens the text line dialog aimed at this category (`addTextLineNative`, exact Undo). */
+  onAddText?: () => void;
   onRename?: () => void;
+  /** Opens the subtitle dialog (`setCategorySubtitleNative`, exact Undo). */
+  onEditSubtitle?: () => void;
   /** Absent at the edge (the first category has no Move up). */
   onMoveUp?: () => void;
   onMoveDown?: () => void;
@@ -22,6 +28,12 @@ export interface CategoryActionCtx {
 }
 
 type Entry = ActionItem | false | undefined | null;
+
+/** `Add a subtitle…` or, once there is one, `Edit subtitle…`. */
+function subtitleEntry(row: CategoryActionRow, ctx: CategoryActionCtx): Entry {
+  if (!ctx.onEditSubtitle) return false;
+  return { key: "subtitle", label: row.subtitle ? "Edit subtitle…" : "Add a subtitle…", group: "edit", icon: Pencil, onSelect: ctx.onEditSubtitle };
+}
 
 function pricingEntry(row: CategoryActionRow, ctx: CategoryActionCtx): Entry {
   if (!ctx.onSetPricingDisplay) return false;
@@ -38,7 +50,9 @@ export const buildCategoryActions: RowActionBuilder<CategoryActionRow, CategoryA
     ctx.onAddEquipment && { key: "add-equipment", label: "Add equipment", group: "edit", icon: Plus, onSelect: ctx.onAddEquipment },
     ctx.onAddKit && { key: "add-kit", label: "Add kit", group: "edit", icon: Package, onSelect: ctx.onAddKit },
     ctx.onAddCustom && { key: "add-custom", label: "Add custom item", group: "edit", icon: Sparkles, onSelect: ctx.onAddCustom },
+    ctx.onAddText && { key: "add-text", label: "Add a text line…", group: "edit", icon: Type, onSelect: ctx.onAddText },
     ctx.onRename && { key: "rename", label: "Rename", group: "edit", icon: Pencil, onSelect: ctx.onRename },
+    subtitleEntry(row, ctx),
     ctx.onMoveUp && { key: "move-up", label: "Move up", group: "organise", icon: ArrowUp, onSelect: ctx.onMoveUp },
     ctx.onMoveDown && { key: "move-down", label: "Move down", group: "organise", icon: ArrowDown, onSelect: ctx.onMoveDown },
     pricingEntry(row, ctx),

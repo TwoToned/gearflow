@@ -318,7 +318,7 @@ export function daySpanLabel(a: string, b: string): string {
   return days > 1 ? `${days} days` : "";
 }
 
-// ─── Pick crew ──────────────────────────────────────────────────────────────
+// ─── Add crew ──────────────────────────────────────────────────────────────
 
 /** Preferred, available, pencilled, booked (spec §8). `null` = nothing to say = available. */
 export function crewPickRank(severity: "hard" | "soft" | "preferred" | null): number {

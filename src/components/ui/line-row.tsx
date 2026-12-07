@@ -676,8 +676,64 @@ function LinkRow({ row, columns, phone, leadColumn, depth = 0 }: { row: LineRowD
   );
 }
 
+/** A text row is never ticked: no box, and never one of `visibleRowIds`. */
+const isTextRow = (row: LineRowData) => row.kind === "text";
+
+/** The words of a text row: the desktop inline editor when given, else the plain words (they wrap, never truncate). */
+function TextWords({ row, phone }: { row: LineRowData; phone?: boolean }) {
+  if (row.titleNode && !phone) return <span className="min-w-0 flex-1">{row.titleNode}</span>;
+  return <span className="min-w-0 flex-1 break-words text-ui-text text-ink-2">{row.title}</span>;
+}
+
+type TextRowProps = Pick<RowProps, "row" | "columns" | "wrapRow" | "dragHandle" | "leadColumn" | "depth"> & { phone: boolean };
+
+/** The phone text row: the words and the ⋯ on one quiet line; a tap is the row's `onOpen`. */
+function PhoneTextRow({ row, depth = 0 }: Pick<TextRowProps, "row" | "depth">) {
+  const { open, openable } = useWholeRowOpen(row);
+  return (
+    <div
+      data-row-id={row.id}
+      data-depth={depthAttr(depth)}
+      data-text-row
+      onClick={open}
+      className={cn("relative flex min-h-11 items-center gap-1 border-t border-line pr-1", indentOf(depth, PHONE_INDENT), openable && "cursor-pointer")}
+    >
+      <NestRails depth={depth} at="phone" />
+      {/* No box to tick, but the slot is kept so the words line up with the titles around them. */}
+      <span aria-hidden="true" className="w-11 shrink-0" />
+      <span className="flex min-w-0 flex-1 py-2"><TextWords row={row} phone /></span>
+      {row.menu && <ActionMenu spec={row.menu} label={`${row.title} actions`} />}
+    </div>
+  );
+}
+
+/**
+ * A text row (`kind: "text"`, see `RowKind`): the operator's words across the row, quiet (ink-2, regular weight,
+ * no fill), with nothing a record has: no box, cells, facts or tags. Grip and ⋯ like every other row; nested = the rails and an empty box slot, like a member.
+ */
+function TextRow({ row, columns, wrapRow, dragHandle, leadColumn, phone, depth = 0 }: TextRowProps) {
+  const { open, openable } = useWholeRowOpen(row);
+  if (phone) return applyWrap(wrapRow, row, <PhoneTextRow row={row} depth={depth} />);
+  const tr = (
+    <tr data-row-id={row.id} data-depth={depthAttr(depth)} data-text-row onClick={open} className={cn("group/row h-10 border-t border-line hover:bg-elev", openable && "cursor-pointer")}>
+      <td className={cn(SELECT_CELL, "relative")}><NestRails depth={depth} at="select" /></td>
+      <td colSpan={columns.length + 1 + (leadColumn ? 1 : 0)} className={cn("relative py-1.5 pr-3", indentOf(depth))}>
+        <NestRails depth={depth} at="title" />
+        <div className="flex min-w-0 items-center gap-2">
+          {depth > 0 && <NestBox row={row} selectable={false} />}
+          {dragHandle?.(row)}
+          <TextWords row={row} />
+        </div>
+      </td>
+      <td className="w-11 px-1 text-right">{row.menu && <ActionMenu spec={row.menu} label={`${row.title} actions`} />}</td>
+    </tr>
+  );
+  return applyWrap(wrapRow, row, tr);
+}
+
 function LineRow(props: RowProps) {
   const phone = useIsMobile();
+  if (isTextRow(props.row)) return <TextRow {...props} phone={phone} />;
   if (props.row.link) return <LinkRow row={props.row as LineRowData & { link: NonNullable<LineRowData["link"]> }} columns={props.columns} phone={phone} leadColumn={props.leadColumn} depth={props.depth} />;
   return phone ? <PhoneRow {...props} /> : <DesktopRow {...props} />;
 }
@@ -706,10 +762,11 @@ export interface LineRowListSection {
  */
 export function visibleRowIds(sections: LineRowListSection[], collapsedIds?: ReadonlySet<string>): string[] {
   // A `selectable: false` row (no checkbox) is skipped, along with its children; selectable accessory children follow their parent.
+  // A text row (`kind: "text"`) is never ticked.
   return sections.flatMap((s) =>
     (s.collapsed ?? collapsedIds?.has(s.section.id))
       ? []
-      : s.rows.filter((r) => r.selectable !== false).flatMap((r) => [r.id, ...(r.children?.filter(isSelectableChild).map((c) => c.id) ?? [])]),
+      : s.rows.filter((r) => r.selectable !== false && !isTextRow(r)).flatMap((r) => [r.id, ...(r.children?.filter(isSelectableChild).map((c) => c.id) ?? [])]),
   );
 }
 

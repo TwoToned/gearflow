@@ -1,6 +1,7 @@
 /**
  * UX unification §13 gate, PDF half: the quote PDF prints every one of the
- * table-model rows the Client view renders (see the view half,
+ * table-model rows the Client view renders (text lines and category subtitles
+ * included) (see the view half,
  * `equipment-client-view.parity.test.tsx`), in the same order, and none of the
  * lines it must never print. Node environment: the PDF text extractor returns
  * nothing under jsdom.
@@ -21,8 +22,9 @@ describe("Client view parity (PDF half)", () => {
 
   it("prints every row's section, rollup, name, cells and disclosed members, in order", () => {
     let cursor = 0;
-    for (const [section, rollup, name, qty, unit, discount, total, members] of tuples) {
+    for (const [section, rollup, name, qty, unit, discount, total, members, subtitle] of tuples) {
       if (section) expect(pdfText, `section "${section}"`).toContain(section);
+      if (subtitle) expect(pdfText, `subtitle "${subtitle}"`).toContain(subtitle);
       if (rollup) expect(pdfText, `rollup "${rollup}"`).toContain(rollup);
       const at = pdfText.indexOf(name, cursor);
       expect(at, `"${name}" missing or out of order`).toBeGreaterThanOrEqual(0);

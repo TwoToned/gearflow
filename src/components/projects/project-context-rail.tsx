@@ -11,6 +11,7 @@ import { cn, focusRing } from "@/lib/utils";
 import {
   projectScheduleRows,
   directionsHref,
+  rentalSpanText,
   type ProjectContextProject,
 } from "@/lib/project-context";
 
@@ -31,7 +32,7 @@ export function ScheduleSection({ project }: { project: ProjectContextRailProjec
             Rental
           </span>
           <span className="font-medium text-ink-2 tabular-nums text-right">
-            {formatDate(project.rentalStartDate ?? null)} &ndash; {formatDate(project.rentalEndDate ?? null)}
+            {rentalSpanText(formatDate(project.rentalStartDate ?? null), formatDate(project.rentalEndDate ?? null))}
           </span>
         </div>
         {scheduleRows.length === 0 ? (

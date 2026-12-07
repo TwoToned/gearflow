@@ -79,3 +79,12 @@ export function directionsHref(project: ProjectContextProject): string | null {
   if (!loc || loc.latitude == null || loc.longitude == null) return null;
   return `https://www.google.com/maps/dir/?api=1&destination=${loc.latitude},${loc.longitude}`;
 }
+
+/**
+ * The rental line's text from two formatted dates: `12 Dec 2026` when both fall on one day (never
+ * `12 Dec 2026 – 12 Dec 2026`), the range otherwise, and `Not set` with no dates.
+ */
+export function rentalSpanText(from: string, to: string): string {
+  if (!from) return "Not set";
+  return !to || to === from ? from : `${from} – ${to}`;
+}

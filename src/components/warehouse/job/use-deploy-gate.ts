@@ -194,9 +194,13 @@ export function useDeployGate(deps: {
       return;
     }
     const item = items[0];
-    const base = { lineItemId: item.lineItemId, assetId: item.assetId };
+    const kitId = kitIdOfParent(item.lineItemId);
+    // A scanned kit deploys whole: its Leave extras ride as `skippedAccessories` (the server leaves them behind), never
+    // an `includeAccessoryIds` narrowing.
+    const base = kitId ? { lineItemId: item.lineItemId, kitId } : { lineItemId: item.lineItemId, assetId: item.assetId };
+    const narrowing = kitId ? {} : { includeAccessoryIds: item.includeAccessoryIds };
     if (decision.accessoryDecision === "all") durableRef.current?.review(gate.durableOperationId, { ...base, accessoryDecision: "all" });
-    else durableRef.current?.review(gate.durableOperationId, { ...base, accessoryDecision: "override", includeAccessoryIds: item.includeAccessoryIds, skippedAccessories: decision.skipped });
+    else durableRef.current?.review(gate.durableOperationId, { ...base, accessoryDecision: "override", ...narrowing, skippedAccessories: decision.skipped });
   };
 
   /** Narrow each pending parent's accessory cascade to exclude the accessories declared missing. */

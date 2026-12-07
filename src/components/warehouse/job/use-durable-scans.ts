@@ -89,8 +89,9 @@ export function useDurableScans(deps: {
         save(entry);
       }
       const effect = entry.effect;
-      if (entry.operation === "deploy" && !effect.kitId && !effect.accessoryDecision &&
-          openAccessoryGateIfNeeded([{ lineItemId: effect.lineItemId!, assetId: effect.assetId }], entry.id)) {
+      // The ONE deploy gate, kits included: a kit's unpacked extras are reviewed exactly like a loose line's accessories.
+      if (entry.operation === "deploy" && !effect.accessoryDecision &&
+          openAccessoryGateIfNeeded([{ lineItemId: effect.lineItemId!, ...(effect.kitId ? {} : { assetId: effect.assetId }) }], entry.id)) {
         throw new ReviewScanError("Review accessories before deploying. Captured scan is saved.");
       }
       if (entry.operation === "return" && effect.kitId && !effect.kitDecision) reviewKitReturn(entry);

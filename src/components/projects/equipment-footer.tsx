@@ -88,7 +88,7 @@ export function EquipmentFooter({
     >
       <span>
         {summary.lines} {summary.lines === 1 ? "line" : "lines"}
-        {summary.shortLines > 0 ? <span className="text-red-text"> · {summary.shortLines} short</span> : null}
+        {summary.shortLines > 0 ? <span className={summary.shortHard ? "text-red-text" : "text-warn"}> · {summary.shortLines} short</span> : null}
         {summary.unpriced > 0 ? <span className="text-warn"> · {summary.unpriced} unpriced</span> : null}
         {summary.subHireCharge != null ? (
           <span className="text-ink-2">

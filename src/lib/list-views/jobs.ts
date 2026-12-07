@@ -252,6 +252,8 @@ function rangeParts(s: number, e: number, config: FormatConfig): { start: string
 function dateFact(p: JobSource, config: FormatConfig): Fact | undefined {
   const dayMonth = (ms: number) => formatDateDayMonth(ms, config);
   const { rentalStartDate: s, rentalEndDate: e } = p;
+  // A one-day job is `10 Feb`, never `10 – 10 Feb`.
+  if (s && e && dayMonth(s) === dayMonth(e) && Math.abs(e - s) < 2 * DAY_MS) return { kind: "text", label: dayMonth(s) };
   if (s && e) return { kind: "dateRange", ...rangeParts(s, e, config) };
   if (s) return { kind: "text", label: `From ${dayMonth(s)}` };
   if (e) return { kind: "text", label: `Until ${dayMonth(e)}` };

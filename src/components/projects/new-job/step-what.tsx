@@ -90,7 +90,8 @@ function whatSections(writes: LineWrites, data: WizardLines, onRemoveLine: (id: 
     const edit = (patch: LinePatch) => editLine(writes, item, patch);
     return {
       id: item.id, kind: model.kind, title: model.title, subtitle: model.subtitle, kindTag: model.kindTag,
-      flags: model.flags, facts: model.facts,
+      // No Availability column here, so a flag the Equipment tab keeps for the phone (`Short n`) shows everywhere.
+      flags: model.flags.map((f) => ({ ...f, phoneOnly: undefined })), facts: model.facts,
       cells: {
         qty: <InlineEditableQuantity value={item.quantity} onSave={(next, allowOverbook) => edit({ field: "quantity", value: next, allowOverbook })} />,
         unit: <InlineEditablePrice value={num(item.unitPrice)} onSave={(next) => edit({ field: "unitPrice", value: next })} />,

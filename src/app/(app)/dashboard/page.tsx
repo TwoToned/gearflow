@@ -9,6 +9,7 @@ import { useNativeHome } from "@/hooks/use-native-dashboard";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { useCanDo } from "@/lib/use-permissions";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useClientNow } from "@/hooks/use-client-now";
 import { FadeIn } from "@/components/ui/motion";
 import { Button } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/action-menu";
@@ -22,11 +23,18 @@ import { DASHBOARD_WIDGET_REGISTRY, type DashboardLayoutWidget, type DashboardWi
 import { buildHomePageActions } from "@/lib/row-actions/home-page";
 import { announceListWrite } from "@/lib/list-write-toast";
 
-function homeTitle(now: Date, userName: string | undefined): string {
+function homeTitle(now: Date | null, userName: string | undefined): string {
+  // The server's clock is UTC: until the browser's own clock is in, hold the line's place (no wrong greeting).
+  if (!now) return "\u00a0";
   const hour = now.getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const firstName = userName ? userName.split(" ")[0] : "";
   return firstName ? `${greeting}, ${firstName}` : greeting;
+}
+
+/** `Monday 7 December 2026 · Org`: the date only once the viewer's clock is in. */
+function homeDescription(now: Date | null, orgName: string | undefined): string {
+  return [now ? formatDateLong(now) : null, orgName].filter(Boolean).join(" · ");
 }
 
 /** The page ⋯, gated once here: an action the viewer can't take is absent. */
@@ -86,7 +94,7 @@ export default function DashboardPage() {
   const setEditMode = (on: boolean) => setEditOrg(on ? orgId : undefined);
   const editing = !!orgId && editOrg === orgId && !isMobile;
   const pageMenu = useHomePageMenu(isMobile, () => setEditMode(true));
-  const now = new Date();
+  const now = useClientNow();
 
   return (
     <div className="space-y-6 max-md:pb-20">
@@ -96,7 +104,7 @@ export default function DashboardPage() {
           // (prototype phone head) instead of stacking under the date as a row of its own.
           className="flex-row items-start justify-between"
           title={homeTitle(now, myHome?.userName)}
-          description={[formatDateLong(now), (activeOrg as { name?: string } | undefined)?.name].filter(Boolean).join(" · ")}
+          description={homeDescription(now, (activeOrg as { name?: string } | undefined)?.name)}
           actions={
             editing ? (
               <Button variant="halo" onClick={() => setEditMode(false)}>

@@ -8,6 +8,7 @@ import { api } from "../../convex/_generated/api";
 import { formatDate } from "@/lib/formatters";
 import {
   buildReadinessChecks,
+  readinessWindowLabel,
   type ReadinessCheck,
   type ReadinessConflictInput,
 } from "@/lib/project-readiness-checks";
@@ -83,7 +84,7 @@ export function useProjectReadiness(
     return buildReadinessChecks({
       hasWindow: readiness.hasWindow,
       windowLabel: readiness.window
-        ? `${formatDate(new Date(readiness.window.start))} – ${formatDate(new Date(readiness.window.end))}`
+        ? readinessWindowLabel(formatDate(new Date(readiness.window.start)), formatDate(new Date(readiness.window.end)))
         : undefined,
       gear: readiness.gear,
       crew: readiness.crew,

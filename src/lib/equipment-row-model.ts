@@ -143,10 +143,14 @@ function subtitleOf(item: LineItemData, ctx: EquipmentRowCtx = {}, kind: RowKind
   return parts.length ? parts.join(" · ") : undefined;
 }
 
+/** Pencilled-only overage (or one inherited from a parent) is softer than a hard conflict (OverbookedBadge's rule). */
+export function softShort(info: OverbookedInfo): boolean {
+  return !!info.inherited || (info.hardOverBy ?? info.overBy) === 0;
+}
+
+/** The phone's word: on desktop the Availability column already says `Short n` in the same colour. */
 function shortFlag(info: OverbookedInfo): RowFlag {
-  // Pencilled-only overage is softer than a hard conflict (OverbookedBadge's rule).
-  const pencilled = !info.inherited && (info.hardOverBy ?? info.overBy) === 0;
-  return { label: `Short ${info.overBy}`, tone: pencilled || info.inherited ? "warning" : "error" };
+  return { label: `Short ${info.overBy}`, tone: softShort(info) ? "warning" : "error", phoneOnly: true };
 }
 
 function numOrNullPrice(item: LineItemData): number | null {
@@ -213,7 +217,9 @@ function availabilityFact(item: LineItemData, ctx: EquipmentRowCtx): Fact {
   if (d.isSubhire) return { kind: "text", label: item.supplier?.name ? `External · ${item.supplier.name}` : "External" };
   if (d.isSale) return { kind: "text", label: `${item.quantity} to sell` };
   if (d.source === "container") return { kind: "text", label: "Free" };
-  if (ctx.overbooked && ctx.overbooked.overBy > 0) return { kind: "availability", state: "short", short: ctx.overbooked.overBy };
+  if (ctx.overbooked && ctx.overbooked.overBy > 0) {
+    return { kind: "availability", state: "short", short: ctx.overbooked.overBy, ...(softShort(ctx.overbooked) ? { soft: true } : {}) };
+  }
   if (ctx.stockFree) return { kind: "availability", state: "ok", free: ctx.stockFree.free, of: ctx.stockFree.total };
   return { kind: "availability", state: "ok" };
 }
@@ -247,7 +253,8 @@ export function equipmentRowModel(item: LineItemData, ctx: EquipmentRowCtx = {})
     kindTag: kindTagFor(item, kind),
     flags: flagsFor(item, ctx),
     facts,
-    phone: { right: facts.total, under: `×${item.quantity}`, hide: ["qty", "unit", "total"] },
+    // A short line's flag already says `Short n` on the phone: its folded availability would repeat it.
+    phone: { right: facts.total, under: `×${item.quantity}`, hide: ["qty", "unit", "total", ...(ctx.overbooked && ctx.overbooked.overBy > 0 ? ["availability"] : [])] },
     stage: stageOf(item),
   };
 }

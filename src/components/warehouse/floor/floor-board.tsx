@@ -1,5 +1,6 @@
 "use client";
 
+import type * as React from "react";
 import { StatusWord } from "@/components/ui/status-word";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
 import { floorStageIntent } from "@/lib/status-colors";
@@ -28,11 +29,24 @@ function StageHead({ stage, count }: { stage: FloorStage; count: number }) {
   );
 }
 
+/**
+ * The five columns' widths: an empty stage keeps room for its head but gives the rest to the stages that hold jobs, so a
+ * week with everything Returning isn't five equal columns with the cards cut to `Edges: The Song…`.
+ */
+function floorColumnTemplate(counts: readonly number[]): string {
+  return counts.map((n) => (n > 0 ? "minmax(0,1fr)" : "minmax(min-content,0.45fr)")).join(" ");
+}
+
 /** Desktop (spec §9c.2): five derived columns, never dragged (D27). */
 export function FloorBoard({ jobs, now, ringedId, isSelected, onToggle, menuFor, packerNames }: FloorBoardProps) {
   const cols = byStage(jobs);
+  const template = floorColumnTemplate(FLOOR_STAGE_KEYS.map((s) => cols[s].length));
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-5" data-testid="floor-board">
+    <div
+      className="grid grid-cols-1 gap-3 md:[grid-template-columns:var(--floor-cols)]"
+      style={{ "--floor-cols": template } as React.CSSProperties}
+      data-testid="floor-board"
+    >
       {FLOOR_STAGE_KEYS.map((stage) => (
         <section key={stage} aria-label={FLOOR_STAGE_LABELS[stage]} className="flex min-w-0 flex-col gap-2">
           <StageHead stage={stage} count={cols[stage].length} />

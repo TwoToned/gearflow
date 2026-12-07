@@ -2,6 +2,7 @@
 import { describe, test, expect } from "vitest";
 import {
   buildReadinessChecks,
+  readinessWindowLabel,
   summariseReadiness,
   type BuildChecksInput,
   type ReadinessCheckId,
@@ -246,8 +247,14 @@ describe("services check", () => {
       ),
       "services",
     );
-    expect(c.detail).toContain("not confirmed: FOH");
+    expect(c.detail).toContain("FOH");
+    expect(c.detail).not.toContain("not confirmed");
     expect(c.detail).toContain("short 1 person");
+  });
+
+  test("a one-day window reads `on 12 Dec 2026`, a longer one is a range", () => {
+    expect(readinessWindowLabel("12 Dec 2026", "12 Dec 2026")).toBe("on 12 Dec 2026");
+    expect(readinessWindowLabel("12 Dec 2026", "14 Dec 2026")).toBe("12 Dec 2026 – 14 Dec 2026");
   });
 
   test("no services at all drops the row entirely — nothing scheduled, nothing to show", () => {

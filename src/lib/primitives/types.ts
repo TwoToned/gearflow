@@ -135,7 +135,16 @@ export type RowKind =
 export type Fact =
   | { kind: "qty"; value: number; of?: number; unit?: string }
   | { kind: "money"; amount: number | null }
-  | { kind: "availability"; state: "ok" | "short" | "unknown"; free?: number; /** usable total, so `2 of 10 free` */ of?: number; short?: number }
+  | {
+      kind: "availability";
+      state: "ok" | "short" | "unknown";
+      free?: number;
+      /** usable total, so `2 of 10 free` */
+      of?: number;
+      short?: number;
+      /** A shortage only pencilled work causes: warning-coloured like its flag, not the red of a hard one. */
+      soft?: boolean;
+    }
   | { kind: "time"; at: string }
   | { kind: "dateRange"; start: string; end: string }
   | { kind: "place"; label: string }
@@ -147,6 +156,8 @@ export interface RowFlag {
   label: string;
   /** `info` is a neutral fact word (a category head's `Combined price`), never a problem. */
   tone: "error" | "warning" | "info" | "primary" | "success" | "neutral";
+  /** The flag repeats a desktop column (`Short 2` beside the Availability column), so only the phone, which has no columns, prints it. */
+  phoneOnly?: boolean;
 }
 
 /**
@@ -185,6 +196,11 @@ export interface LineRowData {
    * with its pin icon and `Directions` link) is shown as given, with the folded facts after it.
    */
   subtitle?: ReactNode;
+  /**
+   * The subtitle repeats a desktop column (a quote's job name, beside the Job column), so desktop drops it; the phone,
+   * which has no columns, keeps it.
+   */
+  subtitleOnPhone?: boolean;
   /** Muted text after a middle dot. */
   tags?: string[];
   /** The kind tag right after the title (`Kit`, `Sub-hire`); see `RowKindTag`. */

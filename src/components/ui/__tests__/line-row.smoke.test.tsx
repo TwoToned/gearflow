@@ -121,6 +121,34 @@ describe("LineRow", () => {
     expect(document.querySelector("[data-row-id='a']")!.textContent).not.toContain("—");
   });
 
+  it("a flag never crushes the title: in a narrow column the title line wraps, so the flag drops under it", () => {
+    const row: LineRowData = { id: "t", kind: "gear", title: "TTP00001", href: "/a", flags: [{ label: "job overdue", tone: "error" }], facts: {} };
+    render(<LineRowList rows={[row]} columns={columns} />);
+    const line = screen.getByText("TTP00001").parentElement!;
+    expect(line.className).toContain("flex-wrap");
+    expect(line.contains(screen.getByText("job overdue"))).toBe(true);
+  });
+
+  it("a phone-only flag (it repeats a desktop column) is dropped on desktop and kept on a phone", () => {
+    const row: LineRowData = { id: "s", kind: "gear", title: "4099", flags: [{ label: "Short 1", tone: "warning", phoneOnly: true }], facts: {} };
+    const { unmount } = render(<LineRowList rows={[row]} columns={columns} />);
+    expect(screen.queryByText("Short 1")).toBeNull();
+    unmount();
+    mobile.value = true;
+    render(<LineRowList rows={[row]} columns={columns} />);
+    expect(screen.getByText("Short 1")).toBeTruthy();
+  });
+
+  it("a phone-only subtitle (it repeats a desktop column) is dropped on desktop and kept on a phone", () => {
+    const row: LineRowData = { id: "q", kind: "job", title: "#2341 v3", subtitle: "Hilton gala", subtitleOnPhone: true, facts: {} };
+    const { unmount } = render(<LineRowList rows={[row]} columns={columns} />);
+    expect(screen.queryByText("Hilton gala")).toBeNull();
+    unmount();
+    mobile.value = true;
+    render(<LineRowList rows={[row]} columns={columns} />);
+    expect(document.querySelector("[data-row-id='q']")!.textContent).toContain("Hilton gala");
+  });
+
   it("a flag never wraps or shrinks beside a truncating title", () => {
     mobile.value = true;
     render(<Harness />);

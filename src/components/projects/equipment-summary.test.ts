@@ -55,6 +55,13 @@ describe("summarizeBucket (the category head's and footer's derived figures)", (
     expect(s.unpriced).toBe(2);
   });
 
+  it("`n short` is hard (red) only when a hard conflict is in it; pencilled-only stays orange", () => {
+    const pencilled = { a: { overBy: 1, hardOverBy: 0 } } as never;
+    expect(summarizeBucket([line("a")], [], [], pencilled).shortHard).toBe(false);
+    const mixed = { a: { overBy: 1, hardOverBy: 0 }, b: { overBy: 2, hardOverBy: 2 } } as never;
+    expect(summarizeBucket([line("a"), line("b")], [], [], mixed).shortHard).toBe(true);
+  });
+
   it("sub-hire: the charge joins the amount; the cost only counts when the server sent every one", () => {
     const some = summarizeBucket([], [], [subHire("s1", 300, 200), subHire("s2", 100, 60)], {});
     expect(some.amount).toBe(400);

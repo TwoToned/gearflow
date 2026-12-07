@@ -386,7 +386,8 @@ function servicesCheck(crew: ReadinessCrewInput): ReadinessCheck | null {
   const understaffed = crew.servicesMissingCrew;
   const parts: string[] = [];
   if (unconfirmed.length > 0) {
-    parts.push(`not confirmed: ${unconfirmed.slice(0, 3).map((s) => s.title).join(", ")}`);
+    // The title already says `n of m services not confirmed`: the detail just names them.
+    parts.push(unconfirmed.slice(0, 3).map((s) => s.title).join(", "));
   }
   if (understaffed.length > 0) {
     parts.push(
@@ -458,6 +459,11 @@ function packingCheck(packing: ReadinessPackingInput): ReadinessCheck | null {
  * need crew, services, or gear planning doesn't carry checks for facts that
  * were never true.
  */
+/** The checked window for a check's detail: `12 Dec – 14 Dec 2026`, or `on 12 Dec 2026` for one day (never `12 Dec – 12 Dec`). */
+export function readinessWindowLabel(start: string, end: string): string {
+  return start === end ? `on ${start}` : `${start} – ${end}`;
+}
+
 export function buildReadinessChecks(input: BuildChecksInput): ReadinessCheck[] {
   return [
     gearCheck(input),

@@ -319,11 +319,12 @@ function Cell({ row, id }: { row: LineRowData; id: string }) {
 function FactBody({ fact }: { fact?: Fact }) {
   if (!fact) return null;
   const right = fact.kind === "qty" || fact.kind === "money";
-  const warn = fact.kind === "availability" && fact.state === "short";
+  const short = fact.kind === "availability" && fact.state === "short";
+  const warn = short ? (fact.soft ? intentStyles.warning.text : "text-t-out") : undefined;
   // A figure or an availability (`0 of 1 free`) is one line, always.
   const oneLine = right || fact.kind === "availability";
   return (
-    <span className={cn("text-table-cell", right && "font-mono tabular-nums", oneLine && "whitespace-nowrap", warn ? "text-t-out" : "text-ink-2")}>
+    <span className={cn("text-table-cell", right && "font-mono tabular-nums", oneLine && "whitespace-nowrap", warn ?? "text-ink-2")}>
       {factText(fact)}
     </span>
   );
@@ -371,7 +372,7 @@ function ChildTitleCell({ child, columns, depth, selection }: { child: LineRowDa
           <span className="flex min-w-0 items-center gap-2">
             <span className={cn("min-w-0 truncate", child.struck && "text-muted line-through")}>{child.titleNode ?? child.title}</span>
             {child.kindTag && <KindTag tag={child.kindTag} />}
-            {child.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+            {child.flags?.filter((f) => !f.phoneOnly).map((f) => <FlagWord key={f.label} flag={f} />)}
             <Tags tags={child.tags} hidden={hasTagColumn(columns)} />
             {child.titleExtras}
           </span>
@@ -440,16 +441,18 @@ function RowTitleCell({ row, columns, leading, linkRef, toggle, grip, depth, sel
         {toggle}
         <LeadingSlot row={row} leading={leading} />
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
+          {/* Wraps: in a narrow column the flags drop under the title rather than crushing it to `T…` (an asset tag
+              beside `job overdue`); the title still truncates when it alone is wider than the column. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
             <ContainerIcon kind={rowContainer(row)} />
             <Title row={row} linkRef={linkRef} quiet={depth > 0} />
             {row.kindTag && <KindTag tag={row.kindTag} />}
-            {row.flags?.map((f) => <FlagWord key={f.label} flag={f} />)}
+            {row.flags?.filter((f) => !f.phoneOnly).map((f) => <FlagWord key={f.label} flag={f} />)}
             <StateGlyphs glyphs={row.glyphs} />
             <Tags tags={row.tags} hidden={hasTagColumn(columns)} />
             {row.titleExtras}
           </div>
-          {row.subtitle && <div className="truncate text-caption text-muted">{row.subtitle}</div>}
+          {row.subtitle && !row.subtitleOnPhone && <div className="truncate text-caption text-muted">{row.subtitle}</div>}
         </div>
       </div>
     </td>

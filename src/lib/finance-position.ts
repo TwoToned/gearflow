@@ -61,12 +61,12 @@ function acceptedDetail(live: LiveQuote, f: Fmt): string {
   return parts.length ? parts.join(" · ") : "accepted";
 }
 
-/** `valid until 29 Nov · 5 days`, or `expired 12 Nov`; nothing when the quote states no validity. */
+/** `valid until 29 Nov · 5 days`, `valid until 8 Dec · expires today` (never `0 days`), or `expired 12 Nov`; nothing without a validity. */
 function validityDetail(live: LiveQuote, now: number, f: Fmt): string | null {
   if (live.validUntil == null) return null;
   const left = daysUntilValidUntil(live.validUntil, now);
   if (left == null || left < 0) return `expired ${f.date(live.validUntil)}`;
-  return `valid until ${f.date(live.validUntil)} · ${left} ${plural(left, "day")}`;
+  return `valid until ${f.date(live.validUntil)} · ${left === 0 ? "expires today" : `${left} ${plural(left, "day")}`}`;
 }
 
 function liveQuoteTile(live: LiveQuote, total: number | null, now: number, f: Fmt): PositionTile {

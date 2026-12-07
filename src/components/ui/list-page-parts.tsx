@@ -555,6 +555,24 @@ export interface ListEmptyCopy {
   action?: ListPrimary;
 }
 
+/** The segment a list is on when it is empty but All is not (see `emptySegmentOf`). */
+interface EmptySegment {
+  label: string;
+  onShowAll: () => void;
+}
+
+/**
+ * The current segment when it holds nothing while All has rows: a non-All segment with a known zero
+ * count, and an All count above zero. `undefined` otherwise (All itself, counts still loading, a list
+ * with no All), so the first-run copy only ever shows when there is truly nothing.
+ */
+export function emptySegmentOf(segments: ListSegment[], seg: string, onShowAll: () => void): EmptySegment | undefined {
+  const current = segments.find((s) => s.key === seg);
+  const all = segments.find((s) => s.key === "all");
+  if (!current || current.key === "all" || current.count !== 0 || !all?.count) return undefined;
+  return { label: current.label, onShowAll };
+}
+
 /** "None yet" says what to do next; "nothing matches" offers Clear filters. */
 export function ListEmpty({
   filtered,
@@ -562,6 +580,7 @@ export function ListEmpty({
   onClear,
   noun,
   segmentCopy,
+  emptySegment,
 }: {
   filtered: boolean;
   none: ListEmptyCopy;
@@ -570,9 +589,23 @@ export function ListEmpty({
   noun?: string;
   /** A segment with its own empty sentence (`Nothing needs attention`); used when no search or filter is active. */
   segmentCopy?: ListEmptyCopy;
+  /** An empty segment (not All) while All has rows: `Nothing in Expired` + `Show all quotes`, never the first-run copy. */
+  emptySegment?: EmptySegment;
 }) {
   if (segmentCopy && !filtered) {
     return <EmptyState title={segmentCopy.title} description={segmentCopy.description} />;
+  }
+  if (emptySegment && !filtered) {
+    return (
+      <EmptyState
+        title={`Nothing in ${emptySegment.label}`}
+        action={
+          <Button variant="line" size="sm" onClick={emptySegment.onShowAll}>
+            {noun ? `Show all ${noun}` : "Show all"}
+          </Button>
+        }
+      />
+    );
   }
   if (filtered) {
     return (

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { LineRowList, type LeadColumn, type LineRowListSection } from "@/components/ui/line-row";
 import {
   ListEmpty,
+  emptySegmentOf,
   ListFooter,
   ListHead,
   ListSegments,
@@ -266,6 +267,7 @@ function ListBody({ props, c }: { props: ListPageProps; c: Controller }) {
           onClear={c.clear}
           noun={props.noun}
           segmentCopy={props.segmentEmpty?.[c.state.seg]}
+          emptySegment={emptySegmentOf(props.segments, c.state.seg, () => c.setState(withPatch(c.state, { seg: "all" })))}
         />
       )}
       <RowsArea props={props} c={c} />

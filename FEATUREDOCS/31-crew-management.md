@@ -262,7 +262,9 @@ org switch drops the selection and the seen rows.
   (`src/lib/list-views/timesheets.ts`): strip **Submitted · Approved · Queried ·
   All** (Submitted is the default), `Person` and `Status ▾` filters (the strip
   and Status intersect), sort by person / date / hours / status, the pager, and
-  saved views (old `crewMemberId` filters convert to `person` on read).
+  saved views (old `crewMemberId` filters convert to `person` on read). An empty
+  segment names itself (`TIMESHEET_SEGMENT_EMPTY`: `Nothing to approve`, `Nothing
+  approved yet`, `Nothing queried`); only All says `No time entries yet`.
 - Columns: person (role) · job (number + name, description, query reason in
   amber) · date (times and break under it) · hours · **Rate (pay)** · **Total**
   · status; Approved by and Notes are opt-in under ⋯ › Columns. Rate (pay) and
@@ -576,6 +578,8 @@ legend are gone (every block prints its own word).
   the same transaction as the OFFERED patch (a yes that lands between the
   action's read and its write wins). `cancelManyNative` also clears the call's
   `responseToken`.
+- **A call's role word** (`callRoleName`) is the call's role, else the person's, else `No role` — never
+  blank, so two calls for one person on one day never read the same on the grid or the sheet.
 - **The call sheet** shows role, times, status (with when it was offered) and
   the person's day, and the block ⋯ verbs as buttons (the same spec). It holds
   only ids and reads the call from the live data, so an Offer / Confirm shows the

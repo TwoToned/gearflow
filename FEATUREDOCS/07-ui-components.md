@@ -110,6 +110,8 @@ Spec: `docs/designs/ux-unification-2026-10.md` §5.1–§5.4; shared types in `s
   menu primary (`buildFinanceNewMenu`), and the Timesheets totals are `ListPage`'s `footer` line.
   The count footer (`ListFooter`) prints the range only once there is a second page (`38 jobs · 1–25`, but `3 jobs`); the
   phone's last batch is `Show 5 more`, never `· 0 left`.
+  An empty non-All segment while All has rows reads `Nothing in Expired` with `Show all quotes` (`emptySegmentOf`), never the
+  first-run `No quotes yet`; a list's own `segmentEmpty` copy still wins, and a search or filter still says nothing matches.
   On a phone the toolbar is two lines: search, then the scrolling filter words with Views pinned at their end.
   **`LineRowData.kind: "text"`** is a quiet full-width words row (an Equipment text line): it short-circuits before the normal row
   like a `link` row, renders no box, facts, cells, kind tag, flags or children, and is never in `visibleRowIds`. It uses `title`

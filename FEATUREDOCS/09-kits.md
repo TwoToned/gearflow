@@ -5,7 +5,8 @@
 ## Kits List Page (`src/components/kits/kits-list.tsx`, UX Phase 14)
 A `ListPage` (config in `src/lib/list-views/kits.ts`) over `kitsList.listPage`: server-side search,
 filter words (Category, Location, Tags), derived strip `All · Complete · Missing items · On a job`
-(counts from `kitsList.segmentCounts`), one page per query via `useAuthedQuery`. Columns: Items, Complete,
+(counts from `kitsList.segmentCounts`), one page per query via `useAuthedQuery`. A row's subtitle is the kit's
+name and category (the count is the Items column, the phone row's right-hand figure). Columns: Items, Complete,
 On job, Location; opt-in from ⋯ › Columns: Value (purchase price, redacted for a `noFinancials` key),
 Condition, Tags. Row ⋯: Open, Edit, Force return (only for a kit that is out; confirm, no Undo). Bulk:
 `Print list n` (a CSV of the selected kits) and `Force return n` (only when a selected kit is out; each
@@ -50,6 +51,8 @@ and unbookable too.
   member or the marker still does. A cut read makes the state unknown (a dash), never a guess.
   Copy (`src/lib/kit-record.ts`): `Incomplete · {n} on job #N`, `Incomplete · {n} on other jobs`, contents row `On job #N`.
 - **Reserved**: a parent kit line on the LIVE version of a confirmed-or-later job that has not ended.
+  A job past its end whose kit line is still `CHECKED_OUT` keeps that booking (an overdue return), so an
+  `On a job` kit always names its job in the On job column instead of a dash.
   A reservation never blocks adding the kit to a job (the dated double-booking check owns clashes).
 - **The stored `INCOMPLETE` is the human-cleared "reported missing" marker** (review ruling on D75). A
   MISSING return of a kit writes it (`warehouseOps` `checkinKit`), because a kit with only bulk members has

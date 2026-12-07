@@ -7,7 +7,7 @@
 import React from "react";
 import type { FunctionReference } from "convex/server";
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 beforeAll(() => {
@@ -101,6 +101,10 @@ describe("MaintenanceRecord", () => {
     expect(screen.getByText("4 of 4 checks clear")).toBeTruthy();
     expect(screen.getByText("Nothing needs a look.")).toBeTruthy();
     expect(screen.getByText("$50.00 so far")).toBeTruthy();
+    // No parts on the job: the Cost column has no `Parts $0.00` row.
+    const cost = screen.getByRole("region", { name: "Cost" });
+    expect(within(cost).queryByText("Parts")).toBeNull();
+    expect(within(cost).getByText("Labour")).toBeTruthy();
   });
 
   it("Edit opens the sheet through ?edit=1 on the same page and keeps the tab", async () => {

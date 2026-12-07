@@ -178,7 +178,8 @@ export function kitRowOf(k: KitSource, menu?: ActionMenuSpec): LineRowData {
     id: k.id,
     kind: "kit",
     title: k.assetTag,
-    subtitle: [k.name, k.itemCount != null ? `${k.itemCount} ${k.itemCount === 1 ? "item" : "items"}` : undefined, k.category?.name].filter(Boolean).join(" · ") || undefined,
+    // The count is the Items column (and the phone row's right-hand figure), so the subtitle does not repeat it.
+    subtitle: [k.name, k.category?.name].filter(Boolean).join(" · ") || undefined,
     tags: k.tags?.length ? k.tags : undefined,
     flags: kitFlags(k),
     facts,

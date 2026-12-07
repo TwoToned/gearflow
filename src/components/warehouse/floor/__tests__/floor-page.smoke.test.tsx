@@ -60,6 +60,8 @@ describe("FloorPage (desktop)", () => {
     expect(within(within(board).getByRole("region", { name: "To pick" })).getByText("Gala")).toBeTruthy();
     expect(within(within(board).getByRole("region", { name: "Out" })).getByText("Tour")).toBeTruthy();
     expect(within(within(board).getByRole("region", { name: "Returning" })).getByText("Expo")).toBeTruthy();
+    // The mode word counts UNITS out (3), not jobs, and says so beside the Returning column's job count.
+    expect(screen.getByRole("button", { name: "Returning 3 out" })).toBeTruthy();
   });
 
   it("an empty stage keeps room for its head and gives the rest to the stages holding jobs", () => {

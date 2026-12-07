@@ -47,7 +47,7 @@ function Facts({ call, member, now }: { call: PlannerCall; member: PlannerMember
   return (
     <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-2 text-ui-text">
       <dt className="text-muted">Role</dt>
-      <dd className="text-ink">{callRoleName(call, member) || "—"}</dd>
+      <dd className="text-ink">{callRoleName(call, member)}</dd>
       <dt className="text-muted">Times</dt>
       <dd className="font-mono text-ink">{callTimes(call) || "—"}</dd>
       <dt className="text-muted">Status</dt>

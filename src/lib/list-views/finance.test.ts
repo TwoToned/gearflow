@@ -116,7 +116,10 @@ describe("rows read the DERIVED words the server sent", () => {
     expect(quoteDateLines({ sentAt: Date.UTC(2026, 10, 4), validUntil: Date.UTC(2026, 10, 18) }, "UTC")).toEqual(["Sent 4 Nov", "valid to 18 Nov"]);
     expect(quoteDateLines({ sentAt: null, validUntil: null })).toEqual(["Never sent"]);
     expect(invoiceDateLines({ pill: "PART_PAID", issuedAt: Date.UTC(2026, 10, 4), dueDate: Date.UTC(2026, 10, 18), total: 5000, outstanding: 2950 }, "UTC")).toEqual(["Due 18 Nov", "issued 4 Nov · $2,050 paid"]);
-    expect(invoiceDateLines({ pill: "VOID", issuedAt: 1, dueDate: null })).toEqual(["Voided"]);
+    expect(invoiceDateLines({ pill: "VOID", issuedAt: Date.UTC(2026, 10, 4), dueDate: null }, "UTC")).toEqual(["Issued 4 Nov"]);
+    expect(invoiceDateLines({ pill: "VOID", issuedAt: null, dueDate: null })).toEqual(["Not issued"]);
+    // The Status column says Paid; the date cell never repeats it.
+    expect(invoiceDateLines({ pill: "PAID", issuedAt: Date.UTC(2026, 11, 6), dueDate: Date.UTC(2026, 11, 20), total: 2354, outstanding: 0 }, "UTC")).toEqual(["Issued 6 Dec", "$2,354 paid"]);
     expect(invoiceDateLines({ pill: "DRAFT", issuedAt: null, dueDate: null })).toEqual(["Not issued"]);
     // No money sent: never a `paid` figure.
     expect(invoiceDateLines({ pill: "ISSUED", issuedAt: Date.UTC(2026, 10, 4), dueDate: Date.UTC(2026, 10, 18) }, "UTC")).toEqual(["Due 18 Nov", "issued 4 Nov"]);

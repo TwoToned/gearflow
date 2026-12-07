@@ -21,9 +21,10 @@ import type { ActionMenuSpec } from "@/lib/primitives/types";
  *        <PageMeta title="Settings" /> → "Settings — RVLT Flow"
  *        <PageMeta title="#2341 Hilton" identity="Equipment · Confirmed · 12 – 14 Nov" menu={spec} />
  */
-export function PageMeta({ title, identity, menu }: { title?: string; identity?: string; menu?: ActionMenuSpec }) {
+export function PageMeta({ title, parent, identity, menu }: { title?: string; parent?: string; identity?: string; menu?: ActionMenuSpec }) {
   const platformName = usePlatformName();
-  useBreadcrumbs(title);
+  // `parent` names the record a nested page sits under (an order's supplier), so the trail reads Suppliers › Factory Sound › FQ-20836.
+  useBreadcrumbs(parent !== undefined ? [parent, title] : title);
   usePhoneHeader({ identity, menu });
 
   useEffect(() => {

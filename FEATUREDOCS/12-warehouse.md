@@ -23,7 +23,9 @@ Close-out`, counts on each), one `ScanDock` + result strip, one `JobTable`. The 
 Return and De-prep **tabs** below are now stages of that card; read the "Tab" headings as the stage of the
 same name. `?stage=` selects a stage; the old `?tab=` links (emails, bookmarks) alias onto it
 (`stageFromParams`: `pick-prep`→`pick`, `check-out`→`prepped`, `check-in`→`out`, `deprep`→`returned`,
-`close-out`→`closeout`). The page (`page.tsx`) stays **≤ 800 lines**, a hard test
+`close-out`→`closeout`). A link with neither (a floor card, Open job) opens on the first stage holding lines
+(`openingStage` in `job/use-opening-stage.ts`: To pick → Prepped → Out → Returned → De-prepped, else To pick), applied
+once before paint, so an out job opens on Out rather than an empty To pick. The page (`page.tsx`) stays **≤ 800 lines**, a hard test
 (`page-size.test.ts`); logic lives in `src/components/warehouse/job/use-*` hooks and dialogs.
 
 - **One scan pipeline.** Every stage's scan goes through `useWarehouseScan`: prep scans via `useScanPrep`,
@@ -71,7 +73,7 @@ same name. `?stage=` selects a stage; the old `?tab=` links (emails, bookmarks) 
   word per stage, Close-out last with no count, stages before the active one counted green, and a thin
   progress bar (the share of lines that have left To pick, `stageProgress`). A footer line (`JobFooter`,
   `jobFooterText`): `19 of 30 prepped · accessories: n packed · n to pick` + `Print pull slip · Case labels`.
-  Header: back chevron, `#number`, `View project ↗` button, `Job overview ↗` / `Equipment tab ↗` /
+  Header: back chevron, `#number`, `View job ↗` button, `Job overview ↗` / `Equipment tab ↗` /
   `Only what needs me` in ⋯, `Packing list` in Documents ▾. The truck line, packer name, case kind, shelf
   ordering, skipped count and failed checks come from `warehouseDetail.rowFacts` (see "Derived row facts").
 - **The card, the dock, the phone head, Close-out, kit members on To pick (UX fidelity, slice W3).**
@@ -83,7 +85,7 @@ same name. `?stage=` selects a stage; the old `?tab=` links (emails, bookmarks) 
   worn inside the input as a removable chip (`ScanDock` `modeChip`) while on; the chip's ✕ turns it off. One
   state, so the menu and the chip never disagree. *Phone head (J27):* `DetailHeader` `variant="warehouse"` on a
   phone is `WarehousePhoneHead`: one 56px row `‹ title / 2341 · status · truck line`, ONE ⋯ holding the page
-  menu plus Documents (View project is `Job overview ↗`). The truck phrase is printed as given by `truckLine`
+  menu plus Documents (View job is `Job overview ↗`). The truck phrase is printed as given by `truckLine`
   (it used to print `Truck Truck …`). *Close-out (J32):* `CloseOutTab` is the prototype's stage body: the five
   stage-count tiles (the strip's own counts, `closeOutTiles`), one notice from the server's `pendingCount`
   (`closeOutNotice`), the damaged / missing lines reported on return (`closeOutReported`, from the summary's
@@ -576,7 +578,7 @@ one.
 
 `/warehouse` is **the floor** (spec §9c, `src/components/warehouse/floor/`):
 a head (`The floor · n`, date · next out · overdue), the scope strip
-(`Today · This week · Mine · All` + `Returning n`) with the filter words
+(`Today · This week · Mine · All` + `Returning n out`, n = units still out, not jobs) with the filter words
 `Client ▾ · Flags ▾ · Packer ▾` (6b's `FilterWord`), the ONE scan dock, and
 five **derived** columns `To pick · Prepping · Ready · Out · Returning`.
 On desktop an empty column keeps room for its head and a smaller share of the
@@ -773,7 +775,7 @@ not fixed here.
 
 ### Nav
 Sidebar: the "Returns" sub-item under Warehouse opens `/warehouse?mode=returning`
-(`src/lib/nav.ts`). On the floor: the strip's `Returning n` word, page ⋯
+(`src/lib/nav.ts`). On the floor: the strip's `Returning n out` word, page ⋯
 `Returning mode`, and the dock's `Receive` word. `/warehouse/returns` is in
 `NOT_IN_NAV` as a redirect.
 

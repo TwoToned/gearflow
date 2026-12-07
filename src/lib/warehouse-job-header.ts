@@ -79,7 +79,7 @@ export function warehouseHeaderProps(i: WarehouseHeaderInput): DetailHeaderProps
     title: i.name,
     number: i.number,
     back: { href: "/warehouse", label: "the floor" },
-    link: { label: "View project", onSelect: i.onViewProject },
+    link: { label: "View job", onSelect: i.onViewProject },
     status: { label: i.statusLabel, intent: getStatusIntent("project", i.status) },
     packerFacts: { loadsOut: i.loadsOut, truck: i.truck, packing: i.packing },
     documents,

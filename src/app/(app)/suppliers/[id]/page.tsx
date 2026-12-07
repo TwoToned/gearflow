@@ -271,7 +271,6 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
     <RecordShell
-      crumb={{ label: "Suppliers", href: "/suppliers" }}
       title={supplier.name}
       status={active ? { label: "Active", intent: "success" } : { label: "Archived", intent: "neutral", outline: true }}
       meta={[supplier.contactName, supplier.email, supplier.phone, supplier.website].filter(Boolean)}

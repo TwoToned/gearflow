@@ -1458,7 +1458,8 @@ once per click and adds no guard of its own; never derive a second reverse mutat
 `/warehouse/[projectId]` is ONE card (stage row + `ScanDock` + `JobTable`), FEATUREDOCS/12.
 - **`?stage=` is the selector; `?tab=` is an alias** (`stageFromParams` in `job/stage-card.tsx`:
   `pick-prep`→`pick`, `check-out`→`prepped`, `check-in`→`out`, `deprep`→`returned`). Old emails and
-  bookmarks use `?tab=`: keep the alias; a new stage goes into `STAGE_KEYS` or its deep link falls back.
+  bookmarks use `?tab=`: keep the alias; a new stage goes into `STAGE_KEYS` or its deep link falls back. A link with
+  neither opens on `openingStage` (the first stage holding lines, `job/use-opening-stage.ts`), never a fixed To pick.
 - **Every scan goes through `useWarehouseScan`.** Never add a stage-private scan input or a second
   lookup path. The Returned dock resolves on the SERVER (`lookupDeprepScan`, `warehouse:check_out`) and a
   scan de-preps ONE unit: a serial tag passes its `assetId` to `deprepItems` (never "one by count"), a bin

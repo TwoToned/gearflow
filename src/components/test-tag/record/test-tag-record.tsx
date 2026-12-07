@@ -287,7 +287,6 @@ function RecordBody({ item, orgId }: { item: ItemDetail; orgId: string | undefin
   return (
     <>
       <RecordShell
-        crumb={{ label: "Test & tag", href: "/test-and-tag" }}
         title={item.description}
         status={{ label: word.label, intent: word.intent, outline: word.outline }}
         meta={meta}

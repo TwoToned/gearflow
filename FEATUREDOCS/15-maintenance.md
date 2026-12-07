@@ -36,7 +36,8 @@ only) sit in the ⋯ with `Delete…` red and last (`buildMaintenanceRecordActio
   is never written by the new UI.
 - **Cost is DERIVED, never stored** (`convex/lib/maintenanceCost.ts`): parts (Σ quantity × unit price over the PRICED
   rows; an unpriced part is counted, never $0) plus labour, where `maintenanceRecords.cost` is the LABOUR. `total` is
-  `null` when there is neither labour nor a priced part. It is job cost: ABSENT (never zeroed) for a caller who fails
+  `null` when there is neither labour nor a priced part (the record's Overview prints no `Parts` row for a job with no
+  parts, never `$0.00`). It is job cost: ABSENT (never zeroed) for a caller who fails
   `canSeeJobCost` on `maintenanceRecords.{list,getById,recordsPage,recordDetail}` and `maintenanceParts.listForRecord`
   (`unitPrice` too), a hidden cost is not a sort key, and a hidden caller can neither set nor clear a part's price, nor
   labour on `createNative` / `updateNative` / `completeNative`.

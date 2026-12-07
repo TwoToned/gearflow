@@ -44,7 +44,7 @@ describe("kits list view", () => {
     expect(completeCell(inc.state)).toEqual({ label: "Missing 2", tone: "error", second: "PA805" });
     expect(completeCell(kit().state)).toEqual({ label: "Complete", tone: "success" });
     expect(completeCell(null)).toBeUndefined();
-    expect(kitRowOf(kit()).subtitle).toBe("Shure ULXD4Q · 5 items");
+    expect(kitRowOf(kit()).subtitle).toBe("Shure ULXD4Q");
   });
 
   it("a borrow-only kit prints the borrow words in the flag, the Complete cell and the row's complete fact", () => {

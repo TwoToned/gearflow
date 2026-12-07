@@ -12,7 +12,7 @@ import { loadBorrowedMembers, type KitBorrow } from "./kitBorrow";
  *
  *   RETIRED, CHECKED_OUT, IN_MAINTENANCE  stored lifecycle status (the warehouse and maintenance write them)
  *   INCOMPLETE                            DERIVED (a member is missing, below) OR the stored `INCOMPLETE`
- *   RESERVED                              DERIVED: booked on a confirmed-or-later job that has not ended
+ *   RESERVED                              DERIVED: booked on a confirmed-or-later job that has not ended (or it is still out on)
  *   AVAILABLE                             everything else
  *
  * The stored `INCOMPLETE` is the human-cleared "reported missing" marker (review ruling, D75 note): a
@@ -203,7 +203,7 @@ function unaffordable(budget: ReadBudget): null {
 
 /**
  * The booking that reserves ONE kit: its parent line on the LIVE version of a confirmed-or-later job
- * that has not ended yet (the earliest start wins). Reads by_kitId (global) with an org re-check, drawn
+ * that has not ended yet, or that the kit is still out on (the earliest start wins). Reads by_kitId (global) with an org re-check, drawn
  * from the budget. `undefined` = the budget could not cover it (unknown), `null` = not booked.
  */
 async function loadKitBookingOf(ctx: QueryCtx, orgId: string, kitId: string, now: number, budget: ReadBudget, projects: Map<string, Doc<"projects"> | null>): Promise<KitBooking | null | undefined> {
@@ -238,12 +238,17 @@ async function orgProject(ctx: QueryCtx, orgId: string, projectId: string, cache
   return cache.get(projectId) ?? null;
 }
 
-/** Pure: the booking a parent kit line makes on its job, or null when it does not reserve (template, not confirmed, not the live version, ended). */
+/**
+ * Pure: the booking a parent kit line makes on its job, or null when it does not reserve (template, not
+ * confirmed, not the live version, ended). A job past its end whose kit line is still OUT keeps the
+ * booking: the kit is on that job until it comes back (an overdue return), so the list names it.
+ */
 function bookingOf(li: Doc<"projectLineItems">, p: Doc<"projects"> | null | undefined, now: number): KitBooking | null {
   if (!p || p.isTemplate || !isConfirmedOrLater(p.status)) return null;
   if (li.versionId == null || li.versionId !== p.liveVersionId) return null;
   const { start, end } = getProjectWindow(p);
-  return end != null && end < now ? null : { projectId: p.id, projectNumber: p.projectNumber, projectName: p.name, start };
+  const ended = end != null && end < now && li.status !== "CHECKED_OUT";
+  return ended ? null : { projectId: p.id, projectNumber: p.projectNumber, projectName: p.name, start };
 }
 
 /**

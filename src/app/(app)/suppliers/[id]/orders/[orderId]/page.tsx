@@ -261,7 +261,7 @@ function OrderRecord({
     <>
       <input ref={invoiceInput} type="file" accept={INVOICE_ACCEPT} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadInvoice.mutate(f); e.target.value = ""; }} />
       <RecordShell
-        crumb={{ label: order.supplier?.name ?? "Supplier", href: `/suppliers/${supplierId}` }}
+        parent={order.supplier?.name}
         title={order.orderNumber}
         status={{ label: state.word, intent }}
         meta={[

@@ -18,6 +18,19 @@ describe("buildTrail", () => {
     expect(JSON.stringify(buildTrail(`/projects/${CUID}`))).not.toContain(CUID);
   });
 
+  it("a supplier order names its supplier, then the order; `orders` is a tab, not a crumb", () => {
+    const ORDER = "cm9zyxwvutsrqponmlkjihgfe";
+    const path = `/suppliers/${CUID}/orders/${ORDER}`;
+    expect(buildTrail(path, ["Factory Sound", "FQ-20836"])).toEqual([
+      { label: "Suppliers", href: "/suppliers" },
+      { label: "Factory Sound", href: `/suppliers/${CUID}` },
+      { label: "FQ-20836" },
+    ]);
+    // One label names the deepest record (never the parent's id segment); the unnamed parent is simply omitted.
+    expect(labels(buildTrail(path, "FQ-20836"))).toEqual(["Suppliers", "FQ-20836"]);
+    expect(labels(buildTrail(path, ["", "FQ-20836"]))).toEqual(["Suppliers", "FQ-20836"]);
+  });
+
   it("walks sub-pages and create/edit words", () => {
     expect(buildTrail("/assets/models/new")).toEqual([
       { label: "Assets", href: "/assets/registry" },

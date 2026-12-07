@@ -320,7 +320,8 @@ All live in `src/components/ui/`; types in `src/lib/primitives/types.ts`.
   WORDS (`Status: 2 chosen ✕`, never chips), saved views and the view words (`Table · Board`,
   `Table · Grid`); sortable header words with `aria-sort`; flags are red dot-words, status is a
   `StatusWord`; money has no cents. Footer `38 jobs · 1–25 ‹ 1 / 2 ›`. Empty states say
-  "none yet" (with the next action) or "nothing matches" (`Clear filters`). Bulk replaces the
+  "none yet" (with the next action), "nothing matches" (`Clear filters`), or, for an empty
+  segment while All has rows, `Nothing in Expired` (`Show all quotes`) — never "none yet" then. Bulk replaces the
   sticky primary on phone (`BulkBar`, above the bottom nav). Phone shows cards with a 40px ⋯ and
   `Show 25 more`. The URL is the state.
 - **Page-level view words (`headWords`, Crew `Planner  Timesheets`):** when one page has two
@@ -471,6 +472,9 @@ Parent > Current Page
 Parent > Entity Name > Edit
 ```
 `ChevronRight` separator (3×3), `t-small text-fg-3`, links `hover:text-fg`.
+The trail lives ONCE, in the shell's top bar (`buildTrail`); a page never draws a second copy above its header. A
+nested record names its parent (`Suppliers › Factory Sound › FQ-20836`, `PageMeta parent`), and a word between two
+ids (`orders`) is the parent's tab, not a crumb.
 
 ### Section Headers
 Use the registry `SectionHeader` component. Two variants:

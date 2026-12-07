@@ -220,7 +220,6 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <RecordShell
-        crumb={{ label: "Clients", href: "/clients" }}
         title={client.name}
         status={status}
         meta={[client.type ? clientTypeLabels[client.type] : null, primary?.name ?? client.contactName, email, primary?.phone ?? client.contactPhone, client.tags?.length ? client.tags.join(" · ") : null].filter(Boolean)}

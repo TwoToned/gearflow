@@ -29,6 +29,16 @@ const SEGMENT_DEFS = [
 /** The per-status counts `allEntries` returns (search + person applied, status not). */
 export type TimesheetCounts = Partial<Record<"DRAFT" | "SUBMITTED" | "APPROVED" | "DISPUTED" | "EXPORTED" | "all", number>>;
 
+/**
+ * What an empty segment says (no search or filter on): `Submitted 0` is "nothing to approve", not "no time
+ * entries yet" while Approved holds some. `All` keeps the page's own first-run copy.
+ */
+export const TIMESHEET_SEGMENT_EMPTY: Record<string, { title: string; description?: string }> = {
+  submitted: { title: "Nothing to approve", description: "Time the crew submits waits here for a manager." },
+  approved: { title: "Nothing approved yet" },
+  queried: { title: `Nothing ${timeEntryStatusLabels.DISPUTED.toLowerCase()}`, description: "An entry you query waits here for the crew member to answer." },
+};
+
 export function timesheetSegments(counts: TimesheetCounts | undefined): ListSegment[] {
   return SEGMENT_DEFS.map((s) => ({ key: s.key, label: s.label, count: counts?.[s.status ?? "all"] }));
 }

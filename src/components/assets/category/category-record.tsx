@@ -150,7 +150,6 @@ function RecordBody({ c, includeSub, setIncludeSub, orgId }: { c: CategoryDetail
   return (
     <>
       <RecordShell
-        crumb={{ label: "Categories", href: "/assets/categories" }}
         title={`${c.icon ? `${c.icon} ` : ""}${c.name}`}
         status={{ label: word.label, intent: word.intent, outline: word.outline }}
         meta={[c.parent?.name ?? "Top level", plural(c._count.models, "model"), plural(c._count.kits, "kit")]}

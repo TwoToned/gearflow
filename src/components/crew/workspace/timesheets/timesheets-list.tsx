@@ -28,6 +28,7 @@ import {
   timesheetFilters,
   type JobOption,
   timesheetSegments,
+  TIMESHEET_SEGMENT_EMPTY,
   timesheetsQueryArgs,
   timesText,
   totalsText,
@@ -270,6 +271,7 @@ function TimesheetsListInner({ orgId }: { orgId: string | undefined }) {
         pageMenu={{ items: [...ws.menuItems, exportAll] }}
         bulk={bulk}
         empty={{ title: "No time entries yet", description: "Log time for the crew, or wait for them to submit.", action: primary }}
+        segmentEmpty={TIMESHEET_SEGMENT_EMPTY}
         toolbarExtra={<UrlSavedViewsMenu tableId="timesheets" spec={TIMESHEETS_SPEC} state={state} setState={setState} aliases={TIMESHEETS_VIEW_ALIASES} />}
       />
       <TimesheetOverlays o={o} w={w} people={people} assignmentsOf={assignmentsOf} canDelete={perms.remove} />

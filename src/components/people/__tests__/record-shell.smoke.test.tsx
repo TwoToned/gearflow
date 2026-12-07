@@ -35,7 +35,6 @@ const onEdit = vi.fn();
 const del = vi.fn();
 const shell = () => (
   <RecordShell
-    crumb={{ label: "Clients", href: "/clients" }}
     title="Hilton"
     status={{ label: "Active", intent: "success" }}
     meta={["Venue", "Priya"]}
@@ -61,7 +60,8 @@ describe("RecordShell", () => {
     expect(screen.queryByText("RAIL")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(onEdit).toHaveBeenCalled();
-    expect(screen.getByRole("link", { name: "Clients" }).getAttribute("href")).toBe("/clients");
+    // The trail is the top bar's (`Clients › name`): the page draws no second copy of it.
+    expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
   });
 
   it("?tab=jobs deep-links, shows the rail, and an unknown ?tab= falls back to Overview", () => {

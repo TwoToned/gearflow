@@ -109,6 +109,10 @@ describe("ListPage", () => {
     const extra = container.querySelector('[data-slot="list-toolbar-extra"]')!;
     expect(extra.className).toContain("shrink-0");
     expect(within(extra as HTMLElement).getByRole("button", { name: "Views" })).toBeTruthy();
+    // One phone line: the scrolling words and Views share a row that desktop drops (`md:contents`).
+    const row = container.querySelector('[data-slot="list-filter-row"]')!;
+    expect(row.className).toContain("md:contents");
+    expect(row.contains(filters) && row.contains(extra)).toBe(true);
     expect(container.querySelector('[data-slot="list-scroll"] table')).toBeTruthy();
   });
 

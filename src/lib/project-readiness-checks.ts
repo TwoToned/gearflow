@@ -434,12 +434,14 @@ function pricingCheck(pricing: ReadinessPricingInput): ReadinessCheck {
  */
 function packingCheck(packing: ReadinessPackingInput): ReadinessCheck | null {
   if (packing.totalCount === 0) return null;
-  if (packing.notPlannedCount === 0) return { id: "packing", severity: "pass", title: "Every line has a container" };
+  if (packing.notPlannedCount === 0) return { id: "packing", severity: "pass", title: "Every line has a case" };
+  // The title says what is missing (`No line has a case yet`, never `6 of 6 lines not planned`); the detail says what to do.
+  const none = packing.notPlannedCount === packing.totalCount;
   return {
     id: "packing",
     severity: "warning",
-    title: `${packing.notPlannedCount} of ${packing.totalCount} ${plural(packing.totalCount, "line")} not planned`,
-    detail: "No container assigned yet — plan it on the Packing tab before the warehouse starts prepping.",
+    title: none ? "No line has a case yet" : `${packing.notPlannedCount} of ${packing.totalCount} lines have no case yet`,
+    detail: "Plan them on the Packing tab before the warehouse starts prepping.",
     actionLabel: "Open Packing",
     fix: TAB_FIX("packing"),
   };

@@ -427,23 +427,27 @@ export function ListToolbar({
           className="h-11 pl-9 text-base md:h-9 md:text-ui-text"
         />
       </div>
-      {/* Filter words: a scrolled strip on a phone (no scrollbar track), a wrapping row on desktop. Never `overflow-visible`
-          without wrap: the words would slide under the trailing Views slot. */}
-      <div
-        data-slot="list-filters"
-        className="no-scrollbar flex min-w-0 items-center gap-2 overflow-x-auto md:flex-1 md:flex-wrap md:overflow-visible"
-      >
-        {filters.map((f) => (
-          <FilterWord key={f.key} def={f} chosen={chosen[f.key] ?? []} onChange={(v) => onFilter(f.key, v)} />
-        ))}
-        {canClear && (
-          <button type="button" onClick={onClear} className="min-h-11 shrink-0 text-ui-text text-muted hover:text-ink md:min-h-9">
-            Clear filters
-          </button>
-        )}
-      </div>
-      <div data-slot="list-toolbar-extra" className="flex shrink-0 items-center gap-3 md:self-start">
-        {extra}
+      {/* Phone: the filter words and Views share one line (the words scroll, Views stays at the end); desktop drops this
+          wrapper (`md:contents`) so search, words and Views are one row. */}
+      <div data-slot="list-filter-row" className="flex min-w-0 items-center gap-2 md:contents">
+        {/* Filter words: a scrolled strip on a phone (no scrollbar track), a wrapping row on desktop. Never `overflow-visible`
+            without wrap: the words would slide under the trailing Views slot. */}
+        <div
+          data-slot="list-filters"
+          className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto md:flex-wrap md:overflow-visible"
+        >
+          {filters.map((f) => (
+            <FilterWord key={f.key} def={f} chosen={chosen[f.key] ?? []} onChange={(v) => onFilter(f.key, v)} />
+          ))}
+          {canClear && (
+            <button type="button" onClick={onClear} className="min-h-11 shrink-0 text-ui-text text-muted hover:text-ink md:min-h-9">
+              Clear filters
+            </button>
+          )}
+        </div>
+        <div data-slot="list-toolbar-extra" className="flex shrink-0 items-center gap-3 md:self-start">
+          {extra}
+        </div>
       </div>
     </div>
   );
@@ -486,8 +490,8 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
 }
 
 /**
- * Desktop: `38 jobs · 1–25 ‹ 1 / 2 ›`. Phone: `Showing 25 of 38` and a
- * `Show 25 more` button (the page accumulates rows; no pager).
+ * Desktop: `38 jobs · 1–25 ‹ 1 / 2 ›` (one page: `3 jobs`, no range). Phone: `Show 25 more · 13 left`
+ * (the last batch: `Show 13 more`), then `38 jobs` (the page accumulates rows; no pager).
  */
 export function ListFooter({
   total,
@@ -520,7 +524,7 @@ export function ListFooter({
             onClick={() => onPage(page + 1)}
             className="min-h-12 w-full border-t border-line text-ui-text font-medium text-blue hover:bg-paper-2"
           >
-            Show {more} more · {total - shown - more} left
+            Show {more} more{total - shown - more > 0 ? ` · ${total - shown - more} left` : ""}
           </button>
         ) : (
           <span className="text-center">
@@ -533,7 +537,9 @@ export function ListFooter({
   return (
     <div className="flex items-center justify-between border-t border-line py-2 text-caption text-muted">
       <span>
-        {total} {word} · {from}–{to}
+        {/* The range only says something once there is a second page: `3 records`, never `3 records · 1–3`. */}
+        {total} {word}
+        {pages > 1 && ` · ${from}–${to}`}
       </span>
       {pages > 1 && <Pager page={page} pages={pages} onPage={onPage} />}
     </div>

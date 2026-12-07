@@ -167,7 +167,7 @@ function CrewListInner({ orgId }: { orgId: string | undefined }) {
   });
 
   const goNew = () => router.push("/crew?new=1");
-  const primary = canCreate ? { label: "New crew member", onSelect: goNew } : undefined;
+  const primary = canCreate ? { label: "+ New crew member", onSelect: goNew } : undefined;
   const model: PeopleListModel = {
     key: "crew",
     spec: CREW_SPEC,

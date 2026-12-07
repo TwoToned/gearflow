@@ -37,7 +37,7 @@ export const PERMISSION_REGISTRY: Record<
   { label: string; actions: { key: string; label: string }[] }
 > = {
   asset: {
-    label: "Assets (Serialized)",
+    label: "Assets (Serialised)",
     actions: [
       { key: "read", label: "View" },
       { key: "create", label: "Create" },

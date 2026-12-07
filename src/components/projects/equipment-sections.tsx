@@ -702,18 +702,20 @@ function groupItems(c: Ctx, group: GroupData, inRollup: boolean): LineItemData[]
 /** A group's members as it counts them: its gear lines, never a text line (words, not a member). */
 const gearMembers = (members: LineItemData[]) => members.filter((m) => !isTextLine(m));
 
-/** The group's sub-line: `n members · $bundle − disc · n shown on docs` (every part derived from the group's own rows). */
-function groupSubtitle(group: GroupData, all: LineItemData[]): string {
-  const members = gearMembers(all);
-  const parts = [`${members.length} member${members.length === 1 ? "" : "s"}`];
+/**
+ * The group's sub-line: `$bundle less $disc · n shown on docs` (each part derived from the group's own rows). The member
+ * count is the kind tag's (`Group · 6`), never repeated here; `less` because a `−` between two amounts reads as a range.
+ */
+function groupSubtitle(group: GroupData, all: LineItemData[]): string | undefined {
+  const parts: string[] = [];
   const price = num(group.price);
   if (price != null) {
     const discount = num(group.discount);
-    parts.push(discount != null && discount > 0 ? `${money(price * group.quantity)} − ${money(discount)}` : money(price * group.quantity));
+    parts.push(discount != null && discount > 0 ? `${money(price * group.quantity)} less ${money(discount)}` : money(price * group.quantity));
   }
-  const shown = members.filter((m) => m.showInGroupOnDocs).length;
+  const shown = gearMembers(all).filter((m) => m.showInGroupOnDocs).length;
   if (shown > 0) parts.push(`${shown} shown on docs`);
-  return parts.join(" · ");
+  return parts.join(" · ") || undefined;
 }
 
 /** `All free` while every member holds its stock; `Short n` (units) when any is over. */

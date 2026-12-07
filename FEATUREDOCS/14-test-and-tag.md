@@ -6,6 +6,8 @@
 `/test-and-tag` IS the list (`src/components/test-tag/test-tag-list.tsx`, config `src/lib/list-views/test-tag.ts`) on
 `ListPage` over `testTagList.listPage` / `segmentCounts`. The old overview page and the registry table are gone;
 `/test-and-tag/registry` redirects to `/test-and-tag?seg=all` (D44).
+- **A row is the description over the tag.** The title drops a trailing `(TAG)` that only repeats the item's own tag
+  (imported descriptions carry one); the stored description and the CSV keep it whole.
 - **State is derived, never the stored word** (`convex/lib/testTagListState.ts`, the ONE definition): Retired
   (retired or inactive) > Failed (stored `FAILED`, cleared by the next pass) > Overdue (`nextDueDate` in the past)
   > Due (inside the due-soon window, or never tested) > Passed. The stored `DUE_SOON` / `OVERDUE` the cron writes

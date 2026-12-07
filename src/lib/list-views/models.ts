@@ -29,7 +29,7 @@ export function modelSegments(counts: Record<string, number> | undefined): ListS
 }
 
 const TYPES = [
-  { value: "SERIALIZED", label: "Serialized" },
+  { value: "SERIALIZED", label: "Serialised" },
   { value: "BULK", label: "Bulk" },
 ] as const;
 
@@ -119,13 +119,20 @@ export function roiLabel(r: { roiPct: number | null; truncated: boolean } | unde
 /** Available prints red at 0 (nothing left to hire out), as the prototype does. */
 export const isOutOfStock = (m: Pick<ModelSource, "available">) => m.available <= 0;
 
+/** Category · maker · model number, less a maker or model number the name already says (`4061 Lav Mic`, not `… · 4061`). */
+function modelSubtitle(m: ModelSource, category: string | null): string | undefined {
+  const name = m.name.toLowerCase();
+  const said = (part: string | null | undefined) => !!part && name.includes(part.toLowerCase());
+  return [category, said(m.manufacturer) ? null : m.manufacturer, said(m.modelNumber) ? null : m.modelNumber].filter(Boolean).join(" · ") || undefined;
+}
+
 export function modelRowOf(m: ModelSource, menu?: ActionMenuSpec): LineRowData {
   const facts: Record<string, Fact> = {
     owned: { kind: "qty", value: m.owned },
     available: { kind: "qty", value: m.available, of: m.owned },
     dayRate: { kind: "money", amount: m.dailyRate ?? null },
     value: { kind: "money", amount: m.replacementCost ?? null },
-    type: { kind: "text", label: m.assetType === "BULK" ? "Bulk" : "Serialized" },
+    type: { kind: "text", label: m.assetType === "BULK" ? "Bulk" : "Serialised" },
   };
   if (m.tags?.length) facts.tags = { kind: "text", label: m.tags.join(", ") };
   const category = m.category ? (m.category.parentName ? `${m.category.parentName} → ${m.category.name}` : m.category.name) : null;
@@ -133,7 +140,7 @@ export function modelRowOf(m: ModelSource, menu?: ActionMenuSpec): LineRowData {
     id: m.id,
     kind: "gear",
     title: m.name,
-    subtitle: [category, m.manufacturer, m.modelNumber].filter(Boolean).join(" · ") || undefined,
+    subtitle: modelSubtitle(m, category),
     // `rates incomplete`: some, but not all, of the day/week/month rates are set (an unpriced model has no mark).
     flags: pricingState(m) === "incomplete" ? [{ label: "rates incomplete", tone: "warning" }] : undefined,
     facts,

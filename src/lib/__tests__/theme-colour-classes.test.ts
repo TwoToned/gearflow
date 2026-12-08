@@ -38,8 +38,9 @@ const LEGACY = [
   "t-ok",
 ];
 
+// LEGACY holds only letters, digits and hyphens: none needs escaping in an alternation.
 const PREFIX = "(?:text|bg|border(?:-[lrtbxyse])?|ring|fill|stroke|divide|outline|decoration|from|to|via|placeholder|caret)";
-const DEAD = new RegExp(`(?<![\\w-])${PREFIX}-(?:${LEGACY.map((n) => n.replace(/-/g, "\\-")).join("|")})(?![\\w-])`, "g");
+const DEAD = new RegExp(`(?<![\\w-])${PREFIX}-(?:${LEGACY.join("|")})(?![\\w-])`, "g");
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

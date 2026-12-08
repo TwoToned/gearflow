@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { LogOut, User, ChevronsUpDown, Shield, HardHat, Keyboard } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isSiteAdminRole } from "@/lib/admin-role";
+import { roleLabel } from "@/lib/permissions";
+import { useCurrentRole } from "@/lib/use-permissions";
 import { useSession, signOut, useActiveOrganization } from "@/lib/auth-client";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { useProfile } from "@/hooks/use-profile";
@@ -116,7 +118,9 @@ function useUserNavFacts() {
   // Fetch profile for up-to-date avatar (session cookie cache may be stale).
   // Shared store so an account-page avatar/name edit live-updates this nav.
   const { data: profile } = useProfile(user?.id);
-  return { name: user?.name, email: user?.email, image: pickImage(profile, user), orgName: activeOrg?.name, isSiteAdmin, myCrewId };
+  const { role } = useCurrentRole();
+  // The row is personal: it names your role here, never the org a second time (the head names it).
+  return { name: user?.name, email: user?.email, image: pickImage(profile, user), roleWord: role ? roleLabel(role) : undefined, isSiteAdmin, myCrewId };
 }
 
 function UserNavTrigger({ collapsed, name, image, subtitle, ...rest }: {
@@ -167,7 +171,7 @@ export function UserNav({ compact }: { compact?: boolean } = {}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <UserNavTrigger collapsed={collapsed} name={f.name} image={f.image} subtitle={f.orgName ?? f.email} />
+        <UserNavTrigger collapsed={collapsed} name={f.name} image={f.image} subtitle={f.roleWord ?? f.email} />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         className="w-56"

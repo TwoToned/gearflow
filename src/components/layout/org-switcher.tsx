@@ -32,13 +32,15 @@ export function OrgSwitcher({ compact }: { compact?: boolean }) {
     </span>
   ) : (
     <>
-      <span className="truncate text-[13px] font-medium text-ink">{name}</span>
+      <span className="truncate text-[12.5px] font-medium">{name}</span>
       {switchable && <ChevronDown className="ml-auto size-3.5 shrink-0 text-muted" aria-hidden />}
     </>
   );
+  // The full head's line is a quiet subtitle under the wordmark: muted, its text on the
+  // wordmark's left edge (the row's padding is cancelled by its margin so a hover fill fits).
   const rowClass = cn(
-    "flex w-full items-center rounded-[var(--r)] transition-colors",
-    compact ? "justify-center py-1" : "gap-2 px-2.5 py-1.5",
+    "flex items-center rounded-[var(--r)] text-muted transition-colors",
+    compact ? "w-full justify-center py-1" : "-mx-2 w-[calc(100%+1rem)] gap-2 px-2.5 py-1",
   );
 
   if (!switchable) {
@@ -56,7 +58,7 @@ export function OrgSwitcher({ compact }: { compact?: boolean }) {
           type="button"
           aria-label={`Organisation: ${name}`}
           title={name}
-          className={cn(rowClass, "cursor-pointer hover:bg-elev data-[state=open]:bg-elev", FOCUS)}
+          className={cn(rowClass, "cursor-pointer hover:bg-elev hover:text-ink data-[state=open]:bg-elev data-[state=open]:text-ink", FOCUS)}
         >
           {face}
         </button>

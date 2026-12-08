@@ -1,6 +1,6 @@
 import type { ActionItem, BulkAction, LineRowData, StatusValue } from "@/lib/primitives/types";
 import { ASSIGNABLE_ROLE_OPTIONS } from "@/lib/role-descriptions";
-import { roleLabels } from "@/lib/permissions";
+import { roleLabel } from "@/lib/permissions";
 import { canAssignRole, canManageMember, removeMemberVerdict } from "@/lib/member-role-policy";
 import { plural, listWriteTitle } from "@/lib/list-write-toast";
 import type { TeamWriteResult } from "@/lib/team-writes";
@@ -35,7 +35,6 @@ export interface TeamViewer {
   role: string | null;
 }
 
-const roleLabel = (role: string): string => roleLabels[role] ?? role.charAt(0).toUpperCase() + role.slice(1);
 
 /** Pending / Expired, derived from `expiresAt` at read time; never stored. */
 export function inviteStatus(expiresAt: string | Date, now: number): StatusValue {

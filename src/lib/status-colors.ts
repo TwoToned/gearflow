@@ -110,23 +110,6 @@ const kitStatusIntent: Record<string, ColorIntent> = {
   UNKNOWN: "neutral",
 };
 
-const projectStatusIntent: Record<string, ColorIntent> = {
-  ENQUIRY: "neutral",
-  QUOTING: "info",
-  QUOTED: "info",
-  // Waiting on someone else to act (the client's money), like PREPPING waits on
-  // the warehouse — warning, not success: nothing is settled yet.
-  AWAITING_PAYMENT: "warning",
-  CONFIRMED: "success",
-  PREPPING: "warning",
-  CHECKED_OUT: "primary",
-  ON_SITE: "primary",
-  RETURNED: "primary",
-  COMPLETED: "success",
-  INVOICED: "success",
-  CANCELLED: "error",
-};
-
 /**
  * Gear stage → intent (UX unification D2, spec §4) — the ONE table every stage
  * renderer reads (warehouse floor cards, lifecycle stepper, stage chips).
@@ -139,6 +122,25 @@ const gearStageIntent: Record<GearStageKey, ColorIntent> = {
   returned: "warning", // work remains
   deprepped: "success", // done
   closed: "neutral", // archived (rendered outline by the caller)
+};
+
+const projectStatusIntent: Record<string, ColorIntent> = {
+  ENQUIRY: "neutral",
+  QUOTING: "info",
+  QUOTED: "info",
+  // Waiting on someone else to act (the client's money), like PREPPING waits on
+  // the warehouse — warning, not success: nothing is settled yet.
+  AWAITING_PAYMENT: "warning",
+  CONFIRMED: "success",
+  PREPPING: "warning",
+  CHECKED_OUT: "primary",
+  ON_SITE: "primary",
+  // Solid red is reserved for the live states (DESIGN.md): a job that is back is the gear's
+  // Returned stage, amber, work remains (de-prep, checks). It was red, which read as an error.
+  RETURNED: gearStageIntent.returned,
+  COMPLETED: "success",
+  INVOICED: "success",
+  CANCELLED: "error",
 };
 
 /**

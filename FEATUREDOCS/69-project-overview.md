@@ -96,7 +96,10 @@ its facts (Where, Who): no readiness, money or activity.
 **From Out onward** (Out, On site, Returned, Completed, Invoiced, and
 Cancelled) the checklist has done its job: the section is a one-line state
 sentence (`Out — the gear has left the warehouse.`), with only a failing
-**incidents** or **blocking discussions** row still listed under it.
+**incidents**, **blocking discussions** or **gear still out** row still listed under it.
+A job at Returned / Completed / Invoiced with lines still out never says
+`closed out` or `the gear is back`: it reads `Completed — but some gear is still out.`
+with the `n lines still out` row (closing never returns gear; it stays an overdue return).
 
 | Check | Source | Severity | Fix (link) | Dropped when |
 |---|---|---|---|---|
@@ -108,6 +111,7 @@ sentence (`Out — the gear has left the warehouse.`), with only a failing
 | Lines unpriced | `forProject` | `warning` | Equipment | never |
 | Lines not planned (no container) | `forProject` | `warning` | Packing | no plannable equipment |
 | Open incidents on this job's gear | `forProject` (`incidents`, bounded) | `warning` | the job's warehouse page | never |
+| Gear still out (`gearOut`) | `forProject` (`gearOut`: `gearStillOutCount`, the close-out heads-up's own count, read only at Returned / Completed / Invoiced) | `warning` (`57 lines still out`); `pass` `All gear is back` | the job's warehouse page | any status before Returned (`gearOut: null`) |
 | Overdue tasks (UX Phase 10) | `forProject` (`tasks`, bounded, needs the caller's clock: `useReadinessArgs`) | `warning`; `unknown` with no clock or a truncated scan with none | the `Tasks & notes` tab | never |
 | Paperwork (owner decision 2026-12-02) | `forProject` (`paperwork`: `{ required, onFile, truncated }`, bounded) | `warning` (`Missing: Risk assessment`); `unknown` when not read yet or the scan was cut with something missing; `pass` reads `Risk assessment and Contract · PO on file` | the Files section of `Tasks & notes` (`ReadinessFix` `{ kind: "files" }`) | the job's TYPE has no required categories, or the job has no type |
 

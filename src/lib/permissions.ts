@@ -239,3 +239,6 @@ export const roleLabels: Record<string, string> = {
   warehouse: "Warehouse",
   viewer: "Viewer",
 };
+
+/** A role's display word: the built-in label, else the stored key capitalised (custom roles). */
+export const roleLabel = (role: string): string => roleLabels[role] ?? role.charAt(0).toUpperCase() + role.slice(1);

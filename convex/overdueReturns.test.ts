@@ -168,6 +168,15 @@ describe("closing a job: gear still out", () => {
     expect(await q.query(api.projectReadiness.gearStillOut, { orgId: ORG, projectId: "noversion" })).toEqual({ lines: 0, truncated: false });
     await expect(q.query(api.projectReadiness.gearStillOut, { orgId: ORG, projectId: "foreign" })).rejects.toThrow();
   });
+
+  test("the job's readiness carries gear still out only once it claims the gear is back", async () => {
+    const t = makeT();
+    await seed(t);
+    const q = t.withIdentity(asUser);
+    const read = (projectId: string) => q.query(api.projectReadiness.forProject, { orgId: ORG, projectId, now: NOW });
+    expect((await read("closed")).gearOut).toEqual({ lines: 1, truncated: false }); // Completed, one line out
+    expect((await read("late")).gearOut).toBeNull(); // Out: gear being out is the point
+  });
 });
 
 describe("bounds", () => {

@@ -42,7 +42,7 @@ function CollapseButton({ collapsed, onClick }: { collapsed?: boolean; onClick: 
 
 function Brand({ compact }: { compact: boolean }) {
   return (
-    <SidebarHeader className={cn("gap-1.5 border-b border-line", compact ? "items-center py-3" : "px-3 py-3")}>
+    <SidebarHeader className={cn("border-b border-line", compact ? "items-center gap-1.5 py-3" : "gap-1 px-3 py-3")}>
       <Link href="/dashboard" aria-label="RVLT Flow — home" className={cn("flex items-center", !compact && "px-0.5 pb-0.5")}>
         {compact ? (
           <span className="flex size-9 items-center justify-center rounded-[var(--r)] bg-red shadow-[var(--lit)]">

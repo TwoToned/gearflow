@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabStrip } from "@/components/ui/tab-strip";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { SCROLL_CLIP_FADE, useScrollClip } from "@/hooks/use-scroll-clip";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
 import { cn } from "@/lib/utils";
 
@@ -418,6 +419,9 @@ export function ListToolbar({
   /** Trailing slot: the saved-views menu. */
   extra?: React.ReactNode;
 }) {
+  // Phone: a word cut by the Views slot fades out instead of ending in a hard `Date|` edge (the strip scrolls).
+  const [filtersEl, setFiltersEl] = React.useState<HTMLDivElement | null>(null);
+  const clipped = useScrollClip(filtersEl, "x");
   return (
     <div data-slot="list-toolbar" className="flex flex-col gap-1 md:flex-row md:items-center md:gap-3">
       <div className="relative md:w-72 md:shrink-0">
@@ -437,8 +441,13 @@ export function ListToolbar({
         {/* Filter words: a scrolled strip on a phone (no scrollbar track), a wrapping row on desktop. Never `overflow-visible`
             without wrap: the words would slide under the trailing Views slot. */}
         <div
+          ref={setFiltersEl}
           data-slot="list-filters"
-          className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto md:flex-wrap md:overflow-visible"
+          data-clipped={clipped ? "true" : undefined}
+          className={cn(
+            "no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto md:flex-wrap md:overflow-visible",
+            clipped && cn(SCROLL_CLIP_FADE.x, "md:[mask-image:none]"),
+          )}
         >
           {filters.map((f) => (
             <FilterWord key={f.key} def={f} chosen={chosen[f.key] ?? []} onChange={(v) => onFilter(f.key, v)} />

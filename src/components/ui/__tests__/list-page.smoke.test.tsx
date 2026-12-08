@@ -116,6 +116,20 @@ describe("ListPage", () => {
     expect(container.querySelector('[data-slot="list-scroll"] table')).toBeTruthy();
   });
 
+  it("toolbar: a filter word cut by the Views slot fades the strip's edge (no hard `Date|`), and the fade goes at the end", () => {
+    const { container } = render(<Page toolbarExtra={<button type="button">Views</button>} />);
+    const filters = container.querySelector('[data-slot="list-filters"]') as HTMLElement;
+    expect(filters.getAttribute("data-clipped")).toBeNull();
+    Object.defineProperty(filters, "scrollWidth", { configurable: true, value: 500 });
+    Object.defineProperty(filters, "clientWidth", { configurable: true, value: 300 });
+    fireEvent.scroll(filters);
+    expect(filters.getAttribute("data-clipped")).toBe("true");
+    expect(filters.className).toContain("md:[mask-image:none]");
+    filters.scrollLeft = 200;
+    fireEvent.scroll(filters);
+    expect(filters.getAttribute("data-clipped")).toBeNull();
+  });
+
   it("segment, sort header and pager push URL state; defaults are omitted", async () => {
     const user = userEvent.setup();
     render(<Page />);

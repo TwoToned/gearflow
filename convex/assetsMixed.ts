@@ -6,7 +6,7 @@ import type { Doc } from "./_generated/dataModel";
 import { callerMayRead, requireOrgReadFor } from "./lib/auth";
 import { paginateItems } from "./lib/listQuery";
 import { assetCostGuard, bulkAssetCostGuard } from "./lib/gearCostRedact";
-import { assetSegmentCounts, dueAssetMap, parseAssetSegment, type AssetSegmentKey } from "./lib/assetAttention";
+import { assetSegmentCounts, dueAssetMap, parseAssetSegment, type AssetSegmentKey, type TagAttention } from "./lib/assetAttention";
 import { resolveNow } from "./lib/projectSegments";
 import {
   bulkMatches,
@@ -55,9 +55,9 @@ function bulkInView(key: string, conditionIn: string[] | undefined, kind: string
 /** The rows in view: serial units (unless `kind: bulk`) and bulk lines (only where they apply AND the caller may read them), each through its own matcher. */
 function selectRows(
   src: { assets: Doc<"assets">[]; bulks: Doc<"bulkAssets">[] },
-  q: { f: MixedFilter; cat: MixedCatalog; key: AssetSegmentKey; due: Map<string, number>; now: number; active: boolean; kind: string | undefined; bulkReadable: boolean },
+  q: { f: MixedFilter; cat: MixedCatalog; key: AssetSegmentKey; tags: TagAttention; now: number; active: boolean; kind: string | undefined; bulkReadable: boolean },
 ): MixedRow[] {
-  const serial = q.kind === "bulk" ? [] : src.assets.filter((r) => (r.isActive ?? true) === q.active && serialMatches(r, q.f, q.cat, { key: q.key, due: q.due, now: q.now }));
+  const serial = q.kind === "bulk" ? [] : src.assets.filter((r) => (r.isActive ?? true) === q.active && serialMatches(r, q.f, q.cat, { key: q.key, tags: q.tags, now: q.now }));
   const bulkOn = q.bulkReadable && bulkInView(q.key, q.f.conditionIn, q.kind);
   const bulk = bulkOn ? src.bulks.filter((b) => (b.isActive ?? true) === q.active && bulkMatches(b, q.f, q.cat)) : [];
   return [...serial.map((doc): MixedRow => ({ kind: "serialized", doc })), ...bulk.map((doc): MixedRow => ({ kind: "bulk", doc }))];
@@ -111,7 +111,7 @@ export const listPage = query({
     await requireOrgReadFor(ctx, a.orgId, "asset");
     const key = parseAssetSegment(a.segment);
     const now = resolveNow(a.now);
-    const due = (await dueAssetMap(ctx, a.orgId, now)).due;
+    const tags = await dueAssetMap(ctx, a.orgId, now);
     const active = key !== "retired";
     const canBulk = await canReadBulk(ctx, a.orgId);
     const page = a.page ?? 1;
@@ -121,14 +121,14 @@ export const listPage = query({
       ctx.db.query("assets").withIndex("by_organizationId", (q) => q.eq("organizationId", a.orgId)).collect(), // r9.8-ok: server-side filter/sort/paginate over the org set, as assets.listPage — see docs/exceptions.md R-8.3.3
       canBulk ? ctx.db.query("bulkAssets").withIndex("by_organizationId", (q) => q.eq("organizationId", a.orgId)).collect() : Promise.resolve([]), // r9.8-ok: same (also feeds the strip's All / Retired counts), see docs/exceptions.md R-8.3.3
     ]);
-    const rows = selectRows({ assets, bulks }, { f: a, cat, key, due, now, active, kind: a.kind, bulkReadable: canBulk });
+    const rows = selectRows({ assets, bulks }, { f: a, cat, key, tags, now, active, kind: a.kind, bulkReadable: canBulk });
     const sorted = sortMixed(rows, mixedSortKey(a.sortBy), a.sortOrder === "desc" ? -1 : 1, cat);
     const { items, total, totalPages } = paginateItems(sorted, page, pageSize);
 
     const guards: Guards = { asset: await assetCostGuard(ctx), bulk: await bulkAssetCostGuard(ctx) };
     const out = items.map((r) => printRow(r, cat, guards));
     // The strip's counts: the serial segments are the serial list's own `assetSegmentCounts`; a bulk line joins only All / Retired.
-    const counts = assetSegmentCounts(assets, due, now);
+    const counts = assetSegmentCounts(assets, tags, now);
     for (const b of bulks) counts[(b.isActive ?? true) ? "all" : "retired"] += 1;
     return { rows: out, total, page, pageSize, totalPages, segmentCounts: counts };
   },

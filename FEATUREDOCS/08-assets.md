@@ -283,6 +283,9 @@ in localStorage `assets-view-mode`. The URL is the state: `seg`, `q`, `kind=bulk
   **Due for T&T** is the Test & tag list's own rule (`deriveTestTagState` at `DEFAULT_DUE_SOON_DAYS`, 14 days): a unit with
   an item that is Due or Overdue there, a never-tested item included (due, not overdue, so not Needs attention). It
   was once a separate 30-day rule that skipped never-tested items, so Assets read `Due for T&T 0` beside T&T's `Due 14`.
+  A **FAILED** item is not Due (T&T files it under Failed) but its unit is always **Needs attention**, whatever its
+  date: `dueAssetMap` reads FAILED items through `by_organizationId_status` under the same cap, so a far-future date
+  can never hide a failed safety test.
 - **Columns:** Tag (thumbnail via `LineRowList`'s `leading` slot) · Model (category, tags) ·
   Serial · Status · Condition · Location · Next due · On job (from `assets.rowExtras`, gated per
   field on `testTag`/`project` read; `requireOrgReadFor` + RBAC); Tags opt-in.

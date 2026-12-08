@@ -66,7 +66,7 @@ describe("assets.listPage segments", () => {
     const now = Date.now();
     await seed(t, now);
     await t.run(async (ctx) => {
-      const base = { organizationId: ORG, modelId: "mdl", isActive: true, status: "AVAILABLE", condition: "GOOD" };
+      const base = { organizationId: ORG, modelId: "mdl", isActive: true, status: "AVAILABLE", condition: "GOOD" } as const;
       await ctx.db.insert("assets", { ...base, id: "new", assetTag: "A-NEW" });
       await ctx.db.insert("assets", { ...base, id: "later", assetTag: "A-LATER" });
       await ctx.db.insert("assets", { ...base, id: "failed", assetTag: "A-FAILED" });
@@ -79,6 +79,24 @@ describe("assets.listPage segments", () => {
     expect(tagsOf(due)).toEqual(["A-DUE", "A-LATE", "A-NEW"]);
     const attention = await t.withIdentity(asUser).query(api.assets.listPage, { orgId: ORG, segment: "attention", now });
     expect(tagsOf(attention)).not.toContain("A-NEW"); // due, but not overdue
+    expect(tagsOf(attention)).toContain("A-FAILED"); // a failed safety test always needs attention
+  });
+
+  test("a FAILED tag needs attention even with a far-future date (outside the due range read)", async () => {
+    const t = makeT();
+    const now = Date.now();
+    await seed(t, now);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("assets", { organizationId: ORG, modelId: "mdl", isActive: true, status: "AVAILABLE" as const, condition: "GOOD" as const, id: "f2", assetTag: "A-F2" });
+      const tt = { organizationId: ORG, description: "x", isActive: true, status: "FAILED" } as const;
+      await ctx.db.insert("testTagAssets", { ...tt, id: "t7", testTagId: "T7", assetId: "f2", nextDueDate: now + 300 * DAY, lastTestDate: now });
+      // Another org's failed tag on the same asset id must not count.
+      await ctx.db.insert("testTagAssets", { ...tt, organizationId: OTHER, id: "t8", testTagId: "T8", assetId: "ok", nextDueDate: now + 300 * DAY });
+    });
+    const r = await t.withIdentity(asUser).query(api.assets.listPage, { orgId: ORG, segment: "attention", now });
+    expect(tagsOf(r)).toContain("A-F2");
+    expect(tagsOf(r)).not.toContain("A-OK");
+    expect(r.segmentCounts.due).toBe(2);
   });
 
   test("Needs attention = poor/damaged, in maintenance or overdue T&T", async () => {

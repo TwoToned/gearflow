@@ -448,8 +448,8 @@ function QuoteRailHeader({
   return (
     // Phone: the verb goes under the explainer, right-aligned, instead of pushing off the screen edge.
     <div className="flex items-center justify-between max-md:flex-col max-md:items-end max-md:gap-2">
+      {/* No `Quotes` heading: the Finance tab's Quotes word and the dialog's title already name it. */}
       <div className="min-w-0 max-md:self-stretch">
-        <h3 className="t-overline text-muted">Quotes</h3>
         <p className="t-micro text-faint">Sending freezes pricing at that revision. Flow generates the PDF; it does not email the client.</p>
       </div>
       <CanDo resource="invoice" action="publish">

@@ -50,7 +50,8 @@ column visibility, `colVis`, stays local). Config + row mapping live in
   `projects.listPage`'s additive `overdue` arg; it composes with any segment).
 - **Columns:** # · Job (client, tags, red dot-word flags for overbooked / reduced stock /
   blocking comments) · Status (+ lock glyph) · Dates · Type · Total (whole dollars); PM and Tags
-  are opt-in under ⋯ › Columns. Sortable headers.
+  are opt-in under ⋯ › Columns. Sortable headers. Dates are `26 – 28 Dec` / `10 Feb` this year; a date in any
+  other year carries it (`11 – 12 Sept 2027`, `30 Dec 2026 – 2 Jan 2027`), the year from the page's stable clock.
 - **Row ⋯ and bulk:** only verbs backed by an existing write. Set status (the server gates
   CONFIRMED on an accepted quote and unlock rights; the overbooking preview is advisory and
   fails open; bulk cannot target CONFIRMED), Duplicate, Save as template, Cancel, Delete (cancelled

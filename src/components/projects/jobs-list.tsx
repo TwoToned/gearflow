@@ -183,7 +183,7 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
   const rows = items.map((p) => {
     const menu = buildJobActions({ title: p.name, status: p.status }, rowCtxFor(p, perms, w, setDialog, router.push));
     const pmName = p.projectManagerId ? pms.nameOf.get(p.projectManagerId) : undefined;
-    const row = jobRowOf(p, { issues: issues?.[p.id] ?? null, blocking: blocking?.[p.id] ?? 0, pmName, phone: isMobile }, menu, config);
+    const row = jobRowOf(p, { issues: issues?.[p.id] ?? null, blocking: blocking?.[p.id] ?? 0, pmName, phone: isMobile, thisYear: new Date(now).getFullYear() }, menu, config);
     const dates = row.facts.dates;
     return { ...row, cells: { status: statusCell(row, p), ...(dates ? { dates: <ToneText mono>{factText(dates)}</ToneText> } : {}) } };
   });

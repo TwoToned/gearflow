@@ -35,7 +35,12 @@ column visibility, `colVis`, stays local). Config + row mapping live in
   `overdueClosedJobs` = how many of the jobs have a finished status, `overdueTruncated`), so a tile's
   number is the list it opens. Bounded: the org-wide read discovers jobs from CHECKED_OUT lines (2000)
   and loads at most 1000 of them, past-end candidates are probed most recently ended first (500),
-  lines per job (1000); a hit cap sets `truncated`. Before Phase 11, Needs you used "status is Out and the end date passed"
+  lines per job (1000); a hit cap sets `truncated`.
+- **Closing a job with gear out gets a heads-up.** Moving a job into Completed or Invoiced (from any
+  other status) runs the status gate's one-shot `projectReadiness.gearStillOut` (CHECKED_OUT lines on the
+  live version). With any out, `ConfirmStatusImpactDialog` says `This job still has gear out` and
+  `Mark Completed anyway` proceeds with the same write: closing never returns gear, so it stays an
+  overdue return until received. Fails open, like the confirm preview. Before Phase 11, Needs you used "status is Out and the end date passed"
   instead: it now also catches a part-deployed Booked job with gear out past its end, and no
   longer flags an Out job whose gear is all back (or a job with no live version).
 - **Filter words:** Status (multi; cancelled via page ⋯ › Show cancelled), Type, Client (name

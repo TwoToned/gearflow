@@ -1521,7 +1521,9 @@ the human-readable label even when the selected `SelectItem` isn't currently mou
 ### Non-blocking preview gates — one shape, reused (`useConfirmStatusGate` / `useDateMoveGate`)
 "Would this write strand someone else's stuff?" is answered by a **one-shot
 query before the write, never a blocking check inside it.** `useConfirmStatusGate`
-(confirming a job) and `useDateMoveGate` (#1227, moving a confirmed job's dates)
+(confirming a job; and marking it Completed / Invoiced while gear is still out, via
+`projectReadiness.gearStillOut`: closing never returns gear, so it stays an overdue
+return) and `useDateMoveGate` (#1227, moving a confirmed job's dates)
 share one shape: `request*(payload)` runs the preview; if it finds nothing, it
 calls `onProceed(payload)` immediately with zero UI change; if it finds
 something, it stashes `payload` on `pending` and shows a warn+confirm dialog

@@ -79,6 +79,26 @@ export function isOverdueCandidate(
   return due != null && due < now && !!p.liveVersionId;
 }
 
+/** Up to `take` CHECKED_OUT lines on the job's LIVE version (none without one). The row must be org-checked. */
+export async function liveLinesStillOut(ctx: QueryCtx, p: Pick<Project, "liveVersionId">, take: number) {
+  if (!p.liveVersionId) return [];
+  const versionId = p.liveVersionId;
+  return ctx.db
+    .query("projectLineItems")
+    .withIndex("by_versionId_status", (q) => q.eq("versionId", versionId).eq("status", "CHECKED_OUT"))
+    .take(take);
+}
+
+/**
+ * The heads-up before a job is closed (Completed / Invoiced) while gear is still
+ * out: how many lines on its live version are CHECKED_OUT. Closing a job never
+ * returns its gear, so those lines stay overdue; the status gate says so first.
+ */
+export async function gearStillOutCount(ctx: QueryCtx, p: Pick<Project, "liveVersionId">): Promise<{ lines: number; truncated: boolean }> {
+  const lines = await liveLinesStillOut(ctx, p, OVERDUE_LINE_CAP + 1);
+  return { lines: Math.min(lines.length, OVERDUE_LINE_CAP), truncated: lines.length > OVERDUE_LINE_CAP };
+}
+
 /**
  * From an org's already-loaded, org-checked project rows (the Jobs list loads them
  * anyway): probe the candidates' live versions for CHECKED_OUT lines.
@@ -99,14 +119,7 @@ export async function overdueReturnsFromRows(
   // them. Reading up to 1,001 lines for each of 500 jobs could hit the Convex read
   // limit on a large org, so every other caller takes one.
   const take = opts.countLines ? OVERDUE_LINE_CAP + 1 : 1;
-  const outLines = await Promise.all(
-    probed.map((p) =>
-      ctx.db
-        .query("projectLineItems")
-        .withIndex("by_versionId_status", (q) => q.eq("versionId", p.liveVersionId as string).eq("status", "CHECKED_OUT"))
-        .take(take),
-    ),
-  );
+  const outLines = await Promise.all(probed.map((p) => liveLinesStillOut(ctx, p, take)));
 
   const projectIds = new Set<string>();
   let lineCount = 0;

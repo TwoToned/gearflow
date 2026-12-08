@@ -158,6 +158,18 @@ describe("one definition, three readers", () => {
   });
 });
 
+describe("closing a job: gear still out", () => {
+  test("counts the live version's out lines; another org's job is not found", async () => {
+    const t = makeT();
+    await seed(t);
+    const q = t.withIdentity(asUser);
+    expect(await q.query(api.projectReadiness.gearStillOut, { orgId: ORG, projectId: "late" })).toEqual({ lines: 2, truncated: false });
+    expect(await q.query(api.projectReadiness.gearStillOut, { orgId: ORG, projectId: "allback" })).toEqual({ lines: 0, truncated: false });
+    expect(await q.query(api.projectReadiness.gearStillOut, { orgId: ORG, projectId: "noversion" })).toEqual({ lines: 0, truncated: false });
+    await expect(q.query(api.projectReadiness.gearStillOut, { orgId: ORG, projectId: "foreign" })).rejects.toThrow();
+  });
+});
+
 describe("bounds", () => {
   test("past the probe cap the count is a lower bound and says so; the oldest drop first", async () => {
     const t = makeT();

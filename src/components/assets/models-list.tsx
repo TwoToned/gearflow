@@ -174,7 +174,7 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
         subline="Everything you own or hire out, by model"
         noun="models"
         bulkNoun="model"
-        searchPlaceholder="Search name, maker, model number or SKU"
+        searchPlaceholder="Search name, maker or SKU"
         segments={modelSegments(counts as Record<string, number> | undefined)}
         filters={modelFilters(
           (categories ?? []).map((c) => ({ id: c.id, name: c.name, parentName: c.parent?.name ?? null })),

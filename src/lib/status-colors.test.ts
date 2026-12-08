@@ -12,6 +12,13 @@ describe("status-colors", () => {
   // ─── getStatusIntent ───────────────────────────────────────────────
 
   describe("getStatusIntent", () => {
+    it("a job's solid red is only for live states: Returned is the amber gear stage, never an error red", () => {
+      expect(getStatusIntent("project", "CHECKED_OUT")).toBe("primary");
+      expect(getStatusIntent("project", "ON_SITE")).toBe("primary");
+      expect(getStatusIntent("project", "RETURNED")).toBe("warning");
+      expect(getStatusIntent("project", "RETURNED")).toBe(getStatusIntent("lineItem", "RETURNED"));
+    });
+
     it("returns correct intent for known asset statuses", () => {
       expect(getStatusIntent("asset", "AVAILABLE")).toBe("success");
       expect(getStatusIntent("asset", "CHECKED_OUT")).toBe("primary");

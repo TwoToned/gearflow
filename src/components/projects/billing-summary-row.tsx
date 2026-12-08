@@ -112,7 +112,7 @@ export function BillingSummaryRow({
           <span
             className={cn(
               "rounded-full px-1.5 py-0.5 text-[10px] font-medium",
-              "bg-[oklch(0.72_0.17_70)]/15 text-[oklch(0.55_0.17_70)]",
+              "bg-warn-soft text-warn",
             )}
           >
             edited

@@ -75,7 +75,7 @@ function Row({
         className={cn(
           "tabular-nums",
           bold ? "text-sm font-semibold text-ink" : "text-xs text-ink-2",
-          negative && "text-[oklch(0.58_0.22_27)]"
+          negative && "text-red-text"
         )}
       >
         {value}

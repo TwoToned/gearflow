@@ -178,7 +178,7 @@ export default function GroupTemplatesSettingsPage() {
                         size="icon"
                         onClick={() => setDeleteTemplate(t)}
                         aria-label="Delete template"
-                        className="text-[oklch(0.58_0.22_27)]"
+                        className="text-red-text"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -306,7 +306,7 @@ export default function GroupTemplatesSettingsPage() {
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-[oklch(0.75_0.15_70)]" />
+              <AlertTriangle className="h-5 w-5 text-warn" />
               Delete Template
             </DialogTitle>
             <DialogDescription>

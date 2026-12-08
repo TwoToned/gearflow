@@ -140,7 +140,7 @@ Dark espresso is the default app surface (`--paper: #141210`). Light "Paper" mod
 | `--cream` | `#F5EFE2` | `bg-cream` | Cream tier / editorial highlight surface |
 | `--cream-ink` | `#1D1A15` | `text-cream-ink` | Text on cream surfaces |
 
-**Only these names render.** Tailwind emits nothing for a colour utility with no `--color-*` token, so a dead name fails
+**Only these names render.** Tailwind emits nothing for a colour utility with no `--color-*` token, so a dead name fails Never hand-mix a colour in an arbitrary class (`text-[oklch(…)]`, `bg-[#…]`) either: it skips the theme (and its light mode); `theme-colour-classes.test.ts` fails on both.
 silently: the element inherits its parent's colour. The pre-RVLT names (`fg`/`fg-2`/`fg-3`/`fg-4`, `bg-surface`,
 `bg-inset`, `bg-elevated`, `success`, `warning`, `error`, `danger`) are gone: write `ink` / `ink-2` / `muted` / `faint`,
 `card` / `paper-2` / `elev`, `ok`, `warn`, `red-text` (words) or `red` (fills, rules). Red words are always `red-text`.

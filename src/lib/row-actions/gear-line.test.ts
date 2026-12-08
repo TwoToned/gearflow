@@ -167,4 +167,33 @@ describe("buildGearLineActions", () => {
     for (const i of items) expect(ACTION_GROUPS).toContain(i.group);
     expect(items.map((i) => i.key)).toContain("custom-unit");
   });
+
+  describe("Internal", () => {
+    const wired = { ...all, onToggleInternal: vi.fn(), onToggleOptional: vi.fn(), onToggleChargeAsExtra: vi.fn(), inProjectGroup: true };
+    const label = (r: GearLineActionRow, c: GearLineActionCtx = wired) => buildGearLineActions(r, c).items.find((i) => i.key === "internal")?.label;
+
+    it("offers `Mark internal` on a billable gear row and `Make it billable` on an own-flag row", () => {
+      expect(label(row)).toBe("Mark internal");
+      expect(label({ ...row, internal: true, internalSource: "line" })).toBe("Make it billable");
+    });
+
+    it("is absent on an inherited row, a kit child, a SALE row, an Optional row and without the handler", () => {
+      expect(label({ ...row, internal: true, internalSource: "category" })).toBeUndefined();
+      expect(label({ ...row, internal: true, internalSource: "group" })).toBeUndefined();
+      expect(label({ ...row, internal: true, internalSource: "parent", isKitChild: true })).toBeUndefined();
+      expect(label({ ...row, isKitChild: true })).toBeUndefined();
+      expect(label({ ...row, type: "SALE" })).toBeUndefined();
+      expect(label({ ...row, isOptional: true })).toBeUndefined();
+      expect(label(row, all)).toBeUndefined();
+    });
+
+    it("an Internal row offers no `Make optional` and no `Charge as extra` (the carried finding)", () => {
+      const internal = { ...row, internal: true, internalSource: "line" as const };
+      expect(keys(row, wired)).toEqual(expect.arrayContaining(["optional", "charge-as-extra"]));
+      expect(keys(internal, wired)).not.toContain("optional");
+      expect(keys(internal, wired)).not.toContain("charge-as-extra");
+      // an inherited verdict closes them too
+      expect(keys({ ...row, internal: true, internalSource: "category" }, wired)).not.toContain("charge-as-extra");
+    });
+  });
 });

@@ -787,6 +787,9 @@ export default defineSchema({
     id: v.string(),
     subHireId: v.string(),
     groupId: v.optional(v.string()),
+    // Internal: not shown to or billed to the client. Stored only as `true`; off is an ABSENT field. The one
+    // rule is convex/lib/internalLine.ts.
+    internal: v.optional(v.literal(true)),
     modelId: v.optional(v.string()),
     description: v.string(),
     quantity: v.optional(v.number()),
@@ -1845,6 +1848,9 @@ export default defineSchema({
     groupId: v.optional(v.string()),
     notes: v.optional(v.string()),
     isOptional: v.optional(v.boolean()),
+    // Internal: not shown to or billed to the client. Stored only as `true`; off is an ABSENT field. The one
+    // rule is convex/lib/internalLine.ts.
+    internal: v.optional(v.literal(true)),
     status: v.optional(enums.LineItemStatus),
     checkedOutQuantity: v.optional(v.number()),
     returnedQuantity: v.optional(v.number()),
@@ -2072,6 +2078,9 @@ export default defineSchema({
     organizationId: v.string(),
     projectId: v.string(),
     name: v.string(),
+    // Internal: not shown to or billed to the client. Stored only as `true`; off is an ABSENT field. The one
+    // rule is convex/lib/internalLine.ts.
+    internal: v.optional(v.literal(true)),
     // A short muted line under the category head ("Front of house · arrives Friday"), on the Equipment tab and
     // under the section heading on the quote / invoice. Display only. Absent = none (blank is stored as an
     // absent field, so "no subtitle" has one representation). Written only by
@@ -2152,6 +2161,9 @@ export default defineSchema({
     projectId: v.string(),
     categoryId: v.optional(v.string()),
     title: v.string(),
+    // Internal: not shown to or billed to the client. Stored only as `true`; off is an ABSENT field. The one
+    // rule is convex/lib/internalLine.ts.
+    internal: v.optional(v.literal(true)),
     description: v.optional(v.string()),
     quantity: v.optional(v.number()),
     price: v.optional(v.number()),

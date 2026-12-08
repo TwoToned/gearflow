@@ -1,7 +1,9 @@
 import { createId } from "@paralleldrive/cuid2";
 import type { MutationCtx } from "../_generated/server";
+import type { WithoutSystemFields } from "convex/server";
 import type { Doc } from "../_generated/dataModel";
-import { loadSubHireContents } from "./subHireTotals";
+import { clearLineMoney } from "./internalLineRead";
+import { isAllInternalGroup, loadSubHireContents } from "./subHireTotals";
 import { computeGroupSuggestedPrice } from "./suggestedPrice";
 import { liveRows, requireLiveVersionId } from "./versionScope";
 
@@ -135,7 +137,10 @@ export async function regenerateSubHireLines(
     // showSubhireOnDocs: group-level toggle, falling back to any item's showOnDocs.
     const showAsSubhired = group.showOnDocs || group.items.some((i) => i.showOnDocs);
 
-    const hasGroupCharge = group.charge != null;
+    // Internal: a wrapper whose items are ALL Internal is itself Internal (never billed); a mixed one keeps its
+    // charge. The children carry their own item's flag, so only the billable ones reach revenue.
+    const wrapperInternal = isAllInternalGroup(group.items);
+    const hasGroupCharge = group.charge != null && !wrapperInternal;
     const groupCharge = hasGroupCharge ? Number(group.charge) : 0;
     const groupDiscount = Number(group.discount ?? 0);
     const groupLineTotal = hasGroupCharge
@@ -158,6 +163,7 @@ export async function regenerateSubHireLines(
       pricingMode: hasGroupCharge ? "KIT_PRICE" : "ITEMIZED",
       subHireId: subHire.id,
       subHireGroupId: group.id,
+      ...(wrapperInternal ? { internal: true as const } : {}),
       supplierId: subHire.supplierId,
       supplierOrderId: subHire.supplierOrderId ?? undefined,
       showSubhireOnDocs: showAsSubhired,
@@ -177,7 +183,7 @@ export async function regenerateSubHireLines(
       const lineTotal = round(chargeAfterDiscount * item.quantity * item.duration);
 
       const childId = createId();
-      await ctx.db.insert("projectLineItems", {
+      const childDoc: WithoutSystemFields<Doc<"projectLineItems">> = {
         id: childId,
         organizationId: orgId,
         projectId,
@@ -195,6 +201,7 @@ export async function regenerateSubHireLines(
         parentLineItemId: parentId,
         subHireId: subHire.id,
         subHireItemId: item.id,
+        ...(item.internal ? { internal: true as const } : {}),
         supplierId: subHire.supplierId,
         supplierOrderId: subHire.supplierOrderId ?? undefined,
         showSubhireOnDocs: item.showOnDocs,
@@ -207,7 +214,9 @@ export async function regenerateSubHireLines(
         sortOrder: nextSort++,
         createdAt: now,
         updatedAt: now,
-      });
+      };
+      if (item.internal) clearLineMoney(childDoc);
+      await ctx.db.insert("projectLineItems", childDoc);
     }
   }
 
@@ -224,7 +233,7 @@ export async function regenerateSubHireLines(
     const lineTotal = round(chargeAfterDiscount * item.quantity * item.duration);
 
     const standaloneId = createId();
-    await ctx.db.insert("projectLineItems", {
+    const standaloneDoc: WithoutSystemFields<Doc<"projectLineItems">> = {
       id: standaloneId,
       organizationId: orgId,
       projectId,
@@ -240,6 +249,7 @@ export async function regenerateSubHireLines(
       lineTotal,
       subHireId: subHire.id,
       subHireItemId: item.id,
+      ...(item.internal ? { internal: true as const } : {}),
       supplierId: subHire.supplierId,
       supplierOrderId: subHire.supplierOrderId ?? undefined,
       showSubhireOnDocs: item.showOnDocs,
@@ -252,7 +262,9 @@ export async function regenerateSubHireLines(
       sortOrder: nextSort++,
       createdAt: now,
       updatedAt: now,
-    });
+    };
+    if (item.internal) clearLineMoney(standaloneDoc);
+    await ctx.db.insert("projectLineItems", standaloneDoc);
   }
 
   // 6. Recompute + PERSIST suggestedPrice on any project groups that received items.

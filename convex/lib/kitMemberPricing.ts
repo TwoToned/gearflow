@@ -34,8 +34,9 @@ export function itemizedMemberPricing(model: RatedModel | null | undefined, quan
 }
 
 /** The parent's carried total: the members' `lineTotal` sum, or `undefined` when no member is priced (blank, never $0). */
-export function itemizedKitTotal(members: readonly { lineTotal?: number | null; status?: string | null }[]): number | undefined {
-  const priced = members.filter((m) => m.status !== "CANCELLED" && m.lineTotal != null);
+export function itemizedKitTotal(members: readonly { lineTotal?: number | null; status?: string | null; internal?: boolean | null }[]): number | undefined {
+  // An Internal member bills nothing (a member only ever follows its parent, so this is belt and braces).
+  const priced = members.filter((m) => m.status !== "CANCELLED" && m.internal !== true && m.lineTotal != null);
   if (priced.length === 0) return undefined;
   return roundCurrency(priced.reduce((s, m) => s + (m.lineTotal as number), 0));
 }

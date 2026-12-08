@@ -357,3 +357,15 @@ a duplicate. The sheet and the row action need `subHire:create`; `getSupplierRat
 - Backfill of legacy sub-hire line items
 - Per-ungrouped-item placement picker in UI (server action exists, UI deferred)
 - Charge-back-aware damage costs (still unbuilt — see [10-projects](./10-projects.md#operational-pl-panel))
+
+## Internal sub-hire items
+`subHireItems.internal` (`true` or absent, never `false`) marks an item the client is never charged for; the order's COST
+still counts. A sub-hire LINE is Internal only through its item: line generation (`subHireLineGen.ts`) stamps `internal: true`
+on the generated child / standalone line and clears its money (`clearLineMoney`); an all-Internal group's wrapper is stamped
+Internal and drops its group charge, and the order's `totalCharge` (`subHireTotals.ts`) skips Internal items. The item add /
+update mutations take `internal?: boolean` (update is tri-state: absent leaves it, `false` clears it). A shortfall cover
+(`coverShortfallNative`) derives the flag server-side from the short line's effective verdict, so covering an Internal line
+creates an Internal item. The item editor and the order dialog carry an Internal toggle.
+
+Known gap (pre-existing, not introduced here): sub-hire item writes and line regeneration never check the pricing lock, so an
+Internal flip on an item under a locked LIVE version is not gated, the same as an existing charge edit.

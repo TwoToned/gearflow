@@ -1,6 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import type { MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
+import { isInternalFlag } from "./internalLine";
 
 /**
  * BYTE-PARITY native port of the sub-hire money helpers (the money gate for the
@@ -40,6 +41,8 @@ interface MappedItem {
   targetCategoryId: string | null;
   targetGroupId: string | null;
   notes: string | null;
+  /** The item's own Internal flag (never billed to the client; its COST still counts). */
+  internal: boolean;
 }
 
 interface MappedGroup {
@@ -74,7 +77,13 @@ export function mapItem(d: Doc<"subHireItems">): MappedItem {
     targetCategoryId: d.targetCategoryId ?? null,
     targetGroupId: d.targetGroupId ?? null,
     notes: d.notes ?? null,
+    internal: isInternalFlag(d.internal),
   };
+}
+
+/** A group whose every item is Internal bills nothing: it is stamped Internal on the job. */
+export function isAllInternalGroup(items: readonly { internal: boolean }[]): boolean {
+  return items.length > 0 && items.every((i) => i.internal);
 }
 
 export function mapGroup(d: Doc<"subHireGroups">): MappedGroup {
@@ -142,11 +151,14 @@ export async function recalcSubHireTotals(
       const groupChargeHandled = new Set<string>();
       for (const group of groups) {
         if (group.charge != null) {
-          totalCharge += Number(group.charge) * group.quantity * (1 - Number(group.discount ?? 0) / 100);
+          if (!isAllInternalGroup(items.filter((i) => i.groupId === group.id))) {
+            totalCharge += Number(group.charge) * group.quantity * (1 - Number(group.discount ?? 0) / 100);
+          }
           groupChargeHandled.add(group.id);
         }
       }
       for (const item of items) {
+        if (item.internal) continue; // Internal: never billed (cost still counts)
         if (item.groupId && groupChargeHandled.has(item.groupId)) continue;
         const charge = Number(item.unitCharge);
         const disc = Number(item.discount);
@@ -164,7 +176,9 @@ export async function recalcSubHireTotals(
         groupCostHandled.add(group.id);
       }
       if (group.charge != null) {
-        totalCharge += Number(group.charge) * group.quantity * (1 - Number(group.discount ?? 0) / 100);
+        if (!isAllInternalGroup(items.filter((i) => i.groupId === group.id))) {
+          totalCharge += Number(group.charge) * group.quantity * (1 - Number(group.discount ?? 0) / 100);
+        }
         groupChargeHandled.add(group.id);
       }
     }
@@ -179,7 +193,7 @@ export async function recalcSubHireTotals(
       }
 
       // Charge: skip items in groups with flat charge.
-      if (!(item.groupId && groupChargeHandled.has(item.groupId))) {
+      if (!item.internal && !(item.groupId && groupChargeHandled.has(item.groupId))) {
         const disc = Number(item.discount);
         totalCharge += Number(item.unitCharge) * qty * dur * (1 - disc / 100);
       }

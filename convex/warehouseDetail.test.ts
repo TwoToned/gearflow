@@ -48,3 +48,18 @@ describe("warehouseDetail.bundle — no sensitive leak (§3.5)", () => {
     assertNoKeyDeep(res, ["storageKey", "email", "emailVerified", "banReason", "twoFactorEnabled"]);
   });
 });
+
+describe("warehouseDetail.bundle — Internal verdict is derived", () => {
+  test("a line inherits Internal from its category; the Internal categories come back", async () => {
+    const t = convexTest(schema, modules);
+    await seed(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("projectCategories", { id: "cat-i", organizationId: ORG, projectId: "p1", versionId: "v-p1", name: "Backline", internal: true, sortOrder: 0 } as never);
+      await ctx.db.insert("projectCategories", { id: "cat-b", organizationId: ORG, projectId: "p1", versionId: "v-p1", name: "Audio", sortOrder: 1 } as never);
+      await ctx.db.insert("projectLineItems", { id: "li2", organizationId: ORG, projectId: "p1", status: "CONFIRMED", quantity: 1, versionId: "v-p1", lineageId: "li2", categoryId: "cat-i" });
+    });
+    const res = await t.withIdentity(asUser(ORG)).query(api.warehouseDetail.bundle, { projectId: "p1", orgId: ORG });
+    expect(res?.internalLineIds).toEqual(["li2"]);
+    expect(res?.internalCategories).toEqual([{ id: "cat-i", name: "Backline" }]);
+  });
+});

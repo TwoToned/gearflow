@@ -328,7 +328,7 @@ export const MCP_CURATED_TOOLS: readonly McpToolManifestEntry[] = [
   {
     "name": "rvlt_flow.v1.add_line_items",
     "title": "Add line items",
-    "description": "Add one gear line item (model/asset + quantity + date range) to a project — the fundamental \"put this gear on this job\" action. The in-mutation availability check runs on every add: an overbooking attempt fails with `INVENTORY_CONFLICT` (with `conflicts[]` and `suggestions[]`) rather than silently double-booking. Prerequisites: An existing project (`create_project` or `list_projects`/`get_project`). Scope required: project:manage_line_items or asset:update. Idempotent: pass `idempotencyKey` (>=8 chars) — a retry with the same key replays the first result instead of double-writing. Errors surface in-band as `{ error: { code, category, message, recovery, requiredScope } }` — call `describe_operation` (or `GET /api/v1/operations/{operation}`) for the full code list.",
+    "description": "Add one gear line item (model/asset + quantity + date range) to a project — the fundamental \"put this gear on this job\" action. The in-mutation availability check runs on every add: an overbooking attempt fails with `INVENTORY_CONFLICT` (with `conflicts[]` and `suggestions[]`) rather than silently double-booking. Pass top-level `internal: true` for gear the business holds for the job but never quotes or bills (no price, still holds stock and goes through the warehouse); an Internal item can't be Optional (`INTERNAL_OPTIONAL_CONFLICT`). Prerequisites: An existing project (`create_project` or `list_projects`/`get_project`). Scope required: project:manage_line_items or asset:update. Idempotent: pass `idempotencyKey` (>=8 chars) — a retry with the same key replays the first result instead of double-writing. Errors surface in-band as `{ error: { code, category, message, recovery, requiredScope } }` — call `describe_operation` (or `GET /api/v1/operations/{operation}`) for the full code list.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -342,6 +342,9 @@ export const MCP_CURATED_TOOLS: readonly McpToolManifestEntry[] = [
           "type": "object"
         },
         "includeAccessories": {
+          "type": "boolean"
+        },
+        "internal": {
           "type": "boolean"
         },
         "justification": {

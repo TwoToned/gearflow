@@ -16,7 +16,7 @@ import type { OverbookedInfo, StockPosition } from "@/lib/overbooking-core";
 import type { Fact, FactColumn, RowFlag, RowKind, RowKindTag } from "@/lib/primitives/types";
 import { getStatusIntent } from "@/lib/status-colors";
 import { subHireStatusLabels } from "@/lib/status-labels";
-import { GEAR_STAGE_LABELS, type GearStageKey } from "@/lib/vocabulary";
+import { GEAR_STAGE_LABELS, INTERNAL_LABEL, internalSourceLabel, type GearStageKey } from "@/lib/vocabulary";
 import { isTextLine } from "../../convex/lib/textLine";
 
 /**
@@ -165,6 +165,8 @@ function numOrNullPrice(item: LineItemData): number | null {
  */
 export function isUnpricedLine(item: LineItemData): boolean {
   if (isTextLine(item)) return false;
+  // An Internal line is never billed, so a missing price is not a miss (it says `Internal` where a price would be).
+  if (item.internal) return false;
   return !!item.pricedUnderLock || (!item.isKitChild && numOrNullPrice(item) == null && !item.isContainerLineItem);
 }
 
@@ -176,10 +178,17 @@ export function stageOf(item: LineItemData): GearStageKey | undefined {
   return undefined;
 }
 
+/** The one billing word a row carries: Internal (with its source), added after the lock, or unpriced. */
+function billingFlag(item: LineItemData): RowFlag | null {
+  if (item.internal) return { label: internalSourceLabel(item.internalSource ?? "line"), tone: "neutral" };
+  if (item.pricedUnderLock) return { label: "Added after lock", tone: "warning" };
+  return isUnpricedLine(item) ? { label: "Unpriced", tone: "warning" } : null;
+}
+
 function pricingFlags(item: LineItemData, ctx: EquipmentRowCtx): RowFlag[] {
   const out: RowFlag[] = [];
-  if (item.pricedUnderLock) out.push({ label: "Added after lock", tone: "warning" });
-  else if (isUnpricedLine(item)) out.push({ label: "Unpriced", tone: "warning" });
+  const billing = billingFlag(item);
+  if (billing) out.push(billing);
   if (item.isOptional) out.push({ label: "Optional", tone: "warning" });
   if (!item.isContainerLineItem && ctx.inRollupCategory) {
     out.push(item.revealPriceInRollup ? { label: "Price shown", tone: "info" } : { label: "Price hidden", tone: "neutral" });
@@ -240,10 +249,12 @@ export interface EquipmentRowModel {
 /** Everything `LineRowData` needs from a line, minus menu/cells/handlers (the caller adds those). */
 export function equipmentRowModel(item: LineItemData, ctx: EquipmentRowCtx = {}): EquipmentRowModel {
   const kind = rowKind(item);
+  // An Internal line prints the word where a price would be (never a figure, never `Unpriced`).
+  const internalWord: Fact = { kind: "text", label: INTERNAL_LABEL };
   const facts: Record<string, Fact> = {
     qty: { kind: "qty", value: item.quantity },
-    unit: { kind: "money", amount: numOrNull(item.unitPrice) },
-    total: { kind: "money", amount: numOrNull(item.lineTotal) },
+    unit: item.internal ? internalWord : { kind: "money", amount: numOrNull(item.unitPrice) },
+    total: item.internal ? internalWord : { kind: "money", amount: numOrNull(item.lineTotal) },
     availability: availabilityFact(item, ctx),
   };
   return {

@@ -147,8 +147,8 @@ export const makeLivePreview = query({
       loadTotalsBundle(ctx, projectId, organizationId, taxRate, outgoing.id),
     ]);
     if (!bundleIn || !bundleOut) throw new ConvexError({ code: "NOT_FOUND", message: "Project not found." });
-    const inRows = bundleIn.projectLines.filter((l) => l.organizationId === organizationId);
-    const outRows = bundleOut.projectLines.filter((l) => l.organizationId === organizationId);
+    const inRows = bundleIn.allLines.filter((l) => l.organizationId === organizationId);
+    const outRows = bundleOut.allLines.filter((l) => l.organizationId === organizationId);
     const inLines = inRows.filter(isPlannableLine);
     const outLines = outRows.filter(isPlannableLine);
     const budget = new ReadBudget(MAX_UNITS_EXAMINED);
@@ -261,7 +261,7 @@ export const versionRowFacts = query({
       }
       const bundle = await loadTotalsBundle(ctx, projectId, organizationId, taxRate, ver.id);
       if (!bundle) continue;
-      lineBudget.take(bundle.projectLines.length);
+      lineBudget.take(bundle.allLines.length);
       versions.push(ver);
       bundles.push(bundle);
     }
@@ -270,7 +270,7 @@ export const versionRowFacts = query({
     for (let i = 0; i < versions.length; i++) {
       const bundle = bundles[i];
       const ver = versions[i];
-      const lines = bundle.projectLines.filter((l) => l.organizationId === organizationId && isPlannableLine(l));
+      const lines = bundle.allLines.filter((l) => l.organizationId === organizationId && isPlannableLine(l));
       const quote = await findQuoteForVersion(ctx, organizationId, projectId, ver.id);
       const total = computeTotals(bundle).total;
       const prevBundle = bundles[i + 1];

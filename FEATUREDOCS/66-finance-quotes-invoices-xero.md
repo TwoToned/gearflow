@@ -1939,3 +1939,10 @@ Every verb calls an EXISTING write or route; the hub invents none, and a verb th
   floor, `at least`, when `approx.invoices`), `Check payments now` (the SAME `syncXeroPaymentsNow` as Settings › Xero) and a link to Settings.
   There is no `Push n` in the dialog: pushing stays per row / selected rows (`Sync to Xero n`, paced, cancellable). The quotes Sent word is `Last 7 days / Last 30 days / Older / Never sent`
   (`quotePassesFilters`: older = over 30 days; never = never sent).
+
+## Internal lines never bill
+Internal gear (FEATUREDOCS/10) is stripped before any money is computed: `loadTotalsBundle` (recalc / allocation) and
+`buildFinanceLines` / `financeSnapshot.ts` drop effectively-Internal lines and groups via ONE `buildInternalIndex`, so an
+invoice, a quote snapshot and the Xero push never see them and a rolled-up category's subtotal excludes them. The quote and
+invoice PDFs omit them (`structureLineItems` `omitInternal`, FEATUREDOCS/13); readiness never calls one unpriced. A stored
+document stays stored bytes: flipping a line Internal later never rewrites a sent quote or issued invoice.

@@ -18,6 +18,7 @@ import { buildAccessoryRowActions } from "@/lib/row-actions/accessory";
 import { buildKitMemberActions, kitMemberHasQuantity } from "@/lib/row-actions/kit-member";
 import { buildGearLineActions, type GearLineActionCtx } from "@/lib/row-actions/gear-line";
 import { buildGroupActions } from "@/lib/row-actions/group";
+import { INTERNAL_LABEL, internalSourceLabel } from "@/lib/vocabulary";
 import { buildSubHireActions } from "@/lib/row-actions/subhire";
 import { buildTextLineActions } from "@/lib/row-actions/text-line";
 import { isTextLine } from "../../../convex/lib/textLine";
@@ -108,6 +109,10 @@ export interface EquipmentHandlers {
   toggleLinePriceReveal: (item: LineItemData) => void;
   toggleLineDisclosure: (item: LineItemData) => void;
   toggleLineRoi: (item: LineItemData) => void;
+  /** `Mark internal` / `Make it billable` on a line, a Project Group or a category (`setInternalNative`, exact Undo); absent when the member cannot edit lines. */
+  toggleLineInternal?: (item: LineItemData) => void;
+  toggleGroupInternal?: (group: GroupData) => void;
+  toggleCategoryInternal?: (cat: CategoryData) => void;
   /** Absent when the member cannot link tasks: the row then has no `Attach to a task…` action. */
   attachToTask?: (item: LineItemData) => void;
   setMarker: (id: string, status: "needs_review" | "follow_up" | "resolved") => void;
@@ -237,6 +242,9 @@ function customUnitItems(item: LineItemData, c: Ctx, over?: OverbookedInfo | nul
   return out;
 }
 
+/** `Internal`, muted, where an Internal row or group would print a price. */
+const INTERNAL_WORD = <span className="text-table-cell text-muted">{INTERNAL_LABEL}</span>;
+
 /** The unit cell: the price, with the discount under it (`+ Discount` on hover, `−10%` once set). */
 function unitCell(item: LineItemData, c: Ctx, extra?: React.ReactNode): React.ReactNode {
   return (
@@ -268,7 +276,8 @@ function lineCells(item: LineItemData, c: Ctx, model: ReturnType<typeof equipmen
         onSave={(next, allowOverbook) => c.handlers.inlineUpdate(item, { field: "quantity", value: next, allowOverbook })}
       />
     ),
-    unit: unitCell(item, c),
+    // An Internal line has no price to edit: the word stands where the price would be (Total prints the same word from its fact).
+    unit: item.internal ? INTERNAL_WORD : unitCell(item, c),
   };
 }
 
@@ -469,6 +478,20 @@ function openVerbs(h: EquipmentHandlers, item: LineItemData, inGroup: boolean): 
   };
 }
 
+/** The verbs a row offers only when the tab wired the handler: task link, optional, sell / unsell, Internal. */
+function optionalVerbs(
+  h: EquipmentHandlers,
+  item: LineItemData,
+): Pick<GearLineActionCtx, "onAttachToTask" | "onToggleOptional" | "onUnsell" | "onSellFromFleet" | "onToggleInternal"> {
+  return {
+    onAttachToTask: h.attachToTask ? () => h.attachToTask?.(item) : undefined,
+    onToggleOptional: h.toggleLineOptional ? () => h.toggleLineOptional?.(item) : undefined,
+    onUnsell: h.unsellLine ? () => h.unsellLine?.(item) : undefined,
+    onSellFromFleet: h.sellFromFleet ? () => h.sellFromFleet?.(item) : undefined,
+    onToggleInternal: h.toggleLineInternal ? () => h.toggleLineInternal?.(item) : undefined,
+  };
+}
+
 function gearMenu(item: LineItemData, c: Ctx, where: LineWhere, model: ReturnType<typeof equipmentRowModel>, over: OverbookedInfo | null | undefined, hasOpenMarker: boolean): ActionMenuSpec {
   const h = c.handlers;
   const place: Placement = { categoryId: where.catId, groupId: where.groupId };
@@ -482,14 +505,11 @@ function gearMenu(item: LineItemData, c: Ctx, where: LineWhere, model: ReturnTyp
       onMoveToCategory: () => h.moveLineToCategory(item.id, where.catId),
       onMoveToGroup: () => h.moveLineToGroup(item.id, where.groupId),
       onEditAccessories: canEditPlan(c, item) ? () => h.editAccessories(item) : undefined,
-      onAttachToTask: h.attachToTask ? () => h.attachToTask?.(item) : undefined,
       onSubHireShortfall: h.subHireShortfall && canSubHireShortfall(item, over) ? () => h.subHireShortfall?.(item, over!.overBy) : undefined,
       shortBy: over?.overBy,
-      onToggleOptional: h.toggleLineOptional ? () => h.toggleLineOptional?.(item) : undefined,
-      onUnsell: h.unsellLine ? () => h.unsellLine?.(item) : undefined,
-      onSellFromFleet: h.sellFromFleet ? () => h.sellFromFleet?.(item) : undefined,
       ...copyVerbs(h, item),
       ...openVerbs(h, item, where.inGroup),
+      ...optionalVerbs(h, item),
       onMarker: (s) => h.setMarker(item.id, s),
       onReportIssue: item.status === "CHECKED_OUT" ? () => h.reportIssue(item) : undefined,
       onTogglePriceReveal: () => h.toggleLinePriceReveal(item),
@@ -728,7 +748,7 @@ function groupMenu(group: GroupData, cat: CategoryData | null, itemCount: number
   const h = c.handlers;
   const where = cat?.id ?? undefined;
   return buildGroupActions(
-    { title: group.title, revealPriceInRollup: group.revealPriceInRollup },
+    { title: group.title, revealPriceInRollup: group.revealPriceInRollup, internal: group.internal, internalSource: group.internalSource as "group" | "category" | null | undefined },
     {
       inRollupCategory: cat?.pricingDisplay === "ROLLUP",
       onEdit: () => h.editGroup(group),
@@ -739,6 +759,7 @@ function groupMenu(group: GroupData, cat: CategoryData | null, itemCount: number
       onSaveAsTemplate: cat ? () => h.saveGroupAsTemplate(group) : undefined,
       onMoveToCategory: () => h.moveGroup(group),
       onTogglePriceReveal: () => h.toggleGroupPriceReveal(group),
+      onToggleInternal: h.toggleGroupInternal ? () => h.toggleGroupInternal?.(group) : undefined,
       onRemove: () => h.removeGroup(group, itemCount),
     },
   );
@@ -750,7 +771,7 @@ function groupCells(group: GroupData, items: LineItemData[], c: Ctx): Record<str
   return {
     availability: groupAvailability(items, c),
     qty: <span className="text-table-cell text-ink-2">{group.quantity}</span>,
-    unit: (
+    unit: group.internal ? INTERNAL_WORD : (
       <div className="flex flex-col items-end gap-0.5">
         <InlineEditablePrice
           value={num(group.price)}
@@ -767,7 +788,7 @@ function groupCells(group: GroupData, items: LineItemData[], c: Ctx): Record<str
       </div>
     ),
     // The bundle's derived charge (the group bills as ONE line); blank when nothing in it is priced.
-    total: <CellFigure>{bundle != null ? money(bundle) : "—"}</CellFigure>,
+    total: group.internal ? INTERNAL_WORD : <CellFigure>{bundle != null ? money(bundle) : "—"}</CellFigure>,
   };
 }
 
@@ -799,6 +820,7 @@ function projectGroupSection(group: GroupData, cat: CategoryData | null, contain
     kindTag: { label: `Group · ${gearMembers(items).length}`, tone: "blue" },
     depth: 1,
     subtitle: groupSubtitle(group, items),
+    flags: group.internal ? [{ label: internalSourceLabel(group.internalSource ?? "group"), tone: "neutral" }] : undefined,
     extras: c.comments ? <CommentButton target={c.comments} lineId={group.id} targetType="group" /> : undefined,
     menu: groupMenu(group, cat, gearMembers(items).length, label, c),
     cells: groupCells(group, items, c),
@@ -894,8 +916,9 @@ function categorySlots(cat: CategoryData): MixedGroupSlot[] {
 }
 
 /** The head's words: `n short` (error), `n unpriced` (warning), `Combined price` (a fact, not a problem). */
-function categoryFlags(summary: { shortUnits: number; shortHard: boolean; unpriced: number }, rolledUp: boolean): RowFlag[] {
+function categoryFlags(summary: { shortUnits: number; shortHard: boolean; unpriced: number }, rolledUp: boolean, internal?: boolean): RowFlag[] {
   const out: RowFlag[] = [];
+  if (internal) out.push({ label: INTERNAL_LABEL, tone: "neutral" });
   // The same colour as its lines: red for a hard conflict, orange when only pencilled work makes it short.
   if (summary.shortUnits > 0) out.push({ label: `${summary.shortUnits} short`, tone: summary.shortHard ? "error" : "warning" });
   if (summary.unpriced > 0) out.push({ label: `${summary.unpriced} unpriced`, tone: "warning" });
@@ -935,9 +958,9 @@ function categoryHead(cat: CategoryData, count: number, c: Ctx, index: number, t
     count,
     // Derived, never stored; blank (not $0) when nothing in the category is priced.
     amount: summary.amount,
-    flags: categoryFlags(summary, cat.pricingDisplay === "ROLLUP"),
+    flags: categoryFlags(summary, cat.pricingDisplay === "ROLLUP", cat.internal),
     menu: buildCategoryActions(
-      { name: cat.name, pricingDisplay: cat.pricingDisplay, subtitle: cat.subtitle },
+      { name: cat.name, pricingDisplay: cat.pricingDisplay, subtitle: cat.subtitle, internal: cat.internal },
       {
         onAddEquipment: target("own-stock"),
         onAddKit: target("kit"),
@@ -948,6 +971,7 @@ function categoryHead(cat: CategoryData, count: number, c: Ctx, index: number, t
         onMoveUp: move && index > 0 ? () => move(cat, "up") : undefined,
         onMoveDown: move && index < total - 1 ? () => move(cat, "down") : undefined,
         onSetPricingDisplay: (next) => h.setPricingDisplay(cat, next),
+        onToggleInternal: h.toggleCategoryInternal ? () => h.toggleCategoryInternal?.(cat) : undefined,
         onRemove: () => h.removeCategory(cat),
       },
     ),

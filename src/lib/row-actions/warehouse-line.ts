@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ClipboardCheck, History, PackageCheck, PackageOpen, Undo2, Wrench } from "lucide-react";
+import { ArrowLeftRight, ClipboardCheck, History, PackageCheck, PackageOpen, Trash2, Undo2, Wrench } from "lucide-react";
 
 import { buildGearLineActions, type GearLineActionRow } from "@/lib/row-actions/gear-line";
 import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primitives/types";
@@ -26,6 +26,8 @@ export interface WarehouseLineActionCtx {
   onCheckOnly?: () => void;
   /** `Where it has been`: the asset's history sheet. One serialised unit only (a multi-unit line has it per unit chip). */
   onHistory?: () => void;
+  /** An Internal line nothing has been done to: `Remove` (confirmed, no Undo). Absent on a billable line or without the permission. */
+  onRemoveInternal?: () => void;
 }
 
 const BACK_LABEL: Record<JobStage, string | null> = {
@@ -55,5 +57,18 @@ function warehouseItems(ctx: WarehouseLineActionCtx): ActionItem[] {
   return items.filter((i): i is ActionItem => !!i);
 }
 
+/** Danger goes last and red, and carries its confirm: the delete has no Undo. */
+function removeItem(ctx: WarehouseLineActionCtx, title: string): ActionItem[] {
+  if (!ctx.onRemoveInternal) return [];
+  return [{
+    key: "remove-internal", label: "Remove from job…", group: "danger", icon: Trash2, danger: true, onSelect: ctx.onRemoveInternal,
+    confirm: {
+      title: `Remove ${title}?`,
+      body: "It is an Internal item, so nothing is billed. This removes it from the job and cannot be undone. A picked, prepped or sent-out item is refused.",
+      confirmLabel: "Remove",
+    },
+  }];
+}
+
 export const buildWarehouseLineActions: RowActionBuilder<GearLineActionRow, WarehouseLineActionCtx> = (row, ctx): ActionMenuSpec =>
-  buildGearLineActions(row, { onReportIssue: ctx.onReportIssue, extraItems: warehouseItems(ctx) });
+  buildGearLineActions(row, { onReportIssue: ctx.onReportIssue, extraItems: [...warehouseItems(ctx), ...removeItem(ctx, row.title)] });

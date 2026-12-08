@@ -6,6 +6,7 @@ import { useFormatters } from "@/components/providers/format-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { INTERNAL_LABEL } from "@/lib/vocabulary";
 import { marginPercent, type BucketSummary } from "./equipment-summary";
 
 /**
@@ -62,7 +63,7 @@ function servicesOf(a: EquipmentAnchors): number | null {
 }
 
 /**
- * The Equipment table's footer (spec §7.5): `n lines · n short · n unpriced · sub-hire $ · n% margin`
+ * The Equipment table's footer (spec §7.5): `n lines · n short · n unpriced · n internal (a count, never money) · sub-hire $ · n% margin`
  * on the left; `Breakdown` and `Total $ ex GST` on the right. Margin appears only when the
  * server sent the sub-hire cost.
  */
@@ -90,6 +91,7 @@ export function EquipmentFooter({
         {summary.lines} {summary.lines === 1 ? "line" : "lines"}
         {summary.shortLines > 0 ? <span className={summary.shortHard ? "text-red-text" : "text-warn"}> · {summary.shortLines} short</span> : null}
         {summary.unpriced > 0 ? <span className="text-warn"> · {summary.unpriced} unpriced</span> : null}
+        {summary.internal > 0 ? <span> · {summary.internal} {INTERNAL_LABEL.toLowerCase()}</span> : null}
         {summary.subHireCharge != null ? (
           <span className="text-ink-2">
             {" "}· sub-hire {money(summary.subHireCharge)}

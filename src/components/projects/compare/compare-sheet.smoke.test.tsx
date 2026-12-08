@@ -139,6 +139,20 @@ describe("CompareSheet", () => {
     expect(screen.getByText("Totals include services")).toBeTruthy();
   });
 
+  it("an Internal row shows n lines, or a → b, and nothing when both sides are 0", () => {
+    data.value = { ...DATA, internalLineCount: { a: 2, b: 2 } };
+    const { unmount } = render(<CompareSheet {...props()} />);
+    expect(within(screen.getByRole("region", { name: "Internal" })).getByText("2 lines")).toBeTruthy();
+    unmount();
+    data.value = { ...DATA, internalLineCount: { a: 1, b: 3 } };
+    const second = render(<CompareSheet {...props()} />);
+    expect(within(screen.getByRole("region", { name: "Internal" })).getByText("1 \u2192 3 lines")).toBeTruthy();
+    second.unmount();
+    data.value = { ...DATA, internalLineCount: { a: 0, b: 0 } };
+    render(<CompareSheet {...props()} />);
+    expect(screen.queryByRole("region", { name: "Internal" })).toBeNull();
+  });
+
   it("identical versions say so instead of rendering an empty list", () => {
     data.value = { ...DATA, rows: [DATA.rows[2]], packingPlanLineCount: 0, planFieldChanges: [] };
     render(<CompareSheet {...props()} />);

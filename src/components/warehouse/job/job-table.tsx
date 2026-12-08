@@ -7,6 +7,7 @@ import { JobDnd, type JobTableDnd } from "@/components/warehouse/job/job-table-d
 import { LineRowList, visibleRowIds, type LineRowListSection } from "@/components/ui/line-row";
 import type { ActionMenuSpec, FactColumn, LineRowData, RowFlag, RowSelection } from "@/lib/primitives/types";
 import type { JobSection } from "@/lib/warehouse-job-rows";
+import { INTERNAL_LABEL } from "@/lib/vocabulary";
 
 /** Asset tag · case, Qty, Status (prototype `renderTable`); the row's ⋯ is the last cell. */
 const JOB_COLUMNS: FactColumn[] = [
@@ -22,7 +23,7 @@ function forPhone(r: LineRowData, onOpen: () => void): LineRowData {
   return {
     ...r, onOpen,
     flags: r.statusFlags, tags: undefined,
-    subtitle: [kitTag, r.subtitle].filter(Boolean).join(" · ") || undefined,
+    subtitle: [kitTag, r.tags?.includes(INTERNAL_LABEL) ? INTERNAL_LABEL : undefined, r.subtitle].filter(Boolean).join(" · ") || undefined,
   };
 }
 

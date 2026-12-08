@@ -19,6 +19,7 @@ export function AddToJobDialog({
         <DialogHeader><DialogTitle>Add to job?</DialogTitle></DialogHeader>
         <p className="text-ui-text text-muted">
           <span className="font-medium text-ink">{assetName}</span> is not on this project. Would you like to add it and check it out?
+          It is added as Internal gear (not billed).
         </p>
         <DialogFooter>
           <Button variant="line" onClick={onCancel}>Cancel</Button>

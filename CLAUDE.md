@@ -753,6 +753,29 @@ with a price); warehouse docs drop it (packer-walk / case order would misplace a
 (`fieldEditUndo` Undo), shown muted under the category head on the Equipment tab and under the category heading on the
 quote / invoice and Client view. FEATUREDOCS/10 and 13.
 
+### Internal lines — one predicate, one writer, one lock rule
+**Internal** gear (`internal: true` on `projectLineItems`, `projectGroups`, `projectCategories`, `subHireItems`; stored ONLY as
+`true`, off is an ABSENT field, no backfill) is stocked, prepped and held like any gear but never quoted, invoiced or counted as
+revenue. The verdict is DERIVED and inherited, nearest first: the line's own flag → its group → its category (own, or its
+group's) → its kit/accessory parent. ONE predicate, `convex/lib/internalLine.ts` (`buildInternalIndex`, `canBeMarkedInternal`,
+`mayLiveInInternalSection`, `planInternalFlip`, `assertInternalChangeAllowed`); the ctx reads are `convex/lib/internalLineRead.ts`
+(`loadVersionRows`, `isLineEffectivelyInternal`, `resolveInternalOnAdd`, `guardPlacement`/`settlePlacement`,
+`assertSectionHoldsOnlyInternalSafe`). Never test `line.internal` yourself; ask the index once per read. ONE writer for existing
+rows, `lineItemInternalWrites.setInternalNative` (ids-only `undoInternalNative`; `internal` is in `LINE_IMMUTABLE_ON_PATCH`); the
+add mutations take `internal?: boolean`, and the warehouse's `+ Add internal` is `warehouseInternalWrites` (Internal only, gate
+`warehouse:check_out` OR `project:manage_line_items`, the same `assertLineAvailable` as `addNative`, no overbook). Scan-to-add
+inserts Internal. Money is stripped at `loadTotalsBundle` (recalc / allocation) and `buildFinanceLines`; readiness, suggestedPrice,
+ROI and ITEMIZED kit totals skip it. Stock is UNCHANGED: Internal is HARD demand, no stock / availability / warehouse-stage reader
+learns the predicate. Quote, invoice and Client view omit it (`structureLineItems` `omitInternal`, reading the derived
+`DocumentLineItem.internal`); warehouse docs still list it.
+**The lock rule:** on a pricing-locked LIVE version a flip or move that changes a row's effective verdict is `PRICING_LOCKED` when
+a flipping row has a stored `lineTotal` or group price; unpriced rows flip freely (an unpriced line made billable by a move is
+stamped `pricedUnderLock`); non-live versions are exempt. Refusals are coded `ConvexError`s: Internal+Optional and
+Internal+Charge-as-extra `INTERNAL_OPTIONAL_CONFLICT`, only EQUIPMENT gear and custom items `INTERNAL_TYPE_NOT_ALLOWED`, children
+inherit only `INTERNAL_INHERITED`, an Internal section can't hold billable/offered lines `INTERNAL_SECTION_MIXED`. A sub-hire line
+is Internal only through its item (a cover of an Internal line makes an Internal item: cost counts, charge doesn't); sub-hire item
+writes don't check the pricing lock (pre-existing). FEATUREDOCS/10, 12, 13, 39, 62.
+
 ### People lists and records (UX Phase 13) — one renderer, derived facts, server-side exact Undos
 `/crew`, `/clients`, `/suppliers` are three configs (`src/lib/list-views/people.ts`) of ONE `PeopleList`
 (`src/components/people/`) over `ListPage`; the crew manager dashboard and the client / supplier stat tiles

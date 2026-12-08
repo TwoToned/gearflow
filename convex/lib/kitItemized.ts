@@ -2,6 +2,7 @@ import type { MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { kitChildrenOf } from "./kits";
 import { itemizedKitTotal } from "./kitMemberPricing";
+import { buildInternalIndex } from "./internalLine";
 import { isLiveVersionRow } from "./projectLocks";
 
 /**
@@ -49,6 +50,30 @@ export function leaveCarriedTotalAlone(
 }
 
 /**
+ * Is this parent line Internal, by its own flag or through its group / category? Reads only the parent's own
+ * group and category rows (org-checked: `by_cuid` is global), not the whole project.
+ */
+async function parentIsInternal(ctx: MutationCtx, parent: Doc<"projectLineItems">): Promise<boolean> {
+  if (parent.internal === true) return true;
+  const group = parent.groupId
+    ? await ctx.db.query("projectGroups").withIndex("by_cuid", (q) => q.eq("id", parent.groupId as string)).first()
+    : null;
+  const ownGroup = group && group.organizationId === parent.organizationId ? group : null;
+  const categoryIds = [...new Set([parent.categoryId, ownGroup?.categoryId].filter((c): c is string => !!c))];
+  const categories = [];
+  for (const id of categoryIds) {
+    const c = await ctx.db.query("projectCategories").withIndex("by_cuid", (q) => q.eq("id", id)).first();
+    if (c && c.organizationId === parent.organizationId) categories.push(c);
+  }
+  return buildInternalIndex([parent], ownGroup ? [ownGroup] : [], categories).line(parent.id).internal;
+}
+
+async function carriedTotal(ctx: MutationCtx, parent: Doc<"projectLineItems">): Promise<number | undefined> {
+  if (await parentIsInternal(ctx, parent)) return undefined;
+  return itemizedKitTotal(await kitChildrenOf(ctx, parent.organizationId, parent.id));
+}
+
+/**
  * Write the derived total onto one ITEMIZED kit parent (a no-op for any other line, on a locked live version,
  * and when it already holds). Members are read here, org-checked.
  */
@@ -57,7 +82,8 @@ export async function syncItemizedKitTotal(ctx: MutationCtx, parent: Doc<"projec
   const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", parent.projectId)).first();
   if (!project || project.organizationId !== parent.organizationId) return false;
   if (project.pricingLocked === true && isLiveVersionRow(project, parent.versionId)) return false;
-  const total = itemizedKitTotal(await kitChildrenOf(ctx, parent.organizationId, parent.id));
+  // An Internal kit bills nothing: its carried total is BLANK (absent, never $0), however its members are priced.
+  const total = await carriedTotal(ctx, parent);
   // An ITEMIZED parent carries no price of its own: its members are the price.
   const settled = parent.lineTotal === total && parent.unitPrice === undefined && parent.discount === undefined && parent.discountMode === undefined;
   if (settled) return false;

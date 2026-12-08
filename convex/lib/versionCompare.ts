@@ -155,6 +155,20 @@ function isComparableLine(li: Doc<"projectLineItems">): boolean {
   return !li.isKitChild && !li.isOptional && li.status !== "CANCELLED" && !isTextLine(li);
 }
 
+/** A row of the MONEY diff: comparable, and never Internal (own flag; inherited Internal is already out of the
+ *  bundle's billable `projectLines`). Plan moves keep `isComparableLine`: Internal gear is still packed. */
+function isMoneyComparableLine(li: Doc<"projectLineItems">): boolean {
+  return isComparableLine(li) && li.internal !== true;
+}
+
+/**
+ * How many lines on one side are effectively Internal (own flag, group, category or parent), counted the way a
+ * user counts lines: kit members / accessory children (they follow their parent) and text lines are not counted.
+ */
+export function countInternalLines(bundle: Pick<TotalsBundle, "allLines" | "internal">): number {
+  return bundle.allLines.filter((l) => bundle.internal.internalLineIds.has(l.id) && !l.isKitChild && !l.parentLineItemId && !isTextLine(l)).length;
+}
+
 /**
  * How many lines present in BOTH versions are planned into a different case
  * (`Packing plan · n lines` on the Compare sheet). Not priced, so it never
@@ -282,8 +296,8 @@ export function classifyCompareRows(bundleA: TotalsBundle, bundleB: TotalsBundle
   const groupRows = buildRowsForKind("group", bundleA.groups, bundleB.groups, snapshotGroup);
   const lineRows = buildRowsForKind(
     "line",
-    bundleA.projectLines.filter(isComparableLine),
-    bundleB.projectLines.filter(isComparableLine),
+    bundleA.projectLines.filter(isMoneyComparableLine),
+    bundleB.projectLines.filter(isMoneyComparableLine),
     snapshotLine,
   );
   const serviceRows = buildRowsForKind("service", bundleA.services, bundleB.services, snapshotService);

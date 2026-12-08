@@ -47,6 +47,11 @@ FESTIVAL, CONFERENCE, OTHER`.
 | Add a whole kit | `lineItemWrites.addKitNative` | M | `project:manage_line_items` | `projectId`, `kitId`, `kitLabel`, `pricingMode`, `unitPrice?`, `categoryId?`, `groupId?`, `accessoryPlan?` (the kit's extras to include or skip; absent = every Default) |
 | Edit a line | `lineItemWrites.patchNative` | M | `project:manage_line_items` | `id`, `entityName`, `set{…}`, `allowOverbook` |
 | Edit many | `lineItemWrites.patchManyNative` | M | `project:manage_line_items` | `ids[]`, `patch{…}` |
+| Mark Internal / client-facing | `lineItemInternalWrites.setInternalNative` | M | `project:manage_line_items` | `projectId`, `target` (`lines` \| `group` \| `category`), `ids[]`, `internal` (bool) |
+| Undo that flip | `lineItemInternalWrites.undoInternalNative` | L | `project:manage_line_items` | `auditId` from the flip (ids only) |
+| Add an Internal item from the warehouse | `warehouseInternalWrites.addInternalNative` | L | `project:manage_line_items` | `projectId`, one of `modelId` / `kitId` / `assetId` / `bulkAssetId` / `description`, `quantity`, `categoryId?`. Returns `{ id, auditId }` |
+| Undo that add | `warehouseInternalWrites.undoAddInternalNative` | L | `project:manage_line_items` | `auditId` |
+| Remove an Internal item | `warehouseInternalWrites.removeInternalNative` | **H** | `project:manage_line_items` | `id` (refused `NOT_INTERNAL` / `LINE_IN_PROGRESS`) |
 | Remove | `lineItemWrites.removeNative` / `.removeManyNative` | **H** | `project:manage_line_items` | `id` / `ids[]` |
 | Reorder | `lineItemWrites.reorderNative` | L | `project:manage_line_items` | `items[]` |
 | Re-price auto-priced lines | `lineItemWrites.recalcAutoPricedLinesNative` | L | `project:manage_line_items` | `projectId` |
@@ -57,6 +62,18 @@ FESTIVAL, CONFERENCE, OTHER`.
 Line types: `EQUIPMENT, SERVICE, LABOUR, TRANSPORT, MISC, SALE`. Pricing
 types: `PER_DAY, PER_WEEK, FLAT, PER_HOUR, OPTIMIZED`. A money edit on a job
 whose pricing is locked fails `PRICING_LOCKED`.
+
+**Internal items.** Gear held for a job but never quoted or billed: it carries no
+price, still holds stock and goes through the warehouse. Pass top-level
+`internal: true` (beside `fields`, not inside it) to `lineItemWrites.addNative`,
+`addCustomNative`, `addKitNative` and `addLineItemSmartNative` (the curated
+`add_line_items` takes it too), or to a sub-hire item write. A line, a Project
+Group or a category can be Internal and its contents inherit it. Reads
+(`projectEquipment.browserBundle`) return `internalLineIds`, `internalGroupIds`
+and `internalCategoryIds`, which already include inherited items. Flipping a
+priced row on a pricing-locked live version fails `PRICING_LOCKED`; other
+refusals are `INTERNAL_OPTIONAL_CONFLICT`, `INTERNAL_TYPE_NOT_ALLOWED`,
+`INTERNAL_SECTION_MIXED` and `INTERNAL_INHERITED`.
 
 ## Availability & overbooking
 

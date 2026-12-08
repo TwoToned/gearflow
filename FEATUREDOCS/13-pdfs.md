@@ -1513,3 +1513,20 @@ is what makes it structurally impossible to recur for these 5 doc types (see
 "Architecture" above); the discipline of keeping render and filter logic in
 sync (the 2-entry checklist above) still matters for anything new added to
 `line-items-table.tsx`.
+
+## Internal lines on documents
+
+Quote, invoice and the Equipment tab's Client view omit Internal gear (rule: `convex/lib/internalLine.ts`);
+the warehouse docs (pull slip / packing list, delivery docket, return sheet) still list it.
+
+- `buildDocumentLineItemData` builds ONE `buildInternalIndex` from its three reads and stamps the DERIVED verdict
+  on every line (`DocumentLineItem.internal`), every category (`CategoryForStructuring.internal`) and every group.
+  Renderers never read the stored flag.
+- `structureLineItems(..., { omitInternal: true })` applies first: drops internal lines (which already includes a
+  kit's members, an Internal group's members, an Internal category's lines and the text lines inside either),
+  Internal groups (no synthetic group row) and Internal categories (no head, no subtitle). A category left with no
+  rows is skipped by the existing empty-category rule. `build-document-data.ts` sets it for `quote` and `invoice`
+  only; `equipment-client-view.ts` always sets it.
+- A stored finance document is still stored bytes (never re-rendered); `buildFinanceLines` strips internal itself.
+- Gate: `src/lib/pdfme/internal-documents.test.tsx` and the Client view parity fixture (one internal line, group,
+  category).

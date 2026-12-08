@@ -56,30 +56,41 @@ function moveToCase(d: RowMenuDeps, id: string, stage: JobStage = d.stage): (() 
   return undefined;
 }
 
+/** `Prep` / `Prep … only` on a To pick line: the label and verbs come from what is still left to pack. */
+function prepVerbs(d: RowMenuDeps, li: LineItem): Pick<WarehouseLineActionCtx, "onPrep" | "prepLabel" | "onPrepParentOnly"> {
+  const p = prepLabel(d.lineItems, li.id);
+  const alreadyPrepped = parentAlreadyPrepped(li);
+  const prepParentOnly = alreadyPrepped ? false : p.parentUnits > 0 && p.accessoryLines > 0;
+  const pickKeys = () => keysForRowIds(d.lineItems, [li.id], "pick");
+  return {
+    onPrep: p.parentUnits + p.accessoryLines > 0
+      ? () => (alreadyPrepped ? void d.prep.handlePrepAccessoriesOnly([li.id], "parent") : void d.prep.handlePrepSelected({ keys: pickKeys() }))
+      : undefined,
+    prepLabel: p.label,
+    onPrepParentOnly: prepParentOnly ? () => void d.prep.handlePrepSelected({ keys: pickKeys(), withoutAccessories: true }) : undefined,
+  };
+}
+
+/** One line's ⋯ (`buildWarehouseLineActions`) over the page's writes. */
+function lineMenu(d: RowMenuDeps, li: LineItem) {
+  return buildWarehouseLineActions(
+    { title: li.model?.name ?? li.description ?? "Line", status: li.status, kitId: li.kitId, isKitChild: li.isKitChild },
+    {
+      stage: d.stage,
+      ...prepVerbs(d, li),
+      onMoveToCase: moveToCase(d, li.id),
+      onMoveBack: moveBack(d, li.id),
+      onReportIssue: () => d.onReportIssue(li),
+      onRemoveInternal: li.internal && !li.isKitChild && d.verbs?.removeInternal ? () => d.verbs!.removeInternal!(li) : undefined,
+      ...sole(d, li),
+    },
+  );
+}
+
 /** The `menus` a `JobRowsCtx` takes: `buildWarehouseLineActions` and `buildWarehouseAccessoryActions` over the page's writes. */
 export function rowMenus(d: RowMenuDeps): NonNullable<JobRowsCtx["menus"]> {
   return {
-    line: (li) => {
-      const p = prepLabel(d.lineItems, li.id);
-      const prepParentOnly = parentAlreadyPrepped(li) ? false : p.parentUnits > 0 && p.accessoryLines > 0;
-      return buildWarehouseLineActions(
-        { title: li.model?.name ?? li.description ?? "Line", status: li.status, kitId: li.kitId, isKitChild: li.isKitChild },
-        {
-          stage: d.stage,
-          onPrep: p.parentUnits + p.accessoryLines > 0
-            ? () => (parentAlreadyPrepped(li)
-                ? void d.prep.handlePrepAccessoriesOnly([li.id], "parent")
-                : void d.prep.handlePrepSelected({ keys: keysForRowIds(d.lineItems, [li.id], "pick") }))
-            : undefined,
-          prepLabel: p.label,
-          onPrepParentOnly: prepParentOnly ? () => void d.prep.handlePrepSelected({ keys: keysForRowIds(d.lineItems, [li.id], "pick"), withoutAccessories: true }) : undefined,
-          onMoveToCase: moveToCase(d, li.id),
-          onMoveBack: moveBack(d, li.id),
-          onReportIssue: () => d.onReportIssue(li),
-          ...sole(d, li),
-        },
-      );
-    },
+    line: (li) => lineMenu(d, li),
     accessory: (parent, acc) => accessoryMenu(d, parent, acc),
     unit: (li, u) => (u.asset ? unitMenu(d, li, u.asset, u.id) : undefined),
     skipped: (parent, s) => buildSkippedAccessoryActions({ title: s.name }, { onPackAnyway: d.verbs?.packAnyway ? () => d.verbs!.packAnyway!(parent, s) : undefined }),

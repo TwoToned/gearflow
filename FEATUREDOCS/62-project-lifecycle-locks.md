@@ -149,3 +149,12 @@ NEVER gated — no call to `assertPricingUnlocked`, no equivalent check at all.
 - **Snapshot size at scale**: validate the per-entity-row approach against
   the largest real projects before this is exercised in anger — no test here
   proves it against a 1000+ line-item project. Unchanged by Phase 4.
+
+## Internal flips and moves under the pricing lock
+Marking gear Internal, or moving a row into or out of an Internal group / category, changes what bills, so it is MONEY and
+respects the pricing lock (`convex/lib/internalLine.ts` `planInternalFlip` + `assertInternalChangeAllowed`, run by
+`lineItemInternalWrites.setInternalNative` and the placement guard in `internalLineRead.ts`). On a pricing-locked LIVE version a
+flip or move that changes a row's EFFECTIVE verdict is refused `PRICING_LOCKED` when a flipping row has a stored `lineTotal` or
+group price (the message names them); unpriced rows flip freely, and an unpriced line that becomes billable by a move is
+stamped `pricedUnderLock` so it shows in readiness. Non-live versions are exempt, like every other pricing gate. The guard
+counts priced kit and group members too, so it over-refuses rather than under-refuses.

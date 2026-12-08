@@ -8,6 +8,7 @@
  */
 
 import type { CategoryPricingDisplay } from "@/lib/category-pricing-display";
+import type { InternalSource } from "../../../convex/lib/internalLine";
 
 export interface LineItemData {
   id: string;
@@ -46,6 +47,11 @@ export interface LineItemData {
    *  ROI. Internal only: nothing on a client-facing document changes.
    *  See convex/lib/allocation.ts. */
   excludeFromRoi?: boolean;
+  /** DERIVED Internal verdict (`buildInternalIndex`, convex/lib/internalLine.ts): this line is gear the client is never
+   *  quoted or billed for, by its own flag or an inherited one. Never the stored flag; renderers read only this. */
+  internal?: boolean;
+  /** Where the verdict comes from (`line` = its own flag, the only one this row can switch off); null when not internal. */
+  internalSource?: InternalSource | null;
   notes?: string | null;
   isOptional?: boolean;
   /** `EQUIPMENT` / `SUBHIRE` / `SALE` / … or `TEXT` (a text line: words only, no money or stock; test it with
@@ -166,6 +172,10 @@ export interface GroupData {
   revealPriceInRollup?: boolean;
   suggestedPrice: unknown;
   sortOrder: number;
+  /** DERIVED Internal verdict (see `LineItemData.internal`): own flag or its category's. */
+  internal?: boolean;
+  /** `group` = its own flag (the one its head menu can switch off), `category` = inherited. */
+  internalSource?: InternalSource | null;
   /** Mirrors `LineItemData.pricedUnderLock` — see that field's comment. */
   pricedUnderLock?: boolean;
   lineItems?: LineItemData[];
@@ -248,6 +258,8 @@ export interface CategoryData {
   /** The category's own short muted line under its head (`projectCategories.subtitle`, display only; null / absent
    *  = none). Set from the head's ⋯ (`setCategorySubtitleNative`, exact Undo). See convex/lib/textLine.ts. */
   subtitle?: string | null;
+  /** The category's OWN Internal flag (a category has no inherited source): its contents inherit it. */
+  internal?: boolean;
   sortOrder: number;
   groups: GroupData[];
   subHireGroupTargets?: SubHireGroupData[];

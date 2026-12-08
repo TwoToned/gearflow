@@ -17,6 +17,7 @@ import { assertModelNotArchived } from "./lib/modelArchive";
 import { createId } from "@paralleldrive/cuid2";
 import * as enums from "./lib/validators";
 import { resolveLiveVersionIdForProject, versionRows } from "./lib/versionScope";
+import { isLineEffectivelyInternal } from "./lib/internalLineRead";
 
 /**
  * Native SUB-HIRE write mutations (Phase 3 browser-direct — PR-1 of 2, replaces the
@@ -622,6 +623,8 @@ const itemInputArgs = {
   targetCategoryId: v.optional(v.string()),
   targetGroupId: v.optional(v.string()),
   notes: v.optional(v.string()),
+  /** Internal: held and warehoused like any gear but never quoted or billed. Stored as `true` or absent. */
+  internal: v.optional(v.boolean()),
 };
 
 function assertItemMoney(a: { description: string; quantity: number; unitCost: number; unitCharge: number; duration: number; discount: number; notes?: string }) {
@@ -694,6 +697,7 @@ export const addSubHireItemNative = mutation({
       ...(a.targetCategoryId ? { targetCategoryId: a.targetCategoryId } : {}),
       ...(a.targetGroupId ? { targetGroupId: a.targetGroupId } : {}),
       ...(a.notes ? { notes: a.notes } : {}),
+      ...(a.internal === true ? { internal: true as const } : {}),
       sortOrder: nextSort,
     });
 
@@ -760,6 +764,8 @@ export const updateSubHireItemNative = mutation({
       notes: a.notes || undefined,
     };
     patch.modelId = a.modelId ? a.modelId : undefined;
+    // Internal is tri-state: true sets it, false clears it (absent, never stored false), undefined keeps it.
+    if (a.internal !== undefined) patch.internal = a.internal ? true : undefined;
     if (a.groupId !== undefined) patch.groupId = a.groupId ? a.groupId : undefined;
     if (a.targetCategoryId !== undefined) patch.targetCategoryId = a.targetCategoryId ? a.targetCategoryId : undefined;
     if (a.targetGroupId !== undefined) patch.targetGroupId = a.targetGroupId ? a.targetGroupId : undefined;
@@ -1453,12 +1459,15 @@ export const coverShortfallNative = mutation({
       });
     }
     const { modelId, description, quantity, unitCost, unitCharge, pricingType, duration, discount, showOnQuote, showOnDocs, notes } = a;
+    // Covering an Internal line's shortfall hires Internal gear: the item is stamped so its generated line is never
+    // billed (the order's COST is still real spend). Derived from the line, never from a caller-supplied flag.
+    const internal = (await isLineEffectivelyInternal(ctx, line)) ? { internal: true as const } : {};
     // The covered units land beside the short line: in ITS category unless the caller names another placement
     // (BK-E4, the sheet's `Lands in <category>` note). The nested add re-checks the category is on this job.
     const targetCategoryId = a.targetCategoryId ?? line.categoryId;
     await ctx.runMutation(api.subHiresWrites.addSubHireItemNative, {
       id: a.itemId, orgId: a.orgId, subHireId: orderId, modelId, description, quantity, unitCost, unitCharge, pricingType, duration, discount,
-      showOnQuote, showOnDocs, notes, ...(targetCategoryId ? { targetCategoryId } : {}), ...(a.targetGroupId ? { targetGroupId: a.targetGroupId } : {}),
+      showOnQuote, showOnDocs, notes, ...internal, ...(targetCategoryId ? { targetCategoryId } : {}), ...(a.targetGroupId ? { targetGroupId: a.targetGroupId } : {}),
       now: a.now, actor, auditId: `${a.auditId}:item`,
     });
     if (a.trimLine) await patchLineQuantity(ctx, { orgId: a.orgId, line, qty: after, allowOverbook: false, now: a.now, actor, auditId: `${a.auditId}:line` });

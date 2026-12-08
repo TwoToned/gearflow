@@ -78,6 +78,8 @@ export interface SubHireItemRow {
   targetCategoryId: string | null;
   targetGroupId: string | null;
   notes: string | null;
+  /** Internal: never quoted or billed (absent = off). */
+  internal?: true;
 }
 
 export interface SubHireGroupRow {
@@ -142,6 +144,7 @@ export function mapSubHireItem(d: RawItem): SubHireItemRow {
     targetCategoryId: orNull(d.targetCategoryId),
     targetGroupId: orNull(d.targetGroupId),
     notes: orNull(d.notes),
+    internal: d.internal,
   };
 }
 

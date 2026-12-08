@@ -1582,3 +1582,11 @@ Two bugs on a project with a non-live version (found on a v2 draft quote):
 line whose `groupId` points at a missing group; `--apply` clears `groupId` only (the line
 keeps its category and price, so no recalc) and the line reappears as a standalone item.
 Idempotent.
+
+## Internal lines across versions
+`internal` is a plan field on `projectLineItems`, `projectGroups` and `projectCategories`, so `copyPlanGraph` (new version,
+duplicate job, template) carries it; make-live projects it back with the rest. Every Internal write resolves the version via
+`resolveWriteVersionId` and reads that version's rows (`loadVersionRows`). The pricing lock applies to LIVE versions only
+(FEATUREDOCS/62). Compare (`versionCompare.ts`) takes Internal lines out of the money diff and reports a count,
+`internalLineCount`, shown as an `Internal · n lines` row; `versionRowFacts` added/removed are billable-only. A line that becomes
+Internal between versions therefore reads as removed from the money rows.

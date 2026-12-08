@@ -1,6 +1,7 @@
 "use client";
 
 import { StageActionBar } from "@/components/warehouse/job/stage-action-bar";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CustomUnitPanel, type CustomUnitPanelLine } from "@/components/warehouse/custom-unit-panel";
 import { SaleItemsToPrep, type SaleItemsToPrepProps } from "@/components/warehouse/sale-items-to-prep";
@@ -27,6 +28,8 @@ export interface PickStageProps {
   /** Toolbar row 1 (Packing into chips, needs-you, Find), above the verbs. */
   toolbar?: React.ReactNode;
   /** The prep-check mode (as I scan / bulk after) and the scans held for "bulk after scanning". */
+  /** `+ Add internal` (absent without the permission): opens the add dialog, hosted once by the page. */
+  onAddInternal?: () => void;
   batch: { mode: ScanCheckMode; onModeChange: (m: ScanCheckMode) => void; names: string[]; onFinish: () => void; onClear: () => void };
 }
 
@@ -39,7 +42,7 @@ function prepNote(i: PrepSelectionInfo): string | undefined {
 }
 
 /** The To pick body (spec §9.2): the toolbar, the persistent `Prep ▾` row, category sections, and the panels that were on the old tab. */
-export function PickStage({ sections, selection, prepInfo, prepHandlers, saleItems, customUnits, batch, toolbar }: PickStageProps) {
+export function PickStage({ sections, selection, prepInfo, prepHandlers, saleItems, customUnits, batch, toolbar, onAddInternal }: PickStageProps) {
   return (
     <div className="flex flex-col gap-3" data-testid="pick-stage">
       <ScanModeBar batchNames={batch.names} onFinish={batch.onFinish} onClear={batch.onClear} />
@@ -48,6 +51,7 @@ export function PickStage({ sections, selection, prepInfo, prepHandlers, saleIte
       {toolbar}
       <StageActionBar selection={selection} hint="select lines, or scan" selectedNote={prepNote(prepInfo)}>
         <PrepSplitButton selection={prepInfo} handlers={prepHandlers} />
+        {onAddInternal && <Button size="sm" variant="line" onClick={onAddInternal}>+ Add internal</Button>}
       </StageActionBar>
       {sections.length === 0 ? (
         <EmptyState title="All items prepped" description="Everything is packed. Open Prepped to send it out." />

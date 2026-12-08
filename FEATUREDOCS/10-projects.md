@@ -1292,7 +1292,7 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
   on a phone (`RowFlag.phoneOnly`, and the folded availability is hidden). **Sub-line** (`subtitleOf`):
   kit `n items · kit price|itemised`; sub-hire `SH-0012 · via Supplier · n items`; serials (collapsing to `n serials assigned`
   past two); `→ <planned case>` (labels from `projectContainers.listForProject`, read only with `warehouse:read`);
-  `accessories n`; the note; `price set by hand`. A group head's sub-line is `$bundle less $disc · n shown on docs` (the count is the `Group · n` tag's, never repeated); a
+  `accessories n`; the note; `price set by hand`. A group head's sub-line is `n shown on docs` on desktop and `$bundle less $disc · n shown on docs` on a phone (`phoneSubtitle`: the money is the desktop's Unit cell; the count is the `Group · n` tag's, never repeated); a
   sub-hire group's is `SH-0012 · via X · n items · 23% margin · shown as sub-hired · not on quote` (margin only under Show cost).
   A sub-hire line shows `cost $` under its charge and its margin in the Margin column (warn under 15%).
 - **Row ⋯ (spec §7.1), each item only when an existing write backs it.** Gear line: Edit (E) · Edit accessories · [Un-sell on a

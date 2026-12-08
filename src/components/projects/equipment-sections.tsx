@@ -723,19 +723,19 @@ function groupItems(c: Ctx, group: GroupData, inRollup: boolean): LineItemData[]
 const gearMembers = (members: LineItemData[]) => members.filter((m) => !isTextLine(m));
 
 /**
- * The group's sub-line: `$bundle less $disc · n shown on docs` (each part derived from the group's own rows). The member
- * count is the kind tag's (`Group · 6`), never repeated here; `less` because a `−` between two amounts reads as a range.
+ * The group's sub-line: `n shown on docs` on desktop, `$bundle less $disc · n shown on docs` on a phone (each part derived
+ * from the group's own rows). The money is the desktop's Unit cell, so only the phone, which has no columns, prints it.
+ * The member count is the kind tag's (`Group · 6`), never repeated here; `less` because a `−` between two amounts reads
+ * as a range.
  */
-function groupSubtitle(group: GroupData, all: LineItemData[]): string | undefined {
-  const parts: string[] = [];
+function groupSubtitles(group: GroupData, all: LineItemData[]): { subtitle?: string; phoneSubtitle?: string } {
   const price = num(group.price);
-  if (price != null) {
-    const discount = num(group.discount);
-    parts.push(discount != null && discount > 0 ? `${money(price * group.quantity)} less ${money(discount)}` : money(price * group.quantity));
-  }
-  const shown = gearMembers(all).filter((m) => m.showInGroupOnDocs).length;
-  if (shown > 0) parts.push(`${shown} shown on docs`);
-  return parts.join(" · ") || undefined;
+  const discount = num(group.discount);
+  const amount =
+    price == null ? undefined : discount != null && discount > 0 ? `${money(price * group.quantity)} less ${money(discount)}` : money(price * group.quantity);
+  const shownCount = gearMembers(all).filter((m) => m.showInGroupOnDocs).length;
+  const shown = shownCount > 0 ? `${shownCount} shown on docs` : undefined;
+  return { subtitle: shown, phoneSubtitle: [amount, shown].filter(Boolean).join(" · ") || undefined };
 }
 
 /** `All free` while every member holds its stock; `Short n` (units) when any is over. */
@@ -819,7 +819,7 @@ function projectGroupSection(group: GroupData, cat: CategoryData | null, contain
     // A Project Group is a line in its category: its kind tag says `Group · n` (prototype `.tag-grp`).
     kindTag: { label: `Group · ${gearMembers(items).length}`, tone: "blue" },
     depth: 1,
-    subtitle: groupSubtitle(group, items),
+    ...groupSubtitles(group, items),
     flags: group.internal ? [{ label: internalSourceLabel(group.internalSource ?? "group"), tone: "neutral" }] : undefined,
     extras: c.comments ? <CommentButton target={c.comments} lineId={group.id} targetType="group" /> : undefined,
     menu: groupMenu(group, cat, gearMembers(items).length, label, c),

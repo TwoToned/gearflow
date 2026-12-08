@@ -391,6 +391,23 @@ describe("LineRowList sections", () => {
     expect(visibleRowIds(secs, new Set(["s2"]))).toEqual(["a", "b"]);
   });
 
+  it("a head's phoneSubtitle prints only on a phone; desktop prints its own subtitle", () => {
+    const list: LineRowListSection[] = [
+      { section: { id: "g", title: "Foh rig", depth: 1, subtitle: "2 shown on docs", phoneSubtitle: "$2,400 less $600 · 2 shown on docs" }, rows: [rows[1]] },
+    ];
+    function H() {
+      const selection = useRowSelection(visibleRowIds(list));
+      return <LineRowList sections={list} columns={columns} selection={selection} />;
+    }
+    const { unmount } = render(<H />);
+    expect(screen.getByText("2 shown on docs")).toBeTruthy();
+    expect(screen.queryByText(/less \$600/)).toBeNull();
+    unmount();
+    mobile.value = true;
+    render(<H />);
+    expect(screen.getByText("$2,400 less $600 · 2 shown on docs")).toBeTruthy();
+  });
+
   it("headless sections render rows with no head; selectable:false rows get no box", () => {
     const list: LineRowListSection[] = [
       { section: { id: "s1", title: "Cat" }, rows: [rows[0]] },

@@ -1027,15 +1027,16 @@ function SectionWords({ section, withTag }: { section: LineRowSectionData; withT
 /** Under a head's title: the subtitle, led on a phone by the kind tag, note and flags. */
 function SectionSubLine({ section, phone }: { section: LineRowSectionData; phone: boolean }) {
   const hasWords = !!(section.kindTag || section.note || section.flags?.length);
+  const subtitle = phone ? (section.phoneSubtitle ?? section.subtitle) : section.subtitle;
   if (phone && hasWords) {
     return (
       <span className="flex min-w-0 items-center gap-1.5 text-caption font-normal text-muted">
         <SectionWords section={section} withTag />
-        {section.subtitle && <span className="min-w-0 truncate">{section.subtitle}</span>}
+        {subtitle && <span className="min-w-0 truncate">{subtitle}</span>}
       </span>
     );
   }
-  return section.subtitle ? <span className="block truncate text-caption font-normal text-muted">{section.subtitle}</span> : null;
+  return subtitle ? <span className="block truncate text-caption font-normal text-muted">{subtitle}</span> : null;
 }
 
 /** The amount and ⋯ at the end of a head that does not give them their own cells. */

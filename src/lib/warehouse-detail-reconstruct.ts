@@ -157,13 +157,12 @@ export function reconstructWarehouseLineItems(bundle: WarehouseBundleData) {
 }
 
 /** Mark each row (and its children) the server derived as Internal; the verdict is never recomputed here. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function stampInternal(rows: any[], ids: ReadonlySet<string>): any[] {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return rows.map((row: any) => ({
+interface StampableRow { id: string; childLineItems?: unknown }
+function stampInternal<T extends StampableRow>(rows: T[], ids: ReadonlySet<string>): T[] {
+  return rows.map((row) => ({
     ...row,
     ...(ids.has(row.id) ? { internal: true } : {}),
-    ...(Array.isArray(row.childLineItems) ? { childLineItems: stampInternal(row.childLineItems, ids) } : {}),
+    ...(Array.isArray(row.childLineItems) ? { childLineItems: stampInternal(row.childLineItems as StampableRow[], ids) } : {}),
   }));
 }
 

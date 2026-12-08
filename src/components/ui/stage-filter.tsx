@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 export interface StageFilterOption {
   key: string;
   label: string;
-  count: number;
+  /** Absent while the count is not known yet (still loading): the word prints alone, never a `0`. */
+  count?: number;
 }
 
 /**
@@ -74,7 +75,7 @@ export function StageFilter({
             )}
           >
             {o.label}
-            <span className="t-mono tabular-nums text-faint">{o.count}</span>
+            {o.count == null ? null : <span className="t-mono tabular-nums text-faint">{o.count}</span>}
           </button>
         );
       })}

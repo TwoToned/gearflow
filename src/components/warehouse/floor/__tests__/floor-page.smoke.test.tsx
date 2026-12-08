@@ -43,7 +43,7 @@ const jobs = [
     clientId: "c2", client: { name: "Beta" },
     counts: { lines: 1, linesToPick: 0, items: 2, packed: 0, out: 0, back: 2, damaged: 0, missing: 0 } }),
 ];
-vi.mock("@/hooks/use-native-warehouse", () => ({ useNativeWarehouseList: () => ({ projects: jobs, isLoading: false }) }));
+vi.mock("@/hooks/use-native-warehouse", () => ({ useNativeWarehouseList: () => ({ projects: jobs, closedOut: { out: 4, jobs: 1, truncated: false }, isLoading: false }) }));
 
 import { FloorPage } from "@/components/warehouse/floor/floor-page";
 
@@ -60,8 +60,8 @@ describe("FloorPage (desktop)", () => {
     expect(within(within(board).getByRole("region", { name: "To pick" })).getByText("Gala")).toBeTruthy();
     expect(within(within(board).getByRole("region", { name: "Out" })).getByText("Tour")).toBeTruthy();
     expect(within(within(board).getByRole("region", { name: "Returning" })).getByText("Expo")).toBeTruthy();
-    // The mode word counts UNITS out (3), not jobs, and says so beside the Returning column's job count.
-    expect(screen.getByRole("button", { name: "Returning 3 out" })).toBeTruthy();
+    // The mode word counts UNITS out, not jobs: 3 on the pipeline job plus 4 still out on a closed (completed) job.
+    expect(screen.getByRole("button", { name: "Returning 7 out" })).toBeTruthy();
   });
 
   it("an empty stage keeps room for its head and gives the rest to the stages holding jobs", () => {

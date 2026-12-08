@@ -21,10 +21,12 @@ export function useNativeWarehouseList(orgId: string | undefined): {
   /** The query's own return type (no hand-kept copy, R-3.1): identity, window,
    *  client, thin lines, and the floor's derived `counts` / `stage` / `outbound`. */
   projects: FloorJob[] | undefined;
+  /** Units still out on jobs the pipeline no longer reads (completed / invoiced / cancelled), for `Returning n out`. */
+  closedOut: { out: number; jobs: number; truncated: boolean } | undefined;
   isLoading: boolean;
 } {
   const bundle = useAuthedQuery(api.warehouseList.bundle, orgId ? { orgId } : "skip");
-  return { projects: bundle?.projects, isLoading: !!orgId && bundle === undefined };
+  return { projects: bundle?.projects, closedOut: bundle?.closedOut, isLoading: !!orgId && bundle === undefined };
 }
 
 /**

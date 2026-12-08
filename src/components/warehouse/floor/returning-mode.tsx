@@ -137,16 +137,17 @@ export function ReturningMode({ orgId, now, isMobile, state, update }: {
       <header className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-page-title font-extrabold leading-tight tracking-tight text-ink">
-            Returning <span className="text-muted">· {totals.out} out</span>
+            {/* Nothing is known while the board loads: no `0 out` / `0 jobs` that the data would contradict a moment later. */}
+            Returning {isLoading ? null : <span className="text-muted">· {totals.out} out</span>}
           </h1>
-          <p className="text-caption text-muted">{[`${groups.length} jobs`, overdue ? `${overdue} overdue` : null].filter(Boolean).join(" · ")}</p>
+          {isLoading ? null : <p className="text-caption text-muted">{[`${groups.length} jobs`, overdue ? `${overdue} overdue` : null].filter(Boolean).join(" · ")}</p>}
         </div>
         <ActionMenu spec={pageMenu} label="Returning actions" />
       </header>
       <StageFilter
         label="Outcome"
         clearable
-        options={RETURN_OUTCOMES.map((k) => ({ key: k, label: RETURN_OUTCOME_LABELS[k], count: totals[k] }))}
+        options={RETURN_OUTCOMES.map((k) => ({ key: k, label: RETURN_OUTCOME_LABELS[k], count: isLoading ? undefined : totals[k] }))}
         value={state.outcome}
         onChange={(k) => update({ outcome: (k as ReturnOutcome) || null })}
       />

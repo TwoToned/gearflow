@@ -23,7 +23,7 @@ import { buildFloorBulkActions, buildFloorJobActions, type FloorDocType } from "
 import { useCanDo } from "@/lib/use-permissions";
 import { FLOOR_STAGE_LABELS, MODULE_NAMES } from "@/lib/vocabulary";
 import {
-  FLOOR_SCOPES, inScope, matchesFilters, matchesQuery, nextOutText, overdueDays, type FloorJob, type FloorScope,
+  FLOOR_SCOPES, inScope, matchesFilters, matchesQuery, nextOutText, overdueDays, returningOutWord, type FloorJob, type FloorScope,
 } from "@/lib/warehouse-floor";
 import { FLOOR_STAGE_KEYS } from "../../../../convex/lib/warehouseStage";
 import { FloorBoard, FloorPhoneList } from "./floor-board";
@@ -58,14 +58,15 @@ function useFloorData(now: number) {
   const { data: activeOrg } = useActiveOrganization();
   const { data: session } = useSession();
   const orgId = activeOrg?.id;
-  const { projects, isLoading } = useNativeWarehouseList(orgId);
+  const { projects, closedOut, isLoading } = useNativeWarehouseList(orgId);
   const jobs = useMemo(() => projects ?? [], [projects]);
   const userId = session?.user.id;
   const scopeCounts = useMemo(
     () => Object.fromEntries(FLOOR_SCOPES.map((s) => [s, jobs.filter((j) => inScope(j, s, { now, userId })).length])) as Record<FloorScope, number>,
     [jobs, now, userId],
   );
-  return { orgId, userId, jobs, isLoading, scopeCounts };
+  const returningWord = useMemo(() => returningOutWord(projects, closedOut), [projects, closedOut]);
+  return { orgId, userId, jobs, isLoading, scopeCounts, returningWord };
 }
 
 function FloorHead({ count, overdue, nextOut, now, onScan, menu, isMobile }: {
@@ -87,8 +88,8 @@ function FloorHead({ count, overdue, nextOut, now, onScan, menu, isMobile }: {
   );
 }
 
-function ScopeStrip({ scope, counts, returningCount, onScope, onReturning, filters }: {
-  scope: FloorScope; counts: Record<FloorScope, number>; returningCount: number; onScope: (s: FloorScope) => void; onReturning: () => void;
+function ScopeStrip({ scope, counts, returningWord, onScope, onReturning, filters }: {
+  scope: FloorScope; counts: Record<FloorScope, number>; returningWord: string | null; onScope: (s: FloorScope) => void; onReturning: () => void;
   filters: React.ReactNode;
 }) {
   return (
@@ -103,7 +104,7 @@ function ScopeStrip({ scope, counts, returningCount, onScope, onReturning, filte
       {filters}
       <button type="button" onClick={onReturning} className="ml-auto inline-flex min-h-11 shrink-0 items-center whitespace-nowrap gap-1.5 text-caption font-medium text-ink [@media(pointer:fine)]:min-h-8">
         {/* The count is UNITS still out, next to a Returning column that counts JOBS: name the noun so the two never read as one number. */}
-        Returning <span className="font-mono text-muted tabular-nums">{returningCount} out</span>
+        Returning {returningWord ? <span className="font-mono text-muted tabular-nums">{returningWord}</span> : null}
       </button>
     </div>
   );
@@ -130,7 +131,7 @@ function FloorBoardMode({ now, isMobile, state, update }: {
   now: number; isMobile: boolean; state: FloorUrlState; update: (patch: Partial<FloorUrlState>) => void;
 }) {
   const router = useRouter();
-  const { orgId, userId, jobs, isLoading, scopeCounts } = useFloorData(now);
+  const { orgId, userId, jobs, isLoading, scopeCounts, returningWord } = useFloorData(now);
   const canCheckOut = useCanDo("warehouse", "check_out");
   const canCloseOut = useCanDo("warehouse", "close");
   const writes = useFloorWrites(orgId);
@@ -188,7 +189,6 @@ function FloorBoardMode({ now, isMobile, state, update }: {
   const filters = <FloorFilters jobs={jobs} members={roster.options} state={state} update={update} />;
 
   const overdue = jobs.filter((j) => overdueDays(j, now) > 0).length;
-  const returningCount = jobs.reduce((n, j) => n + j.counts.out, 0);
   const pageMenu: ActionMenuSpec = {
     items: [
       { key: "returning", label: "Returning mode", group: "organise", icon: RotateCcw, onSelect: toReturning },
@@ -216,7 +216,7 @@ function FloorBoardMode({ now, isMobile, state, update }: {
           onChange={(k) => update({ stage: !k || k === "all" ? null : (k as FloorJob["stage"]) })}
         />
       ) : (
-        <ScopeStrip scope={state.scope} counts={scopeCounts} returningCount={returningCount} onScope={(scope) => update({ scope })} onReturning={toReturning} filters={filters} />
+        <ScopeStrip scope={state.scope} counts={scopeCounts} returningWord={returningWord} onScope={(scope) => update({ scope })} onReturning={toReturning} filters={filters} />
       )}
       <div className={isMobile ? "sticky top-0 z-20 -mx-4 flex flex-col gap-2 bg-paper px-4 py-2" : "flex flex-col gap-2"}>
         <ScanDock
@@ -232,7 +232,7 @@ function FloorBoardMode({ now, isMobile, state, update }: {
         <ScanStrip entries={lookup.entries.map((e) => stripEntry(e, lookup.dismiss))} />
       </div>
       {isMobile ? (
-        <ScopeStrip scope={state.scope} counts={scopeCounts} returningCount={returningCount} onScope={(scope) => update({ scope })} onReturning={toReturning} filters={filters} />
+        <ScopeStrip scope={state.scope} counts={scopeCounts} returningWord={returningWord} onScope={(scope) => update({ scope })} onReturning={toReturning} filters={filters} />
       ) : null}
       <FloorBody isLoading={isLoading} total={jobs.length} visible={visible.length} isMobile={isMobile} onShowAll={() => update({ scope: "all", q: "" })}>
         {isMobile ? <FloorPhoneList {...boardProps} stage={state.stage} /> : <FloorBoard {...boardProps} />}

@@ -578,7 +578,10 @@ one.
 
 `/warehouse` is **the floor** (spec §9c, `src/components/warehouse/floor/`):
 a head (`The floor · n`, date · next out · overdue), the scope strip
-(`Today · This week · Mine · All` + `Returning n out`, n = units still out, not jobs) with the filter words
+(`Today · This week · Mine · All` + `Returning n out`, n = units still out, not jobs, counting the jobs Returning mode
+lists: the pipeline's cards PLUS `warehouseList.bundle`'s `closedOut`, units still out on completed / invoiced / cancelled
+jobs the pipeline no longer reads, discovered from CHECKED_OUT lines like `warehouseFloor.returning`; `returningOutWord`,
+`at least n out` when that read is capped, no number until both have loaded) with the filter words
 `Client ▾ · Flags ▾ · Packer ▾` (6b's `FilterWord`), the ONE scan dock, and
 five **derived** columns `To pick · Prepping · Ready · Out · Returning`.
 On desktop an empty column keeps room for its head and a smaller share of the
@@ -638,6 +641,8 @@ string, and the sidebar's Returns link points at the mode.
   uses. Its `Mark missing` reads `Write off` (it is not stock, so a lost one
   is written off: the same MISSING return, same Undo). A sub-hire line gets no
   return verb: that gear goes back to its supplier through the order.
+- While the board loads the head prints `Returning` alone and the outcome strip has no counts (`StageFilter`'s
+  `count` is optional): never a `0 out` that the data contradicts a moment later.
 - **Late (D29)**: late-back is counted on the server; late-still-out needs a
   clock, so the client derives it with the same `isLate`.
 - `lineUnits(orgId, lineItemId)` (live while a row is expanded) lists every

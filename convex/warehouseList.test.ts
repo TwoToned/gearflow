@@ -86,6 +86,32 @@ describe("warehouseList.bundle", () => {
     expect(p.lineItems).toHaveLength(2);
   });
 
+  test("closedOut counts units still out on completed / invoiced / cancelled jobs, which the pipeline does not read", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      const job = async (id: string, status: "CHECKED_OUT" | "COMPLETED" | "INVOICED", out: number, org = ORG) => {
+        await ctx.db.insert("projects", { id, organizationId: org, projectNumber: id, name: id, status, isTemplate: false, liveVersionId: `v-${id}` });
+        await ctx.db.insert("projectVersions", { id: `v-${id}`, organizationId: org, projectId: id, number: 1, contentState: "ready", createdAt: NOW, createdById: "u1" });
+        await ctx.db.insert("projectLineItems", { id: `l-${id}`, organizationId: org, projectId: id, status: "CHECKED_OUT", type: "EQUIPMENT", isKitChild: false,
+          quantity: out, checkedOutQuantity: out, versionId: `v-${id}`, lineageId: `l-${id}` });
+      };
+      await job("pOut", "CHECKED_OUT", 3); // pipeline: counted on its own card, not again here
+      await job("pDone", "COMPLETED", 5);
+      await job("pInv", "INVOICED", 2);
+      await job("pForeign", "COMPLETED", 40, "org_other");
+      // A closed job whose CHECKED_OUT line sits on an old (not live) version counts nothing, and a job with no live
+      // version at all can't break the read.
+      await job("pOld", "COMPLETED", 9);
+      await ctx.db.patch((await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", "pOld")).first())!._id, { liveVersionId: "v-newer" });
+      await ctx.db.insert("projects", { id: "pNoVer", organizationId: ORG, projectNumber: "nv", name: "nv", status: "COMPLETED", isTemplate: false });
+      await ctx.db.insert("projectLineItems", { id: "l-nv", organizationId: ORG, projectId: "pNoVer", status: "CHECKED_OUT", type: "EQUIPMENT", isKitChild: false,
+        quantity: 1, checkedOutQuantity: 1, lineageId: "l-nv" });
+    });
+    const res = await t.withIdentity(asUser(ORG)).query(api.warehouseList.bundle, { orgId: ORG });
+    expect(res.projects.map((p) => p.id)).toEqual(["pOut"]);
+    expect(res.closedOut).toEqual({ out: 7, jobs: 2, truncated: false });
+  });
+
   test("the earliest outbound is found among many services; undated and cancelled rows never win or end the scan", async () => {
     const t = convexTest(schema, modules);
     await t.run(async (ctx) => {

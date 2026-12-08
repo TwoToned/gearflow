@@ -17,7 +17,8 @@ import { assertModelNotArchived } from "./lib/modelArchive";
 import { assertTestTagAllowsCheckout } from "./lib/testtag";
 import { assertSerialisedAssetMayJoinLine } from "./lib/kitBorrowGuard";
 import { assertNoBlockingCommentsInMutation } from "./lib/blockingCommentsGate";
-import { expandAccessoryChildLines } from "./lib/fulfillment";
+import { expandAccessoryChildLines, lineUnits } from "./lib/fulfillment";
+import { saleLineHasPrepProgress as lineHasPrepProgress } from "./lib/saleSource";
 import { getKitByCuid } from "./lib/kits";
 import { isLiveVersionRow } from "./lib/projectLocks";
 import { internalIndexOf, isLineEffectivelyInternal, loadVersionRows, resolveInternalOnAdd } from "./lib/internalLineRead";
@@ -63,13 +64,14 @@ async function loadLine(ctx: MutationCtx, id: string, orgId: string): Promise<Do
   return line && line.organizationId === orgId ? line : null;
 }
 
-/** A line (or child) nothing physical has happened to: no picked / prepped / out unit, not deployed. */
+/**
+ * A line (or child) nothing physical has happened to. The one "has the warehouse started on it" predicate the kit
+ * member writes read too: a unit row on its own is not progress (a kit add creates its members' units up front),
+ * only a picked / prepped / packed / out / back line or unit is.
+ */
 async function lineIsUntouched(ctx: MutationCtx, line: Doc<"projectLineItems">): Promise<boolean> {
-  if ((line.checkedOutQuantity ?? 0) > 0) return false;
-  if (line.prepStatus && line.prepStatus !== "PENDING") return false;
-  if (line.status && line.status !== "CONFIRMED") return false;
-  const unit = await ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", line.id)).first();
-  return !unit || unit.organizationId !== line.organizationId;
+  const units = (await lineUnits(ctx, line.id)).filter((u) => u.organizationId === line.organizationId);
+  return !lineHasPrepProgress(line, units);
 }
 
 /** The line's children (kit members, accessories), org-filtered (`by_parentLineItemId` is global). */

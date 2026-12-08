@@ -15,6 +15,7 @@ import type { ActionMenuSpec, Fact, FactColumn, LineRowData, StatusValue } from 
 import { quoteStatusIntent, type ColorIntent } from "@/lib/status-colors";
 import type { InvoicePillState } from "../../../convex/lib/invoiceOverdue";
 import { invoicePillValue } from "@/lib/invoice-pill";
+import { clientUnderJob } from "@/lib/job-client-line";
 
 export type HubTab = "quotes" | "invoices";
 const HUB_TABS: readonly HubTab[] = ["quotes", "invoices"];
@@ -302,10 +303,15 @@ export function invoiceDateLines(i: Pick<InvoiceSource, "pill" | "issuedAt" | "d
 /** What a row says when its job could not be read (a deleted job's quote or invoice), never a bare dash. */
 const JOB_NOT_FOUND = "Job not found";
 
-/** A quote's Job cell: the job NAME over its client; an invoice's: the name over `#num · client`. */
+/**
+ * A quote's Job cell: the job NAME over its client; an invoice's: the name over `#num · client`.
+ * A client that only repeats the job's name is not printed twice (`clientUnderJob`).
+ */
 export function jobCellLines(p: HubProjectSource | null, withNumber: boolean): [string, string?] {
   if (!p) return [JOB_NOT_FOUND];
-  return [p.name, withNumber ? `${p.projectNumber} · ${p.clientName ?? "No client"}` : (p.clientName ?? undefined)];
+  const client = clientUnderJob(p.name, p.clientName);
+  if (!withNumber) return [p.name, client];
+  return [p.name, [p.projectNumber, p.clientName ? client : "No client"].filter(Boolean).join(" · ")];
 }
 
 /** The three facts a row takes from its job: the Job cell and the opt-in Contact and PM columns (one place, both lists). */

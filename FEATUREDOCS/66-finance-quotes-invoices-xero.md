@@ -1837,7 +1837,8 @@ the URL. It replaced the five stacked cards (`financeOrg.bundle` stays for the A
 it). Surfaces: `src/components/finance/finance-hub.tsx`, the pure config `src/lib/list-views/finance.ts`.
 A quote row is named `#num vN`; its job name is the Job column's top line on desktop, so it rides the sub-line only
 on a phone (`subtitleOnPhone`). A row whose job could not be read (a deleted job's quote or invoice) says
-`Quote vN` / `Job not found`, never `— vN` or a bare dash.
+`Quote vN` / `Job not found`, never `— vN` or a bare dash. The Job cell's client line (`jobCellLines`) drops a client
+that only repeats the job's name (`clientUnderJob`, shared with the Jobs list and the Schedule): `#num` alone on an invoice.
 
 Reads (`convex/financeHub.ts`, derived facts in `convex/lib/financeHubFacts.ts`): `quotesPage`, `invoicesPage`
 and `hubCounts`, so the strip, the head counts, the money words and the table are derived from the same loaders.

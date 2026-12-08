@@ -362,7 +362,8 @@ UX Phase 12 (§9d, D30-D34): a record page in the calm language of the job page.
   accessories as rows under ONE `Accessories` heading (`AssetAccessoriesManager` adds only its
   `Attach` button, no second label; read-only for callers without `asset:update`). `Last scan` is read from records that already exist (scan logs and
   check records; the page's own tag scan now writes one, see BK-A2 above). Cost is printed only when the server sent
-  it (absent for a `noFinancials` key). The third column is `Value & owner` (an owner, or `Owned`).
+  it (absent for a `noFinancials` key). The third column is `Value & owner` (an owner, or `Owned`). Its Warranty line is
+  `warrantyText` (`src/lib/asset-warranty.ts`): `to <date>` while it runs, `expired <date>` once ended, never `to` a past date.
 - **Where is it now** (`src/lib/asset-whereabouts.ts`): deployed (job link) /
   maintenance / available / **sold on job** (WS11) / status + home. ONE function.
 - **Bookings** feed the double-booked row: `availability.assetBookings` over the next

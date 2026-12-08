@@ -20,6 +20,8 @@ vi.mock("@/lib/auth-client", () => ({
   signOut: (...a: unknown[]) => signOutMock(...a),
 }));
 vi.mock("@/hooks/use-profile", () => ({ useProfile: () => ({ data: undefined }) }));
+let currentRole: string | null = "manager";
+vi.mock("@/lib/use-permissions", () => ({ useCurrentRole: () => ({ role: currentRole, roleName: currentRole, permissions: null, isLoading: false }) }));
 vi.mock("@/hooks/use-server-query", () => ({ useServerQuery: () => ({ data: crewId }) }));
 let crewId: string | null = null;
 vi.mock("convex/react", () => ({
@@ -55,10 +57,19 @@ async function openMenu() {
 }
 
 describe("UserNav", () => {
-  it("shows the active org on the trigger's second line, not the email", () => {
+  it("shows your role on the trigger's second line, never the org a second time (the sidebar head names it)", () => {
+    currentRole = "manager";
     render(<UserNav />);
-    expect(screen.getByText("Org One")).toBeTruthy();
+    expect(screen.getByText("Manager")).toBeTruthy();
+    expect(screen.queryByText("Org One")).toBeNull();
     expect(screen.queryByText("ada@example.com")).toBeNull();
+  });
+
+  it("falls back to the email while the role is unknown", () => {
+    currentRole = null;
+    render(<UserNav />);
+    expect(screen.getByText("ada@example.com")).toBeTruthy();
+    currentRole = "manager";
   });
 
   it("no longer carries the org list", async () => {

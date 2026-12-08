@@ -30,6 +30,13 @@ describe("crewMemberFacts", () => {
     expect(inCrewSegment(f, "onjob")).toBe(true);
     expect(inCrewSegment(f, "available")).toBe(false);
   });
+  it("an offer alone is not On a job: Unconfirmed only, with nothing this week", () => {
+    const f = crewMemberFacts(member, [call({ status: "OFFERED", startDate: at(1), endDate: at(1) })], TODAY);
+    expect(f.status).toBe("UNCONFIRMED");
+    expect(f.daysThisWeek).toBe(0);
+    expect(inCrewSegment(f, "onjob")).toBe(false);
+    expect(inCrewSegment(f, "unconfirmed")).toBe(true);
+  });
   it("cancelled and declined calls are not live", () => {
     const f = crewMemberFacts(member, [call({ status: "CANCELLED" }), call({ status: "DECLINED" })], TODAY);
     expect(f.status).toBe("AVAILABLE");

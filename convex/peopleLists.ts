@@ -65,6 +65,15 @@ const pickIn = (values: string[] | undefined, v: string | null | undefined) => !
 
 // ─── Crew ────────────────────────────────────────────────────────────────
 
+const DEAD_CALL_STATUSES = new Set(["CANCELLED", "DECLINED"]);
+
+/** The org's CANCELLED jobs among the projects these calls sit on (dead calls need no lookup). */
+async function cancelledProjectIds(ctx: QueryCtx, orgId: string, calls: Doc<"crewAssignments">[]): Promise<Set<string>> {
+  const ids = [...new Set(calls.filter((c) => !DEAD_CALL_STATUSES.has(c.status ?? "PENDING")).map((c) => c.projectId))];
+  const projects = await Promise.all(ids.map((id) => ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", id)).first()));
+  return new Set(projects.filter((p) => p != null && p.organizationId === orgId && p.status === "CANCELLED").map((p) => p!.id));
+}
+
 async function loadCrew(ctx: QueryCtx, orgId: string, nowArg: number | undefined) {
   const now = resolveNow(nowArg);
   const today = dayNumber(now);
@@ -79,7 +88,11 @@ async function loadCrew(ctx: QueryCtx, orgId: string, nowArg: number | undefined
     // Undated calls (no start date) sort BEFORE every number in the same index: `< 0` is exactly them.
     collectCapped(ctx.db.query("crewAssignments").withIndex("by_organizationId_startDate", (q) => q.eq("organizationId", orgId).lt("startDate", 0)), UNDATED_CAP),
   ]);
-  const calls = { rows: [...dated.rows, ...undated.rows], truncated: dated.truncated || undated.truncated };
+  const allCalls = [...dated.rows, ...undated.rows];
+  const cancelledJobs = await cancelledProjectIds(ctx, orgId, allCalls);
+  // A call on a CANCELLED job is not a booking: it never makes a person Unconfirmed, On a job,
+  // their Next call or a clash (the calendar feeds drop it the same way, FEATUREDOCS/31).
+  const calls = { rows: allCalls.filter((c) => !cancelledJobs.has(c.projectId)), truncated: dated.truncated || undated.truncated };
   const byMember = groupCallsByMember(calls.rows.map((c) => ({ id: c.id, crewMemberId: c.crewMemberId, projectId: c.projectId, status: c.status, startDate: c.startDate, endDate: c.endDate })));
   const facts = new Map<string, CrewMemberFacts>();
   for (const m of members.rows) facts.set(m.id, crewMemberFacts(m, byMember.get(m.id) ?? [], today));

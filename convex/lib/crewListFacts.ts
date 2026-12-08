@@ -109,7 +109,9 @@ export function inCrewSegment(facts: CrewMemberFacts, segment: CrewSegmentKey): 
     case "available":
       return facts.status === "AVAILABLE";
     case "onjob":
-      return facts.status === "ON_JOB" || facts.status === "UNCONFIRMED";
+      // A CONFIRMED call this week, whatever the status word: an Unconfirmed person with a
+      // confirmed call is on a job too, but an offer alone is not (they'd show a blank This week).
+      return (facts.status === "ON_JOB" || facts.status === "UNCONFIRMED") && facts.daysThisWeek > 0;
     case "unconfirmed":
       return facts.status === "UNCONFIRMED";
     case "inactive":

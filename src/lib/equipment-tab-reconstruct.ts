@@ -52,6 +52,7 @@ import {
   type UnitWithAssetSelect,
 } from "@/lib/project-equipment-reconstruct";
 import { optionalNotAddedCount, removedAccessoriesOf } from "@/lib/accessory-plan-row";
+import { buildInternalIndex, type InternalIndex } from "../../convex/lib/internalLine";
 import { indexChildren, indexUnits, reconstructScope } from "@/lib/project-line-item-tree-read";
 import {
   reconstructOverbookedStatus,
@@ -213,6 +214,8 @@ interface EquipmentContext {
   kitMap: Map<string, ConvexKit>;
   /** Each model's OPTIONAL catalog accessory keys (what `accessoryPlan.added` is keyed by). */
   optionalByModel: Map<string, string[]>;
+  /** Derived Internal verdicts for every line / group / category in the bundle (convex/lib/internalLine.ts). */
+  internalIndex: InternalIndex;
 }
 
 function buildContext(bundle: EquipmentTabBundleData): EquipmentContext {
@@ -248,6 +251,11 @@ function buildContext(bundle: EquipmentTabBundleData): EquipmentContext {
     bulkAssetMap,
     kitMap: new Map(bundle.kits.map((k) => [k.id, k as unknown as ConvexKit])),
     optionalByModel: new Map((bundle.optionalAccessories ?? []).map((o) => [o.modelId, o.keys])),
+    internalIndex: buildInternalIndex(
+      bundle.lineItems.map((d) => ({ id: d.id, internal: d.internal, groupId: d.groupId, categoryId: d.categoryId, parentLineItemId: d.parentLineItemId })),
+      bundle.groups.map((g) => ({ id: g.id, internal: g.internal, categoryId: g.categoryId })),
+      bundle.categories.map((c) => ({ id: c.id, internal: c.internal })),
+    ),
   };
 }
 
@@ -283,7 +291,17 @@ function attachScope(scopeRows: MappedLineItem[], ctx: EquipmentContext): LineIt
     ctx.bulkAssetMap,
     ctx.kitMap,
   ) as unknown as LineItemData[];
-  return attached.map((line) => withRemovedAccessories(line, ctx));
+  return attached.map((line) => withInternal(withRemovedAccessories(line, ctx), ctx));
+}
+
+/** Stamp the DERIVED Internal verdict on a line and, recursively, its children (never the stored flag). */
+function withInternal(line: LineItemData, ctx: EquipmentContext): LineItemData {
+  const verdict = ctx.internalIndex.line(line.id);
+  return {
+    ...line,
+    ...(verdict.internal ? { internal: true, internalSource: verdict.source } : {}),
+    ...(line.childLineItems ? { childLineItems: line.childLineItems.map((c) => withInternal(c, ctx)) } : {}),
+  };
 }
 
 // ─── View 1: getProjectCategories ────────────────────────────────────────────
@@ -325,12 +343,14 @@ function buildGroupData(
   lineItemsByGroupId: Map<string, MappedLineItem[]>,
   ctx: EquipmentContext,
 ): GroupData {
+  const verdict = ctx.internalIndex.group(g.id);
   return {
     id: g.id,
     title: g.title,
     description: g.description,
     quantity: g.quantity,
     price: g.price,
+    ...(verdict.internal ? { internal: true, internalSource: verdict.source } : {}),
     discount: g.discount,
     suggestedPrice: g.suggestedPrice,
     sortOrder: g.sortOrder,
@@ -462,6 +482,7 @@ export function reconstructProjectCategories(bundle: EquipmentTabBundleData): Ca
         name: cat.name,
         pricingDisplay: cat.pricingDisplay,
         subtitle: cat.subtitle,
+        ...(ctx.internalIndex.category(cat.id) ? { internal: true } : {}),
         sortOrder: cat.sortOrder,
         groups: catGroups,
         subHireGroupTargets: catSubHireGroups,

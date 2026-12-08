@@ -104,3 +104,32 @@ describe("summarizeJob", () => {
     expect(marginPercent(null, 10)).toBeNull();
   });
 });
+
+describe("Internal rows (a count, never money)", () => {
+  it("excludes an internal line from the amount and `unpriced`, and counts it", () => {
+    const s = summarizeBucket([line("a"), line("i", { internal: true, lineTotal: 500 }), line("u", { internal: true, unitPrice: null, lineTotal: null })], [], [], {});
+    expect(s.amount).toBe(10);
+    expect(s.unpriced).toBe(0);
+    expect(s.internal).toBe(2);
+    expect(s.lines).toBe(3);
+  });
+
+  it("an internal group bills nothing, is never unpriced, and counts its members", () => {
+    const g = group("g", { internal: true, price: null }, [line("m1", { internal: true }), line("m2", { internal: true })]);
+    const s = summarizeBucket([], [g], [], {});
+    expect(s.amount).toBeNull();
+    expect(s.unpriced).toBe(0);
+    expect(s.internal).toBe(2);
+  });
+
+  it("an internal member of a billable group is not charged as an extra", () => {
+    const m = line("x", { chargeAsExtra: true, internal: true, lineTotal: 40 });
+    expect(summarizeBucket([], [group("g", { price: 100 }, [m])], [], {}).amount).toBe(100);
+  });
+
+  it("summarizeJob sums the count across categories", () => {
+    const c = { id: "c", name: "c", sortOrder: 0, groups: [], lineItems: [line("i", { internal: true })] } as unknown as CategoryData;
+    const s = summarizeJob({ categories: [c], uncategorizedItems: [line("j", { internal: true })], orphanProjectGroups: [], orphanSubHireGroups: [], overbookedMap: {} });
+    expect(s.internal).toBe(2);
+  });
+});

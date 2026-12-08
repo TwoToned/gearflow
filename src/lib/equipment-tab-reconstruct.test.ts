@@ -284,3 +284,39 @@ describe("reconstructOverbookedRecord", () => {
     expect(rec["li1"]).toMatchObject({ overBy: 1 });
   });
 });
+
+describe("Internal verdicts are stamped from the one predicate (never the stored flag)", () => {
+  const cat = (id: string, internal?: true) => d({ id, organizationId: ORG, projectId: PROJ, name: id, sortOrder: 0, internal });
+  const grp = (id: string, categoryId: string, internal?: true) =>
+    d({ id, organizationId: ORG, projectId: PROJ, title: id, categoryId, quantity: 1, sortOrder: 0, internal });
+
+  it("stamps a line's own flag, a category-inherited line and group, and a kit child that follows its parent", () => {
+    const b = bundle({
+      categories: [cat("cInt", true), cat("cOk")],
+      groups: [grp("gInCatInt", "cInt"), grp("gOwn", "cOk", true), grp("gPlain", "cOk")],
+      lineItems: [
+        li({ id: "own", categoryId: "cOk", internal: true }),
+        li({ id: "inCat", categoryId: "cInt" }),
+        li({ id: "inGrp", groupId: "gOwn", categoryId: "cOk" }),
+        li({ id: "plain", groupId: "gPlain", categoryId: "cOk" }),
+        li({ id: "kit", categoryId: "cOk", internal: true, kitId: "k" }),
+        li({ id: "kitKid", categoryId: "cOk", parentLineItemId: "kit", isKitChild: true }),
+      ],
+    });
+    const cats = reconstructProjectCategories(b);
+    const okCat = cats.find((c) => c.id === "cOk")!;
+    const intCat = cats.find((c) => c.id === "cInt")!;
+    expect(intCat.internal).toBe(true);
+    expect(okCat.internal).toBeUndefined();
+    expect(intCat.lineItems?.[0]).toMatchObject({ id: "inCat", internal: true, internalSource: "category" });
+    expect(intCat.groups[0]).toMatchObject({ id: "gInCatInt", internal: true, internalSource: "category" });
+    const gOwn = okCat.groups.find((g) => g.id === "gOwn")!;
+    expect(gOwn).toMatchObject({ internal: true, internalSource: "group" });
+    expect(gOwn.lineItems?.[0]).toMatchObject({ id: "inGrp", internal: true, internalSource: "group" });
+    expect(okCat.groups.find((g) => g.id === "gPlain")!.lineItems?.[0].internal).toBeUndefined();
+    const own = okCat.lineItems?.find((l) => l.id === "own");
+    expect(own).toMatchObject({ internal: true, internalSource: "line" });
+    const kit = okCat.lineItems?.find((l) => l.id === "kit");
+    expect(kit?.childLineItems?.[0]).toMatchObject({ id: "kitKid", internal: true, internalSource: "parent" });
+  });
+});

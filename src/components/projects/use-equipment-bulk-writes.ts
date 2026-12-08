@@ -122,6 +122,32 @@ export function useEquipmentLineCopyWrites({
     }
   };
 
+  /**
+   * `Mark internal` / `Make it billable` on lines, a Project Group or a category: ONE write, ONE exact Undo. The server's
+   * refusal (`PRICING_LOCKED` names the priced rows, `INTERNAL_SECTION_MIXED` …) is shown as it is, never reworded.
+   */
+  const setInternal = async (target: "lines" | "group" | "category", ids: string[], internal: boolean, what: string, after?: () => void) => {
+    try {
+      const res = await lineItemWrites.setInternal(projectId, target, ids, internal);
+      invalidate();
+      if (res.changed === 0) {
+        toast.message(internal ? `${what} is already Internal` : `${what} is already billable`);
+        return;
+      }
+      after?.();
+      announceListWrite({
+        title: internal ? `Marked ${what} Internal: the client will not see or be charged for it` : `${what} is billable again`,
+        undoneTitle: internal ? `${what} is billable again` : `Marked ${what} Internal again`,
+        performUndo: async () => {
+          await lineItemWrites.undoInternal(res.auditId);
+          invalidate();
+        },
+      });
+    } catch (e) {
+      showError(e, { fallbackTitle: internal ? "Could not mark it Internal" : "Could not make it billable" });
+    }
+  };
+
   const syncKit = async (lineItemId: string) => {
     try {
       const r = await lineItemWrites.resyncProjectKits(projectId, lineItemId);
@@ -210,5 +236,5 @@ export function useEquipmentLineCopyWrites({
     }
   };
 
-  return { duplicateLine, setChargeAsExtra, syncKit, setKitPricing, setSaleSource, setKitMemberQuantity, removeKitMember };
+  return { duplicateLine, setChargeAsExtra, setInternal, syncKit, setKitPricing, setSaleSource, setKitMemberQuantity, removeKitMember };
 }

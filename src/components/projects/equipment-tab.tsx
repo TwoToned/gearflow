@@ -1398,6 +1398,16 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     duplicateLine: canDragEquipment ? (item) => void lineCopyWrites.duplicateLine(item.id) : undefined,
     // Money: absent on a locked job (the server refuses it too).
     setChargeAsExtra: canDragEquipment && !moneyLocked ? (item, extra) => void lineCopyWrites.setChargeAsExtra(item.id, extra) : undefined,
+    // Not hidden on a locked job: the server decides (PRICING_LOCKED names the priced rows) and the toast shows its message.
+    toggleLineInternal: canDragEquipment
+      ? (item) => void lineCopyWrites.setInternal("lines", [item.id], !item.internal, item.description || item.model?.name || "The item")
+      : undefined,
+    toggleGroupInternal: canDragEquipment
+      ? (group) => void lineCopyWrites.setInternal("group", [group.id], !group.internal, group.title)
+      : undefined,
+    toggleCategoryInternal: canDragEquipment
+      ? (cat) => void lineCopyWrites.setInternal("category", [cat.id], !cat.internal, cat.name)
+      : undefined,
     syncKit: canDragEquipment ? (item) => void lineCopyWrites.syncKit(item.id) : undefined,
     // Pricing is locked on a locked job: the verb is absent then (the server refuses it too).
     setKitPricing: canDragEquipment && !moneyLocked ? (item, to) => void lineCopyWrites.setKitPricing(item.id, to) : undefined,

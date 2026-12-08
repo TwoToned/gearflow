@@ -9,12 +9,12 @@
  * Money fields are returned only when `showMoney` (the invoice-read line, the one
  * `canSeeJobCost` rule); otherwise they are ABSENT, never zero.
  */
+import { invoiceOverdueDays } from "./invoiceOverdue";
 import { JOB_SEGMENT_STATUSES } from "./projectSegments";
 
 export const CLIENT_SEGMENT_KEYS = ["all", "active", "quoting", "overdue", "archived"] as const;
 export type ClientSegmentKey = (typeof CLIENT_SEGMENT_KEYS)[number];
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 // The convention the old clients dashboard and detail page already used: a returned job is still live work.
 const CLOSED = new Set(["COMPLETED", "INVOICED", "CANCELLED"]);
 const QUOTING = new Set<string>(JOB_SEGMENT_STATUSES.quoting);
@@ -56,14 +56,14 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export function clientFacts(
   projects: ClientFactProject[],
   invoices: ClientFactInvoice[],
-  today: number,
+  now: number,
   showMoney: boolean,
 ): ClientFacts {
   const jobs = projects.filter((p) => !p.isTemplate);
   const open = jobs.filter((p) => !CLOSED.has(p.status ?? "ENQUIRY"));
   const quoting = jobs.filter((p) => QUOTING.has(p.status ?? "ENQUIRY"));
   const unpaid = invoices.filter((i) => i.status === "ISSUED" && i.paymentStatus !== "PAID");
-  const overdue = unpaid.filter((i) => i.dueDate != null && Math.floor(i.dueDate / DAY_MS) < today);
+  const overdue = unpaid.filter((i) => i.dueDate != null && invoiceOverdueDays(i.dueDate, now) > 0);
   const oldest = overdue.length ? Math.min(...overdue.map((i) => i.dueDate as number)) : null;
   const dues = unpaid.filter((i) => i.dueDate != null).map((i) => i.dueDate as number);
   const lastJobAt = jobs.reduce<number | null>((m, p) => (p.rentalStartDate != null && (m == null || p.rentalStartDate > m) ? p.rentalStartDate : m), null);
@@ -79,7 +79,7 @@ export function clientFacts(
     ...base,
     quoted: round2(quoting.reduce((s, p) => s + (p.total ?? 0), 0)),
     outstanding: round2(unpaid.reduce((s, i) => s + (i.total - (i.amountPaid ?? 0)), 0)),
-    overdueDays: oldest == null ? 0 : today - Math.floor(oldest / DAY_MS),
+    overdueDays: oldest == null ? 0 : invoiceOverdueDays(oldest, now),
     lifetime: round2(jobs.filter((p) => p.status !== "CANCELLED").reduce((s, p) => s + (p.total ?? 0), 0)),
     nextDue: dues.length ? Math.min(...dues) : null,
   };

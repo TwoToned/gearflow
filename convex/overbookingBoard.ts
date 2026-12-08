@@ -198,17 +198,33 @@ export const bundle = query({
     const requests = (await callerMayRead(ctx, orgId, "subHire"))
       ? (await loadSubHireRequests(ctx, orgId, { startMs: rangeStart, endMs: rangeEnd })).rows
       : [];
+    // Who each crew row is about, so two calls on one job are two different rows: only for a caller who may read
+    // crew (absent otherwise), each member org-checked (`by_cuid` is global).
+    const names = (await callerMayRead(ctx, orgId, "crew"))
+      ? await crewMemberNames(ctx, orgId, [...unconfirmedCrew, ...crewDoubleBookings].map((r) => r.crewMemberId))
+      : new Map<string, string>();
+    const named = <R extends { crewMemberId: string }>(r: R) => ({ ...r, crewMemberName: names.get(r.crewMemberId) });
     return {
       range,
       gearHard: gear.hard.map((r) => ({ ...r, cover: coverFor(r, requests) })),
       gearPencilled: gear.pencilled,
       saleStockToProcure,
       servicesMissingCrew,
-      unconfirmedCrew,
-      crewDoubleBookings,
+      unconfirmedCrew: unconfirmedCrew.map(named),
+      crewDoubleBookings: crewDoubleBookings.map(named),
     };
   },
 });
+
+/** id -> `First Last` for the crew members named on the board's crew rows (org-checked; a foreign or missing id is absent). */
+async function crewMemberNames(ctx: QueryCtx, orgId: string, ids: string[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  for (const id of new Set(ids)) {
+    const m = await ctx.db.query("crewMembers").withIndex("by_cuid", (q) => q.eq("id", id)).first();
+    if (m && m.organizationId === orgId) names.set(id, `${m.firstName} ${m.lastName}`.trim());
+  }
+  return names;
+}
 
 /** The requested sub-hire items that cover a hard gear row: same model, window overlapping the row's span. */
 export function coverFor(row: { modelId: string; spanStart: number; spanEnd: number }, requests: SubHireRequest[]) {

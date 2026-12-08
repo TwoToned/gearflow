@@ -1367,6 +1367,22 @@ async function expandCustomItemAccessories(
   });
 }
 
+type AddMoneyFields = { unitPrice?: number; discount?: number; discountMode?: unknown; taxRate?: number };
+
+/** The money rules of a custom add: an Internal line writes no money at all; a locked LIVE version defaults the
+ *  price to $0 (no amount, no entry shape, no tax override). Returns whether the lock defaulted it to zero. */
+function applyAddMoneyRules(fields: AddMoneyFields, internal: boolean, project: Doc<"projects">, versionId: string): boolean {
+  if (internal) clearLineMoney(fields); // Internal: no price, ever, locked or not
+  const defaultToZero = !internal && defaultsToZeroOnInsert(project, versionId);
+  if (defaultToZero) {
+    fields.unitPrice = 0;
+    fields.discount = undefined;
+    fields.discountMode = undefined; // #1012: no amount, no entry shape
+    fields.taxRate = undefined; // T3 (#1091) — same lock treatment as discount
+  }
+  return defaultToZero;
+}
+
 export const addCustomNative = mutation({
   returns: v.object({ id: v.string() }),
   args: {
@@ -1436,14 +1452,7 @@ export const addCustomNative = mutation({
       orgId: organizationId, projectId, versionId: targetVersionId,
       line: { type: "EQUIPMENT", isCustomItem: true, isOptional: fields.isOptional }, categoryId: fields.categoryId, groupId: fields.groupId, internal,
     });
-    if (internalVerdict.effective) clearLineMoney(fields); // Internal: no price, ever, locked or not
-    const defaultToZero = !internalVerdict.effective && defaultsToZeroOnInsert(project, targetVersionId);
-    if (defaultToZero) {
-      fields.unitPrice = 0;
-      fields.discount = undefined;
-      fields.discountMode = undefined; // #1012: no amount, no entry shape
-      fields.taxRate = undefined; // T3 (#1091) — same lock treatment as discount
-    }
+    const defaultToZero = applyAddMoneyRules(fields, internalVerdict.effective, project, targetVersionId);
 
     assertLineMoneyFields(fields); // reject NaN/Infinity/out-of-range before it reaches recalc
     // #1012: `discountMode` describes `discount` — it never lands without one.
@@ -1532,66 +1541,73 @@ export async function assertLineAvailable(
   ctx: MutationCtx,
   a: { orgId: string; projectId: string; modelId: string; assetId?: string; quantity: number; window: { start: number | null; end: number | null } },
 ): Promise<void> {
-  const { orgId: organizationId, projectId, modelId, assetId, quantity, window } = a;
-  const fields = { modelId, assetId, quantity };
-  const addProjectWindow = window;
-  const { start: rentalStart, end: rentalEnd } = addProjectWindow;
-  const hasDates = rentalStart != null && rentalEnd != null;
+  if (a.assetId) await assertAssetAvailable(ctx, { ...a, assetId: a.assetId });
+  else await assertModelStockAvailable(ctx, a);
+}
 
-  if (fields.assetId) {
-    // (a) Kit membership — a kit asset must be booked via the kit workflow.
-    const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", fields.assetId!)).unique();
-    if (asset && asset.organizationId === organizationId && asset.kitId) {
-      const kit = await getKitByCuid(ctx, asset.kitId!);
-      const kitTag = kit && kit.organizationId === organizationId ? kit.assetTag : asset.kitId;
-      throw assetInKitError(kitTag);
-    }
-    // (b) Dated double-booking across overlapping projects (legacy line OR unit).
-    if (hasDates) {
-      const conflict = await findAssetConflict(ctx, {
-        assetId: fields.assetId,
-        orgId: organizationId,
-        excludeProjectId: projectId,
-        rentalStart,
-        rentalEnd,
-      });
-      if (conflict) {
-        throw new ConvexError({
-          code: "ASSET_DOUBLE_BOOKED",
-          message: `This asset is booked on ${conflict.projectNumber} — ${conflict.name} during those dates.`,
-        });
-      }
-    }
-    // (c) Permanently unavailable (retired / lost).
-    if (asset && asset.organizationId === organizationId && (asset.status === "RETIRED" || asset.status === "LOST" || asset.status === "SOLD")) {
-      throw new ConvexError({
-        code: "ASSET_UNAVAILABLE",
-        message: `This asset is marked ${asset.status.replace("_", " ").toLowerCase()}.`,
-        hint: asset.status === "LOST"
-          ? "Find the asset and mark it Available, or pick a different one."
-          : "Retired assets cannot be booked. Pick a different asset.",
-      });
-    }
-  } else {
-    // Model-level — enforce quantity against effective stock.
-    const bundle = await loadModelAvailabilityBundle(ctx, fields.modelId, organizationId);
-    if (bundle.model) {
-      const { available, booked, unavailable, totalStock } = computeModelAvailability(bundle, {
-        rentalStart,
-        rentalEnd,
-        excludeProjectId: projectId,
-      });
-      if (fields.quantity > available) {
-        const detail = unavailable > 0
-          ? `${booked} booked, ${unavailable} unavailable, ${totalStock} total`
-          : `${booked} already booked out of ${totalStock} total`;
-        throw new ConvexError({
-          code: "INSUFFICIENT_STOCK",
-          message: `Only ${available} of ${fields.quantity} requested are free during those dates.`,
-          hint: `Stock: ${detail}. Reduce the quantity, change the dates, or add a sub-hire to cover the gap.`,
-        });
-      }
-    }
+type AvailabilityArgs = { orgId: string; projectId: string; modelId: string; quantity: number; window: { start: number | null; end: number | null } };
+
+/** Asset branch: (a) kit membership, (b) dated double-booking, (c) permanently unavailable. */
+async function assertAssetAvailable(ctx: MutationCtx, a: AvailabilityArgs & { assetId: string }): Promise<void> {
+  const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", a.assetId)).unique();
+  const own = asset && asset.organizationId === a.orgId ? asset : null;
+  if (own?.kitId) await throwAssetInKit(ctx, own.kitId, a.orgId); // (a) a kit asset must be booked via the kit workflow
+  await assertNoAssetDoubleBooking(ctx, a); // (b)
+  if (own) assertAssetNotRetired(own); // (c)
+}
+
+/** (a) Kit membership — names the kit by tag. */
+async function throwAssetInKit(ctx: MutationCtx, kitId: string, orgId: string): Promise<never> {
+  const kit = await getKitByCuid(ctx, kitId);
+  throw assetInKitError(kit && kit.organizationId === orgId ? kit.assetTag : kitId);
+}
+
+/** (b) Dated double-booking across overlapping projects (legacy line OR unit). */
+async function assertNoAssetDoubleBooking(ctx: MutationCtx, a: AvailabilityArgs & { assetId: string }): Promise<void> {
+  const { start: rentalStart, end: rentalEnd } = a.window;
+  if (rentalStart == null || rentalEnd == null) return;
+  const conflict = await findAssetConflict(ctx, { assetId: a.assetId, orgId: a.orgId, excludeProjectId: a.projectId, rentalStart, rentalEnd });
+  if (conflict) {
+    throw new ConvexError({
+      code: "ASSET_DOUBLE_BOOKED",
+      message: `This asset is booked on ${conflict.projectNumber} — ${conflict.name} during those dates.`,
+    });
+  }
+}
+
+const UNBOOKABLE_ASSET_STATUSES: ReadonlySet<string> = new Set(["RETIRED", "LOST", "SOLD"]);
+
+/** (c) Permanently unavailable (retired / lost / sold). */
+function assertAssetNotRetired(asset: Doc<"assets">): void {
+  const status = asset.status ?? "";
+  if (!UNBOOKABLE_ASSET_STATUSES.has(status)) return;
+  throw new ConvexError({
+    code: "ASSET_UNAVAILABLE",
+    message: `This asset is marked ${status.replace("_", " ").toLowerCase()}.`,
+    hint: status === "LOST"
+      ? "Find the asset and mark it Available, or pick a different one."
+      : "Retired assets cannot be booked. Pick a different asset.",
+  });
+}
+
+/** Model-level branch — enforce quantity against effective stock. */
+async function assertModelStockAvailable(ctx: MutationCtx, a: AvailabilityArgs): Promise<void> {
+  const bundle = await loadModelAvailabilityBundle(ctx, a.modelId, a.orgId);
+  if (!bundle.model) return;
+  const { available, booked, unavailable, totalStock } = computeModelAvailability(bundle, {
+    rentalStart: a.window.start,
+    rentalEnd: a.window.end,
+    excludeProjectId: a.projectId,
+  });
+  if (a.quantity > available) {
+    const detail = unavailable > 0
+      ? `${booked} booked, ${unavailable} unavailable, ${totalStock} total`
+      : `${booked} already booked out of ${totalStock} total`;
+    throw new ConvexError({
+      code: "INSUFFICIENT_STOCK",
+      message: `Only ${available} of ${a.quantity} requested are free during those dates.`,
+      hint: `Stock: ${detail}. Reduce the quantity, change the dates, or add a sub-hire to cover the gap.`,
+    });
   }
 }
 

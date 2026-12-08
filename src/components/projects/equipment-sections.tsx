@@ -478,6 +478,20 @@ function openVerbs(h: EquipmentHandlers, item: LineItemData, inGroup: boolean): 
   };
 }
 
+/** The verbs a row offers only when the tab wired the handler: task link, optional, sell / unsell, Internal. */
+function optionalVerbs(
+  h: EquipmentHandlers,
+  item: LineItemData,
+): Pick<GearLineActionCtx, "onAttachToTask" | "onToggleOptional" | "onUnsell" | "onSellFromFleet" | "onToggleInternal"> {
+  return {
+    onAttachToTask: h.attachToTask ? () => h.attachToTask?.(item) : undefined,
+    onToggleOptional: h.toggleLineOptional ? () => h.toggleLineOptional?.(item) : undefined,
+    onUnsell: h.unsellLine ? () => h.unsellLine?.(item) : undefined,
+    onSellFromFleet: h.sellFromFleet ? () => h.sellFromFleet?.(item) : undefined,
+    onToggleInternal: h.toggleLineInternal ? () => h.toggleLineInternal?.(item) : undefined,
+  };
+}
+
 function gearMenu(item: LineItemData, c: Ctx, where: LineWhere, model: ReturnType<typeof equipmentRowModel>, over: OverbookedInfo | null | undefined, hasOpenMarker: boolean): ActionMenuSpec {
   const h = c.handlers;
   const place: Placement = { categoryId: where.catId, groupId: where.groupId };
@@ -491,20 +505,16 @@ function gearMenu(item: LineItemData, c: Ctx, where: LineWhere, model: ReturnTyp
       onMoveToCategory: () => h.moveLineToCategory(item.id, where.catId),
       onMoveToGroup: () => h.moveLineToGroup(item.id, where.groupId),
       onEditAccessories: canEditPlan(c, item) ? () => h.editAccessories(item) : undefined,
-      onAttachToTask: h.attachToTask ? () => h.attachToTask?.(item) : undefined,
       onSubHireShortfall: h.subHireShortfall && canSubHireShortfall(item, over) ? () => h.subHireShortfall?.(item, over!.overBy) : undefined,
       shortBy: over?.overBy,
-      onToggleOptional: h.toggleLineOptional ? () => h.toggleLineOptional?.(item) : undefined,
-      onUnsell: h.unsellLine ? () => h.unsellLine?.(item) : undefined,
-      onSellFromFleet: h.sellFromFleet ? () => h.sellFromFleet?.(item) : undefined,
       ...copyVerbs(h, item),
       ...openVerbs(h, item, where.inGroup),
+      ...optionalVerbs(h, item),
       onMarker: (s) => h.setMarker(item.id, s),
       onReportIssue: item.status === "CHECKED_OUT" ? () => h.reportIssue(item) : undefined,
       onTogglePriceReveal: () => h.toggleLinePriceReveal(item),
       onToggleGroupDisclosure: () => h.toggleLineDisclosure(item),
       onToggleRoiExclusion: () => h.toggleLineRoi(item),
-      onToggleInternal: h.toggleLineInternal ? () => h.toggleLineInternal?.(item) : undefined,
       onRemove: () => h.removeLine(item.id),
       extraItems: customUnitItems(item, c, over),
     },

@@ -72,9 +72,14 @@ export function canChargeAsExtra(line: ExtraCandidate, opts?: ExtraOpts): boolea
  * the group's bundle? `groupPriced` is `bundlePrice > 0`, the same test everything else uses.
  */
 export function billsAsGroupExtra(line: ExtraCandidate, groupPriced: boolean, opts?: ExtraOpts): boolean {
-  if (opts?.internal || line.internal === true) return false;
-  if (line.groupId == null || line.subHireId != null || isTextLine(line)) return false;
-  if (line.isOptional || line.isKitChild || line.status === "CANCELLED") return false;
+  if (!isExtraEligible(line, opts)) return false;
   if (isChargeAsExtraFlag(line.chargeAsExtra)) return true;
   return !groupPriced && line.isCustomItem === true;
+}
+
+/** The structural half of `billsAsGroupExtra`: a grouped, non-Internal, non-text, non-optional, non-child live line. */
+function isExtraEligible(line: ExtraCandidate, opts?: ExtraOpts): boolean {
+  if (opts?.internal || line.internal === true) return false;
+  if (line.groupId == null || line.subHireId != null || isTextLine(line)) return false;
+  return !(line.isOptional || line.isKitChild || line.status === "CANCELLED");
 }

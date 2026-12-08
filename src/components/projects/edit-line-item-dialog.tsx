@@ -136,6 +136,32 @@ export function EditLineItemDialog(props: EditLineItemDialogProps) {
   );
 }
 
+/**
+ * Runs the item save and the Internal toggle in the order the server needs. Optional and Internal exclude each
+ * other, so leaving Internal comes BEFORE a patch that ticks Optional, and joining Internal comes AFTER a patch
+ * that unticks it. `onSubmit` may hand back a rejecting promise (the parent's `mutateAsync` rethrows after its own
+ * error toast); it is swallowed so a plain edit doesn't surface an unhandled rejection.
+ */
+function runSaveAroundInternal(save: () => unknown, internalChanged: boolean, internalOn: boolean, toggle: () => unknown): void {
+  const internalFirst = internalChanged && !internalOn;
+  // `false` = the Internal write failed and already said so: do not save on top of it.
+  const written = internalFirst ? Promise.resolve(toggle()).then((ok) => (ok === false ? undefined : save())) : save();
+  void Promise.resolve(written)
+    .then(() => (internalChanged && !internalFirst ? toggle() : undefined))
+    .catch(() => {});
+}
+
+/** The new placement when the category / group the form holds differs from where the line started; else null. */
+function placementMove(
+  next: { categoryId?: string | null; groupId?: string | null },
+  initial: { categoryId?: string | null; groupId?: string | null },
+): { categoryId: string | null; groupId: string | null } | null {
+  const categoryId = next.categoryId || null;
+  const groupId = next.groupId || null;
+  const changed = (initial.categoryId ?? null) !== categoryId || (initial.groupId ?? null) !== groupId;
+  return changed ? { categoryId, groupId } : null;
+}
+
 function EditLineItemDialogBody({
   item,
   kitHasAccessories,
@@ -231,30 +257,13 @@ function EditLineItemDialogBody({
   function handleSave(data: LineItemFormValues) {
     const save = () =>
       onSubmit(item.id, computeEditLineItemPayload(item, data, discountMode), overbookConfirmed, baseUpdatedAt);
-    const internalChanged = showInternal && internalOn !== ownInternal;
-    // Optional and Internal exclude each other, so the order matters: leaving Internal comes BEFORE a patch that ticks
-    // Optional, and joining Internal comes AFTER a patch that unticks it.
-    const internalFirst = internalChanged && !internalOn;
-    // `false` = the Internal write failed and already said so: do not save on top of it.
-    const written = internalFirst ? Promise.resolve(onToggleInternal!(item)).then((ok) => (ok === false ? undefined : save())) : save();
-
-    // `onSubmit` may hand back a rejecting promise (the parent's `mutateAsync`
-    // rethrows after its own error toast); swallow it so a plain edit doesn't
-    // surface an unhandled rejection.
-    void Promise.resolve(written)
-      .then(() => (internalChanged && !internalFirst ? onToggleInternal!(item) : undefined))
-      .catch(() => {});
+    runSaveAroundInternal(save, showInternal && internalOn !== ownInternal, internalOn, () => onToggleInternal!(item));
 
     if (showReporting && roiExcluded !== !!item.excludeFromRoi) onToggleRoi!(item);
 
     if (canEditPlacement) {
-      const nextCategoryId = categoryId || null;
-      const nextGroupId = groupId || null;
-      const placementChanged =
-        (initialCategoryId ?? null) !== nextCategoryId || (initialGroupId ?? null) !== nextGroupId;
-      if (placementChanged) {
-        onMove!(item.id, { categoryId: nextCategoryId, groupId: nextGroupId });
-      }
+      const move = placementMove({ categoryId, groupId }, { categoryId: initialCategoryId, groupId: initialGroupId });
+      if (move) onMove!(item.id, move);
     }
   }
 

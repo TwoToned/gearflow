@@ -67,10 +67,13 @@ function InternalRow({ item, onToggle }: { item: LineItemData; onToggle?: (item:
   );
 }
 
+/** Does the line carry serial units or a tagged asset (the row's Serials entry)? */
+const hasSerialsOf = (item: LineItemData): boolean => (item.units ?? []).length > 0 || !!item.asset?.assetTag;
+
 function RowContext({ item, comments, onToggleInternal }: { item: LineItemData; comments?: CommentTarget; onToggleInternal?: (item: LineItemData) => void }) {
-  const hasSerials = (item.units ?? []).length > 0 || !!item.asset?.assetTag;
+  const hasSerials = hasSerialsOf(item);
   const hasInternal = !!item.internal || internalVerb(item, onToggleInternal) != null;
-  if (!comments && !hasSerials && !hasInternal) return null;
+  if (![comments, hasSerials, hasInternal].some(Boolean)) return null;
   return (
     <div className="-mx-4 flex flex-col border-t border-line">
       <InternalRow item={item} onToggle={onToggleInternal} />

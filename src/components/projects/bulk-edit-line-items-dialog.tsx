@@ -124,7 +124,7 @@ export function BulkEditLineItemsDialog({
     }
   }, [open]);
 
-  const anyEnabled = pricingOn || discountOn || taxRateOn || notesOn || optionalOn || internalOn;
+  const anyEnabled = [pricingOn, discountOn, taxRateOn, notesOn, optionalOn, internalOn].some(Boolean);
   // Optional (offered to the client) and Internal (never shown to it) exclude each other.
   const optionalTicked = optionalOn && isOptional;
   const internalTicked = internalOn && internal;
@@ -302,30 +302,13 @@ export function BulkEditLineItemsDialog({
           </div>
 
           {/* Internal flag: its own write (setInternalNative), never part of the patch */}
-          <div className="flex items-start gap-3">
-            <Checkbox
-              id="bulk-internal-on"
-              checked={internalOn}
-              onCheckedChange={(v: boolean | "indeterminate") => setInternalOn(v === true)}
-              className="mt-1"
-            />
-            <div className="flex-1 space-y-1.5">
-              <Label htmlFor="bulk-internal-on">{INTERNAL_LABEL}</Label>
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={internal}
-                  onCheckedChange={(v: boolean | "indeterminate") => {
-                    setInternal(v === true);
-                    setInternalOn(true);
-                  }}
-                  disabled={!internalOn || optionalTicked}
-                />
-                <span className="text-muted">
-                  {internal ? "Never quoted or billed to the client" : "Back to billable"}
-                </span>
-              </label>
-            </div>
-          </div>
+          <InternalField
+            on={internalOn}
+            onOnChange={setInternalOn}
+            value={internal}
+            onValueChange={setInternal}
+            blocked={optionalTicked}
+          />
         </div>
 
         <DialogFooter>
@@ -338,5 +321,48 @@ export function BulkEditLineItemsDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The bulk dialog's Internal row: an enable toggle plus the value (Mark internal / Make it billable). */
+function InternalField({
+  on,
+  onOnChange,
+  value,
+  onValueChange,
+  blocked,
+}: {
+  on: boolean;
+  onOnChange: (on: boolean) => void;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  /** Optional is ticked, so Internal can't be set. */
+  blocked: boolean;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <Checkbox
+        id="bulk-internal-on"
+        checked={on}
+        onCheckedChange={(v: boolean | "indeterminate") => onOnChange(v === true)}
+        className="mt-1"
+      />
+      <div className="flex-1 space-y-1.5">
+        <Label htmlFor="bulk-internal-on">{INTERNAL_LABEL}</Label>
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox
+            checked={value}
+            onCheckedChange={(v: boolean | "indeterminate") => {
+              onValueChange(v === true);
+              onOnChange(true);
+            }}
+            disabled={!on || blocked}
+          />
+          <span className="text-muted">
+            {value ? "Never quoted or billed to the client" : "Back to billable"}
+          </span>
+        </label>
+      </div>
+    </div>
   );
 }

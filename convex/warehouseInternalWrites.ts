@@ -116,6 +116,15 @@ interface Subject {
   kind: "kit" | "gear" | "custom";
 }
 
+/** The serial / bin / quantity rules that follow once exactly one subject is chosen. */
+function assertSubjectDetails(a: { assetId?: string; bulkAssetId?: string; quantity: number }, kit: boolean, gear: boolean): void {
+  if ((a.assetId || a.bulkAssetId) && !gear) {
+    throw new ConvexError({ code: "INVALID_FIELD", message: "A serial or bin needs its model." });
+  }
+  if (a.assetId && a.bulkAssetId) throw new ConvexError({ code: "INVALID_FIELD", message: "Add a serial or a bin, not both." });
+  if ((kit || a.assetId) && a.quantity !== 1) throw new ConvexError({ code: "INVALID_FIELD", message: "A kit or a single serial is quantity 1." });
+}
+
 function classify(a: { kitId?: string; modelId?: string; assetId?: string; bulkAssetId?: string; description?: string; quantity: number }): Subject {
   const kit = !!a.kitId;
   const gear = !!a.modelId;
@@ -123,11 +132,7 @@ function classify(a: { kitId?: string; modelId?: string; assetId?: string; bulkA
   if ([kit, gear, custom].filter(Boolean).length !== 1) {
     throw new ConvexError({ code: "INVALID_FIELD", message: "Add exactly one of: a kit, a model (with an optional serial or bin), or a custom item." });
   }
-  if ((a.assetId || a.bulkAssetId) && !gear) {
-    throw new ConvexError({ code: "INVALID_FIELD", message: "A serial or bin needs its model." });
-  }
-  if (a.assetId && a.bulkAssetId) throw new ConvexError({ code: "INVALID_FIELD", message: "Add a serial or a bin, not both." });
-  if ((kit || a.assetId) && a.quantity !== 1) throw new ConvexError({ code: "INVALID_FIELD", message: "A kit or a single serial is quantity 1." });
+  assertSubjectDetails(a, kit, gear);
   return { kind: kit ? "kit" : gear ? "gear" : "custom" };
 }
 
@@ -201,15 +206,12 @@ export const addInternalNative = mutation({
   },
 });
 
-/** A model / serial / bin line: the same preflights the scan-add runs, then the insert and its accessories. */
-async function insertGearLine(
+/** The chosen serial / bin must be in the org and belong to the model; returns the serial (or null). */
+async function loadGearRefs(
   ctx: MutationCtx,
-  a: { orgId: string; projectId: string; modelId?: string; assetId?: string; bulkAssetId?: string; quantity: number; now: number; project: Doc<"projects"> },
-  base: Omit<Doc<"projectLineItems">, "_id" | "_creationTime">,
-): Promise<void> {
-  const modelId = a.modelId!;
-  await assertRefInOrg(ctx, "models", modelId, a.orgId);
-  await assertModelNotArchived(ctx, a.orgId, modelId);
+  a: { orgId: string; assetId?: string; bulkAssetId?: string },
+  modelId: string,
+): Promise<Doc<"assets"> | null> {
   let asset: Doc<"assets"> | null = null;
   if (a.assetId) {
     await assertRefInOrg(ctx, "assets", a.assetId, a.orgId);
@@ -221,6 +223,19 @@ async function insertGearLine(
     const bulk = await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", a.bulkAssetId!)).first();
     if (!bulk || bulk.modelId !== modelId) throw new ConvexError({ code: "INVALID_FIELD", message: "That bin is not this model." });
   }
+  return asset;
+}
+
+/** A model / serial / bin line: the same preflights the scan-add runs, then the insert and its accessories. */
+async function insertGearLine(
+  ctx: MutationCtx,
+  a: { orgId: string; projectId: string; modelId?: string; assetId?: string; bulkAssetId?: string; quantity: number; now: number; project: Doc<"projects"> },
+  base: Omit<Doc<"projectLineItems">, "_id" | "_creationTime">,
+): Promise<void> {
+  const modelId = a.modelId!;
+  await assertRefInOrg(ctx, "models", modelId, a.orgId);
+  await assertModelNotArchived(ctx, a.orgId, modelId);
+  const asset = await loadGearRefs(ctx, a, modelId);
   await assertTestTagAllowsCheckout(ctx, a.orgId, {
     assetIds: a.assetId ? [a.assetId] : [], bulkAssetIds: a.bulkAssetId ? [a.bulkAssetId] : [],
   });
@@ -243,6 +258,18 @@ async function insertGearLine(
 const notUndoable = () => new ConvexError({ code: "NOT_UNDOABLE", message: "That change can't be undone." });
 const stale = (why: string) => new ConvexError({ code: "UNDO_STALE", message: `Can't undo: ${why}` });
 
+/** The added line, only while it is exactly as the add left it: still Internal, not moved, not picked / prepped / sent out. */
+async function loadUndoableLine(ctx: MutationCtx, lineId: string, orgId: string, snapshot: Record<string, FieldValue>) {
+  const line = await loadLine(ctx, lineId, orgId);
+  if (!line) throw stale("the item is already gone.");
+  if (line.internal !== true) throw stale("the item is no longer Internal.");
+  const moved = PLACE_FIELDS.filter((f) => !sameValue(line[f], snapshot[f]));
+  if (moved.length > 0) throw stale("the item was moved or changed since.");
+  const children = await childrenOf(ctx, line);
+  if (!(await wholeLineIsUntouched(ctx, line, children))) throw stale("the item has been picked, prepped or sent out.");
+  return { line, children };
+}
+
 export const undoAddInternalNative = mutation({
   returns: v.object({ ok: v.boolean() }),
   args: { orgId: v.string(), auditId: v.string(), now: v.number(), actor: actorValidator },
@@ -260,18 +287,22 @@ export const undoAddInternalNative = mutation({
       auditId: a.auditId, actor, now: a.now, table: TABLE,
     });
     if (op.op !== "add" || op.rowId !== lineId || !op.snapshot) throw notUndoable();
-    const line = await loadLine(ctx, lineId, a.orgId);
-    if (!line) throw stale("the item is already gone.");
-    if (line.internal !== true) throw stale("the item is no longer Internal.");
-    const moved = PLACE_FIELDS.filter((f) => !sameValue(line[f], op.snapshot![f]));
-    if (moved.length > 0) throw stale("the item was moved or changed since.");
-    const children = await childrenOf(ctx, line);
-    if (!(await wholeLineIsUntouched(ctx, line, children))) throw stale("the item has been picked, prepped or sent out.");
+    const { line, children } = await loadUndoableLine(ctx, lineId, a.orgId, op.snapshot);
     for (const c of children) await deleteLineAndSlot(ctx, c, a.orgId);
     await deleteLineAndSlot(ctx, line, a.orgId);
     return { ok: true };
   },
 });
+
+/** A standalone Internal line on the live plan: a kit member / accessory, or a billable or non-live line, is refused. */
+async function assertRemovableHere(ctx: MutationCtx, line: Doc<"projectLineItems">, project: Doc<"projects">): Promise<void> {
+  if (line.isKitChild || line.parentLineItemId) {
+    throw new ConvexError({ code: "INTERNAL_INHERITED", message: "This item belongs to a kit or another item. Remove that one instead." });
+  }
+  if (!isLiveVersionRow(project, line.versionId) || !(await isLineEffectivelyInternal(ctx, line))) {
+    throw new ConvexError({ code: "NOT_INTERNAL", message: "Only an Internal item on the live plan can be removed here. Billable items are removed from the job's Equipment tab." });
+  }
+}
 
 export const removeInternalNative = mutation({
   returns: v.object({ projectId: v.string() }),
@@ -282,12 +313,7 @@ export const removeInternalNative = mutation({
     const line = await loadLine(ctx, a.id, a.orgId);
     if (!line) throw new ConvexError({ code: "NOT_FOUND", message: "This item was deleted by someone else. Refresh the page." });
     const project = await loadProject(ctx, line.projectId, a.orgId);
-    if (line.isKitChild || line.parentLineItemId) {
-      throw new ConvexError({ code: "INTERNAL_INHERITED", message: "This item belongs to a kit or another item. Remove that one instead." });
-    }
-    if (!isLiveVersionRow(project, line.versionId) || !(await isLineEffectivelyInternal(ctx, line))) {
-      throw new ConvexError({ code: "NOT_INTERNAL", message: "Only an Internal item on the live plan can be removed here. Billable items are removed from the job's Equipment tab." });
-    }
+    await assertRemovableHere(ctx, line, project);
     const children = await childrenOf(ctx, line);
     if (!(await wholeLineIsUntouched(ctx, line, children))) {
       throw new ConvexError({ code: "LINE_IN_PROGRESS", message: "This item has been picked, prepped or sent out. Return or de-prep it first." });

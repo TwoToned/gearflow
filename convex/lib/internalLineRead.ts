@@ -120,16 +120,19 @@ export async function resolveInternalOnAdd(
   },
 ): Promise<AddInternalVerdict> {
   const own = a.internal === true;
-  if (own) {
-    const check = canBeMarkedInternal(a.line);
-    if (!check.ok) throw new ConvexError({ code: check.code, message: check.message });
-  }
+  if (own) assertMarkable(a.line);
   if (!own && !a.categoryId && !a.groupId) return { own: undefined, effective: false };
   const rows = await loadVersionRows(ctx, a.versionId, a.orgId, a.projectId);
   const probe = { id: "__new__", internal: own ? (true as const) : undefined, groupId: a.groupId, categoryId: a.categoryId };
   const effective = buildInternalIndex([...rows.lines, probe], rows.groups, rows.categories).line(probe.id).internal;
   if (effective && !own && !mayLiveInInternalSection(a.line)) throw sectionMixed("This item");
   return { own: own ? true : undefined, effective };
+}
+
+/** Refuses `internal: true` on a line type that can't carry the flag (`canBeMarkedInternal`'s own code). */
+function assertMarkable(line: InternalMarkable): void {
+  const check = canBeMarkedInternal(line);
+  if (!check.ok) throw new ConvexError({ code: check.code, message: check.message });
 }
 
 export interface PlacementEdit {
@@ -144,6 +147,42 @@ export interface PlacementResult {
   plan: { lines: Doc<"projectLineItems">[]; groups: Doc<"projectGroups">[] };
   /** Lines that become billable by this move on a locked LIVE version with no stored total: stamped `pricedUnderLock`. */
   stamp: Doc<"projectLineItems">[];
+}
+
+/** The version's rows with the edit's new placement applied to a COPY (nothing is written). */
+function applyPlacement(rows: { lines: Doc<"projectLineItems">[]; groups: Doc<"projectGroups">[] }, edit: PlacementEdit) {
+  const movedLine = new Map((edit.lines ?? []).map((m) => [m.line.id, m]));
+  const movedGroup = new Map((edit.groups ?? []).map((m) => [m.group.id, m]));
+  const lines = rows.lines.map((l) => {
+    const m = movedLine.get(l.id);
+    return m ? { ...l, categoryId: m.categoryId ?? undefined, groupId: m.groupId ?? undefined } : l;
+  });
+  const groups = rows.groups.map((g) => {
+    const m = movedGroup.get(g.id);
+    return m ? { ...g, categoryId: m.categoryId ?? undefined } : g;
+  });
+  return { lines, groups };
+}
+
+type InternalIndex = ReturnType<typeof buildInternalIndex>;
+
+/** A line that flips INTO an Internal section must be allowed to live there (`INTERNAL_SECTION_MIXED`). */
+function assertFlipsMayLiveInternal(flipped: Doc<"projectLineItems">[], after: InternalIndex): void {
+  for (const l of flipped) {
+    if (after.line(l.id).internal && !mayLiveInInternalSection(l)) throw sectionMixed(l.description || "This item");
+  }
+}
+
+/** Flipped lines that become billable on a locked LIVE version with no stored total (they get `pricedUnderLock`). */
+function linesBecomingBillable(
+  project: Doc<"projects">,
+  versionId: string,
+  flipped: Doc<"projectLineItems">[],
+  before: InternalIndex,
+  after: InternalIndex,
+): Doc<"projectLineItems">[] {
+  if (!(project.pricingLocked === true && isLiveVersionRow(project, versionId))) return [];
+  return flipped.filter((l) => before.line(l.id).internal && !after.line(l.id).internal && !l.lineTotal && !l.isKitChild && !l.parentLineItemId && !isTextLine(l));
 }
 
 /**
@@ -163,26 +202,12 @@ export async function guardPlacement(
   if (!project || project.organizationId !== a.orgId) return none;
   const rows = await loadVersionRows(ctx, a.versionId, a.orgId, a.projectId);
   const before = internalIndexOf(rows);
-  const movedLine = new Map((a.edit.lines ?? []).map((m) => [m.line.id, m]));
-  const movedGroup = new Map((a.edit.groups ?? []).map((m) => [m.group.id, m]));
-  const lines = rows.lines.map((l) => {
-    const m = movedLine.get(l.id);
-    return m ? { ...l, categoryId: m.categoryId ?? undefined, groupId: m.groupId ?? undefined } : l;
-  });
-  const groups = rows.groups.map((g) => {
-    const m = movedGroup.get(g.id);
-    return m ? { ...g, categoryId: m.categoryId ?? undefined } : g;
-  });
+  const { lines, groups } = applyPlacement(rows, a.edit);
   const after = buildInternalIndex(lines, groups, rows.categories);
   const plan = planInternalFlip(before, after, rows.lines, rows.groups);
-  for (const l of plan.lines) {
-    if (after.line(l.id).internal && !mayLiveInInternalSection(l)) throw sectionMixed(l.description || "This item");
-  }
+  assertFlipsMayLiveInternal(plan.lines, after);
   assertInternalChangeAllowed(project, a.versionId, plan);
-  const locked = project.pricingLocked === true && isLiveVersionRow(project, a.versionId);
-  const stamp = locked
-    ? plan.lines.filter((l) => before.line(l.id).internal && !after.line(l.id).internal && !l.lineTotal && !l.isKitChild && !l.parentLineItemId && !isTextLine(l))
-    : [];
+  const stamp = linesBecomingBillable(project, a.versionId, plan.lines, before, after);
   return { plan, stamp };
 }
 

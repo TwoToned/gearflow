@@ -64,20 +64,65 @@ function PickList({ search, picked, onPick }: { search: AddInternalDialogProps["
   );
 }
 
+/** Is there something to add: a picked model / kit, or a custom description of 1..500 characters? */
+function isSubjectReady(mode: Mode, picked: InternalPick | null, description: string): boolean {
+  if (mode !== "custom") return picked !== null;
+  const words = description.trim();
+  return words.length > 0 && words.length <= 500;
+}
+
+/** The write's input for the chosen subject (a custom item, a kit or a model), or null with nothing picked. */
+function buildInput(mode: Mode, picked: InternalPick | null, description: string, categoryId: string, quantity: number): AddInternalInput | null {
+  const base = { quantity, ...(categoryId ? { categoryId } : {}) };
+  if (mode === "custom") return { ...base, description: description.trim() };
+  if (!picked) return null;
+  return { ...base, ...(picked.kind === "kit" ? { kitId: picked.id } : { modelId: picked.id }) };
+}
+
+function DescriptionField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor="internal-description">Description</Label>
+      <Input id="internal-description" value={value} onChange={(e) => onChange(e.target.value)} maxLength={500} placeholder="e.g. Gaffer tape, spare cables" />
+    </div>
+  );
+}
+
+function QuantityField({ value, disabled, invalid, onChange }: { value: string; disabled: boolean; invalid: boolean; onChange: (value: string) => void }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor="internal-qty">Quantity</Label>
+      <Input id="internal-qty" inputMode="numeric" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} aria-invalid={invalid} />
+    </div>
+  );
+}
+
+function SectionField({ categories, value, onChange }: { categories: AddInternalDialogProps["categories"]; value: string; onChange: (value: string) => void }) {
+  if (categories.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor="internal-category">Section</Label>
+      <NativeSelect id="internal-category" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{categories[0].name} (default)</option>
+        {categories.slice(1).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </NativeSelect>
+    </div>
+  );
+}
+
 function Body({ categories, search, pending, onSubmit, onCancel }: Omit<AddInternalDialogProps, "open" | "onOpenChange"> & { onCancel: () => void }) {
   const [mode, setMode] = useState<Mode>("stock");
   const [picked, setPicked] = useState<InternalPick | null>(null);
   const [description, setDescription] = useState("");
   const [qty, setQty] = useState("1");
   const [categoryId, setCategoryId] = useState("");
-  const quantity = picked?.kind === "kit" && mode === "stock" ? 1 : parseQuantity(qty);
-  const subject = mode === "custom" ? description.trim().length > 0 && description.trim().length <= 500 : picked !== null;
-  const ready = subject && quantity !== null;
+  const kitPicked = mode === "stock" && picked?.kind === "kit";
+  const quantity = kitPicked ? 1 : parseQuantity(qty);
+  const ready = isSubjectReady(mode, picked, description) && quantity !== null;
   const submit = () => {
     if (!ready || quantity === null) return;
-    const base = { quantity, ...(categoryId ? { categoryId } : {}) };
-    if (mode === "custom") return void onSubmit({ ...base, description: description.trim() });
-    if (picked) void onSubmit({ ...base, ...(picked.kind === "kit" ? { kitId: picked.id } : { modelId: picked.id }) });
+    const input = buildInput(mode, picked, description, categoryId, quantity);
+    if (input) void onSubmit(input);
   };
   return (
     <div className="flex flex-col gap-4">
@@ -91,27 +136,10 @@ function Body({ categories, search, pending, onSubmit, onCancel }: Omit<AddInter
       {mode === "stock" ? (
         <PickList search={search} picked={picked} onPick={setPicked} />
       ) : (
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="internal-description">Description</Label>
-          <Input id="internal-description" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} placeholder="e.g. Gaffer tape, spare cables" />
-        </div>
+        <DescriptionField value={description} onChange={setDescription} />
       )}
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="internal-qty">Quantity</Label>
-        <Input
-          id="internal-qty" inputMode="numeric" value={mode === "stock" && picked?.kind === "kit" ? "1" : qty}
-          disabled={mode === "stock" && picked?.kind === "kit"} onChange={(e) => setQty(e.target.value)} aria-invalid={quantity === null}
-        />
-      </div>
-      {categories.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="internal-category">Section</Label>
-          <NativeSelect id="internal-category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            <option value="">{categories[0].name} (default)</option>
-            {categories.slice(1).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </NativeSelect>
-        </div>
-      )}
+      <QuantityField value={kitPicked ? "1" : qty} disabled={kitPicked} invalid={quantity === null} onChange={setQty} />
+      <SectionField categories={categories} value={categoryId} onChange={setCategoryId} />
       <div className="flex justify-end gap-2">
         <Button variant="line" onClick={onCancel}>Cancel</Button>
         <Button disabled={!ready || pending} loading={pending} onClick={submit}>Add {INTERNAL_LABEL} gear</Button>

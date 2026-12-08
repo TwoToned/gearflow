@@ -178,11 +178,17 @@ export function stageOf(item: LineItemData): GearStageKey | undefined {
   return undefined;
 }
 
+/** The one billing word a row carries: Internal (with its source), added after the lock, or unpriced. */
+function billingFlag(item: LineItemData): RowFlag | null {
+  if (item.internal) return { label: internalSourceLabel(item.internalSource ?? "line"), tone: "neutral" };
+  if (item.pricedUnderLock) return { label: "Added after lock", tone: "warning" };
+  return isUnpricedLine(item) ? { label: "Unpriced", tone: "warning" } : null;
+}
+
 function pricingFlags(item: LineItemData, ctx: EquipmentRowCtx): RowFlag[] {
   const out: RowFlag[] = [];
-  if (item.internal) out.push({ label: internalSourceLabel(item.internalSource ?? "line"), tone: "neutral" });
-  else if (item.pricedUnderLock) out.push({ label: "Added after lock", tone: "warning" });
-  else if (isUnpricedLine(item)) out.push({ label: "Unpriced", tone: "warning" });
+  const billing = billingFlag(item);
+  if (billing) out.push(billing);
   if (item.isOptional) out.push({ label: "Optional", tone: "warning" });
   if (!item.isContainerLineItem && ctx.inRollupCategory) {
     out.push(item.revealPriceInRollup ? { label: "Price shown", tone: "info" } : { label: "Price hidden", tone: "neutral" });

@@ -375,8 +375,8 @@ async function buildOrgNotifications(ctx: BuildContext): Promise<NotificationToS
     now: now.getTime(),
   });
   for (const row of expiringQuotes) {
-    const daysLeft = row.daysLeft ?? 0;
-    const expired = daysLeft <= 0;
+    // The quote rule (`validUntil < now`), from the read: a quote on its last day is not expired yet.
+    const expired = row.expired;
     const bucket = expired ? "expired" : "soon";
     const key = `quote-expiring:${row.quoteId}:${bucket}`;
     out.push({
@@ -394,7 +394,7 @@ async function buildOrgNotifications(ctx: BuildContext): Promise<NotificationToS
           clientName: row.clientName,
           version: row.version,
           total: row.total,
-          daysLeft,
+          daysLeft: row.daysLeft ?? 0,
           expired,
         }),
     });

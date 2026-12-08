@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
 import { callerMayRead, requireOrgReadFor } from "./lib/auth";
 import { effectiveQuoteStatus, projectLiveRevision } from "./lib/quoteState";
-import { QUOTE_EXPIRING_SOON_DAYS, daysUntilValidUntil } from "./lib/quoteDates";
+import { QUOTE_EXPIRING_SOON_DAYS, daysUntilValidUntil, isPastValidUntil } from "./lib/quoteDates";
 import type { Doc } from "./_generated/dataModel";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { invoiceOutstanding, isInvoiceOverdue } from "./lib/invoiceOverdue";
@@ -372,6 +372,9 @@ export const expiringForNotifications = query({
         version: row.version,
         validUntil: row.validUntil,
         daysLeft: row.daysLeft,
+        // Expired is the quote rule (`effectiveQuoteStatus`: `validUntil < now`), never `daysLeft <= 0`:
+        // a quote valid until tonight has `daysLeft` 0 and is still live all day.
+        expired: isPastValidUntil(row.validUntil, now),
         total: row.total,
       }));
   },

@@ -14,7 +14,7 @@
 | `flagged_asset` | Project line item in FLAGGED_FAULTY/FLAGGED_TT_OVERDUE | `/warehouse/{projectId}` |
 | `incident_report` | New/open MaintenanceRecord with `incidentType` set (Report Issue or an immediate check-item FAIL) — see FEATUREDOCS/64 | `/warehouse/{projectId}` or `/maintenance/{id}` |
 | `pending_join_requests` | Pending `PendingOrgJoinRequest` rows (B2, #1094) — owner/admin viewers only | `/settings/team` |
-| `quote_expiring` | Live SENT/EXPIRED quote with `validUntil` inside `QUOTE_EXPIRING_SOON_DAYS` (7 days), or already past it (#1225, Q2) — `invoice:read` holders only | `/projects/{projectId}?tab=finance` |
+| `quote_expiring` | Live SENT/EXPIRED quote with `validUntil` inside `QUOTE_EXPIRING_SOON_DAYS` (7 days), or already past it (#1225, Q2) — `invoice:read` holders only. "Expired" is the quote rule (`isPastValidUntil`: `validUntil < now`, the `expired` field `financeOrg.expiringForNotifications` returns), never `daysLeft <= 0`: a quote valid until tonight is still `Expiring soon`, and its email says it `expires today` | `/projects/{projectId}?tab=finance` |
 
 `low_stock` and `expiring_cert` are gone — they never shipped past the trigger column (no
 `AppNotification` branch, no preference flag ever existed for either), so they're removed

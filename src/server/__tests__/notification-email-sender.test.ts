@@ -112,6 +112,7 @@ function seedExpiringQuote(daysLeft: number) {
       version: 2,
       validUntil: NOW_MS + daysLeft * DAY,
       daysLeft,
+      expired: daysLeft < 0,
       total: 5000,
     },
   ];

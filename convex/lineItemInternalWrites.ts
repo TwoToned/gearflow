@@ -10,14 +10,12 @@ import { assertAuditIdFree, writeActivityLog } from "./lib/audit";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
 import { recalcProjectTotals } from "./lib/recalc";
 import { resolveOrgDefaultTaxRate } from "./lib/orgSettings";
-import { internalIndexOf, loadVersionRows, type VersionRows } from "./lib/internalLineRead";
-import { isItemizedKitParent, syncItemizedKitTotal } from "./lib/kitItemized";
+import { assertSectionHoldsOnlyInternalSafe, internalIndexOf, loadVersionRows, syncFlippedKits } from "./lib/internalLineRead";
 import {
   assertInternalChangeAllowed,
   buildInternalIndex,
   canBeMarkedInternal,
   isInternalFlag,
-  mayLiveInInternalSection,
   planInternalFlip,
 } from "./lib/internalLine";
 
@@ -75,18 +73,9 @@ async function loadRow(ctx: MutationCtx, kind: Kind, id: string, orgId: string):
 
 const rowName = (r: AnyRow): string | undefined => ("description" in r ? r.description : "title" in r ? r.title : "name" in r ? r.name : undefined);
 
-/** The names of up to five rows, then "and n more". */
-function nameList(names: string[]): string {
-  return names.slice(0, 5).join(", ") + (names.length > 5 ? ` and ${names.length - 5} more` : "");
-}
-
 /** After a flip: re-sync every ITEMIZED kit whose verdict changed (fresh rows), then recalc the job once. */
 async function settle(ctx: MutationCtx, orgId: string, projectId: string, flippedLines: Doc<"projectLineItems">[], now: number) {
-  for (const l of flippedLines) {
-    if (!isItemizedKitParent(l)) continue;
-    const fresh = await ctx.db.get(l._id);
-    if (fresh) await syncItemizedKitTotal(ctx, fresh, now);
-  }
+  await syncFlippedKits(ctx, flippedLines, now);
   await recalcProjectTotals(ctx, projectId, orgId, await resolveOrgDefaultTaxRate(ctx, orgId), now);
 }
 
@@ -182,22 +171,6 @@ export const setInternalNative = mutation({
     return { auditId: a.auditId, changed: entries.length };
   },
 });
-
-/** A group / category may not be Internal while it holds a line the client is offered (Optional, extra, sale...). */
-function assertSectionHoldsOnlyInternalSafe(rows: VersionRows, kind: Kind, id: string): void {
-  let covered: Doc<"projectLineItems">[];
-  if (kind === "group") covered = rows.lines.filter((l) => l.groupId === id);
-  else {
-    const groupIds = new Set(rows.groups.filter((g) => g.categoryId === id).map((g) => g.id));
-    covered = rows.lines.filter((l) => l.categoryId === id || (l.groupId && groupIds.has(l.groupId)));
-  }
-  const bad = covered.filter((l) => !mayLiveInInternalSection(l));
-  if (bad.length === 0) return;
-  throw new ConvexError({
-    code: "INTERNAL_SECTION_MIXED",
-    message: `Can't make this ${kind} Internal while it holds items the client is offered or billed for: ${nameList(bad.map((l) => l.description || "Line item"))}. Move them out first.`,
-  });
-}
 
 export const undoInternalNative = mutation({
   returns: v.object({ restored: v.number() }),

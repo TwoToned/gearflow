@@ -6,7 +6,17 @@ import { ConvexError } from "convex/values";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { versionRows } from "./versionScope";
-import { buildInternalIndex } from "./internalLine";
+import {
+  assertInternalChangeAllowed,
+  buildInternalIndex,
+  canBeMarkedInternal,
+  mayLiveInInternalSection,
+  planInternalFlip,
+  type InternalMarkable,
+} from "./internalLine";
+import { isLiveVersionRow } from "./projectLocks";
+import { isTextLine } from "./textLine";
+import { isItemizedKitParent, syncItemizedKitTotal } from "./kitItemized";
 
 export interface VersionRows {
   lines: Doc<"projectLineItems">[];
@@ -41,4 +51,152 @@ export async function assertMayBeOptional(ctx: QueryCtx | MutationCtx, line: Doc
     code: "INTERNAL_OPTIONAL_CONFLICT",
     message: "An Internal item is never offered to the client, so it can't be Optional. Make it client-facing first.",
   });
+}
+
+/** The names of up to five rows, then "and n more". */
+function nameList(names: string[]): string {
+  return names.slice(0, 5).join(", ") + (names.length > 5 ? ` and ${names.length - 5} more` : "");
+}
+
+/** A group / category may not be Internal while it holds a line the client is offered (Optional, extra, sale...). */
+export function assertSectionHoldsOnlyInternalSafe(rows: VersionRows, kind: "group" | "category", id: string): void {
+  let covered: Doc<"projectLineItems">[];
+  if (kind === "group") covered = rows.lines.filter((l) => l.groupId === id);
+  else {
+    const groupIds = new Set(rows.groups.filter((g) => g.categoryId === id).map((g) => g.id));
+    covered = rows.lines.filter((l) => l.categoryId === id || (l.groupId && groupIds.has(l.groupId)));
+  }
+  const bad = covered.filter((l) => !mayLiveInInternalSection(l));
+  if (bad.length === 0) return;
+  throw new ConvexError({
+    code: "INTERNAL_SECTION_MIXED",
+    message: `Can't make this ${kind} Internal while it holds items the client is offered or billed for: ${nameList(bad.map((l) => l.description || "Line item"))}. Move them out first.`,
+  });
+}
+
+const sectionMixed = (what: string) =>
+  new ConvexError({
+    code: "INTERNAL_SECTION_MIXED",
+    message: `${what} can't go in an Internal section: the client is offered or billed for it. Put it somewhere client-facing.`,
+  });
+
+/** The money a line carries: gone for an Internal line (it is never billed, so it holds no price at all). */
+export const INTERNAL_LINE_MONEY_FIELDS = ["unitPrice", "lineTotal", "discount", "discountMode", "taxRate"] as const;
+
+export function withoutLineMoney<T extends Record<string, unknown>>(fields: T): T {
+  const out: Record<string, unknown> = { ...fields };
+  for (const f of INTERNAL_LINE_MONEY_FIELDS) delete out[f];
+  return out as T;
+}
+
+/** In-place form of `withoutLineMoney` for add paths that mutate their `fields` arg. */
+export function clearLineMoney(fields: object): void {
+  for (const f of INTERNAL_LINE_MONEY_FIELDS) delete (fields as Record<string, unknown>)[f];
+}
+
+export interface AddInternalVerdict {
+  /** The line's OWN flag to store (`true` or absent, never false). */
+  own: true | undefined;
+  /** Internal by any source (own arg or the destination group / category). */
+  effective: boolean;
+}
+
+/**
+ * The ONE decision for an ADD: is the new line Internal, and is it allowed to be? `internal: true` on a type
+ * that can't carry the flag refuses with `canBeMarkedInternal`'s code; a line that can't live in an Internal
+ * section (sale, service, optional, extra, billed sub-hire) refuses `INTERNAL_SECTION_MIXED`. Reads the target
+ * version's rows only when a destination or the flag asks.
+ */
+export async function resolveInternalOnAdd(
+  ctx: QueryCtx | MutationCtx,
+  a: {
+    orgId: string;
+    projectId: string;
+    versionId: string;
+    line: InternalMarkable;
+    categoryId?: string | null;
+    groupId?: string | null;
+    internal?: boolean;
+  },
+): Promise<AddInternalVerdict> {
+  const own = a.internal === true;
+  if (own) {
+    const check = canBeMarkedInternal(a.line);
+    if (!check.ok) throw new ConvexError({ code: check.code, message: check.message });
+  }
+  if (!own && !a.categoryId && !a.groupId) return { own: undefined, effective: false };
+  const rows = await loadVersionRows(ctx, a.versionId, a.orgId, a.projectId);
+  const probe = { id: "__new__", internal: own ? (true as const) : undefined, groupId: a.groupId, categoryId: a.categoryId };
+  const effective = buildInternalIndex([...rows.lines, probe], rows.groups, rows.categories).line(probe.id).internal;
+  if (effective && !own && !mayLiveInInternalSection(a.line)) throw sectionMixed("This item");
+  return { own: own ? true : undefined, effective };
+}
+
+export interface PlacementEdit {
+  /** Lines moving to a new category / group (null clears the field). */
+  lines?: { line: Doc<"projectLineItems">; categoryId: string | null; groupId: string | null }[];
+  /** Groups moving to a new category. */
+  groups?: { group: Doc<"projectGroups">; categoryId: string | null }[];
+}
+
+export interface PlacementResult {
+  /** The rows whose EFFECTIVE verdict flips because of the move. */
+  plan: { lines: Doc<"projectLineItems">[]; groups: Doc<"projectGroups">[] };
+  /** Lines that become billable by this move on a locked LIVE version with no stored total: stamped `pricedUnderLock`. */
+  stamp: Doc<"projectLineItems">[];
+}
+
+/**
+ * The ONE placement guard (move one / many, patch `categoryId` / `groupId`, group re-categorise), run BEFORE the
+ * write: the version's rows are read, the moved rows' new placement is applied to a COPY, and the effective
+ * verdicts before / after decide (1) a line that can't live in an Internal section is refused
+ * `INTERNAL_SECTION_MIXED`, (2) `assertInternalChangeAllowed` refuses a flip that would move a priced row on a
+ * locked live version (`PRICING_LOCKED`). Call `settlePlacement` after the write.
+ */
+export async function guardPlacement(
+  ctx: MutationCtx,
+  a: { orgId: string; projectId: string; versionId: string | null | undefined; edit: PlacementEdit },
+): Promise<PlacementResult> {
+  const none: PlacementResult = { plan: { lines: [], groups: [] }, stamp: [] };
+  if (!a.versionId) return none;
+  const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", a.projectId)).first();
+  if (!project || project.organizationId !== a.orgId) return none;
+  const rows = await loadVersionRows(ctx, a.versionId, a.orgId, a.projectId);
+  const before = internalIndexOf(rows);
+  const movedLine = new Map((a.edit.lines ?? []).map((m) => [m.line.id, m]));
+  const movedGroup = new Map((a.edit.groups ?? []).map((m) => [m.group.id, m]));
+  const lines = rows.lines.map((l) => {
+    const m = movedLine.get(l.id);
+    return m ? { ...l, categoryId: m.categoryId ?? undefined, groupId: m.groupId ?? undefined } : l;
+  });
+  const groups = rows.groups.map((g) => {
+    const m = movedGroup.get(g.id);
+    return m ? { ...g, categoryId: m.categoryId ?? undefined } : g;
+  });
+  const after = buildInternalIndex(lines, groups, rows.categories);
+  const plan = planInternalFlip(before, after, rows.lines, rows.groups);
+  for (const l of plan.lines) {
+    if (after.line(l.id).internal && !mayLiveInInternalSection(l)) throw sectionMixed(l.description || "This item");
+  }
+  assertInternalChangeAllowed(project, a.versionId, plan);
+  const locked = project.pricingLocked === true && isLiveVersionRow(project, a.versionId);
+  const stamp = locked
+    ? plan.lines.filter((l) => before.line(l.id).internal && !after.line(l.id).internal && !l.lineTotal && !l.isKitChild && !l.parentLineItemId && !isTextLine(l))
+    : [];
+  return { plan, stamp };
+}
+
+/** After the placement write: stamp the lines that just became billable and re-sync ITEMIZED kits that flipped. The caller recalcs. */
+export async function settlePlacement(ctx: MutationCtx, r: PlacementResult, now: number): Promise<void> {
+  for (const l of r.stamp) await ctx.db.patch(l._id, { pricedUnderLock: true });
+  await syncFlippedKits(ctx, r.plan.lines, now);
+}
+
+/** Re-sync every ITEMIZED kit whose Internal verdict flipped (fresh rows). */
+export async function syncFlippedKits(ctx: MutationCtx, flipped: Doc<"projectLineItems">[], now: number): Promise<void> {
+  for (const l of flipped) {
+    if (!isItemizedKitParent(l)) continue;
+    const fresh = await ctx.db.get(l._id);
+    if (fresh) await syncItemizedKitTotal(ctx, fresh, now);
+  }
 }

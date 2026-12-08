@@ -153,6 +153,8 @@ export const duplicateLineNative = mutation({
       },
       includeAccessories: true,
       accessoryPlan: src.accessoryPlan,
+      // An Internal line's copy is Internal (a section's verdict is inherited by landing in the same place).
+      ...(src.internal === true ? { internal: true } : {}),
       allowOverbook: false,
       actor,
       auditId: `${a.auditId}:add`,

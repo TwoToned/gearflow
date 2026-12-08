@@ -7,6 +7,7 @@ import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { writeActivityLog } from "./lib/audit";
 import { recalcProjectTotals } from "./lib/recalc";
+import { guardPlacement, settlePlacement } from "./lib/internalLineRead";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { liveRows, resolveWriteVersionId, versionRows } from "./lib/versionScope";
 
@@ -409,6 +410,11 @@ export const moveProjectGroupToCategory = mutation({
     const lines = (await liveRows(ctx, project, "projectLineItems")).filter(
       (li) => li.organizationId === a.orgId && li.groupId === a.groupId,
     );
+    // Internal lines: re-categorising the group can flip it and its members (Internal section / pricing lock).
+    const placement = await guardPlacement(ctx, {
+      orgId: a.orgId, projectId: group.projectId, versionId: group.versionId,
+      edit: { groups: [{ group, categoryId: destCategoryId }], lines: lines.map((line) => ({ line, categoryId: destCategoryId, groupId: line.groupId ?? null })) },
+    });
     for (const li of lines) {
       await ctx.db.patch(li._id, {
         categoryId: destCategoryId != null ? destCategoryId : undefined,
@@ -424,6 +430,7 @@ export const moveProjectGroupToCategory = mutation({
 
     // 3. CategorySlot upsert.
     await upsertSlotForProjectGroup(ctx, a.groupId, destCategoryId, a.slotId, a.now);
+    await settlePlacement(ctx, placement, a.now);
 
     // 4. Recalc + audit.
     const taxRate = await orgDefaultTaxRate(ctx, a.orgId);
@@ -699,6 +706,17 @@ export const createCategoryAndPlaceGroup = mutation({
 
     // 4. Update group placement + sync member line items' categoryId. LIVE-ONLY (#1228).
     const lines = (await liveRows(ctx, project, "projectLineItems")).filter((li) => li.organizationId === a.orgId);
+    // The new category is client-facing: a group leaving an Internal category flips (Internal section / lock guard).
+    let placement: Awaited<ReturnType<typeof guardPlacement>> | undefined;
+    if (projectGroupId && projGroupDoc) {
+      placement = await guardPlacement(ctx, {
+        orgId: a.orgId, projectId: a.projectId, versionId: projGroupDoc.versionId,
+        edit: {
+          groups: [{ group: projGroupDoc, categoryId: a.categoryId }],
+          lines: lines.filter((li) => li.groupId === projectGroupId).map((line) => ({ line, categoryId: a.categoryId, groupId: projectGroupId })),
+        },
+      });
+    }
     if (projectGroupId && projGroupDoc) {
       await ctx.db.patch(projGroupDoc._id, { categoryId: a.categoryId, updatedAt: a.now });
       for (const li of lines.filter((li) => li.groupId === projectGroupId)) {
@@ -712,6 +730,8 @@ export const createCategoryAndPlaceGroup = mutation({
         await ctx.db.patch(li._id, { categoryId: a.categoryId, updatedAt: a.now });
       }
     }
+
+    if (placement) await settlePlacement(ctx, placement, a.now);
 
     // 5. Audit + recalc.
     await logSlotChange(ctx, {

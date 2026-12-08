@@ -287,6 +287,7 @@ export function useLineItemWrites() {
           includeAccessories: opts.includeAccessories,
           accessoryPlan: opts.accessoryPlan,
           versionId: opts.versionId,
+          internal: parsed.internal === true ? true : undefined,
           actor: actor(),
           auditId: createId(),
           emitSideEffects: true,
@@ -321,6 +322,7 @@ export function useLineItemWrites() {
           fields: buildCustomAddFields(parsed, opts?.groupName, lineTotal),
           versionId: opts?.versionId,
           accessoryPlan: opts?.accessoryPlan,
+          internal: parsed.internal === true ? true : undefined,
           actor: actor(),
           auditId: createId(),
           emitSideEffects: true,
@@ -354,6 +356,8 @@ export function useLineItemWrites() {
         versionId?: string;
         /** Which of the kit's extras go on this job (absent = Defaults on, Optionals off). */
         accessoryPlan?: AccessoryPlanInput;
+        /** Internal: the kit is gear the client never sees or pays for. */
+        internal?: boolean;
       },
     ): Promise<{ id: string }> => {
       try {
@@ -373,6 +377,7 @@ export function useLineItemWrites() {
           kitLabel: opts.kitLabel,
           versionId: opts.versionId,
           accessoryPlan: opts.accessoryPlan,
+          internal: opts.internal === true ? true : undefined,
           emitActivity: true,
           actor: actor(),
           auditId: createId(),

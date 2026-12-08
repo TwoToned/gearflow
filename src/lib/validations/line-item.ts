@@ -32,6 +32,9 @@ const taxRateField = blankableNumber(z.number().min(0).max(100));
 const categoryIdField = z.string().optional();
 const groupIdField = z.string().optional();
 const isOptionalField = z.boolean().default(false);
+// Internal lines: gear the client never sees or pays for. Mirrors the `internal` arg of the add mutations
+// (convex/lineItemWrites.ts); the server decides whether the line may carry it.
+const internalField = z.boolean().optional();
 
 export const lineItemSchema = z.object({
   type: z
@@ -62,6 +65,7 @@ export const lineItemSchema = z.object({
   groupName: z.string().optional(),
   notes: z.string().optional(),
   isOptional: isOptionalField,
+  internal: internalField,
   // `isSubhire` removed (Wave 2). Sub-hire detection via `subHireId != null`.
   showSubhireOnDocs: z.boolean().default(false),
   supplierId: z.string().optional(),
@@ -95,6 +99,7 @@ export const customLineItemSchema = z.object({
   groupId: groupIdField,
   notes: z.string().max(500).optional(),
   isOptional: isOptionalField,
+  internal: internalField,
 });
 
 export type CustomLineItemFormValues = z.input<typeof customLineItemSchema>;

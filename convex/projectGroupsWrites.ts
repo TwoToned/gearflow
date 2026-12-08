@@ -8,6 +8,8 @@ import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { writeActivityLog } from "./lib/audit";
 import { recalcProjectTotals } from "./lib/recalc";
+import { guardPlacement, settlePlacement, type PlacementResult } from "./lib/internalLineRead";
+import { isInternalFlag } from "./lib/internalLine";
 import { computeGroupSuggestedPrice } from "./lib/suggestedPrice";
 import { assertPricingUnlocked, afterLockAuditMetadata, defaultsToZeroOnInsert, pricedUnderLockOnInsert } from "./lib/projectLocks";
 import { assertStrLen } from "./lib/fieldGuards";
@@ -257,7 +259,20 @@ export const createGroupNative = mutation({
     // the LIVE version's already-set price is gated). While pricing is locked,
     // a new group still defaults to $0/unpriced instead of any auto-price.
     // #1221: never gated for a non-live target version.
-    const defaultToZero = defaultsToZeroOnInsert(project, targetVersionId);
+    // A group in an INTERNAL category is Internal by inheritance: it holds no price at all (the category's
+    // verdict is what matters, so no per-add lock stamp either).
+    let inInternalCategory = false;
+    if (a.categoryId != null) {
+      const cat = await requireCategoryInOrg(ctx, a.categoryId, a.orgId);
+      if (cat.projectId !== a.projectId) throw new ConvexError("Category not found");
+      inInternalCategory = isInternalFlag(cat.internal);
+    }
+    if (inInternalCategory) {
+      a.price = undefined;
+      a.discount = undefined;
+      a.discountMode = undefined;
+    }
+    const defaultToZero = !inInternalCategory && defaultsToZeroOnInsert(project, targetVersionId);
     if (defaultToZero) {
       a.price = undefined;
       a.discount = undefined;
@@ -270,11 +285,6 @@ export const createGroupNative = mutation({
     assertValidQuantity(quantity);
     if (a.price != null) assertValidPrice(a.price);
     if (a.discount != null) assertValidDiscount(a.discount);
-
-    if (a.categoryId != null) {
-      const cat = await requireCategoryInOrg(ctx, a.categoryId, a.orgId);
-      if (cat.projectId !== a.projectId) throw new ConvexError("Category not found");
-    }
 
     // Idempotent: a retried create with the same cuid short-circuits (no dup row,
     // no second audit — by_cuid is global + non-unique so re-check org on a hit).
@@ -656,6 +666,12 @@ export const moveLineItemNative = mutation({
 
     const oldGroupId = line.groupId ?? null;
 
+    // Internal lines: the move may flip the line's verdict (refused by the Internal section / the pricing lock).
+    const placement = await guardPlacement(ctx, {
+      orgId: a.orgId, projectId: line.projectId, versionId: line.versionId,
+      edit: { lines: [{ line, categoryId: a.targetCategoryId, groupId: a.targetGroupId }] },
+    });
+
     // Apply the move: groupId + categoryId, null → clear (undefined removes the field).
     await ctx.db.patch(line._id, {
       groupId: a.targetGroupId != null ? a.targetGroupId : undefined,
@@ -700,6 +716,8 @@ export const moveLineItemNative = mutation({
         targetCategoryId: a.targetCategoryId != null ? a.targetCategoryId : undefined,
       });
     }
+
+    await settlePlacement(ctx, placement, a.now);
 
     // Recompute suggested price for BOTH the old and the target group.
     const projectCache = new Map<string, Doc<"projects"> | null>();
@@ -759,6 +777,7 @@ export const moveLineItemsNative = mutation({
     let moved = 0;
 
     // Moving lines between groups/categories is structural — never gated.
+    const eligible: Doc<"projectLineItems">[] = [];
     for (const id of a.lineItemIds) {
       const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", id)).first();
       // Missing / cross-org rows are skipped (parity with listByIdsForOrg dropping them).
@@ -774,6 +793,26 @@ export const moveLineItemsNative = mutation({
         skipped++;
         continue;
       }
+      eligible.push(line);
+    }
+
+    // Internal lines: the move may flip verdicts (refused by an Internal section / the pricing lock), checked per
+    // version BEFORE any write.
+    const byVersion = new Map<string, Doc<"projectLineItems">[]>();
+    for (const line of eligible) {
+      const key = `${line.projectId}|${line.versionId ?? ""}`;
+      byVersion.set(key, [...(byVersion.get(key) ?? []), line]);
+    }
+    const placements: PlacementResult[] = [];
+    for (const group of byVersion.values()) {
+      placements.push(await guardPlacement(ctx, {
+        orgId: a.orgId, projectId: group[0].projectId, versionId: group[0].versionId,
+        edit: { lines: group.map((line) => ({ line, categoryId: a.targetCategoryId, groupId: a.targetGroupId })) },
+      }));
+    }
+
+    for (const line of eligible) {
+      const id = line.id;
       if (line.groupId) affectedGroupIds.add(line.groupId);
       await ctx.db.patch(line._id, {
         groupId: a.targetGroupId != null ? a.targetGroupId : undefined,
@@ -795,6 +834,7 @@ export const moveLineItemsNative = mutation({
     }
 
     if (moved === 0) return { moved: 0, skipped };
+    for (const p of placements) await settlePlacement(ctx, p, a.now);
 
     if (a.targetGroupId) affectedGroupIds.add(a.targetGroupId);
 

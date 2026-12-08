@@ -16,7 +16,7 @@ import { roundCurrency, computeLineTotal } from "./lib/lineTotal";
 import { writeActivityLog } from "./lib/audit";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
 import { recalcProjectTotals } from "./lib/recalc";
-import { assertMayBeOptional } from "./lib/internalLineRead";
+import { assertMayBeOptional, clearLineMoney, guardPlacement, resolveInternalOnAdd, settlePlacement, withoutLineMoney, type PlacementResult } from "./lib/internalLineRead";
 import { resolveOrgDefaultTaxRate } from "./lib/orgSettings";
 import { assertRefInOrg } from "./lib/orgRef";
 import { getProjectWindow } from "./lib/projectWindow";
@@ -680,6 +680,18 @@ export const patchNative = mutation({
     if (touchesMoney) assertPricingUnlocked(project, doc.versionId);
     // An Internal line is never offered to the client, so it can't be Optional.
     if (setObj.isOptional === true) await assertMayBeOptional(ctx, doc);
+    // A move to another category / group can flip the line's Internal verdict: refuse what the lock or an Internal
+    // section forbids BEFORE the write (convex/lib/internalLineRead.ts `guardPlacement`).
+    let placement: PlacementResult | undefined;
+    if (["categoryId", "groupId"].some((f) => f in setObj || clear.includes(f))) {
+      const dest = (f: "categoryId" | "groupId"): string | null =>
+        clear.includes(f) ? null : f in setObj ? ((setObj[f] as string | undefined) ?? null) : (doc[f] ?? null);
+      const categoryId = dest("categoryId");
+      const groupId = dest("groupId");
+      if (categoryId !== (doc.categoryId ?? null) || groupId !== (doc.groupId ?? null)) {
+        placement = await guardPlacement(ctx, { orgId, projectId: doc.projectId, versionId: doc.versionId, edit: { lines: [{ line: doc, categoryId, groupId }] } });
+      }
+    }
 
     assertLineMoneyFields(setObj as {
       quantity?: number; unitPrice?: number; discount?: number; discountMode?: unknown; duration?: number; lineTotal?: number; taxRate?: number;
@@ -866,6 +878,7 @@ export const patchNative = mutation({
       }
       await ctx.db.replace(doc._id, merged as typeof rest);
     }
+    if (placement) await settlePlacement(ctx, placement, now);
     // Accessory children ride the parent's quantity (e.g. 6 headsets → 4 headsets).
     if (newQty !== currentQty) await rescaleAccessoriesOnQuantityChange(ctx, doc._id, currentQty);
     // A patch of an ITEMIZED kit's line or of one of its members keeps the carried total in step.
@@ -1400,9 +1413,12 @@ export const addCustomNative = mutation({
     // Free-text accessories for this custom item (only `custom` is meaningful —
     // there's no catalog entry to include/exclude from). FEATUREDOCS/48.
     accessoryPlan: v.optional(enums.AccessoryPlanArg),
+    // Internal lines (FEATUREDOCS/10): the new line is gear the client never sees or pays for. Stored only as `true`;
+    // an Internal line (own flag or its destination section) writes no money at all.
+    internal: v.optional(v.boolean()),
     now: v.number(),
   },
-  handler: async (ctx, { id, organizationId, projectId, fields, actor: suppliedActor, auditId, emitSideEffects, versionId, accessoryPlan, now }) => {
+  handler: async (ctx, { id, organizationId, projectId, fields, actor: suppliedActor, auditId, emitSideEffects, versionId, accessoryPlan, internal, now }) => {
     await assertWritesEnabled(ctx, "lineItem");
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, organizationId, "project", "manage_line_items");
@@ -1416,7 +1432,12 @@ export const addCustomNative = mutation({
     // browser-direct caller must not be able to smuggle a real price into a
     // confirmed quote). #1221: only the LIVE version's money is ever gated —
     // an add targeting a non-live version keeps its real price regardless.
-    const defaultToZero = defaultsToZeroOnInsert(project, targetVersionId);
+    const internalVerdict = await resolveInternalOnAdd(ctx, {
+      orgId: organizationId, projectId, versionId: targetVersionId,
+      line: { type: "EQUIPMENT", isCustomItem: true, isOptional: fields.isOptional }, categoryId: fields.categoryId, groupId: fields.groupId, internal,
+    });
+    if (internalVerdict.effective) clearLineMoney(fields); // Internal: no price, ever, locked or not
+    const defaultToZero = !internalVerdict.effective && defaultsToZeroOnInsert(project, targetVersionId);
     if (defaultToZero) {
       fields.unitPrice = 0;
       fields.discount = undefined;
@@ -1457,6 +1478,7 @@ export const addCustomNative = mutation({
       lineTotal: computedLineTotal ?? undefined,
       pricedUnderLock: pricedUnderLockOnInsert(defaultToZero),
       accessoryPlan,
+      internal: internalVerdict.own,
       sortOrder,
       createdAt: now,
       updatedAt: now,
@@ -1576,9 +1598,12 @@ export const addNative = mutation({
     justification: v.optional(v.string()),
     // #1221 follow-up — see addCustomNative's identical note.
     versionId: v.optional(v.string()),
+    // Internal lines (FEATUREDOCS/10): the new line is gear the client never sees or pays for. Stored only as `true`;
+    // an Internal line (own flag or its destination section) writes no money at all.
+    internal: v.optional(v.boolean()),
     now: v.number(),
   },
-  handler: async (ctx, { id, organizationId, projectId, fields, includeAccessories, accessoryPlan, allowOverbook, actor: suppliedActor, auditId, versionId, now }) => {
+  handler: async (ctx, { id, organizationId, projectId, fields, includeAccessories, accessoryPlan, allowOverbook, actor: suppliedActor, auditId, versionId, internal, now }) => {
     await assertWritesEnabled(ctx, "lineItem");
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, organizationId, "project", "manage_line_items");
@@ -1598,7 +1623,12 @@ export const addNative = mutation({
     // Adding is structural — never gated. While pricing is locked, a new line
     // still defaults to $0 (server-enforced). #1221: never gated when the
     // target is a non-live version (defaultsToZeroOnInsert's own gate).
-    const defaultToZero = defaultsToZeroOnInsert(addProject, targetVersionId);
+    const internalVerdict = await resolveInternalOnAdd(ctx, {
+      orgId: organizationId, projectId, versionId: targetVersionId,
+      line: { type: fields.type, isCustomItem: false, subHireId: null, isOptional: fields.isOptional }, categoryId: fields.categoryId, groupId: fields.groupId, internal,
+    });
+    if (internalVerdict.effective) clearLineMoney(fields); // Internal: no price, ever, locked or not
+    const defaultToZero = !internalVerdict.effective && defaultsToZeroOnInsert(addProject, targetVersionId);
     if (defaultToZero) {
       fields.unitPrice = 0;
       fields.discount = undefined;
@@ -1716,6 +1746,7 @@ export const addNative = mutation({
       lineTotal: computedLineTotal ?? undefined,
       pricedUnderLock: pricedUnderLockOnInsert(defaultToZero),
       accessoryPlan,
+      internal: internalVerdict.own,
       status: "CONFIRMED",
       sortOrder,
       createdAt: now,
@@ -2390,9 +2421,12 @@ export const addKitNative = mutation({
     orgDefaultTaxRate: v.optional(v.union(v.number(), v.null())),
     // #1221 follow-up — see addCustomNative's identical note.
     versionId: v.optional(v.string()),
+    // Internal lines (FEATUREDOCS/10): the new line is gear the client never sees or pays for. Stored only as `true`;
+    // an Internal line (own flag or its destination section) writes no money at all.
+    internal: v.optional(v.boolean()),
     now: v.number(),
   },
-  handler: async (ctx, { id, organizationId, projectId, kitId, unitPrice, discount, discountMode, taxRate, pricingMode, groupName, categoryId, groupId, accessoryPlan, kitLabel, emitActivity, actor: suppliedActor, auditId, versionId, now }) => {
+  handler: async (ctx, { id, organizationId, projectId, kitId, unitPrice, discount, discountMode, taxRate, pricingMode, groupName, categoryId, groupId, accessoryPlan, kitLabel, emitActivity, actor: suppliedActor, auditId, versionId, internal, now }) => {
     await assertWritesEnabled(ctx, "lineItem");
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, organizationId, "project", "manage_line_items");
@@ -2406,13 +2440,17 @@ export const addKitNative = mutation({
     // Adding is structural — never gated. While pricing is locked, a new kit
     // still defaults to $0 (server-enforced). #1221: never gated for a
     // non-live target version.
-    const defaultToZero = defaultsToZeroOnInsert(kitProject, targetVersionId);
-    const effectiveUnitPrice = defaultToZero ? 0 : unitPrice;
-    const effectiveDiscount = defaultToZero ? undefined : discount;
+    const internalVerdict = await resolveInternalOnAdd(ctx, {
+      orgId: organizationId, projectId, versionId: targetVersionId, line: { type: "EQUIPMENT" }, categoryId, groupId, internal,
+    });
+    const isInternal = internalVerdict.effective;
+    const defaultToZero = !isInternal && defaultsToZeroOnInsert(kitProject, targetVersionId);
+    const effectiveUnitPrice = isInternal ? undefined : defaultToZero ? 0 : unitPrice;
+    const effectiveDiscount = isInternal || defaultToZero ? undefined : discount;
     // #1012: no amount, no entry shape.
     const effectiveDiscountMode = effectiveDiscount != null ? discountMode : undefined;
     // T3 (#1091) — same lock treatment as discount.
-    const effectiveTaxRate = defaultToZero ? undefined : taxRate;
+    const effectiveTaxRate = isInternal || defaultToZero ? undefined : taxRate;
 
     // Every other add* mutation in this file bounds unitPrice/lineTotal before insert
     // (assertLineMoneyFields) — this one didn't, so a browser caller sending
@@ -2473,6 +2511,8 @@ export const addKitNative = mutation({
       discountMode: effectiveDiscountMode, taxRate: effectiveTaxRate, pricingMode, groupName, categoryId, groupId, now,
       accessoryPlan,
       pricedUnderLock: defaultToZero,
+      internal: internalVerdict.own,
+      unpriced: isInternal,
       // Already resolved + validated above — passed straight through so the
       // core doesn't re-resolve (and silently fall back to live) underneath us.
       versionId: targetVersionId,
@@ -2670,11 +2710,14 @@ export const addLineItemSmartNative = mutation({
     emitSideEffects: v.optional(v.boolean()),
     // #1221 follow-up — see addCustomNative's identical note.
     versionId: v.optional(v.string()),
+    // Internal lines (FEATUREDOCS/10): stored only as `true`; an Internal line (own flag or destination section)
+    // writes no money and is never auto-priced.
+    internal: v.optional(v.boolean()),
     now: v.number(),
   },
   handler: async (ctx, {
     id, organizationId, projectId, fields, allowOverbook, forceSeparate, includeAccessories, accessoryPlan,
-    actor: suppliedActor, auditId, emitSideEffects, versionId, now,
+    actor: suppliedActor, auditId, emitSideEffects, versionId, internal, now,
   }) => {
     await assertWritesEnabled(ctx, "lineItem");
     await enforceBrowserWriteLimit(ctx);
@@ -2698,7 +2741,13 @@ export const addLineItemSmartNative = mutation({
     // $0 just because its quantity grew would be a worse surprise than the lock is
     // meant to prevent, but accepting the override would smuggle a real price past it.
     // #1221: never gated for a non-live target version.
-    const defaultToZero = defaultsToZeroOnInsert(smartProject, targetVersionId);
+    const internalVerdict = await resolveInternalOnAdd(ctx, {
+      orgId: organizationId, projectId, versionId: targetVersionId,
+      line: { type: fields.type, isCustomItem: false, subHireId: null, isOptional: fields.isOptional }, categoryId: fields.categoryId, groupId: fields.groupId, internal,
+    });
+    const isInternal = internalVerdict.effective;
+    if (isInternal) clearLineMoney(fields); // Internal: no price, ever, locked or not
+    const defaultToZero = !isInternal && defaultsToZeroOnInsert(smartProject, targetVersionId);
 
     assertLineMoneyFields(fields); // reject NaN/Infinity/out-of-range before it reaches recalc
     assertLineItemFields(fields); // description/subhireOrderNumber length bounds (R-8.6.2)
@@ -2797,6 +2846,7 @@ export const addLineItemSmartNative = mutation({
           (li.groupId ?? null) === (fields.groupId ?? null) &&
           (li.categoryId ?? null) === (fields.categoryId ?? null) &&
           !li.isKitChild &&
+          (li.internal === true) === (internalVerdict.own === true) &&
           li.subHireId == null &&
           li.status !== "CANCELLED",
       );
@@ -2845,7 +2895,14 @@ export const addLineItemSmartNative = mutation({
           pricedUnderLock: mergeUnitPriceInput != null ? false : existing.pricedUnderLock,
           updatedAt: now,
         } as Record<string, unknown>);
-        await ctx.db.patch(existing._id, mergeSet);
+        // An Internal line holds no money: only its quantity / notes move.
+        if (isInternal) {
+          const moneyFree: Record<string, unknown> = withoutLineMoney(mergeSet);
+          delete moneyFree.pricedUnderLock;
+          await ctx.db.patch(existing._id, moneyFree);
+        } else {
+          await ctx.db.patch(existing._id, mergeSet);
+        }
         // The merged line grew — its accessory children must grow with it.
         await rescaleAccessoriesOnQuantityChange(ctx, existing._id, existing.quantity ?? 0);
 
@@ -2918,14 +2975,14 @@ export const addLineItemSmartNative = mutation({
       // it (deliberately its own branch, not folded into computeBlendedCharge).
       // No fallback chain (spec decision): an unset salePrice requires manual
       // entry, same as today's unset dailyRate/weeklyRate falls through to $0.
-      if (!defaultToZero && fields.modelId && fields.unitPrice == null) {
+      if (!defaultToZero && !isInternal && fields.modelId && fields.unitPrice == null) {
         const model = await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", fields.modelId!)).first();
         if (model && model.organizationId === organizationId && model.salePrice != null) {
           autoUnitPrice = model.salePrice;
         }
       }
       autoDuration = 1;
-    } else if (!defaultToZero && fields.modelId && fields.unitPrice == null) {
+    } else if (!defaultToZero && !isInternal && fields.modelId && fields.unitPrice == null) {
       const [model, proj] = await Promise.all([
         ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", fields.modelId!)).first(),
         ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", projectId)).first(),
@@ -2984,6 +3041,7 @@ export const addLineItemSmartNative = mutation({
       categoryId: fields.categoryId || undefined,
       groupId: fields.groupId || undefined,
       accessoryPlan,
+      internal: internalVerdict.own,
       status: "CONFIRMED",
       sortOrder,
       createdAt: now,

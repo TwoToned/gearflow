@@ -63,7 +63,9 @@ that applies to none, or that the caller cannot use (`project:update`), is absen
 - **Follow-up (not built):** a `Sub-hire requested` row on the model-day sheet.
 
 ### The Gear view (D81, `?view=gear`)
-Head words `Jobs  Gear` (links that keep the range and filters and drop the strip and the open sheets). `scheduleBoard.grid`
+Head words `Jobs  Gear` (links that keep the range and filters and drop the strip and the open sheets). The head has no
+sub line: the range is the toolbar's, the counts are the strip's and the body's corner cell (`3 jobs`, `16 models`), so
+none is printed twice. `scheduleBoard.grid`
 returns, for every model a job holds or pencils in the range, the free count per day. **It is the same read, budget and
 claim math as the Jobs view** (`convex/lib/gearGrid.ts` on `loadSchedule`'s inputs), never a second formula and never a
 day-granular sum. Rental dates are datetimes, so a day is an INTERVAL: stock 1, A ends 10:00 and B starts 14:00 is not

@@ -77,3 +77,24 @@ export const RETURN_OUTCOME_LABELS = {
   missing: "Missing",
   late: "Late",
 } as const;
+
+import type { InternalSource } from "../../convex/lib/internalLine";
+
+/**
+ * Internal lines: gear the client never sees or pays for (convex/lib/internalLine.ts). The one UI word, and the
+ * inherited wordings ("Internal (from category)" …) so a row says WHY it is internal.
+ */
+export const INTERNAL_LABEL = "Internal";
+
+export function internalSourceLabel(source: InternalSource): string {
+  switch (source) {
+    case "line":
+      return INTERNAL_LABEL;
+    case "group":
+      return `${INTERNAL_LABEL} (from group)`;
+    case "category":
+      return `${INTERNAL_LABEL} (from category)`;
+    case "parent":
+      return `${INTERNAL_LABEL} (from kit)`;
+  }
+}

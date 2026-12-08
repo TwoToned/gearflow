@@ -22,7 +22,8 @@ import { getKitByCuid } from "./lib/kits";
 import { isLiveVersionRow } from "./lib/projectLocks";
 import { internalIndexOf, isLineEffectivelyInternal, loadVersionRows, resolveInternalOnAdd } from "./lib/internalLineRead";
 import { createKitLineItemCore } from "./projectLineItems";
-import { assertKitMayBeAdded, nextLineSort } from "./lineItemWrites";
+import { assertKitMayBeAdded, assertLineAvailable, nextLineSort } from "./lineItemWrites";
+import { getProjectWindow } from "./lib/projectWindow";
 import { deleteLineAndSlot } from "./lineItemTextWrites";
 
 /**
@@ -187,7 +188,7 @@ export const addInternalNative = mutation({
       if (kind === "custom") {
         await ctx.db.insert("projectLineItems", { ...base, isCustomItem: true, description: a.description });
       } else {
-        await insertGearLine(ctx, a, base);
+        await insertGearLine(ctx, { ...a, project }, base);
       }
     }
 
@@ -203,7 +204,7 @@ export const addInternalNative = mutation({
 /** A model / serial / bin line: the same preflights the scan-add runs, then the insert and its accessories. */
 async function insertGearLine(
   ctx: MutationCtx,
-  a: { orgId: string; projectId: string; modelId?: string; assetId?: string; bulkAssetId?: string; quantity: number; now: number },
+  a: { orgId: string; projectId: string; modelId?: string; assetId?: string; bulkAssetId?: string; quantity: number; now: number; project: Doc<"projects"> },
   base: Omit<Doc<"projectLineItems">, "_id" | "_creationTime">,
 ): Promise<void> {
   const modelId = a.modelId!;
@@ -222,6 +223,10 @@ async function insertGearLine(
   }
   await assertTestTagAllowsCheckout(ctx, a.orgId, {
     assetIds: a.assetId ? [a.assetId] : [], bulkAssetIds: a.bulkAssetId ? [a.bulkAssetId] : [],
+  });
+  // Internal gear is hard stock demand: the same check addNative runs, with no override (refuse, never overbook).
+  await assertLineAvailable(ctx, {
+    orgId: a.orgId, projectId: a.projectId, modelId, assetId: a.assetId, quantity: a.quantity, window: getProjectWindow(a.project),
   });
   const docId = await ctx.db.insert("projectLineItems", { ...base, modelId, assetId: a.assetId, bulkAssetId: a.bulkAssetId });
   if (asset) {

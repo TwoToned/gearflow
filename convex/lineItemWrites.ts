@@ -1525,6 +1525,76 @@ export const addCustomNative = mutation({
   },
 });
 
+/** The in-mutation availability / double-booking enforcement for a gear line, shared by `addNative` and the
+ *  warehouse's `addInternalNative` (never a second copy): a kit asset, a dated double-booking, a retired / lost /
+ *  sold asset, or a quantity beyond effective stock refuses. Callers own any `allowOverbook` short-circuit. */
+export async function assertLineAvailable(
+  ctx: MutationCtx,
+  a: { orgId: string; projectId: string; modelId: string; assetId?: string; quantity: number; window: { start: number | null; end: number | null } },
+): Promise<void> {
+  const { orgId: organizationId, projectId, modelId, assetId, quantity, window } = a;
+  const fields = { modelId, assetId, quantity };
+  const addProjectWindow = window;
+  const { start: rentalStart, end: rentalEnd } = addProjectWindow;
+  const hasDates = rentalStart != null && rentalEnd != null;
+
+  if (fields.assetId) {
+    // (a) Kit membership — a kit asset must be booked via the kit workflow.
+    const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", fields.assetId!)).unique();
+    if (asset && asset.organizationId === organizationId && asset.kitId) {
+      const kit = await getKitByCuid(ctx, asset.kitId!);
+      const kitTag = kit && kit.organizationId === organizationId ? kit.assetTag : asset.kitId;
+      throw assetInKitError(kitTag);
+    }
+    // (b) Dated double-booking across overlapping projects (legacy line OR unit).
+    if (hasDates) {
+      const conflict = await findAssetConflict(ctx, {
+        assetId: fields.assetId,
+        orgId: organizationId,
+        excludeProjectId: projectId,
+        rentalStart,
+        rentalEnd,
+      });
+      if (conflict) {
+        throw new ConvexError({
+          code: "ASSET_DOUBLE_BOOKED",
+          message: `This asset is booked on ${conflict.projectNumber} — ${conflict.name} during those dates.`,
+        });
+      }
+    }
+    // (c) Permanently unavailable (retired / lost).
+    if (asset && asset.organizationId === organizationId && (asset.status === "RETIRED" || asset.status === "LOST" || asset.status === "SOLD")) {
+      throw new ConvexError({
+        code: "ASSET_UNAVAILABLE",
+        message: `This asset is marked ${asset.status.replace("_", " ").toLowerCase()}.`,
+        hint: asset.status === "LOST"
+          ? "Find the asset and mark it Available, or pick a different one."
+          : "Retired assets cannot be booked. Pick a different asset.",
+      });
+    }
+  } else {
+    // Model-level — enforce quantity against effective stock.
+    const bundle = await loadModelAvailabilityBundle(ctx, fields.modelId, organizationId);
+    if (bundle.model) {
+      const { available, booked, unavailable, totalStock } = computeModelAvailability(bundle, {
+        rentalStart,
+        rentalEnd,
+        excludeProjectId: projectId,
+      });
+      if (fields.quantity > available) {
+        const detail = unavailable > 0
+          ? `${booked} booked, ${unavailable} unavailable, ${totalStock} total`
+          : `${booked} already booked out of ${totalStock} total`;
+        throw new ConvexError({
+          code: "INSUFFICIENT_STOCK",
+          message: `Only ${available} of ${fields.quantity} requested are free during those dates.`,
+          hint: `Stock: ${detail}. Reduce the quantity, change the dates, or add a sub-hire to cover the gap.`,
+        });
+      }
+    }
+  }
+}
+
 /**
  * addNative — insert an inventory line item (+ atomic accessory expansion via the
  * shared expandAccessoryChildLines, the SAME helper createLineItem uses) + CREATE
@@ -1673,64 +1743,9 @@ export const addNative = mutation({
     // does, so it's non-breaking for the legit path and self-sufficient for a future
     // browser-direct caller. Sub-hire items never consume our stock (excluded).
     if (fields.type === "EQUIPMENT" && fields.modelId && !allowOverbook) {
-      const { start: rentalStart, end: rentalEnd } = addProjectWindow;
-      const hasDates = rentalStart != null && rentalEnd != null;
-
-      if (fields.assetId) {
-        // (a) Kit membership — a kit asset must be booked via the kit workflow.
-        const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", fields.assetId!)).unique();
-        if (asset && asset.organizationId === organizationId && asset.kitId) {
-          const kit = await getKitByCuid(ctx, asset.kitId!);
-          const kitTag = kit && kit.organizationId === organizationId ? kit.assetTag : asset.kitId;
-          throw assetInKitError(kitTag);
-        }
-        // (b) Dated double-booking across overlapping projects (legacy line OR unit).
-        if (hasDates) {
-          const conflict = await findAssetConflict(ctx, {
-            assetId: fields.assetId,
-            orgId: organizationId,
-            excludeProjectId: projectId,
-            rentalStart,
-            rentalEnd,
-          });
-          if (conflict) {
-            throw new ConvexError({
-              code: "ASSET_DOUBLE_BOOKED",
-              message: `This asset is booked on ${conflict.projectNumber} — ${conflict.name} during those dates.`,
-            });
-          }
-        }
-        // (c) Permanently unavailable (retired / lost).
-        if (asset && asset.organizationId === organizationId && (asset.status === "RETIRED" || asset.status === "LOST" || asset.status === "SOLD")) {
-          throw new ConvexError({
-            code: "ASSET_UNAVAILABLE",
-            message: `This asset is marked ${asset.status.replace("_", " ").toLowerCase()}.`,
-            hint: asset.status === "LOST"
-              ? "Find the asset and mark it Available, or pick a different one."
-              : "Retired assets cannot be booked. Pick a different asset.",
-          });
-        }
-      } else {
-        // Model-level — enforce quantity against effective stock.
-        const bundle = await loadModelAvailabilityBundle(ctx, fields.modelId, organizationId);
-        if (bundle.model) {
-          const { available, booked, unavailable, totalStock } = computeModelAvailability(bundle, {
-            rentalStart,
-            rentalEnd,
-            excludeProjectId: projectId,
-          });
-          if (fields.quantity > available) {
-            const detail = unavailable > 0
-              ? `${booked} booked, ${unavailable} unavailable, ${totalStock} total`
-              : `${booked} already booked out of ${totalStock} total`;
-            throw new ConvexError({
-              code: "INSUFFICIENT_STOCK",
-              message: `Only ${available} of ${fields.quantity} requested are free during those dates.`,
-              hint: `Stock: ${detail}. Reduce the quantity, change the dates, or add a sub-hire to cover the gap.`,
-            });
-          }
-        }
-      }
+      await assertLineAvailable(ctx, {
+        orgId: organizationId, projectId, modelId: fields.modelId, assetId: fields.assetId, quantity: fields.quantity, window: addProjectWindow,
+      });
     }
 
     // Mirrors createLineItem exactly (sortOrder in-mutation, no TOCTOU; permanent

@@ -34,6 +34,9 @@ async function seed(t: T, role: string) {
     await ctx.db.insert("models", { id: "m1", organizationId: ORG, name: "PAR", dailyRate: 100, createdAt: NOW, updatedAt: NOW });
     await ctx.db.insert("projectCategories", { id: "billable", organizationId: ORG, projectId: "p1", versionId: V, lineageId: "billable", name: "Audio", sortOrder: 0 });
     await ctx.db.insert("projectCategories", { id: "inside", organizationId: ORG, projectId: "p1", versionId: V, lineageId: "inside", name: "Rigging", sortOrder: 1, internal: true });
+    for (let i = 1; i <= 12; i++) {
+      await ctx.db.insert("assets", { id: `s${i}`, organizationId: ORG, modelId: "m1", assetTag: `S-${i}`, status: "AVAILABLE", condition: "GOOD", isActive: true, createdAt: NOW, updatedAt: NOW });
+    }
     await ctx.db.insert("projectLineItems", {
       id: "billed", organizationId: ORG, projectId: "p1", versionId: V, lineageId: "billed", type: "EQUIPMENT", modelId: "m1", quantity: 2,
       unitPrice: 100, lineTotal: 200, categoryId: "billable", sortOrder: 0, status: "CONFIRMED", isKitChild: false, createdAt: NOW, updatedAt: NOW,
@@ -158,5 +161,31 @@ describe("warehouse internal writes", () => {
     expect(billed?.lineTotal).toBe(200);
     expect((await line(t, res.id))?.internal).toBe(true);
     expect((await lines(t)).length).toBe(2);
+  });
+
+  test("a serial booked on an overlapping job is refused ASSET_DOUBLE_BOOKED", async () => {
+    const t = makeT();
+    await seed(t, "warehouse");
+    const DAY = 86_400_000;
+    await t.run(async (ctx) => {
+      const p1 = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", "p1")).first();
+      await ctx.db.patch(p1!._id, { rentalStartDate: NOW, rentalEndDate: NOW + 3 * DAY });
+      await ctx.db.insert("projects", { id: "p2", organizationId: ORG, projectNumber: "P2", name: "Other", status: "CONFIRMED", isTemplate: false, liveVersionId: "v2", rentalStartDate: NOW + DAY, rentalEndDate: NOW + 2 * DAY, createdAt: NOW, updatedAt: NOW });
+      await ctx.db.insert("projectVersions", { id: "v2", organizationId: ORG, projectId: "p2", number: 1, contentState: "ready", createdAt: NOW, createdById: "u" });
+      await ctx.db.insert("assets", { id: "a1", organizationId: ORG, modelId: "m1", assetTag: "A-1", status: "AVAILABLE", condition: "GOOD", isActive: true, createdAt: NOW, updatedAt: NOW });
+      await ctx.db.insert("projectLineItems", {
+        id: "other", organizationId: ORG, projectId: "p2", versionId: "v2", lineageId: "other", type: "EQUIPMENT", modelId: "m1", assetId: "a1",
+        quantity: 1, sortOrder: 0, status: "CONFIRMED", isKitChild: false, createdAt: NOW, updatedAt: NOW,
+      } as never);
+    });
+    await expect(add(t, { assetId: "a1", quantity: 1 })).rejects.toMatchObject({ data: { code: "ASSET_DOUBLE_BOOKED" } });
+    expect((await lines(t)).length).toBe(2);
+  });
+
+  test("a model add beyond effective stock is refused INSUFFICIENT_STOCK", async () => {
+    const t = makeT();
+    await seed(t, "warehouse");
+    await expect(add(t, { quantity: 13 })).rejects.toMatchObject({ data: { code: "INSUFFICIENT_STOCK" } });
+    expect((await lines(t)).length).toBe(1);
   });
 });

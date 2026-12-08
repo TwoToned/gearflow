@@ -53949,6 +53949,9 @@ export const OPENAPI_DOCUMENT = {
                       "groupId": {
                         "type": "string"
                       },
+                      "internal": {
+                        "type": "boolean"
+                      },
                       "modelId": {
                         "type": "string"
                       },
@@ -54236,6 +54239,9 @@ export const OPENAPI_DOCUMENT = {
                       },
                       "hireStart": {
                         "type": "number"
+                      },
+                      "internal": {
+                        "type": "boolean"
                       },
                       "itemId": {
                         "type": "string"
@@ -55386,6 +55392,9 @@ export const OPENAPI_DOCUMENT = {
                       },
                       "groupId": {
                         "type": "string"
+                      },
+                      "internal": {
+                        "type": "boolean"
                       },
                       "itemId": {
                         "type": "string"

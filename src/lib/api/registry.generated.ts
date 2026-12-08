@@ -61420,6 +61420,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "internal",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "modelId",
         "optional": true,
         "type": "string"
@@ -61486,7 +61491,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "13be291450dfcd4b",
+    "argsSha": "aa92f510312a9943",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -61669,6 +61674,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "number"
       },
       {
+        "name": "internal",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "itemId",
         "optional": false,
         "type": "string"
@@ -61755,7 +61765,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "6a4dfbcd13c1c65d",
+    "argsSha": "160b174b13b40e91",
     "returnsSha": "1967a16c6378ac58",
     "stability": "tracks-app",
     "summary": null,
@@ -62608,6 +62618,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "internal",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "itemId",
         "optional": false,
         "type": "string"
@@ -62674,7 +62689,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "244562061db103f1",
+    "argsSha": "f9b0c364c3fb09ec",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,

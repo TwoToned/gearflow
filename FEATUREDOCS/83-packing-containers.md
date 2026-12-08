@@ -112,6 +112,9 @@ server against the expected live pointer). `versions/version-overlays.tsx` hosts
 context (`openCompare`, `openMakeLive`). The tab-row primaries live in `JOB_TAB_PRIMARY`
 (`job-tab-sources.ts`); `Packing n/m` is `usePackingTabCount` over `packingCounts()`.
 - Vocabulary: **Unplanned** (a plan state, `UNPLANNED_LABEL`) is not **Loose** (a physical state).
+- A job with **no cases at all** shows a dashed `No cases yet. Use Add case…` note where the case cards go
+  (`PackingBoard`), never a blank two-thirds of the tab; it goes as soon as one case exists (a filter that hides
+  every case does not bring it back).
 
 ### Checkout/return rewire (phase 1c)
 

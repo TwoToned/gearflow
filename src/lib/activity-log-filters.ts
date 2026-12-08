@@ -61,3 +61,12 @@ function wholeLogLine(total: number, capped: boolean, events: string): string {
   if (total === 0) return "Audit trail of every action taken by your team.";
   return capped ? `The newest ${events} across your workspace` : `${events} recorded across your workspace`;
 }
+
+/**
+ * `Job 261201 The Romeos Band` when the log is scoped to one record: the record's own name from its rows (every audit
+ * row carries `entityName`), else `this job`. Never a raw id (`Job d9psipu4…`).
+ */
+export function activityScopeLabel(typeLabel: string, rows: readonly { entityId?: string; entityName?: string | null }[], entityId: string): string {
+  const name = rows.find((r) => r.entityId === entityId && r.entityName)?.entityName;
+  return name ? `${typeLabel} ${name}` : `this ${typeLabel.toLowerCase()}`;
+}

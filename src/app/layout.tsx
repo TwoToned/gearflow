@@ -6,6 +6,7 @@ import { GlobalErrorBoundary } from "@/components/error-boundary";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { DomPatch } from "@/components/dom-patch";
 import { OverlayLockReset } from "@/components/overlay-lock-reset";
+import { ChunkReload } from "@/components/chunk-reload";
 import { ReducedMotionProvider } from "@/components/ui/motion";
 import { Toaster } from "@/components/ui/sonner";
 import { getPlatformName } from "@/lib/platform";
@@ -57,6 +58,7 @@ export default function RootLayout({
       >
         <GlobalErrorBoundary>
           <OverlayLockReset />
+          <ChunkReload />
           <PostHogProvider>
             <ThemeProvider>
               <GoogleMapsProvider>

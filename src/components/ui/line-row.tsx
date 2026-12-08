@@ -603,20 +603,33 @@ function PhoneRight({ row, fact }: { row: LineRowData; fact?: Fact }) {
   );
 }
 
+/**
+ * A folded fact's words. A bare number has no column header beside it on a phone, so it takes the header's word after
+ * it (`2 open orders`, `1 open order`), never a lone `2` under the title.
+ */
+function foldedFactText(fact: Fact, header: string | undefined): string {
+  const text = factText(fact);
+  if (!header || !/^\d+$/.test(text)) return text;
+  const word = header.toLowerCase();
+  return `${text} ${text === "1" && word.endsWith("s") ? word.slice(0, -1) : word}`;
+}
+
 /** The sub-line: plain text joins the folded facts with a dot; a node subtitle is shown as given with the facts after it. */
-function phoneSubtitle(subtitle: React.ReactNode, folded: Fact[]): React.ReactNode {
+function phoneSubtitle(subtitle: React.ReactNode, folded: Fact[], columns: FactColumn[], facts: Record<string, Fact>): React.ReactNode {
+  const headerOf = (f: Fact) => columns.find((c) => facts[c.id] === f)?.header;
+  const texts = folded.map((f) => foldedFactText(f, headerOf(f)));
   if (subtitle != null && typeof subtitle !== "string") {
-    const rest = folded.map(factText).join(" · ");
+    const rest = texts.join(" · ");
     return rest ? <>{subtitle} · {rest}</> : subtitle;
   }
-  return [subtitle, ...folded.map(factText)].filter(Boolean).join(" · ");
+  return [subtitle, ...texts].filter(Boolean).join(" · ");
 }
 
 function PhoneRow({ row, columns, selection, wrapRow, leading, expansion, depth = 0 }: RowProps) {
   const [expanded, setExpanded] = useRowExpansion(row.id, expansion);
   const { linkRef, open, openable } = useWholeRowOpen(row);
   const { right, folded } = phoneFacts(row, columns);
-  const sub = phoneSubtitle(row.subtitle, folded);
+  const sub = phoneSubtitle(row.subtitle, folded, columns, row.facts);
   const nested = depth > 0;
   const toggle = hasExpansion(row) ? <ExpandToggle open={expanded} onToggle={() => setExpanded(!expanded)} /> : null;
   const card = (

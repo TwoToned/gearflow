@@ -391,6 +391,18 @@ describe("LineRowList sections", () => {
     expect(visibleRowIds(secs, new Set(["s2"]))).toEqual(["a", "b"]);
   });
 
+  it("phone: a folded bare number takes its column's word (`2 open orders`, `1 open order`), never a lone `2`", () => {
+    mobile.value = true;
+    const cols: FactColumn[] = [{ id: "open", header: "Open orders" }, { id: "due", header: "Due back" }];
+    const list: LineRowData[] = [
+      { id: "s1", kind: "gear", title: "Factory Sound", facts: { open: { kind: "text", label: "2" }, due: { kind: "text", label: "8 Dec" } } },
+      { id: "s2", kind: "gear", title: "Scene Change", facts: { open: { kind: "text", label: "1" } } },
+    ];
+    render(<LineRowList rows={list} columns={cols} />);
+    expect(screen.getByText("2 open orders · 8 Dec")).toBeTruthy();
+    expect(screen.getByText("1 open order")).toBeTruthy();
+  });
+
   it("a head's phoneSubtitle prints only on a phone; desktop prints its own subtitle", () => {
     const list: LineRowListSection[] = [
       { section: { id: "g", title: "Foh rig", depth: 1, subtitle: "2 shown on docs", phoneSubtitle: "$2,400 less $600 · 2 shown on docs" }, rows: [rows[1]] },

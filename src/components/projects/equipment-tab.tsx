@@ -27,7 +27,7 @@ import { EquipmentFooter } from "./equipment-footer";
 import { EquipmentToolbar } from "./equipment-toolbar";
 import { indexSelectableLines, selectedBulk } from "./equipment-bulk";
 import { summarizeJob } from "./equipment-summary";
-import { useEquipmentBulkWrites, useEquipmentLineCopyWrites } from "./use-equipment-bulk-writes";
+import { InternalWriteFailed, runBulkEdit, useEquipmentBulkWrites, useEquipmentLineCopyWrites } from "./use-equipment-bulk-writes";
 import { useEquipmentFilter } from "@/hooks/use-equipment-filter";
 import { bulkEquipmentDetail } from "@/lib/row-actions/bulk-equipment";
 import { EquipmentClientView } from "./equipment-client-view";
@@ -1112,15 +1112,14 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   const bulkEditMut = useServerMutation({
     mutationFn: async ({ ids, patch, internal }: { ids: string[]; patch: BulkLineItemPatch; internal?: boolean }) => {
       if (!lineItemWrites.enabled) throw new Error("Not ready — try again in a moment.");
-      const hasPatch = Object.keys(patch).length > 0;
-      const what = `${ids.length} item${ids.length === 1 ? "" : "s"}`;
-      // Internal is its OWN write (`setInternalNative`, never `patchManyNative`), and Optional excludes it, so the order
-      // matters: Make-billable runs BEFORE a patch that ticks Optional; Mark-internal runs AFTER one that unticks it.
-      const internalFirst = internal === false && patch.isOptional === true;
-      if (internalFirst) await lineCopyWrites.setInternal("lines", ids, false, what);
-      const r = hasPatch ? await lineItemWrites.updateMany(ids, patch) : null;
-      if (internal !== undefined && !internalFirst) await lineCopyWrites.setInternal("lines", ids, internal, what);
-      return r;
+      return runBulkEdit({
+        ids,
+        patch,
+        internal,
+        hasPatch: Object.keys(patch).length > 0,
+        setInternal: (_ids, next) => lineCopyWrites.setInternal("lines", ids, next, `${ids.length} item${ids.length === 1 ? "" : "s"}`),
+        updateMany: () => lineItemWrites.updateMany(ids, patch),
+      });
     },
     onSuccess: (r: { updated: number; skipped: number } | null) => {
       invalidate();
@@ -1128,7 +1127,10 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
       setBulkEditOpen(false);
       if (r) toast.success(`Updated ${r.updated} item${r.updated === 1 ? "" : "s"}`);
     },
-    onError: (e: Error) => toast.error(e.message),
+    // The Internal write already showed its own error: nothing more to say, and the dialog / selection stay.
+    onError: (e: Error) => {
+      if (!(e instanceof InternalWriteFailed)) toast.error(e.message);
+    },
   });
 
   const bulkMoveMut = useServerMutation({

@@ -100,3 +100,31 @@ describe("Add bar Internal toggle", () => {
     expect(onChange).toHaveBeenCalledWith(true);
   });
 });
+
+import { runBulkEdit, InternalWriteFailed } from "../use-equipment-bulk-writes";
+
+describe("a failed Internal write stops the flow it is chained into", () => {
+  it("bulk: a failed internal-first write sends no patch", async () => {
+    const updateMany = vi.fn(async () => ({ updated: 2, skipped: 0 }));
+    const setInternal = vi.fn(async () => false);
+    await expect(runBulkEdit({ ids: ["a"], patch: { isOptional: true }, internal: false, hasPatch: true, setInternal, updateMany })).rejects.toBeInstanceOf(InternalWriteFailed);
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it("bulk: a failed trailing write rejects (no success), after the patch ran", async () => {
+    const updateMany = vi.fn(async () => ({ updated: 2, skipped: 0 }));
+    await expect(runBulkEdit({ ids: ["a"], patch: {}, internal: true, hasPatch: true, setInternal: async () => false, updateMany })).rejects.toBeInstanceOf(InternalWriteFailed);
+    expect(updateMany).toHaveBeenCalledOnce();
+  });
+
+  it("edit sheet: a failed make-billable does not save", async () => {
+    const onSubmit = vi.fn(() => Promise.resolve());
+    const onToggleInternal = vi.fn(() => Promise.resolve(false));
+    render(<EditLineItemDialog item={gear({ internal: true, internalSource: "line" })} projectId="p1" isPending={false} onClose={() => {}} onSubmit={onSubmit} onToggleInternal={onToggleInternal} />);
+    fireEvent.click(screen.getByLabelText(/Internal \(never quoted or billed\)/));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onToggleInternal).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});

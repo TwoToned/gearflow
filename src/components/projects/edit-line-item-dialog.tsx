@@ -111,7 +111,7 @@ interface EditLineItemDialogProps {
   onToggleRoi?: (item: LineItemData) => void;
   /** `Mark internal` / `Make it billable` (the same `setInternalNative` write the row menu runs; a patch never carries the
    *  flag). Fired from Save, and only when the box was changed; omitted hides the box. May return the in-flight write. */
-  onToggleInternal?: (item: LineItemData) => void | Promise<unknown>;
+  onToggleInternal?: (item: LineItemData) => void | boolean | Promise<boolean | void>;
   /** Fired separately from onSubmit only when the placement picker's value
    *  differs from initialCategoryId/initialGroupId — a no-op move is never
    *  sent. Omitted (or the Placement section hidden) when the item is a kit
@@ -235,7 +235,8 @@ function EditLineItemDialogBody({
     // Optional and Internal exclude each other, so the order matters: leaving Internal comes BEFORE a patch that ticks
     // Optional, and joining Internal comes AFTER a patch that unticks it.
     const internalFirst = internalChanged && !internalOn;
-    const written = internalFirst ? Promise.resolve(onToggleInternal!(item)).then(save) : save();
+    // `false` = the Internal write failed and already said so: do not save on top of it.
+    const written = internalFirst ? Promise.resolve(onToggleInternal!(item)).then((ok) => (ok === false ? undefined : save())) : save();
 
     // `onSubmit` may hand back a rejecting promise (the parent's `mutateAsync`
     // rethrows after its own error toast); swallow it so a plain edit doesn't

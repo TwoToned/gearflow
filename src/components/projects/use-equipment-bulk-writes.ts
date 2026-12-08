@@ -68,6 +68,34 @@ export function useEquipmentBulkWrites({ lineItemWrites, subHireWrites, invalida
   return { setRoiExclusion, confirmOrders };
 }
 
+/** Thrown by `runBulkEdit` after the Internal write has already shown its own error: the caller's `onError` shows nothing more. */
+export class InternalWriteFailed extends Error {
+  constructor() {
+    super("The Internal write failed");
+    this.name = "InternalWriteFailed";
+  }
+}
+
+/**
+ * Bulk edit's two writes in the order that keeps Optional and Internal exclusive: Make-billable runs BEFORE a patch that ticks
+ * Optional, Mark-internal AFTER one that unticks it. `setInternal` resolves `false` once it has shown its error; that stops the
+ * flow (no patch after a failed first write, no success after a failed trailing one) via `InternalWriteFailed`.
+ */
+export async function runBulkEdit<R>(a: {
+  ids: string[];
+  patch: { isOptional?: boolean };
+  internal?: boolean;
+  setInternal: (ids: string[], internal: boolean) => Promise<boolean>;
+  updateMany: () => Promise<R>;
+  hasPatch: boolean;
+}): Promise<R | null> {
+  const internalFirst = a.internal === false && a.patch.isOptional === true;
+  if (internalFirst && !(await a.setInternal(a.ids, false))) throw new InternalWriteFailed();
+  const r = a.hasPatch ? await a.updateMany() : null;
+  if (a.internal !== undefined && !internalFirst && !(await a.setInternal(a.ids, a.internal))) throw new InternalWriteFailed();
+  return r;
+}
+
 /**
  * The row ⋯ verbs that make or refresh a line, over the BK-E writes. `duplicateLine`'s Undo deletes
  * the copy only while it is untouched (the server refuses otherwise and the toast says so);
@@ -126,13 +154,13 @@ export function useEquipmentLineCopyWrites({
    * `Mark internal` / `Make it billable` on lines, a Project Group or a category: ONE write, ONE exact Undo. The server's
    * refusal (`PRICING_LOCKED` names the priced rows, `INTERNAL_SECTION_MIXED` …) is shown as it is, never reworded.
    */
-  const setInternal = async (target: "lines" | "group" | "category", ids: string[], internal: boolean, what: string, after?: () => void) => {
+  const setInternal = async (target: "lines" | "group" | "category", ids: string[], internal: boolean, what: string, after?: () => void): Promise<boolean> => {
     try {
       const res = await lineItemWrites.setInternal(projectId, target, ids, internal);
       invalidate();
       if (res.changed === 0) {
         toast.message(internal ? `${what} is already Internal` : `${what} is already billable`);
-        return;
+        return true;
       }
       after?.();
       announceListWrite({
@@ -143,8 +171,10 @@ export function useEquipmentLineCopyWrites({
           invalidate();
         },
       });
+      return true;
     } catch (e) {
       showError(e, { fallbackTitle: internal ? "Could not mark it Internal" : "Could not make it billable" });
+      return false;
     }
   };
 

@@ -55,6 +55,21 @@ describe("LineRow", () => {
     expect(screen.getByText("Short 2")).toBeTruthy();
   });
 
+  it("desktop: a start-aligned column after an end-aligned one keeps its distance (no `— —` running together)", () => {
+    const cols: FactColumn[] = [
+      { id: "qty", header: "Assets", align: "end" },
+      { id: "when", header: "Last movement" },
+      { id: "where", header: "Where" },
+    ];
+    const one: LineRowData[] = [{ id: "r", kind: "gear", title: "Shelf", facts: { qty: { kind: "qty", value: 0 }, when: { kind: "text", label: "8 Dec" }, where: { kind: "text", label: "Bay" } } }];
+    render(<LineRowList rows={one} columns={cols} />);
+    const cellOf = (text: string) => screen.getByText(text).closest("td")!;
+    expect(cellOf("8 Dec").className).toContain("pl-6");
+    expect(screen.getByRole("columnheader", { name: "Last movement" }).className).toContain("pl-6");
+    expect(cellOf("Bay").className).not.toContain("pl-6");
+    expect(cellOf("0").className).not.toContain("pl-6");
+  });
+
   it("desktop: shift-click selects the range in DOM order and the header box follows", async () => {
     const user = userEvent.setup();
     render(<Harness />);

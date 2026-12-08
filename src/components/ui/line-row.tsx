@@ -124,7 +124,12 @@ function ContainerIcon({ kind }: { kind?: ContainerKind }) {
 }
 
 /** A fact column's header and cells: end-aligned figures, one line when `nowrap`, plus the column's own classes. */
-const columnClass = (c: FactColumn) => cn("px-2", c.align === "end" && "text-right", c.nowrap && "whitespace-nowrap", c.className);
+/**
+ * A fact column's cell / header class. A start-aligned column right after an end-aligned one takes a wider left gap
+ * (`pl-6`): with only the shared `px-2` the two columns' text met in the middle (`— —` read as one dash, `0 —`).
+ */
+const columnClass = (c: FactColumn, prev?: FactColumn) =>
+  cn("px-2", c.align === "end" && "text-right", c.align !== "end" && prev?.align === "end" && "pl-6", c.nowrap && "whitespace-nowrap", c.className);
 
 /**
  * The item (title) cell takes the rest of the row and TRUNCATES (never wraps the row's words): `max-w-0` +
@@ -402,8 +407,8 @@ function ChildDesktop({ child, columns, span, selection, wrapChild, leadColumn, 
       <td className={cn(SELECT_CELL, "relative")}><NestRails depth={depth} at="select" /></td>
       {leadColumn && <td className={cn("px-2", leadColumn.className)}>{leadColumn.cell(child)}</td>}
       <ChildTitleCell child={child} columns={columns} depth={depth} selection={selection} />
-      {columns.map((c) => (
-        <td key={c.id} className={columnClass(c)}>
+      {columns.map((c, i) => (
+        <td key={c.id} className={columnClass(c, columns[i - 1])}>
           <Cell row={child} id={c.id} />
         </td>
       ))}
@@ -475,8 +480,8 @@ function DesktopRow({ row, columns, selection, wrapRow, wrapChild, dragHandle, l
         </td>
         {leadColumn && <td className={cn("px-2 py-1.5", leadColumn.className)}>{leadColumn.cell(row)}</td>}
         <RowTitleCell row={row} columns={columns} leading={leading} linkRef={linkRef} toggle={toggle} grip={dragHandle?.(row)} depth={depth} selection={selection} />
-        {columns.map((c) => (
-          <td key={c.id} className={columnClass(c)}>
+        {columns.map((c, i) => (
+          <td key={c.id} className={columnClass(c, columns[i - 1])}>
             <Cell row={row} id={c.id} />
           </td>
         ))}
@@ -913,14 +918,14 @@ export function LineRowList(props: LineRowListProps) {
           </th>
           {props.leadColumn && <HeaderCell label={props.leadColumn.header} sortKey={props.leadColumn.sortKey} sort={sort} onSort={onSort} className={cn("px-2", props.leadColumn.className)} />}
           <HeaderCell label={itemHeader} sortKey={itemSortKey} sort={sort} onSort={onSort} />
-          {columns.map((c) => (
+          {columns.map((c, i) => (
             <HeaderCell
               key={c.id}
               label={c.header}
               sortKey={c.sortKey}
               sort={sort}
               onSort={onSort}
-              className={columnClass(c)}
+              className={columnClass(c, columns[i - 1])}
             />
           ))}
           <th className="w-11" />
@@ -1060,8 +1065,8 @@ function sectionCellsRow({
       <td colSpan={leadColumn ? 3 : 2} className="p-0">
         {head}
       </td>
-      {columns.map((c) => (
-        <td key={c.id} className={columnClass(c)}>
+      {columns.map((c, i) => (
+        <td key={c.id} className={columnClass(c, columns[i - 1])}>
           {section.cells?.[c.id]}
         </td>
       ))}

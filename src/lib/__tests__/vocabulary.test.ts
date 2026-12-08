@@ -50,9 +50,9 @@ describe("gear stage → intent (D2): the one table", () => {
     expect(getStatusIntent("lineItem", "PREPPED")).toBe("info");
   });
 
-  it("line-item RETURNED is warning, CHECKED_OUT primary; the project status intent is unchanged", () => {
+  it("line-item RETURNED is warning, CHECKED_OUT primary; a Returned job reads the same warning", () => {
     expect(getStatusIntent("lineItem", "RETURNED")).toBe("warning");
     expect(getStatusIntent("lineItem", "CHECKED_OUT")).toBe("primary");
-    expect(getStatusIntent("project", "RETURNED")).toBe("primary");
+    expect(getStatusIntent("project", "RETURNED")).toBe("warning");
   });
 });

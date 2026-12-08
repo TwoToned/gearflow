@@ -1797,7 +1797,7 @@ can't both spend the same rotating refresh token.
   has no Undo (a financial issue or void never does); an unwanted draft is removed with the
   confirmed `Delete draft`.
 - **Financials card**: Revenue and Costs in two columns with ONE margin, ex GST (the operational
-  P&L's net margin when loaded, else the project's), `Billed as 2 wk 1 d · change` as the
+  P&L's net margin when loaded, else the project's), `Billed as 2 weeks 1 day · change` as the
   sub-heading, `Show group pricing`. Maintenance and labour revenue moved into the Costs column
   (with the `Maintenance records →` link); the Invoiced / Deposit lines moved to the tiles.
   Second fidelity pass: the header carries a `Pricing locked` pill (`useProjectPricingLock`) and the

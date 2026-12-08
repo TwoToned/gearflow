@@ -472,7 +472,7 @@ with no manual `unitPrice` set — the old auto-pricing only fired for
 that gate is gone (the derivation itself picks the tier from the rates
 available, so `pricingType` no longer matters to auto-pricing).
 
-**Project-level billing summary.** A read-only "billed as N wk M d" label in
+**Project-level billing summary.** A read-only "billed as 1 week 2 days" label (`billingSummaryLabel`: words, a zero part left out, never `0 wk 2 d`) in
 the Financials tab (`BillingSummaryRow`), computed by `deriveBillingSummary`
 — plain `floor`/`%` split of `inclusiveCalendarDays`, no capping (capping is
 a per-line PRICING concept, not a project-wide date-range label). Overridable

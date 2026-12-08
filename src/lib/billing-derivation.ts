@@ -182,6 +182,16 @@ export interface BillingSummary {
   edited: boolean;
 }
 
+/**
+ * The billing period in words: `2 days`, `1 week`, `1 week 3 days`. Never `0 wk 2 d`: a zero part is left out, and the
+ * words match the job header's own `· 2 days`.
+ */
+export function billingSummaryLabel(s: Pick<BillingSummary, "weeks" | "days">): string {
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const parts = [s.weeks > 0 ? plural(s.weeks, "week") : null, s.days > 0 ? plural(s.days, "day") : null].filter(Boolean);
+  return parts.join(" ") || "0 days";
+}
+
 export function deriveBillingSummary(params: {
   rentalStartMs: number | null | undefined;
   rentalEndMs: number | null | undefined;

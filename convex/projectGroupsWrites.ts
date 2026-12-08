@@ -261,12 +261,9 @@ export const createGroupNative = mutation({
     // #1221: never gated for a non-live target version.
     // A group in an INTERNAL category is Internal by inheritance: it holds no price at all (the category's
     // verdict is what matters, so no per-add lock stamp either).
-    let inInternalCategory = false;
-    if (a.categoryId != null) {
-      const cat = await requireCategoryInOrg(ctx, a.categoryId, a.orgId);
-      if (cat.projectId !== a.projectId) throw new ConvexError("Category not found");
-      inInternalCategory = isInternalFlag(cat.internal);
-    }
+    // (A non-throwing peek: the category's own validation below keeps its original order.)
+    const peekCat = a.categoryId != null ? await ctx.db.query("projectCategories").withIndex("by_cuid", (q) => q.eq("id", a.categoryId!)).first() : null;
+    const inInternalCategory = !!peekCat && peekCat.organizationId === a.orgId && peekCat.projectId === a.projectId && isInternalFlag(peekCat.internal);
     if (inInternalCategory) {
       a.price = undefined;
       a.discount = undefined;
@@ -285,6 +282,11 @@ export const createGroupNative = mutation({
     assertValidQuantity(quantity);
     if (a.price != null) assertValidPrice(a.price);
     if (a.discount != null) assertValidDiscount(a.discount);
+
+    if (a.categoryId != null) {
+      const cat = await requireCategoryInOrg(ctx, a.categoryId, a.orgId);
+      if (cat.projectId !== a.projectId) throw new ConvexError("Category not found");
+    }
 
     // Idempotent: a retried create with the same cuid short-circuits (no dup row,
     // no second audit — by_cuid is global + non-unique so re-check org on a hit).

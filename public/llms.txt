@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (847 agent-reachable)
+## Operations (850 agent-reachable)
 
 ### (uncategorised)
 - `assetsMixed.listPage` (query, scope: asset:read,bulkAsset:read)
@@ -687,6 +687,9 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `versionsRead.quoteDriftForVersion` (query, scope: project:read)
 - `warehouseDetail.bundle` (query, scope: project:read)
 - `warehouseDetail.rowFacts` (query, scope: project:read)
+- `warehouseInternalWrites.addInternalNative` (mutation, scope: project:manage_line_items)
+- `warehouseInternalWrites.removeInternalNative` (mutation, scope: project:manage_line_items)
+- `warehouseInternalWrites.undoAddInternalNative` (mutation, scope: project:manage_line_items)
 
 ### reports
 - `roi.fleetInventory` (query, scope: reports:read)

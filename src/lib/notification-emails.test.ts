@@ -6,6 +6,7 @@ import {
   pendingInvitationEmail,
   pendingOffersEmail,
   pendingTimesheetsEmail,
+  quoteExpiringEmail,
   upcomingProjectEmail,
 } from "@/lib/notification-emails";
 
@@ -87,5 +88,24 @@ describe("notification emails — XSS hardening (POLICY.md R-8.11.3)", () => {
     });
     expect(email.html).not.toContain(XSS_PAYLOAD);
     expect(email.html).toContain(ESCAPED_PAYLOAD);
+  });
+});
+
+describe("quoteExpiringEmail — status words", () => {
+  const quote = { ...base, projectNumber: "261201", clientName: null, version: 2, total: null };
+  it("a quote on its last day expires today, it has not expired", () => {
+    const email = quoteExpiringEmail({ ...quote, daysLeft: 0, expired: false });
+    expect(email.subject).toContain("Expiring soon");
+    expect(email.html).toContain("expires today");
+    expect(email.html).not.toContain("0 more day");
+  });
+  it("counts the days left otherwise", () => {
+    expect(quoteExpiringEmail({ ...quote, daysLeft: 1, expired: false }).html).toContain("is valid for 1 more day,");
+    expect(quoteExpiringEmail({ ...quote, daysLeft: 3, expired: false }).html).toContain("is valid for 3 more days");
+  });
+  it("an expired quote says expired", () => {
+    const email = quoteExpiringEmail({ ...quote, daysLeft: -2, expired: true });
+    expect(email.subject).toContain("Expired");
+    expect(email.html).toContain("expired 2 days ago");
   });
 });

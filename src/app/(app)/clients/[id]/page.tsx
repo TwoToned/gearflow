@@ -39,6 +39,7 @@ import type { ActionMenuSpec, StatusValue } from "@/lib/primitives/types";
 import { clientTypeLabels, projectStatusLabels } from "@/lib/status-labels";
 import { getStatusIntent } from "@/lib/status-colors";
 import { useCanDo } from "@/lib/use-permissions";
+import { invoiceOverdueDays } from "../../../../../convex/lib/invoiceOverdue";
 
 const DAY_MS = 86_400_000;
 const day = (ms: number) => dayLabel(Math.floor(ms / DAY_MS));
@@ -62,8 +63,9 @@ function useAccount(orgId: string | undefined, id: string, now: number) {
 function healthOf(account: Account | null | undefined, open: (tab: string) => void, now: number, extra: { xeroLinked: boolean; xeroMapped: boolean; hasPrimary: boolean; onMap?: () => void }): HealthItem[] {
   const items: HealthItem[] = [];
   for (const i of (account?.invoices ?? []).filter((x) => x.status === "ISSUED" && x.paymentStatus !== "PAID")) {
-    const late = i.dueDate != null && i.dueDate < now;
-    const due = i.dueDate == null ? "" : late ? ` · ${Math.max(1, Math.floor((now - i.dueDate) / DAY_MS))}d overdue` : ` · due ${day(i.dueDate)}`;
+    const days = i.dueDate == null ? 0 : invoiceOverdueDays(i.dueDate, now);
+    const late = days > 0;
+    const due = i.dueDate == null ? "" : late ? ` · ${days}d overdue` : ` · due ${day(i.dueDate)}`;
     items.push({ key: i.id, tone: late ? "error" : "neutral", text: `${i.invoiceNumber ?? "Invoice"} ${formatCurrency(i.total - i.amountPaid)}${due}${i.projectNumber ? ` · ${i.projectNumber}` : ""}`, action: { label: late ? "Chase" : "Invoices", onSelect: () => open("money") } });
   }
   for (const q of (account?.quotes ?? []).filter((x) => x.status === "SENT" && x.validUntil != null && x.validUntil >= now && x.validUntil - now < 14 * DAY_MS)) {

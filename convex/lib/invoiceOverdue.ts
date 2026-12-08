@@ -8,9 +8,11 @@ import type { Doc } from "../_generated/dataModel";
  *
  * Overdue = ISSUED, not settled (`paymentStatus !== "PAID"`, itself derived from
  * `payments` + the Xero read-back in `paymentsWrites.recomputeInvoicePaymentState`),
- * not a credit note, and its due DAY is over. `dueDate` is stamped as the start of
- * the due day in the org's timezone (`invoicesWrites` `startOfDayInTimezone`), so
- * the invoice is still on time for the whole of that day.
+ * not a credit note, and its due DAY is over, so the invoice is on time for the whole
+ * of that day. `dueDate` carries one of two stamps for the same day: its START in the
+ * org's timezone (a due date picked on issue, `startOfDayInTimezone`) or its LAST
+ * millisecond (the payment-terms default, `computeDueDate`). `dueDayStart` reads both,
+ * and every "n days overdue" is `invoiceOverdueDays`: never copy the day math.
  *
  * The outstanding amount is DERIVED, never stored: `total` less what has been paid
  * (`amountPaid`, the derived sum of the invoice's non-voided payments, or Xero's
@@ -19,6 +21,23 @@ import type { Doc } from "../_generated/dataModel";
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const QUARTER_HOUR_MS = 15 * 60 * 1000;
+
+/**
+ * The start of the invoice's due day. Every timezone offset is a whole number of quarter
+ * hours, so a local midnight is a multiple of 15 minutes in UTC: a stamp one millisecond
+ * short of one is the end-of-day stamp, and its day began a day earlier. Treating it as a
+ * start-of-day stamp made an invoice on default terms overdue a day late and every count
+ * a day short.
+ */
+export function dueDayStart(dueDate: number): number {
+  return (dueDate + 1) % QUARTER_HOUR_MS === 0 ? dueDate + 1 - DAY_MS : dueDate;
+}
+
+/** Whole days the due day is past: 1 on the first day after it, 0 while it is not over. */
+export function invoiceOverdueDays(dueDate: number, now: number): number {
+  return Math.max(0, Math.floor((now - dueDayStart(dueDate)) / DAY_MS));
+}
 
 type InvoiceMoney = Pick<Doc<"invoices">, "total" | "amountPaid" | "xeroAmountCredited">;
 /** Structural (plain strings), so a client-side row shape reads it too. */
@@ -38,7 +57,7 @@ export function invoiceOutstanding(inv: InvoiceMoney): number {
 export function isInvoiceOverdue(inv: InvoiceDue, now: number): boolean {
   if (inv.status !== "ISSUED" || inv.kind === "CREDIT") return false;
   if ((inv.paymentStatus ?? "UNPAID") === "PAID") return false;
-  return inv.dueDate != null && now >= inv.dueDate + DAY_MS;
+  return inv.dueDate != null && invoiceOverdueDays(inv.dueDate, now) > 0;
 }
 
 /**

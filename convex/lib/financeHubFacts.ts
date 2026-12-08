@@ -1,7 +1,7 @@
 import type { Doc } from "../_generated/dataModel";
 import { effectiveQuoteStatus, type EffectiveQuoteStatus } from "./quoteState";
 import { daysUntilValidUntil } from "./quoteDates";
-import { INVOICE_PILL_LABEL, invoiceOutstanding, invoicePillState, type InvoicePillState } from "./invoiceOverdue";
+import { INVOICE_PILL_LABEL, invoiceOutstanding, invoiceOverdueDays, invoicePillState, type InvoicePillState } from "./invoiceOverdue";
 
 /**
  * The Finance hub's derived facts (UX Phase 17, spec §9j), as pure functions: the quote and
@@ -104,7 +104,7 @@ export function quoteHubRow(quote: Doc<"quotes">, project: HubProjectRef | null,
 /** Whole days past the due day while overdue, else null. */
 function overdueDaysOf(pill: InvoicePillState, dueDate: number | undefined, now: number): number | null {
   if (pill !== "OVERDUE" || dueDate == null) return null;
-  return Math.max(1, Math.floor((now - (dueDate + DAY_MS)) / DAY_MS) + 1);
+  return invoiceOverdueDays(dueDate, now);
 }
 
 /** A Xero dot-word exists only for an invoice that has been issued (a draft is never pushed, a void is gone). */

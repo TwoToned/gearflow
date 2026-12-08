@@ -73,7 +73,7 @@ export const clientAccount = query({
       // The Jobs tab's per-job figure: the job's stored `total` (the same number the client's Quoted / Lifetime read),
       // behind the job-cost line like everything else here. Absent total = no entry (a dash), never 0.
       // The headline figures, from the ONE derivation the Clients list uses (quoted = jobs still quoting, lifetime = every job but cancelled).
-      facts: (({ quoted, lifetime }) => ({ quoted: quoted ?? 0, lifetime: lifetime ?? 0 }))(clientFacts(jobs, invoices.rows.filter((i) => i.organizationId === orgId), Math.floor(now / 86_400_000), true)),
+      facts: (({ quoted, lifetime }) => ({ quoted: quoted ?? 0, lifetime: lifetime ?? 0 }))(clientFacts(jobs, invoices.rows.filter((i) => i.organizationId === orgId), now, true)),
       jobTotals: jobs.filter((p) => typeof p.total === "number").map((p) => ({ projectId: p.id, total: p.total as number })),
       truncated: invoices.truncated || projects.truncated,
     };

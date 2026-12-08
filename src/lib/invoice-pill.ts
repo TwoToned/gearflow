@@ -1,4 +1,4 @@
-import { INVOICE_PILL_LABEL, invoicePillState, type InvoicePillState } from "../../convex/lib/invoiceOverdue";
+import { INVOICE_PILL_LABEL, invoiceOverdueDays, invoicePillState, type InvoicePillState } from "../../convex/lib/invoiceOverdue";
 import type { ColorIntent } from "@/lib/status-colors";
 import type { StatusValue } from "@/lib/primitives/types";
 
@@ -18,7 +18,6 @@ const PILL_INTENT: Record<InvoicePillState, ColorIntent> = {
   ISSUED: "info",
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The invoice's kind as a short tag: `Deposit 25%` (or `Deposit $500` when the
@@ -80,7 +79,7 @@ function balanceNote(
   money: (n: number) => string,
 ): string | null {
   if (state === "OVERDUE" && inv.dueDate != null) {
-    const days = Math.max(1, Math.floor((now - (inv.dueDate + DAY_MS)) / DAY_MS) + 1);
+    const days = invoiceOverdueDays(inv.dueDate, now);
     return `${days} day${days === 1 ? "" : "s"} overdue`;
   }
   const left = state === "PART_PAID" && inv.total != null ? inv.total - (inv.amountPaid ?? 0) : 0;

@@ -198,11 +198,9 @@ export async function getNotifications(): Promise<AppNotification[]> {
       now: now.getTime(),
     });
     for (const row of expiringQuotes) {
-      // buildExpiring only ever includes rows with a non-null validUntil, so
-      // daysLeft is never actually null here — the `?? 0` is just satisfying
-      // the general return type of daysUntilValidUntil.
-      const daysLeft = row.daysLeft ?? 0;
-      const expired = daysLeft <= 0;
+      // The read decides expiry with the quote rule (`validUntil < now`): a quote with hours left
+      // on its last day is `daysLeft` 0 but not expired.
+      const expired = row.expired;
       const totalStr = row.total != null ? `$${row.total.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null;
       notifications.push({
         id: `quote-expiring-${row.quoteId}`,

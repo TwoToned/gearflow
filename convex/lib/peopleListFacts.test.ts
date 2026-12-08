@@ -4,6 +4,8 @@ import { crewMemberFacts, dayNumber, inCrewSegment, DAY_MS, type CrewFactCall } 
 
 const TODAY = dayNumber(Date.UTC(2026, 10, 24));
 const at = (offset: number) => (TODAY + offset) * DAY_MS;
+/** Mid-morning on TODAY: the Clients facts take the clock, not a day number. */
+const NOW = at(0) + 10 * 60 * 60 * 1000;
 const call = (over: Partial<CrewFactCall>): CrewFactCall => ({ id: "c", crewMemberId: "m", projectId: "p", status: "CONFIRMED", startDate: at(0), endDate: at(0), ...over });
 const member = { id: "m", status: "ACTIVE" };
 
@@ -67,7 +69,7 @@ describe("clientFacts", () => {
     { clientId: "k", status: "VOID", total: 900, dueDate: at(-9) },
   ];
   it("derives open jobs, quoted, outstanding and overdue days", () => {
-    const f = clientFacts(projects, invoices, TODAY, true);
+    const f = clientFacts(projects, invoices, NOW, true);
     expect(f.openJobs.map((j) => j.projectNumber)).toEqual(["#1", "#2"]);
     expect(f.quoted).toBe(400);
     expect(f.outstanding).toBe(700);
@@ -77,18 +79,18 @@ describe("clientFacts", () => {
     expect(f.nextDue).toBe(at(-4));
   });
   it("money is ABSENT (not zero) without the invoice-read line", () => {
-    const f = clientFacts(projects, invoices, TODAY, false);
+    const f = clientFacts(projects, invoices, NOW, false);
     for (const k of ["quoted", "outstanding", "overdueDays", "lifetime", "nextDue"]) expect(k in f).toBe(false);
     expect(f.openJobCount).toBe(2);
   });
   it("segments", () => {
-    const f = clientFacts(projects, invoices, TODAY, true);
+    const f = clientFacts(projects, invoices, NOW, true);
     expect(inClientSegment(f, true, "active")).toBe(true);
     expect(inClientSegment(f, true, "quoting")).toBe(true);
     expect(inClientSegment(f, true, "overdue")).toBe(true);
     expect(inClientSegment(f, false, "all")).toBe(false);
     expect(inClientSegment(f, false, "archived")).toBe(true);
-    const none = clientFacts([], [], TODAY, true);
+    const none = clientFacts([], [], NOW, true);
     expect(inClientSegment(none, true, "active")).toBe(false);
     expect(inClientSegment(none, true, "overdue")).toBe(false);
   });

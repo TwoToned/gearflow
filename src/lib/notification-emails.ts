@@ -236,6 +236,8 @@ function quoteExpiringStatusLine(data: QuoteExpiringEmailData): string {
     const overdue = Math.abs(data.daysLeft);
     return `expired ${overdue} day${quoteExpiringPluralDays(overdue)} ago`;
   }
+  // Not expired but under a day left (`daysLeft` floors to 0): it is still live, on its last day.
+  if (data.daysLeft <= 0) return "expires today";
   return `is valid for ${data.daysLeft} more day${quoteExpiringPluralDays(data.daysLeft)}`;
 }
 

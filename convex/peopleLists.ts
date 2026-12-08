@@ -188,7 +188,8 @@ export const crewSegmentCounts = query({
 // ─── Clients ─────────────────────────────────────────────────────────────
 
 async function loadClients(ctx: QueryCtx, orgId: string, nowArg: number | undefined) {
-  const today = dayNumber(resolveNow(nowArg));
+  const now = resolveNow(nowArg);
+  const today = dayNumber(now);
   const showMoney = await canSeeJobCost(ctx, orgId);
   const [clients, projects, invoices] = await Promise.all([
     collectCapped(ctx.db.query("clients").withIndex("by_organizationId", (q) => q.eq("organizationId", orgId)), ROSTER_CAP),
@@ -200,7 +201,7 @@ async function loadClients(ctx: QueryCtx, orgId: string, nowArg: number | undefi
   const invoicesBy = new Map<string, typeof invoices.rows>();
   for (const i of invoices.rows) (invoicesBy.get(i.clientId) ?? invoicesBy.set(i.clientId, []).get(i.clientId)!).push(i);
   const facts = new Map<string, ClientFacts>();
-  for (const c of clients.rows) facts.set(c.id, clientFacts(projectsBy.get(c.id) ?? [], invoicesBy.get(c.id) ?? [], today, showMoney));
+  for (const c of clients.rows) facts.set(c.id, clientFacts(projectsBy.get(c.id) ?? [], invoicesBy.get(c.id) ?? [], now, showMoney));
   return { clients: clients.rows, facts, today, showMoney, truncated: clients.truncated || invoices.truncated };
 }
 

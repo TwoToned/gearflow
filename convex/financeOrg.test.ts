@@ -387,6 +387,16 @@ describe("financeOrg.expiringForNotifications", () => {
     ]);
   });
 
+  test("expired is the quote rule: hours left on the last day is daysLeft 0 and NOT expired", async () => {
+    const t = makeT();
+    await seedCoreFixture(t);
+    const validUntil = NOW + 3 * DAY; // Q_sent
+    const lastDay = await t.withIdentity(asUser).query(api.financeOrg.expiringForNotifications, { orgId: ORG, now: validUntil - 2 * 3_600_000 });
+    expect(lastDay.find((r) => r.quoteId === "Q_sent")).toEqual(expect.objectContaining({ daysLeft: 0, expired: false }));
+    const after = await t.withIdentity(asUser).query(api.financeOrg.expiringForNotifications, { orgId: ORG, now: validUntil + 3_600_000 });
+    expect(after.find((r) => r.quoteId === "Q_sent")).toEqual(expect.objectContaining({ expired: true }));
+  });
+
   test("cross-org: never returns OTHER_ORG's expiring quote", async () => {
     const t = makeT();
     await seedCoreFixture(t);

@@ -295,6 +295,8 @@ Finance tab's `StalePricingBanner` and is deliberately not a readiness row.
 - **Invoicing words** are `invoicingMoneyWords` (`src/lib/project-invoicing-words.ts`), read-only over
   `deriveInvoicingState` (`Deposit paid` is its `DEPOSIT_PAID` headline; nothing is stored). The strip's
   `computePaymentProgress` already calls the same derivation: there is ONE.
+  An invoice past its due day reads `INV-0042 overdue (due 20 Nov)` (the state's own `overdueInvoices`, so the line
+  agrees with Home's `invoices overdue`); before then it reads `INV-0042 due 20 Nov`.
 - Still not built: a paperwork readiness row (which documents a job requires is not defined: owner question in the
   hand-back), an Overview margin toggle (§6b keeps margin off Overview), and the dedicated Edit-dates sheet (Edit dates
   opens the job edit sheet).

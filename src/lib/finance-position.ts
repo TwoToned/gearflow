@@ -1,6 +1,7 @@
 import { INVOICING_HEADLINE_LABEL, type InvoicingState } from "@/lib/project-invoicing-state";
 import { quoteStatusLabel } from "@/lib/quote-status-label";
 import { daysUntilValidUntil } from "@/lib/quote-validity";
+import { invoiceOverdueDays } from "../../convex/lib/invoiceOverdue";
 import { quoteStatusIntent, type ColorIntent } from "@/lib/status-colors";
 
 /**
@@ -42,7 +43,6 @@ interface LiveQuote {
   acceptanceRef?: string | null;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 function plural(n: number, one: string, many = `${one}s`) {
   return n === 1 ? one : many;
@@ -137,7 +137,7 @@ function overdueDetail(inv: InvoicingState, now: number, f: Fmt): string {
   const n = inv.overdueInvoices.length;
   const out = `${f.money(inv.outstanding)} outstanding`;
   if (first.dueDate == null) return `${n} ${plural(n, "invoice")} overdue · ${out}`;
-  const days = Math.max(1, Math.floor((now - (first.dueDate + DAY_MS)) / DAY_MS) + 1);
+  const days = invoiceOverdueDays(first.dueDate, now);
   return `${first.invoiceNumber ?? "next invoice"} · ${days} ${plural(days, "day")} overdue${n > 1 ? ` · +${n - 1} more` : ""} · ${out}`;
 }
 

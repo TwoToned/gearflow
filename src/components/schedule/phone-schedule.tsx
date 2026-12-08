@@ -10,7 +10,7 @@ import { formatDateDayMonth, formatWeekday } from "@/lib/formatters";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
 import { clashWord, dayFacts, jobFrom, jobsOnDay, jobsWord, jobTo, type ScheduleJob, type ScheduleRange } from "@/lib/schedule";
 import { getStatusIntent, intentStyles } from "@/lib/status-colors";
-import { clientUnderJob } from "@/lib/job-client-line";
+import { clientUnderJob } from "@/lib/row-names";
 import { projectStatusLabels } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
 import type { JobSelection } from "./jobs-timeline";

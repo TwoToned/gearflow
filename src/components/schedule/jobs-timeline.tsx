@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { StatusWord } from "@/components/ui/status-word";
 import { displayDate, isWeekend } from "@/lib/crew-planner";
 import { formatDateDayMonth, formatWeekday } from "@/lib/formatters";
-import { clientUnderJob } from "@/lib/job-client-line";
+import { clientUnderJob } from "@/lib/row-names";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
 import { barFor, clashWord, dayFacts, jobFrom, jobHold, jobsWord, jobTo, type Bar as BarShape, type ClashWord, type ScheduleJob, type ScheduleRange } from "@/lib/schedule";
 import { intentStyles, getStatusIntent } from "@/lib/status-colors";

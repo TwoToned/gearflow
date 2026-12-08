@@ -15,7 +15,7 @@ import type { ActionMenuSpec, Fact, FactColumn, LineRowData, StatusValue } from 
 import { quoteStatusIntent, type ColorIntent } from "@/lib/status-colors";
 import type { InvoicePillState } from "../../../convex/lib/invoiceOverdue";
 import { invoicePillValue } from "@/lib/invoice-pill";
-import { clientUnderJob } from "@/lib/job-client-line";
+import { clientUnderJob } from "@/lib/row-names";
 
 export type HubTab = "quotes" | "invoices";
 const HUB_TABS: readonly HubTab[] = ["quotes", "invoices"];

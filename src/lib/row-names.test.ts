@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientUnderJob } from "./job-client-line";
+import { clientUnderJob, unlessSameName } from "./row-names";
 
 describe("clientUnderJob", () => {
   it("prints the client when it differs from the job name", () => {
@@ -22,5 +22,13 @@ describe("clientUnderJob", () => {
 
   it("prints the client when the job has no name", () => {
     expect(clientUnderJob(undefined, "Acme")).toBe("Acme");
+  });
+});
+
+describe("unlessSameName", () => {
+  it("drops a contact that only repeats the client's name", () => {
+    expect(unlessSameName("Adam Player", "Adam Player")).toBeUndefined();
+    expect(unlessSameName("Maha Payne", "Building Commission NSW")).toBe("Maha Payne");
+    expect(unlessSameName(null, "Acme")).toBeUndefined();
   });
 });

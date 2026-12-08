@@ -106,6 +106,9 @@ describe("clientRowOf", () => {
     expect(row.flags).toEqual([{ label: "18d overdue", tone: "error" }]);
     expect(row.subtitle).toBe("Priya · Venue");
   });
+  it("an individual whose contact is themself does not print their name twice", () => {
+    expect(clientRowOf(client({ name: "Adam Player", type: "INDIVIDUAL", contactName: "Adam Player" })).subtitle).toBe("Individual");
+  });
   it("no money facts at all when the server sent none", () => {
     const row = clientRowOf(client());
     for (const k of ["quoted", "outstanding", "lifetime"]) expect(k in row.facts).toBe(false);

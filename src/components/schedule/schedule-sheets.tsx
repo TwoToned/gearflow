@@ -9,7 +9,7 @@ import { StatusWord } from "@/components/ui/status-word";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { displayDate, keyOfMs } from "@/lib/crew-planner";
 import { formatDateDayMonth, formatWeekdayDayMonth } from "@/lib/formatters";
-import { clientUnderJob } from "@/lib/job-client-line";
+import { clientUnderJob } from "@/lib/row-names";
 import { clashWord, jobFrom, jobHold, jobsOnDay, jobsWord, jobTo, type ScheduleJob } from "@/lib/schedule";
 import { intentStyles, getStatusIntent } from "@/lib/status-colors";
 import { moveSkipReason } from "@/lib/schedule-move";

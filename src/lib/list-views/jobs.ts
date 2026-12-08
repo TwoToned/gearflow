@@ -14,7 +14,7 @@ import { projectStatusLabels } from "@/lib/status-labels";
 import { getStatusIntent } from "@/lib/status-colors";
 import { OUT_LABEL } from "@/lib/vocabulary";
 import { PROJECT_TYPE_LABELS } from "@/lib/project-type-labels";
-import { clientUnderJob } from "@/lib/job-client-line";
+import { clientUnderJob } from "@/lib/row-names";
 
 // ─── Segments ────────────────────────────────────────────────────────────
 

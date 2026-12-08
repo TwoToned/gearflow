@@ -217,8 +217,8 @@ figure whatever it is (`$0.00` and `$0.40` included), and the derivation's own
   Phase 9's dates sheet), `Logistics ›`.
 - **Where** — venue, address · `directions`, `Edit` (→ the edit page until
   Phase 9).
-- **Who** — site contact · phone, the site contact's email, the client, `PM …`
-  with `+` (opens the existing `ProjectManagersPanel` inline), crew count with
+- **Who** — site contact · phone, the site contact's email, the client, `PM Jayden · Change`
+  or `No PM · Add` (worded like `No site contact`; the word opens the existing `ProjectManagersPanel` inline), crew count with
   unconfirmed in amber (from `forProject`, same subscription) · `Logistics ›`.
 - **Recent** — the AUDIT LOG, not the sidebar's Activity (that is the
   collaboration feed): the four newest rows touching the job, from
@@ -285,7 +285,9 @@ Finance tab's `StalePricingBanner` and is deliberately not a readiness row.
 
 - The quote line prints `v3 accepted Thu 6 Nov · PO 77812` (the live quote row's `acceptedAt` / `acceptanceRef`) and
   offers `New version` (the Finance rail's own `quoteWrites.newVersion`, absent while a draft is open).
-- `rentalDatesLabel` is `Thu 12 – Sat 14 Nov · 3 days` (month once when shared).
+- `rentalDatesLabel` is `Thu, 12 – Sat, 14 Nov · 3 days` (month once when shared). The start is the locale's own
+  weekday-day-month pattern with the month cut out (`formatWeekdayDay`), so both ends punctuate alike: never
+  `Thu 12 – Sat, 14 Nov`.
 - **Where access note** (backend lane BK-J): `projects.accessNote` (optional, ≤ 500 chars; also on `projectVersions`
   and in `PLAN_FIELDS`, so a version carries it), edited in the job edit sheet's Where section and shown under the
   address in Overview's Where column.

@@ -325,7 +325,8 @@ describe("Overview › When · Where · Who · Recent", () => {
     expect(facts.textContent).toMatch(/Thu,? 12 – Sat,? 14 Nov · 3 days/);
     expect(facts.textContent).toContain("Hilton Sydney · Grand Ballroom");
     expect(facts.textContent).toContain("Priya Shah");
-    expect(facts.textContent).toContain("PM Jayden Cole");
+    expect(facts.textContent).toContain("PM Jayden Cole · Change");
+    expect(facts.textContent).not.toMatch(/PM none|\+$/);
     expect(facts.textContent).toContain("2 unconfirmed");
     // Both open the edit sheet in place (?edit=1), keeping the current tab.
     await user.click(within(facts).getByRole("button", { name: "Edit dates" }));

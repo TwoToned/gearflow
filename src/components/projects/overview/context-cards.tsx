@@ -168,10 +168,11 @@ export function OverviewWho({
     <div className="min-w-0">
       <OverviewLabel>Who</OverviewLabel>
       <SiteContactLine project={project} />
+      {/* Worded like its neighbours (`No site contact`, `Crew 2 · all confirmed · Logistics ›`): never `PM none +`. */}
       <OverviewLine muted>
-        PM {pms.length ? pms.join(", ") : "none"}{" "}
+        {pms.length ? `PM ${pms.join(", ")}` : "No PM"} ·{" "}
         <OverviewTextButton aria-expanded={editingPms} onClick={() => setEditingPms((e) => !e)} aria-label="Edit job managers">
-          {editingPms ? "Done" : "+"}
+          {editingPms ? "Done" : pms.length ? "Change" : "Add"}
         </OverviewTextButton>
       </OverviewLine>
       {editingPms ? (

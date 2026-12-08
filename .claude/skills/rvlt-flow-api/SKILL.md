@@ -190,6 +190,12 @@ then re-send. A `no` means the identical call will never succeed.
 | permission | `AGENT_READ_NOT_MIGRATED` | no | This read isn't open to keys; pick an equivalent from `list_operations` |
 | gate | `CONFIRMATION_REQUIRED` | yes | Confirm flow above |
 | gate | `PRICING_LOCKED` | yes | Pricing is frozen (quote sent). An admin/manager/PM clears it via `projectPricingLockWrites.unlockPricingNative` (high, confirm) — propose, don't bypass |
+| gate | `INTERNAL_OPTIONAL_CONFLICT` | no | An Internal item is never offered to the client, so it can't be Optional; make it client-facing first |
+| gate | `INTERNAL_TYPE_NOT_ALLOWED` | no | Only gear (equipment, kit, sub-hire) can be Internal; services, labour, transport, text and sale lines bill |
+| gate | `INTERNAL_SECTION_MIXED` | no | A category or group is Internal as a whole or not at all; flip the section or move the line |
+| gate | `INTERNAL_INHERITED` | no | The item is Internal because its group, category or kit is; change that container |
+| gate | `NOT_INTERNAL` | no | Only an Internal item can be removed through the warehouse remove operation |
+| gate | `LINE_IN_PROGRESS` | no | The Internal item is picked, prepped or out; de-prep or return it first |
 | gate | `BLOCKING_COMMENTS` | no | Unresolved blocking comments on the job; a human resolves them in the app |
 | gate | `ASSET_IN_KIT` | no | Add the kit, not the member |
 | gate | `KIT_MEMBER_BORROWED` | no | A kit member is on another job; return that unit or take one from another kit |
@@ -241,7 +247,7 @@ compatibility promise. Prefer them.
 | `list_projects` | `projects.listPage` | read | `project:read` | `search?` (name, job number, location), `statusIn?[]`, `typeIn?[]`, `segment?` (`all`, `active` = booked + out, `quoting`, `booked`, `out`, `done`, `needs`), `overdue?` (bool: only overdue returns, i.e. not closed, past its end date, with gear still checked out), `page?` (1-based), `pageSize?` (default 25), `sortBy?`, `sortOrder?` → `{ items, total, page, pageSize, totalPages }` |
 | `get_project` | `projectDetail.bundle` | read | `project:read` | `projectId` — the workhorse: dates, client, status, line items |
 | `create_project` | `projectWrites.createNative` | medium | `project:create` | `name` (only required), `clientId?`, `type?`, `status?`, `rentalStartDate?`/`rentalEndDate?` (chargeable), `projectStartDate?`/`projectEndDate?` (gear-committed), `locationId?`, `projectManagerId?` |
-| `add_line_items` | `lineItemWrites.addNative` | medium | `project:manage_line_items`, `asset:update` | `projectId`, `fields{ quantity, modelId? \| assetId? \| bulkAssetId?, type?, unitPrice?, pricingType?, discount?, isOptional?, notes?, categoryId?, groupId? }`, `includeAccessories` (bool), `allowOverbook` (send `false`) |
+| `add_line_items` | `lineItemWrites.addNative` | medium | `project:manage_line_items`, `asset:update` | `projectId`, `fields{ quantity, modelId? \| assetId? \| bulkAssetId?, type?, unitPrice?, pricingType?, discount?, isOptional?, notes?, categoryId?, groupId? }`, `includeAccessories` (bool), `allowOverbook` (send `false`), `internal` (optional bool, top-level; `true` = held for the job but never quoted or billed) |
 | `reserve_items` | `warehouseWrites.reassignLineItemUnit` | medium | `warehouse:check_out` | `projectId`, `targetLineItemId`, `unitId` |
 | `release_items` | `warehouseWrites.undeprepLine` | **high** | `warehouse:check_out` | `projectId`, `lineItemId` |
 | `swap_asset` | `projectLineItems.swapLineItemAsset` | medium | `project:manage_line_items` | `lineItemId`, `newAssetId` — find candidates with `reservationConflicts.swapCandidates` first |

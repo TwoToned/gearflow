@@ -4,6 +4,7 @@ import type { QueryCtx } from "./_generated/server";
 import { requireService, requireOrgPermission } from "./lib/auth";
 import { getKitByCuid } from "./lib/kits";
 import { gearBundleCostGuard } from "./lib/gearCostRedact";
+import { buildInternalIndex } from "./lib/internalLine";
 import { resolveVersionId, versionRows } from "./lib/versionScope";
 
 /**
@@ -22,6 +23,7 @@ import { resolveVersionId, versionRows } from "./lib/versionScope";
 const EMPTY_EQUIPMENT_BUNDLE = {
   lineItems: [], projectCategories: [], groups: [], units: [], assets: [],
   bulkAssets: [], kits: [], models: [], suppliers: [], categories: [],
+  internalLineIds: [] as string[], internalGroupIds: [] as string[], internalCategoryIds: [] as string[],
 };
 
 async function readBundle(ctx: QueryCtx, projectId: string, orgId: string, versionId?: string) {
@@ -84,7 +86,15 @@ async function readBundle(ctx: QueryCtx, projectId: string, orgId: string, versi
   );
   const categories = inOrg(categoryDocs);
 
+  // Internal verdicts (own flag, group, category or kit parent: convex/lib/internalLine.ts), derived once from
+  // the rows already read. ADDITIVE: the raw docs keep their stored flag (the src reconstruction derives its own),
+  // so an agent reading `get_project` / Mira sees which lines never bill without re-deriving inheritance.
+  const internalIndex = buildInternalIndex(lineItems, groups, projectCategories);
+
   return {
+    internalLineIds: [...internalIndex.internalLineIds],
+    internalGroupIds: [...internalIndex.internalGroupIds],
+    internalCategoryIds: projectCategories.filter((c) => internalIndex.category(c.id)).map((c) => c.id),
     lineItems,
     projectCategories,
     groups,

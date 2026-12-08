@@ -14,6 +14,7 @@ import type { OverbookingBundleData } from "./overbooking-core";
 const EMPTY_EQUIPMENT: EquipmentBundleData = {
   lineItems: [], projectCategories: [], groups: [], units: [],
   assets: [], bulkAssets: [], kits: [], models: [], suppliers: [], categories: [],
+  internalLineIds: [], internalGroupIds: [], internalCategoryIds: [],
 };
 
 const d = <T extends Record<string, unknown>>(o: T) =>

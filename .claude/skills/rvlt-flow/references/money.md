@@ -142,6 +142,26 @@ If you hit `PRICING_LOCKED`, do not look for a workaround — surface it, name w
 can clear it, and let them decide whether repricing an agreed job is the right
 move.
 
+## Internal items never bill
+
+Some gear is held for a job but is the business's own business: a rig that
+stays on the truck, spare cable, a backup desk. Mark it **Internal**. An Internal
+item has no price (any price is cleared and can't be typed), never appears on a
+quote, invoice or client view, and adds nothing to revenue, tax, discount
+or the invoice lines. It still holds stock like any other line (a HARD claim, so
+it can overbook and clash), and still goes through pick, prep, check-out and
+return in the warehouse. It can't be Optional, and only gear (equipment, kits,
+sub-hire) can be Internal, never a service, labour, transport, text or sale line.
+
+A line, a Project Group or a category can be Internal; everything inside it is
+Internal too (shown as "Internal (from category/group/kit)"), and a section is
+all Internal or not at all. Set it from the job's Equipment tab (the line's
+menu, or a category or group menu), by `Add internal item` on the warehouse job
+page, or by scanning gear onto a job as Internal. Each has an exact Undo. A
+warehouse user can remove an Internal item that hasn't been picked yet.
+Flipping a priced row on a pricing-locked live version is refused
+(`PRICING_LOCKED`).
+
 ## Client-facing documents are stored bytes
 
 A sent quote PDF and an issued invoice PDF are rendered **once** and the bytes

@@ -179,6 +179,43 @@ const CODE_SPECS: Record<string, CodeSpec> = {
       hint: "This project's pricing is locked. An admin/owner/manager or the project's PM can clear it (unlock_pricing, danger:high, needs confirm:true).",
     },
   },
+  // Internal lines (FEATUREDOCS/10): gear that holds stock but is never quoted or billed.
+  INTERNAL_OPTIONAL_CONFLICT: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: { action: "fix_arguments", hint: "An Internal item is never offered to the client, so it can't be Optional. Make it client-facing first." },
+  },
+  INTERNAL_TYPE_NOT_ALLOWED: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: { action: "fix_arguments", hint: "Only gear (equipment, kit, sub-hire) can be Internal; services, labour, transport, text and sale lines bill." },
+  },
+  INTERNAL_SECTION_MIXED: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: { action: "fix_arguments", hint: "A section is Internal as a whole or not at all. Move the line, or flip the section, instead of mixing." },
+  },
+  INTERNAL_INHERITED: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: { action: "fix_arguments", hint: "This item is Internal because its group, category or kit is. Change that container instead." },
+  },
+  NOT_INTERNAL: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: { action: "use_supported_operation", hint: "Only an Internal item on the live plan can be removed from the warehouse. Billable items are removed from the Equipment tab." },
+  },
+  LINE_IN_PROGRESS: {
+    category: "gate",
+    retryable: false,
+    status: 409,
+    recovery: { action: "return_or_deprep", hint: "This item has been picked, prepped or sent out. Return or de-prep it first." },
+  },
   BLOCKING_COMMENTS: {
     category: "gate",
     retryable: false,

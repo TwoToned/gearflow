@@ -154,6 +154,20 @@ describe("invoices: Overdue outranks Part paid (D56) through the one pill", () =
     expect(again.items.find((i) => i.id === "p4")).toMatchObject({ depositPercent: 25, amount: 1000 }); // the default 25%
   });
 
+  test("a finished job (gear back, completed or invoiced) is never nagged for a deposit, even with no invoice in Flow", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      for (const [id, status] of [["p_ret", "RETURNED"], ["p_done", "COMPLETED"], ["p_inv", "INVOICED"], ["p_out", "CHECKED_OUT"]] as const) {
+        await ctx.db.insert("projects", { id, organizationId: ORG, projectNumber: `#${id}`, name: id, clientId: "c1", status, isTemplate: false, total: 1000, revision: 1 });
+      }
+    });
+    const r = (await page(t, asUser, "invoicesPage", { segment: "depositdue", pageSize: 100 })) as unknown as { items: { id: string }[] };
+    expect(r.items.map((i) => i.id).sort()).toEqual(["p3", "p_out"]);
+    const c = (await t.withIdentity(asUser).query(api.financeHub.hubCounts, { orgId: ORG, now: NOW }))!;
+    expect(c.invoices.depositdue).toBe(2);
+  });
+
   test("a job with MORE invoices than the read covers is unknown, never shown as a confident Deposit due, and the count is a floor", async () => {
     const t = makeT();
     await seed(t);

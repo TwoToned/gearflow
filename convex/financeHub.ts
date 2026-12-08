@@ -81,7 +81,12 @@ const MAX_PAGE = 100;
 const QUOTE_RAW_STATUSES = ["DRAFT", "SENT", "PUBLISHED", "ACCEPTED", "DECLINED", "SUPERSEDED"] as const;
 const INVOICE_RAW_STATUSES = ["DRAFT", "ISSUED", "VOID"] as const;
 /** Jobs the client has agreed to (gear is held from the money phase on): the candidates for a deposit still to raise. */
-const DEPOSIT_CANDIDATE_STATUSES = ["AWAITING_PAYMENT", "CONFIRMED", "PREPPING", "CHECKED_OUT", "ON_SITE", "RETURNED", "COMPLETED", "INVOICED"] as const;
+/**
+ * Jobs a deposit can still be DUE on: agreed and not yet over. A deposit is money up front; once the gear is back
+ * (RETURNED) or the job is closed out (COMPLETED / INVOICED) the whole job is what is owed, so a finished job that never
+ * had an invoice in Flow (an imported or Xero-invoiced job) is not nagged for a deposit. The job page still offers one.
+ */
+const DEPOSIT_CANDIDATE_STATUSES = ["AWAITING_PAYMENT", "CONFIRMED", "PREPPING", "CHECKED_OUT", "ON_SITE"] as const;
 
 const sortOrder = v.optional(v.union(v.literal("asc"), v.literal("desc")));
 

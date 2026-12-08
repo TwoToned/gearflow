@@ -1850,7 +1850,10 @@ and `hubCounts`, so the strip, the head counts, the money words and the table ar
   raise), and is the JOB PAGE's own rule: `depositDueForJob` (`convex/lib/invoicingState.ts`, built on
   `deriveInvoicingState`, re-exported by `src/lib/project-invoicing-state.ts`) says an agreed job whose invoicing has
   NOT started and which still has something to raise is due; the client's `paymentProfile` does not gate it (it only
-  supplies the default %). The old org-board copy (`financeOrg`'s DEPOSIT_BALANCE rule, `depositDue` /
+  supplies the default %). An agreed job is one not yet over (`DEPOSIT_CANDIDATE_STATUSES`: Awaiting payment to On site):
+  once the gear is back or the job is closed out the whole job is owed, so a finished job with no invoice in Flow is not
+  nagged for a deposit (the job page still offers one). Its rows are jobs, so the first column is `Job` and the footer
+  counts `jobs`. The old org-board copy (`financeOrg`'s DEPOSIT_BALANCE rule, `depositDue` /
   `depositDueCount`) is gone. Each candidate job's invoices are read through `invoices.by_projectId` (org-checked,
   from the budget); a job the budget can't cover is counted as unknown, never shown as a confident Deposit due.
 - **Money is behind `canSeeJobCost`** (invoice:read and not a `noFinancials` key): totals, owed amounts, the

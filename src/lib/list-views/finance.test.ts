@@ -133,6 +133,10 @@ describe("rows read the DERIVED words the server sent", () => {
   it("the job cell is the job name over its client (quote) or over `#num · client` (invoice)", () => {
     expect(jobCellLines(project, false)).toEqual(["Hilton gala", "Hilton"]);
     expect(jobCellLines(project, true)).toEqual(["Hilton gala", "#2341 · Hilton"]);
+    const band = { ...project, name: "The Romeos Band", clientName: "The Romeos Band" };
+    expect(jobCellLines(band, false)).toEqual(["The Romeos Band", undefined]);
+    expect(jobCellLines(band, true)).toEqual(["The Romeos Band", "#2341"]);
+    expect(jobCellLines({ ...project, clientName: null }, true)).toEqual(["Hilton gala", "#2341 · No client"]);
   });
 
   it("an invoice row shows the ONE pill: Overdue outranks Part paid (D56), and the line under it is days late + what is owed", () => {

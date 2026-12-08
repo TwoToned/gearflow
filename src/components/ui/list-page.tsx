@@ -95,8 +95,11 @@ export interface ListPageProps {
   /** Additive (UX Phase 13): a muted sub line under the title, and the phone's title switcher menu. */
   subline?: React.ReactNode;
   titleMenu?: ActionMenuSpec;
-  /** The mono count after the title; defaults to the `All` segment's count. */
-  count?: number | string;
+  /**
+   * The mono count after the title; defaults to the `All` segment's count. `null` prints none: a page whose title names
+   * something other than its rows (Timesheets sits under the `Crew` workspace title) must not count its rows after it.
+   */
+  count?: number | string | null;
   /** Per-segment empty sentences (`Nothing needs attention`), shown when no search or filter is active. */
   segmentEmpty?: Record<string, ListEmptyCopy>;
   /** A quiet button beside the primary (`Scan to find`); on a phone an icon button in the sticky bar. */
@@ -311,7 +314,7 @@ export function ListPage(props: ListPageProps) {
   const { state, setState } = c;
   const view = props.renderView?.(state.view) ?? null;
   const allCount = props.segments.find((s) => s.key === "all")?.count;
-  const headCount = props.count ?? allCount;
+  const headCount = props.count === null ? undefined : (props.count ?? allCount);
   return (
     <div className="flex flex-col gap-3">
       <ListHead

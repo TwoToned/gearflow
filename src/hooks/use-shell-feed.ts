@@ -13,7 +13,8 @@ const UNDO_MS = 8000;
 
 export interface ShellFeed {
   items: ShellNotice[];
-  unreadCount: number;
+  /** Absent until all three sources have answered: the bell prints no `0` the feed would contradict a moment later. */
+  unreadCount: number | undefined;
   /** Opening a stored mention marks it read; a derived row has nothing to mark. */
   open: (notice: ShellNotice) => Promise<void>;
   /** Marks everything read (stored mentions read + derived rows dismissed), toasts with Undo. */
@@ -35,7 +36,9 @@ export function useShellFeed(): ShellFeed {
 
   const { items, unreadCount } = useMemo(() => {
     const visible = selectVisibleNotifications(derived, new Set(dismissedKeys ?? []));
-    return mergeShellFeed(visible, notifications);
+    const merged = mergeShellFeed(visible, notifications);
+    const loading = derived === undefined || dismissedKeys === undefined || notifications === undefined;
+    return { items: merged.items, unreadCount: loading ? undefined : merged.unreadCount };
   }, [derived, dismissedKeys, notifications]);
 
   const open = useCallback(

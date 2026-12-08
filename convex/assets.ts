@@ -81,8 +81,7 @@ export const listPage = query({
     const segment = parseAssetSegment(a.segment);
     const now = resolveNow(a.now);
     const needsDue = segment === "due" || segment === "attention";
-    const dueRead = needsDue ? await dueAssetMap(ctx, a.orgId, now) : { due: new Map<string, number>(), truncated: false, cap: 0 };
-    const due = dueRead.due;
+    const dueRead = needsDue ? await dueAssetMap(ctx, a.orgId, now) : { due: new Map<string, number>(), failed: new Set<string>(), truncated: false, cap: 0 };
     // The Retired segment looks at retired rows, which the default listing hides (isActive).
     const isActive = segment === "retired" ? false : (a.isActive ?? true);
     const page = a.page ?? 1;
@@ -118,7 +117,7 @@ export const listPage = query({
       if (a.categoryIdIn && a.categoryIdIn.length > 0) { const cat = categoryFor(r.modelId); if (!(cat != null && a.categoryIdIn.includes(cat))) return false; }
       if (a.tagsHasSome && a.tagsHasSome.length > 0 && !(r.tags ?? []).some((t) => a.tagsHasSome!.includes(t))) return false;
       if (a.modelIdIn && a.modelIdIn.length > 0 && !a.modelIdIn.includes(r.modelId)) return false;
-      if (!assetInSegment(r, segment, due, now)) return false;
+      if (!assetInSegment(r, segment, dueRead, now)) return false;
       if (a.search && !matchesSearch([r.assetTag, r.serialNumber, r.customName, modelNameFor(r.modelId)], a.search)) return false;
       return true;
     });
@@ -148,7 +147,7 @@ export const listPage = query({
     // org (Retired over the retired units, every other over the active ones). The due set is the one
     // capped indexed read, shared with the filter when a due segment is open.
     const countDue = needsDue ? dueRead : await dueAssetMap(ctx, a.orgId, now);
-    const segmentCounts = assetSegmentCounts(rows, countDue.due, now);
+    const segmentCounts = assetSegmentCounts(rows, countDue, now);
     // `dueCap` is set only when the due set was cut short: the segment is then "the first n", not complete.
     return { assets, total, page, pageSize, totalPages, dueCap: countDue.truncated ? countDue.cap : null, segmentCounts };
   },

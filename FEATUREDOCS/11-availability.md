@@ -20,6 +20,9 @@ Move dates verbs (D84) follow in later slices.
 - **The bar is the RENTAL window** (as before, `projectMatchesCalendarWindow`); the gear words come from the PROJECT
   window the engine reads. Held = a quiet raised bar; pencilled = dashed, hatched, holds nothing. Colour lives only in
   the status dot-word and the `clash` / `would clash` word.
+- **A row's client line** (timeline label, phone card, day sheet) goes through `clientUnderJob` (`src/lib/row-names.ts`,
+  shared with the Jobs list): a client whose name only repeats the job's name is not printed twice. The job sheet's labelled
+  `Client` fact always prints it.
 
 ### Selection, `Confirm n` and `Move dates…` (D84, slice 3)
 Always-on checkboxes in the Jobs timeline's label column (header = every job shown, shift-click a range) and on the phone

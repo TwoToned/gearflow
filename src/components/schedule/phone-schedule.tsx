@@ -10,6 +10,7 @@ import { formatDateDayMonth, formatWeekday } from "@/lib/formatters";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
 import { clashWord, dayFacts, jobFrom, jobsOnDay, jobsWord, jobTo, type ScheduleJob, type ScheduleRange } from "@/lib/schedule";
 import { getStatusIntent, intentStyles } from "@/lib/status-colors";
+import { clientUnderJob } from "@/lib/row-names";
 import { projectStatusLabels } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
 import type { JobSelection } from "./jobs-timeline";
@@ -61,6 +62,7 @@ function Chips({ jobs, range, day, onDay }: Pick<Props, "jobs" | "range" | "day"
 
 function Card({ job, onOpen, menu, ticked, onTick }: { job: ScheduleJob; onOpen: () => void; menu: ActionMenuSpec; ticked: boolean; onTick: () => void }) {
   const word = clashWord(job);
+  const client = clientUnderJob(job.name, job.clientName);
   return (
     <li className="flex min-h-[60px] items-center gap-1 rounded-[var(--r)] border border-line-2 bg-card pl-1 pr-1">
       <Checkbox aria-label={`Select ${job.projectNumber}`} className="min-h-11 min-w-11" checked={ticked} onClick={onTick} />
@@ -70,7 +72,7 @@ function Card({ job, onOpen, menu, ticked, onTick }: { job: ScheduleJob; onOpen:
           <span className="truncate">{job.name}</span>
         </span>
         <span className="truncate text-caption text-muted">
-          {job.clientName ? `${job.clientName} · ` : ""}
+          {client ? `${client} · ` : ""}
           {jobFrom(job) === jobTo(job) ? formatDateDayMonth(displayDate(jobFrom(job))) : `${formatDateDayMonth(displayDate(jobFrom(job)))} – ${formatDateDayMonth(displayDate(jobTo(job)))}`}
         </span>
       </button>

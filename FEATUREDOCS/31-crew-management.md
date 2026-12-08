@@ -255,7 +255,9 @@ stay deep links). `src/components/crew/workspace/crew-workspace.tsx` owns the
 words, the page ⋯ items both views share (**Crew list**, **Crew roles &
 rates…**) and the roles sheet, which is URL state: `?sheet=roles` (where
 `/crew/settings` redirects). Each view keys its list by the active org, so an
-org switch drops the selection and the seen rows.
+org switch drops the selection and the seen rows. Neither view prints a count after `Crew` (the title names
+the workspace, not its rows: Timesheets passes `ListPage`'s `count={null}`, so it
+never reads `Crew 1` for one time entry).
 
 ### Timesheets (`timesheets/timesheets-list.tsx`, spec §9h.4)
 - `ListPage` over `crewTimeEntries.allEntries`; the URL is the state

@@ -1837,7 +1837,8 @@ the URL. It replaced the five stacked cards (`financeOrg.bundle` stays for the A
 it). Surfaces: `src/components/finance/finance-hub.tsx`, the pure config `src/lib/list-views/finance.ts`.
 A quote row is named `#num vN`; its job name is the Job column's top line on desktop, so it rides the sub-line only
 on a phone (`subtitleOnPhone`). A row whose job could not be read (a deleted job's quote or invoice) says
-`Quote vN` / `Job not found`, never `— vN` or a bare dash.
+`Quote vN` / `Job not found`, never `— vN` or a bare dash. The Job cell's client line (`jobCellLines`) drops a client
+that only repeats the job's name (`clientUnderJob`, shared with the Jobs list and the Schedule): `#num` alone on an invoice.
 
 Reads (`convex/financeHub.ts`, derived facts in `convex/lib/financeHubFacts.ts`): `quotesPage`, `invoicesPage`
 and `hubCounts`, so the strip, the head counts, the money words and the table are derived from the same loaders.
@@ -1849,7 +1850,10 @@ and `hubCounts`, so the strip, the head counts, the money words and the table ar
   raise), and is the JOB PAGE's own rule: `depositDueForJob` (`convex/lib/invoicingState.ts`, built on
   `deriveInvoicingState`, re-exported by `src/lib/project-invoicing-state.ts`) says an agreed job whose invoicing has
   NOT started and which still has something to raise is due; the client's `paymentProfile` does not gate it (it only
-  supplies the default %). The old org-board copy (`financeOrg`'s DEPOSIT_BALANCE rule, `depositDue` /
+  supplies the default %). An agreed job is one not yet over (`DEPOSIT_CANDIDATE_STATUSES`: Awaiting payment to On site):
+  once the gear is back or the job is closed out the whole job is owed, so a finished job with no invoice in Flow is not
+  nagged for a deposit (the job page still offers one). Its rows are jobs, so the first column is `Job` and the footer
+  counts `jobs`. The old org-board copy (`financeOrg`'s DEPOSIT_BALANCE rule, `depositDue` /
   `depositDueCount`) is gone. Each candidate job's invoices are read through `invoices.by_projectId` (org-checked,
   from the budget); a job the budget can't cover is counted as unknown, never shown as a confident Deposit due.
 - **Money is behind `canSeeJobCost`** (invoice:read and not a `noFinancials` key): totals, owed amounts, the

@@ -118,6 +118,12 @@ describe("jobRowOf", () => {
     expect(row.facts.type).toEqual({ kind: "text", label: "Festival" });
   });
 
+  it("a client that only repeats the job name is not printed twice", () => {
+    const band = { ...p, name: "The Romeos Band", client: { name: "The Romeos Band" } };
+    expect(jobRowOf(band, {}).subtitle).toBeUndefined();
+    expect(jobRowOf(band, { phone: true }).subtitle).toBe("#P-001");
+  });
+
   it("a one-day job reads `10 Feb`, never `10 – 10 Feb`", () => {
     const day = new Date(2026, 1, 10).getTime();
     expect(jobRowOf({ ...p, rentalStartDate: day, rentalEndDate: day }, {}).facts.dates).toEqual({ kind: "text", label: "10 Feb" });

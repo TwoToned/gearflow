@@ -133,7 +133,8 @@ const TAB_COPY: Record<HubTab, { word: string; noun: string; bulkNoun: string; s
 
 /** Everything the list needs that depends on the tab and the server's counts, in one place. */
 function hubListProps(tab: HubTab, seg: string, counts: ReturnType<typeof useHubData>["counts"], page: HubPage, xero: { known: boolean; connected: boolean }) {
-  const copy = TAB_COPY[tab];
+  // Deposit due lists JOBS still to invoice, not invoices: its footer and first column say so.
+  const copy = seg === "depositdue" ? { ...TAB_COPY[tab], noun: "jobs", bulkNoun: "job", itemHeader: "Job" } : TAB_COPY[tab];
   const moneyVisible = page?.moneyVisible === true;
   return {
     noun: copy.noun,

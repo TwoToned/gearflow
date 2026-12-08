@@ -76,6 +76,7 @@ export function rowMenus(d: RowMenuDeps): NonNullable<JobRowsCtx["menus"]> {
           onMoveToCase: moveToCase(d, li.id),
           onMoveBack: moveBack(d, li.id),
           onReportIssue: () => d.onReportIssue(li),
+          onRemoveInternal: li.internal && !li.isKitChild && d.verbs?.removeInternal ? () => d.verbs!.removeInternal!(li) : undefined,
           ...sole(d, li),
         },
       );

@@ -114,7 +114,7 @@ describe("text lines on the Equipment tab", () => {
     expect(head.flags).toEqual([]);
     const grp = sections.find((s) => s.section.id === "grp-g1")!.section;
     expect(grp.kindTag?.label).toBe("Group · 1");
-    expect(grp.subtitle).toBe("$100");
+    expect(grp.phoneSubtitle).toBe("$100"); // the desktop prints it in the Unit cell
     expect(sections.find((s) => s.section.id === "uncat-zone")!.section.count).toBe(0);
   });
 

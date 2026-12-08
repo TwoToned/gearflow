@@ -1110,15 +1110,23 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   });
 
   const bulkEditMut = useServerMutation({
-    mutationFn: ({ ids, patch }: { ids: string[]; patch: BulkLineItemPatch }) => {
+    mutationFn: async ({ ids, patch, internal }: { ids: string[]; patch: BulkLineItemPatch; internal?: boolean }) => {
       if (!lineItemWrites.enabled) throw new Error("Not ready — try again in a moment.");
-      return lineItemWrites.updateMany(ids, patch);
+      const hasPatch = Object.keys(patch).length > 0;
+      const what = `${ids.length} item${ids.length === 1 ? "" : "s"}`;
+      // Internal is its OWN write (`setInternalNative`, never `patchManyNative`), and Optional excludes it, so the order
+      // matters: Make-billable runs BEFORE a patch that ticks Optional; Mark-internal runs AFTER one that unticks it.
+      const internalFirst = internal === false && patch.isOptional === true;
+      if (internalFirst) await lineCopyWrites.setInternal("lines", ids, false, what);
+      const r = hasPatch ? await lineItemWrites.updateMany(ids, patch) : null;
+      if (internal !== undefined && !internalFirst) await lineCopyWrites.setInternal("lines", ids, internal, what);
+      return r;
     },
-    onSuccess: (r: { updated: number; skipped: number }) => {
+    onSuccess: (r: { updated: number; skipped: number } | null) => {
       invalidate();
       selection.clear();
       setBulkEditOpen(false);
-      toast.success(`Updated ${r.updated} item${r.updated === 1 ? "" : "s"}`);
+      if (r) toast.success(`Updated ${r.updated} item${r.updated === 1 ? "" : "s"}`);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -1388,6 +1396,9 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     inlineUpdate: handleInlineLineItemUpdate,
     setSaleSource: canDragEquipment && canUpdateAsset ? lineCopyWrites.setSaleSource : undefined,
   });
+  // The row menu, the edit dialog and the phone row sheet all flip a line's OWN Internal flag through this one closure.
+  const toggleLineInternal = (item: LineItemData) =>
+    lineCopyWrites.setInternal("lines", [item.id], !item.internal, item.description || item.model?.name || "The item");
   const handlers: EquipmentHandlers = {
     commentOn: lineExtras.commentOn,
     sellFromFleet: lineExtras.sellFromFleet,
@@ -1399,9 +1410,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     // Money: absent on a locked job (the server refuses it too).
     setChargeAsExtra: canDragEquipment && !moneyLocked ? (item, extra) => void lineCopyWrites.setChargeAsExtra(item.id, extra) : undefined,
     // Not hidden on a locked job: the server decides (PRICING_LOCKED names the priced rows) and the toast shows its message.
-    toggleLineInternal: canDragEquipment
-      ? (item) => void lineCopyWrites.setInternal("lines", [item.id], !item.internal, item.description || item.model?.name || "The item")
-      : undefined,
+    toggleLineInternal: canDragEquipment ? (item) => void toggleLineInternal(item) : undefined,
     toggleGroupInternal: canDragEquipment
       ? (group) => void lineCopyWrites.setInternal("group", [group.id], !group.internal, group.title)
       : undefined,
@@ -1893,6 +1902,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
             .catch((e: Error) => toast.error(e.message));
         }}
         onToggleRoi={(line) => toggleRoiExclusionMut.mutate({ item: line })}
+        onToggleInternal={canDragEquipment ? toggleLineInternal : undefined}
         kitHasAccessories={!!editLineItem?.kitId && kitsWithAccessories.has(editLineItem.kitId)}
         onEditAccessories={(line) => {
           // The ONE accessory editor (spec §7.2): swap this dialog for it.
@@ -1957,6 +1967,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
         onSave={saveRowSheet}
         onEditDetails={(item) => handlers.editLine(item, {})}
         onSubHireShortfall={handlers.subHireShortfall}
+        onToggleInternal={handlers.toggleLineInternal}
       />
 
       {/* Shortfall → sub-hire sheet (row ⋯ › "Sub-hire shortfall") */}
@@ -2025,7 +2036,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
         onOpenChange={setBulkEditOpen}
         count={selectedLineItemIds.length}
         isPending={bulkEditMut.isPending}
-        onSubmit={(patch) => bulkEditMut.mutate({ ids: selectedLineItemIds, patch })}
+        onSubmit={(patch, internal) => bulkEditMut.mutate({ ids: selectedLineItemIds, patch, internal })}
         locked={moneyLocked}
         lockReason={lockReason}
         onUnlockExit={scrollToLockStrip}

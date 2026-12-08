@@ -1,11 +1,14 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { RowEditorSheet } from "@/components/ui/row-editor-sheet";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
 import type { RowSheetPatch } from "@/lib/line-item-edit-payload";
 import { CommentButton, type CommentTarget } from "./equipment-row-extras";
 import { LineAssetsIndicator } from "./line-assets-indicator";
 import type { OverbookedInfo } from "@/lib/overbooking-core";
+import { INTERNAL_LABEL, internalSourceLabel } from "@/lib/vocabulary";
+import { canBeMarkedInternal } from "../../../convex/lib/internalLine";
 import type { LineItemData } from "./equipment-row-types";
 
 /**
@@ -33,15 +36,44 @@ interface Props {
   onEditDetails: (item: LineItemData) => void;
   /** Absent without `subHire:create`: the availability notice then has no shortcut. */
   onSubHireShortfall?: (item: LineItemData, short: number) => void;
+  /** `Mark internal` / `Make it billable` (the tab's one `setInternalNative` closure); absent = the caller cannot edit lines. */
+  onToggleInternal?: (item: LineItemData) => void;
 }
 
 const num = (v: unknown): number | null => (v == null || v === "" ? null : Number(v));
 
-function RowContext({ item, comments }: { item: LineItemData; comments?: CommentTarget }) {
+/** The verb the sheet offers on the Internal row: the one predicate (`canBeMarkedInternal`) decides; an inherited verdict has none. */
+function internalVerb(item: LineItemData, onToggle?: (item: LineItemData) => void): string | null {
+  if (!onToggle) return null;
+  if (item.internalSource === "line") return "Make it billable";
+  return !item.internal && canBeMarkedInternal(item).ok ? "Mark internal" : null;
+}
+
+/** The desktop Unit / Total cells print `Internal` and the row flag names its source; the phone sheet carries both here. */
+function InternalRow({ item, onToggle }: { item: LineItemData; onToggle?: (item: LineItemData) => void }) {
+  const verb = internalVerb(item, onToggle);
+  if (!item.internal && !verb) return null;
+  return (
+    <div className="flex min-h-12 items-center justify-between gap-3 px-4 text-card-title">
+      <span>{item.internal ? internalSourceLabel(item.internalSource ?? "line") : INTERNAL_LABEL}</span>
+      {verb ? (
+        <Button type="button" variant="line" size="sm" onClick={() => onToggle?.(item)}>
+          {verb}
+        </Button>
+      ) : (
+        <span className="text-muted">Not on the quote or invoice</span>
+      )}
+    </div>
+  );
+}
+
+function RowContext({ item, comments, onToggleInternal }: { item: LineItemData; comments?: CommentTarget; onToggleInternal?: (item: LineItemData) => void }) {
   const hasSerials = (item.units ?? []).length > 0 || !!item.asset?.assetTag;
-  if (!comments && !hasSerials) return null;
+  const hasInternal = !!item.internal || internalVerb(item, onToggleInternal) != null;
+  if (!comments && !hasSerials && !hasInternal) return null;
   return (
     <div className="-mx-4 flex flex-col border-t border-line">
+      <InternalRow item={item} onToggle={onToggleInternal} />
       {comments ? (
         <div className="flex min-h-12 items-center justify-between gap-3 px-4 text-card-title">
           <span>Discussion</span>
@@ -65,7 +97,7 @@ function RowContext({ item, comments }: { item: LineItemData; comments?: Comment
   );
 }
 
-export function EquipmentRowEditor({ target, onClose, comments, moneyLocked, onSave, onEditDetails, onSubHireShortfall }: Props) {
+export function EquipmentRowEditor({ target, onClose, comments, moneyLocked, onSave, onEditDetails, onSubHireShortfall, onToggleInternal }: Props) {
   const item = target?.item;
   const short = target?.over && target.over.overBy > 0 && !target.over.inherited ? target.over.overBy : 0;
   return (
@@ -81,7 +113,8 @@ export function EquipmentRowEditor({ target, onClose, comments, moneyLocked, onS
         discountMode: item?.discountMode === "%" ? "%" : "$",
         duration: item?.duration ?? 1,
       }}
-      priceEditable={!moneyLocked}
+      // An Internal line has no price to edit (it is never billed).
+      priceEditable={!moneyLocked && !item?.internal}
       availability={
         short > 0
           ? {
@@ -94,7 +127,7 @@ export function EquipmentRowEditor({ target, onClose, comments, moneyLocked, onS
             }
           : undefined
       }
-      contextSlot={item ? <RowContext item={item} comments={comments} /> : undefined}
+      contextSlot={item ? <RowContext item={item} comments={comments} onToggleInternal={onToggleInternal} /> : undefined}
       drillIns={item ? [{ key: "details", label: "All details", onOpen: () => { onClose(); onEditDetails(item); } }] : undefined}
       menu={target?.menu}
       onSave={(patch) => (item ? onSave(item, patch).then(() => undefined) : undefined)}

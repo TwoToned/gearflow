@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/accordion";
 import { PlacementFields } from "./placement-fields";
 import { AccessorySelectionFields } from "./accessory-selection-fields";
+import { OptionalInternalFields } from "./optional-internal-fields";
 import { SectionTitle, Field, DiscountField, TaxRateField, resolveDiscountAmount, type DiscountMode } from "./line-item-form-fields";
 import type { CategoryData } from "./equipment-rows";
 import { useActiveOrganization } from "@/lib/auth-client";
@@ -704,20 +705,16 @@ export function EquipmentAddForm({
             <Textarea id="eq-notes" {...form.register("notes")} placeholder="Additional notes" rows={2} />
           </Field>
 
-          <label className="flex cursor-pointer items-center gap-2.5">
-            <Controller
-              control={form.control}
-              name="isOptional"
-              render={({ field }) => (
-                <Checkbox
-                  id="eq-isOptional"
-                  checked={field.value ?? false}
-                  onCheckedChange={field.onChange}
-                />
-              )}
-            />
-            <span className="text-ui-text text-ink-2">Optional item (excluded from totals)</span>
-          </label>
+          <OptionalInternalFields
+            idPrefix="eq"
+            optionalLabel="Optional item (excluded from totals)"
+            isOptional={form.watch("isOptional") ?? false}
+            internal={form.watch("internal") ?? false}
+            onChange={(next) => {
+              form.setValue("isOptional", next.isOptional);
+              form.setValue("internal", next.internal ? true : undefined);
+            }}
+          />
 
           <AccessorySelectionFields
             accessories={accessories}

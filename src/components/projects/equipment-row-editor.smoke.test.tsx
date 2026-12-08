@@ -85,4 +85,27 @@ describe("EquipmentRowEditor (phone row tap)", () => {
     expect(screen.queryByLabelText("Price")).toBeNull();
     expect(screen.getByText(/2 short on this job/)).toBeTruthy();
   });
+
+  it("an Internal row carries its source wording and (own flag only) a Make it billable verb in the sheet", async () => {
+    const onToggleInternal = vi.fn();
+    const inherited = { ...ITEM, internal: true, internalSource: "category" } as unknown as LineItemData;
+    renderEditorWith(inherited, { onToggleInternal });
+    expect(await screen.findByText("Internal (from category)")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Make it billable" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mark internal" })).toBeNull();
+    cleanup();
+    const own = { ...ITEM, internal: true, internalSource: "line" } as unknown as LineItemData;
+    renderEditorWith(own, { onToggleInternal });
+    await userEvent.click(await screen.findByRole("button", { name: "Make it billable" }));
+    expect(onToggleInternal).toHaveBeenCalledWith(own);
+    cleanup();
+    renderEditorWith(ITEM, { onToggleInternal });
+    expect(await screen.findByRole("button", { name: "Mark internal" })).toBeTruthy();
+  });
 });
+
+function renderEditorWith(item: LineItemData, over: Partial<React.ComponentProps<typeof EquipmentRowEditor>> = {}) {
+  render(
+    <EquipmentRowEditor target={{ item }} onClose={vi.fn()} moneyLocked={false} onSave={vi.fn(async () => {})} onEditDetails={vi.fn()} {...over} />,
+  );
+}

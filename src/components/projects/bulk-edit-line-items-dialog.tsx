@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { BulkLineItemPatch } from "@/hooks/use-line-item-writes";
+import { INTERNAL_LABEL } from "@/lib/vocabulary";
 import { DiscountAmountInput, type DiscountMode } from "./line-item-form-fields";
 
 const PRICING_LABELS: Record<string, string> = {
@@ -54,7 +55,9 @@ function resolveBulkTaxRate(raw: string): BulkLineItemPatch["taxRate"] {
  * Each field has its own enable toggle — only ticked fields are sent, so an
  * untouched field is never overwritten across the selection. Fields mirror the
  * bulk-settable shortlist: pricing type, discount ($/%), notes, and the optional
- * flag. Per-item-only fields (quantity, unit price, description) are deliberately
+ * flag, and the Internal flag. Internal never rides the patch (`patchManyNative` cannot carry it): it comes out as the
+ * second `onSubmit` argument, for the caller to send through the one `setInternalNative` write. Optional and Internal
+ * exclude each other. Per-item-only fields (quantity, unit price, description) are deliberately
  * absent. Save is disabled until at least one field is enabled.
  */
 export function BulkEditLineItemsDialog({
@@ -71,7 +74,8 @@ export function BulkEditLineItemsDialog({
   onOpenChange: (open: boolean) => void;
   count: number;
   isPending?: boolean;
-  onSubmit: (patch: BulkLineItemPatch) => void;
+  /** `internal` is set only when the Internal box was ticked: `true` = Mark internal, `false` = Make it billable. */
+  onSubmit: (patch: BulkLineItemPatch, internal?: boolean) => void;
   /** #990 — the Discount field (the only money field here) renders read-only
    *  via `<LockedField>` when true. Pricing type/notes/optional aren't
    *  locked fields (`convex/lib/projectLocks.ts`'s `LOCKED_LINE_ITEM_FIELDS`
@@ -98,6 +102,9 @@ export function BulkEditLineItemsDialog({
   const [optionalOn, setOptionalOn] = React.useState(false);
   const [isOptional, setIsOptional] = React.useState(false);
 
+  const [internalOn, setInternalOn] = React.useState(false);
+  const [internal, setInternal] = React.useState(true);
+
   // Reset every field whenever the dialog re-opens.
   React.useEffect(() => {
     if (open) {
@@ -112,10 +119,15 @@ export function BulkEditLineItemsDialog({
       setNotes("");
       setOptionalOn(false);
       setIsOptional(false);
+      setInternalOn(false);
+      setInternal(true);
     }
   }, [open]);
 
-  const anyEnabled = pricingOn || discountOn || taxRateOn || notesOn || optionalOn;
+  const anyEnabled = pricingOn || discountOn || taxRateOn || notesOn || optionalOn || internalOn;
+  // Optional (offered to the client) and Internal (never shown to it) exclude each other.
+  const optionalTicked = optionalOn && isOptional;
+  const internalTicked = internalOn && internal;
 
   const handleSave = () => {
     const patch: BulkLineItemPatch = {};
@@ -124,7 +136,7 @@ export function BulkEditLineItemsDialog({
     if (taxRateOn) patch.taxRate = resolveBulkTaxRate(taxRate);
     if (notesOn) patch.notes = notes.trim() === "" ? null : notes;
     if (optionalOn) patch.isOptional = isOptional;
-    onSubmit(patch);
+    onSubmit(patch, internalOn ? internal : undefined);
   };
 
   return (
@@ -280,10 +292,36 @@ export function BulkEditLineItemsDialog({
                     setIsOptional(v === true);
                     setOptionalOn(true);
                   }}
-                  disabled={!optionalOn}
+                  disabled={!optionalOn || internalTicked}
                 />
                 <span className="text-muted">
                   Mark selected items as optional
+                </span>
+              </label>
+            </div>
+          </div>
+
+          {/* Internal flag: its own write (setInternalNative), never part of the patch */}
+          <div className="flex items-start gap-3">
+            <Checkbox
+              id="bulk-internal-on"
+              checked={internalOn}
+              onCheckedChange={(v: boolean | "indeterminate") => setInternalOn(v === true)}
+              className="mt-1"
+            />
+            <div className="flex-1 space-y-1.5">
+              <Label htmlFor="bulk-internal-on">{INTERNAL_LABEL}</Label>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={internal}
+                  onCheckedChange={(v: boolean | "indeterminate") => {
+                    setInternal(v === true);
+                    setInternalOn(true);
+                  }}
+                  disabled={!internalOn || optionalTicked}
+                />
+                <span className="text-muted">
+                  {internal ? "Never quoted or billed to the client" : "Back to billable"}
                 </span>
               </label>
             </div>

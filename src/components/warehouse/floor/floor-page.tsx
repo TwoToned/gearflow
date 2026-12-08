@@ -69,16 +69,17 @@ function useFloorData(now: number) {
   return { orgId, userId, jobs, isLoading, scopeCounts, returningWord };
 }
 
+/** `count` is absent while the floor loads: the head prints no `· 0` the data would contradict a moment later. */
 function FloorHead({ count, overdue, nextOut, now, onScan, menu, isMobile }: {
-  count: number; overdue: number; nextOut: string | null; now: number; onScan: () => void; menu: ActionMenuSpec; isMobile: boolean;
+  count: number | undefined; overdue: number; nextOut: string | null; now: number; onScan: () => void; menu: ActionMenuSpec; isMobile: boolean;
 }) {
   const late = overdue ? `${overdue} overdue` : null;
-  const sub = isMobile ? [`${count} jobs`, late] : [formatDateLong(new Date(now)), nextOut, late];
+  const sub = isMobile ? [count == null ? null : `${count} jobs`, late] : [formatDateLong(new Date(now)), nextOut, late];
   return (
     <header className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
         <h1 className="font-display text-page-title font-extrabold leading-tight tracking-tight text-ink">
-          {MODULE_NAMES.floor}{isMobile ? null : <span className="text-muted"> · {count}</span>}
+          {MODULE_NAMES.floor}{isMobile || count == null ? null : <span className="text-muted"> · {count}</span>}
         </h1>
         <p className="text-caption text-muted">{sub.filter(Boolean).join(" · ")}</p>
       </div>
@@ -89,7 +90,7 @@ function FloorHead({ count, overdue, nextOut, now, onScan, menu, isMobile }: {
 }
 
 function ScopeStrip({ scope, counts, returningWord, onScope, onReturning, filters }: {
-  scope: FloorScope; counts: Record<FloorScope, number>; returningWord: string | null; onScope: (s: FloorScope) => void; onReturning: () => void;
+  scope: FloorScope; counts: Record<FloorScope, number> | undefined; returningWord: string | null; onScope: (s: FloorScope) => void; onReturning: () => void;
   filters: React.ReactNode;
 }) {
   return (
@@ -97,7 +98,7 @@ function ScopeStrip({ scope, counts, returningWord, onScope, onReturning, filter
       <StageFilter
         label="Scope"
         className="shrink-0"
-        options={FLOOR_SCOPES.map((s) => ({ key: s, label: SCOPE_LABELS[s], count: counts[s] }))}
+        options={FLOOR_SCOPES.map((s) => ({ key: s, label: SCOPE_LABELS[s], count: counts?.[s] }))}
         value={scope}
         onChange={(k) => k && onScope(k as FloorScope)}
       />
@@ -206,17 +207,17 @@ function FloorBoardMode({ now, isMobile, state, update }: {
 
   return (
     <div className="flex flex-col gap-4">
-      <FloorHead count={visible.length} overdue={overdue} nextOut={nextOutText(jobs, now)} now={now} onScan={() => inputRef.current?.focus()} menu={pageMenu} isMobile={isMobile} />
+      <FloorHead count={isLoading ? undefined : visible.length} overdue={overdue} nextOut={nextOutText(jobs, now)} now={now} onScan={() => inputRef.current?.focus()} menu={pageMenu} isMobile={isMobile} />
       {isMobile ? (
         <StageFilter
           label="Stage"
           clearable
-          options={[{ key: "all", label: "All", count: visible.length }, ...stageCounts]}
+          options={[{ key: "all", label: "All", count: isLoading ? undefined : visible.length }, ...stageCounts.map((c) => (isLoading ? { ...c, count: undefined } : c))]}
           value={state.stage ?? "all"}
           onChange={(k) => update({ stage: !k || k === "all" ? null : (k as FloorJob["stage"]) })}
         />
       ) : (
-        <ScopeStrip scope={state.scope} counts={scopeCounts} returningWord={returningWord} onScope={(scope) => update({ scope })} onReturning={toReturning} filters={filters} />
+        <ScopeStrip scope={state.scope} counts={isLoading ? undefined : scopeCounts} returningWord={returningWord} onScope={(scope) => update({ scope })} onReturning={toReturning} filters={filters} />
       )}
       <div className={isMobile ? "sticky top-0 z-20 -mx-4 flex flex-col gap-2 bg-paper px-4 py-2" : "flex flex-col gap-2"}>
         <ScanDock
@@ -232,7 +233,7 @@ function FloorBoardMode({ now, isMobile, state, update }: {
         <ScanStrip entries={lookup.entries.map((e) => stripEntry(e, lookup.dismiss))} />
       </div>
       {isMobile ? (
-        <ScopeStrip scope={state.scope} counts={scopeCounts} returningWord={returningWord} onScope={(scope) => update({ scope })} onReturning={toReturning} filters={filters} />
+        <ScopeStrip scope={state.scope} counts={isLoading ? undefined : scopeCounts} returningWord={returningWord} onScope={(scope) => update({ scope })} onReturning={toReturning} filters={filters} />
       ) : null}
       <FloorBody isLoading={isLoading} total={jobs.length} visible={visible.length} isMobile={isMobile} onShowAll={() => update({ scope: "all", q: "" })}>
         {isMobile ? <FloorPhoneList {...boardProps} stage={state.stage} /> : <FloorBoard {...boardProps} />}

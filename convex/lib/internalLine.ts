@@ -25,6 +25,9 @@
  * Pure and ctx-free so `src/` imports it directly.
  */
 
+import { ConvexError } from "convex/values";
+import type { Doc } from "../_generated/dataModel";
+import { isLiveVersionRow } from "./projectLocks";
 import { isTextLine } from "./textLine";
 
 export type InternalSource = "line" | "group" | "category" | "parent";
@@ -188,4 +191,52 @@ export function mayLiveInInternalSection(line: InternalMarkable & { internal?: b
   if (isTextLine(line)) return true;
   if (line.subHireId) return isInternalFlag(line.internal);
   return typeAllowed(line);
+}
+
+// ─── Flipping: which rows change verdict, and the pricing-lock guard ─────────
+
+/**
+ * The rows whose EFFECTIVE verdict differs between two indexes (pure). A flag set on a group or category flips
+ * every line (and group) it covers, so this, not the written rows, is what the lock guard and the kit-total
+ * sync must look at.
+ */
+export function planInternalFlip<L extends { id: string }, G extends { id: string }>(
+  before: InternalIndex,
+  after: InternalIndex,
+  lines: readonly L[],
+  groups: readonly G[],
+): { lines: L[]; groups: G[] } {
+  return {
+    lines: lines.filter((l) => before.line(l.id).internal !== after.line(l.id).internal),
+    groups: groups.filter((g) => before.group(g.id).internal !== after.group(g.id).internal),
+  };
+}
+
+const NAMED_ROWS = 5;
+
+/**
+ * Internal changes what the client is billed (a line's total leaves, or returns to, revenue), so on a
+ * pricing-locked LIVE version it may not move a row that carries money. A row with no stored total / price
+ * (blank or 0) moves nothing, so it may flip. A non-live version is exempt, as for every lock.
+ */
+export function assertInternalChangeAllowed(
+  project: Pick<Doc<"projects">, "pricingLocked" | "liveVersionId">,
+  versionId: string,
+  flipping: {
+    lines: { id: string; description?: string | null; lineTotal?: number | null }[];
+    groups: { id: string; title?: string | null; price?: number | null }[];
+  },
+): void {
+  if (project.pricingLocked !== true || !isLiveVersionRow(project, versionId)) return;
+  const priced = [
+    ...flipping.lines.filter((l) => !!l.lineTotal).map((l) => l.description || "Line item"),
+    ...flipping.groups.filter((g) => !!g.price).map((g) => g.title || "Group"),
+  ];
+  if (priced.length === 0) return;
+  const named = priced.slice(0, NAMED_ROWS).join(", ");
+  const more = priced.length > NAMED_ROWS ? ` and ${priced.length - NAMED_ROWS} more` : "";
+  throw new ConvexError({
+    code: "PRICING_LOCKED",
+    message: `This job's pricing is locked, and making this Internal would change what is billed for: ${named}${more}. Clear the lock (job header) first.`,
+  });
 }

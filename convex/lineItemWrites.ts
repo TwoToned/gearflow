@@ -16,6 +16,7 @@ import { roundCurrency, computeLineTotal } from "./lib/lineTotal";
 import { writeActivityLog } from "./lib/audit";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
 import { recalcProjectTotals } from "./lib/recalc";
+import { assertMayBeOptional } from "./lib/internalLineRead";
 import { resolveOrgDefaultTaxRate } from "./lib/orgSettings";
 import { assertRefInOrg } from "./lib/orgRef";
 import { getProjectWindow } from "./lib/projectWindow";
@@ -535,6 +536,9 @@ const LINE_IMMUTABLE_ON_PATCH = [
   // Server-owned: money (it makes a member bill beside its group's bundle), so only the dedicated
   // lineItemGroupExtraWrites path may set it (lock-gated, exact Undo).
   "chargeAsExtra",
+  // Server-owned: the client never sees or pays for an Internal line, so only lineItemInternalWrites sets it
+  // (lock-guarded, exact Undo).
+  "internal",
   "checkedOutAt", "checkedOutById", "returnedAt", "returnedById",
   "allocatedRevenue", "allocationBasis",
   "subHireId", "subHireItemId", "subHireGroupId", "supplierOrderId",
@@ -674,6 +678,8 @@ export const patchNative = mutation({
     const patchWindow = getProjectWindow(project);
     const touchesMoney = LOCKED_LINE_ITEM_FIELDS.some((f) => f in setObj || clear.includes(f));
     if (touchesMoney) assertPricingUnlocked(project, doc.versionId);
+    // An Internal line is never offered to the client, so it can't be Optional.
+    if (setObj.isOptional === true) await assertMayBeOptional(ctx, doc);
 
     assertLineMoneyFields(setObj as {
       quantity?: number; unitPrice?: number; discount?: number; discountMode?: unknown; duration?: number; lineTotal?: number; taxRate?: number;
@@ -966,6 +972,7 @@ export const patchManyNative = mutation({
         skipped++;
         continue;
       }
+      if (patch.isOptional === true) await assertMayBeOptional(ctx, doc);
       if (touchesMoney) {
         let project = projectCache.get(doc.projectId);
         if (!project) {

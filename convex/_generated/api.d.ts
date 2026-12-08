@@ -228,6 +228,7 @@ import type * as lineItemMergeMaps from "../lineItemMergeMaps.js";
 import type * as lineItemDuplicateWrites from "../lineItemDuplicateWrites.js";
 import type * as lineItemGroupExtraWrites from "../lineItemGroupExtraWrites.js";
 import type * as lineItemRoiWrites from "../lineItemRoiWrites.js";
+import type * as lineItemInternalWrites from "../lineItemInternalWrites.js";
 import type * as lineItemTextWrites from "../lineItemTextWrites.js";
 import type * as lineItemWrites from "../lineItemWrites.js";
 import type * as locationMedia from "../locationMedia.js";
@@ -624,6 +625,7 @@ declare const fullApi: ApiFromModules<{
   lineItemDuplicateWrites: typeof lineItemDuplicateWrites;
   lineItemGroupExtraWrites: typeof lineItemGroupExtraWrites;
   lineItemRoiWrites: typeof lineItemRoiWrites;
+  lineItemInternalWrites: typeof lineItemInternalWrites;
   lineItemTextWrites: typeof lineItemTextWrites;
   lineItemWrites: typeof lineItemWrites;
   locationMedia: typeof locationMedia;

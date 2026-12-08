@@ -195,7 +195,7 @@ export const undoAddTextLineNative = mutation({
 });
 
 /** Delete a text line, its comment threads / markers and its category slot (it has no units or children). */
-async function deleteLineAndSlot(ctx: MutationCtx, line: Doc<"projectLineItems">, orgId: string): Promise<void> {
+export async function deleteLineAndSlot(ctx: MutationCtx, line: Doc<"projectLineItems">, orgId: string): Promise<void> {
   const slots = await ctx.db
     // VERSION-SCOPE: safe — categorySlots has no versionId of its own; reached through this one line's id.
     .query("categorySlots")

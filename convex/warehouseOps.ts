@@ -2070,6 +2070,8 @@ export async function quickAddCore(ctx: Ctx, a: QuickAddArgs): Promise<{ id: str
       id, organizationId: a.organizationId, projectId: a.projectId, versionId: quickAddVersionId, lineageId: id, type: "EQUIPMENT", modelId: a.modelId,
       assetId: a.assetId, bulkAssetId: a.bulkAssetId, quantity: a.quantity ?? 1, sortOrder, status: "CONFIRMED",
       checkedOutQuantity: 0, prepStatus: "PENDING", prepContainer: a.prepContainer, createdAt: a.now, updatedAt: a.now,
+      // Scan-to-add gear is Internal: it goes through the warehouse but is never quoted or billed (owner decision 1).
+      internal: true,
     });
     await assertQuickAddAssetMayJoin(ctx, a, lineDocId);
     await scanLog(ctx, { organizationId: a.organizationId, ...(a.assetId ? { assetId: a.assetId } : {}), ...(a.bulkAssetId ? { bulkAssetId: a.bulkAssetId } : {}), projectId: a.projectId, action: "CHECK_OUT", scannedById: a.userId, scannedAt: a.now, notes: "Added to project and prepped via warehouse scan" });

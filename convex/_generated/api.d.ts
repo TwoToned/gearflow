@@ -384,6 +384,7 @@ import type * as warehouseCloses from "../warehouseCloses.js";
 import type * as warehouseDashboardTokens from "../warehouseDashboardTokens.js";
 import type * as warehouseDetail from "../warehouseDetail.js";
 import type * as warehouseFloor from "../warehouseFloor.js";
+import type * as warehouseInternalWrites from "../warehouseInternalWrites.js";
 import type * as warehouseList from "../warehouseList.js";
 import type * as warehouseOps from "../warehouseOps.js";
 import type * as warehouseReturns from "../warehouseReturns.js";
@@ -781,6 +782,7 @@ declare const fullApi: ApiFromModules<{
   warehouseDashboardTokens: typeof warehouseDashboardTokens;
   warehouseDetail: typeof warehouseDetail;
   warehouseFloor: typeof warehouseFloor;
+  warehouseInternalWrites: typeof warehouseInternalWrites;
   warehouseList: typeof warehouseList;
   warehouseOps: typeof warehouseOps;
   warehouseReturns: typeof warehouseReturns;

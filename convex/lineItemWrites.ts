@@ -1101,7 +1101,7 @@ export const patchManyNative = mutation({
  *  `resolveWriteVersionId`) instead of always resolving live itself — a new
  *  line landing on a non-live version must be sorted among THAT version's
  *  own siblings, not live's. */
-async function nextLineSort(ctx: MutationCtx, projectId: string, organizationId: string, versionId: string): Promise<number> {
+export async function nextLineSort(ctx: MutationCtx, projectId: string, organizationId: string, versionId: string): Promise<number> {
   // desc-first on by_versionId_sortOrder (1 doc) instead of collecting all the
   // version's lines to reduce the max (O(N) per add, O(N^2) across a bulk add).
   const top = await ctx.db
@@ -2376,6 +2376,52 @@ export const resyncProjectKitsNative = mutation({
   },
 });
 
+/** The kit add gates, shared by `addKitNative` and the warehouse's `addInternalNative` (never a second copy):
+ *  (a) a kit that is missing members / in maintenance can't be booked, (b) a dated double-booking (or a borrow clash)
+ *  on an overlapping job refuses. Unconditional: no allowOverbook for kits. */
+export async function assertKitMayBeAdded(
+  ctx: MutationCtx,
+  a: { kit: Doc<"kits">; orgId: string; projectId: string; project: Doc<"projects"> },
+): Promise<void> {
+  const { kit, orgId: organizationId, projectId, project: kitProject } = a;
+  const kitId = kit.id;
+  // (a) Block truly unavailable kits (allow checked-out — the date check handles those).
+  const kitGate = await loadKitBookingGate(ctx, organizationId, kit);
+  if (kitGate.blocksBooking) {
+    throw new ConvexError({
+      code: "KIT_UNAVAILABLE",
+      title: "Kit cannot be added",
+      message: `Kit ${kit.assetTag} is ${kitGate.key.replace("_", " ").toLowerCase()}.`,
+      hint: kitGate.key === "IN_MAINTENANCE"
+        ? "Wait for maintenance to finish, or pick a different kit."
+        : "Complete the kit's missing items before booking it.",
+    });
+  }
+  // (b) Dated double-booking on an overlapping project (parent kit line only).
+  // Gear-committed window, not raw rental dates — see project-window.ts.
+  const { start: kitWinStart, end: kitWinEnd } = getProjectWindow(kitProject);
+  if (kitWinStart != null && kitWinEnd != null) {
+    const conflict = await findKitConflict(ctx, {
+      kitId,
+      orgId: organizationId,
+      excludeProjectId: projectId,
+      rentalStart: kitWinStart,
+      rentalEnd: kitWinEnd,
+      now: Date.now(),
+    });
+    if (conflict) {
+      throw new ConvexError({
+        code: "KIT_DOUBLE_BOOKED",
+        title: "Kit already booked",
+        message: conflict.via === "booking"
+          ? `Kit ${kit.assetTag} is on ${conflict.project.projectNumber ?? conflict.project.id} — ${conflict.project.name ?? ""} during those dates.`
+          : kitBorrowClashMessage(kit.assetTag, conflict),
+        hint: "Pick a different kit, adjust the rental dates, or remove it from the other project.",
+      });
+    }
+  }
+}
+
 /**
  * addKitNative — add a kit to a project: parent line + expanded member child lines
  * (ITEMIZED pricing) via the SHARED createKitLineItemCore (same code createKitLineItem
@@ -2469,41 +2515,7 @@ export const addKitNative = mutation({
     assertAccessoryPlanFields(accessoryPlan);
     if (kit && kit.organizationId === organizationId) {
       await assertKitAccessoryPlanKeys(ctx, organizationId, kitId, accessoryPlan);
-      // (a) Block truly unavailable kits (allow checked-out — the date check handles those).
-      const kitGate = await loadKitBookingGate(ctx, organizationId, kit);
-      if (kitGate.blocksBooking) {
-        throw new ConvexError({
-          code: "KIT_UNAVAILABLE",
-          title: "Kit cannot be added",
-          message: `Kit ${kit.assetTag} is ${kitGate.key.replace("_", " ").toLowerCase()}.`,
-          hint: kitGate.key === "IN_MAINTENANCE"
-            ? "Wait for maintenance to finish, or pick a different kit."
-            : "Complete the kit's missing items before booking it.",
-        });
-      }
-      // (b) Dated double-booking on an overlapping project (parent kit line only).
-      // Gear-committed window, not raw rental dates — see project-window.ts.
-      const { start: kitWinStart, end: kitWinEnd } = getProjectWindow(kitProject);
-      if (kitWinStart != null && kitWinEnd != null) {
-        const conflict = await findKitConflict(ctx, {
-          kitId,
-          orgId: organizationId,
-          excludeProjectId: projectId,
-          rentalStart: kitWinStart,
-          rentalEnd: kitWinEnd,
-          now: Date.now(),
-        });
-        if (conflict) {
-          throw new ConvexError({
-            code: "KIT_DOUBLE_BOOKED",
-            title: "Kit already booked",
-            message: conflict.via === "booking"
-              ? `Kit ${kit.assetTag} is on ${conflict.project.projectNumber ?? conflict.project.id} — ${conflict.project.name ?? ""} during those dates.`
-              : kitBorrowClashMessage(kit.assetTag, conflict),
-            hint: "Pick a different kit, adjust the rental dates, or remove it from the other project.",
-          });
-        }
-      }
+      await assertKitMayBeAdded(ctx, { kit, orgId: organizationId, projectId, project: kitProject });
     }
 
     await createKitLineItemCore(ctx, {

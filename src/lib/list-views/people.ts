@@ -193,7 +193,7 @@ const CLIENT_TYPE_LABELS = clientTypeLabels;
 
 const CLIENT_SEGMENTS = [
   { key: "all", label: "All" },
-  { key: "active", label: "Active jobs" },
+  { key: "active", label: "Open jobs" },
   { key: "quoting", label: "Quoting" },
   { key: "overdue", label: "Overdue invoices" },
   { key: "archived", label: "Archived" },
@@ -294,11 +294,13 @@ export function markTruncated<C extends object>(counts: (C & { truncated?: unkno
   return counts && { ...counts, truncated: counts.truncated || page?.truncated ? 1 : 0 };
 }
 
-/** The head sub line: `10 with open jobs · $234,400 quoted · $76,170 outstanding` (money only when sent). */
-export function clientSubline(c: { withOpenJobs?: number; quoted?: number; outstanding?: number; truncated?: number } | undefined): string | undefined {
+/**
+ * The head sub line: `$234,400 quoted · $76,170 outstanding` (money only when sent). How many clients have open jobs is
+ * the `Open jobs` segment's count, so the line never repeats it.
+ */
+export function clientSubline(c: { quoted?: number; outstanding?: number; truncated?: number } | undefined): string | undefined {
   if (!c) return undefined;
   return joinDot([
-    c.withOpenJobs == null ? undefined : `${c.withOpenJobs} with open jobs`,
     c.quoted == null ? undefined : `${wholeDollars(c.quoted)} quoted`,
     c.outstanding == null ? undefined : `${wholeDollars(c.outstanding)} outstanding`,
     c.truncated ? "counts may be incomplete" : undefined,
@@ -397,12 +399,14 @@ export interface SupplierSource {
   lateDays?: number;
 }
 
-/** The head sub line: `3 with open orders · 5 open orders · $12,000 this year` (spend only when sent). */
-export function supplierSubline(c: { open?: number; openOrders?: number; spendYtd?: number; truncated?: number; spendPartial?: number } | undefined): string | undefined {
+/**
+ * The head sub line: `$12,000 this year` (spend only when sent). How many suppliers have open orders is the `Open
+ * orders` segment's count; a second, different "open orders" number beside it (orders, not suppliers) read as a
+ * contradiction, and each row's `Open orders` column already carries it.
+ */
+export function supplierSubline(c: { spendYtd?: number; truncated?: number; spendPartial?: number } | undefined): string | undefined {
   if (!c) return undefined;
   return joinDot([
-    `${c.open ?? 0} with open orders`,
-    c.openOrders == null ? undefined : `${c.openOrders} open orders`,
     c.spendYtd == null ? undefined : `${c.spendPartial ? "at least " : ""}${wholeDollars(c.spendYtd)} this year`,
     c.truncated ? "counts may be incomplete" : undefined,
   ]);

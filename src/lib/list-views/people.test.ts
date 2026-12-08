@@ -118,8 +118,9 @@ describe("clientRowOf", () => {
     expect(clientRowOf(client()).status).toBeUndefined();
   });
   it("sub line", () => {
-    expect(clientSubline({ withOpenJobs: 10, quoted: 234400, outstanding: 76170 })).toBe("10 with open jobs · $234,400 quoted · $76,170 outstanding");
-    expect(clientSubline({ withOpenJobs: 10 })).toBe("10 with open jobs");
+    expect(clientSubline({ quoted: 234400, outstanding: 76170 })).toBe("$234,400 quoted · $76,170 outstanding");
+    // How many clients have open jobs is the `Open jobs` segment's count: the line never repeats it.
+    expect(clientSubline({ withOpenJobs: 10 } as Parameters<typeof clientSubline>[0])).toBeUndefined();
     expect(clientSubline(undefined)).toBeUndefined();
   });
 });
@@ -140,7 +141,10 @@ describe("exports go through the CSV formula guard", () => {
     expect(supplierRowOf(partial).facts.spend).toEqual({ kind: "text", label: "at least $1,200" });
     expect(supplierRowOf({ ...partial, spendPartial: false }).facts.spend).toEqual({ kind: "money", amount: 1200 });
     expect(suppliersCsv([partial], true)).toContain("at least 1200");
-    expect(supplierSubline({ open: 1, openOrders: 2, spendYtd: 1200, truncated: 1, spendPartial: 1 })).toContain("at least $1,200 this year");
+    expect(supplierSubline({ spendYtd: 1200, truncated: 1, spendPartial: 1 })).toBe("at least $1,200 this year · counts may be incomplete");
+  });
+  it("the supplier sub line never repeats the Open orders segment's count, or a second open-orders number", () => {
+    expect(supplierSubline({ open: 1, openOrders: 2, spendYtd: 0 } as Parameters<typeof supplierSubline>[0])).toBe("$0 this year");
   });
   it("dayLabel is UTC", () => {
     expect(dayLabel(Math.floor(Date.UTC(2026, 10, 24) / 86_400_000))).toBe("24 Nov");

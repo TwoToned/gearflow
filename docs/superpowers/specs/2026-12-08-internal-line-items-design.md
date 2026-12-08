@@ -66,6 +66,7 @@ kit / model line in every stock and warehouse sense. It simply does not exist fo
 | `internal?: true` | `projectLineItems` | This line is marked Internal itself. Absent = not (false is never stored). |
 | `internal?: true` | `projectGroups` | Every line in this group is Internal. |
 | `internal?: true` | `projectCategories` | Every line and group in this category is Internal. |
+| `internal?: true` | `subHireItems` | Lines generated from this order item are Internal (see Combinations). |
 
 The field is server-owned on lines (add to `LINE_IMMUTABLE_ON_PATCH`): written only by the Internal writer below and by
 add paths that create a line Internal from birth.
@@ -135,9 +136,23 @@ Internal line as an ordinary EQUIPMENT line. A guard test asserts an Internal li
   with a message naming the other trait.
 - **Internal + Charge as extra:** refused (above).
 - **Line types:** Internal is allowed on EQUIPMENT lines (model, serialised asset, bulk, kit) and custom items. Refused
-  on SALE, SERVICE / LABOUR / TRANSPORT / MISC and sub-hire GROUP wrappers (`INTERNAL_TYPE_NOT_ALLOWED`). A sub-hire
-  line covering an Internal shortfall is itself Internal (created in the same placement / with the flag).
+  on SALE, SERVICE / LABOUR / TRANSPORT / MISC and sub-hire GROUP wrappers (`INTERNAL_TYPE_NOT_ALLOWED`).
   Text lines: carry no flag; they are hidden on client docs only when their category / group is Internal.
+- **Only top-level lines carry the flag themselves** (builder's call). A kit member or accessory child is Internal
+  only through its parent (or the section); the row ⋯ never offers `Mark internal` on a child, and the writer refuses
+  a child id. So an ITEMIZED kit is wholly Internal or wholly billable, and `syncItemizedKitTotal` never sees a mix.
+- **Mixed sections are refused, not half-hidden** (builder's call). Marking a group or category Internal is refused
+  while it holds a line that cannot be Internal (SALE, SERVICE / LABOUR / TRANSPORT / MISC, a non-Internal sub-hire
+  line, an Optional line, a Charge-as-extra line); the error names the lines. Moving or adding such a line into an
+  Internal section is refused the same way. So "everything in an Internal section is Internal" holds with no
+  exceptions, and a SALE that disposes of stock can never vanish from an invoice.
+- **Sub-hire covering an Internal shortfall** (builder's call). Sub-hire project lines are generated artefacts
+  (`convex/lib/subHireLineGen.ts` deletes and re-creates them from the order), so the source of truth is the order
+  ITEM: `subHireItems.internal?: true`, set by `coverShortfallNative` when the short line is Internal (and by an
+  `Internal` toggle on a manually added order item). The generator stamps `internal` on the lines it makes from that
+  item, exactly as it stamps `lineTotal` from `unitCharge` (derived from the item, never edited on the line), and
+  never charges the client for it (no `subHireGroupedRevenue` contribution). The order's COST still counts in job
+  cost. `undoShortfallNative` needs no change (it deletes the item).
 - **Internal category + rollup (`pricingDisplay: ROLLUP`):** the rollup is irrelevant (the whole section is hidden
   from client docs). Marking a category Internal leaves `pricingDisplay` untouched so un-marking restores it.
 - **Stored prices on an Internal line / group:** kept, ignored by every money reader. The Equipment tab shows

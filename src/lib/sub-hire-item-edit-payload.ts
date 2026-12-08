@@ -42,6 +42,7 @@ export interface SubHireItemRowLike {
   targetCategoryId?: string | null;
   targetGroupId?: string | null;
   notes?: string | null;
+  internal?: boolean | null;
 }
 
 const PRICING_TYPES = ["FLAT", "PER_DAY", "PER_WEEK", "PER_HOUR"] as const;
@@ -78,6 +79,7 @@ export function buildSubHireItemInput(item: SubHireItemRowLike): SubHireItemInpu
     targetCategoryId: orUndef(item.targetCategoryId),
     targetGroupId: orUndef(item.targetGroupId),
     notes: orUndef(item.notes),
+    internal: item.internal === true ? true : undefined,
   };
 }
 

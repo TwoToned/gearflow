@@ -53,6 +53,8 @@ export interface SubHireItemInput {
   targetCategoryId?: string | null;
   targetGroupId?: string | null;
   notes?: string;
+  /** Internal: never quoted or billed. `false` clears it on an update. */
+  internal?: boolean;
 }
 
 export interface SubHireGroupInput {
@@ -188,6 +190,7 @@ export function useSubHireWrites() {
         targetCategoryId: input.targetCategoryId || undefined,
         targetGroupId: input.targetGroupId || undefined,
         notes: input.notes || undefined,
+        internal: input.internal,
         now: Date.now(),
         actor: actor(),
         auditId: createId(),
@@ -212,6 +215,7 @@ export function useSubHireWrites() {
         targetCategoryId: input.targetCategoryId ?? undefined,
         targetGroupId: input.targetGroupId ?? undefined,
         notes: input.notes || undefined,
+        internal: input.internal,
         now: Date.now(),
         actor: actor(),
         auditId: createId(),

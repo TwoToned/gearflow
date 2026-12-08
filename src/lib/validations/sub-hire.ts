@@ -30,6 +30,7 @@ export const subHireItemSchema = z.object({
   targetCategoryId: z.string().optional().nullable(),
   targetGroupId: z.string().optional().nullable(),
   notes: z.string().max(2000).optional(),
+  internal: z.boolean().optional(),
 });
 
 export type SubHireItemFormValues = z.input<typeof subHireItemSchema>;

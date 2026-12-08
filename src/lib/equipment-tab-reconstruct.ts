@@ -116,6 +116,7 @@ interface SubHireItemRow {
   targetCategoryId: string | null;
   targetGroupId: string | null;
   notes: string | null;
+  internal?: true;
 }
 
 interface SubHireGroupRow {
@@ -179,6 +180,7 @@ function mapSubHireItem(d: RawItem): SubHireItemRow {
     targetCategoryId: orNull(d.targetCategoryId),
     targetGroupId: orNull(d.targetGroupId),
     notes: orNull(d.notes),
+    internal: d.internal,
   };
 }
 

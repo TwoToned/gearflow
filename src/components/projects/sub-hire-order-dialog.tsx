@@ -32,6 +32,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
+import { INTERNAL_LABEL } from "@/lib/vocabulary";
 import {
   Dialog,
   DialogContent,
@@ -1977,6 +1979,7 @@ function SubHireItemForm({
   const [discount, setDiscount] = useState(0);
   const [showOnQuote, setShowOnQuote] = useState(true);
   const [showOnDocs, setShowOnDocs] = useState(false);
+  const [internal, setInternal] = useState(false);
 
   const { data: activeOrg } = useActiveOrganization();
   const orgId = activeOrg?.id;
@@ -2038,6 +2041,7 @@ function SubHireItemForm({
       setDiscount(Number(editingItem.discount) || 0);
       setShowOnQuote(editingItem.showOnQuote ?? true);
       setShowOnDocs(editingItem.showOnDocs ?? false);
+      setInternal(editingItem.internal === true);
     } else if (open) {
       setModelId("");
       setDescription("");
@@ -2049,6 +2053,7 @@ function SubHireItemForm({
       setDiscount(0);
       setShowOnQuote(true);
       setShowOnDocs(false);
+      setInternal(false);
       lastRateRef[1](null);
     }
   }, [open, editingItem]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2067,6 +2072,7 @@ function SubHireItemForm({
         discount,
         showOnQuote,
         showOnDocs,
+        internal,
       };
       if (editingItem) {
         await subHireWrites.updateItem(editingItem.id, { ...item, groupId: editingItem.groupId || groupId || undefined });
@@ -2209,6 +2215,13 @@ function SubHireItemForm({
                 <div className="text-xs text-fg-3">Display a sub-hire indicator on client documents</div>
               </div>
               <Switch checked={showOnDocs} onCheckedChange={setShowOnDocs} />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <Label htmlFor="sub-hire-item-internal" className="text-sm font-medium">{INTERNAL_LABEL}</Label>
+                <div className="text-xs text-fg-3">Held and prepped like any gear, but never quoted or billed. The cost still counts.</div>
+              </div>
+              <Checkbox id="sub-hire-item-internal" checked={internal} onCheckedChange={(c) => setInternal(c === true)} />
             </div>
           </div>
         </div>

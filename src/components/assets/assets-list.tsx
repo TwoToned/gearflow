@@ -17,7 +17,7 @@ import { CameraScannerDialog } from "@/components/scanner/camera-scanner-dialog"
 import { JobLink, OneLineText, ToneText, TwoLineCell } from "@/components/ui/list-cells";
 import { BulkAddTagsDialog, BulkEditDialog } from "@/components/assets/bulk-asset-dialogs";
 import { CSVImportDialog } from "@/components/assets/csv-import-dialog";
-import { MediaThumbnail } from "@/components/media/media-thumbnail";
+import { ListThumb } from "@/components/media/list-thumb";
 import { DeleteDialog } from "@/components/ui/delete-dialog";
 import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
@@ -438,26 +438,7 @@ function registryCells(row: LineRowData, a: AssetSource, extra: AssetExtras | un
 }
 
 function RowThumb({ row, items, photos }: { row: LineRowData; items: AssetSource[]; photos: ReturnType<typeof usePhotos> }) {
-  const thumb = photoFor(row, items, photos);
-  if (thumb?.thumbnailUrl || thumb?.url) return <MediaThumbnail url={thumb.url} thumbnailUrl={thumb.thumbnailUrl} alt={row.title} size={32} />;
-  return <InitialTile category={items.find((i) => i.id === row.id)?.model?.category?.name} />;
-}
-
-/**
- * A row with no photo prints a quiet tile with its category's first two letters (the prototype's `.thumb`), never a
- * "missing image" glyph on every row. No category = an empty tile, so the tag column still lines up.
- */
-function InitialTile({ category }: { category?: string | null }) {
-  const initials = category?.trim().slice(0, 2).toUpperCase() ?? "";
-  return (
-    <span
-      aria-hidden="true"
-      data-testid="asset-initial-tile"
-      className="inline-flex size-8 shrink-0 items-center justify-center rounded-[7px] border border-line bg-paper-2 font-mono text-[9px] font-bold tracking-[0.02em] text-muted"
-    >
-      {initials}
-    </span>
-  );
+  return <ListThumb photo={photoFor(row, items, photos)} category={items.find((i) => i.id === row.id)?.model?.category?.name} alt={row.title} />;
 }
 
 /**

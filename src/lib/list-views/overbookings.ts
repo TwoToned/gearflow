@@ -215,7 +215,9 @@ function crewRows(data: OverbookingBoardData): OverbookingRowSource[] {
     group: "crew" as const,
     kindLabel: "Crew unconfirmed",
     severity: "soft" as const,
-    title: `${r.projectNumber} ${r.projectName}`,
+    // The person (the job is the Jobs column), so two calls on one job are two different rows; the job when the
+    // name is not sent (a caller who cannot read crew).
+    title: r.crewMemberName ?? `${r.projectNumber} ${r.projectName}`,
     // The call's own status word (`Pending`, `Offered`), never the raw enum.
     shortText: assignmentStatusLabels[r.status] ?? formatLabel(r.status),
     whenAt: r.startDate,
@@ -228,7 +230,8 @@ function crewRows(data: OverbookingBoardData): OverbookingRowSource[] {
     group: "crew" as const,
     kindLabel: "Crew clash",
     severity: r.severity,
-    title: r.label,
+    // `Sam Lee · Booked off` / `Sam Lee · Double-booked`: who, then why.
+    title: r.crewMemberName ? `${r.crewMemberName} · ${r.label}` : r.label,
     // hard = an unavailable block over a call; soft = two calls on different jobs at once.
     shortText: r.severity === "hard" ? "Unavailable" : "On two jobs",
     whenAt: r.a.startDate,

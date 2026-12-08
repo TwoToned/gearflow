@@ -332,6 +332,7 @@ the job-cost line). Order record: ⋯ gains Attach / Replace supplier invoice…
   rows), `FactsBand` / `Column`, `OverviewRows` (`Open jobs n · All 14 jobs ›`, `Open orders`, `Upcoming calls`),
   `NotesBlock` (`Edit notes` / `Add a note`), `RecentBlock` (the newest four audit rows, `History ›`), and `RailBlock` /
   `Line` for the per-record rail. A pay or money fact is passed only when the page has it (absent, never zero).
+  An Address column with nothing on file says `No address` (muted), so its `n contacts ›` link never reads as the address.
 - **Rails are tailored**: Client = Account (outstanding, invoiced · jobs), Billing, Billing address; Crew = This week
   (calls · h, unconfirmed, `Message first`), Rates (pay line only), Role; Supplier = On hire (units, worst overdue),
   Account (+ Spend behind the job-cost line), Address; Order = Total, Hire, Supplier, Job.

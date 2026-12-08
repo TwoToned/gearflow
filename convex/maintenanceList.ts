@@ -7,7 +7,7 @@ import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { canSeeJobCost } from "./lib/crewPayVisibility";
 import { matchesSearch, compareValues, paginateItems } from "./lib/listQuery";
 import { isLinkRow } from "./lib/maintenanceRecordAssetKind";
-import { isOpenMaintenance, isOverdueMaintenance } from "./lib/maintenanceOpen";
+import { isOpenMaintenance, isOverdueMaintenance, maintenanceDueDate } from "./lib/maintenanceOpen";
 import { clampPageSize, collectCapped } from "./lib/pagination";
 import { resolveNow } from "./lib/projectSegments";
 import { ReadBudget, unlimitedBudget } from "./lib/readBudget";
@@ -56,6 +56,9 @@ const SORT_KEYS: Record<string, (r: Doc<"maintenanceRecords">) => unknown> = {
   title: (r) => r.title,
   type: (r) => r.type,
   status: (r) => STATUS_RANK[r.status ?? "SCHEDULED"],
+  // The Due column: the date its cell shows (done date once completed), never the scheduled date alone,
+  // which a completed record usually lacks (the Done segment then fell back to title order).
+  due: (r) => maintenanceDueDate(r),
   scheduledDate: (r) => r.scheduledDate,
   completedDate: (r) => r.completedDate,
   cost: (r) => r.cost,
@@ -67,8 +70,8 @@ const COST_SORT_KEYS: readonly string[] = ["cost"];
  * to the default order ASCENDING whatever direction was asked (asc and desc must be identical).
  */
 function effectiveSort(sortBy: string | undefined, dir: 1 | -1, seesCost: boolean): { sortBy: string; dir: 1 | -1 } {
-  const s = sortBy ?? "scheduledDate";
-  if (!Object.hasOwn(SORT_KEYS, s) || (!seesCost && COST_SORT_KEYS.includes(s))) return { sortBy: "scheduledDate", dir: 1 };
+  const s = sortBy ?? "due";
+  if (!Object.hasOwn(SORT_KEYS, s) || (!seesCost && COST_SORT_KEYS.includes(s))) return { sortBy: "due", dir: 1 };
   return { sortBy: s, dir };
 }
 

@@ -9,6 +9,7 @@ import { formatCurrency, formatDate } from "@/lib/formatters";
 import { cn, focusRing } from "@/lib/utils";
 import { useMemberRoster } from "@/hooks/use-member-roster";
 import { ownerText } from "@/lib/asset-owner";
+import { warrantyText } from "@/lib/asset-warranty";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { daysOverdueBack } from "../../../../convex/lib/assetHealth";
 
@@ -100,13 +101,13 @@ export function OwnerFact({ asset, orgId }: { asset: Asset; orgId: string | unde
   return <Fact label="Owner"><p>{useOwnerText(asset, orgId)}</p></Fact>;
 }
 
-function valueRows(asset: Asset): [string, string][] {
+function valueRows(asset: Asset, now: number): [string, string][] {
   const rows: [string, string][] = [];
   if (asset.model?.replacementCost != null) rows.push(["Replacement", formatCurrency(asset.model.replacementCost)]);
   if (asset.purchasePrice != null) rows.push(["Cost", formatCurrency(asset.purchasePrice)]);
   const supplier = asset.supplier?.name || asset.purchaseSupplier;
   if (supplier) rows.push(["Supplier", supplier]);
-  if (asset.warrantyExpiry) rows.push(["Warranty", `to ${formatDate(asset.warrantyExpiry)}`]);
+  if (asset.warrantyExpiry) rows.push(["Warranty", warrantyText(asset.warrantyExpiry, now)]);
   return rows;
 }
 
@@ -114,7 +115,8 @@ function valueRows(asset: Asset): [string, string][] {
  *  On Overview (`withOwner`) the column is `Value & owner` and ends with the owner line. */
 export function ValueFact({ asset, orgId, withOwner }: { asset: Asset; orgId?: string; withOwner?: boolean }) {
   const owner = useOwnerText(asset, orgId);
-  const rows = valueRows(asset);
+  const now = useStableNow();
+  const rows = valueRows(asset, now);
   return (
     <Fact label={withOwner ? "Value & owner" : "Value"}>
       {rows.length === 0 ? <p className="text-muted">Nothing recorded</p> : rows.map(([k, v]) => (

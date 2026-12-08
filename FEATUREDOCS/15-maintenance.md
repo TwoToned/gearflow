@@ -7,7 +7,10 @@ A `ListPage` (`src/components/maintenance/maintenance-list.tsx`, config `src/lib
 `maintenanceList.listPage` / `segmentCounts`. The four stat tiles and the overdue banner are replaced by the strip
 `Open · Overdue · Scheduled · Done · All` with counts. Open and Overdue are THE definitions in
 `convex/lib/maintenanceOpen.ts` (the same ones Home and the More sheet count by); held work (awaiting parts, QA) is
-open but not overdue. Columns Asset, Status, Due, Assigned; opt-in Cost, Reported by, Completed, Tags. Filters Type,
+open but not overdue. Columns Asset, Status, Due, Assigned; opt-in Cost, Reported by, Completed, Tags. **Due sorts by
+the date its cell shows** (`maintenanceDueDate`, `convex/lib/maintenanceOpen.ts`: the done date once completed, else the
+scheduled date; the `due` sort key and the list's default), never the scheduled date alone, which a completed record
+usually lacks: Done / All once fell back to title order under `Due ↑`. Filters Type,
 Status, Result. Search matches title, description, tags and (within a read budget) linked asset tags and model names.
 - **Cost is a job-cost field**: ABSENT from the payload for a caller who fails `canSeeJobCost` (`invoice:read` and not a
   `noFinancials` key), and ordering by it falls back to the default order ascending whatever direction was asked.

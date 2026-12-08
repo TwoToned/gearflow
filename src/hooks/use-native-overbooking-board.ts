@@ -75,10 +75,14 @@ interface OverbookingUnconfirmedCrewRow {
   projectNumber: string;
   startDate: number | null;
   status: string;
+  /** `First Last`; absent for a caller who cannot read crew. */
+  crewMemberName?: string;
 }
 
 interface OverbookingDoubleBookingRow {
   crewMemberId: string;
+  /** `First Last`; absent for a caller who cannot read crew. */
+  crewMemberName?: string;
   severity: "hard" | "soft";
   label: string;
   a: { assignmentId: string; projectId: string; projectName: string; projectNumber: string; startDate: number | null; endDate: number | null };

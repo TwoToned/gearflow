@@ -22,6 +22,10 @@ computations stand.
 - **Kind** is a filter word: Overbooked, Pencilled, Sale stock, Crew (crew is three sub-kinds, named inline:
   `Crew missing`, `Crew unconfirmed`, `Crew clash`). Hard rows (overbooked gear, missing crew, a hard clash) read
   red, soft ones amber; Severity sort puts hard first. Columns Kind, Short, When, Jobs.
+- **A crew row names its person**: `bundle` adds `crewMemberName` (`First Last`, each member org-checked) to every
+  unconfirmed and clash row, only for a caller who may read crew (`callerMayRead(…, "crew")`; absent otherwise). An
+  unconfirmed row's title is the person (the job is the Jobs column), a clash reads `Sam Lee · Double-booked`;
+  without a name they fall back to the job / the reason. Three calls on one job were three identical rows.
 - **Row menu** (verbs only navigate or open the existing prefilled dialog, so none has an Undo; the cover itself
   is written on the job's Equipment tab): `Open job` (one per job when there are several), `Open model`,
   `Sub-hire…` (a HARD gear row only: pencilled rows warn and never offer a cover, crew rows never do), `Reorder` (a

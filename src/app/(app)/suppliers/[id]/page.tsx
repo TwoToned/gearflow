@@ -182,6 +182,7 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
         <Column title="Address" links={<LinkButton onClick={() => goTab("contacts")}>{plural(contacts.length, "contact")} ›</LinkButton>}>
           <Line>{supplier.address ? <AddressDisplay address={supplier.address} latitude={supplier.latitude} longitude={supplier.longitude} label={supplier.name} compact /> : null}</Line>
           <Line>{supplier.website}</Line>
+          {!supplier.address && !supplier.website ? <Line><span className="text-muted">No address</span></Line> : null}
         </Column>
       </FactsBand>
       <OverviewRows

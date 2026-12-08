@@ -9,6 +9,7 @@ import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, RowFlag, StatusValue } from "@/lib/primitives/types";
 import { viewQuery, type UrlBuiltInView } from "@/lib/list-views/saved-view-url";
 import { toCsv } from "@/lib/csv";
+import { maintenanceDueDate } from "../../../convex/lib/maintenanceOpen";
 import type { ColorIntent } from "@/lib/status-colors";
 import { maintenanceResultLabels, maintenanceStatusLabels, maintenanceTypeLabels } from "@/lib/status-labels";
 
@@ -27,8 +28,9 @@ const RESULTS = ["PASS", "FAIL", "CONDITIONAL"] as const;
 export const MAINTENANCE_SPEC: ListUrlSpec = {
   segments: SEGMENT_DEFS.map((s) => s.key),
   filters: ["type", "assigned", "status", "result"],
-  sorts: ["title", "type", "status", "scheduledDate", "completedDate", "cost"],
-  defaultSort: "scheduledDate:asc",
+  // `due` is the Due column (the date its cell shows); `scheduledDate` stays for saved views and old links.
+  sorts: ["title", "type", "status", "due", "scheduledDate", "completedDate", "cost"],
+  defaultSort: "due:asc",
 };
 
 export function maintenanceSegments(counts: Record<string, number | boolean> | undefined): ListSegment[] {
@@ -58,7 +60,7 @@ export function maintenanceBuiltInViews(userId: string | undefined): UrlBuiltInV
 export const MAINTENANCE_COLUMNS: FactColumn[] = [
   { id: "asset", header: "Asset", className: "min-w-40" },
   { id: "status", header: "Status", sortKey: "status", nowrap: true },
-  { id: "due", header: "Due", sortKey: "scheduledDate", nowrap: true },
+  { id: "due", header: "Due", sortKey: "due", nowrap: true },
   { id: "assigned", header: "Assigned", className: "min-w-40" },
   { id: "cost", header: "Cost", align: "end", sortKey: "cost", optional: true, nowrap: true },
   { id: "reportedBy", header: "Reported by", optional: true },
@@ -148,7 +150,8 @@ const startOfDay = (ms: number) => new Date(new Date(ms).setHours(0, 0, 0, 0)).g
  * bold on the day, else the date. A record with no date prints a dash. Pure: `now` is the page's stable clock.
  */
 export function dueView(m: Pick<MaintenanceSource, "scheduledDate" | "completedDate" | "status" | "overdue">, now: number): { label: string; tone: ColorIntent; bold?: boolean } {
-  if (m.status === "COMPLETED") return { label: m.completedDate != null ? `Done ${day(m.completedDate)}` : "Done", tone: "neutral" };
+  const at = maintenanceDueDate(m); // the same date the Due column sorts by
+  if (m.status === "COMPLETED") return { label: at != null ? `Done ${day(at)}` : "Done", tone: "neutral" };
   if (m.scheduledDate == null) return { label: "—", tone: "neutral" };
   const days = Math.round((startOfDay(now) - startOfDay(m.scheduledDate)) / DAY_MS);
   if (m.overdue && days > 0) return { label: `${days}d overdue`, tone: "error" };

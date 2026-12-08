@@ -42,6 +42,20 @@ describe("flattenBoard", () => {
     expect(rows.find((r) => r.id.startsWith("dbl:"))?.shortText).toBe("On two jobs");
     expect(rows.find((r) => r.id === "asg:a1")?.shortText).toBe("Offered");
     expect(rows.find((r) => r.id === "dbl:c2:0")!.jobs.map((j) => j.projectNumber)).toEqual(["PRJ-1", "PRJ-2"]);
+
+  });
+
+  it("a crew row is titled by its person (the job is the Jobs column); without a name it keeps the job / the reason", () => {
+    const named = flattenBoard({
+      ...BOARD,
+      unconfirmedCrew: BOARD.unconfirmedCrew.map((r) => ({ ...r, crewMemberName: "Ana Ruiz" })),
+      crewDoubleBookings: BOARD.crewDoubleBookings.map((r) => ({ ...r, label: "Double-booked", crewMemberName: "Sam Lee" })),
+    });
+    expect(named.find((r) => r.id === "asg:a1")?.title).toBe("Ana Ruiz");
+    expect(named.find((r) => r.id === "dbl:c2:0")?.title).toBe("Sam Lee · Double-booked");
+    const bare = flattenBoard(BOARD);
+    expect(bare.find((r) => r.id === "asg:a1")?.title).toBe("PRJ-2 Job 2");
+    expect(bare.find((r) => r.id === "dbl:c2:0")?.title).toBe("Sam");
   });
 
   it("only a HARD gear row carries a sub-hire; pencilled, sale and crew rows never do", () => {

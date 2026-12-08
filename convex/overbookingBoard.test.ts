@@ -176,6 +176,25 @@ describe("overbookingBoard.bundle", () => {
     expect(result.unconfirmedCrew.map((r) => r.assignmentId)).toContain("CA3");
 
     expect(result.crewDoubleBookings.some((r) => r.crewMemberId === "C1" && r.severity === "soft")).toBe(true);
+
+    // Each crew row names its person, so two calls on one job are two different rows.
+    expect(result.unconfirmedCrew.find((r) => r.assignmentId === "CA3")?.crewMemberName).toBe("Alex Roadie");
+    expect(result.crewDoubleBookings.find((r) => r.crewMemberId === "C1")?.crewMemberName).toBe("Alex Roadie");
+  });
+
+  test("a key that cannot read crew gets no crew names (the rows themselves stay)", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("apiKeys", {
+        id: "k_proj", organizationId: ORG, name: "k", prefix: "gf_live_aaaaaa", tokenHash: "h",
+        scopes: JSON.stringify(["project:read"]), isActive: true, actingUserId: USER, createdById: USER,
+      });
+    });
+    const r = await t.withIdentity({ ...asUser, akid: "k_proj" }).query(api.overbookingBoard.bundle, { orgId: ORG, rangeStart: RANGE_START, rangeEnd: RANGE_END });
+    expect(r.unconfirmedCrew.length).toBeGreaterThan(0);
+    expect(r.unconfirmedCrew.every((x) => x.crewMemberName === undefined)).toBe(true);
+    expect(r.crewDoubleBookings.every((x) => x.crewMemberName === undefined)).toBe(true);
   });
 
   test("a range that excludes P1/P2 entirely returns empty gear sections (bounded, not org-wide)", async () => {

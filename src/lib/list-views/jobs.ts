@@ -4,7 +4,7 @@
  * (`jobs-list.tsx`) supplies the queries and handlers; this module says what
  * the list IS, so a test can pin the mapping without rendering anything.
  */
-import { DEFAULT_FORMAT_CONFIG, formatDateDayMonth, type FormatConfig } from "@/lib/formatters";
+import { DEFAULT_FORMAT_CONFIG, formatDate, formatDateDayMonth, type FormatConfig } from "@/lib/formatters";
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
 import { toCsv } from "@/lib/csv";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
@@ -239,25 +239,34 @@ export interface JobExtras {
   pmName?: string;
   /** Phone: the number leads the sub line (`#2341 · Client · 26 – 28 Dec`); on desktop it leads the Job cell. */
   phone?: boolean;
+  /** The current year (from the page's stable clock): a date in any other year prints its year. */
+  thisYear?: number;
 }
 
-/** `26 – 28 Dec` inside one month, `30 Nov – 2 Dec` across two (the prototype's mono range). */
-function rangeParts(s: number, e: number, config: FormatConfig): { start: string; end: string } {
-  const dayMonth = (ms: number) => formatDateDayMonth(ms, config);
+/**
+ * `26 – 28 Dec` inside one month, `30 Nov – 2 Dec` across two (the prototype's mono range). A date outside
+ * `thisYear` carries its year (`11 – 12 Sept 2027`, `30 Dec 2026 – 2 Jan 2027`): without it a job next
+ * September reads like one that already happened, and the Dates sort looks scrambled.
+ */
+function rangeParts(s: number, e: number, config: FormatConfig, thisYear?: number): { start: string; end: string } {
   const a = new Date(s);
   const b = new Date(e);
-  const sameMonth = a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
-  return { start: sameMonth ? String(a.getDate()) : dayMonth(s), end: dayMonth(e) };
+  const crossYear = a.getFullYear() !== b.getFullYear();
+  const withYear = thisYear != null && (crossYear || b.getFullYear() !== thisYear);
+  const label = (ms: number) => (withYear ? formatDate(new Date(ms), config) : formatDateDayMonth(ms, config));
+  const sameMonth = !crossYear && a.getMonth() === b.getMonth();
+  return { start: sameMonth ? String(a.getDate()) : crossYear ? label(s) : formatDateDayMonth(s, config), end: label(e) };
 }
 
-function dateFact(p: JobSource, config: FormatConfig): Fact | undefined {
+function dateFact(p: JobSource, config: FormatConfig, thisYear?: number): Fact | undefined {
   const dayMonth = (ms: number) => formatDateDayMonth(ms, config);
+  const label = (ms: number) => (thisYear != null && new Date(ms).getFullYear() !== thisYear ? formatDate(new Date(ms), config) : dayMonth(ms));
   const { rentalStartDate: s, rentalEndDate: e } = p;
   // A one-day job is `10 Feb`, never `10 – 10 Feb`.
-  if (s && e && dayMonth(s) === dayMonth(e) && Math.abs(e - s) < 2 * DAY_MS) return { kind: "text", label: dayMonth(s) };
-  if (s && e) return { kind: "dateRange", ...rangeParts(s, e, config) };
-  if (s) return { kind: "text", label: `From ${dayMonth(s)}` };
-  if (e) return { kind: "text", label: `Until ${dayMonth(e)}` };
+  if (s && e && dayMonth(s) === dayMonth(e) && Math.abs(e - s) < 2 * DAY_MS) return { kind: "text", label: label(s) };
+  if (s && e) return { kind: "dateRange", ...rangeParts(s, e, config, thisYear) };
+  if (s) return { kind: "text", label: `From ${label(s)}` };
+  if (e) return { kind: "text", label: `Until ${label(e)}` };
   return undefined;
 }
 
@@ -279,7 +288,7 @@ function jobSubtitle(p: JobSource, extras: JobExtras): string | undefined {
 
 function jobFacts(p: JobSource, extras: JobExtras, config: FormatConfig): Record<string, Fact> {
   const facts: Record<string, Fact> = { total: { kind: "money", amount: p.total ?? null } };
-  const dates = dateFact(p, config);
+  const dates = dateFact(p, config, extras.thisYear);
   if (dates) facts.dates = dates;
   if (p.type) facts.type = { kind: "text", label: TYPE_LABELS[p.type] ?? p.type };
   if (extras.pmName) facts.pm = { kind: "text", label: extras.pmName };

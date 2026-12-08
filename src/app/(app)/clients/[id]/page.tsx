@@ -158,6 +158,7 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
         <Column title="Addresses" links={canUpdate ? <LinkButton href={`/clients/${id}?edit=1`}>Edit addresses</LinkButton> : undefined}>
           <Line label="Billing">{client.billingAddress ? <AddressDisplay address={client.billingAddress} latitude={client.billingLatitude} longitude={client.billingLongitude} label={`${client.name} — Billing`} compact /> : null}</Line>
           <Line label="Shipping">{client.shippingAddress ? <AddressDisplay address={client.shippingAddress} latitude={client.shippingLatitude} longitude={client.shippingLongitude} label={`${client.name} — Shipping`} compact /> : null}</Line>
+          {!client.billingAddress && !client.shippingAddress ? <Line><span className="text-muted">No address</span></Line> : null}
         </Column>
         {xeroLinked ? (
           <Column title="Xero" links={canUpdate ? <LinkButton onClick={() => setXeroOpen(true)}>{xeroMapped ? "Change mapping" : "Map to Xero"}</LinkButton> : undefined}>

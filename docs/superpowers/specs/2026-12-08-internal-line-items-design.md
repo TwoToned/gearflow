@@ -1,6 +1,6 @@
 # Internal lines, groups and categories
 
-> Status: final draft for approval, 2026-12-08. Owner: Jayden Nawotka.
+> Status: implemented (2026-12-08). Owner: Jayden Nawotka.
 
 ## Why
 

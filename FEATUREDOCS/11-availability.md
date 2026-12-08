@@ -403,3 +403,10 @@ Note the timing: the pre-save date-move gate (`useDateMoveGate`) reads `overbook
 see borrows, so a date move is not warned before it saves. The borrow clash appears afterwards in Overview readiness
 (`projectConflicts`), and deploying the kit is blocked (`KIT_MEMBER_BORROWED`) while the unit is on the other job. Nested kit-in-kit borrows are not
 flagged on a date move (known limitation).
+
+### Internal gear is ordinary demand (by design)
+An Internal line (`convex/lib/internalLine.ts`, FEATUREDOCS/10) is HARD demand exactly like any other line: availability,
+the Overbookings board, `stockBackedQty`, the Schedule's `clash` words and the Gear grid never learn the predicate, so
+unbilled gear still holds stock and can overbook. The only availability-adjacent write is the warehouse add
+(`warehouseInternalWrites.addInternalNative`), which runs the same `assertLineAvailable` as `addNative` with no
+overbook override (FEATUREDOCS/12). Do not add an `internal` skip to a stock reader.

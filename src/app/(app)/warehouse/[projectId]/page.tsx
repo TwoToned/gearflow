@@ -43,6 +43,8 @@ import { DeployGateDialog } from "@/components/warehouse/job/deploy-gate-dialog"
 import { KitConfirmDialog } from "@/components/warehouse/job/kit-confirm-dialog";
 import { AccessoryVerifyDialog } from "@/components/warehouse/job/accessory-verify-dialog";
 import { AddToJobDialog } from "@/components/warehouse/job/add-to-job-dialog";
+import { AddInternalDialog } from "@/components/warehouse/job/add-internal-dialog";
+import { useAddInternal } from "@/components/warehouse/job/use-add-internal";
 import { AssetPickerDialog } from "@/components/warehouse/job/asset-picker-dialog";
 import { ReturnCheckDialog, type ReturnCheckResult } from "@/components/warehouse/job/return-check-dialog";
 import { BinCountDialog } from "@/components/warehouse/job/bin-count-dialog";
@@ -166,6 +168,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
     projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate: move.invalidate,
     clearAccessoryVerification: gates.clearAccessoryVerification, scanInputRef,
   });
+  const addInternal = useAddInternal(projectId, move.invalidate);
   const overbookedMap = useWarehouseOverbooked(orgId, projectId, lineItems);
   const extras = usePickExtras(projectId, warehouseWrites);
   const items = useJobItems(placed, cases.containerLabelById);
@@ -331,6 +334,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
               lines: items.pickPrepItems, overbookedMap, pendingLineIds: extras.pendingCustomUnitLineIds,
               onConvert: extras.handleConvertToCustomUnit, onConvertBack: extras.handleConvertBackToInventory,
             }}
+            onAddInternal={addInternal.canAdd ? () => addInternal.setOpen(true) : undefined}
             batch={{ mode: scanPrep.scanCheckMode, onModeChange: scanPrep.setScanCheckMode, names: scanPrep.scanBatch.map((b) => b.assetName), onFinish: scanPrep.finishScanBatch, onClear: () => scanPrep.setScanBatch([]) }}
           />
         )}
@@ -421,6 +425,10 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
           const d = scanPrep.addPromptData;
           if (d) scanPrep.quickAddMutation.mutate({ modelId: d.modelId, assetId: d.assetId || undefined, bulkAssetId: d.bulkAssetId || undefined, quantity: 1 });
         }}
+      />
+      <AddInternalDialog
+        open={addInternal.open} onOpenChange={addInternal.setOpen} categories={project.internalCategories ?? []}
+        search={addInternal.search} pending={addInternal.pending} onSubmit={async (input) => { await addInternal.submit(input); }}
       />
       <AssetPickerDialog picker={picker} />
       {returnDialog && (

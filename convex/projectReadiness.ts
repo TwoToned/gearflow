@@ -192,6 +192,9 @@ async function readOverdueTasks(ctx: QueryCtx, orgId: string, projectId: string,
  * uses (R-9.8): candidate projects are the two range-scans bounded by this
  * project's own window end, and everything else is a `by_projectId` lookup.
  */
+/** The statuses that claim the gear is back: gear still out on one of them is a failing check. */
+const GEAR_OUT_CHECK_STATUSES: ReadonlySet<string> = new Set(["RETURNED", "COMPLETED", "INVOICED"]);
+
 export const forProject = query({
   args: { orgId: v.string(), projectId: v.string(), now: v.optional(v.number()) },
   handler: async (ctx, { orgId, projectId, now }) => {
@@ -244,6 +247,9 @@ export const forProject = query({
     const incidents = await readIncidentReadiness(ctx, orgId, projectId);
     const tasks = await readOverdueTasks(ctx, orgId, projectId, now);
     const paperwork = await readPaperwork(ctx, orgId, project);
+    // Once a job is back or closed, gear still out is the one thing left to say: closing never
+    // returns it (it stays an overdue return, `overdueReturns.ts`). `null` before that point.
+    const gearOut = GEAR_OUT_CHECK_STATUSES.has(project.status ?? "") ? await gearStillOutCount(ctx, project) : null;
 
     return {
       hasWindow: start != null && end != null,
@@ -255,6 +261,7 @@ export const forProject = query({
       incidents,
       tasks,
       paperwork,
+      gearOut,
     };
   },
 });

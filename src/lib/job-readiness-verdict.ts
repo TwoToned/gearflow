@@ -30,7 +30,7 @@ export interface ReadinessVerdict {
 }
 
 const SEVERITY_ORDER = { blocking: 0, unknown: 1, warning: 2, pass: 3 } as const;
-const STILL_MATTERS_WHEN_OUT: ReadonlySet<ReadinessCheck["id"]> = new Set(["incidents", "discussions"]);
+const STILL_MATTERS_WHEN_OUT: ReadonlySet<ReadinessCheck["id"]> = new Set(["incidents", "discussions", "gearOut"]);
 
 const STATE_SENTENCE: Record<string, string> = {
   CHECKED_OUT: `${OUT_LABEL} — the gear has left the warehouse.`,
@@ -49,11 +49,19 @@ function failingWorstFirst(checks: ReadinessCheck[]): ReadinessCheck[] {
     .map(({ c }) => c);
 }
 
+/** A job that says its gear is back, while some is still out, must not say "closed out". */
+const STATE_SENTENCE_GEAR_OUT: Record<string, string> = {
+  RETURNED: "Returned — but some gear is still out.",
+  COMPLETED: "Completed — but some gear is still out.",
+  INVOICED: "Invoiced — but some gear is still out.",
+};
+
 function stateVerdict(status: string, failing: ReadinessCheck[]): ReadinessVerdict {
+  const gearOut = failing.some((c) => c.id === "gearOut");
   return {
     mode: "state",
     tone: "state",
-    headline: STATE_SENTENCE[status] ?? status,
+    headline: (gearOut ? STATE_SENTENCE_GEAR_OUT[status] : undefined) ?? STATE_SENTENCE[status] ?? status,
     lead: null,
     leadCheck: null,
     rows: failing.filter((c) => STILL_MATTERS_WHEN_OUT.has(c.id)),

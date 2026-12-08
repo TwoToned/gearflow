@@ -1185,7 +1185,9 @@ Overview owns the project's **at-a-glance** state, as one calm column (§6b, UX
 Phase 7, `overview/overview-tab.tsx`): readiness first (a verdict, the first
 blocker in words with its one link, the rest as text rows that each link to the
 tab that owns the fix; from Out onward a one-line state sentence with only
-failing incidents and blocking discussions under it), then two quiet money
+failing incidents, blocking discussions and gear still out under it; a
+Returned / Completed / Invoiced job with lines out never says "closed out"),
+then two quiet money
 lines (quote · invoicing, rendering exactly what `deriveInvoicingState` and the
 quote reads say), then When · Where · Who and Recent. **There is no tile strip
 and no margin on Overview**: Equipment / Services / Crew / Total and margin live

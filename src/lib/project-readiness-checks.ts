@@ -42,7 +42,8 @@ export type ReadinessCheckId =
   | "packing"
   | "incidents"
   | "tasks"
-  | "paperwork";
+  | "paperwork"
+  | "gearOut";
 
 /**
  * Where a row's link goes — the surface that OWNS the fix. A tab key is the
@@ -152,6 +153,11 @@ export interface BuildChecksInput {
   paperwork?: ReadinessPaperworkInput | null;
   /** Open blocking discussions; `null` while the count is loading. */
   blockingCount?: number | null;
+  /**
+   * Lines still out on a job that says its gear is back (Returned / Completed / Invoiced).
+   * `null` = the job is not at one of those statuses (no row); `undefined` = an older shape.
+   */
+  gearOut?: { lines: number; truncated: boolean } | null;
   /** The job's status — a row's words can depend on it (past prep, a blocker holds send-out, not prep). */
   status?: string;
 }
@@ -320,6 +326,21 @@ function paperworkCheck(p: ReadinessPaperworkInput | null | undefined): Readines
   return { id: "paperwork", severity: "warning", title: `Missing: ${categoryWords(missing)}`, actionLabel: "Open Files", fix };
 }
 
+/** Gear still out on a job that is back or closed: closing never returns it (an overdue return). */
+function gearOutCheck(gearOut: BuildChecksInput["gearOut"]): ReadinessCheck | null {
+  if (!gearOut) return null;
+  if (gearOut.lines === 0 && !gearOut.truncated) return { id: "gearOut", severity: "pass", title: "All gear is back" };
+  const count = gearOut.truncated ? `${gearOut.lines}+` : String(gearOut.lines);
+  return {
+    id: "gearOut",
+    severity: "warning",
+    title: `${count} ${plural(gearOut.lines, "line")} still out`,
+    detail: "Closing a job does not return its gear: it stays an overdue return until it is received.",
+    actionLabel: "Warehouse",
+    fix: { kind: "warehouse" },
+  };
+}
+
 /** UX Phase 7 — open incidents on this job's gear (Report Issue / a check FAIL). */
 function incidentsCheck(incidents: ReadinessIncidentInput | undefined): ReadinessCheck | null {
   if (!incidents) return null;
@@ -478,6 +499,7 @@ export function buildReadinessChecks(input: BuildChecksInput): ReadinessCheck[] 
     paperworkCheck(input.paperwork),
     tasksCheck(input.tasks),
     incidentsCheck(input.incidents),
+    gearOutCheck(input.gearOut),
   ].filter((c): c is ReadinessCheck => c !== null);
 }
 

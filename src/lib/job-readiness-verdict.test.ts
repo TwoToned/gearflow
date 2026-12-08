@@ -79,6 +79,14 @@ describe("readinessVerdict — from Out onward", () => {
     expect(v.rows.map((r) => r.id)).toEqual(["discussions", "incidents"]);
   });
 
+  test.each(["RETURNED", "COMPLETED", "INVOICED"])("%s with gear still out never says the job is closed out or the gear is back", (status) => {
+    const out: ReadinessCheck = { id: "gearOut", severity: "warning", title: "57 lines still out", actionLabel: "Warehouse", fix: { kind: "warehouse" } };
+    const v = readinessVerdict([out], status);
+    expect(v.headline).toMatch(/but some gear is still out\.$/);
+    expect(v.rows.map((r) => r.id)).toEqual(["gearOut"]);
+    expect(readinessVerdict([{ ...out, severity: "pass", title: "All gear is back" }], status).headline).not.toMatch(/still out/);
+  });
+
   test.each(["ENQUIRY", "QUOTING", "QUOTED", "AWAITING_PAYMENT", "CONFIRMED", "PREPPING"])("%s is still a checklist", (status) => {
     expect(isPastPrep(status)).toBe(false);
   });

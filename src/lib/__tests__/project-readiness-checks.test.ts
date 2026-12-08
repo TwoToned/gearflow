@@ -120,6 +120,20 @@ describe("blocking discussions check (UX Phase 7)", () => {
   });
 });
 
+describe("gear still out (a job that claims its gear is back)", () => {
+  const find = (gearOut: { lines: number; truncated: boolean } | null | undefined) =>
+    buildReadinessChecks(input({ gearOut })).find((c) => c.id === "gearOut");
+  test("absent before the job claims the gear is back (null) and on an older shape (undefined)", () => {
+    expect(find(null)).toBeUndefined();
+    expect(find(undefined)).toBeUndefined();
+  });
+  test("everything back passes; lines out warn and link to the warehouse page", () => {
+    expect(find({ lines: 0, truncated: false })?.severity).toBe("pass");
+    expect(find({ lines: 57, truncated: false })).toMatchObject({ severity: "warning", title: "57 lines still out", fix: { kind: "warehouse" } });
+    expect(find({ lines: 3, truncated: true })?.title).toBe("3+ lines still out");
+  });
+});
+
 describe("incidents check (UX Phase 7)", () => {
   test("open incidents warn and link to the warehouse page", () => {
     const c = byId(buildReadinessChecks(input({ incidents: { openCount: 1, truncated: false } })), "incidents");

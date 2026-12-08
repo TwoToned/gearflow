@@ -15,6 +15,7 @@ import {
   type ReadinessGearSection,
 } from "./lib/projectReadiness";
 import { liveRows } from "./lib/versionScope";
+import { buildInternalIndex } from "./lib/internalLine";
 import { resolveOrgInvoiceConfig } from "./lib/orgSettings";
 import { isTaskOverdue } from "./lib/taskDue";
 import { readPaperwork } from "./lib/jobPaperwork";
@@ -39,11 +40,19 @@ async function readPricingReadiness(ctx: QueryCtx, orgId: string, projectId: str
   // by_projectId reads had (no version id to resolve without a project row).
   if (!project || project.organizationId !== orgId) return computeProjectPricingReadiness(projectId, [], []);
   // LIVE-ONLY (#1228) — the readiness checklist checks the live plan.
-  const [ownLines, ownGroups] = await Promise.all([
+  const [ownLines, ownGroups, ownCategories] = await Promise.all([
     liveRows(ctx, project, "projectLineItems"),
     liveRows(ctx, project, "projectGroups"),
+    liveRows(ctx, project, "projectCategories"),
   ]);
   const scopedLines = ownLines.filter((li) => li.organizationId === orgId);
+  const scopedGroups = ownGroups.filter((g) => g.organizationId === orgId);
+  // Internal rows are never billed, so a pricedUnderLock flag on one is not a pricing gap.
+  const internal = buildInternalIndex(
+    scopedLines,
+    scopedGroups,
+    ownCategories.filter((c) => c.organizationId === orgId),
+  );
 
   const namedModelIds = [
     ...new Set(
@@ -69,10 +78,15 @@ async function readPricingReadiness(ctx: QueryCtx, orgId: string, projectId: str
       pricedUnderLock: li.pricedUnderLock ?? false,
       isKitChild: li.isKitChild ?? false,
       status: li.status ?? null,
+      internal: internal.internalLineIds.has(li.id),
     })),
-    ownGroups
-      .filter((g) => g.organizationId === orgId)
-      .map((g) => ({ id: g.id, projectId: g.projectId, title: g.title, pricedUnderLock: g.pricedUnderLock ?? false })),
+    scopedGroups.map((g) => ({
+      id: g.id,
+      projectId: g.projectId,
+      title: g.title,
+      pricedUnderLock: g.pricedUnderLock ?? false,
+      internal: internal.internalGroupIds.has(g.id),
+    })),
   );
 }
 

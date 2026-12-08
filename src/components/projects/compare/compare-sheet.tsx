@@ -18,6 +18,7 @@ import {
   money,
   planRowText,
   pluralize,
+  internalRowText,
   resolveSideArg,
   shortLabel,
   signedMoney,
@@ -159,7 +160,8 @@ function BridgeLine({ data }: { data: CompareData }) {
 function ChangeList({ data, rows }: { data: CompareData; rows: CompareRow[] }) {
   const sections = useMemo(() => buildChangeSections(rows), [rows]);
   const planMoves = data.packingPlanLineCount ?? 0;
-  if (sections.length === 0 && planMoves === 0) {
+  const internalText = internalRowText(data.internalLineCount);
+  if (sections.length === 0 && planMoves === 0 && !internalText) {
     return (
       <div className="rounded-[var(--r-lg)] border border-line bg-card p-4 text-caption text-muted">
         <b className="block text-ink">No differences</b>
@@ -192,6 +194,14 @@ function ChangeList({ data, rows }: { data: CompareData; rows: CompareRow[] }) {
             Packing plan<span className="t-mono ml-1.5 font-medium text-faint">{pluralize(planMoves, "line")}</span>
           </h3>
           <p className="border-t border-line py-2 text-caption text-muted">{planRowText(planMoves)}</p>
+        </section>
+      )}
+      {internalText && (
+        <section aria-label="Internal">
+          <h3 className="pb-1 pt-4 text-ui-text font-semibold text-ink">
+            Internal<span className="t-mono ml-1.5 font-medium text-faint">{internalText}</span>
+          </h3>
+          <p className="border-t border-line py-2 text-caption text-muted">Never billed to the client, so left out of the figures above.</p>
         </section>
       )}
     </div>

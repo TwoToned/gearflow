@@ -287,6 +287,8 @@ export interface PricingLineInput {
   pricedUnderLock?: boolean | null;
   isKitChild?: boolean | null;
   status?: string | null;
+  /** Effectively Internal (convex/lib/internalLine.ts verdict): never billed, so never an unpriced gap. */
+  internal?: boolean | null;
 }
 
 export interface PricingGroupInput {
@@ -294,6 +296,7 @@ export interface PricingGroupInput {
   projectId: string;
   title: string;
   pricedUnderLock?: boolean | null;
+  internal?: boolean | null;
 }
 
 /**
@@ -308,7 +311,7 @@ export interface PricingGroupInput {
  * excluded because they are never independently priced by design.
  */
 function isUnpricedLine(li: PricingLineInput, projectId: string): boolean {
-  if (li.projectId !== projectId) return false;
+  if (li.projectId !== projectId || li.internal) return false;
   if (!li.pricedUnderLock || li.isKitChild) return false;
   return (li.status ?? "") !== "CANCELLED";
 }
@@ -327,7 +330,7 @@ export function computeProjectPricingReadiness(
         kind: "LINE",
       })),
     ...groups
-      .filter((g) => g.projectId === projectId && g.pricedUnderLock)
+      .filter((g) => g.projectId === projectId && g.pricedUnderLock && !g.internal)
       .map((g): ReadinessPricedRow => ({ id: g.id, label: g.title, kind: "GROUP" })),
   ];
   return { unpriced, unpricedCount: unpriced.length };

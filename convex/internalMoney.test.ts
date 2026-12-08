@@ -7,6 +7,9 @@ import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { register as registerShardedCounter } from "@convex-dev/sharded-counter/test";
 import { recalcProjectTotals, loadTotalsBundle, computeTotals } from "./lib/recalc";
 import { syncItemizedKitForLine } from "./lib/kitItemized";
+import { buildFinanceLines } from "./lib/financeSnapshot";
+import { canChargeAsExtra, billsAsGroupExtra } from "./lib/groupExtra";
+import { computeGroupSuggestedPrice } from "./lib/suggestedPrice";
 
 /**
  * Internal lines never reach money: totals, allocation, ITEMIZED kit totals. The predicate is
@@ -188,5 +191,116 @@ describe("Internal lines and money", () => {
     await flag(t, "projectCategories", "cat2");
     await t.run(async (ctx) => { await syncItemizedKitForLine(ctx, "kl1", ORG, NOW); });
     expect((await row(t, "kl1"))!.lineTotal).toBeUndefined();
+  });
+
+  test("buildFinanceLines omits internal line, group and category", async () => {
+    const t = makeT();
+    await seed(t);
+    await flag(t, "projectLineItems", "thirty");
+    await flag(t, "projectGroups", "g");
+    await recalc(t);
+    const lines = await t.run((ctx) => buildFinanceLines(ctx, "p1", ORG));
+    const ids = lines.map((l) => l.sourceLineItemId);
+    expect(ids).toEqual(["fifty"]);
+    expect(lines.reduce((n, l) => n + l.lineTotal, 0)).toBe((await project(t))!.subtotal);
+
+    const t2 = makeT();
+    await seed(t2);
+    await flag(t2, "projectCategories", "cat2");
+    await recalc(t2);
+    const lines2 = await t2.run((ctx) => buildFinanceLines(ctx, "p1", ORG));
+    expect(lines2.map((l) => l.sourceLineItemId)).toEqual(["g"]);
+    expect(lines2.reduce((n, l) => n + l.lineTotal, 0)).toBe((await project(t2))!.subtotal);
+  });
+
+  test("an internal category never becomes a CATEGORY rollup line", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      const c = await ctx.db.query("projectCategories").withIndex("by_cuid", (q) => q.eq("id", "cat2")).first();
+      await ctx.db.patch(c!._id, { pricingDisplay: "ROLLUP", internal: true });
+      const c1 = await ctx.db.query("projectCategories").withIndex("by_cuid", (q) => q.eq("id", "cat")).first();
+      await ctx.db.patch(c1!._id, { pricingDisplay: "ROLLUP" });
+    });
+    await recalc(t);
+    const lines = await t.run((ctx) => buildFinanceLines(ctx, "p1", ORG));
+    expect(lines.map((l) => [l.sourceType, l.sourceLineItemId])).toEqual([["CATEGORY", "cat"]]);
+    expect(lines[0].lineTotal).toBe(1000);
+  });
+
+  test("readiness ignores a pricedUnderLock line once it is internal", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      const l = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", "thirty")).first();
+      await ctx.db.patch(l!._id, { pricedUnderLock: true });
+      const g = await ctx.db.query("projectGroups").withIndex("by_cuid", (q) => q.eq("id", "g")).first();
+      await ctx.db.patch(g!._id, { pricedUnderLock: true });
+    });
+    const read = () => t.withIdentity(asUser).query(api.projectReadiness.forProject, { orgId: ORG, projectId: "p1", now: NOW });
+    expect((await read()).pricing.unpricedCount).toBe(2);
+    await flag(t, "projectLineItems", "thirty");
+    expect((await read()).pricing.unpricedCount).toBe(1);
+    await flag(t, "projectCategories", "cat");
+    expect((await read()).pricing.unpricedCount).toBe(0);
+  });
+
+  test("compareVersions counts internal lines without diffing their money", async () => {
+    const t = makeT();
+    await seed(t);
+    await flag(t, "projectLineItems", "thirty");
+    const r = await t.withIdentity(asUser).query(api.versionsRead.compareVersions, {
+      organizationId: ORG, projectId: "p1", a: { kind: "version", versionId: "v1" }, b: { kind: "version", versionId: "v2" },
+    } as never);
+    expect(r.internalLineCount).toEqual({ a: 1, b: 0 });
+    const text = JSON.stringify(r.rows);
+    expect(text).not.toContain('"thirty"');
+    expect(text).toContain("fifty");
+  });
+
+  test("an internal line never bills as a group extra", () => {
+    const extra = { groupId: "g", chargeAsExtra: true, isCustomItem: true } as const;
+    expect(canChargeAsExtra(extra)).toBe(true);
+    expect(billsAsGroupExtra(extra, true)).toBe(true);
+    expect(canChargeAsExtra({ ...extra, internal: true })).toBe(false);
+    expect(billsAsGroupExtra({ ...extra, internal: true }, false)).toBe(false);
+    expect(canChargeAsExtra(extra, { internal: true })).toBe(false);
+    expect(billsAsGroupExtra(extra, false, { internal: true })).toBe(false);
+  });
+
+  test("an internal member adds nothing to the group's suggestedPrice", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("projectLineItems", {
+        id: "par2", organizationId: ORG, projectId: "p1", versionId: "v1", lineageId: "par2", description: "par2", status: "CONFIRMED", type: "EQUIPMENT",
+        isKitChild: false, isOptional: false, quantity: 1, sortOrder: 1, modelId: "mod1", groupId: "g", categoryId: "cat", unitPrice: 300, lineTotal: 300,
+      } as never);
+    });
+    const suggest = () => t.run((ctx) => computeGroupSuggestedPrice(ctx, { projectId: "p1", groupId: "g", orgId: ORG }));
+    expect(await suggest()).toBe(200);
+    await flag(t, "projectLineItems", "par2");
+    expect(await suggest()).toBe(100);
+  });
+
+  test("zeroPricedGroups skips internal groups and lines", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      const g = await ctx.db.query("projectGroups").withIndex("by_cuid", (q) => q.eq("id", "g")).first();
+      await ctx.db.patch(g!._id, { price: 0 });
+      const p = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", "p1")).first();
+      await ctx.db.patch(p!._id, { status: "CONFIRMED" });
+    });
+    const run = () => t.withIdentity({ subject: "gearflow-service", svc: true } as never).query(api.roi.zeroPricedGroups, { orgId: ORG, statuses: ["CONFIRMED"] });
+    expect((await run()).rows.map((r) => r.groupId)).toEqual(["g"]);
+    await flag(t, "projectLineItems", "par");
+    expect((await run()).rows).toEqual([]);
+    await t.run(async (ctx) => {
+      const l = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", "par")).first();
+      await ctx.db.patch(l!._id, { internal: undefined });
+    });
+    await flag(t, "projectGroups", "g");
+    expect((await run()).rows).toEqual([]);
   });
 });

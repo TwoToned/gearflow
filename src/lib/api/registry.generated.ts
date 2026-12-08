@@ -71770,7 +71770,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     ],
     "privilegedArgs": [],
     "argsSha": "b29d1339e23d73d8",
-    "returnsSha": "5cd7e6f2ff8b6eae",
+    "returnsSha": "9b8ee8f37bc6901f",
     "stability": "tracks-app",
     "summary": "Row-level diff + exact money bridge between two project versions (or a sent quote's snapshot and a version), for Compare mode.",
     "danger": "low",

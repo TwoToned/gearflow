@@ -10,7 +10,7 @@ import { loadTotalsBundle, computeTotals, type TotalsBundle } from "./lib/recalc
 import { versionRows } from "./lib/versionScope";
 import { resolveOrgDefaultTaxRate } from "./lib/orgSettings";
 import { effectiveQuoteStatus, findQuoteForVersion, isLiveQuoteStatus, quoteLabel } from "./lib/quoteState";
-import { classifyCompareRows, countPlanMoves, buildMoneyBridge, assertBridgeIntegrity, type CompareRow, type BridgeSegment } from "./lib/versionCompare";
+import { classifyCompareRows, countPlanMoves, countInternalLines, buildMoneyBridge, assertBridgeIntegrity, type CompareRow, type BridgeSegment } from "./lib/versionCompare";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 
 /**
@@ -394,6 +394,9 @@ export const compareVersions = query({
      *  plan; unpriced, so it never reaches a row or the bridge). `null` for a
      *  `quoteSnapshot` side. */
     packingPlanLineCount: v.union(v.null(), v.number()),
+    /** Lines effectively Internal on each side (never billed, so never in `rows` or the bridge). `null` for a
+     *  `quoteSnapshot` side. */
+    internalLineCount: v.union(v.null(), v.object({ a: v.number(), b: v.number() })),
   }),
   handler: async (ctx, { organizationId, projectId, a, b }) => {
     await requireOrgReadFor(ctx, organizationId, "project");
@@ -473,6 +476,7 @@ export const compareVersions = query({
           await versionRows(ctx, "projectContainers", sideA.version.id),
           await versionRows(ctx, "projectContainers", sideB.version.id),
         ),
+        internalLineCount: { a: countInternalLines(sideA.bundle), b: countInternalLines(sideB.bundle) },
       };
     }
 
@@ -521,6 +525,7 @@ export const compareVersions = query({
       },
       planFieldChanges: null,
       packingPlanLineCount: null,
+      internalLineCount: null,
     };
   },
 });

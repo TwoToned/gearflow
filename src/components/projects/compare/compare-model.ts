@@ -39,7 +39,15 @@ export type CompareData = {
   planFieldChanges: { field: string }[] | null;
   /** Lines planned into a different case in the two versions (unpriced); null for a sent-quote side. */
   packingPlanLineCount: number | null;
+  /** Lines effectively Internal (never billed) on each side; null for a sent-quote side, absent when none. */
+  internalLineCount?: { a: number; b: number } | null;
 };
+
+/** The muted `Internal · n lines` row's count text: `n lines`, or `a → b lines` when the sides differ; null = no row. */
+export function internalRowText(c: { a: number; b: number } | null | undefined): string | null {
+  if (!c || (c.a === 0 && c.b === 0)) return null;
+  return c.a === c.b ? pluralize(c.a, "line") : `${c.a} \u2192 ${c.b} ${c.b === 1 ? "line" : "lines"}`;
+}
 
 export function money(n: number): string {
   return formatCurrency(n);

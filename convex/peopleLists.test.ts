@@ -288,6 +288,21 @@ describe("crew list: review follow-ups", () => {
     expect(avail.items.some((r) => r.id === "undated")).toBe(false);
   });
 
+  test("calls on a CANCELLED job are not bookings: no Unconfirmed, no Next call, no clash", async () => {
+    const t = makeT();
+    await seed(t, "manager");
+    await t.run(async (ctx) => {
+      await ctx.db.insert("projects", { id: "pc", organizationId: ORG, projectNumber: "#9", name: "Called off", status: "CANCELLED" });
+      await ctx.db.insert("crewMembers", { id: "stood", organizationId: ORG, firstName: "Stood", lastName: "Down" });
+      await ctx.db.insert("crewAssignments", { id: "x1", organizationId: ORG, projectId: "pc", crewMemberId: "stood", status: "OFFERED", startDate: day(2), endDate: day(2) });
+      await ctx.db.insert("crewAssignments", { id: "x2", organizationId: ORG, projectId: "pc", crewMemberId: "stood", status: "CONFIRMED", startDate: day(2), endDate: day(2) });
+    });
+    const page = await as(t, asUser).query(api.peopleLists.crewPage, { orgId: ORG, now: NOW, segment: "available" });
+    expect(page.items.find((r) => r.id === "stood")).toMatchObject({ listStatus: "AVAILABLE", next: null, daysThisWeek: 0, clashDay: null });
+    const counts = await as(t, asUser).query(api.peopleLists.crewSegmentCounts, { orgId: ORG, now: NOW });
+    expect(counts).toMatchObject({ available: 2, onjob: 1, unconfirmed: 1 });
+  });
+
   test("a viewer's rate sort is the name-order fallback (a hidden rate is not a sort key)", async () => {
     const t = makeT();
     await seed(t, "viewer");

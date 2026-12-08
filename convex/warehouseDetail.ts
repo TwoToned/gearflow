@@ -10,7 +10,8 @@ import { poFactsFor, summariseUnitChecks, type CheckRecordLite } from "./lib/war
 import { jobCostRedactor } from "./lib/crewPayVisibility";
 import { getKitByCuid } from "./lib/kits";
 import { gearBundleCostGuard } from "./lib/gearCostRedact";
-import { liveRows } from "./lib/versionScope";
+import { liveRows, requireLiveVersionId } from "./lib/versionScope";
+import { internalIndexOf, loadVersionRows } from "./lib/internalLineRead";
 
 
 /**
@@ -89,6 +90,16 @@ async function readWarehouseDetail(ctx: QueryCtx, projectId: string, orgId: stri
     ),
   ]);
 
+  // Internal gear (FEATUREDOCS/10): ONE derived verdict per line, from the live version's own lines, groups and
+  // categories (never a stored copy); the Internal categories are what the warehouse's add may place a line in.
+  const versionRows = await loadVersionRows(ctx, requireLiveVersionId(project), orgId, project.id);
+  const internalIndex = internalIndexOf(versionRows);
+  const internalLineIds = lineItems.filter((l) => internalIndex.line(l.id).internal).map((l) => l.id);
+  const internalCategories = versionRows.categories
+    .filter((c) => internalIndex.category(c.id))
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+    .map((c) => ({ id: c.id, name: c.name }));
+
   const client = project.clientId
     ? await ctx.db.query("clients").withIndex("by_cuid", (q) => q.eq("id", project.clientId!)).unique()
     : null;
@@ -101,6 +112,8 @@ async function readWarehouseDetail(ctx: QueryCtx, projectId: string, orgId: stri
     // 2026-11-24): absent for a caller without invoice:read and for a noFinancials key.
     project: (await jobCostRedactor(ctx, orgId))(project),
     lineItems,
+    internalLineIds,
+    internalCategories,
     units,
     assets: inOrg(assetDocs).map(cost.asset),
     bulkAssets: inOrg(bulkDocs).map(cost.bulk),

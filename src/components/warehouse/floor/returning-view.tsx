@@ -6,7 +6,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { useReturningLineUnits } from "@/hooks/use-returns";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
 import {
-  groupHeadText, lineOutcomeWords, lineProgressText, overdueDays, pageGroups,
+  groupHeadText, lineOutcomeWords, lineProgressText, overdueDays, pageGroups, returnableLines,
   type ReturningGroup, type ReturningLine,
 } from "@/lib/returning";
 import { buildUnitActions, type ReturningUnit, type UnitCtx } from "@/lib/row-actions/returning-line";
@@ -83,7 +83,7 @@ function LineDetail({ orgId, line, ctx }: { orgId: string | undefined; line: Ret
 
 function LineRow({ line, group, p }: { line: ReturningLine; group: ReturningGroup; p: ReturningViewProps }) {
   const words = lineOutcomeWords(line, group, p.now);
-  const selectable = line.scannable && line.out > 0;
+  const selectable = returnableLines([line]).length > 0;
   return (
     <li className="border-t border-line first:border-t-0">
       <div className={cn("flex items-center gap-3 px-2", p.isMobile ? "min-h-16" : "min-h-11")}>

@@ -126,13 +126,16 @@ unresolved blocking discussion, an overdue return, a quote untouched for 12 days
 hard-overbooked job). **All** is every job except `CANCELLED`. Saved views
 `My jobs`, `Out this week` and `Unquoted enquiries` are built in.
 
-**An overdue return** is judged by the gear, not the status word: a job that isn't
-closed (`RETURNED`/`COMPLETED`/`INVOICED`/`CANCELLED`), whose end date (rental end,
-else job end) has passed, with at least one line still out (`CHECKED_OUT`). So a
+**An overdue return** is judged by the gear, never the status word: any job (not a
+template) whose end date (rental end, else job end) has passed, with at least one
+line still out (`CHECKED_OUT`). A Completed, Invoiced or Cancelled job with gear still
+out counts, because the gear is still out; Home names those (`6 on closed jobs`). A
 part-deployed Booked job with gear out past its end counts; an Out job whose gear is
 all back does not. Home's Overdue returns tile counts these **jobs** (its sub-line is
 the number of lines still out), and the Jobs filter `Returns: Overdue` (`?overdue=1`)
-lists exactly them. One rule (`convex/lib/overdueReturns.ts`) feeds all three.
+lists exactly them. One rule (`convex/lib/overdueReturns.ts`) feeds them all. To clear
+one, receive the gear (the job's warehouse page `Receive all`, or the floor's
+Returning mode); a custom item that will never come back is written off there.
 
 **Pencilled vs hard is the single most important distinction in availability.**
 A pencilled job's gear is a soft hold — it shows in conflict views but does not

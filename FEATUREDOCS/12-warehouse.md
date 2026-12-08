@@ -578,7 +578,10 @@ one.
 
 `/warehouse` is **the floor** (spec §9c, `src/components/warehouse/floor/`):
 a head (`The floor · n`, date · next out · overdue), the scope strip
-(`Today · This week · Mine · All` + `Returning n out`, n = units still out, not jobs) with the filter words
+(`Today · This week · Mine · All` + `Returning n out`, n = units still out, not jobs, counting the jobs Returning mode
+lists: the pipeline's cards PLUS `warehouseList.bundle`'s `closedOut`, units still out on completed / invoiced / cancelled
+jobs the pipeline no longer reads, discovered from CHECKED_OUT lines like `warehouseFloor.returning`; `returningOutWord`,
+`at least n out` when that read is capped, no number until both have loaded) with the filter words
 `Client ▾ · Flags ▾ · Packer ▾` (6b's `FilterWord`), the ONE scan dock, and
 five **derived** columns `To pick · Prepping · Ready · Out · Returning`.
 On desktop an empty column keeps room for its head and a smaller share of the
@@ -630,7 +633,16 @@ string, and the sidebar's Returns link points at the mode.
   late-back (300 lines × 500 units).
 - Rows are top-level lines that have been out. ACCESSORY children nest under
   their parent and cascade with it; kit members roll up under the kit (a kit
-  returns whole). Sub-hire and custom lines are listed, not scannable.
+  returns whole). Sub-hire and custom lines are listed, not scannable
+  (`no serials`). A custom line is still RETURNABLE by hand
+  (`returnableLines`, `src/lib/returning.ts`): it can be ticked, takes the
+  row's Return / Return as damaged, and is in the job's `Return everything
+  still out`, through the same `checkInItems` the job page's `Receive all`
+  uses. Its `Mark missing` reads `Write off` (it is not stock, so a lost one
+  is written off: the same MISSING return, same Undo). A sub-hire line gets no
+  return verb: that gear goes back to its supplier through the order.
+- While the board loads the head prints `Returning` alone and the outcome strip has no counts (`StageFilter`'s
+  `count` is optional): never a `0 out` that the data contradicts a moment later.
 - **Late (D29)**: late-back is counted on the server; late-still-out needs a
   clock, so the client derives it with the same `isLate`.
 - `lineUnits(orgId, lineItemId)` (live while a row is expanded) lists every

@@ -111,7 +111,12 @@ export function pageGroups(groups: readonly ReturningGroup[], limit: number): Re
   return out;
 }
 
-/** Lines a Return verb can act on: scannable, with something still out. */
+/**
+ * Lines a Return verb can act on: anything with something still out, except a
+ * sub-hire line (that gear goes back to its supplier through the order). A
+ * custom line has no serial to scan, but is received, or written off as not
+ * coming back, by hand, through the same check-in the job page uses.
+ */
 export function returnableLines(lines: readonly ReturningLine[]): ReturningLine[] {
-  return lines.filter((l) => l.scannable && l.out > 0);
+  return lines.filter((l) => l.out > 0 && l.kind !== "subhire");
 }

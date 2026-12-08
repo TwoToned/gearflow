@@ -119,6 +119,20 @@ function dispatchAt(j: FloorJob): number | null {
 }
 
 /** Whole days past the job's end, for gear still out. 0 = not overdue. */
+/**
+ * The floor strip's `Returning n out`: units still out on the pipeline jobs PLUS on jobs the pipeline no longer reads
+ * (completed / invoiced / cancelled, `warehouseList.bundle`'s `closedOut`), the same jobs Returning mode lists. `null`
+ * while either is unknown, never a confident `0 out`; `at least n out` when the closed-job read was capped.
+ */
+export function returningOutWord(
+  jobs: readonly Pick<FloorJob, "counts">[] | undefined,
+  closed: { out: number; truncated: boolean } | undefined,
+): string | null {
+  if (!jobs || !closed) return null;
+  const n = jobs.reduce((sum, j) => sum + j.counts.out, 0) + closed.out;
+  return closed.truncated ? `at least ${n} out` : `${n} out`;
+}
+
 export function overdueDays(j: FloorJob, now: number): number {
   const end = windowEnd(j);
   if (end == null || j.counts.out === 0) return 0;

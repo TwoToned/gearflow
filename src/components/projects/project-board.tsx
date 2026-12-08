@@ -22,6 +22,7 @@ import { api } from "../../../convex/_generated/api";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { getProjectIssueFlags } from "@/server/projects";
 import { useActiveOrganization } from "@/lib/auth-client";
+import { clientUnderJob } from "@/lib/row-names";
 import { useNativeProjectStatus } from "@/hooks/use-native-project-writes";
 import { useConfirmStatusGate } from "@/hooks/use-confirm-status-gate";
 import { ConfirmStatusImpactDialog } from "@/components/projects/confirm-status-impact-dialog";
@@ -463,6 +464,7 @@ function ProjectCard({
   // hook-returned object as a ref access during render.
   const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id: project.id, disabled: overlay });
   const client = project.client as { name?: string } | null;
+  const clientLine = clientUnderJob(project.name, client?.name);
   const { formatDateDayMonth, formatCurrency } = useFormatters();
   const dl = dateLine(project, (d) => formatDateDayMonth(new Date(d)));
   const total = project.total != null ? formatCurrency(Number(project.total), { cents: false }) : null;
@@ -488,7 +490,7 @@ function ProjectCard({
       </div>
       <p className="t-micro truncate text-muted">
         <span className="font-mono">{project.projectNumber}</span>
-        {client?.name ? <> · {client.name}</> : null}
+        {clientLine ? <> · {clientLine}</> : null}
       </p>
       <div className="mt-2 flex items-center justify-between gap-2">
         {dl ? <span className={cn("text-[11px] font-medium", toneText[dl.tone])}>{dl.text}</span> : <span className="t-micro text-muted">No dates</span>}

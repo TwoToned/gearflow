@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { StatusWord } from "@/components/ui/status-word";
 import { displayDate, isWeekend } from "@/lib/crew-planner";
 import { formatDateDayMonth, formatWeekday } from "@/lib/formatters";
+import { clientUnderJob } from "@/lib/row-names";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
 import { barFor, clashWord, dayFacts, jobFrom, jobHold, jobsWord, jobTo, type Bar as BarShape, type ClashWord, type ScheduleJob, type ScheduleRange } from "@/lib/schedule";
 import { intentStyles, getStatusIntent } from "@/lib/status-colors";
@@ -154,6 +155,7 @@ function Bar({ job, range, onOpen }: { job: ScheduleJob; range: ScheduleRange; o
 
 function Label({ job, onOpen, menu, ticked, onTick }: { job: ScheduleJob; onOpen: () => void; menu: ActionMenuSpec; ticked: boolean; onTick: (shift: boolean) => void }) {
   const pencilled = jobHold(job) === "pencilled";
+  const client = clientUnderJob(job.name, job.clientName);
   return (
     <div className="sticky left-0 z-20 flex items-center gap-1 bg-card pl-3 pr-1" style={{ gridRow: 1, gridColumn: 1 }}>
       <Checkbox aria-label={`Select ${job.projectNumber}`} className="mr-1.5 min-h-6 min-w-6 [&>span]:size-3.5 [&>span]:rounded-[4px]" checked={ticked} onClick={(e) => onTick(e.shiftKey)} />
@@ -163,7 +165,7 @@ function Label({ job, onOpen, menu, ticked, onTick }: { job: ScheduleJob; onOpen
           <span className="truncate">{job.name}</span>
         </span>
         <span className="flex min-w-0 items-center gap-1.5 text-caption text-muted">
-          {job.clientName && <span className="truncate">{job.clientName}</span>}
+          {client && <span className="truncate" title={client}>{client}</span>}
           <StatusWord status={{ label: projectStatusLabels[job.status] ?? job.status, intent: getStatusIntent("project", job.status) }} />
           {pencilled && <span className="shrink-0 whitespace-nowrap">· pencilled</span>}
         </span>

@@ -19,6 +19,7 @@ import { buildInternalIndex } from "./lib/internalLine";
 import { resolveOrgInvoiceConfig } from "./lib/orgSettings";
 import { isTaskOverdue } from "./lib/taskDue";
 import { readPaperwork } from "./lib/jobPaperwork";
+import { gearStillOutCount } from "./lib/overdueReturns";
 
 /** Tasks read for the overdue count; one row past it only decides `truncated`. */
 const TASK_SCAN_CAP = 500;
@@ -258,7 +259,31 @@ export const forProject = query({
   },
 });
 
+/**
+ * Gear still out on one job's live version: the status gate's heads-up before a
+ * job is marked Completed or Invoiced (`useConfirmStatusGate`). Closing a job
+ * never returns its gear, so those lines stay overdue returns
+ * (`convex/lib/overdueReturns.ts`). One bounded read; `truncated` past the cap.
+ */
+export const gearStillOut = query({
+  args: { orgId: v.string(), projectId: v.string() },
+  handler: async (ctx, { orgId, projectId }) => {
+    await requireOrgReadFor(ctx, orgId, "project");
+    const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", projectId)).first();
+    // `by_cuid` is GLOBAL: the row's org is checked here, not just the caller's (R-8.4.3).
+    if (!project || project.organizationId !== orgId) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Project not found." });
+    }
+    return gearStillOutCount(ctx, project);
+  },
+});
+
 export const agentOps: AgentOpsAnnotations = {
+  gearStillOut: {
+    summary: "How many lines on one job's live version are still out (CHECKED_OUT): what stays overdue if the job is closed now.",
+    danger: "low",
+    mcpTier: 3,
+  },
   forProject: {
     summary:
       "Readiness checks for one project: gear shortage, unconfirmed crew, understaffed services, unpriced lines, unplanned packing, open incidents, overdue tasks (when `now` is given), and the paperwork the job's type requires against its Files.",

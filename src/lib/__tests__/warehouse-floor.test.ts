@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   parseFloorUrl, serializeFloorUrl, inScope, matchesQuery, floorFlags, progressOf, dispatchText, windowText,
   byStage, nextOutText, overdueDays, isCloseable, returnsRedirectHref, matchesFilters,
+  returningOutWord,
 } from "@/lib/warehouse-floor";
 import { floorJob, DAY, NOW, TODAY } from "./floor-fixtures";
 
@@ -122,5 +123,19 @@ describe("board", () => {
   it("only a returned job is closeable", () => {
     expect(isCloseable(floorJob({ id: "a", status: "RETURNED" }))).toBe(true);
     expect(isCloseable(floorJob({ id: "b", status: "CHECKED_OUT" }))).toBe(false);
+  });
+});
+
+describe("returningOutWord", () => {
+  const job = (out: number) => ({ counts: { lines: 1, linesToPick: 0, items: out, packed: 0, out, back: 0, damaged: 0, missing: 0 } });
+  it("adds units out on closed jobs to the pipeline's", () => {
+    expect(returningOutWord([job(3), job(1)], { out: 90, truncated: false })).toBe("94 out");
+  });
+  it("is unknown (null) while either read is loading, never a confident 0", () => {
+    expect(returningOutWord(undefined, { out: 0, truncated: false })).toBeNull();
+    expect(returningOutWord([job(2)], undefined)).toBeNull();
+  });
+  it("says 'at least' when the closed-job read was capped", () => {
+    expect(returningOutWord([], { out: 12, truncated: true })).toBe("at least 12 out");
   });
 });

@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/lib/auth-client", () => ({ useActiveOrganization: () => ({ data: { id: "org_1" } }) }));
 
 const NOW = Date.now();
-let derived: unknown[] = [];
+let derived: unknown[] | undefined = [];
 vi.mock("@/hooks/use-notifications-feed", () => ({ useNotificationsFeed: () => ({ data: derived, isLoading: false, refresh: vi.fn() }) }));
 
 const dismissMany = vi.fn(async (_k: string[]) => {});
@@ -83,6 +83,19 @@ describe("Bell: head and day headers", () => {
 });
 
 describe("Bell", () => {
+  it("prints no count and no `All clear` while the derived feed is still loading", async () => {
+    derived = undefined;
+    mentions = [];
+    render(<Notifications />);
+    const bell = screen.getByRole("button", { name: /Notifications/ });
+    expect(bell.getAttribute("aria-label")).toBe("Notifications");
+    expect(bell.textContent).toBe("");
+    await openBell();
+    const menu = within(await screen.findByRole("menu"));
+    expect(menu.getByText("Loading…")).toBeTruthy();
+    expect(menu.queryByText(/All clear/)).toBeNull();
+  });
+
   it("counts the merged feed: visible derived rows + unread mentions (dismissed and read excluded)", () => {
     render(<Notifications />);
     const bell = screen.getByRole("button", { name: /Notifications/ });

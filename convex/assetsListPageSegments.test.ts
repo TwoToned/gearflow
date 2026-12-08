@@ -61,6 +61,44 @@ describe("assets.listPage segments", () => {
     expect(tagsOf(r)).toEqual(["A-DUE", "A-LATE"]);
   });
 
+  test("Due for T&T is the Test & tag list's own rule: never tested is due (not overdue), past the 14-day window or failed is not", async () => {
+    const t = makeT();
+    const now = Date.now();
+    await seed(t, now);
+    await t.run(async (ctx) => {
+      const base = { organizationId: ORG, modelId: "mdl", isActive: true, status: "AVAILABLE", condition: "GOOD" } as const;
+      await ctx.db.insert("assets", { ...base, id: "new", assetTag: "A-NEW" });
+      await ctx.db.insert("assets", { ...base, id: "later", assetTag: "A-LATER" });
+      await ctx.db.insert("assets", { ...base, id: "failed", assetTag: "A-FAILED" });
+      const tt = { organizationId: ORG, description: "x", isActive: true };
+      await ctx.db.insert("testTagAssets", { ...tt, id: "t4", testTagId: "T4", assetId: "new" }); // never tested, no date
+      await ctx.db.insert("testTagAssets", { ...tt, id: "t5", testTagId: "T5", assetId: "later", nextDueDate: now + 20 * DAY, lastTestDate: now - 300 * DAY });
+      await ctx.db.insert("testTagAssets", { ...tt, id: "t6", testTagId: "T6", assetId: "failed", status: "FAILED", nextDueDate: now + 5 * DAY, lastTestDate: now });
+    });
+    const due = await t.withIdentity(asUser).query(api.assets.listPage, { orgId: ORG, segment: "due", now });
+    expect(tagsOf(due)).toEqual(["A-DUE", "A-LATE", "A-NEW"]);
+    const attention = await t.withIdentity(asUser).query(api.assets.listPage, { orgId: ORG, segment: "attention", now });
+    expect(tagsOf(attention)).not.toContain("A-NEW"); // due, but not overdue
+    expect(tagsOf(attention)).toContain("A-FAILED"); // a failed safety test always needs attention
+  });
+
+  test("a FAILED tag needs attention even with a far-future date (outside the due range read)", async () => {
+    const t = makeT();
+    const now = Date.now();
+    await seed(t, now);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("assets", { organizationId: ORG, modelId: "mdl", isActive: true, status: "AVAILABLE" as const, condition: "GOOD" as const, id: "f2", assetTag: "A-F2" });
+      const tt = { organizationId: ORG, description: "x", isActive: true, status: "FAILED" } as const;
+      await ctx.db.insert("testTagAssets", { ...tt, id: "t7", testTagId: "T7", assetId: "f2", nextDueDate: now + 300 * DAY, lastTestDate: now });
+      // Another org's failed tag on the same asset id must not count.
+      await ctx.db.insert("testTagAssets", { ...tt, organizationId: OTHER, id: "t8", testTagId: "T8", assetId: "ok", nextDueDate: now + 300 * DAY });
+    });
+    const r = await t.withIdentity(asUser).query(api.assets.listPage, { orgId: ORG, segment: "attention", now });
+    expect(tagsOf(r)).toContain("A-F2");
+    expect(tagsOf(r)).not.toContain("A-OK");
+    expect(r.segmentCounts.due).toBe(2);
+  });
+
   test("Needs attention = poor/damaged, in maintenance or overdue T&T", async () => {
     const t = makeT();
     const now = Date.now();

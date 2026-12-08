@@ -44,13 +44,14 @@ function NoticeBody({ notice }: { notice: ShellNotice }) {
 }
 
 function BellHead({ feed }: { feed: ShellFeed }) {
+  const unread = feed.unreadCount ?? 0;
   return (
     <div className="flex items-center justify-between gap-2 px-3 py-2">
       <span className="text-[13px] font-semibold text-ink">
         Notifications
-        {feed.unreadCount > 0 && <span className="ml-2 font-mono text-[11.5px] font-normal text-muted">{feed.unreadCount} unread</span>}
+        {unread > 0 && <span className="ml-2 font-mono text-[11.5px] font-normal text-muted">{unread} unread</span>}
       </span>
-      {feed.unreadCount > 0 && (
+      {unread > 0 && (
         <button
           type="button"
           className="min-h-9 cursor-pointer rounded px-1 text-[12px] text-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
@@ -81,16 +82,17 @@ function DatedNotices({ items, renderItem }: { items: ShellNotice[]; renderItem:
   );
 }
 
-function Empty() {
-  return <div className="px-3 py-6 text-center text-[13px] text-muted">All clear. Nothing needs you.</div>;
+/** Nothing to list: `All clear` only once the feed has answered, never while it loads. */
+function Empty({ loading }: { loading: boolean }) {
+  return <div className="px-3 py-6 text-center text-[13px] text-muted">{loading ? "Loading…" : "All clear. Nothing needs you."}</div>;
 }
 
-/** The trigger: bell + a mono count (no filled badge, no `9+`). */
-function BellButton({ unread, ...props }: { unread: number } & React.ComponentProps<"button">) {
+/** The trigger: bell + a mono count (no filled badge, no `9+`); no count at all while the feed loads. */
+function BellButton({ unread, ...props }: { unread: number | undefined } & React.ComponentProps<"button">) {
   return (
     <button
       type="button"
-      aria-label={`Notifications, ${unread} unread`}
+      aria-label={unread === undefined ? "Notifications" : `Notifications, ${unread} unread`}
       aria-haspopup="menu"
       {...props}
       className={cn(
@@ -100,7 +102,7 @@ function BellButton({ unread, ...props }: { unread: number } & React.ComponentPr
       )}
     >
       <Bell className="size-4 max-md:size-5" aria-hidden />
-      <span className={cn("font-mono text-[11px] tabular-nums", unread === 0 && "opacity-50")}>{unread}</span>
+      {unread === undefined ? null : <span className={cn("font-mono text-[11px] tabular-nums", unread === 0 && "opacity-50")}>{unread}</span>}
     </button>
   );
 }
@@ -127,7 +129,7 @@ export function Notifications() {
         <BellButton unread={feed.unreadCount} onClick={() => setSheetOpen(true)} />
         <BottomSheet open={sheetOpen} onOpenChange={setSheetOpen} title="Notifications">
           <BellHead feed={feed} />
-          {feed.items.length === 0 && <Empty />}
+          {feed.items.length === 0 && <Empty loading={feed.unreadCount === undefined} />}
           <DatedNotices
             items={feed.items}
             renderItem={(n) => (
@@ -167,7 +169,7 @@ export function Notifications() {
       <DropdownMenuContent align="end" className="w-96 p-0">
         <BellHead feed={feed} />
         <div className="max-h-[60vh] overflow-y-auto border-t border-line">
-          {feed.items.length === 0 && <Empty />}
+          {feed.items.length === 0 && <Empty loading={feed.unreadCount === undefined} />}
           <DatedNotices
             items={feed.items}
             renderItem={(n) => (

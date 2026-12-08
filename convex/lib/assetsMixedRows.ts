@@ -1,5 +1,5 @@
 import type { Doc } from "../_generated/dataModel";
-import { assetInSegment, type AssetSegmentKey } from "./assetAttention";
+import { assetInSegment, type AssetSegmentKey, type TagAttention } from "./assetAttention";
 import { compareValues, matchesSearch } from "./listQuery";
 import { placeParentName } from "./placeShelf";
 
@@ -49,9 +49,9 @@ function sharedMatch(f: MixedFilter, cat: MixedCatalog, r: { status: string; loc
   );
 }
 
-export function serialMatches(a: Doc<"assets">, f: MixedFilter, cat: MixedCatalog, seg: { key: AssetSegmentKey; due: Map<string, number>; now: number }): boolean {
+export function serialMatches(a: Doc<"assets">, f: MixedFilter, cat: MixedCatalog, seg: { key: AssetSegmentKey; tags: TagAttention; now: number }): boolean {
   if (!sharedMatch(f, cat, { ...a, status: a.status ?? "AVAILABLE" }) || !anyOf(f.conditionIn, a.condition ?? "GOOD")) return false;
-  if (!assetInSegment(a, seg.key, seg.due, seg.now)) return false;
+  if (!assetInSegment(a, seg.key, seg.tags, seg.now)) return false;
   return !f.search || matchesSearch([a.assetTag, a.serialNumber, a.customName, cat.models.get(a.modelId)?.name, locationName(cat, a.locationId)], f.search);
 }
 

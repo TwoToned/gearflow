@@ -126,7 +126,8 @@ async function staleQuotedIds(ctx: QueryCtx, orgId: string, rows: Project[], now
  * `segmentCounts` once with `{ orgId, now }` (filters never re-key it).
  * `callerNow` is clamped by `resolveNow` here, so every caller (`segmentCounts`,
  * `needsYouIds`, `listPage`) is covered. `rows` is the caller's already-loaded,
- * org-checked project set (templates and cancelled excluded here).
+ * org-checked project set (templates excluded here; cancelled jobs only count
+ * for an overdue return).
  */
 export async function needsYouProjectIds(
   ctx: QueryCtx,
@@ -140,11 +141,12 @@ export async function needsYouProjectIds(
     blockedProjectIds(ctx, orgId),
     staleQuotedIds(ctx, orgId, live, now),
     hardOverbookedProjectIds(ctx, orgId, now),
-    overdueReturnsFromRows(ctx, live, now),
+    // Gear out past its end needs someone whatever the job's status, a cancelled job included.
+    overdueReturnsFromRows(ctx, rows.filter((p) => !p.isTemplate), now),
   ]);
-  const ids = new Set<string>(stale);
+  const ids = new Set<string>([...stale, ...overdue.projectIds]);
   for (const p of live) {
-    if (blocked.has(p.id) || overbooked.has(p.id) || overdue.projectIds.has(p.id)) ids.add(p.id);
+    if (blocked.has(p.id) || overbooked.has(p.id)) ids.add(p.id);
   }
   return ids;
 }
@@ -209,6 +211,7 @@ function matchesSegment(p: Project, f: JobListFilter, needsYou: ReadonlySet<stri
   const seg = f.segment;
   if (!seg) return true;
   if (seg === "needs") return needsYou.has(p.id);
-  if (p.status === "CANCELLED") return seg === "all" && (!!f.includeCancelled || !!f.statusIn?.includes("CANCELLED"));
+  // A cancelled job with gear still out past its end stays in the `overdue=1` list the Home tile opens.
+  if (p.status === "CANCELLED") return seg === "all" && (!!f.includeCancelled || !!f.statusIn?.includes("CANCELLED") || !!f.overdueIds?.has(p.id));
   return inStatusSegment(p, seg);
 }

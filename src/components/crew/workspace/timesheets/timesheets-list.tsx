@@ -250,6 +250,8 @@ function TimesheetsListInner({ orgId }: { orgId: string | undefined }) {
       <ListPage
         spec={TIMESHEETS_SPEC}
         title="Crew"
+        // The title is the Crew workspace, not the entries: no `Crew 1` counting time entries (the Planner prints none either).
+        count={null}
         headWords={ws.headWords}
         // ListFooter / BulkBar pluralise with a bare "s" ("1 entrie", "2 entrys"), so these
         // read "lines" until those primitives take an irregular plural (flagged for the overseer).

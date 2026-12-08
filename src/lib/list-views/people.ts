@@ -13,6 +13,7 @@ import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-
 import { viewQuery, type UrlBuiltInView } from "@/lib/list-views/saved-view-url";
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, RowFlag, StatusValue } from "@/lib/primitives/types";
 import { clientTypeLabels, crewMemberTypeLabels } from "@/lib/status-labels";
+import { unlessSameName } from "@/lib/row-names";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -276,7 +277,7 @@ export function clientRowOf(c: ClientSource, menu?: ActionMenuSpec): LineRowData
     id: c.id,
     kind: "client",
     title: c.name,
-    subtitle: joinDot([c.contactName, clientTypeName(c.type)]),
+    subtitle: joinDot([unlessSameName(c.contactName, c.name), clientTypeName(c.type)]),
     tags: tagsOrUndefined(c.tags),
     flags: clientFlags(c),
     facts,
@@ -422,7 +423,7 @@ export function supplierRowOf(s: SupplierSource, menu?: ActionMenuSpec): LineRow
     id: s.id,
     kind: "supplier",
     title: s.name,
-    subtitle: s.contactName ?? undefined,
+    subtitle: unlessSameName(s.contactName, s.name),
     tags: tagsOrUndefined(s.tags),
     flags: s.lateDays ? [{ label: `${s.lateDays}d overdue`, tone: "error" as const }] : undefined,
     facts,

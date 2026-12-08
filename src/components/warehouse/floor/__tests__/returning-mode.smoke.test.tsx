@@ -62,8 +62,9 @@ const units = {
     { unitId: "u2", assetId: "a2", assetTag: "SK-2", quantity: 1, returnedQuantity: 1, status: "RETURNED", returnCondition: "GOOD", returnStatus: null, returnedAt: NOW, lateBack: false },
   ],
 };
+const loading = { value: false };
 vi.mock("@/hooks/use-returns", () => ({
-  useReturningBoard: () => ({ data: board, isLoading: false }),
+  useReturningBoard: () => (loading.value ? { data: undefined, isLoading: true } : { data: board, isLoading: false }),
   useReturningLineUnits: () => units,
   useResolveScan: () => resolve,
   useReturnsWrites: () => ({ returnBulk, correctCondition, raiseRepair }),
@@ -72,6 +73,7 @@ vi.mock("@/hooks/use-returns", () => ({
 import { FloorPage } from "@/components/warehouse/floor/floor-page";
 
 beforeEach(() => {
+  loading.value = false;
   mobile.value = false;
   search.value = "mode=returning";
   vi.clearAllMocks();
@@ -85,6 +87,15 @@ describe("Returning mode", () => {
     expect(within(gala).getByText("Shure SM58")).toBeTruthy();
     expect(within(gala).getByText(/overdue/)).toBeTruthy();
     expect(screen.getByRole("region", { name: "#2342 Tour" })).toBeTruthy();
+  });
+
+  it("while the board loads it claims nothing: no `0 out`, no `0 jobs`, no zero outcome counts", () => {
+    loading.value = true;
+    render(<FloorPage />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Returning ");
+    expect(screen.queryByText(/0 jobs/)).toBeNull();
+    const strip = screen.getByRole("toolbar", { name: "Outcome" });
+    expect(within(strip).queryByText("0")).toBeNull();
   });
 
   it("a scanned asset returns through checkInItems once, and the strip's Undo IS the toast's closure", async () => {

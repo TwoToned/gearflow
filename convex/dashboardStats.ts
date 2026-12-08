@@ -91,9 +91,9 @@ export const bundle = query({
     // ── Date-derived: overdue returns (D85) ──
     // The ONE definition lives in `lib/overdueReturns.ts` (shared with the Jobs
     // list's `overdue=1` filter and its Needs-you set, so the tile's number is
-    // the list it opens). It reads the org's OPEN jobs by (org, status), then
-    // probes each past-end job's LIVE version for CHECKED_OUT lines, bounded,
-    // with a `truncated` flag.
+    // the list it opens). It finds jobs from the org's CHECKED_OUT lines, whatever
+    // their status, then probes each past-end job's LIVE version for CHECKED_OUT
+    // lines, bounded, with a `truncated` flag.
     // The tile's sub-line counts the lines still out, so this caller counts them.
     const overdue = await overdueReturnsForOrg(ctx, orgId, now, { countLines: true });
 
@@ -115,6 +115,9 @@ export const bundle = query({
       // jobs) is kept, unchanged in name, as the tile's sub-line ("67 items to chase").
       overdueReturns: overdue.lineCount,
       overdueReturnJobs: overdue.projectIds.size,
+      // Of those, jobs whose status says they are finished (Completed, Invoiced, Returned, Cancelled)
+      // but still have gear out: the tile names them, so a closed job is never a silent count.
+      overdueClosedJobs: overdue.closedJobCount,
       overdueTruncated: overdue.truncated,
       // False until the sharded counters are seeded, so the client shows a loading
       // state instead of wrong-zeros mid-migration (see useNativeDashboardStats).

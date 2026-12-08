@@ -81,6 +81,34 @@ const WAREHOUSE_STATUSES = [
   "RETURNED",
 ] as const;
 
+/**
+ * Gear still out on a job the pipeline above no longer reads (COMPLETED / INVOICED / CANCELLED): Returning mode lists
+ * those jobs, so the floor's `Returning n out` must count them too, or it reads 0 while units sit on a closed job.
+ * Counted from ONE capped read, the org's CHECKED_OUT lines (the discovery `warehouseFloor.returning` uses): each job is
+ * loaded by `by_cuid` (global, so org-checked) and only the lines of its LIVE version count, through the same
+ * `floorCounts`. No per-job version read, and a job with no live version simply counts nothing (it can't throw).
+ */
+const CLOSED_OUT_LINE_CAP = 2000;
+const CLOSED_OUT_JOB_CAP = 150;
+
+async function outOnClosedJobs(ctx: QueryCtx, orgId: string, pipelineIds: ReadonlySet<string>) {
+  const read = await ctx.db
+    .query("projectLineItems")
+    .withIndex("by_organizationId_status", (q) => q.eq("organizationId", orgId).eq("status", "CHECKED_OUT"))
+    .take(CLOSED_OUT_LINE_CAP + 1);
+  const outLines = read.slice(0, CLOSED_OUT_LINE_CAP).filter((l) => !pipelineIds.has(l.projectId));
+  const ids = [...new Set(outLines.map((l) => l.projectId))];
+  const truncated = read.length > CLOSED_OUT_LINE_CAP || ids.length > CLOSED_OUT_JOB_CAP;
+  const counts = await Promise.all(
+    ids.slice(0, CLOSED_OUT_JOB_CAP).map(async (id) => {
+      const p = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", id)).first();
+      if (!p || p.organizationId !== orgId || p.isTemplate === true || !p.liveVersionId) return 0; // by_cuid is global (R-8.4.3)
+      return floorCounts(outLines.filter((l) => l.projectId === id && l.versionId === p.liveVersionId)).out;
+    }),
+  );
+  return { out: counts.reduce((n, c) => n + c, 0), jobs: counts.filter((c) => c > 0).length, truncated };
+}
+
 type ProjectDoc = {
   id: string;
   isTemplate?: boolean;
@@ -161,6 +189,7 @@ export const bundle = query({
 
     return {
       projects: pipeline.map((p) => projectRow(p, clientMap, factsByProject.get(p.id))),
+      closedOut: await outOnClosedJobs(ctx, orgId, new Set(pipeline.map((p) => p.id))),
     };
   },
 });

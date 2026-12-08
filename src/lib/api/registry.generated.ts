@@ -30067,6 +30067,120 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "lineItemInternalWrites.setInternalNative",
+    "module": "lineItemInternalWrites",
+    "fn": "setInternalNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "ids",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "internal",
+        "optional": false,
+        "type": "boolean"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "target",
+        "optional": false,
+        "type": "union"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "4ef1a394ed65c6bf",
+    "returnsSha": "34eabfee8fd15c0b",
+    "stability": "tracks-app",
+    "summary": "Mark lines, a group or a category Internal (never shown to or billed to the client), or put them back; returns an audit id for Undo.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "lineItemInternalWrites.undoInternalNative",
+    "module": "lineItemInternalWrites",
+    "fn": "undoInternalNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "e8f3525d58f1fbc8",
+    "returnsSha": "6da4cf9843d65868",
+    "stability": "tracks-app",
+    "summary": "Reverse a setInternalNative from its audit id; refuses if anything it changed has changed since.",
+    "danger": "low",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "lineItemMergeMaps.create",
     "module": "lineItemMergeMaps",
     "fn": "create",
@@ -77827,10 +77941,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1493,
-  agentReachable: 845,
+  total: 1495,
+  agentReachable: 847,
   queries: 512,
-  mutations: 981,
+  mutations: 983,
   agentReachableQueries: 373,
-  agentReachableMutations: 472,
+  agentReachableMutations: 474,
 } as const;

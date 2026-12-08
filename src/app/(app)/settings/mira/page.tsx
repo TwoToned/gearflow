@@ -135,7 +135,7 @@ function MiraSettingsForm({
           </Button>
         </div>
         {form.formState.errors.openRouterApiKey && <p className="t-micro text-destructive">{form.formState.errors.openRouterApiKey.message}</p>}
-        <p className="t-micro text-fg-3">
+        <p className="t-micro text-muted">
           Using OpenRouter (the default below)? Create a key at{" "}
           <a className="underline" href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">
             openrouter.ai/keys
@@ -149,7 +149,7 @@ function MiraSettingsForm({
         <Label htmlFor="baseUrl">Base URL (optional)</Label>
         <Input id="baseUrl" placeholder="https://openrouter.ai/api/v1 (default)" {...form.register("baseUrl")} />
         {form.formState.errors.baseUrl && <p className="t-micro text-destructive">{form.formState.errors.baseUrl.message}</p>}
-        <p className="t-micro text-fg-3">
+        <p className="t-micro text-muted">
           Leave blank to use OpenRouter. Or point Mira at any OpenAI-compatible chat-completions endpoint you run or
           pay for instead — Azure OpenAI, a self-hosted vLLM/Ollama/LM Studio server, etc. Must implement{" "}
           <code className="rounded bg-paper-2 px-1 py-0.5 t-micro">POST {"{baseUrl}"}/chat/completions</code> with the
@@ -161,7 +161,7 @@ function MiraSettingsForm({
         <Label htmlFor="model">Model</Label>
         <Input id="model" placeholder={DEFAULT_MIRA_MODEL} {...form.register("model")} />
         {form.formState.errors.model && <p className="t-micro text-destructive">{form.formState.errors.model.message}</p>}
-        <p className="t-micro text-fg-3">
+        <p className="t-micro text-muted">
           A model slug your backend understands and that supports tool calling — e.g.{" "}
           <code className="rounded bg-paper-2 px-1 py-0.5 t-micro">anthropic/claude-sonnet-4.5</code>,{" "}
           <code className="rounded bg-paper-2 px-1 py-0.5 t-micro">openai/gpt-5</code>, or{" "}
@@ -175,7 +175,7 @@ function MiraSettingsForm({
           <Label htmlFor="writeAccessEnabled" className="flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5" /> Let Mira make changes
           </Label>
-          <p className="t-micro text-fg-3">
+          <p className="t-micro text-muted">
             Off: Mira can only read data and answer questions. On: Mira may also create/update projects, assets, crew
             assignments, etc. — always as the asking member, never with more access than their own role already
             grants, and every high-risk action (delete, financial void, warehouse dispatch, bulk changes) still stops

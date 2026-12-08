@@ -89,10 +89,10 @@ export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus
   const [deleteVoidTarget, setDeleteVoidTarget] = useState<{ id: string; label: string } | null>(null);
 
   if (!clientId) {
-    return <p className="t-micro text-fg-4">Assign a client to this job to generate invoices.</p>;
+    return <p className="t-micro text-faint">Assign a client to this job to generate invoices.</p>;
   }
   if (invoices === undefined || client === undefined) {
-    return <p className="t-micro text-fg-4">Loading…</p>;
+    return <p className="t-micro text-faint">Loading…</p>;
   }
 
   const depositPercent = clientDepositPercent(client);
@@ -169,7 +169,7 @@ export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus
 
       <div className="space-y-2">
         {rows.length === 0 ? (
-          <p className="t-micro text-fg-4">No invoices yet.</p>
+          <p className="t-micro text-faint">No invoices yet.</p>
         ) : (
           <ul>
             {rows.map((inv) => (
@@ -258,7 +258,7 @@ export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus
           <DialogHeader>
             <DialogTitle>Move this job to Invoiced?</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-fg-4">
+          <p className="text-sm text-faint">
             {advanceOffer?.invoiceNumber} has been issued. This project can move to Invoiced whenever you&rsquo;re ready — it&rsquo;s not required.
           </p>
           <DialogFooter>
@@ -356,10 +356,10 @@ function InvoicesHeader({
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="t-overline text-fg-3">Invoices</h3>
+        <h3 className="t-overline text-muted">Invoices</h3>
         {!isMobile && <InvoiceMenu state={state} depositPercent={depositPercent} onPartial={onPartial} onRemaining={onRemaining} />}
       </div>
-      {hint.length > 0 && <p className="t-micro text-fg-4">{hint.join(" · ")}</p>}
+      {hint.length > 0 && <p className="t-micro text-faint">{hint.join(" · ")}</p>}
       {isMobile && canRaise && (
         <PinnedAboveBottomNav>
           <InvoiceMenu state={state} depositPercent={depositPercent} onPartial={onPartial} onRemaining={onRemaining} className="w-full" />

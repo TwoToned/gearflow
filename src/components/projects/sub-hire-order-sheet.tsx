@@ -110,7 +110,7 @@ function Tile({ label, value, tone }: { label: string; value: string; tone?: "wa
   return (
     <div className="rounded-[var(--r)] border border-line p-3">
       <div className="text-overline text-muted">{label}</div>
-      <div className={cn("tabular-nums text-card-title font-semibold", tone === "warn" ? "text-warning" : "text-ink")}>{value}</div>
+      <div className={cn("tabular-nums text-card-title font-semibold", tone === "warn" ? "text-warn" : "text-ink")}>{value}</div>
     </div>
   );
 }
@@ -227,7 +227,7 @@ function OrderFooter({ order, canUpdate, busy, onClose, setStatus }: { order: Or
   return (
     <SheetFooter>
       {canUpdate && cancellable && (
-        <Button type="button" variant="ghost" className="mr-auto text-danger" disabled={busy} onClick={() => setStatus("CANCELLED")}>Cancel order</Button>
+        <Button type="button" variant="ghost" className="mr-auto text-red-text" disabled={busy} onClick={() => setStatus("CANCELLED")}>Cancel order</Button>
       )}
       <Button type="button" variant="line" onClick={onClose}>Close</Button>
       {canUpdate && next && <Button type="button" disabled={busy} onClick={() => setStatus(next.status)}>{next.label} order</Button>}

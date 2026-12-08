@@ -31,7 +31,7 @@ export const SERVICE_STATUS_LABELS: Record<string, string> = {
 };
 
 export const SERVICE_STATUS_COLORS: Record<string, string> = {
-  PLANNED: "text-fg-3",
+  PLANNED: "text-muted",
   CONFIRMED: "text-green-600 dark:text-green-400",
   IN_PROGRESS: "text-blue-600 dark:text-blue-400",
   COMPLETED: "text-teal-600 dark:text-teal-400",

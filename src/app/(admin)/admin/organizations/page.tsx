@@ -36,14 +36,14 @@ export default function AdminOrganizationsPage() {
       <div className="space-y-6">
         <div>
           <h1 className="t-page-title text-ink">Organizations</h1>
-          <p className="text-fg-3">
+          <p className="text-muted">
             Every organization on the platform.
           </p>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-3" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <Input
               placeholder="Search organizations..."
               value={search}
@@ -67,11 +67,11 @@ export default function AdminOrganizationsPage() {
           </Button>
         </div>
 
-        <div className="rounded-lg bg-bg-surface p-0 surface-ring">
+        <div className="rounded-lg bg-card p-0 surface-ring">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b bg-bg-inset/50">
+                <tr className="border-b bg-paper-2/50">
                   <th className="p-3 text-left font-medium">Organization</th>
                   <th className="p-3 text-center font-medium hidden sm:table-cell">Members</th>
                   <th className="p-3 text-left font-medium hidden md:table-cell">Storage</th>
@@ -94,7 +94,7 @@ export default function AdminOrganizationsPage() {
 
         {data && data.totalPages > 1 && (
           <div className="flex items-center justify-between">
-            <p className="text-sm text-fg-3">
+            <p className="text-sm text-muted">
               Showing {data.organizations?.length} of {data.total}
             </p>
             <div className="flex gap-2">
@@ -134,7 +134,7 @@ function OrgTableBody({
   if (isLoading) {
     return (
       <tr>
-        <td colSpan={7} className="p-8 text-center text-fg-3">
+        <td colSpan={7} className="p-8 text-center text-muted">
           Loading...
         </td>
       </tr>
@@ -143,7 +143,7 @@ function OrgTableBody({
   if (!organizations || organizations.length === 0) {
     return (
       <tr>
-        <td colSpan={7} className="p-8 text-center text-fg-3">
+        <td colSpan={7} className="p-8 text-center text-muted">
           <Building2 className="mx-auto mb-2 h-6 w-6" />
           {neverActivatedOnly ? "No never-activated organizations." : "No organizations found."}
         </td>
@@ -161,7 +161,7 @@ function OrgStatusBadges({ org }: { org: OrgRow }) {
 
 function OrgTableRow({ org }: { org: OrgRow }) {
   return (
-    <tr className="border-b hover:bg-bg-elevated/30">
+    <tr className="border-b hover:bg-elev/30">
       <td className="p-3">
         <div className="flex items-center gap-3">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary text-xs font-bold">
@@ -169,12 +169,12 @@ function OrgTableRow({ org }: { org: OrgRow }) {
           </div>
           <div className="min-w-0">
             <div className="font-medium truncate">{org.name}</div>
-            <div className="text-xs text-fg-3 font-mono truncate">{org.slug}</div>
+            <div className="text-xs text-muted font-mono truncate">{org.slug}</div>
           </div>
         </div>
       </td>
       <td className="p-3 text-center hidden sm:table-cell">{org._count?.members ?? 0}</td>
-      <td className="p-3 text-fg-3 hidden md:table-cell">
+      <td className="p-3 text-muted hidden md:table-cell">
         {formatStorageSize(org.storageUsage?.totalBytes ?? 0)}
         {org.storageUsage?.truncated && (
           <span
@@ -185,10 +185,10 @@ function OrgTableRow({ org }: { org: OrgRow }) {
           </span>
         )}
       </td>
-      <td className="p-3 text-fg-3 hidden lg:table-cell">
+      <td className="p-3 text-muted hidden lg:table-cell">
         {org.lastActivityAt ? new Date(org.lastActivityAt).toLocaleDateString() : "Never"}
       </td>
-      <td className="p-3 text-fg-3 hidden md:table-cell">{new Date(org.createdAt).toLocaleDateString()}</td>
+      <td className="p-3 text-muted hidden md:table-cell">{new Date(org.createdAt).toLocaleDateString()}</td>
       <td className="p-3 text-center">
         <div className="flex flex-wrap items-center justify-center gap-1">
           <OrgStatusBadges org={org} />

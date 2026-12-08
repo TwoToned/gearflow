@@ -61,7 +61,7 @@ export function InvoiceMenu({
           {items.map((it) => (
             <DropdownMenuItem key={it.key} onClick={it.key === "partial" ? onPartial : onRemaining}>
               <span>{it.label}</span>
-              {it.hint ? <span className="ml-3 text-caption text-fg-4">{it.hint}</span> : null}
+              {it.hint ? <span className="ml-3 text-caption text-faint">{it.hint}</span> : null}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>

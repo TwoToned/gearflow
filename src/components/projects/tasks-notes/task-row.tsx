@@ -99,7 +99,7 @@ function AssigneeMenu({ task, assignees, onAssign }: Pick<TaskRowProps, "task" |
       trigger={
         <button type="button" className={cn("rounded-sm text-caption text-muted hover:text-ink hover:underline", focusRing)} aria-label={`Assignee: ${name ?? "unassigned"}`}>
           {name ? name.split(" ")[0] : "assign"}
-          {task.assigneeCrew ? <span className="ml-1 text-fg-4">(crew)</span> : null}
+          {task.assigneeCrew ? <span className="ml-1 text-faint">(crew)</span> : null}
         </button>
       }
     />
@@ -116,7 +116,7 @@ function DueMenu({ task, overdue, onSetDue, dayKeys, jobDays }: Pick<TaskRowProp
       trigger={
         <button
           type="button"
-          className={cn("rounded-sm text-caption hover:underline", overdue ? "font-medium text-error" : "text-muted hover:text-ink", focusRing)}
+          className={cn("rounded-sm text-caption hover:underline", overdue ? "font-medium text-red-text" : "text-muted hover:text-ink", focusRing)}
           aria-label={label ? `Due ${label}` : "Set a due date"}
         >
           {label ?? "Due"}
@@ -136,7 +136,7 @@ export function TaskRow(p: TaskRowProps) {
           type="button"
           ref={p.grip.setRef}
           aria-label={`Drag to reorder ${task.title}`}
-          className={cn("mt-0.5 cursor-grab touch-none rounded-sm text-fg-4 hover:text-ink", focusRing)}
+          className={cn("mt-0.5 cursor-grab touch-none rounded-sm text-faint hover:text-ink", focusRing)}
           {...(p.grip.props as React.ButtonHTMLAttributes<HTMLButtonElement>)}
         >
           <GripVertical className="size-4" aria-hidden="true" />

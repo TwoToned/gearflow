@@ -283,7 +283,7 @@ export default function SetupPage() {
             />
             <SlugStatusBadge status={slugStatus} />
           </div>
-          <p className="text-xs text-fg-3">
+          <p className="text-xs text-muted">
             Used internally. Only lowercase letters, numbers, and hyphens.
           </p>
         </div>

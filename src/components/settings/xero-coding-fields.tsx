@@ -100,7 +100,7 @@ export function XeroAccountCodeField({
   if (!linked) return null;
   return (
     <div className="space-y-1.5">
-      <Label className="t-micro text-fg-3">{label}</Label>
+      <Label className="t-micro text-muted">{label}</Label>
       <ComboboxPicker
         value={value ?? ""}
         onChange={onChange}
@@ -111,7 +111,7 @@ export function XeroAccountCodeField({
         allowClear
         className="w-full"
       />
-      {helpText && <p className="t-micro text-fg-3">{helpText}</p>}
+      {helpText && <p className="t-micro text-muted">{helpText}</p>}
     </div>
   );
 }
@@ -139,7 +139,7 @@ export function XeroTaxTypeField({
   if (!linked) return null;
   return (
     <div className="space-y-1.5">
-      <Label className="t-micro text-fg-3">{label}</Label>
+      <Label className="t-micro text-muted">{label}</Label>
       <ComboboxPicker
         value={value ?? ""}
         onChange={onChange}
@@ -150,7 +150,7 @@ export function XeroTaxTypeField({
         allowClear
         className="w-full"
       />
-      {helpText && <p className="t-micro text-fg-3">{helpText}</p>}
+      {helpText && <p className="t-micro text-muted">{helpText}</p>}
     </div>
   );
 }

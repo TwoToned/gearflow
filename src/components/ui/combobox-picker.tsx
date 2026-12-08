@@ -73,7 +73,7 @@ const POPUP_CLASS =
   "z-[100] w-[var(--radix-popover-trigger-width)] min-w-56 origin-[var(--radix-popover-content-transform-origin)] overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
 
 const TRIGGER_CLASS =
-  "flex h-9 w-full items-center justify-between gap-1.5 rounded-md border border-input bg-transparent py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-fg-3 dark:bg-input/30 dark:hover:bg-input/50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+  "flex h-9 w-full items-center justify-between gap-1.5 rounded-md border border-input bg-transparent py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-muted dark:bg-input/30 dark:hover:bg-input/50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
 
 function ComboboxPicker({
   value,
@@ -149,7 +149,7 @@ function ComboboxPicker({
             {displayLabel || placeholder}
           </span>
           {!showClear && (
-            <ChevronDownIcon className="pointer-events-none size-4 text-fg-3" />
+            <ChevronDownIcon className="pointer-events-none size-4 text-muted" />
           )}
         </PopoverPrimitive.Trigger>
         {/* Clear sits OUTSIDE the trigger button (sibling) to avoid invalid
@@ -163,7 +163,7 @@ function ComboboxPicker({
               e.stopPropagation()
               onChange("")
             }}
-            className="absolute right-2 top-1/2 z-10 -translate-y-1/2 text-fg-3 hover:text-fg disabled:pointer-events-none"
+            className="absolute right-2 top-1/2 z-10 -translate-y-1/2 text-muted hover:text-ink disabled:pointer-events-none"
           >
             <XIcon className="size-4" />
           </button>
@@ -187,7 +187,7 @@ function ComboboxPicker({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={searchPlaceholder}
-              className="flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none transition-colors placeholder:text-fg-3 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+              className="flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none transition-colors placeholder:text-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
                   setOpen(false)
@@ -223,7 +223,7 @@ function ComboboxPicker({
 
           <div className="max-h-60 overflow-y-auto scroll-py-1 p-1">
             {filtered.length === 0 ? (
-              <div className="px-2 py-4 text-center text-sm text-fg-3">
+              <div className="px-2 py-4 text-center text-sm text-muted">
                 {loading ? "Searching…" : emptyMessage}
               </div>
             ) : (
@@ -242,7 +242,7 @@ function ComboboxPicker({
                   <div className="flex flex-1 flex-col items-start">
                     <span>{option.label}</span>
                     {option.description && (
-                      <span className="text-xs text-fg-3">
+                      <span className="text-xs text-muted">
                         {option.description}
                       </span>
                     )}
@@ -380,7 +380,7 @@ function MultiComboboxPicker({
               ? placeholder
               : `${values.length} selected`}
           </span>
-          <ChevronDownIcon className="pointer-events-none size-4 text-fg-3" />
+          <ChevronDownIcon className="pointer-events-none size-4 text-muted" />
         </PopoverPrimitive.Trigger>
 
         <PopoverPrimitive.Portal>
@@ -400,7 +400,7 @@ function MultiComboboxPicker({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none transition-colors placeholder:text-fg-3 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                className="flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none transition-colors placeholder:text-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
                 onKeyDown={(e) => {
                   if (e.key === "Escape") {
                     setOpen(false)
@@ -411,7 +411,7 @@ function MultiComboboxPicker({
 
             <div className="max-h-60 overflow-y-auto scroll-py-1 p-1">
               {filtered.length === 0 ? (
-                <div className="px-2 py-4 text-center text-sm text-fg-3">
+                <div className="px-2 py-4 text-center text-sm text-muted">
                   {emptyMessage}
                 </div>
               ) : (
@@ -431,7 +431,7 @@ function MultiComboboxPicker({
                       <div className="flex flex-1 flex-col items-start">
                         <span>{option.label}</span>
                         {option.description && (
-                          <span className="text-xs text-fg-3">
+                          <span className="text-xs text-muted">
                             {option.description}
                           </span>
                         )}
@@ -488,7 +488,7 @@ function SelectedTagsRow({
           <button
             type="button"
             onClick={() => onRemove(v)}
-            className="ml-0.5 text-fg-3 hover:text-fg"
+            className="ml-0.5 text-muted hover:text-ink"
           >
             <XIcon className="size-3" />
           </button>

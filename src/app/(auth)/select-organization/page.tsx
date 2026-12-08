@@ -62,8 +62,8 @@ function SelectOrganizationContent() {
   if (!orgs) {
     return (
       <FadeIn>
-        <div className="flex justify-center rounded-lg bg-bg-surface p-8 surface-ring">
-          <Loader2 className="h-8 w-8 animate-spin text-fg-3" />
+        <div className="flex justify-center rounded-lg bg-card p-8 surface-ring">
+          <Loader2 className="h-8 w-8 animate-spin text-muted" />
         </div>
       </FadeIn>
     );
@@ -71,10 +71,10 @@ function SelectOrganizationContent() {
 
   return (
     <FadeIn>
-      <div className="rounded-lg bg-bg-surface p-6 surface-ring sm:p-8">
+      <div className="rounded-lg bg-card p-6 surface-ring sm:p-8">
         <div className="mb-6 text-center">
           <h2 className="t-title">Choose an organization</h2>
-          <p className="text-sm text-fg-3">
+          <p className="text-sm text-muted">
             You belong to more than one organization. Pick one to continue.
           </p>
         </div>
@@ -88,7 +88,7 @@ function SelectOrganizationContent() {
               onClick={() => handleSelect(org.id)}
             >
               <span className="truncate">{org.name}</span>
-              <span className="flex items-center gap-2 text-xs text-fg-3">
+              <span className="flex items-center gap-2 text-xs text-muted">
                 {org.role}
                 {activatingId === org.id && <Loader2 className="h-4 w-4 animate-spin" />}
               </span>
@@ -104,8 +104,8 @@ export default function SelectOrganizationPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex justify-center rounded-lg bg-bg-surface p-8 surface-ring">
-          <Loader2 className="h-8 w-8 animate-spin text-fg-3" />
+        <div className="flex justify-center rounded-lg bg-card p-8 surface-ring">
+          <Loader2 className="h-8 w-8 animate-spin text-muted" />
         </div>
       }
     >

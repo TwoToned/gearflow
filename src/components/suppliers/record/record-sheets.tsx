@@ -21,7 +21,7 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {error ? <p className="text-caption text-danger" role="alert">{error}</p> : null}
+      {error ? <p className="text-caption text-red-text" role="alert">{error}</p> : null}
     </div>
   );
 }

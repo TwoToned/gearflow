@@ -223,7 +223,7 @@ function CuratedOperationsSection({
 function SnippetBlock({ label, code }: { label: string; code: string }) {
   return (
     <div className="space-y-1">
-      <p className="text-xs font-medium text-fg-2">{label}</p>
+      <p className="text-xs font-medium text-ink-2">{label}</p>
       <pre tabIndex={0} role="region" aria-label="MCP configuration" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red overflow-x-auto rounded-md border border-border bg-paper-2 p-2.5 text-xs">{code}</pre>
     </div>
   );

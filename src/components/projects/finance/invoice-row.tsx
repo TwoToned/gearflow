@@ -157,12 +157,12 @@ function InvoiceRowFacts({ inv, now, datesLine, xeroLinked }: { inv: InvoiceRowD
   return (
     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
       <StatusWord status={invoiceStatusWord(inv, now)} />
-      <span className="font-medium text-fg">{title}</span>
+      <span className="font-medium text-ink">{title}</span>
       <Badge status="neutral">{kindTag}</Badge>
       <InvoiceXeroSyncBadge status={inv.xeroSyncStatus} error={inv.lastSyncError} issued={inv.status === "ISSUED" || inv.status === "VOID"} xeroLinked={xeroLinked} />
       {datesLine && <span className="text-caption text-muted">{datesLine}</span>}
       {/* The total is mono and right-aligned (a credit note reads negative on its own). */}
-      <span className="ml-auto tabular-nums text-fg-4">{formatCurrency(inv.total)}</span>
+      <span className="ml-auto tabular-nums text-faint">{formatCurrency(inv.total)}</span>
     </div>
   );
 }
@@ -180,7 +180,7 @@ function InvoiceXeroSyncBadge({ status, error, issued, xeroLinked }: { status?: 
       </span>
     );
   }
-  if (issued && xeroLinked) return <span className="text-caption text-fg-4">not in Xero</span>;
+  if (issued && xeroLinked) return <span className="text-caption text-faint">not in Xero</span>;
   return null;
 }
 
@@ -229,7 +229,7 @@ function InvoicePaymentsList({
   return (
     <ul className="mt-1.5 space-y-1 border-t border-line pt-1.5">
       {payments.map((p) => (
-        <li key={p.id} className="flex items-center justify-between gap-2 text-caption text-fg-4">
+        <li key={p.id} className="flex items-center justify-between gap-2 text-caption text-faint">
           <span>
             {formatCurrency(p.amount)} · {PAYMENT_METHOD_LABELS[p.method] ?? p.method} · {formatDate(new Date(p.paidAt))}
             {p.reference ? ` · ${p.reference}` : ""}
@@ -238,7 +238,7 @@ function InvoicePaymentsList({
             <button
               type="button"
               onClick={() => onVoidPaymentRequest(p.id, p.amount)}
-              className="shrink-0 underline underline-offset-2 hover:text-fg"
+              className="shrink-0 underline underline-offset-2 hover:text-ink"
             >
               Void
             </button>

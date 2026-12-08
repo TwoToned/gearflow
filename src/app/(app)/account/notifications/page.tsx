@@ -109,7 +109,7 @@ export default function NotificationPreferencesPage() {
               <Label htmlFor="push-toggle" className="text-sm font-medium">
                 Push notifications on this device
               </Label>
-              <p className="text-xs text-fg-3 mt-0.5">
+              <p className="text-xs text-muted mt-0.5">
                 Get notified on this browser. Sending is not wired up yet — this only registers the device.
               </p>
             </div>
@@ -132,7 +132,7 @@ export default function NotificationPreferencesPage() {
         <SectionHeader label="Email Notifications" />
         <div className="mt-4 space-y-2">
           {query.isLoading ? (
-            <div className="flex items-center gap-2 text-sm text-fg-3">
+            <div className="flex items-center gap-2 text-sm text-muted">
               <Loader2 className="h-4 w-4 animate-spin" /> Loading preferences...
             </div>
           ) : (
@@ -148,7 +148,7 @@ export default function NotificationPreferencesPage() {
                     <Label htmlFor={id} className="text-sm font-medium">
                       {meta.label}
                     </Label>
-                    <p className="text-xs text-fg-3 mt-0.5">{meta.description}</p>
+                    <p className="text-xs text-muted mt-0.5">{meta.description}</p>
                   </div>
                   <Switch
                     id={id}

@@ -156,9 +156,9 @@ export function FormSection({
     <div className={cn("border-t border-border pt-5 first:border-t-0 first:pt-0", className)}>
       {(title || description) && (
         <div className="mb-4">
-          {title && <h3 className="t-heading text-fg">{title}</h3>}
+          {title && <h3 className="t-heading text-ink">{title}</h3>}
           {description && (
-            <p className="mt-0.5 text-[12px] text-fg-3">{description}</p>
+            <p className="mt-0.5 text-[12px] text-muted">{description}</p>
           )}
         </div>
       )}
@@ -176,12 +176,12 @@ interface SettingsCardProps {
 
 /**
  * Surface-ringed card wrapper for settings-page sections — the single
- * source of truth for the "rounded-lg bg-bg-surface p-5 surface-ring sm:p-6"
+ * source of truth for the "rounded-lg bg-card p-5 surface-ring sm:p-6"
  * style used across settings and admin pages.
  */
 export function SettingsCard({ children, className }: SettingsCardProps) {
   return (
-    <div className={cn("rounded-lg bg-bg-surface p-5 surface-ring sm:p-6", className)}>
+    <div className={cn("rounded-lg bg-card p-5 surface-ring sm:p-6", className)}>
       {children}
     </div>
   );

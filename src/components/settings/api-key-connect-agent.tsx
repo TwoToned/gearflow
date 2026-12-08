@@ -96,7 +96,7 @@ export function ConnectAgentCard({
         description="Mint a read-only key and get a ready-to-paste MCP config in one step. Use the explicit Create key form below for write access or other presets."
       >
         <div className="sm:col-span-2 space-y-4">
-          <p className="text-xs text-fg-3">
+          <p className="text-xs text-muted">
             Full API reference, SDK snippets, and webhook events:{" "}
             <Link href="/docs/api" className="underline">
               /docs/api
@@ -168,7 +168,7 @@ function ConnectedAgentPanel({
   return (
     <div className="space-y-3">
       <div className="space-y-1.5">
-        <p className="text-xs font-medium text-fg-2">MCP config — paste into your client</p>
+        <p className="text-xs font-medium text-ink-2">MCP config — paste into your client</p>
         <div className="flex items-start gap-2">
           <pre className="flex-1 overflow-x-auto rounded-md border border-border bg-paper-2 p-2.5 text-xs">
             {mcpConfig}
@@ -186,7 +186,7 @@ function ConnectedAgentPanel({
         </Button>
         <TestResultBadge testResult={testResult} testMessage={testMessage} />
       </div>
-      <p className="text-xs text-fg-3">
+      <p className="text-xs text-muted">
         Key {connected.prefix}… created with the read_only_agent preset — see it (and its request log)
         in the API keys list below.
       </p>

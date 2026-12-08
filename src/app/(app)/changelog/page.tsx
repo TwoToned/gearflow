@@ -19,13 +19,13 @@ export default function ChangelogPage() {
       <div className="mx-auto max-w-3xl px-4 py-8">
         <div className="mb-8">
           <h1 className="t-page-title">Changelog</h1>
-          <p className="mt-2 text-fg-3">
+          <p className="mt-2 text-muted">
             Build history for RVLT Flow.
           </p>
         </div>
 
         {loading ? (
-          <div className="py-20 text-center text-fg-3">Loading...</div>
+          <div className="py-20 text-center text-muted">Loading...</div>
         ) : (
           <div className="relative">
             {entries.map((entry, i) => (
@@ -38,12 +38,12 @@ export default function ChangelogPage() {
                   <div className="relative z-10 mt-1 flex-shrink-0">
                     <div
                       className={`h-[10px] w-[10px] rounded-full ring-4 ring-background ${
-                        i === 0 ? "bg-primary" : "bg-fg-3/40"
+                        i === 0 ? "bg-primary" : "bg-muted/40"
                       }`}
                     />
                   </div>
 
-                  <div className={`rounded-lg bg-bg-surface surface-ring mb-4 flex-1 ${i === 0 ? "ring-primary/30" : ""}`}>
+                  <div className={`rounded-lg bg-card surface-ring mb-4 flex-1 ${i === 0 ? "ring-primary/30" : ""}`}>
                     <div className="p-4 pb-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge
@@ -60,7 +60,7 @@ export default function ChangelogPage() {
                             Latest
                           </Badge>
                         )}
-                        <span className="text-xs text-fg-3">
+                        <span className="text-xs text-muted">
                           {entry.date}
                         </span>
                       </div>
@@ -76,7 +76,7 @@ export default function ChangelogPage() {
             {/* Timeline end cap */}
             <div className="relative flex items-center gap-4 pb-4">
               <div className="relative z-10 flex-shrink-0">
-                <div className="ml-[3px] h-1 w-1 rounded-full bg-fg-3/40" />
+                <div className="ml-[3px] h-1 w-1 rounded-full bg-muted/40" />
               </div>
             </div>
           </div>

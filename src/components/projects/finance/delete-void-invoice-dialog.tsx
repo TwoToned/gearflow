@@ -78,7 +78,7 @@ export function DeleteVoidInvoiceDialog({ open, onOpenChange, invoiceId, label, 
 
         <div className="space-y-1.5">
           <Label htmlFor="confirm-delete-invoice-label">
-            Type <span className="font-mono font-medium text-fg">{label}</span> to confirm
+            Type <span className="font-mono font-medium text-ink">{label}</span> to confirm
           </Label>
           <Input
             id="confirm-delete-invoice-label"

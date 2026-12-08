@@ -161,7 +161,7 @@ function useActivityColumns(): ColumnDef<AnyLog>[] {
         isAgentAuthored(row) ? (
           <Badge status="info">Agent</Badge>
         ) : (
-          <span className="text-sm text-fg-3">Human</span>
+          <span className="text-sm text-muted">Human</span>
         ),
     },
     {
@@ -185,7 +185,7 @@ function useActivityColumns(): ColumnDef<AnyLog>[] {
       responsiveHide: "md",
       filterOptions: Object.entries(entityTypeLabels).map(([value, label]) => ({ value, label })),
       cell: (row) => (
-        <span className="text-sm text-fg-3">
+        <span className="text-sm text-muted">
           {entityTypeLabels[row.entityType] || formatLabel(row.entityType)}
         </span>
       ),
@@ -209,11 +209,11 @@ function useActivityColumns(): ColumnDef<AnyLog>[] {
       cell: (row) => {
         const value = justificationOf(row);
         return value ? (
-          <span className="text-sm text-fg-3 max-w-[240px] truncate block" title={value}>
+          <span className="text-sm text-muted max-w-[240px] truncate block" title={value}>
             {value}
           </span>
         ) : (
-          <span className="text-sm text-fg-3">—</span>
+          <span className="text-sm text-muted">—</span>
         );
       },
     },
@@ -355,7 +355,7 @@ function ActivityLogContent() {
 
 export default function ActivityLogPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-fg-3">Loading...</div>}>
+    <Suspense fallback={<div className="p-6 text-muted">Loading...</div>}>
       <ActivityLogContent />
     </Suspense>
   );

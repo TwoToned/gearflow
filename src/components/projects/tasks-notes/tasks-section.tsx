@@ -146,7 +146,7 @@ function MyTasksLink({ show }: { show: boolean }) {
 
 function GroupHeading(p: { group: TaskGroupData; collapsed: boolean; onToggleDone: () => void }) {
   const { group, collapsed } = p;
-  const tone = group.key === "OVERDUE" ? "text-error" : group.key === "TODAY" ? "text-warn" : "text-muted";
+  const tone = group.key === "OVERDUE" ? "text-red-text" : group.key === "TODAY" ? "text-warn" : "text-muted";
   return (
     <h3 className="mb-1 flex items-center gap-2 text-overline uppercase tracking-wide">
       {group.key === "DONE" ? (

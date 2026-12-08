@@ -50,7 +50,7 @@ export function ShortcutsDialog() {
               key={s.keys}
               className="flex items-center justify-between py-1.5"
             >
-              <span className="text-[13px] text-fg-2">{s.description}</span>
+              <span className="text-[13px] text-ink-2">{s.description}</span>
               <Kbd>{s.keys}</Kbd>
             </div>
           ))}

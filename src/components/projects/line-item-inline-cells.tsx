@@ -569,7 +569,7 @@ export function InlineEditableQuantity({ value, disabled, className, onSave }: I
           <button
             type="button"
             onClick={() => attemptSave(overbook.next, true)}
-            className={cn("rounded-sm border border-out bg-out-soft px-1.5 py-0.5 text-micro text-t-out hover:bg-out-soft/80", focusRing)}
+            className={cn("rounded-sm border border-red bg-out-soft px-1.5 py-0.5 text-micro text-t-out hover:bg-out-soft/80", focusRing)}
           >
             Overbook anyway
           </button>

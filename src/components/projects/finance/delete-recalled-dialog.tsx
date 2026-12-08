@@ -81,7 +81,7 @@ export function DeleteRecalledDialog({ open, onOpenChange, quoteId, label, onDel
 
         <div className="space-y-1.5">
           <Label htmlFor="confirm-delete-label">
-            Type <span className="font-mono font-medium text-fg">{label}</span> to confirm
+            Type <span className="font-mono font-medium text-ink">{label}</span> to confirm
           </Label>
           <Input
             id="confirm-delete-label"

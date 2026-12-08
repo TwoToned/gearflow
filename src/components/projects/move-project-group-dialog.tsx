@@ -163,7 +163,7 @@ function MoveProjectGroupDialogBody({
             emptyMessage="No matching category."
             creatable
           />
-          <p className="text-xs text-fg-3">
+          <p className="text-xs text-muted">
             Type a new name and press Enter to create the category and move
             this group into it.
           </p>

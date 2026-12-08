@@ -73,10 +73,10 @@ function MediaItemRow({
   const isImage = item.file.mimeType.startsWith("image/");
 
   return (
-    <div className="group relative flex items-center gap-2 rounded-lg border bg-bg-surface p-2">
+    <div className="group relative flex items-center gap-2 rounded-lg border bg-card p-2">
       {isImage ? (
         <div
-          className="h-16 w-16 flex-shrink-0 cursor-pointer overflow-hidden rounded-md bg-bg-inset"
+          className="h-16 w-16 flex-shrink-0 cursor-pointer overflow-hidden rounded-md bg-paper-2"
           onClick={onImageClick}
         >
           <AppImage
@@ -88,8 +88,8 @@ function MediaItemRow({
           />
         </div>
       ) : (
-        <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-md bg-bg-inset">
-          <FileText className="h-6 w-6 text-fg-3" />
+        <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-md bg-paper-2">
+          <FileText className="h-6 w-6 text-muted" />
         </div>
       )}
 
@@ -97,7 +97,7 @@ function MediaItemRow({
         <p className="truncate text-sm font-medium">
           {item.displayName || item.file.fileName}
         </p>
-        <p className="text-xs text-fg-3">
+        <p className="text-xs text-muted">
           {formatFileSize(item.file.fileSize)}
         </p>
         {item.isPrimary && showPrimary && (
@@ -111,7 +111,7 @@ function MediaItemRow({
         {showPrimary && !item.isPrimary && onSetPrimary && isImage && (
           <button
             onClick={() => onSetPrimary(item.id)}
-            className="rounded p-1 text-fg-3 hover:bg-accent hover:text-fg"
+            className="rounded p-1 text-muted hover:bg-accent hover:text-ink"
             title="Set as primary"
           >
             <Star className="h-4 w-4" />
@@ -120,7 +120,7 @@ function MediaItemRow({
         <button
           onClick={() => onRemove(item.id)}
           disabled={isRemoving}
-          className="rounded p-1 text-fg-3 hover:bg-destructive/10 hover:text-destructive"
+          className="rounded p-1 text-muted hover:bg-destructive/10 hover:text-destructive"
           title="Remove"
         >
           {isRemoving ? (
@@ -219,18 +219,18 @@ export function MediaUploader({
     return (
       <div className="space-y-3">
         {existingMedia.length === 0 && (
-          <p className="text-sm text-fg-3">No files.</p>
+          <p className="text-sm text-muted">No files.</p>
         )}
         {existingMedia.map((item) => {
           const isImage = item.file.mimeType.startsWith("image/");
           return (
             <div
               key={item.id}
-              className="flex items-center gap-2 rounded-lg border bg-bg-surface p-2"
+              className="flex items-center gap-2 rounded-lg border bg-card p-2"
             >
               {isImage ? (
                 <div
-                  className="h-16 w-16 flex-shrink-0 cursor-pointer overflow-hidden rounded-md bg-bg-inset"
+                  className="h-16 w-16 flex-shrink-0 cursor-pointer overflow-hidden rounded-md bg-paper-2"
                   onClick={() => {
                     const idx = imageMedia.findIndex((m) => m.id === item.id);
                     openLightbox(
@@ -248,15 +248,15 @@ export function MediaUploader({
                   />
                 </div>
               ) : (
-                <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-md bg-bg-inset">
-                  <FileText className="h-6 w-6 text-fg-3" />
+                <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-md bg-paper-2">
+                  <FileText className="h-6 w-6 text-muted" />
                 </div>
               )}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">
                   {item.displayName || item.file.fileName}
                 </p>
-                <p className="text-xs text-fg-3">
+                <p className="text-xs text-muted">
                   {formatFileSize(item.file.fileSize)}
                 </p>
                 {item.isPrimary && showPrimary && (
@@ -296,13 +296,13 @@ export function MediaUploader({
         }`}
       >
         {uploadMutation.isPending ? (
-          <Loader2 className="h-8 w-8 animate-spin text-fg-3" />
+          <Loader2 className="h-8 w-8 animate-spin text-muted" />
         ) : (
           <>
             {accept.includes("image") ? (
-              <ImageIcon className="h-8 w-8 text-fg-3" />
+              <ImageIcon className="h-8 w-8 text-muted" />
             ) : (
-              <Upload className="h-8 w-8 text-fg-3" />
+              <Upload className="h-8 w-8 text-muted" />
             )}
           </>
         )}
@@ -312,7 +312,7 @@ export function MediaUploader({
               ? "Uploading..."
               : "Drop files here or click to browse"}
           </p>
-          <p className="text-xs text-fg-3">
+          <p className="text-xs text-muted">
             {accept === "image/*"
               ? "JPEG, PNG, WebP, GIF"
               : accept.includes(".pdf")

@@ -69,7 +69,7 @@ export default function AssetsSettingsPage() {
                 placeholder="e.g. GF-"
                 disabled={!canEdit}
               />
-              <p className="text-xs text-fg-3">
+              <p className="text-xs text-muted">
                 Include any separator (e.g. &quot;GF-&quot; or &quot;GF&quot;)
               </p>
             </div>
@@ -96,7 +96,7 @@ export default function AssetsSettingsPage() {
               />
             </div>
             <div className="sm:col-span-2">
-              <p className="text-xs text-fg-3">
+              <p className="text-xs text-muted">
                 Next tag: <span className="font-mono font-medium">{(settings.assetTagPrefix || "")}{String((settings.assetTagCounter ?? 0) + 1).padStart(settings.assetTagDigits ?? 4, "0")}</span>
               </p>
             </div>

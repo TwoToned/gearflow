@@ -23,7 +23,7 @@ export function DiscussionBadge({ projectId, orgId, onOpen }: { projectId: strin
     <button
       type="button"
       onClick={onOpen}
-      className={cn("inline-flex items-center gap-1.5 self-start rounded-sm text-caption hover:underline", blocking > 0 ? "font-medium text-error" : "text-muted hover:text-ink", focusRing)}
+      className={cn("inline-flex items-center gap-1.5 self-start rounded-sm text-caption hover:underline", blocking > 0 ? "font-medium text-red-text" : "text-muted hover:text-ink", focusRing)}
     >
       <MessageCircle className="size-3.5" aria-hidden="true" />
       {blocking > 0 ? `${blocking} blocking · ${open} open` : `${open} open`} {open === 1 ? "discussion" : "discussions"}

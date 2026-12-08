@@ -140,6 +140,12 @@ Dark espresso is the default app surface (`--paper: #141210`). Light "Paper" mod
 | `--cream` | `#F5EFE2` | `bg-cream` | Cream tier / editorial highlight surface |
 | `--cream-ink` | `#1D1A15` | `text-cream-ink` | Text on cream surfaces |
 
+**Only these names render.** Tailwind emits nothing for a colour utility with no `--color-*` token, so a dead name fails
+silently: the element inherits its parent's colour. The pre-RVLT names (`fg`/`fg-2`/`fg-3`/`fg-4`, `bg-surface`,
+`bg-inset`, `bg-elevated`, `success`, `warning`, `error`, `danger`) are gone: write `ink` / `ink-2` / `muted` / `faint`,
+`card` / `paper-2` / `elev`, `ok`, `warn`, `red-text` (words) or `red` (fills, rules). Red words are always `red-text`.
+`src/lib/__tests__/theme-colour-classes.test.ts` fails on any of the old names.
+
 ### Module Hues (§3.7) — for nav badges, module wayfinding
 Eight named hues assigned to modules. **Red is never a module colour.** Each module gets one hue; use its soft fill for backgrounds.
 
@@ -251,8 +257,8 @@ Motion utilities live in `@/components/ui/motion`: `FadeIn`, `StaggerList`/`Stag
 ## Component Patterns
 
 ### Surfaces
-- **Surface:** `bg-surface + border-radius: 8px + shadow-xs + 1px border ring` — distinct content blocks
-- **Surface-inset:** `bg-inset + border-radius: 6px` — recessed content
+- **Surface:** `bg-card + border-radius: 8px + shadow-xs + 1px border ring` — distinct content blocks
+- **Surface-inset:** `bg-paper-2 + border-radius: 6px` — recessed content
 - **Surface-interactive:** Surface + `transition: all 0.2s` + hover: shadow-sm + translateY(-1px)
 - Use surfaces only for semantically distinct content blocks. NOT for every form section.
 
@@ -311,7 +317,7 @@ All live in `src/components/ui/`; types in `src/lib/primitives/types.ts`.
 ### Tables
 - **Headers:** `t-overline` (11px/600, **sentence case**), `muted`, no background
 - **Rows:** 1px `border-top` separator, 10–12px cell padding
-- **Hover:** Left-edge 2px red bar (opacity 0→1) + subtle `bg-elevated` tint
+- **Hover:** Left-edge 2px red bar (opacity 0→1) + subtle `bg-elev` tint
 - **IDs/tags:** `t-mono` (Geist Mono), `muted`
 - **Values:** Right-aligned, `tabular-nums`, 500 weight
 - **List pages (Jobs, Assets; `ListPage` over `LineRowList`):** head with title, one primary (a create verb
@@ -339,7 +345,7 @@ All live in `src/components/ui/`; types in `src/lib/primitives/types.ts`.
 - **Layout:** Flat sections separated by `border-top`. No card wrapping per section.
 - **Section title:** 13px/700, 12px description text below
 - **Fields:** `grid-cols-2` default, 14px gap
-- **Labels:** 11px/600, `fg-2`, 3px above input
+- **Labels:** 11px/600, `ink-2`, 3px above input
 - **Inputs:** Standard (bordered, red double-ring focus) or Minimal (bottom-border for settings)
 - **Actions:** Right-aligned footer, secondary → primary left to right
 
@@ -351,9 +357,9 @@ All live in `src/components/ui/`; types in `src/lib/primitives/types.ts`.
 ### Empty States
 - **Icon container:** 44px, 2px solid border, hard offset shadow, 10px radius
 - **Heading:** `t-heading` (14px/700)
-- **Description:** `t-micro` (11px), `fg-3`. Domain-specific copy ("No assets checked out" > "No results found")
+- **Description:** `t-micro` (11px), `muted`. Domain-specific copy ("No assets checked out" > "No results found")
 - **CTA:** Primary button when an action exists
-- **Kalam annotation:** Optional — a handwritten-style caption below the description (Kalam, 14px, `fg-3`)
+- **Kalam annotation:** Optional — a handwritten-style caption below the description (Kalam, 14px, `muted`)
 - **Mascot:** Optional — only in true zero-state (first-time, nothing yet created)
 
 ### Empty State Illustrations
@@ -471,7 +477,7 @@ History (pre-Phase-11):
 Parent > Current Page
 Parent > Entity Name > Edit
 ```
-`ChevronRight` separator (3×3), `t-small text-fg-3`, links `hover:text-fg`.
+`ChevronRight` separator (3×3), `t-small text-muted`, links `hover:text-ink`.
 The trail lives ONCE, in the shell's top bar (`buildTrail`); a page never draws a second copy above its header. A
 nested record names its parent (`Suppliers › Factory Sound › FQ-20836`, `PageMeta parent`), and a word between two
 ids (`orders`) is the parent's tab, not a crumb.
@@ -568,7 +574,7 @@ Every interactive surface must implement all applicable states. `✓` = required
 | Scan/warehouse | ✓ | ✓ | ✓ | — | ✓ | — |
 
 ### State Patterns
-- **Empty:** Icon illustration + `t-heading` + `t-micro fg-3` copy + optional CTA button
+- **Empty:** Icon illustration + `t-heading` + `t-micro muted` copy + optional CTA button
 - **Loading:** Skeleton shimmer matching content shape
 - **Error:** Left-edge red bar notice + retry/back action. Never a full-page replacement for recoverable errors.
 - **Success:** Toast notification for mutations; inline confirmation for scans/check-outs
@@ -622,7 +628,7 @@ To add or swap a face, follow `src/fonts/README.md`.
 - Mobile uses card-based layout for lists (not data tables)
 - Maximum 2 columns on mobile (never 3+)
 - Detail page: single column (sidebar stacks below main content)
-- Section headers collapse to simple `fg-4` overline labels (no extending line on mobile)
+- Section headers collapse to simple `faint` overline labels (no extending line on mobile)
 - Font sizes stay at desktop values — do NOT shrink for density. The 11px floor applies on all screens.
 
 ### Safe Areas
@@ -688,7 +694,7 @@ both platforms. Today no longer has a nav entry point anywhere — the widgets
 are reachable only via "Add widget" on the dashboard board.
 
 - Active tab: RVLT red icon + red label
-- Inactive tab: `fg-4` icon + `fg-4` label
+- Inactive tab: `faint` icon + `faint` label
 - Tab height: 56px (+ safe-area-inset-bottom)
 - Icon size: 22px
 - Label: `t-micro` (11px/500)

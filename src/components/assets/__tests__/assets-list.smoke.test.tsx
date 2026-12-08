@@ -174,7 +174,7 @@ describe("AssetsList (smoke)", () => {
     render(<AssetsList />);
     const attention = screen.getByRole("tab", { name: /Needs attention/ });
     expect(attention.textContent).toContain("2");
-    expect(attention.className).toContain("text-error");
+    expect(attention.className).toContain("text-red-text");
     expect(screen.getByRole("button", { name: "Scan to find" })).toBeTruthy();
   });
 

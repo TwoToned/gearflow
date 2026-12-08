@@ -117,7 +117,7 @@ export default function ServiceTemplatesPage() {
         const Icon = SERVICE_TYPE_ICONS[t.type as ServiceType];
         return (
           <div className="flex items-center gap-2">
-            <Icon className="h-4 w-4 text-fg-3" />
+            <Icon className="h-4 w-4 text-muted" />
             {SERVICE_TYPE_LABELS[t.type as ServiceType]}
           </div>
         );
@@ -155,7 +155,7 @@ export default function ServiceTemplatesPage() {
             Yes
           </Badge>
         ) : (
-          <span className="text-fg-3">No</span>
+          <span className="text-muted">No</span>
         ),
     },
     {
@@ -168,7 +168,7 @@ export default function ServiceTemplatesPage() {
             Auto
           </Badge>
         ) : (
-          <span className="text-fg-3">Manual</span>
+          <span className="text-muted">Manual</span>
         ),
     },
     {
@@ -242,14 +242,14 @@ export default function ServiceTemplatesPage() {
         </SettingsHeaderActions>
       )}
 
-      <div className="rounded-lg bg-bg-surface surface-ring overflow-hidden">
+      <div className="rounded-lg bg-card surface-ring overflow-hidden">
         {isLoading ? (
-          <div className="flex items-center justify-center py-12 text-fg-3">
+          <div className="flex items-center justify-center py-12 text-muted">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             Loading...
           </div>
         ) : templates.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 text-fg-3">
+          <div className="flex flex-col items-center justify-center py-12 text-muted">
             <Truck className="mb-2 h-8 w-8 opacity-50" />
             <p>No service templates yet</p>
           </div>
@@ -275,7 +275,7 @@ export default function ServiceTemplatesPage() {
                   <TableRow key={t.id as string}>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <Icon className="h-4 w-4 text-fg-3" />
+                        <Icon className="h-4 w-4 text-muted" />
                         {SERVICE_TYPE_LABELS[t.type as ServiceType]}
                       </div>
                     </TableCell>
@@ -295,7 +295,7 @@ export default function ServiceTemplatesPage() {
                           Yes
                         </Badge>
                       ) : (
-                        <span className="text-fg-3">No</span>
+                        <span className="text-muted">No</span>
                       )}
                     </TableCell>
                     <TableCell>
@@ -304,7 +304,7 @@ export default function ServiceTemplatesPage() {
                           Auto
                         </Badge>
                       ) : (
-                        <span className="text-fg-3">Manual</span>
+                        <span className="text-muted">Manual</span>
                       )}
                     </TableCell>
                     <TableCell>

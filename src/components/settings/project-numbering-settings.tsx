@@ -47,10 +47,10 @@ export function ProjectNumberingSettings({ format, reset, padding, disabled, onC
   });
 
   return (
-    <div className="sm:col-span-2 space-y-3 rounded-lg border border-border/60 bg-bg-2/40 p-4">
+    <div className="sm:col-span-2 space-y-3 rounded-lg border border-border/60 bg-paper-2/40 p-4">
       <div>
-        <h4 className="t-body font-medium text-fg">Auto job numbers</h4>
-        <p className="t-micro text-fg-3">
+        <h4 className="t-body font-medium text-ink">Auto job numbers</h4>
+        <p className="t-micro text-muted">
           Leave the format blank to enter project codes manually. Set a template to
           auto-generate the code when a project is created (the field can be left empty on the form).
         </p>
@@ -107,8 +107,8 @@ export function ProjectNumberingSettings({ format, reset, padding, disabled, onC
       {/* Token help */}
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {PROJECT_NUMBER_TOKENS.map((t) => (
-          <span key={t.token} className="t-micro text-fg-3">
-            <code className="rounded bg-bg-3 px-1 text-fg-2">{t.token}</code> {t.description}
+          <span key={t.token} className="t-micro text-muted">
+            <code className="rounded bg-elev px-1 text-ink-2">{t.token}</code> {t.description}
           </span>
         ))}
       </div>
@@ -117,8 +117,8 @@ export function ProjectNumberingSettings({ format, reset, padding, disabled, onC
       {enabled && formatError ? (
         <p className="t-micro text-destructive">{formatError}</p>
       ) : enabled && preview ? (
-        <p className="t-micro text-fg-2">
-          Next job number: <span className="font-mono font-medium text-fg">{preview}</span>
+        <p className="t-micro text-ink-2">
+          Next job number: <span className="font-mono font-medium text-ink">{preview}</span>
         </p>
       ) : null}
     </div>

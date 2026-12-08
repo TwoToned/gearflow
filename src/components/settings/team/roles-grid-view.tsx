@@ -12,7 +12,7 @@ import { cn, focusRing } from "@/lib/utils";
 
 function Tick({ granted }: { granted: boolean }) {
   return granted ? (
-    <Check aria-label="Allowed" className="mx-auto size-4 text-t-ok" />
+    <Check aria-label="Allowed" className="mx-auto size-4 text-ok" />
   ) : (
     <Minus aria-label="Not allowed" className="mx-auto size-4 text-muted" />
   );

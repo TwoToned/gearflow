@@ -57,7 +57,7 @@ export function CustomFieldsDisplay({
       <div className="space-y-1 text-sm">
         {populated.map((def) => (
           <div key={def.id} className="flex justify-between gap-2">
-            <span className="text-fg-3">{def.label}</span>
+            <span className="text-muted">{def.label}</span>
             <span className="font-medium t-data text-right">
               {formatValue(def, vals[def.fieldKey], formatDate)}
             </span>

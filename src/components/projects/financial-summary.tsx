@@ -70,11 +70,11 @@ function Row({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-2">
-      <span className={cn("text-xs", muted ? "text-fg-4" : "text-fg-3")}>{label}</span>
+      <span className={cn("text-xs", muted ? "text-faint" : "text-muted")}>{label}</span>
       <span
         className={cn(
           "tabular-nums",
-          bold ? "text-sm font-semibold text-fg" : "text-xs text-fg-2",
+          bold ? "text-sm font-semibold text-ink" : "text-xs text-ink-2",
           negative && "text-[oklch(0.58_0.22_27)]"
         )}
       >
@@ -116,7 +116,7 @@ function CostsColumn({
   ];
   return (
     <div className="space-y-1.5">
-      <div className="t-overline text-fg-4">Costs</div>
+      <div className="t-overline text-faint">Costs</div>
       {lines.filter((l) => l.amount > 0).map((l) => (
         <Row key={l.label} label={l.label} value={formatCurrency(l.amount)} muted={l.muted} />
       ))}
@@ -152,7 +152,7 @@ function RevenueColumn(p: {
 }) {
   return (
     <div className="space-y-1.5">
-      <div className="t-overline text-fg-4">Revenue</div>
+      <div className="t-overline text-faint">Revenue</div>
       <Row label="Equipment" value={formatCurrency(Math.max(0, p.equipment - (p.subHire ?? 0)))} />
       {p.sale > 0 && <Row label="Sale items" value={formatCurrency(p.sale)} />}
       {p.service > 0 && <Row label="Services" value={formatCurrency(p.service)} />}
@@ -173,11 +173,11 @@ function GroupPricingList({ items }: { items: GroupBreakdownItem[] }) {
     <div className="space-y-0.5">
       {items.map((g, i) => (
         <div key={i} className="flex items-baseline justify-between text-[11px]">
-          <span className="min-w-0 truncate text-fg-4">{g.title}</span>
+          <span className="min-w-0 truncate text-faint">{g.title}</span>
           {g.price == null ? (
             <span className="flex-none font-medium text-warn">Unpriced</span>
           ) : (
-            <span className="flex-none tabular-nums text-fg-3">
+            <span className="flex-none tabular-nums text-muted">
               {g.quantity > 1 ? `${g.quantity} × ` : ""}
               {formatCurrency(g.price)}
               {g.quantity > 1 && ` = ${formatCurrency(g.price * g.quantity)}`}
@@ -203,7 +203,7 @@ function HeaderActions({ locked, hasGroups, open, onToggle }: { locked: boolean;
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="flex items-center gap-1 text-caption text-fg-4 transition-colors hover:text-fg-3"
+          className="flex items-center gap-1 text-caption text-faint transition-colors hover:text-muted"
         >
           {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
           Show group pricing
@@ -217,7 +217,7 @@ function HeaderActions({ locked, hasGroups, open, onToggle }: { locked: boolean;
 function GroupsNote({ priced, total }: { priced: number; total: number }) {
   const unpriced = total - priced;
   return (
-    <p className={cn("text-caption tabular-nums", unpriced > 0 ? "text-warn" : "text-fg-4")}>
+    <p className={cn("text-caption tabular-nums", unpriced > 0 ? "text-warn" : "text-faint")}>
       {priced} of {total} groups priced
       {unpriced > 0 ? ` · ${unpriced} unpriced ${unpriced === 1 ? "group counts" : "groups count"} as $0` : ""}
     </p>
@@ -229,7 +229,7 @@ function Notes({ priced = 0, total = 0, draftSubHires }: { priced?: number; tota
   return (
     <div className="space-y-0.5">
       {total > 0 && <GroupsNote priced={priced} total={total} />}
-      {draftSubHires > 0 && <p className="text-caption text-fg-4">Draft sub-hire orders book revenue but no cost until confirmed.</p>}
+      {draftSubHires > 0 && <p className="text-caption text-faint">Draft sub-hire orders book revenue but no cost until confirmed.</p>}
     </div>
   );
 }
@@ -249,7 +249,7 @@ function CardHeading({
   return (
     <div>
       <div className="flex items-center justify-between gap-3">
-        <div className="t-overline text-fg-3">Financials</div>
+        <div className="t-overline text-muted">Financials</div>
         <HeaderActions locked={locked} hasGroups={hasGroups} open={open} onToggle={onToggle} />
       </div>
       {subHeading || gst ? (

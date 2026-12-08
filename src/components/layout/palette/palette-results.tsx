@@ -10,7 +10,7 @@ import type { PaletteRow, PaletteSection } from "@/lib/palette/model";
 import { cn } from "@/lib/utils";
 import { PaletteIcon } from "./palette-icons";
 
-const KBD = "shrink-0 rounded border bg-bg-inset px-1 font-mono text-[10px] text-fg-3";
+const KBD = "shrink-0 rounded border bg-paper-2 px-1 font-mono text-[10px] text-muted";
 
 interface RowProps {
   row: PaletteRow;
@@ -30,7 +30,7 @@ function DatesWord({ dates }: { dates: NonNullable<PaletteRow["dates"]> }) {
   const { formatDateDayMonth } = useFormatters();
   const from = formatDateDayMonth(new Date(dates.startMs));
   const to = formatDateDayMonth(new Date(dates.endMs));
-  return <span className="shrink-0 font-mono text-[11.5px] text-fg-3">{from === to ? from : `${from} – ${to}`}</span>;
+  return <span className="shrink-0 font-mono text-[11.5px] text-muted">{from === to ? from : `${from} – ${to}`}</span>;
 }
 
 /** A job status or an asset status as a dot-word: the words and intents come from their one owners. */
@@ -44,9 +44,9 @@ function RowTail({ row, selected, isMobile }: Pick<RowProps, "row" | "selected" 
     <>
       {row.status && <StatusWord status={statusValue(row.status, row.statusKind)} className="shrink-0 text-[12px]" />}
       {row.dates && <DatesWord dates={row.dates} />}
-      {row.hint && <span className={row.hint.startsWith("/") ? KBD : "shrink-0 text-xs text-fg-3/70"}>{row.hint}</span>}
+      {row.hint && <span className={row.hint.startsWith("/") ? KBD : "shrink-0 text-xs text-muted/70"}>{row.hint}</span>}
       {row.hasChildren && selected && !isMobile && <kbd className={KBD}>Tab →</kbd>}
-      {row.hasChildren && isMobile && <ChevronRight className="h-4 w-4 shrink-0 text-fg-3/60" aria-hidden />}
+      {row.hasChildren && isMobile && <ChevronRight className="h-4 w-4 shrink-0 text-muted/60" aria-hidden />}
     </>
   );
 }
@@ -58,9 +58,9 @@ function RowLabel({ row, isMobile, child }: Pick<RowProps, "row" | "isMobile"> &
       <span className={cn("block truncate", child ? "text-xs" : "text-sm font-medium")}>
         {row.mono && isMobile && <span className="mr-1.5 font-mono text-[12.5px] font-medium">{row.mono}</span>}
         {row.title}
-        {row.subtitle && !isMobile && <span className="ml-2 text-xs font-normal text-fg-3">{row.subtitle}</span>}
+        {row.subtitle && !isMobile && <span className="ml-2 text-xs font-normal text-muted">{row.subtitle}</span>}
       </span>
-      {row.subtitle && isMobile && <span className="block truncate text-xs text-fg-3">{row.subtitle}</span>}
+      {row.subtitle && isMobile && <span className="block truncate text-xs text-muted">{row.subtitle}</span>}
     </span>
   );
 }
@@ -80,10 +80,10 @@ function Row({ row, index, selected, isMobile, nested, onActivate, onHover, regi
         "flex w-full items-center gap-3 rounded-md text-left text-sm transition-colors",
         isMobile ? "min-h-[58px] py-2" : "py-1.5",
         child ? "pl-9 pr-3" : "px-3",
-        selected ? "bg-accent text-accent-foreground" : "text-fg hover:bg-accent/50",
+        selected ? "bg-accent text-accent-foreground" : "text-ink hover:bg-accent/50",
       )}
     >
-      <PaletteIcon icon={row.icon} className={cn("h-3.5 w-3.5 shrink-0", child ? "text-fg-3/50" : "text-fg-3")} />
+      <PaletteIcon icon={row.icon} className={cn("h-3.5 w-3.5 shrink-0", child ? "text-muted/50" : "text-muted")} />
       {/* §6d.3: one line on desktop (mono id, name, muted sub); the sub drops to a second line on a phone. */}
       {row.mono && !isMobile && <span className="w-[78px] shrink-0 truncate font-mono text-[12.5px] font-medium">{row.mono}</span>}
       <RowLabel row={row} isMobile={isMobile} child={!!child} />

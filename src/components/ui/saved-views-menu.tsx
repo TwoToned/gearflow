@@ -147,12 +147,12 @@ function ViewRow({
               onToggleDefault();
             }}
           >
-            <Star className={cn("h-3.5 w-3.5", view.isDefault ? "fill-amber-400 text-amber-400" : "text-fg-3")} />
+            <Star className={cn("h-3.5 w-3.5", view.isDefault ? "fill-amber-400 text-amber-400" : "text-muted")} />
           </button>
           <button
             type="button"
             title="Delete view"
-            className="rounded p-0.5 text-fg-3 hover:bg-destructive/10 hover:text-destructive"
+            className="rounded p-0.5 text-muted hover:bg-destructive/10 hover:text-destructive"
             onClick={(e) => {
               e.stopPropagation();
               onDelete();
@@ -208,7 +208,7 @@ function SaveViewDialog({
               if (e.key === "Enter") submit();
             }}
           />
-          <label className="flex items-center gap-2 text-sm text-fg-2">
+          <label className="flex items-center gap-2 text-sm text-ink-2">
             <input
               type="checkbox"
               checked={makeDefault}
@@ -318,11 +318,11 @@ export function SavedViewsMenu({ tableId, currentConfig, applyConfig, onResetPre
             <DropdownMenuLabel>Saved views</DropdownMenuLabel>
           </DropdownMenuGroup>
           {isLoading ? (
-            <div className="flex items-center gap-2 px-2 py-2 text-xs text-fg-3">
+            <div className="flex items-center gap-2 px-2 py-2 text-xs text-muted">
               <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading…
             </div>
           ) : all.length === 0 ? (
-            <p className="px-2 py-2 text-xs text-fg-3">No saved views yet.</p>
+            <p className="px-2 py-2 text-xs text-muted">No saved views yet.</p>
           ) : (
             <DropdownMenuGroup>
               {all.map((view) => (

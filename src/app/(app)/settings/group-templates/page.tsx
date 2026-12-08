@@ -109,20 +109,20 @@ export default function GroupTemplatesSettingsPage() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-fg-3">
+      <p className="text-sm text-muted">
         Build a group in any project, then save it as a template to reuse it. Templates hold model and
         kit items; free-text lines are skipped.
       </p>
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-12 text-fg-3">
+        <div className="flex items-center justify-center py-12 text-muted">
           <Loader2 className="h-5 w-5 animate-spin" />
         </div>
       ) : sorted.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border bg-bg-inset/40 p-8 text-center">
-          <Bookmark className="mx-auto h-8 w-8 text-fg-3" />
-          <h3 className="mt-3 text-sm font-semibold text-fg">No templates yet</h3>
-          <p className="mt-1 text-sm text-fg-3 max-w-md mx-auto">
+        <div className="rounded-lg border border-dashed border-border bg-paper-2/40 p-8 text-center">
+          <Bookmark className="mx-auto h-8 w-8 text-muted" />
+          <h3 className="mt-3 text-sm font-semibold text-ink">No templates yet</h3>
+          <p className="mt-1 text-sm text-muted max-w-md mx-auto">
             On any project&apos;s equipment tab, open a group&apos;s menu and choose
             &quot;Save as Template&quot; to make it reusable.
           </p>
@@ -134,7 +134,7 @@ export default function GroupTemplatesSettingsPage() {
             return (
               <div
                 key={t.id}
-                className="rounded-lg border border-border bg-bg-elevated overflow-hidden"
+                className="rounded-lg border border-border bg-elev overflow-hidden"
               >
                 <div className="flex items-center gap-3 p-3">
                   <button
@@ -143,19 +143,19 @@ export default function GroupTemplatesSettingsPage() {
                     className="flex items-center gap-2 text-left flex-1 min-w-0"
                   >
                     {isOpen ? (
-                      <ChevronDown className="h-4 w-4 shrink-0 text-fg-3" />
+                      <ChevronDown className="h-4 w-4 shrink-0 text-muted" />
                     ) : (
-                      <ChevronRight className="h-4 w-4 shrink-0 text-fg-3" />
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
                     )}
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-fg truncate">{t.name}</span>
+                        <span className="font-semibold text-ink truncate">{t.name}</span>
                         <Badge status="neutral" className="text-xs">
                           {t.items.length} item{t.items.length !== 1 ? "s" : ""}
                         </Badge>
                       </div>
                       {t.description && (
-                        <p className="text-xs text-fg-3 mt-0.5 truncate">{t.description}</p>
+                        <p className="text-xs text-muted mt-0.5 truncate">{t.description}</p>
                       )}
                     </div>
                   </button>
@@ -186,9 +186,9 @@ export default function GroupTemplatesSettingsPage() {
                   )}
                 </div>
                 {isOpen && (
-                  <div className="border-t border-border bg-bg-inset/40 px-3 py-2">
+                  <div className="border-t border-border bg-paper-2/40 px-3 py-2">
                     {t.items.length === 0 ? (
-                      <p className="text-xs text-fg-3 py-2">No items.</p>
+                      <p className="text-xs text-muted py-2">No items.</p>
                     ) : (
                       <ul className="space-y-1">
                         {t.items
@@ -206,9 +206,9 @@ export default function GroupTemplatesSettingsPage() {
                               >
                                 <div className="flex items-center gap-2 min-w-0">
                                   {isKit ? (
-                                    <Package className="h-3.5 w-3.5 shrink-0 text-fg-3" />
+                                    <Package className="h-3.5 w-3.5 shrink-0 text-muted" />
                                   ) : (
-                                    <Box className="h-3.5 w-3.5 shrink-0 text-fg-3" />
+                                    <Box className="h-3.5 w-3.5 shrink-0 text-muted" />
                                   )}
                                   <span className="truncate">{label}</span>
                                   {isKit && (
@@ -217,7 +217,7 @@ export default function GroupTemplatesSettingsPage() {
                                     </Badge>
                                   )}
                                 </div>
-                                <span className="text-fg-3 shrink-0">×{item.quantity}</span>
+                                <span className="text-muted shrink-0">×{item.quantity}</span>
                               </li>
                             );
                           })}

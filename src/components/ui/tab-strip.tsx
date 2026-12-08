@@ -39,7 +39,7 @@ function TabTrigger({ item: t, idPrefix, phonePills }: { item: TabStripItem; idP
         "relative -mb-px shrink-0 whitespace-nowrap border-b-2 border-transparent py-3 text-ui-text font-medium text-muted",
         "[@media(pointer:coarse)]:min-h-11",
         phonePills ? "md:data-[state=active]:border-ink data-[state=active]:text-ink" : "data-[state=active]:border-ink data-[state=active]:text-ink",
-        alarming && "text-error data-[state=active]:text-error",
+        alarming && "text-red-text data-[state=active]:text-red-text",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red focus-visible:ring-offset-2 focus-visible:ring-offset-paper",
         phonePills &&
           "max-md:mb-0 max-md:rounded-full max-md:border max-md:border-b max-md:border-line-2 max-md:px-3 max-md:py-1.5 max-md:text-table-cell max-md:font-semibold max-md:text-ink-2 max-md:data-[state=active]:border-control-line max-md:data-[state=active]:bg-elev",
@@ -49,13 +49,13 @@ function TabTrigger({ item: t, idPrefix, phonePills }: { item: TabStripItem; idP
       {t.count !== undefined ? (
         <>
           {" "}
-          <span className={cn("tabular-nums", alarming ? "text-error" : "text-muted")}>{t.count}</span>
+          <span className={cn("tabular-nums", alarming ? "text-red-text" : "text-muted")}>{t.count}</span>
         </>
       ) : null}
       {t.alert ? (
         <>
           {" "}
-          <span className="tabular-nums text-error">{t.alert}</span>
+          <span className="tabular-nums text-red-text">{t.alert}</span>
         </>
       ) : null}
     </TabsPrimitive.Trigger>

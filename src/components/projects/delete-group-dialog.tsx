@@ -50,14 +50,14 @@ export function DeleteGroupDialog({
           </DialogDescription>
         </DialogHeader>
         {info && (
-          <div className="rounded-lg bg-bg-inset p-3 text-xs space-y-1">
+          <div className="rounded-lg bg-paper-2 p-3 text-xs space-y-1">
             <div className="flex justify-between">
-              <span className="text-fg-3">Items</span>
-              <span className="text-fg-2">{info.itemCount} will become standalone</span>
+              <span className="text-muted">Items</span>
+              <span className="text-ink-2">{info.itemCount} will become standalone</span>
             </div>
             {info.price > 0 && (
               <div className="flex justify-between">
-                <span className="text-fg-3">Revenue impact</span>
+                <span className="text-muted">Revenue impact</span>
                 <span className="font-medium text-[oklch(0.58_0.22_27)]">
                   -{formatCurrency(info.price)}
                 </span>

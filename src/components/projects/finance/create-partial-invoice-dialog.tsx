@@ -122,7 +122,7 @@ export function CreatePartialInvoiceDialog({
                 onClick={() => setMode(m)}
                 className={cn(
                   "flex-1 rounded-[calc(var(--radius)-2px)] py-1.5 text-sm font-medium transition-colors",
-                  mode === m ? "bg-fg text-bg" : "text-fg-4 hover:text-fg",
+                  mode === m ? "bg-ink text-paper" : "text-faint hover:text-ink",
                 )}
               >
                 {m === "%" ? "Percentage" : "Fixed amount"}
@@ -158,7 +158,7 @@ export function CreatePartialInvoiceDialog({
               />
             </div>
           )}
-          <p className="t-micro text-fg-4">{formatCurrency(remainingAmount)} remaining of {formatCurrency(projectTotal)} total.</p>
+          <p className="t-micro text-faint">{formatCurrency(remainingAmount)} remaining of {formatCurrency(projectTotal)} total.</p>
 
           <div className="flex justify-between rounded-[var(--radius)] border border-line px-3 py-2.5 text-sm font-medium">
             <span>This invoice</span>

@@ -181,7 +181,7 @@ export function PhotoGridInput({
       {value.map((url) => (
         <div
           key={url}
-          className="relative aspect-square overflow-hidden rounded-md border bg-bg-inset"
+          className="relative aspect-square overflow-hidden rounded-md border bg-paper-2"
         >
           <AppImage src={url} alt="" fill sizes={`(max-width: ${PHONE_MAX}px) 50vw, 200px`} className="object-cover" />
           <button
@@ -201,7 +201,7 @@ export function PhotoGridInput({
         .map((photo) => (
           <div
             key={photo.previewUrl}
-            className="relative aspect-square overflow-hidden rounded-md border bg-bg-inset"
+            className="relative aspect-square overflow-hidden rounded-md border bg-paper-2"
           >
             <AppImage
               src={photo.previewUrl}
@@ -233,7 +233,7 @@ export function PhotoGridInput({
 
       {/* Add-photo tile (hidden when at cap) */}
       {!atCap && (
-        <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed border-border bg-bg-inset/50 text-fg-3 transition-colors hover:bg-bg-inset hover:text-fg-2">
+        <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed border-border bg-paper-2/50 text-muted transition-colors hover:bg-paper-2 hover:text-ink-2">
           <Camera className={compact ? "size-4" : "size-6"} />
           <span className={`mt-1 ${compact ? "text-[9px]" : "text-[11px]"}`}>
             Add photo

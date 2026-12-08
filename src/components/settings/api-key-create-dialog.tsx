@@ -215,7 +215,7 @@ function CreateApiKeyFields({
           placeholder={membersLoading ? "Loading members…" : "Select who this key acts as…"}
           searchPlaceholder="Search members…"
         />
-        <p className="text-xs text-fg-3">
+        <p className="text-xs text-muted">
           Effective permission is this member&apos;s live role intersected with the key&apos;s scopes below.
         </p>
         {form.formState.errors.actingUserId && (
@@ -242,7 +242,7 @@ function CreateApiKeyFields({
             ))}
           </SelectContent>
         </Select>
-        <p className="text-xs text-fg-3">{preset?.description}</p>
+        <p className="text-xs text-muted">{preset?.description}</p>
       </div>
 
       <div className="space-y-1.5">
@@ -254,7 +254,7 @@ function CreateApiKeyFields({
           placeholder="Add or remove scopes…"
           searchPlaceholder="Search scopes…"
         />
-        <p className="text-xs text-fg-3">
+        <p className="text-xs text-muted">
           Delete, warehouse check-out/check-in, and org administration are never granted here —
           those stay explicit, single-scope opt-ins.
         </p>
@@ -263,7 +263,7 @@ function CreateApiKeyFields({
       <div className="flex items-center justify-between rounded-md border border-border p-3">
         <div>
           <Label htmlFor="no-financials">No financials</Label>
-          <p className="text-xs text-fg-3">
+          <p className="text-xs text-muted">
             Force-redacts cost/margin data for this key, regardless of the acting user&apos;s role.
           </p>
         </div>

@@ -175,7 +175,7 @@ export function TileHeadline({ headline }: { headline: string }) {
 function Tile({ tile: t, children }: { tile: PositionTile; children?: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <dt className="t-overline text-fg-4">{t.label}</dt>
+      <dt className="t-overline text-faint">{t.label}</dt>
       <TileHeadline headline={t.headline} />
       {t.pill ? (
         <dd>
@@ -187,7 +187,7 @@ function Tile({ tile: t, children }: { tile: PositionTile; children?: React.Reac
           <span className={cn("block h-full rounded-full", intentStyles[t.bar.intent].dot)} style={{ width: `${t.bar.pct}%` }} />
         </dd>
       ) : null}
-      {t.detail ? <dd className={cn("text-caption", t.tone === "error" ? "text-error" : "text-muted")}>{t.detail}</dd> : null}
+      {t.detail ? <dd className={cn("text-caption", t.tone === "error" ? "text-red-text" : "text-muted")}>{t.detail}</dd> : null}
       {children ? <dd className="mt-1">{children}</dd> : null}
     </div>
   );

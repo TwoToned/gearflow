@@ -112,7 +112,7 @@ export default function AdminSettingsPage() {
           <h1 className="t-page-title text-ink">
             Platform Settings
           </h1>
-          <p className="text-fg-3">
+          <p className="text-muted">
             Global configuration for the platform.
           </p>
         </div>
@@ -120,13 +120,13 @@ export default function AdminSettingsPage() {
         <SettingsCard>
           <div className="mb-4">
             <h3 className="t-heading">Branding</h3>
-            <p className="text-sm text-fg-3">
+            <p className="text-sm text-muted">
               Configure the platform name and icon shown across the app.
             </p>
           </div>
           <div className="space-y-6">
             {/* Preview */}
-            <div className="flex items-center gap-3 rounded-lg border p-4 bg-bg-inset/30">
+            <div className="flex items-center gap-3 rounded-lg border p-4 bg-paper-2/30">
               <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary text-primary-foreground font-bold text-sm">
                 {form.platformIcon ? (
                   <DynamicIcon name={form.platformIcon} className="h-5 w-5" />
@@ -147,7 +147,7 @@ export default function AdminSettingsPage() {
                   setForm((f) => ({ ...f, platformName: e.target.value }))
                 }
               />
-              <p className="text-xs text-fg-3">
+              <p className="text-xs text-muted">
                 Shown in the sidebar, login page, and emails.
               </p>
             </div>
@@ -160,7 +160,7 @@ export default function AdminSettingsPage() {
                   setForm((f) => ({ ...f, platformIcon: icon }))
                 }
               />
-              <p className="text-xs text-fg-3">
+              <p className="text-xs text-muted">
                 Replaces the text initials in the sidebar and auth pages. Leave empty to show initials.
               </p>
             </div>
@@ -170,7 +170,7 @@ export default function AdminSettingsPage() {
         <SettingsCard>
           <div className="mb-4">
             <h3 className="t-heading">Registration</h3>
-            <p className="text-sm text-fg-3">
+            <p className="text-sm text-muted">
               Control who can create accounts on this platform.
             </p>
           </div>
@@ -194,13 +194,13 @@ export default function AdminSettingsPage() {
             </div>
             <Separator />
             <div className="flex items-center gap-2">
-              <span className="text-sm text-fg-3">
+              <span className="text-sm text-muted">
                 Secret admin registration link:
               </span>
               <Badge status={adminRegEnabled ? "ok" : "neutral"}>
                 {adminRegEnabled ? "Enabled" : "Disabled"}
               </Badge>
-              <span className="text-xs text-fg-3">
+              <span className="text-xs text-muted">
                 (configured via .env)
               </span>
             </div>
@@ -218,7 +218,7 @@ export default function AdminSettingsPage() {
         <SettingsCard>
           <div className="mb-4">
             <h3 className="t-heading">Defaults</h3>
-            <p className="text-sm text-fg-3">
+            <p className="text-sm text-muted">
               Default currency and tax rate for the platform.
             </p>
           </div>
@@ -288,7 +288,7 @@ function OrgCreationCard({
     <SettingsCard>
       <div className="mb-4">
         <h3 className="t-heading">Organisation creation</h3>
-        <p className="text-sm text-fg-3">
+        <p className="text-sm text-muted">
           Control who may create a new organisation on this platform. Separate from
           registration above — this gates creating an org, not a user account.
         </p>
@@ -297,7 +297,7 @@ function OrgCreationCard({
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-medium">Allow organisation creation</p>
-            <p className="text-xs text-fg-3">
+            <p className="text-xs text-muted">
               When off, an authenticated user with no organisation can&apos;t create one.
             </p>
           </div>
@@ -310,7 +310,7 @@ function OrgCreationCard({
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-medium">Require a signup code</p>
-            <p className="text-xs text-fg-3">
+            <p className="text-xs text-muted">
               Creating an organisation requires the code below in addition to the toggle above.
             </p>
           </div>
@@ -354,7 +354,7 @@ function OrgCreationCard({
               <RefreshCw className={`h-4 w-4 ${regenerating ? "animate-spin" : ""}`} />
             </Button>
           </div>
-          <p className="text-xs text-fg-3">
+          <p className="text-xs text-muted">
             Shown in plaintext — hand it out to whoever should be able to create an
             organisation. Regenerating invalidates the old code immediately.
           </p>

@@ -60,13 +60,13 @@ export function KillSwitchCard({
       <div className="border-y border-line py-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-sm">
-            <ShieldAlert className={enabled ? "h-4 w-4 text-t-out" : "h-4 w-4 text-fg-3"} />
+            <ShieldAlert className={enabled ? "h-4 w-4 text-t-out" : "h-4 w-4 text-muted"} />
             {enabled ? (
               <span className="text-t-out font-medium">
                 API access disabled{apiKillSwitchAt ? ` since ${formatDate(apiKillSwitchAt)}` : ""}
               </span>
             ) : (
-              <span className="text-fg-3">API access enabled</span>
+              <span className="text-muted">API access enabled</span>
             )}
           </div>
           <Button

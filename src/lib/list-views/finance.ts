@@ -395,15 +395,6 @@ export function toRaiseRow(r: ToRaiseSource, menu?: ActionMenuSpec): LineRowData
   };
 }
 
-const atLeast = (cut: boolean | undefined) => (cut ? "at least " : "");
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
-
-/** The head sub line: `27 quotes \u00b7 20 invoices`, with `at least` on whichever count a read cap may have cut. */
-export function hubSubline(counts: { quotes?: { all?: number }; invoices?: { all?: number }; approx?: { quotes?: boolean; invoices?: boolean } } | undefined): string | undefined {
-  if (!counts) return undefined;
-  return `${atLeast(counts.approx?.quotes)}${plural(counts.quotes?.all ?? 0, "quote")} \u00b7 ${atLeast(counts.approx?.invoices)}${plural(counts.invoices?.all ?? 0, "invoice")}`;
-}
-
 /** The head words `Quotes 27` / `Invoices 20+` (a plus where the count is a floor). */
 export function hubHeadWords(
   tab: HubTab,

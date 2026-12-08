@@ -30,7 +30,6 @@ import {
   hubHeadWords,
   hubQueryArgs,
   hubSegments,
-  hubSubline,
   invoiceColumns,
   invoiceRow,
   moneyWords,
@@ -144,7 +143,6 @@ function hubListProps(tab: HubTab, seg: string, counts: ReturnType<typeof useHub
     segments: hubSegments(tab, counts?.[tab] as Record<string, number> | undefined, { tab: counts?.approx[tab], depositdue: counts?.approx.depositdue }),
     filters: seg === "depositdue" ? [] : hubFilters(tab, { clients: page?.clients, xeroConnected: xero.connected }),
     columns: columnsOf(tab, seg, moneyVisible, xero.connected),
-    subline: hubSubline(counts ? { quotes: counts.quotes, invoices: counts.invoices, approx: counts.approx } : undefined),
     headWords: hubHeadWords(tab, counts),
     notice: hubNotice(page, tab, xero.known, xero.connected),
     empty: { title: copy.empty, description: "Quotes and invoices raised from a job appear here." },
@@ -176,14 +174,12 @@ function hubPageMenu(o: { tab: HubTab; exportable: boolean; onExport: () => void
 }
 
 /** The sub line, then the four money words (under the head, above the strip). */
-function HubSubline({ text, money, approx }: { text: React.ReactNode; money: HubMoney | undefined; approx?: Partial<Record<keyof HubMoney, boolean>> }) {
+/** Under the title: the money strip only. The quote / invoice counts are the head words' (`Quotes 24`), never repeated. */
+function HubSubline({ money, approx }: { money: HubMoney | undefined; approx?: Partial<Record<keyof HubMoney, boolean>> }) {
   return (
-    <>
-      {text}
-      <span className="mt-3 block">
-        <MoneyStrip money={money} approx={approx} />
-      </span>
-    </>
+    <span className="mt-2 block">
+      <MoneyStrip money={money} approx={approx} />
+    </span>
   );
 }
 
@@ -232,6 +228,7 @@ function FinanceHubInner({ orgId }: { orgId: string | undefined }) {
         key={tab}
         spec={specFor(tab)}
         title="Finance"
+        count={null}
         itemSortKey="number"
         rows={rowsOf(tab, page, actions, page?.timezone, config, (id) => router.push(`/projects/${id}?tab=finance`))}
         total={page?.total ?? 0}
@@ -242,7 +239,7 @@ function FinanceHubInner({ orgId }: { orgId: string | undefined }) {
         toolbarExtra={<UrlSavedViewsMenu tableId={`finance-${tab}`} spec={specFor(tab)} state={state} setState={setState} builtIns={[...HUB_BUILT_INS[tab]]} />}
         bulk={toRaise ? undefined : tab === "quotes" ? actions.quoteBulk : actions.invoiceBulk}
         {...list}
-        subline={<HubSubline text={list.subline} money={counts?.money as HubMoney | undefined} approx={counts?.approx.words} />}
+        subline={<HubSubline money={counts?.money as HubMoney | undefined} approx={counts?.approx.words} />}
       />
       {actions.dialogs}
       <XeroSyncDialog open={xeroSyncOpen} onOpenChange={setXeroSyncOpen} tenantName={xero?.tenantName} counts={counts?.xero} approx={counts?.approx.invoices === true} />

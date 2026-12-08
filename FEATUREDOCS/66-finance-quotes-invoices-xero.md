@@ -1829,7 +1829,8 @@ can't both spend the same rotating refresh token.
 
 ## The org Finance hub (UX Phase 17 slice 3, spec §9j) — read side
 
-`/finance` is now ONE list at a time on `ListPage`: head words `Quotes n` / `Invoices n` (`?tab=`), four money
+`/finance` is now ONE list at a time on `ListPage`: the title `Finance` with no count, head words `Quotes n` /
+`Invoices n` (`?tab=`; the only place the two counts print, never repeated in a sub line or after the title), four money
 words that deep-link (Quoted → `?tab=quotes&seg=sent`, Awaiting payment → `?tab=invoices&seg=issued`, Invoiced
 this month → `…&seg=all`, Overdue → `…&seg=overdue`), each tab's own strip (Quotes: All · Draft · Sent ·
 Accepted · Expired; Invoices: All · Draft · Deposit due · Issued · Paid · Overdue), search, sort and paging in
@@ -1864,8 +1865,8 @@ and `hubCounts`, so the strip, the head counts, the money words and the table ar
   the index, then the cap: 150 quotes, 300 draft/void and 1,500 ISSUED invoices), and the referenced projects and
   clients come from ONE `ReadBudget`. A paid invoice stays ISSUED, and no index reaches "unpaid" or "overdue" without
   the settled ones, so a cut ISSUED read drops the OLDEST rows: exactly the long-overdue ones. Every figure or count
-  derived from a cut read is therefore a floor and the server flags it (`hubCounts.approx`): the head count prints
-  `27+`, the sub line and the money words print `at least`, and the tab's strip counts are left off (a bare number
+  derived from a cut read is therefore a floor and the server flags it (`hubCounts.approx`): the head word prints
+  `Invoices 27+`, the money words print `at least`, and the tab's strip counts are left off (a bare number
   would be a confident floor). Never a confident number that is too low.
 - **Org timezone.** `Invoiced this month` starts at the first instant of the month in the ORG's timezone
   (`startOfMonthInTimezone`; invoices are stamped in it) and the row dates print in it (`timezone` is returned with

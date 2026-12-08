@@ -115,7 +115,9 @@ describe("Finance hub", () => {
     const money = screen.getByLabelText("Money");
     expect(within(money).getByText("at least $70")).toBeTruthy(); // Overdue
     expect(within(money).getByText("$5,000")).toBeTruthy(); // Quoted is from the (uncut) quotes read
-    expect(screen.getByText(/1 quote.*at least 2 invoices|3 quotes · at least 2 invoices/)).toBeTruthy();
+    // The counts live in the head words only: no title count, no `n quotes · n invoices` sub line repeating them.
+    expect(screen.queryByTestId("head-count")).toBeNull();
+    expect(screen.queryByText(/quotes? · /)).toBeNull();
   });
 
   it("a caller without job-cost visibility gets no money words and no Total column", () => {

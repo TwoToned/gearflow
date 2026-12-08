@@ -16,11 +16,13 @@ import {
   PackageOpen,
   Pencil,
   Puzzle,
+  ReceiptText,
   RefreshCw,
   Trash2,
   TrendingDown,
   TrendingUp,
   Truck,
+  Wrench,
 } from "lucide-react";
 
 import { canRevealPriceInRollup } from "@/lib/category-pricing-display";
@@ -30,6 +32,7 @@ import { canDuplicateLine } from "@/lib/line-duplicate";
 import { canExcludeFromRoi } from "@/lib/roi";
 import { saleLineHasPrepProgress } from "../../../convex/lib/saleSource";
 import { canChargeAsExtra } from "../../../convex/lib/groupExtra";
+import { canBeMarkedInternal, type InternalSource } from "../../../convex/lib/internalLine";
 
 /** The facts about a gear line the menu depends on (all already on the row). */
 export interface GearLineActionRow {
@@ -59,6 +62,12 @@ export interface GearLineActionRow {
   /** "Charge as extra": a group member billed BESIDE the group's bundle (convex/lib/groupExtra.ts). */
   chargeAsExtra?: boolean | null;
   excludeFromRoi?: boolean | null;
+  /** The DERIVED Internal verdict (convex/lib/internalLine.ts), inherited sources included; never the stored flag. */
+  internal?: boolean | null;
+  /** `line` = this row's own flag (the only one its menu can switch off); anything else is inherited. */
+  internalSource?: InternalSource | null;
+  /** Feeds `canBeMarkedInternal` (a child follows its parent). */
+  parentLineItemId?: string | null;
   /** An open (not resolved) needs-review / follow-up marker exists. */
   hasOpenMarker?: boolean;
 }
@@ -95,6 +104,8 @@ export interface GearLineActionCtx {
   /** `Charge as extra` / `Include in bundle` on a group member (`setChargeAsExtraNative`, exact Undo). Absent when the caller cannot edit lines or the job's pricing is locked (the server refuses it too). */
   onToggleChargeAsExtra?: () => void;
   onToggleRoiExclusion?: () => void;
+  /** `Mark internal` / `Make it billable` (`setInternalNative`, exact Undo). Absent when the caller cannot edit lines. */
+  onToggleInternal?: () => void;
   /** `Duplicate` (`duplicateLineNative`, exact Undo): absent when the member cannot edit lines. */
   onDuplicate?: () => void;
   /** A kit line's pricing mode switch (`kitPricingWrites`, exact Undo); absent when the member cannot edit lines. */
@@ -201,6 +212,7 @@ function organiseItems(row: GearLineActionRow, ctx: GearLineActionCtx): Entry[] 
 
 function revealItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
   const ok =
+    !row.internal &&
     ctx.inRollupCategory &&
     ctx.onTogglePriceReveal &&
     canRevealPriceInRollup({
@@ -217,7 +229,7 @@ function revealItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
 }
 
 function discloseItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
-  const ok = ctx.inProjectGroup && ctx.onToggleGroupDisclosure && canDiscloseGroupChild(row);
+  const ok = !row.internal && ctx.inProjectGroup && ctx.onToggleGroupDisclosure && canDiscloseGroupChild(row);
   return (
     ok && {
       key: "group-disclosure", label: row.showInGroupOnDocs ? "Hide this item" : "Show this item", group: "documents",
@@ -227,7 +239,7 @@ function discloseItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
 }
 
 function chargeAsExtraItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
-  const ok = ctx.inProjectGroup && ctx.onToggleChargeAsExtra && canChargeAsExtra({ ...row, groupId: "in-group" });
+  const ok = ctx.inProjectGroup && ctx.onToggleChargeAsExtra && canChargeAsExtra({ ...row, groupId: "in-group" }, { internal: !!row.internal });
   return (
     ok && {
       key: "charge-as-extra", label: row.chargeAsExtra ? "Include in bundle" : "Charge as extra", group: "documents",
@@ -237,7 +249,8 @@ function chargeAsExtraItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entr
 }
 
 function optionalItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
-  const ok = ctx.onToggleOptional && !row.isKitChild && !row.isContainerLineItem;
+  // Optional and Internal are mutually exclusive: an Internal row is never offered to the client, so `Mark optional` is absent.
+  const ok = ctx.onToggleOptional && !row.isKitChild && !row.isContainerLineItem && (row.isOptional || !row.internal);
   return (
     ok && {
       key: "optional", label: row.isOptional ? "Make it count" : "Mark optional", group: "documents",
@@ -246,8 +259,20 @@ function optionalItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
   );
 }
 
+/**
+ * `Make it billable` only on a row whose OWN flag is the source; an inherited verdict (category / group / kit) has no verb
+ * here (switch it off where it lives). `Mark internal` is offered exactly when `canBeMarkedInternal` says the line may carry it.
+ */
+function internalItem(row: GearLineActionRow, ctx: GearLineActionCtx): Entry {
+  if (!ctx.onToggleInternal) return false;
+  if (row.internal) {
+    return row.internalSource === "line" && { key: "internal", label: "Make it billable", group: "documents", icon: ReceiptText, onSelect: ctx.onToggleInternal };
+  }
+  return canBeMarkedInternal(row).ok && { key: "internal", label: "Mark internal", group: "documents", icon: Wrench, onSelect: ctx.onToggleInternal };
+}
+
 function documentItems(row: GearLineActionRow, ctx: GearLineActionCtx): Entry[] {
-  return [revealItem(row, ctx), discloseItem(row, ctx), chargeAsExtraItem(row, ctx), optionalItem(row, ctx)];
+  return [revealItem(row, ctx), discloseItem(row, ctx), chargeAsExtraItem(row, ctx), optionalItem(row, ctx), internalItem(row, ctx)];
 }
 
 function markerItems(row: GearLineActionRow, ctx: GearLineActionCtx): Entry[] {

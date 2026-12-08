@@ -35,7 +35,13 @@ type ExtraCandidate = {
   status?: string | null;
   isCustomItem?: boolean | null;
   chargeAsExtra?: boolean | null;
+  internal?: boolean | null;
 };
+
+/** `internal` is the caller's effective verdict (an index it already holds); the line's own flag always counts. */
+export interface ExtraOpts {
+  internal?: boolean;
+}
 
 /** Strict: anything that is not exactly `true` is "included in the bundle", so a truthy non-boolean can't bill. */
 export const isChargeAsExtraFlag = (value: unknown): boolean => value === true;
@@ -45,8 +51,11 @@ export const isChargeAsExtraFlag = (value: unknown): boolean => value === true;
  * or a container row: those bill (or don't) by their own rules, and a flag on one would either double-count
  * or print a container nobody can price.
  */
-export function canChargeAsExtra(line: ExtraCandidate): boolean {
+export function canChargeAsExtra(line: ExtraCandidate, opts?: ExtraOpts): boolean {
   return (
+    // Internal gear is never billed, so it can never bill as an extra.
+    !opts?.internal &&
+    line.internal !== true &&
     line.groupId != null &&
     // A text line is words, never money (convex/lib/textLine.ts).
     !isTextLine(line) &&
@@ -62,9 +71,15 @@ export function canChargeAsExtra(line: ExtraCandidate): boolean {
  * Does this GROUPED line bill its own `lineTotal` as an extra beside (or, for an unpriced group, instead of)
  * the group's bundle? `groupPriced` is `bundlePrice > 0`, the same test everything else uses.
  */
-export function billsAsGroupExtra(line: ExtraCandidate, groupPriced: boolean): boolean {
-  if (line.groupId == null || line.subHireId != null || isTextLine(line)) return false;
-  if (line.isOptional || line.isKitChild || line.status === "CANCELLED") return false;
+export function billsAsGroupExtra(line: ExtraCandidate, groupPriced: boolean, opts?: ExtraOpts): boolean {
+  if (!isExtraEligible(line, opts)) return false;
   if (isChargeAsExtraFlag(line.chargeAsExtra)) return true;
   return !groupPriced && line.isCustomItem === true;
+}
+
+/** The structural half of `billsAsGroupExtra`: a grouped, non-Internal, non-text, non-optional, non-child live line. */
+function isExtraEligible(line: ExtraCandidate, opts?: ExtraOpts): boolean {
+  if (opts?.internal || line.internal === true) return false;
+  if (line.groupId == null || line.subHireId != null || isTextLine(line)) return false;
+  return !(line.isOptional || line.isKitChild || line.status === "CANCELLED");
 }

@@ -51,6 +51,9 @@ import { useXeroLinked } from "@/hooks/use-xero-linked";
 import { PlacementFields } from "./placement-fields";
 import { canEditAccessoryPlan } from "@/lib/accessory-plan-eligibility";
 import { canExcludeFromRoi } from "@/lib/roi";
+import { internalSourceLabel } from "@/lib/vocabulary";
+import { canBeMarkedInternal } from "../../../convex/lib/internalLine";
+import { OptionalInternalFields } from "./optional-internal-fields";
 import {
   SectionTitle,
   Field,
@@ -106,6 +109,9 @@ interface EditLineItemDialogProps {
   /** The Reporting section's `Exclude from ROI` (the same write the row menu runs). Fired from Save, and only when
    *  the box was changed, exactly like the placement move; omitted hides the section. */
   onToggleRoi?: (item: LineItemData) => void;
+  /** `Mark internal` / `Make it billable` (the same `setInternalNative` write the row menu runs; a patch never carries the
+   *  flag). Fired from Save, and only when the box was changed; omitted hides the box. May return the in-flight write. */
+  onToggleInternal?: (item: LineItemData) => void | boolean | Promise<boolean | void>;
   /** Fired separately from onSubmit only when the placement picker's value
    *  differs from initialCategoryId/initialGroupId — a no-op move is never
    *  sent. Omitted (or the Placement section hidden) when the item is a kit
@@ -130,6 +136,32 @@ export function EditLineItemDialog(props: EditLineItemDialogProps) {
   );
 }
 
+/**
+ * Runs the item save and the Internal toggle in the order the server needs. Optional and Internal exclude each
+ * other, so leaving Internal comes BEFORE a patch that ticks Optional, and joining Internal comes AFTER a patch
+ * that unticks it. `onSubmit` may hand back a rejecting promise (the parent's `mutateAsync` rethrows after its own
+ * error toast); it is swallowed so a plain edit doesn't surface an unhandled rejection.
+ */
+function runSaveAroundInternal(save: () => unknown, internalChanged: boolean, internalOn: boolean, toggle: () => unknown): void {
+  const internalFirst = internalChanged && !internalOn;
+  // `false` = the Internal write failed and already said so: do not save on top of it.
+  const written = internalFirst ? Promise.resolve(toggle()).then((ok) => (ok === false ? undefined : save())) : save();
+  void Promise.resolve(written)
+    .then(() => (internalChanged && !internalFirst ? toggle() : undefined))
+    .catch(() => {});
+}
+
+/** The new placement when the category / group the form holds differs from where the line started; else null. */
+function placementMove(
+  next: { categoryId?: string | null; groupId?: string | null },
+  initial: { categoryId?: string | null; groupId?: string | null },
+): { categoryId: string | null; groupId: string | null } | null {
+  const categoryId = next.categoryId || null;
+  const groupId = next.groupId || null;
+  const changed = (initial.categoryId ?? null) !== categoryId || (initial.groupId ?? null) !== groupId;
+  return changed ? { categoryId, groupId } : null;
+}
+
 function EditLineItemDialogBody({
   item,
   kitHasAccessories,
@@ -146,6 +178,7 @@ function EditLineItemDialogBody({
   onMove,
   onEditAccessories,
   onToggleRoi,
+  onToggleInternal,
   locked,
   lockReason,
   onUnlockExit,
@@ -169,6 +202,12 @@ function EditLineItemDialogBody({
   // Reporting: ROI is internal attribution only (no client-visible money), so it stays editable on a locked job.
   const showReporting = !!onToggleRoi && canExcludeFromRoi(item);
   const [roiExcluded, setRoiExcluded] = useState(!!item.excludeFromRoi);
+
+  // Internal: the line's OWN flag is the box; a verdict inherited from a category / group / kit is shown as words.
+  const ownInternal = item.internalSource === "line";
+  const [internalOn, setInternalOn] = useState(ownInternal);
+  const showInternal = !!onToggleInternal && (ownInternal || canBeMarkedInternal({ ...item, isOptional: false }).ok);
+  const inheritedInternal = item.internal && !ownInternal ? internalSourceLabel(item.internalSource ?? "category") : undefined;
 
   // Accessories — same eligibility the row ⋯ uses; the server's
   // `assertLineOwnsAccessoryPlan` re-checks regardless (UX only).
@@ -216,28 +255,15 @@ function EditLineItemDialogBody({
     availableForEdit != null && requestedQty > availableForEdit;
 
   function handleSave(data: LineItemFormValues) {
-    const written = onSubmit(
-      item.id,
-      computeEditLineItemPayload(item, data, discountMode),
-      overbookConfirmed,
-      baseUpdatedAt,
-    );
-
-    // `onSubmit` may hand back a rejecting promise (the parent's `mutateAsync`
-    // rethrows after its own error toast); swallow it so a plain edit doesn't
-    // surface an unhandled rejection.
-    void Promise.resolve(written).catch(() => {});
+    const save = () =>
+      onSubmit(item.id, computeEditLineItemPayload(item, data, discountMode), overbookConfirmed, baseUpdatedAt);
+    runSaveAroundInternal(save, showInternal && internalOn !== ownInternal, internalOn, () => onToggleInternal!(item));
 
     if (showReporting && roiExcluded !== !!item.excludeFromRoi) onToggleRoi!(item);
 
     if (canEditPlacement) {
-      const nextCategoryId = categoryId || null;
-      const nextGroupId = groupId || null;
-      const placementChanged =
-        (initialCategoryId ?? null) !== nextCategoryId || (initialGroupId ?? null) !== nextGroupId;
-      if (placementChanged) {
-        onMove!(item.id, { categoryId: nextCategoryId, groupId: nextGroupId });
-      }
+      const move = placementMove({ categoryId, groupId }, { categoryId: initialCategoryId, groupId: initialGroupId });
+      if (move) onMove!(item.id, move);
     }
   }
 
@@ -406,20 +432,18 @@ function EditLineItemDialogBody({
         {/* Client documents: what the quote does with this line (the mockup's own section) */}
         <section className="space-y-4 border-t border-line pt-5">
           <SectionTitle title="Client documents" hint="How this line shows on the quote." />
-          <label className="flex cursor-pointer items-center gap-2.5">
-            <Controller
-              control={form.control}
-              name="isOptional"
-              render={({ field }) => (
-                <Checkbox
-                  id="edit-isOptional"
-                  checked={field.value ?? false}
-                  onCheckedChange={field.onChange}
-                />
-              )}
-            />
-            <span className="text-ui-text text-ink-2">Optional item (excluded from totals)</span>
-          </label>
+          <OptionalInternalFields
+            idPrefix="edit"
+            optionalLabel="Optional item (excluded from totals)"
+            isOptional={form.watch("isOptional") ?? false}
+            internal={internalOn}
+            inheritedLabel={inheritedInternal}
+            showInternal={showInternal}
+            onChange={(next) => {
+              form.setValue("isOptional", next.isOptional);
+              setInternalOn(next.internal);
+            }}
+          />
         </section>
 
         {/* Reporting: where this line's revenue counts (internal only) */}

@@ -70,4 +70,13 @@ describe("equipment filter", () => {
     expect(lineMatches(line({ isOptional: true }), { q: "aura", filter: "optional" }, ctx)).toBe(true);
     expect(lineMatches(line({ isOptional: true }), { q: "zzz", filter: "optional" }, ctx)).toBe(false);
   });
+
+  it("the Internal filter matches by the DERIVED verdict (own flag or inherited) and never a text line", () => {
+    expect(lineMatchesFilter(line({ internal: true, internalSource: "line" }), "internal", ctx)).toBe(true);
+    expect(lineMatchesFilter(line({ internal: true, internalSource: "category" }), "internal", ctx)).toBe(true);
+    expect(lineMatchesFilter(line(), "internal", ctx)).toBe(false);
+    expect(lineMatchesFilter(line({ type: "TEXT", internal: true }), "internal", ctx)).toBe(false);
+    expect(parseEquipmentFilter("internal")).toBe("internal");
+    expect(equipmentFilterButtonLabel("internal")).toBe("Internal");
+  });
 });

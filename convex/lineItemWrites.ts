@@ -16,6 +16,7 @@ import { roundCurrency, computeLineTotal } from "./lib/lineTotal";
 import { writeActivityLog } from "./lib/audit";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
 import { recalcProjectTotals } from "./lib/recalc";
+import { assertMayBeOptional, clearLineMoney, guardPlacement, resolveInternalOnAdd, settlePlacement, withoutLineMoney, type PlacementResult } from "./lib/internalLineRead";
 import { resolveOrgDefaultTaxRate } from "./lib/orgSettings";
 import { assertRefInOrg } from "./lib/orgRef";
 import { getProjectWindow } from "./lib/projectWindow";
@@ -535,6 +536,9 @@ const LINE_IMMUTABLE_ON_PATCH = [
   // Server-owned: money (it makes a member bill beside its group's bundle), so only the dedicated
   // lineItemGroupExtraWrites path may set it (lock-gated, exact Undo).
   "chargeAsExtra",
+  // Server-owned: the client never sees or pays for an Internal line, so only lineItemInternalWrites sets it
+  // (lock-guarded, exact Undo).
+  "internal",
   "checkedOutAt", "checkedOutById", "returnedAt", "returnedById",
   "allocatedRevenue", "allocationBasis",
   "subHireId", "subHireItemId", "subHireGroupId", "supplierOrderId",
@@ -674,6 +678,20 @@ export const patchNative = mutation({
     const patchWindow = getProjectWindow(project);
     const touchesMoney = LOCKED_LINE_ITEM_FIELDS.some((f) => f in setObj || clear.includes(f));
     if (touchesMoney) assertPricingUnlocked(project, doc.versionId);
+    // An Internal line is never offered to the client, so it can't be Optional.
+    if (setObj.isOptional === true) await assertMayBeOptional(ctx, doc);
+    // A move to another category / group can flip the line's Internal verdict: refuse what the lock or an Internal
+    // section forbids BEFORE the write (convex/lib/internalLineRead.ts `guardPlacement`).
+    let placement: PlacementResult | undefined;
+    if (["categoryId", "groupId"].some((f) => f in setObj || clear.includes(f))) {
+      const dest = (f: "categoryId" | "groupId"): string | null =>
+        clear.includes(f) ? null : f in setObj ? ((setObj[f] as string | undefined) ?? null) : (doc[f] ?? null);
+      const categoryId = dest("categoryId");
+      const groupId = dest("groupId");
+      if (categoryId !== (doc.categoryId ?? null) || groupId !== (doc.groupId ?? null)) {
+        placement = await guardPlacement(ctx, { orgId, projectId: doc.projectId, versionId: doc.versionId, edit: { lines: [{ line: doc, categoryId, groupId }] } });
+      }
+    }
 
     assertLineMoneyFields(setObj as {
       quantity?: number; unitPrice?: number; discount?: number; discountMode?: unknown; duration?: number; lineTotal?: number; taxRate?: number;
@@ -860,6 +878,7 @@ export const patchNative = mutation({
       }
       await ctx.db.replace(doc._id, merged as typeof rest);
     }
+    if (placement) await settlePlacement(ctx, placement, now);
     // Accessory children ride the parent's quantity (e.g. 6 headsets → 4 headsets).
     if (newQty !== currentQty) await rescaleAccessoriesOnQuantityChange(ctx, doc._id, currentQty);
     // A patch of an ITEMIZED kit's line or of one of its members keeps the carried total in step.
@@ -966,6 +985,7 @@ export const patchManyNative = mutation({
         skipped++;
         continue;
       }
+      if (patch.isOptional === true) await assertMayBeOptional(ctx, doc);
       if (touchesMoney) {
         let project = projectCache.get(doc.projectId);
         if (!project) {
@@ -1081,7 +1101,7 @@ export const patchManyNative = mutation({
  *  `resolveWriteVersionId`) instead of always resolving live itself — a new
  *  line landing on a non-live version must be sorted among THAT version's
  *  own siblings, not live's. */
-async function nextLineSort(ctx: MutationCtx, projectId: string, organizationId: string, versionId: string): Promise<number> {
+export async function nextLineSort(ctx: MutationCtx, projectId: string, organizationId: string, versionId: string): Promise<number> {
   // desc-first on by_versionId_sortOrder (1 doc) instead of collecting all the
   // version's lines to reduce the max (O(N) per add, O(N^2) across a bulk add).
   const top = await ctx.db
@@ -1347,6 +1367,22 @@ async function expandCustomItemAccessories(
   });
 }
 
+type AddMoneyFields = { unitPrice?: number; discount?: number; discountMode?: unknown; taxRate?: number };
+
+/** The money rules of a custom add: an Internal line writes no money at all; a locked LIVE version defaults the
+ *  price to $0 (no amount, no entry shape, no tax override). Returns whether the lock defaulted it to zero. */
+function applyAddMoneyRules(fields: AddMoneyFields, internal: boolean, project: Doc<"projects">, versionId: string): boolean {
+  if (internal) clearLineMoney(fields); // Internal: no price, ever, locked or not
+  const defaultToZero = !internal && defaultsToZeroOnInsert(project, versionId);
+  if (defaultToZero) {
+    fields.unitPrice = 0;
+    fields.discount = undefined;
+    fields.discountMode = undefined; // #1012: no amount, no entry shape
+    fields.taxRate = undefined; // T3 (#1091) — same lock treatment as discount
+  }
+  return defaultToZero;
+}
+
 export const addCustomNative = mutation({
   returns: v.object({ id: v.string() }),
   args: {
@@ -1393,9 +1429,12 @@ export const addCustomNative = mutation({
     // Free-text accessories for this custom item (only `custom` is meaningful —
     // there's no catalog entry to include/exclude from). FEATUREDOCS/48.
     accessoryPlan: v.optional(enums.AccessoryPlanArg),
+    // Internal lines (FEATUREDOCS/10): the new line is gear the client never sees or pays for. Stored only as `true`;
+    // an Internal line (own flag or its destination section) writes no money at all.
+    internal: v.optional(v.boolean()),
     now: v.number(),
   },
-  handler: async (ctx, { id, organizationId, projectId, fields, actor: suppliedActor, auditId, emitSideEffects, versionId, accessoryPlan, now }) => {
+  handler: async (ctx, { id, organizationId, projectId, fields, actor: suppliedActor, auditId, emitSideEffects, versionId, accessoryPlan, internal, now }) => {
     await assertWritesEnabled(ctx, "lineItem");
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, organizationId, "project", "manage_line_items");
@@ -1409,13 +1448,11 @@ export const addCustomNative = mutation({
     // browser-direct caller must not be able to smuggle a real price into a
     // confirmed quote). #1221: only the LIVE version's money is ever gated —
     // an add targeting a non-live version keeps its real price regardless.
-    const defaultToZero = defaultsToZeroOnInsert(project, targetVersionId);
-    if (defaultToZero) {
-      fields.unitPrice = 0;
-      fields.discount = undefined;
-      fields.discountMode = undefined; // #1012: no amount, no entry shape
-      fields.taxRate = undefined; // T3 (#1091) — same lock treatment as discount
-    }
+    const internalVerdict = await resolveInternalOnAdd(ctx, {
+      orgId: organizationId, projectId, versionId: targetVersionId,
+      line: { type: "EQUIPMENT", isCustomItem: true, isOptional: fields.isOptional }, categoryId: fields.categoryId, groupId: fields.groupId, internal,
+    });
+    const defaultToZero = applyAddMoneyRules(fields, internalVerdict.effective, project, targetVersionId);
 
     assertLineMoneyFields(fields); // reject NaN/Infinity/out-of-range before it reaches recalc
     // #1012: `discountMode` describes `discount` — it never lands without one.
@@ -1450,6 +1487,7 @@ export const addCustomNative = mutation({
       lineTotal: computedLineTotal ?? undefined,
       pricedUnderLock: pricedUnderLockOnInsert(defaultToZero),
       accessoryPlan,
+      internal: internalVerdict.own,
       sortOrder,
       createdAt: now,
       updatedAt: now,
@@ -1495,6 +1533,83 @@ export const addCustomNative = mutation({
     return { id };
   },
 });
+
+/** The in-mutation availability / double-booking enforcement for a gear line, shared by `addNative` and the
+ *  warehouse's `addInternalNative` (never a second copy): a kit asset, a dated double-booking, a retired / lost /
+ *  sold asset, or a quantity beyond effective stock refuses. Callers own any `allowOverbook` short-circuit. */
+export async function assertLineAvailable(
+  ctx: MutationCtx,
+  a: { orgId: string; projectId: string; modelId: string; assetId?: string; quantity: number; window: { start: number | null; end: number | null } },
+): Promise<void> {
+  if (a.assetId) await assertAssetAvailable(ctx, { ...a, assetId: a.assetId });
+  else await assertModelStockAvailable(ctx, a);
+}
+
+type AvailabilityArgs = { orgId: string; projectId: string; modelId: string; quantity: number; window: { start: number | null; end: number | null } };
+
+/** Asset branch: (a) kit membership, (b) dated double-booking, (c) permanently unavailable. */
+async function assertAssetAvailable(ctx: MutationCtx, a: AvailabilityArgs & { assetId: string }): Promise<void> {
+  const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", a.assetId)).unique();
+  const own = asset && asset.organizationId === a.orgId ? asset : null;
+  if (own?.kitId) await throwAssetInKit(ctx, own.kitId, a.orgId); // (a) a kit asset must be booked via the kit workflow
+  await assertNoAssetDoubleBooking(ctx, a); // (b)
+  if (own) assertAssetNotRetired(own); // (c)
+}
+
+/** (a) Kit membership — names the kit by tag. */
+async function throwAssetInKit(ctx: MutationCtx, kitId: string, orgId: string): Promise<never> {
+  const kit = await getKitByCuid(ctx, kitId);
+  throw assetInKitError(kit && kit.organizationId === orgId ? kit.assetTag : kitId);
+}
+
+/** (b) Dated double-booking across overlapping projects (legacy line OR unit). */
+async function assertNoAssetDoubleBooking(ctx: MutationCtx, a: AvailabilityArgs & { assetId: string }): Promise<void> {
+  const { start: rentalStart, end: rentalEnd } = a.window;
+  if (rentalStart == null || rentalEnd == null) return;
+  const conflict = await findAssetConflict(ctx, { assetId: a.assetId, orgId: a.orgId, excludeProjectId: a.projectId, rentalStart, rentalEnd });
+  if (conflict) {
+    throw new ConvexError({
+      code: "ASSET_DOUBLE_BOOKED",
+      message: `This asset is booked on ${conflict.projectNumber} — ${conflict.name} during those dates.`,
+    });
+  }
+}
+
+const UNBOOKABLE_ASSET_STATUSES: ReadonlySet<string> = new Set(["RETIRED", "LOST", "SOLD"]);
+
+/** (c) Permanently unavailable (retired / lost / sold). */
+function assertAssetNotRetired(asset: Doc<"assets">): void {
+  const status = asset.status ?? "";
+  if (!UNBOOKABLE_ASSET_STATUSES.has(status)) return;
+  throw new ConvexError({
+    code: "ASSET_UNAVAILABLE",
+    message: `This asset is marked ${status.replace("_", " ").toLowerCase()}.`,
+    hint: status === "LOST"
+      ? "Find the asset and mark it Available, or pick a different one."
+      : "Retired assets cannot be booked. Pick a different asset.",
+  });
+}
+
+/** Model-level branch — enforce quantity against effective stock. */
+async function assertModelStockAvailable(ctx: MutationCtx, a: AvailabilityArgs): Promise<void> {
+  const bundle = await loadModelAvailabilityBundle(ctx, a.modelId, a.orgId);
+  if (!bundle.model) return;
+  const { available, booked, unavailable, totalStock } = computeModelAvailability(bundle, {
+    rentalStart: a.window.start,
+    rentalEnd: a.window.end,
+    excludeProjectId: a.projectId,
+  });
+  if (a.quantity > available) {
+    const detail = unavailable > 0
+      ? `${booked} booked, ${unavailable} unavailable, ${totalStock} total`
+      : `${booked} already booked out of ${totalStock} total`;
+    throw new ConvexError({
+      code: "INSUFFICIENT_STOCK",
+      message: `Only ${available} of ${a.quantity} requested are free during those dates.`,
+      hint: `Stock: ${detail}. Reduce the quantity, change the dates, or add a sub-hire to cover the gap.`,
+    });
+  }
+}
 
 /**
  * addNative — insert an inventory line item (+ atomic accessory expansion via the
@@ -1569,9 +1684,12 @@ export const addNative = mutation({
     justification: v.optional(v.string()),
     // #1221 follow-up — see addCustomNative's identical note.
     versionId: v.optional(v.string()),
+    // Internal lines (FEATUREDOCS/10): the new line is gear the client never sees or pays for. Stored only as `true`;
+    // an Internal line (own flag or its destination section) writes no money at all.
+    internal: v.optional(v.boolean()),
     now: v.number(),
   },
-  handler: async (ctx, { id, organizationId, projectId, fields, includeAccessories, accessoryPlan, allowOverbook, actor: suppliedActor, auditId, versionId, now }) => {
+  handler: async (ctx, { id, organizationId, projectId, fields, includeAccessories, accessoryPlan, allowOverbook, actor: suppliedActor, auditId, versionId, internal, now }) => {
     await assertWritesEnabled(ctx, "lineItem");
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, organizationId, "project", "manage_line_items");
@@ -1591,7 +1709,12 @@ export const addNative = mutation({
     // Adding is structural — never gated. While pricing is locked, a new line
     // still defaults to $0 (server-enforced). #1221: never gated when the
     // target is a non-live version (defaultsToZeroOnInsert's own gate).
-    const defaultToZero = defaultsToZeroOnInsert(addProject, targetVersionId);
+    const internalVerdict = await resolveInternalOnAdd(ctx, {
+      orgId: organizationId, projectId, versionId: targetVersionId,
+      line: { type: fields.type, isCustomItem: false, subHireId: null, isOptional: fields.isOptional }, categoryId: fields.categoryId, groupId: fields.groupId, internal,
+    });
+    if (internalVerdict.effective) clearLineMoney(fields); // Internal: no price, ever, locked or not
+    const defaultToZero = !internalVerdict.effective && defaultsToZeroOnInsert(addProject, targetVersionId);
     if (defaultToZero) {
       fields.unitPrice = 0;
       fields.discount = undefined;
@@ -1636,64 +1759,9 @@ export const addNative = mutation({
     // does, so it's non-breaking for the legit path and self-sufficient for a future
     // browser-direct caller. Sub-hire items never consume our stock (excluded).
     if (fields.type === "EQUIPMENT" && fields.modelId && !allowOverbook) {
-      const { start: rentalStart, end: rentalEnd } = addProjectWindow;
-      const hasDates = rentalStart != null && rentalEnd != null;
-
-      if (fields.assetId) {
-        // (a) Kit membership — a kit asset must be booked via the kit workflow.
-        const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", fields.assetId!)).unique();
-        if (asset && asset.organizationId === organizationId && asset.kitId) {
-          const kit = await getKitByCuid(ctx, asset.kitId!);
-          const kitTag = kit && kit.organizationId === organizationId ? kit.assetTag : asset.kitId;
-          throw assetInKitError(kitTag);
-        }
-        // (b) Dated double-booking across overlapping projects (legacy line OR unit).
-        if (hasDates) {
-          const conflict = await findAssetConflict(ctx, {
-            assetId: fields.assetId,
-            orgId: organizationId,
-            excludeProjectId: projectId,
-            rentalStart,
-            rentalEnd,
-          });
-          if (conflict) {
-            throw new ConvexError({
-              code: "ASSET_DOUBLE_BOOKED",
-              message: `This asset is booked on ${conflict.projectNumber} — ${conflict.name} during those dates.`,
-            });
-          }
-        }
-        // (c) Permanently unavailable (retired / lost).
-        if (asset && asset.organizationId === organizationId && (asset.status === "RETIRED" || asset.status === "LOST" || asset.status === "SOLD")) {
-          throw new ConvexError({
-            code: "ASSET_UNAVAILABLE",
-            message: `This asset is marked ${asset.status.replace("_", " ").toLowerCase()}.`,
-            hint: asset.status === "LOST"
-              ? "Find the asset and mark it Available, or pick a different one."
-              : "Retired assets cannot be booked. Pick a different asset.",
-          });
-        }
-      } else {
-        // Model-level — enforce quantity against effective stock.
-        const bundle = await loadModelAvailabilityBundle(ctx, fields.modelId, organizationId);
-        if (bundle.model) {
-          const { available, booked, unavailable, totalStock } = computeModelAvailability(bundle, {
-            rentalStart,
-            rentalEnd,
-            excludeProjectId: projectId,
-          });
-          if (fields.quantity > available) {
-            const detail = unavailable > 0
-              ? `${booked} booked, ${unavailable} unavailable, ${totalStock} total`
-              : `${booked} already booked out of ${totalStock} total`;
-            throw new ConvexError({
-              code: "INSUFFICIENT_STOCK",
-              message: `Only ${available} of ${fields.quantity} requested are free during those dates.`,
-              hint: `Stock: ${detail}. Reduce the quantity, change the dates, or add a sub-hire to cover the gap.`,
-            });
-          }
-        }
-      }
+      await assertLineAvailable(ctx, {
+        orgId: organizationId, projectId, modelId: fields.modelId, assetId: fields.assetId, quantity: fields.quantity, window: addProjectWindow,
+      });
     }
 
     // Mirrors createLineItem exactly (sortOrder in-mutation, no TOCTOU; permanent
@@ -1709,6 +1777,7 @@ export const addNative = mutation({
       lineTotal: computedLineTotal ?? undefined,
       pricedUnderLock: pricedUnderLockOnInsert(defaultToZero),
       accessoryPlan,
+      internal: internalVerdict.own,
       status: "CONFIRMED",
       sortOrder,
       createdAt: now,
@@ -2338,6 +2407,52 @@ export const resyncProjectKitsNative = mutation({
   },
 });
 
+/** The kit add gates, shared by `addKitNative` and the warehouse's `addInternalNative` (never a second copy):
+ *  (a) a kit that is missing members / in maintenance can't be booked, (b) a dated double-booking (or a borrow clash)
+ *  on an overlapping job refuses. Unconditional: no allowOverbook for kits. */
+export async function assertKitMayBeAdded(
+  ctx: MutationCtx,
+  a: { kit: Doc<"kits">; orgId: string; projectId: string; project: Doc<"projects"> },
+): Promise<void> {
+  const { kit, orgId: organizationId, projectId, project: kitProject } = a;
+  const kitId = kit.id;
+  // (a) Block truly unavailable kits (allow checked-out — the date check handles those).
+  const kitGate = await loadKitBookingGate(ctx, organizationId, kit);
+  if (kitGate.blocksBooking) {
+    throw new ConvexError({
+      code: "KIT_UNAVAILABLE",
+      title: "Kit cannot be added",
+      message: `Kit ${kit.assetTag} is ${kitGate.key.replace("_", " ").toLowerCase()}.`,
+      hint: kitGate.key === "IN_MAINTENANCE"
+        ? "Wait for maintenance to finish, or pick a different kit."
+        : "Complete the kit's missing items before booking it.",
+    });
+  }
+  // (b) Dated double-booking on an overlapping project (parent kit line only).
+  // Gear-committed window, not raw rental dates — see project-window.ts.
+  const { start: kitWinStart, end: kitWinEnd } = getProjectWindow(kitProject);
+  if (kitWinStart != null && kitWinEnd != null) {
+    const conflict = await findKitConflict(ctx, {
+      kitId,
+      orgId: organizationId,
+      excludeProjectId: projectId,
+      rentalStart: kitWinStart,
+      rentalEnd: kitWinEnd,
+      now: Date.now(),
+    });
+    if (conflict) {
+      throw new ConvexError({
+        code: "KIT_DOUBLE_BOOKED",
+        title: "Kit already booked",
+        message: conflict.via === "booking"
+          ? `Kit ${kit.assetTag} is on ${conflict.project.projectNumber ?? conflict.project.id} — ${conflict.project.name ?? ""} during those dates.`
+          : kitBorrowClashMessage(kit.assetTag, conflict),
+        hint: "Pick a different kit, adjust the rental dates, or remove it from the other project.",
+      });
+    }
+  }
+}
+
 /**
  * addKitNative — add a kit to a project: parent line + expanded member child lines
  * (ITEMIZED pricing) via the SHARED createKitLineItemCore (same code createKitLineItem
@@ -2383,9 +2498,12 @@ export const addKitNative = mutation({
     orgDefaultTaxRate: v.optional(v.union(v.number(), v.null())),
     // #1221 follow-up — see addCustomNative's identical note.
     versionId: v.optional(v.string()),
+    // Internal lines (FEATUREDOCS/10): the new line is gear the client never sees or pays for. Stored only as `true`;
+    // an Internal line (own flag or its destination section) writes no money at all.
+    internal: v.optional(v.boolean()),
     now: v.number(),
   },
-  handler: async (ctx, { id, organizationId, projectId, kitId, unitPrice, discount, discountMode, taxRate, pricingMode, groupName, categoryId, groupId, accessoryPlan, kitLabel, emitActivity, actor: suppliedActor, auditId, versionId, now }) => {
+  handler: async (ctx, { id, organizationId, projectId, kitId, unitPrice, discount, discountMode, taxRate, pricingMode, groupName, categoryId, groupId, accessoryPlan, kitLabel, emitActivity, actor: suppliedActor, auditId, versionId, internal, now }) => {
     await assertWritesEnabled(ctx, "lineItem");
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, organizationId, "project", "manage_line_items");
@@ -2399,13 +2517,17 @@ export const addKitNative = mutation({
     // Adding is structural — never gated. While pricing is locked, a new kit
     // still defaults to $0 (server-enforced). #1221: never gated for a
     // non-live target version.
-    const defaultToZero = defaultsToZeroOnInsert(kitProject, targetVersionId);
-    const effectiveUnitPrice = defaultToZero ? 0 : unitPrice;
-    const effectiveDiscount = defaultToZero ? undefined : discount;
+    const internalVerdict = await resolveInternalOnAdd(ctx, {
+      orgId: organizationId, projectId, versionId: targetVersionId, line: { type: "EQUIPMENT" }, categoryId, groupId, internal,
+    });
+    const isInternal = internalVerdict.effective;
+    const defaultToZero = !isInternal && defaultsToZeroOnInsert(kitProject, targetVersionId);
+    const effectiveUnitPrice = isInternal ? undefined : defaultToZero ? 0 : unitPrice;
+    const effectiveDiscount = isInternal || defaultToZero ? undefined : discount;
     // #1012: no amount, no entry shape.
     const effectiveDiscountMode = effectiveDiscount != null ? discountMode : undefined;
     // T3 (#1091) — same lock treatment as discount.
-    const effectiveTaxRate = defaultToZero ? undefined : taxRate;
+    const effectiveTaxRate = isInternal || defaultToZero ? undefined : taxRate;
 
     // Every other add* mutation in this file bounds unitPrice/lineTotal before insert
     // (assertLineMoneyFields) — this one didn't, so a browser caller sending
@@ -2424,41 +2546,7 @@ export const addKitNative = mutation({
     assertAccessoryPlanFields(accessoryPlan);
     if (kit && kit.organizationId === organizationId) {
       await assertKitAccessoryPlanKeys(ctx, organizationId, kitId, accessoryPlan);
-      // (a) Block truly unavailable kits (allow checked-out — the date check handles those).
-      const kitGate = await loadKitBookingGate(ctx, organizationId, kit);
-      if (kitGate.blocksBooking) {
-        throw new ConvexError({
-          code: "KIT_UNAVAILABLE",
-          title: "Kit cannot be added",
-          message: `Kit ${kit.assetTag} is ${kitGate.key.replace("_", " ").toLowerCase()}.`,
-          hint: kitGate.key === "IN_MAINTENANCE"
-            ? "Wait for maintenance to finish, or pick a different kit."
-            : "Complete the kit's missing items before booking it.",
-        });
-      }
-      // (b) Dated double-booking on an overlapping project (parent kit line only).
-      // Gear-committed window, not raw rental dates — see project-window.ts.
-      const { start: kitWinStart, end: kitWinEnd } = getProjectWindow(kitProject);
-      if (kitWinStart != null && kitWinEnd != null) {
-        const conflict = await findKitConflict(ctx, {
-          kitId,
-          orgId: organizationId,
-          excludeProjectId: projectId,
-          rentalStart: kitWinStart,
-          rentalEnd: kitWinEnd,
-          now: Date.now(),
-        });
-        if (conflict) {
-          throw new ConvexError({
-            code: "KIT_DOUBLE_BOOKED",
-            title: "Kit already booked",
-            message: conflict.via === "booking"
-              ? `Kit ${kit.assetTag} is on ${conflict.project.projectNumber ?? conflict.project.id} — ${conflict.project.name ?? ""} during those dates.`
-              : kitBorrowClashMessage(kit.assetTag, conflict),
-            hint: "Pick a different kit, adjust the rental dates, or remove it from the other project.",
-          });
-        }
-      }
+      await assertKitMayBeAdded(ctx, { kit, orgId: organizationId, projectId, project: kitProject });
     }
 
     await createKitLineItemCore(ctx, {
@@ -2466,6 +2554,8 @@ export const addKitNative = mutation({
       discountMode: effectiveDiscountMode, taxRate: effectiveTaxRate, pricingMode, groupName, categoryId, groupId, now,
       accessoryPlan,
       pricedUnderLock: defaultToZero,
+      internal: internalVerdict.own,
+      unpriced: isInternal,
       // Already resolved + validated above — passed straight through so the
       // core doesn't re-resolve (and silently fall back to live) underneath us.
       versionId: targetVersionId,
@@ -2663,11 +2753,14 @@ export const addLineItemSmartNative = mutation({
     emitSideEffects: v.optional(v.boolean()),
     // #1221 follow-up — see addCustomNative's identical note.
     versionId: v.optional(v.string()),
+    // Internal lines (FEATUREDOCS/10): stored only as `true`; an Internal line (own flag or destination section)
+    // writes no money and is never auto-priced.
+    internal: v.optional(v.boolean()),
     now: v.number(),
   },
   handler: async (ctx, {
     id, organizationId, projectId, fields, allowOverbook, forceSeparate, includeAccessories, accessoryPlan,
-    actor: suppliedActor, auditId, emitSideEffects, versionId, now,
+    actor: suppliedActor, auditId, emitSideEffects, versionId, internal, now,
   }) => {
     await assertWritesEnabled(ctx, "lineItem");
     await enforceBrowserWriteLimit(ctx);
@@ -2691,7 +2784,13 @@ export const addLineItemSmartNative = mutation({
     // $0 just because its quantity grew would be a worse surprise than the lock is
     // meant to prevent, but accepting the override would smuggle a real price past it.
     // #1221: never gated for a non-live target version.
-    const defaultToZero = defaultsToZeroOnInsert(smartProject, targetVersionId);
+    const internalVerdict = await resolveInternalOnAdd(ctx, {
+      orgId: organizationId, projectId, versionId: targetVersionId,
+      line: { type: fields.type, isCustomItem: false, subHireId: null, isOptional: fields.isOptional }, categoryId: fields.categoryId, groupId: fields.groupId, internal,
+    });
+    const isInternal = internalVerdict.effective;
+    if (isInternal) clearLineMoney(fields); // Internal: no price, ever, locked or not
+    const defaultToZero = !isInternal && defaultsToZeroOnInsert(smartProject, targetVersionId);
 
     assertLineMoneyFields(fields); // reject NaN/Infinity/out-of-range before it reaches recalc
     assertLineItemFields(fields); // description/subhireOrderNumber length bounds (R-8.6.2)
@@ -2790,6 +2889,7 @@ export const addLineItemSmartNative = mutation({
           (li.groupId ?? null) === (fields.groupId ?? null) &&
           (li.categoryId ?? null) === (fields.categoryId ?? null) &&
           !li.isKitChild &&
+          (li.internal === true) === (internalVerdict.own === true) &&
           li.subHireId == null &&
           li.status !== "CANCELLED",
       );
@@ -2838,7 +2938,14 @@ export const addLineItemSmartNative = mutation({
           pricedUnderLock: mergeUnitPriceInput != null ? false : existing.pricedUnderLock,
           updatedAt: now,
         } as Record<string, unknown>);
-        await ctx.db.patch(existing._id, mergeSet);
+        // An Internal line holds no money: only its quantity / notes move.
+        if (isInternal) {
+          const moneyFree: Record<string, unknown> = withoutLineMoney(mergeSet);
+          delete moneyFree.pricedUnderLock;
+          await ctx.db.patch(existing._id, moneyFree);
+        } else {
+          await ctx.db.patch(existing._id, mergeSet);
+        }
         // The merged line grew — its accessory children must grow with it.
         await rescaleAccessoriesOnQuantityChange(ctx, existing._id, existing.quantity ?? 0);
 
@@ -2911,14 +3018,14 @@ export const addLineItemSmartNative = mutation({
       // it (deliberately its own branch, not folded into computeBlendedCharge).
       // No fallback chain (spec decision): an unset salePrice requires manual
       // entry, same as today's unset dailyRate/weeklyRate falls through to $0.
-      if (!defaultToZero && fields.modelId && fields.unitPrice == null) {
+      if (!defaultToZero && !isInternal && fields.modelId && fields.unitPrice == null) {
         const model = await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", fields.modelId!)).first();
         if (model && model.organizationId === organizationId && model.salePrice != null) {
           autoUnitPrice = model.salePrice;
         }
       }
       autoDuration = 1;
-    } else if (!defaultToZero && fields.modelId && fields.unitPrice == null) {
+    } else if (!defaultToZero && !isInternal && fields.modelId && fields.unitPrice == null) {
       const [model, proj] = await Promise.all([
         ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", fields.modelId!)).first(),
         ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", projectId)).first(),
@@ -2977,6 +3084,7 @@ export const addLineItemSmartNative = mutation({
       categoryId: fields.categoryId || undefined,
       groupId: fields.groupId || undefined,
       accessoryPlan,
+      internal: internalVerdict.own,
       status: "CONFIRMED",
       sortOrder,
       createdAt: now,

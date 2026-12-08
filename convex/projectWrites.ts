@@ -1362,6 +1362,7 @@ type SrcLine = {
   saleMode?: string;
   /** #1249 — the ROI opt-out, carried through duplicate/save-as-template. */
   excludeFromRoi?: boolean;
+  internal?: boolean;
   /** BK-E4 — billed beside its group's bundle, carried through duplicate/save-as-template. */
   chargeAsExtra?: boolean;
 };
@@ -1477,6 +1478,7 @@ export async function duplicateCore(
         versionId: newVersionId,
         lineageId: nid,
         name: cat.name,
+        ...(cat.internal === true ? { internal: true } : {}),
         sortOrder: cat.sortOrder ?? 0,
         createdAt: now,
         updatedAt: now,
@@ -1503,6 +1505,7 @@ export async function duplicateCore(
         ...(group.description != null ? { description: group.description } : {}),
         ...(group.quantity != null ? { quantity: group.quantity } : {}),
         ...(group.price != null ? { price: group.price } : {}),
+        ...(group.internal === true ? { internal: true } : {}),
         ...(group.suggestedPrice != null ? { suggestedPrice: group.suggestedPrice } : {}),
         sortOrder: group.sortOrder ?? 0,
         createdAt: now,
@@ -1578,6 +1581,8 @@ export async function duplicateCore(
         // start counting gear its source had excluded. Only `true` is copied,
         // matching the absent-means-included representation everywhere else.
         ...(li.excludeFromRoi === true ? { excludeFromRoi: true } : {}),
+        // Internal lines (convex/lib/internalLine.ts): the own flag is part of what the line IS, so a copy keeps it.
+        ...(li.internal === true ? { internal: true } : {}),
         // BK-E4 — "Charge as extra" (billed beside its group's bundle) is part of what the line IS, so a copy keeps it.
         ...(li.chargeAsExtra === true ? { chargeAsExtra: true } : {}),
         // A text line is words and a place, nothing else: no child flag, no status (convex/lib/textLine.ts).
@@ -1613,6 +1618,7 @@ export async function duplicateCore(
           ...(child.discount != null ? { discount: Number(child.discount) } : {}),
           ...(child.lineTotal != null ? { lineTotal: Number(child.lineTotal) } : {}),
           ...(child.excludeFromRoi === true ? { excludeFromRoi: true } : {}),
+          ...(child.internal === true ? { internal: true } : {}),
           ...(child.sortOrder != null ? { sortOrder: child.sortOrder } : {}),
           ...(child.groupName != null ? { groupName: child.groupName } : {}),
           ...(child.notes != null ? { notes: child.notes } : {}),
@@ -1829,6 +1835,8 @@ export const saveAsTemplateNative = mutation({
         // start counting gear its source had excluded. Only `true` is copied,
         // matching the absent-means-included representation everywhere else.
         ...(li.excludeFromRoi === true ? { excludeFromRoi: true } : {}),
+        // Internal lines (convex/lib/internalLine.ts): the own flag is part of what the line IS, so a copy keeps it.
+        ...(li.internal === true ? { internal: true } : {}),
         // BK-E4 — "Charge as extra" (billed beside its group's bundle) is part of what the line IS, so a copy keeps it.
         ...(li.chargeAsExtra === true ? { chargeAsExtra: true } : {}),
         // A text line is words and a place, nothing else: no child flag, no status (convex/lib/textLine.ts).
@@ -1856,6 +1864,7 @@ export const saveAsTemplateNative = mutation({
           ...(child.discount != null ? { discount: Number(child.discount) } : {}),
           ...(child.lineTotal != null ? { lineTotal: Number(child.lineTotal) } : {}),
           ...(child.excludeFromRoi === true ? { excludeFromRoi: true } : {}),
+          ...(child.internal === true ? { internal: true } : {}),
           ...(child.sortOrder != null ? { sortOrder: child.sortOrder } : {}),
           ...(child.groupName != null ? { groupName: child.groupName } : {}),
           ...(child.notes != null ? { notes: child.notes } : {}),

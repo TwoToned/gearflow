@@ -88,9 +88,16 @@ export interface CategoryForStructuring {
    * Optional so fixtures/callers that predate it stay valid; absent = none.
    */
   subtitle?: string | null;
+  /**
+   * The DERIVED Internal verdict (`buildInternalIndex`), never the stored flag. Only read when
+   * `StructureOptions.omitInternal` is on. Absent = not internal.
+   */
+  internal?: boolean;
   groups: Array<{
     id: string;
     title: string;
+    /** DERIVED Internal verdict for the group (own flag or its category's). */
+    internal?: boolean;
     description: string | null;
     quantity: number;
     price: number | null;
@@ -145,6 +152,13 @@ export interface StructureOptions {
    */
   byContainer?: boolean;
   containers?: ContainerForStructuring[];
+  /**
+   * Quote / invoice / Client view: drop every Internal row first (a line, its text lines, an Internal
+   * Project Group with its members, an Internal category with its head). It reads the DERIVED `internal`
+   * verdict stamped by `buildDocumentLineItemData`, never a stored flag. Warehouse docs leave it off:
+   * they still list Internal gear. A category left with no rows is skipped by the loop below.
+   */
+  omitInternal?: boolean;
 }
 
 /**
@@ -190,11 +204,13 @@ export function getPackerSortOrder(): (
  * the same separation on the delivery docket.
  */
 export function structureLineItems(
-  inputLineItems: DocumentLineItem[],
-  categories: CategoryForStructuring[] | undefined,
+  allLineItems: DocumentLineItem[],
+  allCategories: CategoryForStructuring[] | undefined,
   options: StructureOptions = {},
   subHireGroups: SubHireGroupForStructuring[] = [],
 ): DocumentLineItem[] {
+  const inputLineItems = options.omitInternal ? allLineItems.filter((li) => li.internal !== true) : allLineItems;
+  const categories = options.omitInternal ? withoutInternalSections(allCategories) : allCategories;
   // Warehouse docs (expand / byContainer) never print a text line: they re-order
   // rows into packer-walk / case order, so a positional note would land beside
   // the wrong gear. See the file header.
@@ -469,4 +485,11 @@ export function structureLineItems(
 /** Drop text lines (warehouse docs never print them — see the file header). */
 function withoutTextLines(items: DocumentLineItem[]): DocumentLineItem[] {
   return items.some(isTextLine) ? items.filter((li) => !isTextLine(li)) : items;
+}
+
+/** Drop Internal categories and Internal groups (omit mode). Their members are dropped by the line verdict. */
+function withoutInternalSections(categories: CategoryForStructuring[] | undefined): CategoryForStructuring[] | undefined {
+  return categories
+    ?.filter((c) => c.internal !== true)
+    .map((c) => (c.groups.some((g) => g.internal === true) ? { ...c, groups: c.groups.filter((g) => g.internal !== true) } : c));
 }

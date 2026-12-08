@@ -367,3 +367,10 @@ changed.
   a group still collapses by default, a disclosed member appears with its
   quantity and no price, undisclosed siblings stay hidden, and a warehouse doc
   is unaffected.
+
+## Internal and rollup / disclosure / extras
+An Internal category, group or line (FEATUREDOCS/10) is removed from the document before rollup arithmetic: it is not in a
+rolled-up category's subtotal and never prints a row, a disclosed member or a "charge as extra" row. Internal and Charge as
+extra exclude each other (`INTERNAL_OPTIONAL_CONFLICT`; `canChargeAsExtra(line, { internal })`), and a priced group's bundle
+price is the bundle of its non-Internal members only. An Internal section holds only Internal-safe lines
+(`INTERNAL_SECTION_MIXED`: no billable or Optional line may live in it). Warehouse documents still list Internal members.

@@ -591,7 +591,14 @@ export async function buildDocumentData(
     ? structureLineItems(
         rawLineItems,
         categories,
-        { expandProjectGroups, packerSort, byContainer, containers: containerData?.containers },
+        {
+          expandProjectGroups,
+          packerSort,
+          byContainer,
+          containers: containerData?.containers,
+          // Internal gear never reaches the client; warehouse docs still list it.
+          omitInternal: docType === "quote" || docType === "invoice",
+        },
         subHireGroups,
       )
     : invoiceContext.lines.map(invoiceLineToDocumentLineItem);

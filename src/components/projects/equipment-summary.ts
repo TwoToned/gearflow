@@ -13,7 +13,9 @@
  * (CLAUDE.md "$0 is a PRICE"). Cost is only ever read from a sub-hire group,
  * and is `null` whenever the server did not send it. A text line (words only,
  * convex/lib/textLine.ts) is never a line here: not in `n lines`, `n short`,
- * `n unpriced` or the subtotal.
+ * `n unpriced` or the subtotal. An INTERNAL line or group (convex/lib/internalLine.ts: gear the client is never
+ * quoted or billed for) is never in the subtotal or `n unpriced`; it is only counted, as `internal` (a count, never
+ * money). The stamped `internal` on each row is the DERIVED verdict, inherited ones included.
  */
 import { isUnpricedLine, softShort } from "@/lib/equipment-row-model";
 import { billsAsGroupExtra } from "../../../convex/lib/groupExtra";
@@ -45,6 +47,8 @@ export interface BucketSummary {
   shortHard: boolean;
   /** Loose lines and groups still without a price (members of a group are priced by the bundle, never counted). */
   unpriced: number;
+  /** Internal gear lines (loose lines and group members, by any source): a count only, never a sum. */
+  internal: number;
   /** Derived subtotal; `null` when nothing in the bucket is priced. */
   amount: number | null;
   /** Sub-hire groups' charge; `null` when there are none. */
@@ -61,6 +65,8 @@ const shortOf = (map: OverbookedMap, item: LineItemData): number => {
 
 /** A Project Group's derived charge: its bundle (`price x qty - discount`) plus any custom extras it bills on top. */
 export function groupAmount(g: GroupData): number | null {
+  // An Internal group bills nothing (and neither do its members).
+  if (g.internal) return null;
   const price = num(g.price);
   const bundle = Math.max(0, (price ?? 0) * (g.quantity ?? 0) - (num(g.discount) ?? 0));
   // The ONE rule for what bills beside (or, in an unpriced group, instead of) the bundle: convex/lib/groupExtra.ts.
@@ -86,7 +92,7 @@ export function summarizeBucket(
   const shortHard = all.some((i) => shortOf(overbookedMap, i) > 0 && !softShort(overbookedMap[i.id]!));
   const hire = subHireTotals(subHireGroups);
   const amount = sumOrNull([
-    ...lines.filter((i) => !i.isOptional).map((i) => num(i.lineTotal)),
+    ...lines.filter((i) => !i.isOptional && !i.internal).map((i) => num(i.lineTotal)),
     ...groups.map(groupAmount),
     hire.charge,
   ]);
@@ -96,7 +102,8 @@ export function summarizeBucket(
     shortLines: shorts.filter((s) => s > 0).length,
     shortHard,
     // Members of a group are priced by its bundle, so only loose lines and the groups themselves count.
-    unpriced: lines.filter(isUnpricedLine).length + groups.filter((g) => num(g.price) == null).length,
+    unpriced: lines.filter(isUnpricedLine).length + groups.filter((g) => !g.internal && num(g.price) == null).length,
+    internal: all.filter((i) => i.internal).length,
     amount,
     subHireCharge: hire.charge,
     subHireCost: hire.cost,
@@ -137,6 +144,7 @@ export function summarizeJob(input: EquipmentSummaryInput): BucketSummary {
     shortLines: parts.reduce((s, p) => s + p.shortLines, 0),
     shortHard: parts.some((p) => p.shortHard),
     unpriced: parts.reduce((s, p) => s + p.unpriced, 0),
+    internal: parts.reduce((s, p) => s + p.internal, 0),
     amount: sumOrNull((p) => p.amount),
     subHireCharge: sumOrNull((p) => p.subHireCharge),
     subHireCost: allCostKnown ? sumOrNull((p) => p.subHireCost) : null,

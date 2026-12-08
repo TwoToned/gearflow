@@ -15,7 +15,7 @@ import { accessoryFacts, casesText, lineTag, statusFlagsFor, subLineFor, tagsTex
 import type { RowFacts, SkippedAccessory } from "@/lib/warehouse-row-facts-view";
 import { getStatusIntent } from "@/lib/status-colors";
 import { isInternalStockLine } from "@/lib/warehouse-subhire-filter";
-import { GEAR_STAGE_LABELS } from "@/lib/vocabulary";
+import { GEAR_STAGE_LABELS, INTERNAL_LABEL } from "@/lib/vocabulary";
 
 /** The job page's stage filter keys (spec §9.2). `closeout` has no gear rows. */
 export type JobStage = "pick" | "prepped" | "out" | "returned" | "deprepped";
@@ -108,8 +108,14 @@ function kindTagOf(li: LineItem): RowKindTag | undefined {
   return undefined;
 }
 
+/** The tag column's text with a muted `Internal` word after it on an Internal row (`—` gives way to it). */
+function withInternalWord(text: string, li: LineItem): string {
+  if (!li.internal) return text;
+  return text === "—" ? INTERNAL_LABEL : `${text} · ${INTERNAL_LABEL}`;
+}
+
 function tagsOf(li: LineItem): string[] {
-  const tags = [li.asset?.assetTag ?? li.bulkAsset?.assetTag, li.kit?.assetTag, li.subHireId && li.supplier?.name ? `via ${li.supplier.name}` : null];
+  const tags = [li.asset?.assetTag ?? li.bulkAsset?.assetTag, li.kit?.assetTag, li.subHireId && li.supplier?.name ? `via ${li.supplier.name}` : null, li.internal ? INTERNAL_LABEL : null];
   return tags.filter((t): t is string => !!t);
 }
 
@@ -218,7 +224,7 @@ function derivedCells(li: LineItem, ctx: JobRowsCtx): Partial<LineRowData> {
   return {
     subtitle: relocatedSubLine(li, ctx) ?? subLineFor(li, { pick, short, labelById: ctx.containerLabelById, facts: ctx.facts, formatDay: ctx.formatDay }),
     statusFlags: statusFlagsFor(li, { short, pick, facts: ctx.facts }),
-    tagsCell: { tags: tagsText(li), cases: casesText(li, ctx.containerLabelById) },
+    tagsCell: { tags: withInternalWord(tagsText(li), li), cases: casesText(li, ctx.containerLabelById) },
     chips: unitChipsFor(li, ctx.containerLabelById, ctx.onScanUnit, { facts: ctx.facts, menu: ctx.menus?.unit ? (u) => ctx.menus!.unit!(li, u) : undefined }),
     menu: ctx.menus?.line?.(li),
   };

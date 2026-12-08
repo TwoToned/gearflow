@@ -237,6 +237,8 @@ export function useLineItemWrites() {
   const undoRoiManyM = useMutation(api.lineItemRoiWrites.undoRoiExclusionManyNative);
   const chargeAsExtraM = useMutation(api.lineItemGroupExtraWrites.setChargeAsExtraNative);
   const undoChargeAsExtraM = useMutation(api.lineItemGroupExtraWrites.undoChargeAsExtraNative);
+  const internalM = useMutation(api.lineItemInternalWrites.setInternalNative);
+  const undoInternalM = useMutation(api.lineItemInternalWrites.undoInternalNative);
   const duplicateM = useMutation(api.lineItemDuplicateWrites.duplicateLineNative);
   const undoDuplicateM = useMutation(api.lineItemDuplicateWrites.undoDuplicateLineNative);
   const kitPricingM = useMutation(api.kitPricingWrites.setKitPricingModeNative);
@@ -287,6 +289,7 @@ export function useLineItemWrites() {
           includeAccessories: opts.includeAccessories,
           accessoryPlan: opts.accessoryPlan,
           versionId: opts.versionId,
+          internal: parsed.internal === true ? true : undefined,
           actor: actor(),
           auditId: createId(),
           emitSideEffects: true,
@@ -321,6 +324,7 @@ export function useLineItemWrites() {
           fields: buildCustomAddFields(parsed, opts?.groupName, lineTotal),
           versionId: opts?.versionId,
           accessoryPlan: opts?.accessoryPlan,
+          internal: parsed.internal === true ? true : undefined,
           actor: actor(),
           auditId: createId(),
           emitSideEffects: true,
@@ -354,6 +358,8 @@ export function useLineItemWrites() {
         versionId?: string;
         /** Which of the kit's extras go on this job (absent = Defaults on, Optionals off). */
         accessoryPlan?: AccessoryPlanInput;
+        /** Internal: the kit is gear the client never sees or pays for. */
+        internal?: boolean;
       },
     ): Promise<{ id: string }> => {
       try {
@@ -373,6 +379,7 @@ export function useLineItemWrites() {
           kitLabel: opts.kitLabel,
           versionId: opts.versionId,
           accessoryPlan: opts.accessoryPlan,
+          internal: opts.internal === true ? true : undefined,
           emitActivity: true,
           actor: actor(),
           auditId: createId(),
@@ -626,6 +633,29 @@ export function useLineItemWrites() {
     undoChargeAsExtra: async (id: string, forwardAuditId: string): Promise<{ id: string }> => {
       try {
         return await undoChargeAsExtraM({ orgId: requireOrg(), id, forwardAuditId, actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+
+    /** `Mark internal` / `Make it billable` on lines, ONE Project Group or ONE category: ONE write (refused `PRICING_LOCKED`
+     *  when it would move a priced row on a locked live version, the server's message names them), ONE exact ids-only Undo.
+     *  See convex/lineItemInternalWrites.ts. */
+    setInternal: async (
+      projectId: string,
+      target: "lines" | "group" | "category",
+      ids: string[],
+      internal: boolean,
+    ): Promise<{ auditId: string; changed: number }> => {
+      try {
+        return await internalM({ orgId: requireOrg(), projectId, target, ids, internal, auditId: createId(), actor: actor(), now: Date.now() });
+      } catch (e) {
+        throw mapNativeWriteError(e);
+      }
+    },
+    undoInternal: async (auditId: string): Promise<{ restored: number }> => {
+      try {
+        return await undoInternalM({ orgId: requireOrg(), auditId, actor: actor(), now: Date.now() });
       } catch (e) {
         throw mapNativeWriteError(e);
       }

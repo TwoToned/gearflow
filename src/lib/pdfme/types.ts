@@ -40,6 +40,11 @@ export type TestTagReportType =
 /** Line item structure passed to plugins (post-serialization, post-enrichment) */
 export interface DocumentLineItem {
   id: string;
+  /**
+   * DERIVED Internal verdict (`buildInternalIndex`, convex/lib/internalLine.ts), stamped by
+   * `buildDocumentLineItemData`. Never the stored flag. `structureLineItems({ omitInternal })` reads it.
+   */
+  internal?: boolean;
   description: string | null;
   quantity: number;
   checkedOutQuantity: number;

@@ -27,7 +27,7 @@ import { EquipmentFooter } from "./equipment-footer";
 import { EquipmentToolbar } from "./equipment-toolbar";
 import { indexSelectableLines, selectedBulk } from "./equipment-bulk";
 import { summarizeJob } from "./equipment-summary";
-import { useEquipmentBulkWrites, useEquipmentLineCopyWrites } from "./use-equipment-bulk-writes";
+import { InternalWriteFailed, runBulkEdit, useEquipmentBulkWrites, useEquipmentLineCopyWrites } from "./use-equipment-bulk-writes";
 import { useEquipmentFilter } from "@/hooks/use-equipment-filter";
 import { bulkEquipmentDetail } from "@/lib/row-actions/bulk-equipment";
 import { EquipmentClientView } from "./equipment-client-view";
@@ -1110,17 +1110,27 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
   });
 
   const bulkEditMut = useServerMutation({
-    mutationFn: ({ ids, patch }: { ids: string[]; patch: BulkLineItemPatch }) => {
+    mutationFn: async ({ ids, patch, internal }: { ids: string[]; patch: BulkLineItemPatch; internal?: boolean }) => {
       if (!lineItemWrites.enabled) throw new Error("Not ready — try again in a moment.");
-      return lineItemWrites.updateMany(ids, patch);
+      return runBulkEdit({
+        ids,
+        patch,
+        internal,
+        hasPatch: Object.keys(patch).length > 0,
+        setInternal: (_ids, next) => lineCopyWrites.setInternal("lines", ids, next, `${ids.length} item${ids.length === 1 ? "" : "s"}`),
+        updateMany: () => lineItemWrites.updateMany(ids, patch),
+      });
     },
-    onSuccess: (r: { updated: number; skipped: number }) => {
+    onSuccess: (r: { updated: number; skipped: number } | null) => {
       invalidate();
       selection.clear();
       setBulkEditOpen(false);
-      toast.success(`Updated ${r.updated} item${r.updated === 1 ? "" : "s"}`);
+      if (r) toast.success(`Updated ${r.updated} item${r.updated === 1 ? "" : "s"}`);
     },
-    onError: (e: Error) => toast.error(e.message),
+    // The Internal write already showed its own error: nothing more to say, and the dialog / selection stay.
+    onError: (e: Error) => {
+      if (!(e instanceof InternalWriteFailed)) toast.error(e.message);
+    },
   });
 
   const bulkMoveMut = useServerMutation({
@@ -1388,6 +1398,9 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     inlineUpdate: handleInlineLineItemUpdate,
     setSaleSource: canDragEquipment && canUpdateAsset ? lineCopyWrites.setSaleSource : undefined,
   });
+  // The row menu, the edit dialog and the phone row sheet all flip a line's OWN Internal flag through this one closure.
+  const toggleLineInternal = (item: LineItemData) =>
+    lineCopyWrites.setInternal("lines", [item.id], !item.internal, item.description || item.model?.name || "The item");
   const handlers: EquipmentHandlers = {
     commentOn: lineExtras.commentOn,
     sellFromFleet: lineExtras.sellFromFleet,
@@ -1398,6 +1411,14 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
     duplicateLine: canDragEquipment ? (item) => void lineCopyWrites.duplicateLine(item.id) : undefined,
     // Money: absent on a locked job (the server refuses it too).
     setChargeAsExtra: canDragEquipment && !moneyLocked ? (item, extra) => void lineCopyWrites.setChargeAsExtra(item.id, extra) : undefined,
+    // Not hidden on a locked job: the server decides (PRICING_LOCKED names the priced rows) and the toast shows its message.
+    toggleLineInternal: canDragEquipment ? (item) => void toggleLineInternal(item) : undefined,
+    toggleGroupInternal: canDragEquipment
+      ? (group) => void lineCopyWrites.setInternal("group", [group.id], !group.internal, group.title)
+      : undefined,
+    toggleCategoryInternal: canDragEquipment
+      ? (cat) => void lineCopyWrites.setInternal("category", [cat.id], !cat.internal, cat.name)
+      : undefined,
     syncKit: canDragEquipment ? (item) => void lineCopyWrites.syncKit(item.id) : undefined,
     // Pricing is locked on a locked job: the verb is absent then (the server refuses it too).
     setKitPricing: canDragEquipment && !moneyLocked ? (item, to) => void lineCopyWrites.setKitPricing(item.id, to) : undefined,
@@ -1883,6 +1904,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
             .catch((e: Error) => toast.error(e.message));
         }}
         onToggleRoi={(line) => toggleRoiExclusionMut.mutate({ item: line })}
+        onToggleInternal={canDragEquipment ? toggleLineInternal : undefined}
         kitHasAccessories={!!editLineItem?.kitId && kitsWithAccessories.has(editLineItem.kitId)}
         onEditAccessories={(line) => {
           // The ONE accessory editor (spec §7.2): swap this dialog for it.
@@ -1947,6 +1969,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
         onSave={saveRowSheet}
         onEditDetails={(item) => handlers.editLine(item, {})}
         onSubHireShortfall={handlers.subHireShortfall}
+        onToggleInternal={handlers.toggleLineInternal}
       />
 
       {/* Shortfall → sub-hire sheet (row ⋯ › "Sub-hire shortfall") */}
@@ -2015,7 +2038,7 @@ export function EquipmentTab({ projectId, rentalStartDate, rentalEndDate, autoOp
         onOpenChange={setBulkEditOpen}
         count={selectedLineItemIds.length}
         isPending={bulkEditMut.isPending}
-        onSubmit={(patch) => bulkEditMut.mutate({ ids: selectedLineItemIds, patch })}
+        onSubmit={(patch, internal) => bulkEditMut.mutate({ ids: selectedLineItemIds, patch, internal })}
         locked={moneyLocked}
         lockReason={lockReason}
         onUnlockExit={scrollToLockStrip}

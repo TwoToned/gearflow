@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import type { LineItemData } from "@/components/projects/equipment-row-types";
-import { equipmentRowModel, rowKind, stageOf } from "./equipment-row-model";
+import { equipmentRowModel, isUnpricedLine, rowKind, stageOf } from "./equipment-row-model";
 
 const line = (over: Partial<LineItemData> = {}): LineItemData => ({
   id: "l1",
@@ -122,5 +122,19 @@ describe("equipmentRowModel", () => {
       { plannedCaseLabel: "LX-04" },
     );
     expect(m.subtitle).toBe("LX-01 · → LX-04 · accessories 1 · gel in bag · price set by hand");
+  });
+
+  it("an Internal line says `Internal` where a price would be, instead of Unpriced / Added after lock", () => {
+    const m = equipmentRowModel(line({ internal: true, internalSource: "line", pricedUnderLock: true, unitPrice: 0, lineTotal: 0 }));
+    expect(m.facts.unit).toEqual({ kind: "text", label: "Internal" });
+    expect(m.facts.total).toEqual({ kind: "text", label: "Internal" });
+    expect(m.flags.map((f) => f.label)).toEqual(["Internal"]);
+    expect(isUnpricedLine(line({ internal: true, unitPrice: null, lineTotal: null }))).toBe(false);
+    expect(isUnpricedLine(line({ unitPrice: null, lineTotal: null }))).toBe(true);
+  });
+
+  it("an inherited verdict names its source in the flag", () => {
+    expect(equipmentRowModel(line({ internal: true, internalSource: "category" })).flags.map((f) => f.label)).toEqual(["Internal (from category)"]);
+    expect(equipmentRowModel(line({ internal: true, internalSource: "parent" })).flags.map((f) => f.label)).toEqual(["Internal (from kit)"]);
   });
 });

@@ -120,6 +120,23 @@ const ASSET_WRITE_ERROR_MAP: Record<
     message: "This job's pricing is locked. Clear the lock (job header) to edit money fields.",
     hint: "An admin/owner/manager or this job's assigned PM can clear it — it's logged and auditable.",
   },
+  // Internal lines (convex/lineItemInternalWrites.ts): the server's own message names the fix, so it is shown as sent.
+  INTERNAL_OPTIONAL_CONFLICT: {
+    title: "Can't be Internal",
+    message: "An Optional or Charge-as-extra line is offered to the client, so it cannot be Internal.",
+  },
+  INTERNAL_TYPE_NOT_ALLOWED: {
+    title: "Can't be Internal",
+    message: "Only gear and custom items can be Internal.",
+  },
+  INTERNAL_SECTION_MIXED: {
+    title: "Can't make this Internal",
+    message: "This section holds items that must stay visible to the client.",
+  },
+  INTERNAL_INHERITED: {
+    title: "Follows its parent",
+    message: "This item follows its parent or section. Change the parent instead.",
+  },
   // UX Phase 8: Make-live's Undo is checked against the live pointer it expects.
   VERSION_CHANGED: {
     title: "Can't undo",

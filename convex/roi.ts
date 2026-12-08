@@ -5,6 +5,7 @@ import { callerMayRead, getAuthContext, isAgentNoFinancials, redactFields, requi
 import { MODEL_COST_FIELDS } from "./lib/gearCostFields";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { liveRows } from "./lib/versionScope";
+import { buildInternalIndex } from "./lib/internalLine";
 
 /**
  * Model ROI reporting, read off the allocation the recalc pass already wrote.
@@ -380,17 +381,21 @@ export const zeroPricedGroups = query({
         break;
       }
       // LIVE-ONLY (#1228).
-      const [groups, lines] = await Promise.all([
+      const [groups, lines, categories] = await Promise.all([
         liveRows(ctx, p, "projectGroups"),
         liveRows(ctx, p, "projectLineItems"),
+        liveRows(ctx, p, "projectCategories"),
       ]);
-      rowsRead += groups.length + lines.length;
+      rowsRead += groups.length + lines.length + categories.length;
+      // Internal groups / lines are never billed, so they are never an "unpriced group" gap.
+      const internal = buildInternalIndex(lines, groups, categories);
 
       for (const g of groups) {
-        if (Number(g.price ?? 0) > 0) continue;
+        if (Number(g.price ?? 0) > 0 || internal.internalGroupIds.has(g.id)) continue;
         const gearLines = lines.filter(
           (l) =>
             l.groupId === g.id &&
+            !internal.internalLineIds.has(l.id) &&
             l.status !== "CANCELLED" &&
             l.isOptional !== true &&
             l.isCustomItem !== true &&

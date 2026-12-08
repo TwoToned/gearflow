@@ -701,6 +701,10 @@ export async function createKitLineItemCore(
      *  path (no project doc in scope, no lock guard) omits it and gets the
      *  old LIVE-ONLY behaviour unchanged. */
     versionId?: string;
+    /** The kit line's OWN Internal flag (only ever `true`). */
+    internal?: true;
+    /** Internal by ANY source (own flag or the destination section): the kit and its members carry no price. */
+    unpriced?: boolean;
     now: number;
   },
 ): Promise<{ id: string }> {
@@ -725,13 +729,14 @@ export async function createKitLineItemCore(
       groupName: a.groupName, categoryId: a.categoryId, groupId: a.groupId, status: "CONFIRMED",
       pricedUnderLock: pricedUnderLockOnInsert(a.pricedUnderLock),
       accessoryPlan: a.accessoryPlan,
+      internal: a.internal,
       createdAt: a.now, updatedAt: a.now,
     });
 
     // ITEMIZED members are priced like any gear line (date-blended day/week charge, kitMemberPricing) and the kit
     // line carries their sum (syncItemizedKitTotal, below). A kit on a pricing-locked LIVE version, or one the
     // caller already defaulted to $0, leaves its members unpriced too: the lock holds and nothing bills.
-    const window = a.pricedUnderLock ? null : await memberPricingWindow(ctx, { projectId: a.projectId, organizationId: a.organizationId, versionId, pricingMode: a.pricingMode });
+    const window = a.pricedUnderLock || a.unpriced ? null : await memberPricingWindow(ctx, { projectId: a.projectId, organizationId: a.organizationId, versionId, pricingMode: a.pricingMode });
     const serialized = await ctx.db.query("kitSerializedItems").withIndex("by_kitId", (q) => q.eq("kitId", a.kitId)).collect();
     for (const si of serialized) {
       const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", si.assetId)).unique();

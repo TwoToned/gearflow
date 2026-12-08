@@ -65,6 +65,7 @@ For the file-by-file breakdown of where each concept lives, see the
 | **Unlock session** | A project-level `{ scope: FINANCIAL \| FULL }` session (`projectUnlockSessions`) opened with a required justification; while open, gated writes pass and are audit-tagged with the session id. Closed via "Save & relock" (commit) or "Discard changes" (restore from the session's opening snapshot). |
 | **Project snapshot** | A versioned, whole-project capture (`projectSnapshots` + `projectSnapshotEntries`) taken on every crossing into CONFIRMED/COMPLETED and at every unlock-session open — the source for the Versions/diff UI and for an unlock session's discard restore. |
 | **Justification** | A required, bounded (10–1000 char) free-text reason persisted to the audit row's `metadata` for a structural mutation on a JUSTIFY-tier (ON_SITE+) project, or for opening an unlock session / reverting out of a hard lock. |
+| **Internal line** | Gear (or a group / category / sub-hire item) flagged `internal: true` (stored only as `true`; absent = billable): stocked, prepped and held like any gear but never quoted, invoiced or counted as revenue. The verdict is derived and inherited line → group → category → kit/accessory parent (`convex/lib/internalLine.ts`); UI word **Internal** (`Internal (from category\|group\|kit)` when inherited). See [10-projects.md](../FEATUREDOCS/10-projects.md). |
 
 ## Documented aliases
 

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Eye, EyeOff, Package, Pencil, Plus, Sparkles, Trash2, Type } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, Package, Pencil, Plus, ReceiptText, Sparkles, Trash2, Type, Wrench } from "lucide-react";
 
 import type { CategoryPricingDisplay } from "@/lib/category-pricing-display";
 import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primitives/types";
@@ -8,6 +8,8 @@ export interface CategoryActionRow {
   pricingDisplay?: CategoryPricingDisplay;
   /** The category's own subtitle (null / absent = none): the menu says `Add a subtitle…` or `Edit subtitle…`. */
   subtitle?: string | null;
+  /** The category's OWN Internal flag (a category has no inherited source). */
+  internal?: boolean | null;
 }
 
 export interface CategoryActionCtx {
@@ -23,6 +25,8 @@ export interface CategoryActionCtx {
   onMoveUp?: () => void;
   onMoveDown?: () => void;
   onSetPricingDisplay?: (next: CategoryPricingDisplay) => void;
+  /** `Mark internal` / `Make it billable` (`setInternalNative`, target category). Absent when the caller cannot edit lines. */
+  onToggleInternal?: () => void;
   /** Opens `DeleteCategoryDialog`, which says what happens downstream (no inline confirm). */
   onRemove?: () => void;
 }
@@ -45,6 +49,13 @@ function pricingEntry(row: CategoryActionRow, ctx: CategoryActionCtx): Entry {
   };
 }
 
+function internalEntry(row: CategoryActionRow, ctx: CategoryActionCtx): Entry {
+  if (!ctx.onToggleInternal) return false;
+  return row.internal
+    ? { key: "internal", label: "Make it billable", group: "documents", icon: ReceiptText, onSelect: ctx.onToggleInternal }
+    : { key: "internal", label: "Mark internal", group: "documents", icon: Wrench, onSelect: ctx.onToggleInternal };
+}
+
 export const buildCategoryActions: RowActionBuilder<CategoryActionRow, CategoryActionCtx> = (row, ctx): ActionMenuSpec => {
   const entries: Entry[] = [
     ctx.onAddEquipment && { key: "add-equipment", label: "Add equipment", group: "edit", icon: Plus, onSelect: ctx.onAddEquipment },
@@ -56,6 +67,7 @@ export const buildCategoryActions: RowActionBuilder<CategoryActionRow, CategoryA
     ctx.onMoveUp && { key: "move-up", label: "Move up", group: "organise", icon: ArrowUp, onSelect: ctx.onMoveUp },
     ctx.onMoveDown && { key: "move-down", label: "Move down", group: "organise", icon: ArrowDown, onSelect: ctx.onMoveDown },
     pricingEntry(row, ctx),
+    internalEntry(row, ctx),
     ctx.onRemove && { key: "delete", label: "Delete category", group: "danger", kbd: "D", danger: true, icon: Trash2, onSelect: ctx.onRemove },
   ];
   return { items: entries.filter((e): e is ActionItem => !!e) };

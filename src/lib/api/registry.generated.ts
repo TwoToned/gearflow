@@ -30067,6 +30067,120 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "lineItemInternalWrites.setInternalNative",
+    "module": "lineItemInternalWrites",
+    "fn": "setInternalNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "ids",
+        "optional": false,
+        "type": "array"
+      },
+      {
+        "name": "internal",
+        "optional": false,
+        "type": "boolean"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "target",
+        "optional": false,
+        "type": "union"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "4ef1a394ed65c6bf",
+    "returnsSha": "34eabfee8fd15c0b",
+    "stability": "tracks-app",
+    "summary": "Mark lines, a group or a category Internal (never shown to or billed to the client), or put them back; returns an audit id for Undo.",
+    "danger": "medium",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "lineItemInternalWrites.undoInternalNative",
+    "module": "lineItemInternalWrites",
+    "fn": "undoInternalNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "e8f3525d58f1fbc8",
+    "returnsSha": "6da4cf9843d65868",
+    "stability": "tracks-app",
+    "summary": "Reverse a setInternalNative from its audit id; refuses if anything it changed has changed since.",
+    "danger": "low",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "lineItemMergeMaps.create",
     "module": "lineItemMergeMaps",
     "fn": "create",
@@ -30811,6 +30925,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "internal",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "now",
         "optional": false,
         "type": "number"
@@ -30837,7 +30956,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "4857b05dd8eeb170",
+    "argsSha": "d9ffa2ce92513486",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -30913,6 +31032,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "internal",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "kitId",
         "optional": false,
         "type": "string"
@@ -30964,7 +31088,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "5699c370742553b7",
+    "argsSha": "36ed26bf649632e8",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -31039,6 +31163,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "boolean"
       },
       {
+        "name": "internal",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "now",
         "optional": false,
         "type": "number"
@@ -31068,7 +31197,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       "allowOverbook",
       "forceSeparate"
     ],
-    "argsSha": "4f8a26b9e94530d1",
+    "argsSha": "1370abec1814f3e1",
     "returnsSha": "6f1a1d586199c07b",
     "stability": "tracks-app",
     "summary": null,
@@ -31133,6 +31262,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "boolean"
       },
       {
+        "name": "internal",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "justification",
         "optional": true,
         "type": "string"
@@ -31167,7 +31301,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       "allowOverbook",
       "justification"
     ],
-    "argsSha": "184616ff7a7565e4",
+    "argsSha": "dd089fba14d1d52c",
     "returnsSha": "b462b96a443b48b3",
     "stability": "stable",
     "summary": null,
@@ -61323,6 +61457,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "internal",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "modelId",
         "optional": true,
         "type": "string"
@@ -61389,7 +61528,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "13be291450dfcd4b",
+    "argsSha": "aa92f510312a9943",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -61572,6 +61711,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "number"
       },
       {
+        "name": "internal",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "itemId",
         "optional": false,
         "type": "string"
@@ -61658,7 +61802,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "6a4dfbcd13c1c65d",
+    "argsSha": "160b174b13b40e91",
     "returnsSha": "1967a16c6378ac58",
     "stability": "tracks-app",
     "summary": null,
@@ -62511,6 +62655,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "internal",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "itemId",
         "optional": false,
         "type": "string"
@@ -62577,7 +62726,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "244562061db103f1",
+    "argsSha": "f9b0c364c3fb09ec",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -71807,7 +71956,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     ],
     "privilegedArgs": [],
     "argsSha": "b29d1339e23d73d8",
-    "returnsSha": "5cd7e6f2ff8b6eae",
+    "returnsSha": "9b8ee8f37bc6901f",
     "stability": "tracks-app",
     "summary": "Row-level diff + exact money bridge between two project versions (or a sent quote's snapshot and a version), for Compare mode.",
     "danger": "low",
@@ -72835,6 +72984,192 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "summary": "Returning mode board: every job with gear out or coming back, grouped by job, with per-line out / back / damaged / missing / late-back unit counts.",
     "danger": "low",
     "mcpTier": 2,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "warehouseInternalWrites.addInternalNative",
+    "module": "warehouseInternalWrites",
+    "fn": "addInternalNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "assetId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "bulkAssetId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "categoryId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "description",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "kitId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "modelId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "quantity",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "59f2ff292989d1f4",
+    "returnsSha": "20cb8b46d6ac3c5b",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "low",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "warehouseInternalWrites.removeInternalNative",
+    "module": "warehouseInternalWrites",
+    "fn": "removeInternalNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "a87ee2247677f349",
+    "returnsSha": "f94703565faa1825",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "warehouseInternalWrites.undoAddInternalNative",
+    "module": "warehouseInternalWrites",
+    "fn": "undoAddInternalNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "project",
+    "action": "manage_line_items",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "manage_line_items"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "e8f3525d58f1fbc8",
+    "returnsSha": "efde83ecf2efd768",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "low",
+    "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
   },
@@ -77864,10 +78199,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1494,
-  agentReachable: 846,
+  total: 1499,
+  agentReachable: 851,
   queries: 513,
-  mutations: 981,
+  mutations: 986,
   agentReachableQueries: 374,
-  agentReachableMutations: 472,
+  agentReachableMutations: 477,
 } as const;

@@ -22,6 +22,9 @@ const EMPTY: EquipmentBundleData = {
   models: [],
   suppliers: [],
   categories: [],
+  internalLineIds: [],
+  internalGroupIds: [],
+  internalCategoryIds: [],
 };
 
 // Minimal doc factories — the mappers fill every other field via `?? default`.

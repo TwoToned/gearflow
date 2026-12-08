@@ -11,6 +11,7 @@ import { recalcProjectTotals } from "./lib/recalc";
 import { resolveOrgDefaultTaxRate } from "./lib/orgSettings";
 import { assertPricingUnlocked } from "./lib/projectLocks";
 import { canChargeAsExtra } from "./lib/groupExtra";
+import { isLineEffectivelyInternal } from "./lib/internalLineRead";
 
 /**
  * `Charge as extra` / `Include in bundle` on a Project Group member (BK-E4, owner decision 2026-12-01).
@@ -71,8 +72,11 @@ export const setChargeAsExtraNative = mutation({
     const actor = await guards(ctx, a.orgId, a.actor);
     const line = await loadLine(ctx, a.id, a.orgId);
     if (!line) throw new ConvexError({ code: "NOT_FOUND", message: "This item was deleted by someone else. Refresh the page." });
+    // Internal gear is never billed, so it can't bill beside a bundle (billing an extra would offer it to the client).
+    if (a.extra && (await isLineEffectivelyInternal(ctx, line))) {
+      throw new ConvexError({ code: "INTERNAL_OPTIONAL_CONFLICT", message: "An Internal item is never billed to the client, so it can't be charged as an extra. Make it client-facing first." });
+    }
     await assertMayTouch(ctx, line, a.orgId);
-
     const next = a.extra ? true : undefined; // `false` is an ABSENT field: one representation of "off"
     const diff = diffFields(line, { ...line, chargeAsExtra: next }, ["chargeAsExtra"]);
     if (!diff) return { id: line.id, auditId: a.auditId, changed: false };

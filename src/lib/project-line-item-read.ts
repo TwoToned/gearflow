@@ -32,6 +32,7 @@ import {
   toCategoryPricingDisplay,
 } from "@/lib/category-pricing-display";
 import { isTextLine } from "../../convex/lib/textLine";
+import { buildInternalIndex } from "../../convex/lib/internalLine";
 import { TEXT_LINE_MAPPED_FIELDS } from "@/lib/text-line-mapped";
 
 /**
@@ -657,7 +658,9 @@ export interface DocCategoryWithGroups {
   pricingDisplay: CategoryPricingDisplay;
   /** The category's subtitle, printed under its section heading on a quote / invoice. */
   subtitle: string | null;
-  groups: MappedGroup[];
+  /** DERIVED Internal verdict for the category (never the stored flag). */
+  internal: boolean;
+  groups: Array<Omit<MappedGroup, "internal"> & { internal: boolean }>;
 }
 
 /**
@@ -729,18 +732,26 @@ export async function buildDocumentLineItemData(projectId: string, organizationI
   const tree = reconstructScope(lineItems, byParent, { unitsByLineItem, depth: 2 });
 
   // Attach category/group selects at levels 0 + 1 (matching the include depth).
+  // Internal verdicts (convex/lib/internalLine.ts), derived once from the raw docs: the mappers drop the
+  // stored flag, and renderers never read it — only this stamp.
+  const internalIndex = buildInternalIndex(
+    liDocs.map((d) => ({ id: d.id, internal: d.internal, groupId: d.groupId, categoryId: d.categoryId, parentLineItemId: d.parentLineItemId })),
+    grpDocs.map((g) => ({ id: g.id, internal: g.internal, categoryId: g.categoryId })),
+    catDocs.map((c) => ({ id: c.id, internal: c.internal })),
+  );
   const catSelect = new Map(mappedCategories.map((c) => [c.id, { id: c.id, name: c.name, sortOrder: c.sortOrder }]));
   const grpSelect = new Map(
     mappedGroups.map((g) => [g.id, { id: g.id, title: g.title, sortOrder: g.sortOrder, categoryId: g.categoryId }]),
   );
   const attachCatGroup = <
-    T extends { categoryId: string | null; groupId: string | null; childLineItems?: unknown },
+    T extends { id: string; categoryId: string | null; groupId: string | null; childLineItems?: unknown },
   >(
     rows: T[],
     level: number,
   ): T[] =>
     rows.map((row) => ({
       ...row,
+      internal: internalIndex.line(row.id).internal,
       ...(level <= 1
         ? {
             category: row.categoryId ? catSelect.get(row.categoryId) ?? null : null,
@@ -765,9 +776,11 @@ export async function buildDocumentLineItemData(projectId: string, organizationI
       sortOrder: c.sortOrder,
       pricingDisplay: c.pricingDisplay,
       subtitle: c.subtitle,
+      internal: internalIndex.category(c.id),
       groups: mappedGroups
         .filter((g) => g.categoryId === c.id)
-        .sort((a, b) => a.sortOrder - b.sortOrder),
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((g) => ({ ...g, internal: internalIndex.group(g.id).internal })),
     }));
 
   // Groups the office hasn't (yet) filed under a real category — the
@@ -783,7 +796,8 @@ export async function buildDocumentLineItemData(projectId: string, organizationI
   // which visually merged it into whatever category printed above it.
   const uncategorizedGroups = mappedGroups
     .filter((g) => !g.categoryId)
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((g) => ({ ...g, internal: internalIndex.group(g.id).internal }));
   if (uncategorizedGroups.length > 0) {
     categories.push({
       id: "__uncategorized__",
@@ -793,6 +807,7 @@ export async function buildDocumentLineItemData(projectId: string, organizationI
       // itemises — there is no category for an operator to have rolled up.
       pricingDisplay: "ITEMISED",
       subtitle: null,
+      internal: false,
       groups: uncategorizedGroups,
     });
   }

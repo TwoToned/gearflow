@@ -372,3 +372,11 @@ half-worked must not be mistaken for one that worked.
   price is cleared, never `0`), preserving the "$0 is a price, not a flag" rule.
 - Adding a new line-item *kind* means deciding its `allocationBasis`. If it has a `modelId` and
   isn't ours, it must consume weight and be excluded — see the sub-hire case.
+
+## Internal lines earn nothing, by their own flag
+An Internal line (FEATUREDOCS/10, `convex/lib/internalLine.ts`) is never billed, so allocation treats it like a cancelled or
+optional line: `loadTotalsBundle` (`recalc.ts`) strips the effectively-Internal lines and groups before `computeTotals`, and
+passes `internalLineIds` to `allocation.ts` so a line that BECAME Internal has its stale allocation re-stamped to nothing.
+It is its own flag, not `excludeFromRoi` (a line the client pays for but that earns no ROI) and not `$0` (a price). ROI's
+unpriced-group scan (`roi.ts`) and `suggestedPrice.ts` skip Internal rows; an ITEMIZED kit's carried total excludes Internal
+members (`kitItemized.ts`). Stock-side ROI inputs (utilisation, days out) are unchanged: the gear still goes out.

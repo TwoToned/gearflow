@@ -11,9 +11,10 @@ import type { LineItemData } from "@/components/projects/equipment-row-types";
 import { isLinePriceHidden } from "@/lib/category-pricing-display";
 import { isUnpricedLine } from "@/lib/equipment-row-model";
 import type { OverbookedInfo } from "@/lib/overbooking-core";
+import { INTERNAL_LABEL } from "@/lib/vocabulary";
 import { isTextLine } from "../../convex/lib/textLine";
 
-export const EQUIPMENT_FILTERS = ["all", "short", "unpriced", "subhire", "optional", "hidden", "review"] as const;
+export const EQUIPMENT_FILTERS = ["all", "short", "unpriced", "subhire", "optional", "internal", "hidden", "review"] as const;
 export type EquipmentFilter = (typeof EQUIPMENT_FILTERS)[number];
 
 /** The menu words. */
@@ -23,6 +24,7 @@ export const EQUIPMENT_FILTER_LABELS: Record<EquipmentFilter, string> = {
   unpriced: "Unpriced",
   subhire: "Sub-hire",
   optional: "Optional",
+  internal: INTERNAL_LABEL,
   hidden: "Hidden on documents",
   review: "Needs review",
 };
@@ -79,12 +81,14 @@ const TESTS: Record<EquipmentFilter, LineTest> = {
   unpriced: (item) => isUnpricedLine(item),
   subhire: (item) => item.subHireId != null || item.type === "SUBHIRE",
   optional: (item) => !!item.isOptional,
+  // The DERIVED verdict, so a line inside an Internal group or category (or a kit) matches too.
+  internal: (item) => !!item.internal,
   hidden: hiddenOnDocs,
   review: (_item, ctx) => ctx.hasOpenMarker,
 };
 
 /**
- * A text line (words, convex/lib/textLine.ts) is never Short, Unpriced, Sub-hire, Optional, Hidden on documents or
+ * A text line (words, convex/lib/textLine.ts) is never Short, Unpriced, Sub-hire, Optional, Internal, Hidden on documents or
  * Needs review: only `All` keeps it. Find still matches its words (they are its `description`).
  */
 export function lineMatchesFilter(item: LineItemData, filter: EquipmentFilter, ctx: EquipmentFilterCtx): boolean {

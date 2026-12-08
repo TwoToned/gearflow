@@ -71,7 +71,7 @@ export async function getEquipmentClientView(input: EquipmentClientViewArgs): Pr
   const lineItems = structureLineItems(
     serialized.lineItems as unknown as DocumentLineItem[],
     serialized.categories as unknown as CategoryForStructuring[],
-    { expandProjectGroups: layout.expandProjectGroups, packerSort: layout.expandProjectGroups, byContainer: false },
+    { expandProjectGroups: layout.expandProjectGroups, packerSort: layout.expandProjectGroups, byContainer: false, omitInternal: true },
     [],
   );
   lineItems.push(...buildBillableServiceRows(services, { combine: false }));

@@ -13,6 +13,8 @@ export interface LineItem {
   bulkAssetId: string | null;
   kitId: string | null;
   isKitChild: boolean;
+  /** Internal gear (never quoted or billed), derived by the server (`warehouseDetail.bundle`); absent = billable. */
+  internal?: boolean;
   /** Child discriminator: KIT (kit member) vs ACCESSORY (permanently attached
    *  to a parent asset). Null on top-level lines. */
   childKind?: string | null;

@@ -115,7 +115,9 @@ export const CURATED_TOOL_DEFS: readonly CuratedToolDef[] = [
     summary:
       "Add one gear line item (model/asset + quantity + date range) to a project — the fundamental \"put this gear " +
       "on this job\" action. The in-mutation availability check runs on every add: an overbooking attempt fails with " +
-      "`INVENTORY_CONFLICT` (with `conflicts[]` and `suggestions[]`) rather than silently double-booking.",
+      "`INVENTORY_CONFLICT` (with `conflicts[]` and `suggestions[]`) rather than silently double-booking. " +
+      "Pass top-level `internal: true` for gear the business holds for the job but never quotes or bills (no price, " +
+      "still holds stock and goes through the warehouse); an Internal item can't be Optional (`INTERNAL_OPTIONAL_CONFLICT`).",
     prerequisites: "An existing project (`create_project` or `list_projects`/`get_project`).",
   },
   {

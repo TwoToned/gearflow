@@ -13,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLineItemWrites } from "@/hooks/use-line-item-writes";
 import { lineItemSchema } from "@/lib/validations/line-item";
+import { INTERNAL_LABEL } from "@/lib/vocabulary";
 import { api } from "../../../convex/_generated/api";
 import type { GroupTemplateView } from "@/hooks/use-group-templates";
 import type { UnifiedAddKind } from "./unified-add-dialog";
@@ -251,6 +252,7 @@ function useEquipmentAdd({
   groups,
   onDialogOpened,
   categoryId,
+  internal,
   onAdded,
   templates,
   onApplyTemplate,
@@ -268,6 +270,8 @@ function useEquipmentAdd({
   onDialogOpened?: () => void;
   /** `to <category>`: where a new line lands (absent = the server's default placement). */
   categoryId?: string;
+  /** The popover's Internal toggle (component state only): every gear / kit line this bar writes is Internal. */
+  internal?: boolean;
   /** A fresh line was written (a merge is not reported): feeds the `Just added` strip. */
   onAdded?: (entry: JustAdded) => void;
   /** Saved group templates + the tab's one apply closure (absent = no Templates chip). */
@@ -341,10 +345,10 @@ function useEquipmentAdd({
         // Blank price: the server auto-prices (and leaves a rate-less model unpriced).
         const res =
           r.kind === "kit"
-            ? await writes.addKit(projectId, r.id, { pricingMode: "KIT_PRICE", kitLabel: labels.current.get(r.id) ?? r.title, versionId, categoryId })
+            ? await writes.addKit(projectId, r.id, { pricingMode: "KIT_PRICE", kitLabel: labels.current.get(r.id) ?? r.title, versionId, categoryId, internal: internal || undefined })
             : await writes.add(
                 projectId,
-                lineItemSchema.parse({ type: "EQUIPMENT", modelId: r.id, description: r.title, quantity: 1, categoryId }),
+                lineItemSchema.parse({ type: "EQUIPMENT", modelId: r.id, description: r.title, quantity: 1, categoryId, internal: internal || undefined }),
                 { allowOverbook: false, forceSeparate: false, includeAccessories: true, versionId },
               );
         invalidate();
@@ -353,7 +357,7 @@ function useEquipmentAdd({
         toast.error(e instanceof Error ? e.message : "Could not add. Press Enter again to open the form.");
       }
     },
-    [writes, projectId, versionId, invalidate, openDialog, categoryId, onAdded, applyTemplate, addText],
+    [writes, projectId, versionId, invalidate, openDialog, categoryId, internal, onAdded, applyTemplate, addText],
   );
   const add = React.useCallback((r: AddBarResult) => (r.kind === "group" ? addGroupResult(groups, r) : catalogAdd(r)), [groups, catalogAdd]);
 
@@ -420,6 +424,18 @@ function TargetPicker({ targets, value, onChange }: { targets: AddTarget[]; valu
   );
 }
 
+/** The popover's Internal toggle: gear the client is never quoted or billed for (convex/lib/internalLine.ts). Not remembered. */
+export function InternalToggle({ checked, onChange }: { checked: boolean; onChange: (next: boolean) => void }) {
+  return (
+    <label className="mb-2 flex items-center gap-2 text-caption text-muted">
+      <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        {INTERNAL_LABEL} <span className="text-muted">· not on the quote or invoice</span>
+      </span>
+    </label>
+  );
+}
+
 /** `A` opens the add popover while no input, dialog or menu has focus. */
 function useAddHotkey(onKey: () => void, enabled: boolean) {
   React.useEffect(() => {
@@ -470,6 +486,8 @@ export function EquipmentAdd({
   const [open, setOpen] = React.useState(false);
   const close = React.useCallback(() => setOpen(false), []);
   const [targetId, setTargetId] = React.useState("");
+  // Component state only (not the URL, not storage): a new popover starts billable.
+  const [internal, setInternal] = React.useState(false);
   const [justAdded, setJustAdded] = React.useState<JustAdded[]>([]);
   const onAdded = React.useCallback((e: JustAdded) => setJustAdded((l) => pushJustAdded(l, e)), []);
   // A category that was deleted since it was picked falls back to the default placement.
@@ -483,6 +501,7 @@ export function EquipmentAdd({
     onOpenDialog,
     onDialogOpened: close,
     categoryId,
+    internal,
     onAdded,
     templates,
     onApplyTemplate,
@@ -494,6 +513,7 @@ export function EquipmentAdd({
   const command = (
     <>
     <TargetPicker targets={targets ?? []} value={categoryId ?? ""} onChange={setTargetId} />
+    <InternalToggle checked={internal} onChange={setInternal} />
     <AddBarCommand
       kinds={kindsFor(templates, onApplyTemplate, onAddText)}
       allLabel="All"

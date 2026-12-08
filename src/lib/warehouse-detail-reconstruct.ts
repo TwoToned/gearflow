@@ -152,7 +152,18 @@ export function reconstructWarehouseLineItems(bundle: WarehouseBundleData) {
   const withModelSupplier = attachLineItemTree(tree, attachMaps);
   const withModelCount = attachModelCheckItemCounts(withModelSupplier as never[], modelCountMap);
   const withKits = attachKitTree(withModelCount as never[], kitMap, kitCountMap);
-  return attachAssetBulkAssetTree(withKits as never[], assetMap, bulkAssetMap);
+  const withAssets = attachAssetBulkAssetTree(withKits as never[], assetMap, bulkAssetMap);
+  return stampInternal(withAssets, new Set(bundle.internalLineIds));
+}
+
+/** Mark each row (and its children) the server derived as Internal; the verdict is never recomputed here. */
+interface StampableRow { id: string; childLineItems?: unknown }
+function stampInternal<T extends StampableRow>(rows: T[], ids: ReadonlySet<string>): T[] {
+  return rows.map((row) => ({
+    ...row,
+    ...(ids.has(row.id) ? { internal: true } : {}),
+    ...(Array.isArray(row.childLineItems) ? { childLineItems: stampInternal(row.childLineItems as StampableRow[], ids) } : {}),
+  }));
 }
 
 export interface SaleItemToPrep {
@@ -195,6 +206,8 @@ export function reconstructSaleItemsToPrep(bundle: WarehouseBundleData): SaleIte
 export type NativeWarehouseProject = ReturnType<typeof mapProject> & {
   lineItems: ReturnType<typeof reconstructWarehouseLineItems>;
   saleItemsToPrep: SaleItemToPrep[];
+  /** The job's Internal categories (live version): where the warehouse may add Internal gear. */
+  internalCategories: WarehouseBundleData["internalCategories"];
   client: WarehouseBundleData["client"];
   location: WarehouseBundleData["location"];
 };
@@ -211,6 +224,7 @@ export function reconstructWarehouseProject(
     ...mapProject(bundle.project),
     lineItems: reconstructWarehouseLineItems(bundle),
     saleItemsToPrep: reconstructSaleItemsToPrep(bundle),
+    internalCategories: bundle.internalCategories,
     client: bundle.client,
     location: bundle.location,
   };

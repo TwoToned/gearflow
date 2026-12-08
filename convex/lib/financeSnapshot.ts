@@ -3,6 +3,7 @@ import type { MutationCtx } from "../_generated/server";
 import { versionRows, resolveVersionId, resolveEffectiveProjectForVersion } from "./versionScope";
 import { billsAsGroupExtra } from "./groupExtra";
 import { isTextLine } from "./textLine";
+import { buildInternalIndex } from "./internalLine";
 
 export interface FinanceSnapshotLine {
   /** Mirrors `enums.InvoiceLineSourceType` (convex/lib/validators.ts).
@@ -146,11 +147,16 @@ export async function buildFinanceLines(
   // #1233 — the target version's OWN discountPercent (below) wins over the
   // live project's. No-op (same object) when targetVersionId IS live.
   const effectiveProject = await resolveEffectiveProjectForVersion(ctx, project, targetVersionId);
-  const [groups, projectLines, services] = await Promise.all([
+  const [allGroups, allProjectLines, services, categories] = await Promise.all([
     versionRows(ctx, "projectGroups", targetVersionId),
     versionRows(ctx, "projectLineItems", targetVersionId),
     versionRows(ctx, "projectServices", targetVersionId),
+    versionRows(ctx, "projectCategories", targetVersionId),
   ]);
+  // Internal rows (line / group / category / parent) never reach the client: no finance line, no rollup member.
+  const internal = buildInternalIndex(allProjectLines, allGroups, categories);
+  const groups = allGroups.filter((g) => !internal.internalGroupIds.has(g.id));
+  const projectLines = allProjectLines.filter((l) => !internal.internalLineIds.has(l.id));
 
   const { modelNameById, kitNameById } = await resolveModelAndKitNames(ctx, projectLines, orgId);
   const rollupCategoryNames = await resolveRollupCategoryNames(ctx, groups, projectLines, projectId, orgId);

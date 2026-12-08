@@ -26,7 +26,7 @@ import { customLineItemSchema, type CustomLineItemFormValues } from "@/lib/valid
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
+import { OptionalInternalFields } from "./optional-internal-fields";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -251,20 +251,16 @@ export function CustomItemAddForm({
             </AccordionContent>
           </AccordionItem>
         </Accordion>
-        <label className="flex cursor-pointer items-center gap-2.5">
-          <Controller
-            control={form.control}
-            name="isOptional"
-            render={({ field }) => (
-              <Checkbox
-                id="custom-item-optional"
-                checked={field.value ?? false}
-                onCheckedChange={field.onChange}
-              />
-            )}
-          />
-          <span className="text-ui-text text-ink-2">Optional item (excluded from project total)</span>
-        </label>
+        <OptionalInternalFields
+          idPrefix="custom-item"
+          optionalLabel="Optional item (excluded from project total)"
+          isOptional={isOptional}
+          internal={form.watch("internal") ?? false}
+          onChange={(next) => {
+            form.setValue("isOptional", next.isOptional);
+            form.setValue("internal", next.internal ? true : undefined);
+          }}
+        />
       </section>
 
       {/* Notes */}

@@ -1,4 +1,4 @@
-import { ArrowRightLeft, BookmarkPlus, Eye, EyeOff, Package, Pencil, Plus, Trash2, Type } from "lucide-react";
+import { ArrowRightLeft, BookmarkPlus, Eye, EyeOff, Package, Pencil, Plus, ReceiptText, Trash2, Type, Wrench } from "lucide-react";
 
 import { canRevealPriceInRollup } from "@/lib/category-pricing-display";
 import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primitives/types";
@@ -7,6 +7,9 @@ import type { ActionItem, ActionMenuSpec, RowActionBuilder } from "@/lib/primiti
 export interface GroupActionRow {
   title: string;
   revealPriceInRollup?: boolean | null;
+  /** The DERIVED Internal verdict and where it comes from (`group` = its own flag, `category` = inherited). */
+  internal?: boolean | null;
+  internalSource?: "group" | "category" | null;
 }
 
 export interface GroupActionCtx {
@@ -20,6 +23,8 @@ export interface GroupActionCtx {
   onSaveAsTemplate?: () => void;
   onMoveToCategory?: () => void;
   onTogglePriceReveal?: () => void;
+  /** `Mark internal` / `Make it billable` (`setInternalNative`, target group). Absent when the caller cannot edit lines. */
+  onToggleInternal?: () => void;
   onRemove?: () => void;
 }
 
@@ -36,6 +41,13 @@ function revealEntry(row: GroupActionRow, ctx: GroupActionCtx): Entry {
   );
 }
 
+/** Present only when the group's OWN flag is the source (an inherited verdict is switched off on its category). */
+function internalEntry(row: GroupActionRow, ctx: GroupActionCtx): Entry {
+  if (!ctx.onToggleInternal) return false;
+  if (!row.internal) return { key: "internal", label: "Mark internal", group: "documents", icon: Wrench, onSelect: ctx.onToggleInternal };
+  return row.internalSource === "group" && { key: "internal", label: "Make it billable", group: "documents", icon: ReceiptText, onSelect: ctx.onToggleInternal };
+}
+
 /** Delete removes the group; its members stay as loose lines (delete-group dialog states the price impact). */
 export const buildGroupActions: RowActionBuilder<GroupActionRow, GroupActionCtx> = (row, ctx): ActionMenuSpec => {
   const entries: Entry[] = [
@@ -47,6 +59,7 @@ export const buildGroupActions: RowActionBuilder<GroupActionRow, GroupActionCtx>
     ctx.onSaveAsTemplate && { key: "save-template", label: "Save as template", group: "organise", icon: BookmarkPlus, onSelect: ctx.onSaveAsTemplate },
     ctx.onMoveToCategory && { key: "move-category", label: "Move to…", group: "organise", kbd: "M", icon: ArrowRightLeft, onSelect: ctx.onMoveToCategory },
     revealEntry(row, ctx),
+    internalEntry(row, ctx),
     ctx.onRemove && {
       // The group goes and its lines stay as loose lines (that is what the existing write does), so the word says it.
       // The surface's DeleteGroupDialog already states the item count and price impact.

@@ -2,6 +2,7 @@ import type { MutationCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { inclusiveCalendarDays, computeBlendedCharge } from "./billingDerivation";
 import { resolveLiveVersionIdForProject, versionRows } from "./versionScope";
+import { buildInternalIndex } from "./internalLine";
 
 /**
  * Shared native port of the project-group suggested-price calculation (#943 —
@@ -44,8 +45,15 @@ export async function computeGroupSuggestedPrice(
   // LIVE-ONLY (#1228) — a project group's suggested price is derived from its
   // own live-plan members.
   const liveVersionId = await resolveLiveVersionIdForProject(ctx, args.projectId, args.orgId);
-  const lines = (await versionRows(ctx, "projectLineItems", liveVersionId)).filter(
-    (li) => li.organizationId === args.orgId && li.groupId === args.groupId && !li.isKitChild,
+  const [allLines, allGroups, categories] = await Promise.all([
+    versionRows(ctx, "projectLineItems", liveVersionId),
+    versionRows(ctx, "projectGroups", liveVersionId),
+    versionRows(ctx, "projectCategories", liveVersionId),
+  ]);
+  // Internal members (own flag, the group's or its category's) add nothing: the client is never billed for them.
+  const internal = buildInternalIndex(allLines, allGroups, categories);
+  const lines = allLines.filter(
+    (li) => li.organizationId === args.orgId && li.groupId === args.groupId && !li.isKitChild && !internal.internalLineIds.has(li.id),
   );
 
   // Resolve each model once (org-checked); cache across lines in this group.

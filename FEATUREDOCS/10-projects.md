@@ -880,6 +880,27 @@ screen. Parity with the PDF is a gate:
 Deferred: a "Combine services" toggle (a send-time choice; the view prints
 services itemised).
 
+### Internal lines on the Equipment tab
+Internal gear is stocked and prepped like any other line but never quoted or billed (`convex/lib/internalLine.ts` is the
+one predicate; the writer is `lineItemInternalWrites.setInternalNative`). The tab only SHOWS and ASKS:
+- **Derived, never stored client-side.** `equipment-tab-reconstruct.ts` builds ONE `buildInternalIndex` per bundle and stamps
+  `internal` + `internalSource` (`line` / `group` / `category` / `parent`) on every line (children included) and group, and
+  `internal` on a category. Renderers read the stamp, never `line.internal`.
+- **Words.** An Internal row prints `Internal` (muted, `INTERNAL_LABEL`) in the Unit and Total cells and flags its source
+  (`internalSourceLabel`: `Internal`, `Internal (from category|group|kit)`); it is never `Unpriced`.
+  `isUnpricedLine` is false for it. The phone row sheet carries the same wording and the verb in its context slot.
+- **Menus** (all absent-not-disabled): a gear row offers `Mark internal` when `canBeMarkedInternal` says so and
+  `Make it billable` only when its OWN flag is the source; a group head offers them only when the group's own flag is the
+  source (a group in an Internal category shows neither); a category head always offers one of the two. An Internal row has
+  no `Make optional`, no `Charge as extra` (`canChargeAsExtra(line, { internal })`) and no price-reveal / disclosure verbs.
+- **One write, one Undo.** Row, group, category, edit sheet and bulk edit all go through `useEquipmentLineCopyWrites().setInternal`
+  (`setInternalNative`, exact `undoInternalNative` in the toast). Bulk edit sends Internal as its own argument, never inside
+  `patchManyNative`. A locked job is NOT pre-empted: the server's `PRICING_LOCKED` message names the priced rows and is shown.
+- **Totals.** Group / category subtotals and `n unpriced` exclude Internal rows; the footer adds `n internal` (a count, never money).
+  Filter word `Internal` matches the derived verdict (inherited rows too).
+- **Add.** The `+ Add` popover has an Internal checkbox (component state only, not URL or storage); the add, custom and edit
+  forms share `optional-internal-fields.tsx` (Optional and Internal exclude each other; an inherited verdict is words, no box).
+
 ### Financials Tab
 Moved out of the sidebar into its own non-template main-content tab (after
 "Labour & logistics") to declutter the right rail. Contains `FinancialSummary`

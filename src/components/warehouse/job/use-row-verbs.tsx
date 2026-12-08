@@ -13,6 +13,7 @@ import { buildRowFacts, type RowFacts, type SkippedAccessory } from "@/lib/wareh
 import type { LineItem } from "@/components/warehouse/warehouse-types";
 import { api } from "../../../../convex/_generated/api";
 import { AssetHistorySheet, type HistoryTarget } from "./asset-history-sheet";
+import { useRemoveInternal } from "./use-add-internal";
 import { SkipAccessoryDialog, type SkipAccessoryTarget } from "./skip-accessory-dialog";
 
 /** The verbs a row / unit / skipped-accessory ⋯ can offer beyond the stage's own; each is ABSENT when the caller may not. */
@@ -25,6 +26,8 @@ export interface RowVerbs {
   history?: (assetId: string, tag: string) => void;
   /** `Run the check only`: the Scan page's Check mode on that tag (no prep write). Needs `warehouse:scan`. */
   checkOnly?: (tag: string) => void;
+  /** `Remove from job…` on an Internal row (the warehouse's own add, undone here only by removing; confirmed, no Undo). */
+  removeInternal?: (line: LineItem) => void;
 }
 
 /**
@@ -40,6 +43,7 @@ export function useRowVerbs(orgId: string | undefined, projectId: string, format
   const canPlan = useCanDo("project", "manage_line_items");
   const canScan = useCanDo("warehouse", "scan");
   const writes = useLineItemWrites();
+  const internal = useRemoveInternal();
   const [skipTarget, setSkipTarget] = useState<SkipAccessoryTarget | null>(null);
   const [history, setHistory] = useState<HistoryTarget | null>(null);
   const [pending, setPending] = useState(false);
@@ -65,6 +69,7 @@ export function useRowVerbs(orgId: string | undefined, projectId: string, format
     } : undefined,
     packAnyway: canPlan ? (parent, s) => void run({ lineId: parent.id, accessoryId: s.accessoryId, exclude: false }, `Packing ${s.name} after all`, "Skipped again") : undefined,
     history: (assetId, tag) => setHistory({ assetId, tag }),
+    removeInternal: internal.canRemove ? (li) => void internal.remove(li.id, li.model?.name ?? li.kit?.name ?? li.description ?? "the item") : undefined,
     checkOnly: canScan ? (tag) => router.push(scanHref({ mode: "check", tag })) : undefined,
   };
 

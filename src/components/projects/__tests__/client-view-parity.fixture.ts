@@ -25,6 +25,7 @@ import type { ConvexSupplier } from "@/lib/suppliers-read";
 import type { ConvexProjectService } from "@/lib/project-services-read";
 import { enrichDocumentLineItems, buildBillableServiceRows, serializeDecimals } from "@/lib/pdfme/document-line-items";
 import { structureLineItems, type CategoryForStructuring } from "@/lib/pdfme/structure-line-items";
+import { buildInternalIndex } from "../../../../convex/lib/internalLine";
 import type { DocumentLineItem } from "@/lib/pdfme/types";
 import { buildLineItemsTableModel, QUOTE_TABLE_CONFIG } from "@/lib/react-pdf/line-items-table-model";
 import { toClientViewSections, type EquipmentClientView } from "@/lib/equipment-client-view";
@@ -86,6 +87,11 @@ const lineItemDocs = [
   doc({ id: "lecternPlinth", description: "Lectern plinth hire", categoryId: "cat-audio", groupId: "g-lectern", chargeAsExtra: true, unitPrice: 45, lineTotal: 45, showInGroupOnDocs: true }),
   doc({ id: "antennaKit", kitId: "k2", description: "Antenna kit", categoryId: "cat-audio", groupId: "g-lectern", showInGroupOnDocs: true }),
   doc({ id: "antennaMember", description: "Paddle antenna", isKitChild: true, childKind: "KIT", parentLineItemId: "antennaKit" }),
+  // ── Internal (never on the quote or the Client view): a line, a group with a member and a text line, a category ──
+  doc({ id: "intLine", description: "Internal rigging spares", categoryId: "cat-audio", internal: true, unitPrice: 10, lineTotal: 10 }),
+  doc({ id: "intGroupMember", description: "Internal group member", categoryId: "cat-audio", groupId: "g-internal", showInGroupOnDocs: true }),
+  textDoc({ id: "txtInternalGroup", description: "Internal group note", categoryId: "cat-audio", groupId: "g-internal" }),
+  doc({ id: "intCatLine", description: "Internal vault amp", categoryId: "cat-internal" }),
   // ── Lighting (rolled up) ──
   doc({ id: "aura", modelId: "m-aura", categoryId: "cat-light", quantity: 12, unitPrice: 85, lineTotal: 1020, revealPriceInRollup: true }),
   doc({ id: "s4", modelId: "m-s4", categoryId: "cat-light", quantity: 4, unitPrice: 50, lineTotal: 200 }),
@@ -121,12 +127,21 @@ const maps: LineItemAttachMaps = {
   categories: new Map(),
 };
 
-const CATS = { "cat-audio": { id: "cat-audio", name: "Audio" }, "cat-light": { id: "cat-light", name: "Lighting" } } as const;
+const CATS = {
+  "cat-audio": { id: "cat-audio", name: "Audio" },
+  "cat-light": { id: "cat-light", name: "Lighting" },
+  "cat-internal": { id: "cat-internal", name: "Internal vault" },
+} as const;
 const GROUPS = {
   "g-lectern": { id: "g-lectern", title: "Lectern package" },
   "g-wash": { id: "g-wash", title: "Stage wash package" },
   "g-spare": { id: "g-spare", title: "Spare package" },
+  "g-internal": { id: "g-internal", title: "Internal package" },
 } as const;
+
+/** The stored Internal flags the pipeline derives its verdicts from (`buildDocumentLineItemData`'s index). */
+const INTERNAL_GROUP_IDS = new Set(["g-internal"]);
+const INTERNAL_CATEGORY_IDS = new Set(["cat-internal"]);
 
 const categories: CategoryForStructuring[] = [
   {
@@ -135,8 +150,12 @@ const categories: CategoryForStructuring[] = [
     sortOrder: 0,
     pricingDisplay: "ITEMISED",
     subtitle: "Front of house, arrives Friday",
-    groups: [{ id: "g-lectern", title: "Lectern package", description: null, quantity: 1, price: 850, discount: 85, discountMode: "%", sortOrder: 0 }],
+    groups: [
+      { id: "g-lectern", title: "Lectern package", description: null, quantity: 1, price: 850, discount: 85, discountMode: "%", sortOrder: 0 },
+      { id: "g-internal", title: "Internal package", description: null, quantity: 1, price: 300, discount: null, sortOrder: 1, internal: true },
+    ],
   },
+  { id: "cat-internal", name: "Internal vault", sortOrder: 2, pricingDisplay: "ITEMISED", subtitle: "Internal vault subtitle", internal: true, groups: [] },
   {
     id: "cat-light",
     name: "Lighting",
@@ -169,24 +188,42 @@ export const NEVER_PRINTED = [
   "Paddle antenna",
   "Truss 3 m",
   "Unpriced delivery",
+  "Internal rigging spares",
+  "Internal group member",
+  "Internal package",
+  "Internal group note",
+  "Internal vault",
+  "Internal vault amp",
+  "Internal vault subtitle",
 ];
+
+const groupCategory = (id: string): string | null => {
+  const owner = categories.find((c) => c.groups.some((g) => g.id === id));
+  return owner && owner.id !== "__uncategorized__" ? owner.id : null;
+};
 
 /** The quote's chain, on pure inputs (no Convex I/O). */
 export function quoteLineItems(): DocumentLineItem[] {
   const lineItems = lineItemDocs.map(mapLineItemDoc);
+  const internalIndex = buildInternalIndex(
+    lineItemDocs.map((d) => ({ id: d.id, internal: d.internal, groupId: d.groupId, categoryId: d.categoryId, parentLineItemId: d.parentLineItemId })),
+    Object.keys(GROUPS).map((id) => ({ id, internal: INTERNAL_GROUP_IDS.has(id) ? true : undefined, categoryId: groupCategory(id) })),
+    Object.keys(CATS).map((id) => ({ id, internal: INTERNAL_CATEGORY_IDS.has(id) ? true : undefined })),
+  );
   const tree = reconstructScope(lineItems, indexChildren(lineItems), { unitsByLineItem: new Map(), depth: 2 });
   // buildDocumentLineItemData's category/group selects, at levels 0 + 1.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const withCatGroup = (rows: any[]): any[] =>
     rows.map((r) => ({
       ...r,
+      internal: internalIndex.line(r.id).internal,
       category: r.categoryId ? CATS[r.categoryId as keyof typeof CATS] : null,
       group: r.groupId ? GROUPS[r.groupId as keyof typeof GROUPS] : null,
       ...(Array.isArray(r.childLineItems) ? { childLineItems: withCatGroup(r.childLineItems) } : {}),
     }));
   const attached = attachLineItemTree(withCatGroup(tree), maps) as unknown as Array<{ id: string }>;
   const raw = serializeDecimals(enrichDocumentLineItems(attached, new Map(), new Map())) as unknown as DocumentLineItem[];
-  const structured = structureLineItems(raw, categories, { expandProjectGroups: false, packerSort: false }, []);
+  const structured = structureLineItems(raw, categories, { expandProjectGroups: false, packerSort: false, omitInternal: true }, []);
   return [...structured, ...buildBillableServiceRows(services, { combine: false })];
 }
 

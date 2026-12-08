@@ -30925,6 +30925,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "internal",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "now",
         "optional": false,
         "type": "number"
@@ -30951,7 +30956,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "4857b05dd8eeb170",
+    "argsSha": "d9ffa2ce92513486",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -31027,6 +31032,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "string"
       },
       {
+        "name": "internal",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "kitId",
         "optional": false,
         "type": "string"
@@ -31078,7 +31088,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "5699c370742553b7",
+    "argsSha": "36ed26bf649632e8",
     "returnsSha": "8b114161049d5d20",
     "stability": "tracks-app",
     "summary": null,
@@ -31153,6 +31163,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "boolean"
       },
       {
+        "name": "internal",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "now",
         "optional": false,
         "type": "number"
@@ -31182,7 +31197,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       "allowOverbook",
       "forceSeparate"
     ],
-    "argsSha": "4f8a26b9e94530d1",
+    "argsSha": "1370abec1814f3e1",
     "returnsSha": "6f1a1d586199c07b",
     "stability": "tracks-app",
     "summary": null,
@@ -31247,6 +31262,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
         "type": "boolean"
       },
       {
+        "name": "internal",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "name": "justification",
         "optional": true,
         "type": "string"
@@ -31281,7 +31301,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       "allowOverbook",
       "justification"
     ],
-    "argsSha": "184616ff7a7565e4",
+    "argsSha": "dd089fba14d1d52c",
     "returnsSha": "b462b96a443b48b3",
     "stability": "stable",
     "summary": null,

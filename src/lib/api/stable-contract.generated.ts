@@ -76,6 +76,7 @@ export const STABLE_CONTRACT: Record<string, { reachable: boolean; fields: reado
       "fields",
       "id",
       "includeAccessories",
+      "internal",
       "justification",
       "now",
       "orgDefaultTaxRate",

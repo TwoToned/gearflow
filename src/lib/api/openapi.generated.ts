@@ -27465,6 +27465,9 @@ export const OPENAPI_DOCUMENT = {
                       "fields": {
                         "type": "object"
                       },
+                      "internal": {
+                        "type": "boolean"
+                      },
                       "orgDefaultTaxRate": {},
                       "projectId": {
                         "type": "string"
@@ -27565,6 +27568,9 @@ export const OPENAPI_DOCUMENT = {
                       },
                       "groupName": {
                         "type": "string"
+                      },
+                      "internal": {
+                        "type": "boolean"
                       },
                       "kitId": {
                         "type": "string"
@@ -27678,6 +27684,9 @@ export const OPENAPI_DOCUMENT = {
                       "includeAccessories": {
                         "type": "boolean"
                       },
+                      "internal": {
+                        "type": "boolean"
+                      },
                       "orgDefaultTaxRate": {},
                       "projectId": {
                         "type": "string"
@@ -27770,6 +27779,9 @@ export const OPENAPI_DOCUMENT = {
                         "type": "object"
                       },
                       "includeAccessories": {
+                        "type": "boolean"
+                      },
+                      "internal": {
                         "type": "boolean"
                       },
                       "justification": {

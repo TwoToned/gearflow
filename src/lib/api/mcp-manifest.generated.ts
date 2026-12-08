@@ -344,6 +344,9 @@ export const MCP_CURATED_TOOLS: readonly McpToolManifestEntry[] = [
         "includeAccessories": {
           "type": "boolean"
         },
+        "internal": {
+          "type": "boolean"
+        },
         "justification": {
           "type": "string"
         },

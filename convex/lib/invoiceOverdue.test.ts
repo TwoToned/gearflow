@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
-import { invoiceOutstanding, isInvoiceOverdue } from "./invoiceOverdue";
+import { dueDayStart, invoiceOutstanding, invoiceOverdueDays, isInvoiceOverdue } from "./invoiceOverdue";
 
 const DAY = 24 * 60 * 60 * 1000;
 const DUE = Date.UTC(2026, 10, 10); // start of the due day
@@ -19,6 +19,35 @@ describe("isInvoiceOverdue", () => {
     expect(isInvoiceOverdue({ ...issued, status: "DRAFT" }, late)).toBe(false);
     expect(isInvoiceOverdue({ ...issued, dueDate: undefined }, late)).toBe(false);
     expect(isInvoiceOverdue({ ...issued, paymentStatus: "PARTIALLY_PAID" }, late)).toBe(true);
+  });
+});
+
+describe("the due day reads either stamp (start of day, or its last millisecond)", () => {
+  // Sydney (AEDT, +11): 25 Nov starts at 24 Nov 13:00Z and ends at 25 Nov 12:59:59.999Z.
+  const start = Date.UTC(2026, 10, 24, 13);
+  const end = start + DAY - 1;
+  const now = Date.UTC(2026, 11, 8, 4, 13); // 8 Dec 15:13 in Sydney
+
+  test("both stamps of 25 Nov start the same day", () => {
+    expect(dueDayStart(start)).toBe(start);
+    expect(dueDayStart(end)).toBe(start);
+  });
+
+  test("8 Dec is 13 days past a 25 Nov due day, whichever stamp it carries", () => {
+    expect(invoiceOverdueDays(start, now)).toBe(13);
+    expect(invoiceOverdueDays(end, now)).toBe(13);
+  });
+
+  test("an end-of-day stamp is overdue the moment its day ends, not a day later", () => {
+    const due = { ...issued, dueDate: end };
+    expect(isInvoiceOverdue(due, end)).toBe(false);
+    expect(isInvoiceOverdue(due, end + 1)).toBe(true);
+    expect(invoiceOverdueDays(end, end + 1)).toBe(1);
+  });
+
+  test("0 while the due day is not over", () => {
+    expect(invoiceOverdueDays(start, start + DAY - 1)).toBe(0);
+    expect(invoiceOverdueDays(start, start - DAY)).toBe(0);
   });
 });
 

@@ -557,7 +557,7 @@ app-wide in 2026-07: with no legend or axis it read as decoration, not data.)
 PDF generation (`src/lib/pdfme/`) uses Helvetica (pdfme constraint — no Unicode, no web fonts). PDF branding updates are **deferred** to a follow-up PR. Do not apply RVLT design system colors or fonts to PDF templates in this redesign. See `docs/designs/ux-ui-redesign.md` T3 decision.
 
 ## §7 Theming / BrandingProvider
-Each org can override accent color via Settings → Branding. `BrandingProvider` at runtime generates a full red ramp from the org's chosen primary. Default (no override) = RVLT red `oklch(0.55 0.24 25)`. The branding override applies only to `--primary` and `--red-*` ramp — not to semantic colors (success/warning/error/info stay fixed).
+Each org can override accent color via Settings → Branding. `BrandingProvider` at runtime generates a full red ramp from the org's chosen primary. Default (no override) = RVLT red `oklch(0.55 0.24 25)`. The branding override applies only to `--primary` and `--red-*` ramp — not to semantic colors (success/warning/error/info stay fixed). Its label stays light in both modes (`--primary-foreground` ≈ white, as the default `#fff`): a dark label on the branded red reads as a disabled button.
 
 ## §8 State Matrix — Required States Per Surface Type
 

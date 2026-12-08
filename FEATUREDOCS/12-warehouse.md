@@ -630,7 +630,14 @@ string, and the sidebar's Returns link points at the mode.
   late-back (300 lines × 500 units).
 - Rows are top-level lines that have been out. ACCESSORY children nest under
   their parent and cascade with it; kit members roll up under the kit (a kit
-  returns whole). Sub-hire and custom lines are listed, not scannable.
+  returns whole). Sub-hire and custom lines are listed, not scannable
+  (`no serials`). A custom line is still RETURNABLE by hand
+  (`returnableLines`, `src/lib/returning.ts`): it can be ticked, takes the
+  row's Return / Return as damaged, and is in the job's `Return everything
+  still out`, through the same `checkInItems` the job page's `Receive all`
+  uses. Its `Mark missing` reads `Write off` (it is not stock, so a lost one
+  is written off: the same MISSING return, same Undo). A sub-hire line gets no
+  return verb: that gear goes back to its supplier through the order.
 - **Late (D29)**: late-back is counted on the server; late-still-out needs a
   clock, so the client derives it with the same `isLate`.
 - `lineUnits(orgId, lineItemId)` (live while a row is expanded) lists every

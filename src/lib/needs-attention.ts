@@ -1,4 +1,5 @@
 import { DASHBOARD_LINKS, blockerLink, type DashboardLink } from "@/lib/dashboard-links";
+import { overdueClosedWords } from "@/lib/overdue-returns-words";
 
 /**
  * Home's Needs attention lines (UX Phase 11, §6c.2), derived from the counts
@@ -26,7 +27,7 @@ export interface NeedsAttentionLine {
 
 export interface NeedsAttentionInput {
   blockers?: { projectId: string; projectNumber?: string; projectName?: string }[];
-  stats?: { overdueReturnJobs?: number; overdueTruncated?: boolean };
+  stats?: { overdueReturnJobs?: number; overdueClosedJobs?: number; overdueTruncated?: boolean };
   maintenance?: { maintenanceDue?: number; modelsDueForService?: number; maintenanceTruncated?: boolean };
   subHireOverdue?: number;
   /** The longest-overdue order, for the muted detail (`SH-0012 Scene Change`). */
@@ -85,6 +86,7 @@ function jobLines(i: NeedsAttentionInput): (NeedsAttentionLine | null)[] {
       ? null
       : line("overdueReturns", i.stats?.overdueReturnJobs, ["overdue return", "overdue returns"], "error", DASHBOARD_LINKS.overdueReturns, {
           truncated: i.stats?.overdueTruncated,
+          detail: overdueClosedWords(i.stats?.overdueClosedJobs),
         }),
     line("subHireOverdue", i.subHireOverdue, ["sub-hire overdue", "sub-hires overdue"], "error", DASHBOARD_LINKS.subHireOverdue, {
       detail: i.subHireFirst ? [i.subHireFirst.orderNumber, i.subHireFirst.supplierName].filter(Boolean).join(" ") : undefined,

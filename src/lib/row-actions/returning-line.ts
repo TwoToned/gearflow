@@ -33,6 +33,13 @@ const MISSING_CONFIRM = (n: number) => ({
   confirmLabel: "Mark missing",
 });
 
+/** A custom line is not stock: losing one is a write-off, not a loss to chase. Same MISSING return either way. */
+const WRITE_OFF_CONFIRM = {
+  title: "Write this off?",
+  body: "It is recorded as not coming back and stops counting as out. Undo is offered right after.",
+  confirmLabel: "Write off",
+};
+
 const repairable = (lines: readonly ReturningLine[]) => lines.filter((l) => l.kind === "serialized" && l.damaged > 0);
 const hasUnits = (l: ReturningLine) => l.kind !== "kit" && l.kind !== "subhire" && l.kind !== "custom";
 
@@ -50,7 +57,11 @@ export function buildReturningLineActions(line: ReturningLine, ctx: ReturningCtx
     items.push({ key: "repair", label: "Raise repair", group: "organise", icon: Wrench, onSelect: () => ctx.raiseRepair([line]) });
   }
   if (returnable) {
-    items.push({ key: "missing", label: "Mark missing", group: "danger", danger: true, icon: PackageX, onSelect: () => ctx.returnLines([line], "MISSING"), confirm: MISSING_CONFIRM(1) });
+    const custom = line.kind === "custom";
+    items.push({
+      key: "missing", label: custom ? "Write off" : "Mark missing", group: "danger", danger: true, icon: PackageX,
+      onSelect: () => ctx.returnLines([line], "MISSING"), confirm: custom ? WRITE_OFF_CONFIRM : MISSING_CONFIRM(1),
+    });
   }
   return { items };
 }

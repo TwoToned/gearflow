@@ -49902,6 +49902,43 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "projectReadiness.gearStillOut",
+    "module": "projectReadiness",
+    "fn": "gearStillOut",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "project",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "f75cf9c7cfef7f2e",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "How many lines on one job's live version are still out (CHECKED_OUT): what stays overdue if the job is closed now.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "projectRetimeWrites.retimeNative",
     "module": "projectRetimeWrites",
     "fn": "retimeNative",
@@ -77827,10 +77864,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1493,
-  agentReachable: 845,
-  queries: 512,
+  total: 1494,
+  agentReachable: 846,
+  queries: 513,
   mutations: 981,
-  agentReachableQueries: 373,
+  agentReachableQueries: 374,
   agentReachableMutations: 472,
 } as const;

@@ -29,6 +29,8 @@ export interface NativeDashboardStats {
   overdueReturns: number;
   /** Overdue-return JOBS (`convex/lib/overdueReturns.ts`): the tile's number, what `?overdue=1` lists. */
   overdueReturnJobs: number;
+  /** Of those, jobs whose status says they are finished (Completed, Invoiced, Returned, Cancelled). */
+  overdueClosedJobs: number;
   /** A read cap was hit: print `n+`. */
   overdueTruncated: boolean;
   countersReady: boolean;

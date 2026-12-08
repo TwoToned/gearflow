@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (845 agent-reachable)
+## Operations (846 agent-reachable)
 
 ### (uncategorised)
 - `assetsMixed.listPage` (query, scope: asset:read,bulkAsset:read)
@@ -622,6 +622,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `projectPricingLockWrites.undoUnlockPricingNative` (mutation, scope: project:update)
 - `projectPricingLockWrites.unlockPricingNative` (mutation, scope: project:update)
 - `projectReadiness.forProject` (query, scope: project:read)
+- `projectReadiness.gearStillOut` (query, scope: project:read)
 - `projects.getById` (query, scope: project:read)
 - `projects.getByOrgAndNumber` (query, scope: project:read)
 - `projects.list` (query, scope: project:read)

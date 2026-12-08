@@ -56,4 +56,21 @@ describe("ConfirmStatusImpactDialog smoke", () => {
     fireEvent.click(screen.getByText("Cancel"));
     expect(onCancel).toHaveBeenCalledOnce();
   });
+
+  it("closing a job with gear out says it stays overdue and proceeds on 'Mark Completed anyway'", () => {
+    const onConfirm = vi.fn();
+    render(
+      <ConfirmStatusImpactDialog
+        open
+        impact={{ hardOverbookingModelCount: 0, hardOverbookingQty: 0, unconfirmedCrewCount: 0, gearOutLines: 6, closingTo: "COMPLETED" }}
+        pending={false}
+        onConfirm={onConfirm}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("This job still has gear out")).toBeTruthy();
+    expect(screen.getByText(/6 items are still out\. Marking the job Completed doesn't return them/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Mark Completed anyway"));
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
 });

@@ -48,13 +48,19 @@ function StatTile({
   link,
   children,
   ...figure
-}: StatValue & { label: string; sub: string; link: DashboardLink; children?: React.ReactNode }) {
+}: StatValue & {
+  label: string;
+  /** Absent while a figure the words are built from is still loading: never `all back` or `0% of 0 out` before the data says so. */
+  sub: string | undefined;
+  link: DashboardLink;
+  children?: React.ReactNode;
+}) {
   const editing = useWidgetEditMode();
   const body = (
     <>
       <StatFigure {...figure} />
       <span className={cn("mt-2 block text-[13px] font-semibold", !editing && "group-hover:underline")}>{label}</span>
-      <span className="mt-px block text-[12px] text-muted">{sub}</span>
+      <span className="mt-px block text-[12px] text-muted">{sub ?? "\u00a0"}</span>
       {children}
     </>
   );
@@ -64,7 +70,7 @@ function StatTile({
     <Link
       href={link.href}
       title={link.tip}
-      aria-label={`${label}: ${figureText(figure)}, ${sub}. Opens ${link.tip}`}
+      aria-label={`${label}: ${figureText(figure)}${sub ? `, ${sub}` : ""}. Opens ${link.tip}`}
       className={cn("group block min-w-0 rounded-sm text-ink", focusRing)}
     >
       {body}
@@ -88,7 +94,7 @@ export function StatOverdueReturnsWidget({ orgId }: { orgId: string | undefined 
       value={stats?.overdueReturnJobs}
       truncated={stats?.overdueTruncated}
       loading={isLoading}
-      sub={overdueTileSub({ jobs, lines, closed: stats?.overdueClosedJobs })}
+      sub={stats ? overdueTileSub({ jobs, lines, closed: stats.overdueClosedJobs }) : undefined}
       link={DASHBOARD_LINKS.overdueReturns}
       bad
     />
@@ -111,7 +117,7 @@ export function StatGearDeployedWidget({ orgId }: { orgId: string | undefined })
       label="Gear deployed"
       value={stats?.checkedOutAssets}
       loading={isLoading}
-      sub={`${util}% of ${total} out`}
+      sub={stats ? `${util}% of ${total} out` : undefined}
       link={DASHBOARD_LINKS.gearDeployed}
     >
       <span className="mt-2.5 block h-[3px] max-w-[140px] overflow-hidden rounded-sm bg-line-2" aria-hidden>

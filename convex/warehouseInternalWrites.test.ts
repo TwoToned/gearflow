@@ -51,6 +51,19 @@ const add = (t: T, extra: Record<string, unknown> = {}, auditId = "aud1") =>
     orgId: ORG, projectId: "p1", modelId: "m1", quantity: 3, now: NOW, actor: ACTOR, auditId, ...extra,
   });
 
+/** A kit of one serial (model m1) and 3 of a cable bin, for the kit path. */
+const seedKit = (t: T) => t.run(async (ctx) => {
+  await ctx.db.insert("models", { id: "cable", organizationId: ORG, name: "Cable", dailyRate: 5, createdAt: NOW, updatedAt: NOW });
+  await ctx.db.insert("kits", { id: "k1", organizationId: ORG, assetTag: "KIT-1", name: "Rack", status: "AVAILABLE", condition: "GOOD", isActive: true, createdAt: NOW, updatedAt: NOW });
+  await ctx.db.insert("assets", { id: "ka1", organizationId: ORG, modelId: "m1", assetTag: "KA-1", kitId: "k1", status: "AVAILABLE", condition: "GOOD", isActive: true, createdAt: NOW, updatedAt: NOW });
+  await ctx.db.insert("bulkAssets", { id: "b1", organizationId: ORG, modelId: "cable", assetTag: "B-1", totalQuantity: 20, availableQuantity: 20, isActive: true });
+  await ctx.db.insert("kitSerializedItems", { id: "ks1", organizationId: ORG, kitId: "k1", assetId: "ka1", addedById: USER });
+  await ctx.db.insert("kitBulkItems", { id: "kb1", organizationId: ORG, kitId: "k1", bulkAssetId: "b1", quantity: 3, addedById: USER });
+});
+const kitMembers = (t: T, parentId: string) =>
+  t.run(async (ctx) => ctx.db.query("projectLineItems").withIndex("by_parentLineItemId", (q) => q.eq("parentLineItemId", parentId)).collect());
+const MONEY = ["unitPrice", "lineTotal", "discount", "discountMode", "taxRate"] as const;
+
 describe("warehouse internal writes", () => {
   test("warehouse role can add an internal line", async () => {
     const t = makeT();
@@ -186,6 +199,91 @@ describe("warehouse internal writes", () => {
     const t = makeT();
     await seed(t, "warehouse");
     await expect(add(t, { quantity: 13 })).rejects.toMatchObject({ data: { code: "INSUFFICIENT_STOCK" } });
+    expect((await lines(t)).length).toBe(1);
+  });
+
+  test("a kit is added as an Internal, unpriced kit line with its members", async () => {
+    const t = makeT();
+    await seed(t, "warehouse");
+    await seedKit(t);
+    const { id } = await add(t, { modelId: undefined, kitId: "k1", quantity: 1 });
+    const parent = await line(t, id);
+    expect(parent?.kitId).toBe("k1");
+    expect(parent?.internal).toBe(true);
+    expect(parent?.quantity).toBe(1);
+    expect(parent?.categoryId).toBe("inside");
+    for (const f of MONEY) expect(parent?.[f]).toBeUndefined();
+    const members = await kitMembers(t, id);
+    expect(members.map((m) => m.assetId ?? m.bulkAssetId).sort()).toEqual(["b1", "ka1"]);
+    for (const m of members) {
+      expect(m.isKitChild).toBe(true);
+      for (const f of MONEY) expect(m[f]).toBeUndefined();
+    }
+    expect(members.find((m) => m.bulkAssetId === "b1")?.quantity).toBe(3);
+  });
+
+  test("a kit must be quantity 1 and cannot come with a model", async () => {
+    const t = makeT();
+    await seed(t, "warehouse");
+    await seedKit(t);
+    await expect(add(t, { modelId: undefined, kitId: "k1", quantity: 2 })).rejects.toMatchObject({ data: { code: "INVALID_FIELD" } });
+    await expect(add(t, { kitId: "k1", quantity: 1 })).rejects.toMatchObject({ data: { code: "INVALID_FIELD" } });
+    expect((await lines(t)).length).toBe(1);
+  });
+
+  test("a kit's Undo removes the kit line and its members while untouched", async () => {
+    const t = makeT();
+    await seed(t, "warehouse");
+    await seedKit(t);
+    const a = await add(t, { modelId: undefined, kitId: "k1", quantity: 1 });
+    expect((await kitMembers(t, a.id)).length).toBe(2);
+    await t.withIdentity(asUser).mutation(api.warehouseInternalWrites.undoAddInternalNative, { orgId: ORG, auditId: a.auditId, now: NOW, actor: ACTOR });
+    expect(await line(t, a.id)).toBeNull();
+    expect(await kitMembers(t, a.id)).toEqual([]);
+    expect((await lines(t)).length).toBe(1);
+  });
+
+  test("a kit's Undo refuses once a member is prepped", async () => {
+    const t = makeT();
+    await seed(t, "warehouse");
+    await seedKit(t);
+    const a = await add(t, { modelId: undefined, kitId: "k1", quantity: 1 });
+    const serial = (await kitMembers(t, a.id)).find((m) => m.assetId === "ka1")!;
+    await t.run(async (ctx) => { await ctx.db.patch(serial._id, { prepStatus: "PACKED" }); });
+    await expect(
+      t.withIdentity(asUser).mutation(api.warehouseInternalWrites.undoAddInternalNative, { orgId: ORG, auditId: a.auditId, now: NOW, actor: ACTOR }),
+    ).rejects.toMatchObject({ data: { code: "UNDO_STALE" } });
+    expect(await line(t, a.id)).not.toBeNull();
+    expect((await kitMembers(t, a.id)).length).toBe(2);
+  });
+
+  test("a kit already booked on an overlapping job is refused", async () => {
+    const t = makeT();
+    await seed(t, "warehouse");
+    await seedKit(t);
+    const DAY = 86_400_000;
+    await t.run(async (ctx) => {
+      const p1 = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", "p1")).first();
+      await ctx.db.patch(p1!._id, { rentalStartDate: NOW, rentalEndDate: NOW + 3 * DAY });
+      await ctx.db.insert("projects", { id: "p2", organizationId: ORG, projectNumber: "P2", name: "Other", status: "CONFIRMED", isTemplate: false, liveVersionId: "v2", rentalStartDate: NOW + DAY, rentalEndDate: NOW + 2 * DAY, createdAt: NOW, updatedAt: NOW });
+      await ctx.db.insert("projectVersions", { id: "v2", organizationId: ORG, projectId: "p2", number: 1, contentState: "ready", createdAt: NOW, createdById: "u" });
+      await ctx.db.insert("projectLineItems", {
+        id: "otherKit", organizationId: ORG, projectId: "p2", versionId: "v2", lineageId: "otherKit", type: "EQUIPMENT", kitId: "k1",
+        quantity: 1, sortOrder: 0, status: "CONFIRMED", isKitChild: false, createdAt: NOW, updatedAt: NOW,
+      } as never);
+    });
+    await expect(add(t, { modelId: undefined, kitId: "k1", quantity: 1 })).rejects.toMatchObject({ data: { code: "KIT_DOUBLE_BOOKED" } });
+    expect((await lines(t)).filter((l) => l.projectId === "p1").length).toBe(1);
+  });
+
+  test("an untouched Internal kit can be removed, members and all", async () => {
+    const t = makeT();
+    await seed(t, "warehouse");
+    await seedKit(t);
+    const a = await add(t, { modelId: undefined, kitId: "k1", quantity: 1 });
+    await t.withIdentity(asUser).mutation(api.warehouseInternalWrites.removeInternalNative, { orgId: ORG, id: a.id, now: NOW, actor: ACTOR, auditId: "r1" });
+    expect(await line(t, a.id)).toBeNull();
+    expect(await kitMembers(t, a.id)).toEqual([]);
     expect((await lines(t)).length).toBe(1);
   });
 });

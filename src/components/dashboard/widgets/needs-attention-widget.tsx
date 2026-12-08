@@ -14,7 +14,7 @@ import { useFormatters } from "@/components/providers/format-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusWord } from "@/components/ui/status-word";
 import { WidgetCount, useBoardHas, useWidgetColumns } from "@/components/dashboard/widget-chrome";
-import { hasTopRule, needsAttentionColumns } from "@/lib/dashboard-widget-layout";
+import { needsAttentionColumns } from "@/lib/dashboard-widget-layout";
 import { buildNeedsAttentionLines, type NeedsAttentionLine, type NeedsAttentionTone } from "@/lib/needs-attention";
 import { canOpenLink } from "@/lib/dashboard-links";
 import { canReadResource } from "@/lib/permission-reach";
@@ -67,22 +67,22 @@ function useNeedsAttentionSources(orgId: string | undefined) {
   };
 }
 
-function LineRow({ line, rule }: { line: NeedsAttentionLine; rule: boolean }) {
+function LineRow({ line }: { line: NeedsAttentionLine }) {
   return (
     <Link
       href={line.link.href}
       title={line.link.tip}
-      className={cn("group flex min-h-11 flex-wrap items-center gap-x-2.5 py-1 text-[13.5px] text-ink", rule && "border-t border-line", focusRing)}
+      className={cn("group flex min-h-11 items-center gap-x-2.5 py-1 text-[13.5px] text-ink", focusRing)}
     >
-      {/* A 10rem basis + wrap: in a narrow column the detail drops under the words instead of being drawn over them. */}
-      <span className="min-w-0 flex-1 basis-40 group-hover:underline">
+      {/* The words take what is left and wrap; the detail stays whole on the right (prototype `.na`). */}
+      <span className="min-w-0 flex-1 group-hover:underline">
         <StatusWord
           status={{ label: line.count, intent: TONE_INTENT[line.tone] }}
           className="font-mono text-[13.5px] font-semibold"
         />{" "}
         {line.text}
       </span>
-      {line.detail && <span className="ml-auto whitespace-nowrap font-mono text-[12.5px] text-muted">{line.detail}</span>}
+      {line.detail && <span className="shrink-0 whitespace-nowrap font-mono text-[12.5px] text-muted">{line.detail}</span>}
     </Link>
   );
 }
@@ -92,7 +92,7 @@ export function NeedsAttentionWidget({ orgId }: { orgId: string | undefined }) {
   const { loading, permissions, ...sources } = useNeedsAttentionSources(orgId);
   const { formatCurrency } = useFormatters();
   const overdueTileOnBoard = useBoardHas("statOverdueReturns");
-  const columns = needsAttentionColumns(useWidgetColumns());
+  const twoUp = needsAttentionColumns(useWidgetColumns()) === 2;
 
   if (loading) {
     return (
@@ -118,10 +118,20 @@ export function NeedsAttentionWidget({ orgId }: { orgId: string | undefined }) {
   return (
     <>
       <WidgetCount>{lines.length}</WidgetCount>
-      <div className={cn("grid gap-x-8", columns === 2 ? "grid-cols-2" : "grid-cols-1")}>
-        {lines.map((l, i) => (
-          <LineRow key={l.key} line={l} rule={hasTopRule(i, columns)} />
-        ))}
+      {/* Two columns only when the widget is wide enough IN PIXELS for a row to keep its detail on
+          its own line: 6 board columns can be ~500px, which squeezed each row to ~250px. A hairline
+          sits above every row but those in the first grid row, whichever layout applies. */}
+      <div className="@container">
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-x-8 [&>*+*]:border-t [&>*]:border-line",
+            twoUp && "@[44rem]:grid-cols-2 @[44rem]:[&>*:nth-child(2)]:border-t-0",
+          )}
+        >
+          {lines.map((l) => (
+            <LineRow key={l.key} line={l} />
+          ))}
+        </div>
       </div>
     </>
   );

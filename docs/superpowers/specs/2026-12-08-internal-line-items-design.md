@@ -1,6 +1,6 @@
 # Internal lines, groups and categories
 
-> Status: draft for approval, 2026-12-08. Owner: Jayden Nawotka.
+> Status: final draft for approval, 2026-12-08. Owner: Jayden Nawotka.
 
 ## Why
 
@@ -196,7 +196,7 @@ exempt, as for every lock rule.
    - Audited (`recordRowOp`) with an exact Undo (`undoAddInternalNative`: deletes only while the line is untouched:
      no units prepped, not moved).
    - `warehouseWrites.quickAddAndCheckOut` (scan an unlisted item → `Add & deploy`) creates the line **Internal**
-     from now on (warehouse adds are never billable) — see Open questions.
+     from now on (warehouse adds are never billable) — owner decision 1.
    - `removeInternalNative`: the warehouse may remove an Internal line it can see, only while nothing on it is
      picked / prepped / out (same refusal as the Equipment tab's delete). Same gate.
 4. **Copy paths carry the flags unchanged**: `copyPlanGraph` (versions / make-live), `duplicateCore` (duplicate job,
@@ -245,12 +245,14 @@ CLAUDE.md (a short "Internal lines" convention block: one predicate, one writer,
 - Warehouse role can add / remove Internal, cannot set the flag on a billable line, cannot create a billable line.
 - Undo: each exact Undo refuses when the row changed since.
 
-## Open questions (owner)
+## Owner decisions (2026-12-08)
 
-1. Scan-to-add in the warehouse (`Add & deploy` for a scanned unlisted item) — make it Internal by default? (Draft
-   assumes yes.)
-2. Delivery docket — the client signs it on site. Draft keeps Internal gear on it (it is a custody record of what
-   was dropped off; no prices print). Hide instead?
+1. **Scan-to-add creates Internal lines.** `quickAddAndCheckOut` (`Add & deploy` for a scanned unlisted item) writes
+   `internal: true`. Warehouse adds never bill; a PM who wants it billed uses `Make it billable` (allowed under the
+   lock because the line carries no stored price; it lands unpriced and `pricedUnderLock`, like any line added after
+   the lock).
+2. **The delivery docket lists Internal gear.** It is the custody record the client signs for what was dropped off and
+   must come back; no prices print on it. Only the quote, the invoice and the Client view hide Internal.
 
 ## Left to the builder
 

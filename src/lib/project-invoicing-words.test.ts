@@ -25,6 +25,14 @@ describe("invoicingMoneyWords", () => {
     expect(w).toMatchObject({ line: "$300 outstanding", detail: "INV-0042 due d5", next: "Balance $100 to raise" });
   });
 
+  it("an invoice past its due day says overdue, so the line agrees with Home", () => {
+    const day = 86_400_000;
+    const dueDate = 10 * day;
+    const state = deriveInvoicingState([inv({ id: "a", invoiceNumber: "INV-0042", total: 300, dueDate })], 25, 400, dueDate + 3 * day);
+    const w = invoicingMoneyWords({ state, clientName: "Hilton", depositPercent: 25, total: 400, money, date });
+    expect(w.detail).toBe(`INV-0042 overdue (due d${dueDate})`);
+  });
+
   it("a paid deposit with a balance left reads Deposit paid · paid of the job total", () => {
     const w = words([inv({ total: 100, amountPaid: 100, paymentStatus: "PAID" })]);
     expect(w).toMatchObject({ line: "Deposit paid", detail: "$100 of $400", next: "Balance $300 to raise" });

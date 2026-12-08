@@ -8,6 +8,8 @@ import { INVOICING_HEADLINE_LABEL, type InvoicingState } from "@/lib/project-inv
  *
  * PURE and read-only over `deriveInvoicingState` (R-3.1, CLAUDE.md "AWAITING_PAYMENT is
  * ONE status"): nothing is stored, `Deposit paid` is `state.headline === "DEPOSIT_PAID"`.
+ * An invoice past its due day reads `INV-0042 overdue (due 20 Nov)`, from the state's own
+ * `overdueInvoices`, so this line agrees with Home's `invoices overdue`.
  * The formatters are injected so this stays free of the locale stack.
  */
 export interface InvoicingWordsInput {
@@ -28,7 +30,12 @@ export interface InvoicingWords {
 
 function outstandingDetail(state: InvoicingState, date: (ms: number) => string): string | null {
   const unpaid = state.issuedInvoices.filter((i) => i.total - (i.amountPaid ?? 0) > 0.005);
-  const parts = unpaid.map((i) => `${i.invoiceNumber ?? "Invoice"}${i.dueDate ? ` due ${date(i.dueDate)}` : ""}`);
+  const overdue = new Set(state.overdueInvoices.map((i) => i.id));
+  const due = (i: (typeof unpaid)[number]) => {
+    if (!i.dueDate) return "";
+    return overdue.has(i.id) ? ` overdue (due ${date(i.dueDate)})` : ` due ${date(i.dueDate)}`;
+  };
+  const parts = unpaid.map((i) => `${i.invoiceNumber ?? "Invoice"}${due(i)}`);
   return parts.length > 0 ? parts.join(", ") : null;
 }
 

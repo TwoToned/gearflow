@@ -11,6 +11,14 @@
 /** Work under way on the gear: the asset is held in MAINTENANCE while one of these. */
 export const HOLDING_MAINTENANCE_STATUSES = ["AWAITING_PARTS", "IN_PROGRESS", "QA"] as const;
 
+/**
+ * The date a record's Due cell shows, and so the one the Due column sorts by: when it was DONE once completed, else
+ * when it is scheduled. Absent when neither is set (the cell prints a dash, the sort puts it last).
+ */
+export function maintenanceDueDate(m: { status?: string | null; scheduledDate?: number | null; completedDate?: number | null }): number | null {
+  return (m.status === "COMPLETED" ? m.completedDate : m.scheduledDate) ?? null;
+}
+
 /** Not finished and not cancelled: scheduled, or any holding status. */
 export const OPEN_MAINTENANCE_STATUSES = ["SCHEDULED", ...HOLDING_MAINTENANCE_STATUSES] as const;
 

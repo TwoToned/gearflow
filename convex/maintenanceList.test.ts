@@ -75,6 +75,24 @@ describe("maintenanceList", () => {
     expect(await as.query(api.maintenanceList.segmentCounts, { orgId: ORG, now: NOW })).toEqual({ open: 4, overdue: 1, scheduled: 2, done: 1, all: 6, truncated: false });
   });
 
+  test("Due sorts by the date its cell shows: a completed record by when it was done, never by title", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      // Titles sort the OTHER way round from the done dates, so a title fallback would fail.
+      const done = (id: string, title: string, completedDate: number) =>
+        ctx.db.insert("maintenanceRecords", { id, organizationId: ORG, type: "REPAIR", title, status: "COMPLETED", completedDate, createdAt: 1, updatedAt: 1 } as never);
+      await done("d-old", "Zebra", NOW - 30 * DAY);
+      await done("d-new", "Apple", NOW - 2 * DAY);
+    });
+    const as = t.withIdentity(asUser);
+    const run = (sortOrder?: "asc" | "desc") => as.query(api.maintenanceList.listPage, { orgId: ORG, segment: "done", sortBy: "due", sortOrder, now: NOW });
+    expect(tags(await run("asc"))).toEqual(["d-old", "d-new", "done"]);
+    expect(tags(await run("desc"))).toEqual(["done", "d-new", "d-old"]);
+    // The default order is the Due column, ascending.
+    expect(tags(await as.query(api.maintenanceList.listPage, { orgId: ORG, segment: "done", now: NOW }))).toEqual(["d-old", "d-new", "done"]);
+  });
+
   test("search finds linked asset tags and model names", async () => {
     const t = makeT();
     await seed(t);

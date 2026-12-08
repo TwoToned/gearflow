@@ -121,7 +121,7 @@ describe("MaintenanceList (smoke)", () => {
     nav.search = "seg=overdue&type=REPAIR";
     render(<MaintenanceList />);
     for (const label of ["Open", "Overdue", "Scheduled", "Done", "All"]) expect(screen.getByRole("tab", { name: new RegExp(label) })).toBeTruthy();
-    expect(lastArgs).toMatchObject({ orgId: "org1", segment: "overdue", typeIn: ["REPAIR"], sortBy: "scheduledDate" });
+    expect(lastArgs).toMatchObject({ orgId: "org1", segment: "overdue", typeIn: ["REPAIR"], sortBy: "due" });
     expect(typeof lastArgs?.now).toBe("number");
   });
 

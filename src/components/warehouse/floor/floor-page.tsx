@@ -61,12 +61,22 @@ function useFloorData(now: number) {
   const { projects, closedOut, isLoading } = useNativeWarehouseList(orgId);
   const jobs = useMemo(() => projects ?? [], [projects]);
   const userId = session?.user.id;
+  // Absent while the floor loads, so the strip prints no `0` the data would contradict a moment later.
   const scopeCounts = useMemo(
-    () => Object.fromEntries(FLOOR_SCOPES.map((s) => [s, jobs.filter((j) => inScope(j, s, { now, userId })).length])) as Record<FloorScope, number>,
-    [jobs, now, userId],
+    () => (isLoading ? undefined : (Object.fromEntries(FLOOR_SCOPES.map((s) => [s, jobs.filter((j) => inScope(j, s, { now, userId })).length])) as Record<FloorScope, number>)),
+    [jobs, now, userId, isLoading],
   );
   const returningWord = useMemo(() => returningOutWord(projects, closedOut), [projects, closedOut]);
   return { orgId, userId, jobs, isLoading, scopeCounts, returningWord };
+}
+
+/** The phone's stage chips: All plus one per stage, with no counts while the floor loads. */
+function stageOptions(visible: readonly FloorJob[], isLoading: boolean) {
+  const count = (n: number) => (isLoading ? undefined : n);
+  return [
+    { key: "all", label: "All", count: count(visible.length) },
+    ...FLOOR_STAGE_KEYS.map((k) => ({ key: k, label: FLOOR_STAGE_LABELS[k], count: count(visible.filter((j) => j.stage === k).length) })),
+  ];
 }
 
 /** `count` is absent while the floor loads: the head prints no `· 0` the data would contradict a moment later. */
@@ -196,7 +206,6 @@ function FloorBoardMode({ now, isMobile, state, update }: {
       { key: "all", label: "Show all jobs", group: "organise", icon: ExternalLink, onSelect: () => update({ scope: "all", q: "" }) },
     ],
   };
-  const stageCounts = FLOOR_STAGE_KEYS.map((k) => ({ key: k, label: FLOOR_STAGE_LABELS[k], count: visible.filter((j) => j.stage === k).length }));
   const boardProps = {
     jobs: visible, now, ringedId,
     isSelected: selection.isSelected,
@@ -212,12 +221,12 @@ function FloorBoardMode({ now, isMobile, state, update }: {
         <StageFilter
           label="Stage"
           clearable
-          options={[{ key: "all", label: "All", count: isLoading ? undefined : visible.length }, ...stageCounts.map((c) => (isLoading ? { ...c, count: undefined } : c))]}
+          options={stageOptions(visible, isLoading)}
           value={state.stage ?? "all"}
           onChange={(k) => update({ stage: !k || k === "all" ? null : (k as FloorJob["stage"]) })}
         />
       ) : (
-        <ScopeStrip scope={state.scope} counts={isLoading ? undefined : scopeCounts} returningWord={returningWord} onScope={(scope) => update({ scope })} onReturning={toReturning} filters={filters} />
+        <ScopeStrip scope={state.scope} counts={scopeCounts} returningWord={returningWord} onScope={(scope) => update({ scope })} onReturning={toReturning} filters={filters} />
       )}
       <div className={isMobile ? "sticky top-0 z-20 -mx-4 flex flex-col gap-2 bg-paper px-4 py-2" : "flex flex-col gap-2"}>
         <ScanDock
@@ -233,7 +242,7 @@ function FloorBoardMode({ now, isMobile, state, update }: {
         <ScanStrip entries={lookup.entries.map((e) => stripEntry(e, lookup.dismiss))} />
       </div>
       {isMobile ? (
-        <ScopeStrip scope={state.scope} counts={isLoading ? undefined : scopeCounts} returningWord={returningWord} onScope={(scope) => update({ scope })} onReturning={toReturning} filters={filters} />
+        <ScopeStrip scope={state.scope} counts={scopeCounts} returningWord={returningWord} onScope={(scope) => update({ scope })} onReturning={toReturning} filters={filters} />
       ) : null}
       <FloorBody isLoading={isLoading} total={jobs.length} visible={visible.length} isMobile={isMobile} onShowAll={() => update({ scope: "all", q: "" })}>
         {isMobile ? <FloorPhoneList {...boardProps} stage={state.stage} /> : <FloorBoard {...boardProps} />}

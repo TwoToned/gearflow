@@ -577,8 +577,8 @@ one.
 ## The floor (UX Phase 4) — `/warehouse`
 
 `/warehouse` is **the floor** (spec §9c, `src/components/warehouse/floor/`):
-a head (`The floor · n`, date · next out · overdue), the scope strip
-(`Today · This week · Mine · All` + `Returning n out`, n = units still out, not jobs, counting the jobs Returning mode
+a head (`The floor n`, the list pages' `t-page-title` and `HeadCount`; date · next out · overdue), the scope strip
+(`Today · This week · Mine · All` as the list pages' `ListSegments`, ink underline, never `StageFilter`'s red + `Returning n out`, n = units still out, not jobs, counting the jobs Returning mode
 lists: the pipeline's cards PLUS `warehouseList.bundle`'s `closedOut`, units still out on completed / invoiced / cancelled
 jobs the pipeline no longer reads, discovered from CHECKED_OUT lines like `warehouseFloor.returning`; `returningOutWord`,
 `at least n out` when that read is capped, no number until both have loaded) with the filter words

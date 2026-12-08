@@ -139,25 +139,29 @@ function HeadWordLinks({ headWords }: { headWords: HeadWords }) {
   );
 }
 
-/** The title; with a `switcher` (the phone's `People ▾`) it opens that menu as a bottom sheet. */
-function HeadTitle({ title, switcher, count }: { title: string; switcher?: ActionMenuSpec; count?: number | string }) {
+/** The muted mono count after a page title (`Jobs 38`): one look for every page head, the floor's included. */
+export function HeadCount({ count }: { count: number | string }) {
   const { formatNumber } = useFormatters();
-  const cnt =
-    count === undefined ? null : (
-      <span className="ml-2 align-baseline text-ui-text font-normal tabular-nums text-muted t-mono" data-testid="head-count">
-        {typeof count === "number" ? formatNumber(count) : count}
-      </span>
-    );
+  return (
+    <span className="ml-2 align-baseline font-sans text-ui-text font-normal tracking-normal tabular-nums text-muted t-mono" data-testid="head-count">
+      {typeof count === "number" ? formatNumber(count) : count}
+    </span>
+  );
+}
+
+/** The title (`t-page-title`, the page h1 in every RVLT app); with a `switcher` (the phone's `People ▾`) it opens that menu as a bottom sheet. */
+function HeadTitle({ title, switcher, count }: { title: string; switcher?: ActionMenuSpec; count?: number | string }) {
+  const cnt = count === undefined ? null : <HeadCount count={count} />;
   if (!switcher || switcher.items.length === 0) {
     return (
-      <h1 className="flex-1 text-page-title font-semibold text-ink">
+      <h1 className="flex-1 t-page-title text-ink">
         {title}
         {cnt}
       </h1>
     );
   }
   return (
-    <h1 className="flex-1 text-page-title font-semibold text-ink">
+    <h1 className="flex-1 t-page-title text-ink">
       <ActionMenu
         spec={switcher}
         label={`Switch from ${title}`}

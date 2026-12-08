@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ScanDock } from "@/components/ui/scan-dock";
 import { ScanStrip, type ScanStripEntry } from "@/components/ui/scan-strip";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HeadCount, ListSegments } from "@/components/ui/list-page-parts";
 import { StageFilter } from "@/components/ui/stage-filter";
 import { useNativeWarehouseList } from "@/hooks/use-native-warehouse";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -88,8 +89,9 @@ function FloorHead({ count, overdue, nextOut, now, onScan, menu, isMobile }: {
   return (
     <header className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
-        <h1 className="font-display text-page-title font-extrabold leading-tight tracking-tight text-ink">
-          {MODULE_NAMES.floor}{isMobile || count == null ? null : <span className="text-muted"> · {count}</span>}
+        <h1 className="t-page-title text-ink">
+          {MODULE_NAMES.floor}
+          {isMobile || count == null ? null : <HeadCount count={count} />}
         </h1>
         <p className="text-caption text-muted">{sub.filter(Boolean).join(" · ")}</p>
       </div>
@@ -105,13 +107,10 @@ function ScopeStrip({ scope, counts, returningWord, onScope, onReturning, filter
 }) {
   return (
     <div className="no-scrollbar flex items-center gap-4 overflow-x-auto md:flex-wrap md:overflow-visible">
-      <StageFilter
-        label="Scope"
-        className="shrink-0"
-        options={FLOOR_SCOPES.map((s) => ({ key: s, label: SCOPE_LABELS[s], count: counts?.[s] }))}
-        value={scope}
-        onChange={(k) => k && onScope(k as FloorScope)}
-      />
+      {/* A scope is a segment, so it is the list pages' strip (ink underline, sans counts); StageFilter is for STAGE counts. */}
+      <div className="shrink-0">
+        <ListSegments segments={FLOOR_SCOPES.map((s) => ({ key: s, label: SCOPE_LABELS[s], count: counts?.[s] }))} value={scope} onChange={(k) => onScope(k as FloorScope)} />
+      </div>
       {filters}
       <button type="button" onClick={onReturning} className="ml-auto inline-flex min-h-11 shrink-0 items-center whitespace-nowrap gap-1.5 text-caption font-medium text-ink [@media(pointer:fine)]:min-h-8">
         {/* The count is UNITS still out, next to a Returning column that counts JOBS: name the noun so the two never read as one number. */}

@@ -133,6 +133,12 @@ export interface AllocationInput {
    * cost-only gear.
    */
   rateFactor?: number;
+  /**
+   * Lines that are INTERNAL (convex/lib/internalLine.ts): never billed, so inactive here exactly like a
+   * cancelled / optional line (no weight, no share, stamped NO_REVENUE). Pass every line plus this set rather
+   * than a stripped list, so a line that BECAME internal has its stale allocation re-stamped.
+   */
+  internalLineIds?: ReadonlySet<string>;
 }
 
 export interface LineAllocation {
@@ -182,9 +188,9 @@ export function largestRemainder(
 
 // ── Classification ───────────────────────────────────────────────────────────
 
-/** Cancelled and optional lines neither earn nor dilute. */
-const isInactive = (l: AllocLine): boolean =>
-  l.status === "CANCELLED" || l.isOptional === true;
+/** Cancelled, optional and Internal lines neither earn nor dilute. */
+const inactiveTest = (internalLineIds?: ReadonlySet<string>) => (l: AllocLine): boolean =>
+  l.status === "CANCELLED" || l.isOptional === true || internalLineIds?.has(l.id) === true;
 
 /** WS11 (#950) — a SALE line: sale revenue never enters rental ROI. */
 const isSaleLine = (l: AllocLine): boolean => l.type === "SALE";
@@ -243,6 +249,7 @@ export function deriveRateFactor(
 
 export function allocateProject(input: AllocationInput): Map<string, LineAllocation> {
   const { lines, groups, models, kitAllocations } = input;
+  const isInactive = inactiveTest(input.internalLineIds);
   const weekly = (input.billingWeeks ?? 0) > 0;
   // Clamped: a discountPercent outside 0–100 is bad data, and neither negative
   // revenue nor revenue above the listed price is a thing we want to invent.
@@ -690,6 +697,8 @@ export async function applyProjectAllocation(
     discountPercent?: number | null;
     groups: readonly AllocGroup[];
     lines: readonly Doc<"projectLineItems">[];
+    /** See AllocationInput.internalLineIds. */
+    internalLineIds?: ReadonlySet<string>;
     now: number;
   },
 ): Promise<void> {
@@ -724,6 +733,7 @@ export async function applyProjectAllocation(
     models,
     kitAllocations,
     billingWeeks: args.billingWeeks,
+    internalLineIds: args.internalLineIds,
     revenueFactor: 1 - Number(args.discountPercent ?? 0) / 100,
     // Prefer the fleet's own rate/cost relationship; fall back to the engine default.
     rateFactor: deriveRateFactor(models.values(), weekly) ?? undefined,

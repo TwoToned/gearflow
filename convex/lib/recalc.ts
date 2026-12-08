@@ -4,6 +4,7 @@ import { applyProjectAllocation } from "./allocation";
 import { billsAsGroupExtra } from "./groupExtra";
 import { marginExGst, taxableFrom } from "./margin";
 import { deriveBillingSummary } from "./billingDerivation";
+import { buildInternalIndex, type InternalIndex } from "./internalLine";
 import { versionRows, resolveVersionId, resolveEffectiveProjectForVersion } from "./versionScope";
 
 /**
@@ -257,8 +258,14 @@ function computeTaxOutcome(params: {
  */
 export interface TotalsBundle {
   project: Doc<"projects">;
+  /** BILLABLE groups: an Internal group (own flag, or its category's) is removed. */
   groups: Doc<"projectGroups">[];
+  /** BILLABLE lines: every Internal line (own, group, category or parent) is removed. `computeTotals` reads only these. */
   projectLines: Doc<"projectLineItems">[];
+  /** Every line of the version, Internal included: for readers that are physical (packing plan, allocation stamping). */
+  allLines: Doc<"projectLineItems">[];
+  /** The version's Internal verdicts (convex/lib/internalLine.ts). */
+  internal: InternalIndex;
   services: Doc<"projectServices">[];
   assignments: Doc<"crewAssignments">[];
   subHires: Doc<"subHires">[];
@@ -293,9 +300,10 @@ export async function loadTotalsBundle(
   // No-op (same object, no extra read) when targetVersionId IS live.
   const effectiveProject = await resolveEffectiveProjectForVersion(ctx, project, targetVersionId);
 
-  const [groups, projectLines, allServices, assignments, allSubHires, invoices] = await Promise.all([
+  const [allGroups, allLines, categories, allServices, assignments, allSubHires, invoices] = await Promise.all([
     versionRows(ctx, "projectGroups", targetVersionId),
     versionRows(ctx, "projectLineItems", targetVersionId),
+    versionRows(ctx, "projectCategories", targetVersionId),
     versionRows(ctx, "projectServices", targetVersionId),
     ctx.db.query("crewAssignments").withIndex("by_projectId", (q) => q.eq("projectId", projectId)).collect(),
     ctx.db.query("subHires").withIndex("by_projectId", (q) => q.eq("projectId", projectId)).collect(),
@@ -311,12 +319,20 @@ export async function loadTotalsBundle(
     ? await ctx.db.query("clients").withIndex("by_cuid", (q) => q.eq("id", effectiveProject.clientId!)).first()
     : null;
 
+  // Internal gear is never billed: totals see only the billable subsets (`computeTotals` stays pure and
+  // unchanged). The index is built once here from the version's own rows.
+  const internal = buildInternalIndex(allLines, allGroups, categories);
+  const groups = allGroups.filter((g) => !internal.internalGroupIds.has(g.id));
+  const projectLines = allLines.filter((l) => !internal.internalLineIds.has(l.id));
+
   const saleCostRefs = await loadSaleCostRefs(ctx, projectLines);
 
   return {
     project: effectiveProject,
     groups,
     projectLines,
+    allLines,
+    internal,
     services: allServices.filter((s) => s.organizationId === orgId && s.status !== "CANCELLED"),
     assignments,
     subHires: allSubHires,
@@ -560,7 +576,7 @@ export async function recalcProjectTotals(
 ): Promise<void> {
   const bundle = await loadTotalsBundle(ctx, projectId, orgId, orgDefaultTaxRate);
   if (!bundle) return;
-  const { project, groups, projectLines } = bundle;
+  const { project, groups, allLines, internal } = bundle;
 
   const totals = computeTotals(bundle);
 
@@ -594,7 +610,10 @@ export async function recalcProjectTotals(
     // never reached the group/line prices the allocation pass reads.
     discountPercent: num(project.discountPercent),
     groups,
-    lines: projectLines,
+    // ALL lines + the Internal ids: an Internal line is stamped like a cancelled one (no share, no weight),
+    // so a stale allocation from before it became Internal is cleared.
+    lines: allLines,
+    internalLineIds: internal.internalLineIds,
     now,
   });
 }

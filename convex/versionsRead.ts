@@ -468,8 +468,8 @@ export const compareVersions = query({
         },
         planFieldChanges,
         packingPlanLineCount: countPlanMoves(
-          sideA.bundle.projectLines,
-          sideB.bundle.projectLines,
+          sideA.bundle.allLines,
+          sideB.bundle.allLines,
           await versionRows(ctx, "projectContainers", sideA.version.id),
           await versionRows(ctx, "projectContainers", sideB.version.id),
         ),

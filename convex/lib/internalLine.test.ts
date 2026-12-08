@@ -88,5 +88,7 @@ describe("mayLiveInInternalSection", () => {
     expect(mayLiveInInternalSection({ type: "EQUIPMENT", subHireId: "s" })).toBe(false);
     expect(mayLiveInInternalSection({ type: "SALE" })).toBe(false);
     expect(mayLiveInInternalSection({ type: "SERVICE" })).toBe(false);
+    expect(mayLiveInInternalSection({ type: "EQUIPMENT", isOptional: true })).toBe(false);
+    expect(mayLiveInInternalSection({ type: "EQUIPMENT", chargeAsExtra: true })).toBe(false);
   });
 });

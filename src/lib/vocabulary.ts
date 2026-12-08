@@ -12,6 +12,8 @@
  * words here, intent there, never two copies of either (R-3.1).
  */
 
+import type { InternalSource } from "../../convex/lib/internalLine";
+
 export const MODULE_NAMES = {
   job: "Job",
   jobs: "Jobs",
@@ -77,8 +79,6 @@ export const RETURN_OUTCOME_LABELS = {
   missing: "Missing",
   late: "Late",
 } as const;
-
-import type { InternalSource } from "../../convex/lib/internalLine";
 
 /**
  * Internal lines: gear the client never sees or pays for (convex/lib/internalLine.ts). The one UI word, and the

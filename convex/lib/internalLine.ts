@@ -18,11 +18,14 @@
  * A kit member or accessory child is internal when its parent line is, recursively (cycle-safe).
  *
  * Who reads: every client-facing reader asks `buildInternalIndex(...)` once per read, then `index.line(id)`;
- * nobody re-tests `line.internal` itself. Who writes: the Internal write module (a later task) is the ONLY
- * writer of the flag, and it uses `canBeMarkedInternal` to decide which lines may carry it.
+ * nobody re-tests `line.internal` itself. Who writes: `convex/lineItemInternalWrites.ts` (and, for
+ * warehouse adds, `convex/warehouseInternalWrites.ts`) are the ONLY
+ * writers of the flag, and it uses `canBeMarkedInternal` to decide which lines may carry it.
  *
  * Pure and ctx-free so `src/` imports it directly.
  */
+
+import { isTextLine } from "./textLine";
 
 export type InternalSource = "line" | "group" | "category" | "parent";
 
@@ -175,12 +178,14 @@ export function canBeMarkedInternal(line: InternalMarkable): InternalMarkCheck {
 }
 
 /**
- * May this line sit inside an Internal section (a group or category marked Internal)? Gear the flag could mark,
+ * May this line sit inside an Internal section (a group or category marked Internal)? Never an Optional or
+ * Charge-as-extra line (the client is offered those). Gear the flag could mark,
  * a text line, a kit / accessory child (it follows its parent), or a sub-hire line already stamped internal.
  */
 export function mayLiveInInternalSection(line: InternalMarkable & { internal?: boolean | null }): boolean {
-  if (line.type === "TEXT") return true;
   if (line.isKitChild === true || line.parentLineItemId) return true;
+  if (line.isOptional === true || line.chargeAsExtra === true) return false;
+  if (isTextLine(line)) return true;
   if (line.subHireId) return isInternalFlag(line.internal);
   return typeAllowed(line);
 }

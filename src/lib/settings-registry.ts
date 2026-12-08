@@ -105,7 +105,7 @@ export const SETTINGS: readonly SettingsEntry[] = [
     parts: ["fields", "attributes", "dropdown", "asset fields"],
   },
   {
-    key: "test-and-tag", title: "Test & tag", href: "/settings/test-and-tag", group: "operations", gate: "orgSettings",
+    key: "test-and-tag", title: "Test & Tag", href: "/settings/test-and-tag", group: "operations", gate: "orgSettings",
     description: "Test tag ID format, test profiles, default intervals, email reminders and auditor portal links.",
     parts: ["test tag id", "test profiles", "visual checks", "electrical tests", "testing defaults", "intervals", "email reminders", "digest", "auditor portal", "compliance links"],
   },

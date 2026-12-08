@@ -61,6 +61,26 @@ describe("assets.listPage segments", () => {
     expect(tagsOf(r)).toEqual(["A-DUE", "A-LATE"]);
   });
 
+  test("Due for T&T is the Test & tag list's own rule: never tested is due (not overdue), past the 14-day window or failed is not", async () => {
+    const t = makeT();
+    const now = Date.now();
+    await seed(t, now);
+    await t.run(async (ctx) => {
+      const base = { organizationId: ORG, modelId: "mdl", isActive: true, status: "AVAILABLE", condition: "GOOD" };
+      await ctx.db.insert("assets", { ...base, id: "new", assetTag: "A-NEW" });
+      await ctx.db.insert("assets", { ...base, id: "later", assetTag: "A-LATER" });
+      await ctx.db.insert("assets", { ...base, id: "failed", assetTag: "A-FAILED" });
+      const tt = { organizationId: ORG, description: "x", isActive: true };
+      await ctx.db.insert("testTagAssets", { ...tt, id: "t4", testTagId: "T4", assetId: "new" }); // never tested, no date
+      await ctx.db.insert("testTagAssets", { ...tt, id: "t5", testTagId: "T5", assetId: "later", nextDueDate: now + 20 * DAY, lastTestDate: now - 300 * DAY });
+      await ctx.db.insert("testTagAssets", { ...tt, id: "t6", testTagId: "T6", assetId: "failed", status: "FAILED", nextDueDate: now + 5 * DAY, lastTestDate: now });
+    });
+    const due = await t.withIdentity(asUser).query(api.assets.listPage, { orgId: ORG, segment: "due", now });
+    expect(tagsOf(due)).toEqual(["A-DUE", "A-LATE", "A-NEW"]);
+    const attention = await t.withIdentity(asUser).query(api.assets.listPage, { orgId: ORG, segment: "attention", now });
+    expect(tagsOf(attention)).not.toContain("A-NEW"); // due, but not overdue
+  });
+
   test("Needs attention = poor/damaged, in maintenance or overdue T&T", async () => {
     const t = makeT();
     const now = Date.now();

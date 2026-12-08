@@ -1,4 +1,5 @@
 import type { QueryCtx } from "../_generated/server";
+import { DEFAULT_DUE_SOON_DAYS, deriveTestTagState } from "./testTagListState";
 
 /**
  * The Assets list's derived segments (UX unification §9b, D13): "Due for T&T" and
@@ -10,8 +11,12 @@ export const ASSET_SEGMENT_KEYS = ["all", "available", "on-jobs", "maintenance",
 export type AssetSegmentKey = (typeof ASSET_SEGMENT_KEYS)[number];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** An asset is "due" when its next T&T date is within this window (or already past). */
-export const DUE_HORIZON_MS = 30 * DAY_MS;
+/**
+ * An asset is "due" exactly when the Test & tag list says one of its items is Due or Overdue: the ONE rule,
+ * `deriveTestTagState` at the T&T list's own horizon (`DEFAULT_DUE_SOON_DAYS`), so `Due for T&T n` on Assets and
+ * `Due n` on Test & tag can never disagree. A never-tested item is due (it has no date to be overdue by).
+ */
+const DUE_HORIZON_MS = DEFAULT_DUE_SOON_DAYS * DAY_MS;
 /** Upper bound on test-tag schedules read for the due set. */
 export const DUE_READ_CAP = 2000;
 
@@ -22,9 +27,10 @@ export function parseAssetSegment(raw: string | undefined): AssetSegmentKey {
 }
 
 /**
- * assetId -> earliest next T&T date, for this org's active schedules due within the
- * horizon (overdue included). One indexed range read on `by_organizationId_nextDueDate`
- * (org-scoped by the index), capped.
+ * assetId -> earliest next T&T date of its Due / Overdue items (`Infinity` for one never tested: due, never overdue).
+ * One indexed range read on `by_organizationId_nextDueDate` (org-scoped by the index, capped): the range holds every
+ * item dated inside the horizon and every undated one (an absent date sorts first), and each is judged by
+ * `deriveTestTagState`. A never-tested item that somehow carries a FUTURE date is outside the range.
  */
 export async function dueAssetMap(
   ctx: QueryCtx,
@@ -42,9 +48,12 @@ export async function dueAssetMap(
   const truncated = rows.length > cap;
   const due = new Map<string, number>();
   for (const r of rows.slice(0, cap)) {
-    if (!r.assetId || r.nextDueDate == null) continue;
+    if (!r.assetId) continue;
+    const state = deriveTestTagState(r, now, DEFAULT_DUE_SOON_DAYS);
+    if (state !== "DUE" && state !== "OVERDUE") continue;
+    const at = r.nextDueDate ?? Number.POSITIVE_INFINITY;
     const prior = due.get(r.assetId);
-    if (prior === undefined || r.nextDueDate < prior) due.set(r.assetId, r.nextDueDate);
+    if (prior === undefined || at < prior) due.set(r.assetId, at);
   }
   return { due, truncated, cap };
 }

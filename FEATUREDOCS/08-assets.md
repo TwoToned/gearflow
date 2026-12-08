@@ -280,6 +280,9 @@ in localStorage `assets-view-mode`. The URL is the state: `seg`, `q`, `kind=bulk
 - **Kind** filter word switches `assets.listPage` (serialized) and `bulkAssets.listPage` (bulk).
   Segments: All, Available, On jobs, In maintenance, Retired, **Due for T&T**, **Needs attention**
   (serialized only; bulk has All + Retired). Derived on read in `convex/lib/assetAttention.ts`.
+  **Due for T&T** is the Test & tag list's own rule (`deriveTestTagState` at `DEFAULT_DUE_SOON_DAYS`, 14 days): a unit with
+  an item that is Due or Overdue there, a never-tested item included (due, not overdue, so not Needs attention). It
+  was once a separate 30-day rule that skipped never-tested items, so Assets read `Due for T&T 0` beside T&T's `Due 14`.
 - **Columns:** Tag (thumbnail via `LineRowList`'s `leading` slot) · Model (category, tags) ·
   Serial · Status · Condition · Location · Next due · On job (from `assets.rowExtras`, gated per
   field on `testTag`/`project` read; `requireOrgReadFor` + RBAC); Tags opt-in.

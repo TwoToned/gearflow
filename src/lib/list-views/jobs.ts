@@ -14,6 +14,7 @@ import { projectStatusLabels } from "@/lib/status-labels";
 import { getStatusIntent } from "@/lib/status-colors";
 import { OUT_LABEL } from "@/lib/vocabulary";
 import { PROJECT_TYPE_LABELS } from "@/lib/project-type-labels";
+import { clientUnderJob } from "@/lib/job-client-line";
 
 // ─── Segments ────────────────────────────────────────────────────────────
 
@@ -272,7 +273,7 @@ export function jobFlags(extras: JobExtras): RowFlag[] {
 
 /** The client; the phone leads with the number (`#2341 · Client`), desktop shows it in the Job cell instead. */
 function jobSubtitle(p: JobSource, extras: JobExtras): string | undefined {
-  const client = p.client?.name ?? undefined;
+  const client = clientUnderJob(p.name, p.client?.name);
   return extras.phone ? [`#${p.projectNumber}`, client].filter(Boolean).join(" · ") : client;
 }
 

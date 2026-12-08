@@ -13,7 +13,8 @@ column visibility, `colVis`, stays local). Config + row mapping live in
 
 - **Fidelity pass:** default sort is the start date, **newest first** (`rentalStartDate:desc`); the job
   number is the first thing in the Job cell (mono, `jobNumberLead`; the phone prints `#num · client`
-  in the sub line), dates print mono as `26 – 28 Dec`; flags read `1 blocking` and `18d overdue`
+  in the sub line; a client that only repeats the job's own name is not printed again, `clientUnderJob` in
+  `src/lib/job-client-line.ts`, shared with the Schedule's rows), dates print mono as `26 – 28 Dec`; flags read `1 blocking` and `18d overdue`
   (`projects.listPage` returns `overdueDays` per page row from the same `overdueReturnsFromRows` rule as
   the filter and the Home tile; absent = not overdue). Row ⋯: **Open** · **Warehouse page** (booked
   jobs only, `warehouse:read`) · Set status… · Duplicate… · Save as template… · Cancel job…. Page ⋯:

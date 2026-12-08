@@ -66,7 +66,7 @@ describe("PositionTiles", () => {
     expect(screen.getByText("Quote · v1")).toBeTruthy();
     expect(screen.getByText(/PO 77812/)).toBeTruthy(); // accepted date + reference
     expect(screen.getAllByText("Overdue").length).toBe(2); // the Invoiced and Paid tiles' pills
-    expect(screen.getByText(/3 days overdue/).className).toMatch(/error/);
+    expect(screen.getByText(/3 days overdue/).className).toMatch(/\btext-red-text\b/);
     expect(screen.getByText("Margin ex GST")).toBeTruthy();
     expect(screen.getByText("40%")).toBeTruthy(); // margin 400 of $1,000 ex GST
   });

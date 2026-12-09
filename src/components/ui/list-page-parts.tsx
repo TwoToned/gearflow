@@ -88,7 +88,7 @@ export function PrimaryButton({ primary, size, className }: { primary: ListPrima
   );
 }
 
-/** A quiet button beside the primary (`Scan to find`): a labelled button on desktop, an icon button left of the primary on a phone. */
+/** A quiet button beside the primary (`Scan to find`): desktop only (a phone scans with the shell's Scan, which the page claims with `useScanTarget`). */
 export interface ListSecondary {
   label: string;
   onSelect: () => void;

@@ -102,7 +102,7 @@ export interface ListPageProps {
   count?: number | string | null;
   /** Per-segment empty sentences (`Nothing needs attention`), shown when no search or filter is active. */
   segmentEmpty?: Record<string, ListEmptyCopy>;
-  /** A quiet button beside the primary (`Scan to find`); on a phone an icon button in the sticky bar. */
+  /** A quiet button beside the primary (`Scan to find`), desktop only: a phone's sticky bar sits right above the shell's own Scan, so a second scan icon there would be a duplicate (the page registers `useScanTarget` instead). */
   secondary?: ListSecondary;
   /**
    * Table grouping (`Group ▾`): consecutive rows with the same `key` sit under one section head with a mono
@@ -159,19 +159,11 @@ function useAccumulatedRows(rows: LineRowData[], resetKey: string, enabled: bool
 }
 
 /** The phone's primary: fixed above the bottom nav, replaced by BulkBar while rows are selected. */
-function StickyPrimary({ primary, secondary }: { primary: ListPrimary; secondary?: ListSecondary }) {
+function StickyPrimary({ primary }: { primary: ListPrimary }) {
   // Same dock as BulkBar, so "above the nav" is defined once (the shell's 3.5rem tab row + safe area).
-  const Icon = secondary?.icon;
   return (
     <PinnedAboveBottomNav>
-      <div className="flex gap-2">
-        {secondary && Icon && (
-          <Button variant="line" className="w-11 shrink-0 px-0" aria-label={secondary.label} onClick={secondary.onSelect}>
-            <Icon className="size-5" aria-hidden="true" />
-          </Button>
-        )}
-        <PrimaryButton primary={primary} className="flex-1" />
-      </div>
+      <PrimaryButton primary={primary} className="w-full" />
     </PinnedAboveBottomNav>
   );
 }
@@ -298,7 +290,7 @@ function ListAction({ props, c }: { props: ListPageProps; c: Controller }) {
     const selected = ids.filter((id) => selection.selected.has(id));
     return <BulkBar selection={selection} actions={props.bulk(selected)} noun={props.bulkNoun} />;
   }
-  if (c.isMobile && props.primary && selection.count === 0) return <StickyPrimary primary={props.primary} secondary={props.secondary} />;
+  if (c.isMobile && props.primary && selection.count === 0) return <StickyPrimary primary={props.primary} />;
   return null;
 }
 

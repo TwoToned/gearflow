@@ -268,7 +268,7 @@ in localStorage `assets-view-mode`. The URL is the state: `seg`, `q`, `kind=bulk
   `assetInSegment` test the filter uses; `assetSegmentCounts` in `convex/lib/assetAttention.ts`) in the
   order All · Available · On jobs · In maintenance · Due for T&T · **Needs attention (red)** · Retired.
   `Group ▾` (Model / Location) is `?group=` and sorts the page by that key. `Scan to find` (desktop focuses
-  Search, phone opens the camera and the decoded tag becomes the search). Cells: bold Model with category
+  Search; a phone uses the shell's own Scan, which this page claims with `useScanTarget`: the decoded tag becomes the search). Cells: bold Model with category
   and tags under it, condition Poor amber / Damaged red, `Next due` as `T&T 14 Aug` (amber inside 30 days,
   red `T&T 5d overdue`; Service dates are not on the read yet), `On job` as a link, a red `job overdue`
   flag (`rowExtras.job.overdue`: the unit is out past the job's end date). Row ⋯: Open · Edit… · Job #n ·

@@ -578,13 +578,17 @@ function PhoneSubLine({ row, sub }: { row: LineRowData; sub: React.ReactNode }) 
 
 /** The right-hand fact and the folded rest: the row's own total-first card (`row.phone`), else the first qty/money fact. */
 function phoneFacts(row: LineRowData, columns: FactColumn[]): { right?: Fact; folded: Fact[] } {
+  // The card prints `row.status` as its own word on the right, so a Status column saying the same word never folds in
+  // too (`Available · … Available`).
+  const notStatus = (f: Fact) => !row.status || factText(f) !== row.status.label;
   const split = splitPhoneFacts(columns.map((c) => c.id), row.facts);
-  if (!row.phone) return split;
+  if (!row.phone) return { right: split.right, folded: split.folded.filter(notStatus) };
   const hidden = new Set(row.phone.hide ?? []);
   const folded = columns
     .filter((c) => !hidden.has(c.id))
     .map((c) => row.facts[c.id])
-    .filter((f): f is Fact => !!f && !(f.kind === "money" && f.amount == null));
+    .filter((f): f is Fact => !!f && !(f.kind === "money" && f.amount == null))
+    .filter(notStatus);
   return { right: row.phone.right, folded };
 }
 

@@ -43,6 +43,7 @@ import { OptionalInternalFields } from "./optional-internal-fields";
 import { SectionTitle, Field, DiscountField, TaxRateField, resolveDiscountAmount, type DiscountMode } from "./line-item-form-fields";
 import type { CategoryData } from "./equipment-rows";
 import { useActiveOrganization } from "@/lib/auth-client";
+import { plural } from "@/lib/plural";
 
 type AddMode = "model" | "asset-tag";
 
@@ -512,7 +513,7 @@ export function EquipmentAddForm({
                       <span>
                         {isReducedOnly
                           ? `Requesting ${requestedQty} but only ${availability?.available ?? 0} usable — ${availability?.unavailable ?? 0} asset${(availability?.unavailable ?? 0) !== 1 ? "s" : ""} in maintenance or lost`
-                          : `This will overbook ${requestedQty} units with only ${availability?.available ?? 0} available`}
+                          : `This will overbook ${plural(requestedQty, "unit")} with only ${availability?.available ?? 0} available`}
                       </span>
                     </p>
                     <label className="flex cursor-pointer items-center gap-2 text-caption">

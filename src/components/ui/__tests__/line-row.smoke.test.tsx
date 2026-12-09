@@ -391,6 +391,17 @@ describe("LineRowList sections", () => {
     expect(visibleRowIds(secs, new Set(["s2"]))).toEqual(["a", "b"]);
   });
 
+  it("phone: a Status column that repeats the row's status word does not fold in (the card's right edge says it)", () => {
+    mobile.value = true;
+    const cols: FactColumn[] = [{ id: "role", header: "Role" }, { id: "status", header: "Status" }];
+    const list: LineRowData[] = [
+      { id: "c1", kind: "gear", title: "Hanako Manning", status: { label: "Available", intent: "success" }, facts: { role: { kind: "text", label: "Rigger" }, status: { kind: "text", label: "Available" } } },
+    ];
+    render(<LineRowList rows={list} columns={cols} />);
+    expect(screen.getAllByText("Available")).toHaveLength(1);
+    expect(screen.getByText("Rigger")).toBeTruthy();
+  });
+
   it("phone: a folded bare number takes its column's word (`2 open orders`, `1 open order`), never a lone `2`", () => {
     mobile.value = true;
     const cols: FactColumn[] = [{ id: "open", header: "Open orders" }, { id: "due", header: "Due back" }];

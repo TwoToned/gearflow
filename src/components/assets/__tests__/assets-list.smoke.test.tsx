@@ -5,7 +5,7 @@
 // the URL (Table is the default; Kind switches the list), and every menu OPENS.
 import React from "react";
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FunctionReference } from "convex/server";
 
@@ -102,6 +102,7 @@ vi.mock("@/hooks/use-authed-query", async () => {
 });
 
 import { AssetsList } from "../assets-list";
+import { ScanTargetProvider, useScanTargetReader } from "@/components/scanner/scan-target";
 
 beforeEach(() => {
   nav.search = "";
@@ -176,6 +177,25 @@ describe("AssetsList (smoke)", () => {
     expect(attention.textContent).toContain("2");
     expect(attention.className).toContain("text-red-text");
     expect(screen.getByRole("button", { name: "Scan to find" })).toBeTruthy();
+  });
+
+  it("the shell's Scan on this page searches the list (one camera: no second scan icon on a phone)", () => {
+    let read: (() => ((v: string) => void) | null) | null = null;
+    function Probe() {
+      read = useScanTargetReader();
+      return null;
+    }
+    render(
+      <ScanTargetProvider>
+        <AssetsList />
+        <Probe />
+      </ScanTargetProvider>,
+    );
+    nav.replace.mockClear();
+    nav.push.mockClear();
+    act(() => read!()!("TTP00042"));
+    const urls = [...nav.replace.mock.calls, ...nav.push.mock.calls].map((c) => String(c[0]));
+    expect(urls.some((u) => u.includes("q=TTP00042"))).toBe(true);
   });
 
   it("the row menu of a unit that is out: Open, Edit, its Job, Move, Force return, Print label; no Retire", async () => {

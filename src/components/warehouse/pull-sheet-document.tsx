@@ -4,6 +4,7 @@ import { Square, Container } from "lucide-react";
 import { formatDate } from "@/lib/formatters";
 import type { PullRow } from "@/lib/pdfme/pull-list";
 import { cn } from "@/lib/utils";
+import { plural } from "@/lib/plural";
 
 export interface PullSheetData {
   project: {
@@ -83,7 +84,7 @@ export function PullSheetDocument({ data, printedAt }: { data: PullSheetData; pr
           {[
             `Rental ${formatDate(p.rentalStartDate as string | null)} – ${formatDate(p.rentalEndDate as string | null)}`,
             p.loadInDate ? `Load in ${formatDate(p.loadInDate as string | null)}` : null,
-            `${totals.lines} lines · ${totals.items} items`,
+            `${plural(totals.lines, "line")} · ${plural(totals.items, "item")}`,
           ].filter(Boolean).join(" · ")}
         </p>
       </header>

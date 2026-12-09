@@ -23,6 +23,7 @@ import type { AssetPicker } from "./use-asset-picker";
 import type { CaseSelection } from "./use-case-selection";
 import type { JobGates } from "./use-job-gates";
 import type { CheckFlow, KitConfirmState, PickerRow } from "./job-types";
+import { plural } from "@/lib/plural";
 
 type Sel = { lineItemId: string; assetId?: string; quantity?: number };
 type Bulk = { lineItemId: string; quantity: number };
@@ -187,7 +188,7 @@ export function usePrepActions(deps: {
         if (checks.length === 0) closeKitConfirm(); // no check form pending: open now, else finishCheckQueue opens it
       }
       if (checks.length > 0) startCheckQueue(checks);
-      else if (classified.kitLineItemIds.length === 0 && direct.length > 0) toast.success(`Prepped ${readySplit.noCheck.length + bulk.noCheck.length} items`);
+      else if (classified.kitLineItemIds.length === 0 && direct.length > 0) toast.success(`Prepped ${plural(readySplit.noCheck.length + bulk.noCheck.length, "item")}`);
       invalidate();
     } catch (e) {
       showError(e, { fallbackTitle: "Prep failed" });

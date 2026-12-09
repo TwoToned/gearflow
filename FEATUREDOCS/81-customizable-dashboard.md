@@ -143,6 +143,9 @@ The same eleven kinds, grid and per-user save, in a calmer skin:
   header counts the org-wide total, never a slice, matching its org-wide `/warehouse`
   link. The status word is the real one: `Out` for CHECKED_OUT, `On site` for ON_SITE (it
   used to say On site for both). An overdue job is red.
+  Empty: `Nothing out right now.` only when the Overdue returns tile's own read
+  (`overdueReturns`) is 0 too. A closed job with gear still out is in no `Out` row, so then it
+  reads `No job is out right now, but n items are still out past their job's end. Overdue returns ›`.
 - **Upcoming.** Dot-word status, the lock glyph and a mono date range. Quoted and booked
   jobs (`HOME_UPCOMING_STATUSES`, `convex/lib/jobStatusGroups.ts`, shared with
   `dashboardLists.upcoming`). `View all ›` → the Jobs list filtered to exactly those

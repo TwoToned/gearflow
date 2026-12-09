@@ -330,6 +330,9 @@ export function quoteRow(q: QuoteSource, menu?: ActionMenuSpec, timeZone?: strin
     subtitleOnPhone: true,
     facts: defined({
       ...projectFacts(q.project),
+      // The phone folds this after the job name, and the title already carries the number: just the client
+      // (`261001 v2` / `35mm · Ballet Co`, never `… · 261001 · Ballet Co`). Desktop draws its own Job cell.
+      job: q.project ? text(jobCellLines(q.project, false)[1]) : undefined,
       status: text(quoteStatusLine(q)),
       sent: text(q.sentAt == null ? undefined : dateLabel(q.sentAt, timeZone, config)),
       // Absent when the server did not send it; a sent quote's frozen total prints, a draft has none.

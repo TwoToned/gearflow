@@ -224,6 +224,8 @@ Token source: `--r: 14px`, `--r-lg: 20px` (from theme.json). RVLT components are
 
 Note: the shadcn registry button/card/input components use `--radius` (14px) by default. Do not override to smaller values.
 
+There is no `--r-md` or `--r-pill`: a `rounded-[var(--x)]` naming an undefined token renders square corners with no error. `theme-colour-classes.test.ts` fails on any `[var(--x)]` class whose variable nothing defines.
+
 ## §2 Shadows — Hard Offset Style
 RVLT Flow uses **hard offset shadows** (no blur). This is the primary visual texture distinguishing it from generic SaaS dashboards.
 

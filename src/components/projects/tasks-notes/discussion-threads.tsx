@@ -200,7 +200,7 @@ function Composer({ projectId, members, allowBlocking }: { projectId: string; me
             type="button"
             disabled={!text.trim() || post.isPending}
             onClick={() => post.mutate(text.trim())}
-            className={cn("rounded-[var(--r-md)] bg-ink px-3 py-1 text-caption font-medium text-paper disabled:opacity-50", focusRing)}
+            className={cn("rounded-[var(--r)] bg-ink px-3 py-1 text-caption font-medium text-paper disabled:opacity-50", focusRing)}
           >
             Post
           </button>

@@ -66,5 +66,5 @@ export function useScheduleActions(url: ScheduleUrl, userId: string | undefined,
       moveDates: canUpdate && moveSkipReason(j) == null ? () => verbs.openMove([j]) : undefined,
     });
   const primary: ListPrimary | undefined = canCreate ? { label: "+ New job", onSelect: () => router.push("/projects/new") } : undefined;
-  return { pageMenu, menuFor, primary, canCreate, canUpdate };
+  return { pageMenu, menuFor, primary, canUpdate };
 }

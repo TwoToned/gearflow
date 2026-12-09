@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { ConfirmStatusImpactDialog } from "@/components/projects/confirm-status-impact-dialog";
@@ -87,7 +86,7 @@ function ScheduleInner({ orgId }: { orgId: string | undefined }) {
       {url.mode === "gear" ? (
         <GearBody read={read} url={url} today={today} phone={phone} />
       ) : (
-        <JobsBody read={read} url={url} today={today} phone={phone} menuFor={act.menuFor} canCreate={act.canCreate} selection={bulk.selection} />
+        <JobsBody read={read} url={url} today={today} phone={phone} menuFor={act.menuFor} selection={bulk.selection} />
       )}
       <Notes truncated={read.truncated} mode={url.mode} />
       {url.mode === "jobs" && <BulkBar selection={{ count: bulk.ticked.length, clear: bulk.clear }} actions={bulk.actions} noun="job" />}
@@ -208,10 +207,10 @@ interface BodyProps {
   phone: boolean;
 }
 
-function JobsBody({ read, url, today, phone, menuFor, canCreate, selection }: BodyProps & { menuFor: (j: ScheduleJob) => ActionMenuSpec; canCreate: boolean; selection: JobSelection }) {
+function JobsBody({ read, url, today, phone, menuFor, selection }: BodyProps & { menuFor: (j: ScheduleJob) => ActionMenuSpec; selection: JobSelection }) {
   const { data, shown } = read.jobs;
   if (!data) return <ScheduleSkeleton />;
-  if (shown.length === 0) return <ScheduleEmpty filtered={data.jobs.length > 0} url={url} canCreate={canCreate} />;
+  if (shown.length === 0) return <ScheduleEmpty filtered={data.jobs.length > 0} url={url} />;
   if (phone) {
     const day = phoneDayOf(url.view.day, url.range.days, today);
     return <PhoneSchedule jobs={shown} range={url.range} day={day} onDay={url.openDay} onOpenJob={url.openJob} menuFor={menuFor} selection={selection} />;
@@ -275,7 +274,8 @@ function GearEmpty({ filtered, url, cut }: { filtered: boolean; url: ScheduleUrl
   return <EmptyState title="No gear is booked in this range" description="Models appear here once a job holds or pencils them." />;
 }
 
-function ScheduleEmpty({ filtered, url, canCreate }: { filtered: boolean; url: ScheduleUrl; canCreate: boolean }) {
+/** An empty week has no CTA of its own: the head (desktop) and the sticky bar (phone) already hold `+ New job`. */
+function ScheduleEmpty({ filtered, url }: { filtered: boolean; url: ScheduleUrl }) {
   if (filtered) {
     return (
       <EmptyState
@@ -289,7 +289,6 @@ function ScheduleEmpty({ filtered, url, canCreate }: { filtered: boolean; url: S
     <EmptyState
       title={url.range.zoom === "month" ? "Nothing booked this month" : "Nothing booked this week"}
       description="Step with ‹ › to look elsewhere."
-      action={canCreate ? <Link href="/projects/new" className="text-ui-text text-ink underline">New job</Link> : undefined}
     />
   );
 }

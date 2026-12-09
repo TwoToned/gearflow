@@ -298,6 +298,8 @@ describe("Schedule (smoke)", () => {
     q.jobs = [];
     render(<SchedulePage />);
     expect(screen.getByText("Nothing booked this week")).toBeTruthy();
+    // No second `New job` under the head's own `+ New job`.
+    expect(screen.queryByRole("link", { name: "New job" })).toBeNull();
   });
 });
 

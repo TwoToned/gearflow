@@ -47,7 +47,7 @@ interface FinancialSummaryProps {
   pricedGroupCount?: number;
   totalGroupCount?: number;
   groupBreakdown?: GroupBreakdownItem[];
-  /** The billing-period line (`Billed as 2 wk 1 d · change`), rendered in the card's sub-heading. */
+  /** The billing-period line (`Billed as 2 weeks 1 day · change`), rendered in the card's sub-heading. */
   subHeading?: ReactNode;
   /** The job's pricing is locked (a sent quote or a confirmed status): a pill in the card's header. */
   pricingLocked?: boolean;
@@ -75,7 +75,7 @@ function Row({
         className={cn(
           "tabular-nums",
           bold ? "text-sm font-semibold text-ink" : "text-xs text-ink-2",
-          negative && "text-[oklch(0.58_0.22_27)]"
+          negative && "text-red-text"
         )}
       >
         {value}

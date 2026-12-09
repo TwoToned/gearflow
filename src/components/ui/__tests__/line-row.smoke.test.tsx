@@ -55,6 +55,21 @@ describe("LineRow", () => {
     expect(screen.getByText("Short 2")).toBeTruthy();
   });
 
+  it("desktop: a start-aligned column after an end-aligned one keeps its distance (no `— —` running together)", () => {
+    const cols: FactColumn[] = [
+      { id: "qty", header: "Assets", align: "end" },
+      { id: "when", header: "Last movement" },
+      { id: "where", header: "Where" },
+    ];
+    const one: LineRowData[] = [{ id: "r", kind: "gear", title: "Shelf", facts: { qty: { kind: "qty", value: 0 }, when: { kind: "text", label: "8 Dec" }, where: { kind: "text", label: "Bay" } } }];
+    render(<LineRowList rows={one} columns={cols} />);
+    const cellOf = (text: string) => screen.getByText(text).closest("td")!;
+    expect(cellOf("8 Dec").className).toContain("pl-6");
+    expect(screen.getByRole("columnheader", { name: "Last movement" }).className).toContain("pl-6");
+    expect(cellOf("Bay").className).not.toContain("pl-6");
+    expect(cellOf("0").className).not.toContain("pl-6");
+  });
+
   it("desktop: shift-click selects the range in DOM order and the header box follows", async () => {
     const user = userEvent.setup();
     render(<Harness />);
@@ -374,6 +389,35 @@ describe("LineRowList sections", () => {
   it("visibleRowIds skips collapsed sections (controlled and list-owned)", () => {
     expect(visibleRowIds([{ ...secs[0], collapsed: true }, secs[1]])).toEqual(["c"]);
     expect(visibleRowIds(secs, new Set(["s2"]))).toEqual(["a", "b"]);
+  });
+
+  it("phone: a folded bare number takes its column's word (`2 open orders`, `1 open order`), never a lone `2`", () => {
+    mobile.value = true;
+    const cols: FactColumn[] = [{ id: "open", header: "Open orders" }, { id: "due", header: "Due back" }];
+    const list: LineRowData[] = [
+      { id: "s1", kind: "gear", title: "Factory Sound", facts: { open: { kind: "text", label: "2" }, due: { kind: "text", label: "8 Dec" } } },
+      { id: "s2", kind: "gear", title: "Scene Change", facts: { open: { kind: "text", label: "1" } } },
+    ];
+    render(<LineRowList rows={list} columns={cols} />);
+    expect(screen.getByText("2 open orders · 8 Dec")).toBeTruthy();
+    expect(screen.getByText("1 open order")).toBeTruthy();
+  });
+
+  it("a head's phoneSubtitle prints only on a phone; desktop prints its own subtitle", () => {
+    const list: LineRowListSection[] = [
+      { section: { id: "g", title: "Foh rig", depth: 1, subtitle: "2 shown on docs", phoneSubtitle: "$2,400 less $600 · 2 shown on docs" }, rows: [rows[1]] },
+    ];
+    function H() {
+      const selection = useRowSelection(visibleRowIds(list));
+      return <LineRowList sections={list} columns={columns} selection={selection} />;
+    }
+    const { unmount } = render(<H />);
+    expect(screen.getByText("2 shown on docs")).toBeTruthy();
+    expect(screen.queryByText(/less \$600/)).toBeNull();
+    unmount();
+    mobile.value = true;
+    render(<H />);
+    expect(screen.getByText("$2,400 less $600 · 2 shown on docs")).toBeTruthy();
   });
 
   it("headless sections render rows with no head; selectable:false rows get no box", () => {

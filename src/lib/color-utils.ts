@@ -100,7 +100,9 @@ export function generatePrimaryPalette(
   } else {
     // dark mode
     const primary = oklchString(0.55, Math.min(c, 0.16), h);
-    const primaryFg = oklchString(0.13, 0.015, h);
+    // Light text, as the default theme's `--primary-foreground: #fff`: a near-black label on a 0.55-lightness red
+    // read as a dimmed, disabled button (every primary in a branded org, the phone's sticky `+ New` bar included).
+    const primaryFg = oklchString(0.98, 0.005, h);
     const ring = primary;
     const accent = oklchString(0.25, 0.02, h);
     const accentFg = oklchString(0.95, 0.005, h);

@@ -82,7 +82,7 @@ function SuppliersListInner({ orgId }: { orgId: string | undefined }) {
     title: "Suppliers",
     noun: "suppliers",
     bulkNoun: "supplier",
-    searchPlaceholder: "Search supplier, contact or account #",
+    searchPlaceholder: "Search name, contact or account #",
     segments: supplierSegments(counts),
     filters: [],
     columnsKey: "suppliers",

@@ -34,12 +34,12 @@ describe("BillingSummaryRow smoke", () => {
         projectId="p1"
         orgId="org1"
         rentalStartDate={new Date(0)}
-        rentalEndDate={new Date(6 * 86_400_000)} // 7 inclusive days -> 1 wk 0 d
+        rentalEndDate={new Date(6 * 86_400_000)} // 7 inclusive days -> 1 week
         billingWeeksOverride={null}
         billingDaysOverride={null}
       />,
     );
-    expect(screen.getByText("1 wk 0 d")).toBeTruthy();
+    expect(screen.getByText("1 week")).toBeTruthy();
     expect(screen.queryByText("edited")).toBeNull();
   });
 
@@ -54,7 +54,7 @@ describe("BillingSummaryRow smoke", () => {
         billingDaysOverride={2}
       />,
     );
-    expect(screen.getByText("3 wk 2 d")).toBeTruthy();
+    expect(screen.getByText("3 weeks 2 days")).toBeTruthy();
     expect(screen.getByText("edited")).toBeTruthy();
   });
 

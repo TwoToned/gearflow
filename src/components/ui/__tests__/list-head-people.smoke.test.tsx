@@ -31,8 +31,8 @@ afterEach(() => {
 
 describe("ListHead subline and titleMenu", () => {
   it("prints the sub line under the title", () => {
-    render(<ListHead title="Clients" subline="10 with open jobs" />);
-    expect(screen.getByText("10 with open jobs")).toBeTruthy();
+    render(<ListHead title="Clients" subline="$234,400 quoted" />);
+    expect(screen.getByText("$234,400 quoted")).toBeTruthy();
   });
 
   it("desktop keeps a plain title (no switcher button)", () => {

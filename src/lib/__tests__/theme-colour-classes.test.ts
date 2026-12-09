@@ -62,4 +62,12 @@ describe("theme colour classes", () => {
     );
     expect(hits).toEqual([]);
   });
+
+  it("no source hand-mixes a colour in an arbitrary class (`text-[oklch(…)]`, `bg-[#…]`): use a theme token", () => {
+    const RAW = /(?<![\w-])(?:text|bg|border|ring|fill|stroke|from|to|via)-\[(?:oklch|rgb|hsl|#)[^\]]*\]/g;
+    const hits = sourceFiles(join(process.cwd(), "src")).flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(RAW)].map((m) => `${file.replace(process.cwd() + "/", "")}: ${m[0]}`),
+    );
+    expect(hits).toEqual([]);
+  });
 });

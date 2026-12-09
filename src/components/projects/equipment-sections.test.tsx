@@ -203,12 +203,14 @@ describe("accessory, group and sub-hire rows", () => {
     expect(row.children?.[0].menu?.items.map((i) => i.key)).toEqual([]);
   });
 
-  it("a group says Group · n (its own tag, not a kit's) once, its bundle less its discount, and has an availability cell", () => {
+  it("a group says Group · n (its own tag, not a kit's) once, its bundle less its discount on a phone, and has an availability cell", () => {
     const g = { ...group("g1", [line("m1"), line("m2")]), price: 100, quantity: 2, discount: 20 } as unknown as GroupData;
     const sec = buildEquipmentSections(input({ categories: [{ ...cat, groups: [g], mixedGroups: undefined, lineItems: [] } as unknown as CategoryData] })).sections[1];
     expect(sec.section.kindTag).toEqual({ label: "Group · 2", tone: "blue" });
     expect(sec.section.depth).toBe(1);
-    expect(sec.section.subtitle).toBe("$200 less $20");
+    // The bundle less its discount is the desktop's Unit cell, so only the phone (no columns) prints it.
+    expect(sec.section.subtitle).toBeUndefined();
+    expect(sec.section.phoneSubtitle).toBe("$200 less $20");
     const unpriced = { ...g, price: null } as unknown as GroupData;
     const bare = buildEquipmentSections(input({ categories: [{ ...cat, groups: [unpriced], mixedGroups: undefined, lineItems: [] } as unknown as CategoryData] })).sections[1];
     expect(bare.section.subtitle).toBeUndefined();

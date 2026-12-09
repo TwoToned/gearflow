@@ -284,6 +284,11 @@ export interface LineRowSectionData {
   kindTag?: RowKindTag;
   /** A muted line under the title (a group's `3 members · $1,200 bundle`, a category's own subtitle). */
   subtitle?: string;
+  /**
+   * The phone's sub-line when it says more than the desktop's: the desktop prints a column the phone folds (a group's
+   * `$2,400 less $600` is its Unit cell), so the desktop `subtitle` leaves it out and the phone puts it back.
+   */
+  phoneSubtitle?: string;
   /** Desktop + phone: small controls after the flags (a group's discussion badge). */
   extras?: ReactNode;
   /** Derived subtotal; `null` is BLANK (never $0), `undefined` omits it. Never stored. */

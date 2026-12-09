@@ -124,7 +124,12 @@ function ContainerIcon({ kind }: { kind?: ContainerKind }) {
 }
 
 /** A fact column's header and cells: end-aligned figures, one line when `nowrap`, plus the column's own classes. */
-const columnClass = (c: FactColumn) => cn("px-2", c.align === "end" && "text-right", c.nowrap && "whitespace-nowrap", c.className);
+/**
+ * A fact column's cell / header class. A start-aligned column right after an end-aligned one takes a wider left gap
+ * (`pl-6`): with only the shared `px-2` the two columns' text met in the middle (`— —` read as one dash, `0 —`).
+ */
+const columnClass = (c: FactColumn, prev?: FactColumn) =>
+  cn("px-2", c.align === "end" && "text-right", c.align !== "end" && prev?.align === "end" && "pl-6", c.nowrap && "whitespace-nowrap", c.className);
 
 /**
  * The item (title) cell takes the rest of the row and TRUNCATES (never wraps the row's words): `max-w-0` +
@@ -402,8 +407,8 @@ function ChildDesktop({ child, columns, span, selection, wrapChild, leadColumn, 
       <td className={cn(SELECT_CELL, "relative")}><NestRails depth={depth} at="select" /></td>
       {leadColumn && <td className={cn("px-2", leadColumn.className)}>{leadColumn.cell(child)}</td>}
       <ChildTitleCell child={child} columns={columns} depth={depth} selection={selection} />
-      {columns.map((c) => (
-        <td key={c.id} className={columnClass(c)}>
+      {columns.map((c, i) => (
+        <td key={c.id} className={columnClass(c, columns[i - 1])}>
           <Cell row={child} id={c.id} />
         </td>
       ))}
@@ -475,8 +480,8 @@ function DesktopRow({ row, columns, selection, wrapRow, wrapChild, dragHandle, l
         </td>
         {leadColumn && <td className={cn("px-2 py-1.5", leadColumn.className)}>{leadColumn.cell(row)}</td>}
         <RowTitleCell row={row} columns={columns} leading={leading} linkRef={linkRef} toggle={toggle} grip={dragHandle?.(row)} depth={depth} selection={selection} />
-        {columns.map((c) => (
-          <td key={c.id} className={columnClass(c)}>
+        {columns.map((c, i) => (
+          <td key={c.id} className={columnClass(c, columns[i - 1])}>
             <Cell row={row} id={c.id} />
           </td>
         ))}
@@ -598,20 +603,33 @@ function PhoneRight({ row, fact }: { row: LineRowData; fact?: Fact }) {
   );
 }
 
+/**
+ * A folded fact's words. A bare number has no column header beside it on a phone, so it takes the header's word after
+ * it (`2 open orders`, `1 open order`), never a lone `2` under the title.
+ */
+function foldedFactText(fact: Fact, header: string | undefined): string {
+  const text = factText(fact);
+  if (!header || !/^\d+$/.test(text)) return text;
+  const word = header.toLowerCase();
+  return `${text} ${text === "1" && word.endsWith("s") ? word.slice(0, -1) : word}`;
+}
+
 /** The sub-line: plain text joins the folded facts with a dot; a node subtitle is shown as given with the facts after it. */
-function phoneSubtitle(subtitle: React.ReactNode, folded: Fact[]): React.ReactNode {
+function phoneSubtitle(subtitle: React.ReactNode, folded: Fact[], columns: FactColumn[], facts: Record<string, Fact>): React.ReactNode {
+  const headerOf = (f: Fact) => columns.find((c) => facts[c.id] === f)?.header;
+  const texts = folded.map((f) => foldedFactText(f, headerOf(f)));
   if (subtitle != null && typeof subtitle !== "string") {
-    const rest = folded.map(factText).join(" · ");
+    const rest = texts.join(" · ");
     return rest ? <>{subtitle} · {rest}</> : subtitle;
   }
-  return [subtitle, ...folded.map(factText)].filter(Boolean).join(" · ");
+  return [subtitle, ...texts].filter(Boolean).join(" · ");
 }
 
 function PhoneRow({ row, columns, selection, wrapRow, leading, expansion, depth = 0 }: RowProps) {
   const [expanded, setExpanded] = useRowExpansion(row.id, expansion);
   const { linkRef, open, openable } = useWholeRowOpen(row);
   const { right, folded } = phoneFacts(row, columns);
-  const sub = phoneSubtitle(row.subtitle, folded);
+  const sub = phoneSubtitle(row.subtitle, folded, columns, row.facts);
   const nested = depth > 0;
   const toggle = hasExpansion(row) ? <ExpandToggle open={expanded} onToggle={() => setExpanded(!expanded)} /> : null;
   const card = (
@@ -913,14 +931,14 @@ export function LineRowList(props: LineRowListProps) {
           </th>
           {props.leadColumn && <HeaderCell label={props.leadColumn.header} sortKey={props.leadColumn.sortKey} sort={sort} onSort={onSort} className={cn("px-2", props.leadColumn.className)} />}
           <HeaderCell label={itemHeader} sortKey={itemSortKey} sort={sort} onSort={onSort} />
-          {columns.map((c) => (
+          {columns.map((c, i) => (
             <HeaderCell
               key={c.id}
               label={c.header}
               sortKey={c.sortKey}
               sort={sort}
               onSort={onSort}
-              className={columnClass(c)}
+              className={columnClass(c, columns[i - 1])}
             />
           ))}
           <th className="w-11" />
@@ -1022,15 +1040,16 @@ function SectionWords({ section, withTag }: { section: LineRowSectionData; withT
 /** Under a head's title: the subtitle, led on a phone by the kind tag, note and flags. */
 function SectionSubLine({ section, phone }: { section: LineRowSectionData; phone: boolean }) {
   const hasWords = !!(section.kindTag || section.note || section.flags?.length);
+  const subtitle = phone ? (section.phoneSubtitle ?? section.subtitle) : section.subtitle;
   if (phone && hasWords) {
     return (
       <span className="flex min-w-0 items-center gap-1.5 text-caption font-normal text-muted">
         <SectionWords section={section} withTag />
-        {section.subtitle && <span className="min-w-0 truncate">{section.subtitle}</span>}
+        {subtitle && <span className="min-w-0 truncate">{subtitle}</span>}
       </span>
     );
   }
-  return section.subtitle ? <span className="block truncate text-caption font-normal text-muted">{section.subtitle}</span> : null;
+  return subtitle ? <span className="block truncate text-caption font-normal text-muted">{subtitle}</span> : null;
 }
 
 /** The amount and ⋯ at the end of a head that does not give them their own cells. */
@@ -1060,8 +1079,8 @@ function sectionCellsRow({
       <td colSpan={leadColumn ? 3 : 2} className="p-0">
         {head}
       </td>
-      {columns.map((c) => (
-        <td key={c.id} className={columnClass(c)}>
+      {columns.map((c, i) => (
+        <td key={c.id} className={columnClass(c, columns[i - 1])}>
           {section.cells?.[c.id]}
         </td>
       ))}

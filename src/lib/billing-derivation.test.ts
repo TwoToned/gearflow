@@ -1,5 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import {
+  billingSummaryLabel,
   inclusiveCalendarDays,
   splitWeeksDays,
   computeBlendedCharge,
@@ -191,4 +192,13 @@ describe("isBreakdownStale", () => {
 test("roundMoney half-up on cents", () => {
   expect(roundMoney(1.005)).toBeCloseTo(1, 2);
   expect(roundMoney(19.999)).toBe(20);
+});
+
+describe("billingSummaryLabel", () => {
+  it("prints the period in words, leaving out a zero part (never `0 wk 2 d`)", () => {
+    expect(billingSummaryLabel({ weeks: 0, days: 2 })).toBe("2 days");
+    expect(billingSummaryLabel({ weeks: 1, days: 0 })).toBe("1 week");
+    expect(billingSummaryLabel({ weeks: 2, days: 1 })).toBe("2 weeks 1 day");
+    expect(billingSummaryLabel({ weeks: 0, days: 0 })).toBe("0 days");
+  });
 });

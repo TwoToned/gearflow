@@ -2,7 +2,7 @@
 
 /**
  * Derived billing weeks/days summary (#943) — shown in the project financial
- * header. Read-only "Billed as: N wk M d" derived from the project's rental
+ * header. Read-only "Billed as: 1 week 2 days" derived from the project's rental
  * dates via src/lib/billing-derivation.ts `deriveBillingSummary`, with an
  * "edited" marker when a manual override is set. The Edit dialog lets an
  * operator override either field directly (persisted as
@@ -24,7 +24,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { deriveBillingSummary } from "@/lib/billing-derivation";
+import { billingSummaryLabel, deriveBillingSummary } from "@/lib/billing-derivation";
 import { useBillingOverride } from "@/hooks/use-billing-summary";
 import { showError } from "@/lib/show-error";
 import { cn } from "@/lib/utils";
@@ -106,13 +106,13 @@ export function BillingSummaryRow({
       <span className="text-xs text-muted">Billed as</span>
       <div className="flex items-center gap-1.5">
         <span className="tabular-nums text-xs text-ink-2">
-          {summary.weeks} wk {summary.days} d
+          {billingSummaryLabel(summary)}
         </span>
         {summary.edited && (
           <span
             className={cn(
               "rounded-full px-1.5 py-0.5 text-[10px] font-medium",
-              "bg-[oklch(0.72_0.17_70)]/15 text-[oklch(0.55_0.17_70)]",
+              "bg-warn-soft text-warn",
             )}
           >
             edited

@@ -174,7 +174,7 @@ function SalesStockListInner({ orgId }: { orgId: string | undefined }) {
         subline="Consumables you sell, and what is left on the shelf"
         noun="items"
         bulkNoun="item"
-        searchPlaceholder="Search name, maker, model number or SKU"
+        searchPlaceholder="Search name, maker or SKU"
         segments={salesStockSegments(counts as Record<string, number> | undefined)}
         filters={salesStockFilters((categories ?? []).map((c) => ({ id: c.id, name: c.name })))}
         columns={SALES_STOCK_COLUMNS}

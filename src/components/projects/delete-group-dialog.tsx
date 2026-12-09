@@ -58,7 +58,7 @@ export function DeleteGroupDialog({
             {info.price > 0 && (
               <div className="flex justify-between">
                 <span className="text-muted">Revenue impact</span>
-                <span className="font-medium text-[oklch(0.58_0.22_27)]">
+                <span className="font-medium text-red-text">
                   -{formatCurrency(info.price)}
                 </span>
               </div>

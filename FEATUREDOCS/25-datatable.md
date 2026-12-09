@@ -24,8 +24,8 @@ headers (`sort`/`onSort`, `aria-sort`) and a `leading` slot. `useTablePreference
   builder, never a per-page class.
 - **Head:** a mono count after the title (`count`, default the `All` segment's count), the one-line
   `subline`, and the `Table · Board · Grid` words in the head (not the toolbar), the active word underlined.
-  `secondary` is a quiet button beside the primary (`Scan to find`; an icon button left of the primary on a
-  phone). Primary labels read `+ New job`.
+  `secondary` is a quiet button beside the primary (`Scan to find`), desktop only: a phone's sticky bar sits
+  right above the shell's Scan, so the page claims that one with `useScanTarget` instead of a second scan icon. Primary labels read `+ New job`.
 - **Per-segment empties** (`segmentEmpty`) and `No jobs match that / Loosen a filter or clear them.`; the
   phone footer is one `Show 25 more · 13 left` row.
 - **`grouping`** (`Group ▾`): consecutive rows with one key sit under a section head with a mono count

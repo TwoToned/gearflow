@@ -13,7 +13,7 @@ import { api } from "../../../convex/_generated/api";
 import { AssetCard } from "@/components/assets/asset-card";
 import { BulkLabelsDialog, BulkServiceDialog } from "@/components/assets/assets-bulk-dialogs";
 import { PrintLabelDialog } from "@/components/assets/detail/asset-dialogs";
-import { CameraScannerDialog } from "@/components/scanner/camera-scanner-dialog";
+import { useScanTarget } from "@/components/scanner/scan-target";
 import { JobLink, OneLineText, ToneText, TwoLineCell } from "@/components/ui/list-cells";
 import { BulkAddTagsDialog, BulkEditDialog } from "@/components/assets/bulk-asset-dialogs";
 import { CSVImportDialog } from "@/components/assets/csv-import-dialog";
@@ -256,7 +256,6 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
   const { retireMany, reinstateIds } = useRetire(seen);
   const lookups = useLookups(orgId);
   const [labelFor, setLabelFor] = React.useState<{ tag: string; name: string } | null>(null);
-  const [scanOpen, setScanOpen] = React.useState(false);
   const [viewLabels, setViewLabels] = React.useState<ModelLabel[] | null>(null);
   const group = groupOf(state);
   const { nameOf } = useMemberRoster(orgId);
@@ -277,12 +276,14 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
       ? { mode: "create", kind: newParam, defaults: { modelId: searchParams.get("modelId") ?? undefined, assetTag: searchParams.get("tag") ?? undefined } }
       : null;
   const primary: ListPrimary | undefined = perms.create ? { label: kind === "bulk" ? "+ New bulk asset" : "+ New asset", onSelect: goNew } : undefined;
-  // Desktop: the scan wedge types into Search, so focus it; a phone opens the camera (a decoded tag becomes the search).
+  // Desktop: the scan wedge types into Search, so `Scan to find` focuses it. A phone scans with the shell's own Scan
+  // button (one camera, no second scan icon in the sticky bar): on this page a decoded tag becomes the search.
   const scan = {
     label: "Scan to find",
     icon: ScanLine,
-    onSelect: () => (window.matchMedia("(min-width: 860px)").matches ? document.querySelector<HTMLInputElement>('input[type="search"][aria-label="Search"]')?.focus() : setScanOpen(true)),
+    onSelect: () => document.querySelector<HTMLInputElement>('input[type="search"][aria-label="Search"]')?.focus(),
   };
+  useScanTarget((value) => setState(withPatch(state, { q: value, page: 1 })));
   const menuHandlers: MenuHandlers = {
     openImport: () => setImportOpen(true),
     push: router.push,
@@ -334,15 +335,6 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
       />
       <ModelPrintLabelsDialog open={viewLabels !== null} onOpenChange={(o) => !o && setViewLabels(null)} modelName="this view" labels={viewLabels ?? []} />
       <PrintLabelDialog open={!!labelFor} onOpenChange={(o) => !o && setLabelFor(null)} tag={labelFor?.tag ?? ""} name={labelFor?.name ?? ""} />
-      <CameraScannerDialog
-        open={scanOpen}
-        onOpenChange={setScanOpen}
-        title="Scan a tag to find it"
-        onScan={(value) => {
-          setScanOpen(false);
-          setState(withPatch(state, { q: value, page: 1 }));
-        }}
-      />
       <AssetsDialogs
         orgId={orgId}
         dialog={dialog}

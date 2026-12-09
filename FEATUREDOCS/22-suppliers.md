@@ -326,7 +326,8 @@ the job-cost line). Order record: ⋯ gains Attach / Replace supplier invoice…
 
 - **`Edit` is the red primary on every People record** (P6, integration): `RecordShell` passes `editAsPrimary` to `DetailHeader`, so
   `Edit` is the one red button in the head, and a record that has its own primary (`Record test`) keeps `Edit` as the quiet line
-  button beside it. The phone keeps the sticky `Edit` above the bottom nav.
+  button beside it. The phone keeps the sticky `Edit` above the bottom nav, and the header drops its own `Edit` while that
+  bar shows it (never two red `Edit`s one screen apart).
 
 - **One Overview kit** (`src/components/people/record-overview.tsx`): `OverviewHero` (overline, headline, lead, health
   rows), `FactsBand` / `Column`, `OverviewRows` (`Open jobs n · All 14 jobs ›`, `Open orders`, `Upcoming calls`),

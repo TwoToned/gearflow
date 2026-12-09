@@ -391,6 +391,17 @@ describe("LineRowList sections", () => {
     expect(visibleRowIds(secs, new Set(["s2"]))).toEqual(["a", "b"]);
   });
 
+  it("phone: a dash-only or empty text fact never folds in (`TTP00001`, never `TTP00001 · — · —`)", () => {
+    mobile.value = true;
+    const cols: FactColumn[] = [{ id: "tag", header: "Tag" }, { id: "last", header: "Last test" }, { id: "by", header: "By" }];
+    const list: LineRowData[] = [
+      { id: "t1", kind: "gear", title: "Sennheiser EW-DX", facts: { tag: { kind: "text", label: "TTP00001" }, last: { kind: "text", label: "—" }, by: { kind: "text", label: "" } } },
+    ];
+    render(<LineRowList rows={list} columns={cols} />);
+    expect(screen.getByText("TTP00001")).toBeTruthy();
+    expect(screen.queryByText(/TTP00001 ·/)).toBeNull();
+  });
+
   it("phone: a Status column that repeats the row's status word does not fold in (the card's right edge says it)", () => {
     mobile.value = true;
     const cols: FactColumn[] = [{ id: "role", header: "Role" }, { id: "status", header: "Status" }];

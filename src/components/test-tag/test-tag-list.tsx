@@ -150,7 +150,7 @@ function TestTagListInner({ orgId }: { orgId: string | undefined }) {
       subline="Electrical safety tests and when each is next due"
       noun="items"
       bulkNoun="item"
-      searchPlaceholder="Search tag ID, description, make or serial"
+      searchPlaceholder="Search tag, item, make or serial"
       segments={testTagSegments(counts as Record<string, number | boolean> | undefined)}
       filters={testTagFilters((profiles ?? []).map((p) => ({ id: p.id, name: p.name })))}
       columns={TEST_TAG_COLUMNS}

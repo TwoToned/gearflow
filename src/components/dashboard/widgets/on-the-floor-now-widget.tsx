@@ -3,13 +3,14 @@
 // rows, the count and the View all (the floor) are all the whole org's.
 
 import Link from "next/link";
-import { useNativeFloorJobs } from "@/hooks/use-native-dashboard";
+import { useNativeDashboardStats, useNativeFloorJobs } from "@/hooks/use-native-dashboard";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusWord } from "@/components/ui/status-word";
 import { WidgetCount } from "@/components/dashboard/widget-chrome";
 import { HomeJobRowMenu } from "@/components/dashboard/widgets/home-job-row-menu";
 import { useCanDo } from "@/lib/use-permissions";
+import { DASHBOARD_LINKS } from "@/lib/dashboard-links";
 import { floorBackText } from "@/lib/home-rows";
 import { jobStatusLabel } from "@/lib/list-views/jobs";
 import { getStatusIntent } from "@/lib/status-colors";
@@ -54,6 +55,9 @@ function LiveJobRow({ job, now }: { job: LiveJob; now: number }) {
 /** On the floor now (§6c.2): rows in two columns, soonest due back first, overdue in red. */
 export function OnTheFloorNowWidget({ orgId }: { orgId: string | undefined }) {
   const page = useNativeFloorJobs(orgId);
+  // The Overdue returns tile's own read (same args, one subscription): a closed job with gear still out is in no
+  // `Out` row, so the empty state must not claim nothing is out while that tile says 57 items are.
+  const { data: stats } = useNativeDashboardStats(orgId);
   const now = useStableNow();
   if (!page) {
     return (
@@ -64,6 +68,18 @@ export function OnTheFloorNowWidget({ orgId }: { orgId: string | undefined }) {
     );
   }
   const live = page.items as unknown as LiveJob[];
+  const stillOut = stats?.overdueReturns ?? 0;
+  if (page.total === 0 && stillOut > 0) {
+    return (
+      <p className="py-3 text-[13.5px] text-muted">
+        <span className="font-semibold text-ink">No job is out right now,</span> but {stillOut} item{stillOut === 1 ? " is" : "s are"} still
+        out past their job&apos;s end.{" "}
+        <Link href={DASHBOARD_LINKS.overdueReturns.href} className={cn("whitespace-nowrap text-ink underline-offset-2 hover:underline", focusRing)}>
+          Overdue returns ›
+        </Link>
+      </p>
+    );
+  }
   if (page.total === 0) {
     return (
       <p className="py-3 text-[13.5px] text-muted">

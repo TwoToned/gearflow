@@ -1049,7 +1049,13 @@ function SectionSubLine({ section, phone }: { section: LineRowSectionData; phone
     return (
       <span className="flex min-w-0 items-center gap-1.5 text-caption font-normal text-muted">
         <SectionWords section={section} withTag />
-        {subtitle && <span className="min-w-0 truncate">{subtitle}</span>}
+        {/* The words and the subtitle are one sentence: dot-joined like every sub-line (`Group · 16 · $2,400 less $600`). */}
+        {subtitle && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="min-w-0 truncate">{subtitle}</span>
+          </>
+        )}
       </span>
     );
   }

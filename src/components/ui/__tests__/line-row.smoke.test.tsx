@@ -445,6 +445,20 @@ describe("LineRowList sections", () => {
     expect(screen.getByText("$2,400 less $600 · 2 shown on docs")).toBeTruthy();
   });
 
+  it("phone: a head's note and its subtitle are dot-joined (`Group · 16 · $2,400 less $600`), never run together", () => {
+    mobile.value = true;
+    const list: LineRowListSection[] = [
+      { section: { id: "g", title: "16 CH EW", depth: 1, note: "16", phoneSubtitle: "$2,400 less $600" }, rows: [rows[1]] },
+    ];
+    function H() {
+      const selection = useRowSelection(visibleRowIds(list));
+      return <LineRowList sections={list} columns={columns} selection={selection} />;
+    }
+    render(<H />);
+    const sub = screen.getByText("$2,400 less $600").parentElement!;
+    expect(sub.textContent).toBe("16·$2,400 less $600");
+  });
+
   it("headless sections render rows with no head; selectable:false rows get no box", () => {
     const list: LineRowListSection[] = [
       { section: { id: "s1", title: "Cat" }, rows: [rows[0]] },

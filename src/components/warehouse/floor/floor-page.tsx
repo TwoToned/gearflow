@@ -38,7 +38,7 @@ import { PullSheetDialog } from "@/components/warehouse/pull-sheet-dialog";
 import { useMemberRoster } from "@/hooks/use-member-roster";
 import { useScanTarget } from "@/components/scanner/scan-target";
 import type { FloorUrlState } from "@/lib/warehouse-floor";
-import { plural } from "@/lib/list-write-toast";
+import { plural } from "@/lib/plural";
 
 const SCOPE_LABELS: Record<FloorScope, string> = { today: "Today", week: "This week", mine: "Mine", all: "All" };
 

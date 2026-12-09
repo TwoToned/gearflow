@@ -17,6 +17,7 @@ import {
   getCrewTimeEntriesByOrg,
   countTimeEntriesByStatus,
 } from "@/lib/crew-scheduling-read";
+import { plural } from "@/lib/plural";
 
 export interface AppNotification {
   id: string;
@@ -122,7 +123,7 @@ export async function getNotifications(): Promise<AppNotification[]> {
           id: `return-${p.id}`,
           type: "overdue_return",
           title: `Overdue return: ${p.projectNumber}`,
-          description: `${p.name} — ${lineItemCount} items still deployed`,
+          description: `${p.name} — ${plural(lineItemCount, "item")} still deployed`,
           href: `/projects/${p.id}`,
           severity: "error",
           timestamp: p.rentalEndDate ? new Date(p.rentalEndDate as number).toISOString() : new Date(p.updatedAt as number).toISOString(),

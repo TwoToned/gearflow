@@ -4,7 +4,9 @@ import { showError } from "@/lib/show-error";
 
 const UNDO_TOAST_DURATION_MS = 10_000;
 
-export const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" : "s"}`;
+import { plural } from "@/lib/plural";
+
+export { plural };
 
 /** `Set 3 jobs to Booked · skipped P-001, P-004: already Booked`. Skipped rows are NAMED, never silent. */
 export function listWriteTitle(done: string, skipped: { name: string; why: string }[]): string {

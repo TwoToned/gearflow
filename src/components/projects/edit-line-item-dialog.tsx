@@ -68,6 +68,7 @@ import {
   type EditLineItemPayload,
 } from "@/lib/line-item-edit-payload";
 import type { LineItemData, CategoryData } from "./equipment-rows";
+import { plural } from "@/lib/plural";
 
 export type { EditLineItemPayload } from "@/lib/line-item-edit-payload";
 
@@ -487,7 +488,7 @@ function EditLineItemDialogBody({
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
                 {rentalStartDate && rentalEndDate
-                  ? `This will overbook ${requestedQty} units with only ${availableForEdit ?? 0} available across overlapping jobs`
+                  ? `This will overbook ${plural(requestedQty, "unit")} with only ${availableForEdit ?? 0} available across overlapping jobs`
                   : `Only ${availableForEdit ?? 0} in stock — requesting ${requestedQty}`}
               </span>
             </p>

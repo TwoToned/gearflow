@@ -461,7 +461,7 @@ function packingCheck(packing: ReadinessPackingInput): ReadinessCheck | null {
   return {
     id: "packing",
     severity: "warning",
-    title: none ? "No line has a case yet" : `${packing.notPlannedCount} of ${packing.totalCount} lines have no case yet`,
+    title: none ? "No line has a case yet" : `${packing.notPlannedCount} of ${packing.totalCount} ${plural(packing.totalCount, "line")} ${plural(packing.notPlannedCount, "has", "have")} no case yet`,
     detail: "Plan them on the Packing tab before the warehouse starts prepping.",
     actionLabel: "Open Packing",
     fix: TAB_FIX("packing"),

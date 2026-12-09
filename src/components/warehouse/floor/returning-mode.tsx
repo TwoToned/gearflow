@@ -26,7 +26,7 @@ import { ReturningView } from "./returning-view";
 import { useReceiveScan, type ReceiveEntry } from "./use-receive-scan";
 import { useReturningWrites } from "./use-returning-writes";
 import { WhichJobDialog } from "./which-job-dialog";
-import { plural } from "@/lib/list-write-toast";
+import { plural } from "@/lib/plural";
 
 export const FLOOR_DOCK_MODES = [
   { value: "lookup", label: "Look up" },

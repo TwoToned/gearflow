@@ -233,4 +233,11 @@ describe("quoteRow on a phone", () => {
     expect(row.subtitle).toBe("35mm");
     expect(row.facts.job).toEqual({ kind: "text", label: "Ballet Co" });
   });
+
+  it("a draft quote's total is a dash when money is visible (null), and absent when it is not", () => {
+    const draft = quoteRow(quote({ status: "DRAFT", sentAt: null, total: null }));
+    expect(draft.facts.total).toEqual({ kind: "money", amount: null });
+    const hidden = quoteRow(quote({ status: "DRAFT", sentAt: null, total: undefined }));
+    expect(hidden.facts.total).toBeUndefined();
+  });
 });

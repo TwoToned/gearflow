@@ -335,8 +335,9 @@ export function quoteRow(q: QuoteSource, menu?: ActionMenuSpec, timeZone?: strin
       job: q.project ? text(jobCellLines(q.project, false)[1]) : undefined,
       status: text(quoteStatusLine(q)),
       sent: text(q.sentAt == null ? undefined : dateLabel(q.sentAt, timeZone, config)),
-      // Absent when the server did not send it; a sent quote's frozen total prints, a draft has none.
-      total: q.total != null ? { kind: "money", amount: q.total } : undefined,
+      // Absent when the server did not send it (no job-cost line); a sent quote's frozen total prints; a draft's
+      // `null` is BLANK, a `—` like any empty money cell, never an empty cell beside the `$94` under it.
+      total: q.total !== undefined ? { kind: "money", amount: q.total } : undefined,
     }),
     status: quoteStatusValue(q.status),
     flags: [],

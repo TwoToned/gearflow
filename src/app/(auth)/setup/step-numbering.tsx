@@ -542,7 +542,7 @@ function AssetTagField({
     <div className="space-y-3 rounded-[var(--r)] border-2 border-line-2 bg-elev p-4">
       <div>
         <h4 className="t-body font-medium text-ink">Asset tag scheme</h4>
-        <p className="text-xs text-fg-3">Needed before your first serialized asset — every asset gets one automatically.</p>
+        <p className="text-xs text-muted">Needed before your first serialized asset — every asset gets one automatically.</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
@@ -569,7 +569,7 @@ function AssetTagField({
           />
         </div>
       </div>
-      <p className="text-xs text-fg-3">
+      <p className="text-xs text-muted">
         Next tag: <span className="font-mono font-medium text-ink">{preview}</span>
       </p>
     </div>
@@ -640,7 +640,7 @@ function DocumentTermsSection({
           maxLength={2000}
           rows={3}
         />
-        <p className="text-xs text-fg-3">Shown on invoices, next to the total.</p>
+        <p className="text-xs text-muted">Shown on invoices, next to the total.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -695,7 +695,7 @@ function LocationField({
         onChange={(e) => onChange(e.target.value)}
         placeholder="Main warehouse"
       />
-      <p className="text-xs text-fg-3">
+      <p className="text-xs text-muted">
         {hasExistingLocations
           ? "You already have a location set up — leave this blank to skip adding another."
           : "A serialized asset needs somewhere to live. Skip this and we'll make you a \"Main warehouse\" so your first asset has somewhere to go."}

@@ -7,7 +7,6 @@ import {
   hubFilters,
   hubQueryArgs,
   hubSegments,
-  hubSubline,
   invoiceColumns,
   invoiceDateLines,
   invoiceRow,
@@ -207,15 +206,11 @@ describe("URL state and query args", () => {
     expect(hubFilters("quotes", { clients: [{ id: "c1", name: "Hilton" }] })[0].options).toEqual([{ value: "c1", label: "Hilton" }]);
   });
 
-  it("segment counts come from the server's strip, and the sub line says `at least` when capped", () => {
+  it("segment counts come from the server's strip, and a capped read leaves them off", () => {
     expect(hubSegments("quotes", { all: 6, sent: 2 }).find((s) => s.key === "sent")?.count).toBe(2);
     // A cut read leaves the counts OFF the strip (they would be a confident floor).
     expect(hubSegments("invoices", { all: 6, overdue: 1, depositdue: 2 }, { tab: true }).map((s) => s.count)).toEqual([undefined, undefined, 2, undefined, undefined, undefined]);
     expect(hubSegments("invoices", { all: 6, depositdue: 2 }, { depositdue: true }).find((s) => s.key === "depositdue")?.count).toBeUndefined();
-    expect(hubSubline({ quotes: { all: 27 }, invoices: { all: 20 } })).toBe("27 quotes · 20 invoices");
-    expect(hubSubline({ quotes: { all: 1 }, invoices: { all: 1 }, approx: { quotes: true, invoices: true } })).toBe("at least 1 quote \u00b7 at least 1 invoice");
-    expect(hubSubline({ quotes: { all: 1 }, invoices: { all: 4 }, approx: { invoices: true } })).toBe("1 quote \u00b7 at least 4 invoices");
-    expect(hubSubline(undefined)).toBeUndefined();
   });
 });
 

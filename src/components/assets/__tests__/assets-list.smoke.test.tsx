@@ -127,7 +127,7 @@ describe("AssetsList (smoke)", () => {
 
   it("a row with no photo prints its category's initials in a quiet tile, never a missing-image glyph; Location is one line", () => {
     const { container } = render(<AssetsList />);
-    const tiles = screen.getAllByTestId("asset-initial-tile");
+    const tiles = screen.getAllByTestId("list-initial-tile");
     expect(tiles.map((t) => t.textContent)).toEqual(["LI", ""]);
     expect(container.querySelector("svg.lucide-image")).toBeNull();
     const place = screen.getByTitle("Warehouse");
@@ -174,7 +174,7 @@ describe("AssetsList (smoke)", () => {
     render(<AssetsList />);
     const attention = screen.getByRole("tab", { name: /Needs attention/ });
     expect(attention.textContent).toContain("2");
-    expect(attention.className).toContain("text-error");
+    expect(attention.className).toContain("text-red-text");
     expect(screen.getByRole("button", { name: "Scan to find" })).toBeTruthy();
   });
 

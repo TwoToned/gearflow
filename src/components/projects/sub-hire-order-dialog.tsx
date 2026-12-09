@@ -183,7 +183,7 @@ function PlacementPicker({
     <Select value={encoded} onValueChange={handleChange}>
       <SelectTrigger className={`${cls} w-full`}>
         <div className="flex items-center gap-1 min-w-0">
-          <MapPin className="h-3 w-3 shrink-0 text-fg-4" />
+          <MapPin className="h-3 w-3 shrink-0 text-faint" />
           <SelectValue>{displayLabel}</SelectValue>
         </div>
       </SelectTrigger>
@@ -199,7 +199,7 @@ function PlacementPicker({
               </SelectItem>
               {groups.map((grp) => (
                 <SelectItem key={grp.id} value={`grp:${grp.id}`}>
-                  <span className="pl-3 text-fg-2">{grp.title}</span>
+                  <span className="pl-3 text-ink-2">{grp.title}</span>
                 </SelectItem>
               ))}
             </div>
@@ -328,15 +328,15 @@ function SubHireListView({
       <div className="py-2">
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-5 w-5 animate-spin text-fg-3" />
+            <Loader2 className="h-5 w-5 animate-spin text-muted" />
           </div>
         ) : subHires.length === 0 ? (
           <div className="rounded-md border border-dashed border-border/60 p-8 text-center">
-            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-bg-inset">
-              <ArrowLeft className="h-5 w-5 text-fg-4 rotate-[135deg]" />
+            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-paper-2">
+              <ArrowLeft className="h-5 w-5 text-faint rotate-[135deg]" />
             </div>
-            <p className="text-sm font-medium text-fg-2 mb-1">No sub-hire orders yet</p>
-            <p className="text-xs text-fg-4 mb-4">Create a sub-hire when you need to rent equipment from a supplier for this job.</p>
+            <p className="text-sm font-medium text-ink-2 mb-1">No sub-hire orders yet</p>
+            <p className="text-xs text-faint mb-4">Create a sub-hire when you need to rent equipment from a supplier for this job.</p>
             <CanDo resource="subHire" action="create">
               <Button size="sm" onClick={onCreateNew}>
                 <Plus className="mr-1 h-3 w-3" />
@@ -354,7 +354,7 @@ function SubHireListView({
                   key={sh.id as string}
                   type="button"
                   onClick={() => onManage(sh.id as string)}
-                  className="flex w-full items-center gap-3 rounded-lg border p-3 text-left hover:bg-bg-elevated transition-colors cursor-pointer"
+                  className="flex w-full items-center gap-3 rounded-lg border p-3 text-left hover:bg-elev transition-colors cursor-pointer"
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
@@ -369,7 +369,7 @@ function SubHireListView({
                         />
                       )}
                     </div>
-                    <p className="text-sm text-fg-3 truncate mt-0.5">
+                    <p className="text-sm text-muted truncate mt-0.5">
                       {String((sh.supplier as Record<string, string>)?.name || "")}
                       {sh.hireStart ? ` · ${formatDate(sh.hireStart as string)}` : ""}
                       {sh.hireEnd ? ` – ${formatDate(sh.hireEnd as string)}` : ""}
@@ -377,7 +377,7 @@ function SubHireListView({
                   </div>
                   <div className="text-right shrink-0">
                     <div className="text-sm tabular-nums">{formatCurrency(Number(sh.totalCharge))}</div>
-                    <div className={`text-xs tabular-nums ${margin > 0 ? "text-success" : margin < 0 ? "text-error" : "text-fg-4"}`}>
+                    <div className={`text-xs tabular-nums ${margin > 0 ? "text-ok" : margin < 0 ? "text-red-text" : "text-faint"}`}>
                       {margin > 0 ? "+" : ""}{formatCurrency(margin)} margin
                     </div>
                   </div>
@@ -727,7 +727,7 @@ function SubHireManageView({
               <div
                 key={i}
                 className={cn(
-                  "rounded-md bg-bg-inset p-3 text-center space-y-1.5",
+                  "rounded-md bg-paper-2 p-3 text-center space-y-1.5",
                   i === 3 && "col-span-2 sm:col-span-1",
                 )}
               >
@@ -761,7 +761,7 @@ function SubHireManageView({
     return (
       <>
         <DialogHeader><DialogTitle>Not Found</DialogTitle></DialogHeader>
-        <div className="py-8 text-center text-fg-3 text-sm">Sub-hire not found.</div>
+        <div className="py-8 text-center text-muted text-sm">Sub-hire not found.</div>
       </>
     );
   }
@@ -859,28 +859,28 @@ function SubHireManageView({
       <div className="space-y-4 py-2">
         {/* Summary strip — 2-up on mobile (§15 caps at 2 cols), margin spans the row. */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div className="rounded-md bg-bg-inset p-3 text-center">
-            <div className="text-xs text-fg-3">Cost</div>
+          <div className="rounded-md bg-paper-2 p-3 text-center">
+            <div className="text-xs text-muted">Cost</div>
             <div className="text-sm font-semibold tabular-nums">{formatCurrency(Number(subHire.totalCost))}</div>
           </div>
-          <div className="rounded-md bg-bg-inset p-3 text-center">
-            <div className="text-xs text-fg-3">Charge</div>
+          <div className="rounded-md bg-paper-2 p-3 text-center">
+            <div className="text-xs text-muted">Charge</div>
             <div className="text-sm font-semibold tabular-nums">{formatCurrency(Number(subHire.totalCharge))}</div>
           </div>
-          <div className="col-span-2 rounded-md bg-bg-inset p-3 text-center sm:col-span-1">
-            <div className="text-xs text-fg-3">Margin</div>
-            <div className={`text-sm font-semibold tabular-nums ${margin > 0 ? "text-success" : margin < 0 ? "text-error" : "text-fg-3"}`}>
+          <div className="col-span-2 rounded-md bg-paper-2 p-3 text-center sm:col-span-1">
+            <div className="text-xs text-muted">Margin</div>
+            <div className={`text-sm font-semibold tabular-nums ${margin > 0 ? "text-ok" : margin < 0 ? "text-red-text" : "text-muted"}`}>
               {margin > 0 ? "+" : ""}{formatCurrency(margin)}
             </div>
           </div>
         </div>
 
         {/* Pricing mode */}
-        <div className="rounded-md bg-bg-inset p-3">
+        <div className="rounded-md bg-paper-2 p-3">
           <div className="flex items-center justify-between">
             <div>
               <div className="text-sm font-medium">Cost pricing</div>
-              <div className="text-xs text-fg-4">
+              <div className="text-xs text-faint">
                 {isOrderTotal
                   ? "Flat total from supplier — items are for tracking only"
                   : "Per-item cost and charge"}
@@ -951,8 +951,8 @@ function SubHireManageView({
         </div>
 
         {/* Default placement */}
-        <div className="rounded-md bg-bg-inset p-3">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-fg-3 mb-2">Default placement on job</div>
+        <div className="rounded-md bg-paper-2 p-3">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-muted mb-2">Default placement on job</div>
           <PlacementPicker
             projectId={projectId}
             value={{
@@ -966,12 +966,12 @@ function SubHireManageView({
               targetCategoryId: p.targetCategoryId,
             })}
           />
-          <p className="text-[11px] text-fg-4 mt-1.5">Items and groups can override this individually</p>
+          <p className="text-[11px] text-faint mt-1.5">Items and groups can override this individually</p>
         </div>
 
         {/* Purchase order link + quoted-vs-invoiced reconciliation (WS7 #946) */}
-        <div className="rounded-md bg-bg-inset p-3">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-fg-3 mb-2">Purchase order</div>
+        <div className="rounded-md bg-paper-2 p-3">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-muted mb-2">Purchase order</div>
           {subHire.linkedOrder ? (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -989,26 +989,26 @@ function SubHireManageView({
               </div>
               <div className="grid grid-cols-2 gap-2 border-t border-border/50 pt-2 text-xs sm:grid-cols-3">
                 <div>
-                  <div className="text-fg-4">Quoted</div>
+                  <div className="text-faint">Quoted</div>
                   <div className="tabular-nums">{formatCurrency(Number(subHire.reconciliation?.quoted ?? 0))}</div>
                 </div>
                 <div>
-                  <div className="text-fg-4">Invoiced</div>
+                  <div className="text-faint">Invoiced</div>
                   <div className="tabular-nums">
                     {subHire.reconciliation?.invoiced != null ? formatCurrency(Number(subHire.reconciliation.invoiced)) : "—"}
                   </div>
                 </div>
                 <div className="col-span-2 sm:col-span-1">
-                  <div className="text-fg-4">Variance</div>
+                  <div className="text-faint">Variance</div>
                   {subHire.reconciliation?.variance != null ? (
                     <div className={cn(
                       "tabular-nums",
-                      subHire.reconciliation.variance > 0 ? "text-error" : subHire.reconciliation.variance < 0 ? "text-success" : "text-fg-3",
+                      subHire.reconciliation.variance > 0 ? "text-red-text" : subHire.reconciliation.variance < 0 ? "text-ok" : "text-muted",
                     )}>
                       {subHire.reconciliation.variance > 0 ? "+" : ""}{formatCurrency(subHire.reconciliation.variance)}
                     </div>
                   ) : (
-                    <div className="text-fg-4">—</div>
+                    <div className="text-faint">—</div>
                   )}
                 </div>
               </div>
@@ -1016,7 +1016,7 @@ function SubHireManageView({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-7 px-2 text-xs text-fg-3"
+                  className="h-7 px-2 text-xs text-muted"
                   onClick={() => unlinkOrderMutation.mutate()}
                   disabled={unlinkOrderMutation.isPending}
                 >
@@ -1038,7 +1038,7 @@ function SubHireManageView({
         {/* Items + Groups */}
         <div>
           <div className="flex items-center justify-between mb-2">
-            <h4 className="text-sm font-semibold text-fg">Items</h4>
+            <h4 className="text-sm font-semibold text-ink">Items</h4>
             <CanDo resource="subHire" action="update">
               <div className="flex items-center gap-1.5">
                 <Button
@@ -1101,8 +1101,8 @@ function SubHireManageView({
 
           {allItems.length === 0 && groups.length === 0 ? (
             <div className="rounded-md border border-dashed border-border/60 p-6 text-center">
-              <p className="text-sm text-fg-3 mb-2">No items yet</p>
-              <p className="text-xs text-fg-4 mb-3">Add items to track what you&apos;re sub-hiring, or create a group first.</p>
+              <p className="text-sm text-muted mb-2">No items yet</p>
+              <p className="text-xs text-faint mb-3">Add items to track what you&apos;re sub-hiring, or create a group first.</p>
               <CanDo resource="subHire" action="update">
                 <div className="flex items-center justify-center gap-2">
                   <Button
@@ -1146,7 +1146,7 @@ function SubHireManageView({
                 return (
                   <div key={group.id} className="rounded-md border">
                     {/* Group header */}
-                    <div className="flex items-center gap-2 px-3 py-2 bg-bg-inset/50">
+                    <div className="flex items-center gap-2 px-3 py-2 bg-paper-2/50">
                       <button
                         type="button"
                         onClick={() =>
@@ -1157,7 +1157,7 @@ function SubHireManageView({
                             return next;
                           })
                         }
-                        className="text-fg-3 hover:text-fg"
+                        className="text-muted hover:text-ink"
                       >
                         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isGroupExpanded ? "" : "-rotate-90"}`} />
                       </button>
@@ -1166,12 +1166,12 @@ function SubHireManageView({
                         <div className="flex items-center gap-1.5">
                           <span className="text-sm font-medium">{group.title}</span>
                           {groupQty > 1 && (
-                            <span className="text-xs text-fg-4">×{groupQty}</span>
+                            <span className="text-xs text-faint">×{groupQty}</span>
                           )}
                         </div>
                       </div>
                       {(group.targetGroup || group.targetCategory) && (
-                        <span className="text-[10px] text-fg-4 flex items-center gap-0.5" title="Placement override">
+                        <span className="text-[10px] text-faint flex items-center gap-0.5" title="Placement override">
                           <MapPin className="h-2.5 w-2.5" />
                           {group.targetGroup?.title || group.targetCategory?.name}
                         </span>
@@ -1179,20 +1179,20 @@ function SubHireManageView({
                       {/* Pricing display */}
                       <div className="flex items-center gap-2 shrink-0">
                         {!isOrderTotal && (
-                          <span className="text-xs tabular-nums text-fg-4" title={groupCost != null ? "Group cost (flat)" : "Cost (from items)"}>
+                          <span className="text-xs tabular-nums text-faint" title={groupCost != null ? "Group cost (flat)" : "Cost (from items)"}>
                             {groupCost != null ? formatCurrency(effectiveCost) : suggestedCost > 0 ? `~${formatCurrency(suggestedCost * groupQty)}` : null}
                           </span>
                         )}
-                        <span className={`text-sm tabular-nums font-medium ${groupCharge != null ? "text-fg-2" : "text-fg-4"}`} title={groupCharge != null ? "Group charge (flat)" : "Charge (from items)"}>
+                        <span className={`text-sm tabular-nums font-medium ${groupCharge != null ? "text-ink-2" : "text-faint"}`} title={groupCharge != null ? "Group charge (flat)" : "Charge (from items)"}>
                           {groupCharge != null ? formatCurrency(effectiveCharge) : suggestedCharge > 0 ? `~${formatCurrency(suggestedCharge * groupQty)}` : null}
                         </span>
                         {!isOrderTotal && (effectiveCost > 0 || effectiveCharge > 0) && (
-                          <span className={`text-xs tabular-nums ${groupMargin > 0 ? "text-success" : groupMargin < 0 ? "text-error" : "text-fg-4"}`}>
+                          <span className={`text-xs tabular-nums ${groupMargin > 0 ? "text-ok" : groupMargin < 0 ? "text-red-text" : "text-faint"}`}>
                             {groupMargin > 0 ? "+" : ""}{formatCurrency(groupMargin)}
                           </span>
                         )}
                       </div>
-                      <span className="text-xs text-fg-4">{groupItems.length} item{groupItems.length !== 1 ? "s" : ""}</span>
+                      <span className="text-xs text-faint">{groupItems.length} item{groupItems.length !== 1 ? "s" : ""}</span>
                       <CanDo resource="subHire" action="update">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -1242,7 +1242,7 @@ function SubHireManageView({
                       <div className="border-t border-border/50">
                         {groupItems.length === 0 ? (
                           <div className="px-3 py-3 text-center">
-                            <p className="text-xs text-fg-4 mb-2">No items in this group</p>
+                            <p className="text-xs text-faint mb-2">No items in this group</p>
                             <Button
                               size="sm"
                               variant="line"
@@ -1290,7 +1290,7 @@ function SubHireManageView({
                         {/* Group placement */}
                         <div className="px-3 py-2 border-t border-border/50">
                           <div className="flex items-center gap-2">
-                            <span className="text-[10px] text-fg-4 font-medium shrink-0">Placement:</span>
+                            <span className="text-[10px] text-faint font-medium shrink-0">Placement:</span>
                             <div className="flex-1 max-w-[200px]">
                               <PlacementPicker
                                 projectId={projectId}
@@ -1319,8 +1319,8 @@ function SubHireManageView({
               {ungroupedItems.length > 0 && (
                 <div className="rounded-md border">
                   {groups.length > 0 && (
-                    <div className="px-3 py-1.5 bg-bg-inset/30 border-b border-border/50">
-                      <span className="text-xs text-fg-4 font-medium">Ungrouped</span>
+                    <div className="px-3 py-1.5 bg-paper-2/30 border-b border-border/50">
+                      <span className="text-xs text-faint font-medium">Ungrouped</span>
                     </div>
                   )}
                   {(() => {
@@ -1369,8 +1369,8 @@ function SubHireManageView({
                           {isMobile ? (
                             <div className="px-3 pb-1">
                               <div className="flex items-center gap-2">
-                                <MapPin className="h-3 w-3 text-fg-4 shrink-0" />
-                                <span className="text-[10px] text-fg-4 shrink-0">Placement:</span>
+                                <MapPin className="h-3 w-3 text-faint shrink-0" />
+                                <span className="text-[10px] text-faint shrink-0">Placement:</span>
                                 <div className="flex-1 max-w-[200px]">{placementPicker}</div>
                               </div>
                             </div>
@@ -1378,8 +1378,8 @@ function SubHireManageView({
                             <TableRow className="hover:bg-transparent">
                               <TableCell colSpan={isOrderTotal ? 4 : 6} className="py-1 px-3">
                                 <div className="flex items-center gap-2">
-                                  <MapPin className="h-3 w-3 text-fg-4 shrink-0" />
-                                  <span className="text-[10px] text-fg-4 shrink-0">Placement:</span>
+                                  <MapPin className="h-3 w-3 text-faint shrink-0" />
+                                  <span className="text-[10px] text-faint shrink-0">Placement:</span>
                                   <div className="flex-1 max-w-[200px]">{placementPicker}</div>
                                 </div>
                               </TableCell>
@@ -1403,12 +1403,12 @@ function SubHireManageView({
         </div>
 
         {/* Payment & Order Details */}
-        <div className="rounded-md bg-bg-inset p-3 space-y-3">
+        <div className="rounded-md bg-paper-2 p-3 space-y-3">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-fg-3 mb-1">Supplier Reference</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-muted mb-1">Supplier Reference</div>
             <Input
               placeholder="Invoice #, PO #, etc."
-              className="h-8 text-sm bg-bg-surface"
+              className="h-8 text-sm bg-card"
               defaultValue={subHire.supplierReference || ""}
               onBlur={(e) => {
                 const val = e.target.value.trim();
@@ -1425,12 +1425,12 @@ function SubHireManageView({
 
           <div className="border-t border-border/50 pt-3 flex items-center justify-between">
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-fg-3 mb-0.5">Payment Status</div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-muted mb-0.5">Payment Status</div>
             </div>
             <CanDo
               resource="subHire"
               action="update"
-              fallback={<span className="text-sm text-fg-2">{paymentStatusLabels[subHire.paymentStatus as SubHirePaymentStatus] || subHire.paymentStatus}</span>}
+              fallback={<span className="text-sm text-ink-2">{paymentStatusLabels[subHire.paymentStatus as SubHirePaymentStatus] || subHire.paymentStatus}</span>}
             >
               <Select
                 value={subHire.paymentStatus}
@@ -1450,15 +1450,15 @@ function SubHireManageView({
 
           {subHire.notes && (
             <div className="border-t border-border/50 pt-3">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-fg-3 mb-1">Notes</div>
-              <p className="text-sm text-fg-2">{subHire.notes}</p>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-muted mb-1">Notes</div>
+              <p className="text-sm text-ink-2">{subHire.notes}</p>
             </div>
           )}
         </div>
 
         {/* Attachments */}
         <div className="space-y-2">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-fg-3">Attachments</div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-muted">Attachments</div>
           <MediaUploader
             entityType="subHire"
             entityId={subHire.id}
@@ -1658,7 +1658,7 @@ function SubHireGroupEditDialog({
           <div className="space-y-2">
             <Label>
               Group Cost ($)
-              <span className="text-fg-4 font-normal ml-1">— what we pay</span>
+              <span className="text-faint font-normal ml-1">— what we pay</span>
             </Label>
             <div className="flex gap-1">
               <Input
@@ -1682,7 +1682,7 @@ function SubHireGroupEditDialog({
                 </Button>
               )}
             </div>
-            <p className="text-[11px] text-fg-4">
+            <p className="text-[11px] text-faint">
               {cost ? "Flat supplier cost for this group (e.g. package deal)" : "Calculated from individual item costs"}
             </p>
           </div>
@@ -1691,7 +1691,7 @@ function SubHireGroupEditDialog({
           <div className="space-y-2">
             <Label>
               Group Charge ($)
-              <span className="text-fg-4 font-normal ml-1">— what client pays</span>
+              <span className="text-faint font-normal ml-1">— what client pays</span>
             </Label>
             <div className="flex gap-1">
               <Input
@@ -1715,7 +1715,7 @@ function SubHireGroupEditDialog({
                 </Button>
               )}
             </div>
-            <p className="text-[11px] text-fg-4">
+            <p className="text-[11px] text-faint">
               {charge ? "Flat charge to client for this group" : "Calculated from individual item charges"}
             </p>
           </div>
@@ -1724,7 +1724,7 @@ function SubHireGroupEditDialog({
           <div className="space-y-2">
             <Label>
               Discount (%)
-              <span className="text-fg-4 font-normal ml-1">— off the client charge</span>
+              <span className="text-faint font-normal ml-1">— off the client charge</span>
             </Label>
             <Input
               type="number"
@@ -1737,7 +1737,7 @@ function SubHireGroupEditDialog({
               className="w-28"
             />
             {discountPct > 0 && grossCharge > 0 && (
-              <p className="text-[11px] text-fg-4">
+              <p className="text-[11px] text-faint">
                 {formatCurrency(grossCharge)} − {discountPct}% = {formatCurrency(effectiveCharge)} to client
               </p>
             )}
@@ -1745,13 +1745,13 @@ function SubHireGroupEditDialog({
 
           {/* Margin preview */}
           {(effectiveCost > 0 || effectiveCharge > 0) && (
-            <div className="rounded-md bg-bg-inset p-3">
+            <div className="rounded-md bg-paper-2 p-3">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-fg-3">Group margin</span>
-                <span className={`tabular-nums font-medium ${margin > 0 ? "text-success" : margin < 0 ? "text-error" : "text-fg-4"}`}>
+                <span className="text-muted">Group margin</span>
+                <span className={`tabular-nums font-medium ${margin > 0 ? "text-ok" : margin < 0 ? "text-red-text" : "text-faint"}`}>
                   {margin > 0 ? "+" : ""}{formatCurrency(margin)}
                   {effectiveCharge > 0 && (
-                    <span className="text-fg-4 font-normal ml-1.5 text-xs">
+                    <span className="text-faint font-normal ml-1.5 text-xs">
                       ({Math.round((margin / effectiveCharge) * 100)}%)
                     </span>
                   )}
@@ -1765,14 +1765,14 @@ function SubHireGroupEditDialog({
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-sm font-medium">Show on quote</div>
-                <div className="text-xs text-fg-3">Include this group on the client&apos;s quote and invoice</div>
+                <div className="text-xs text-muted">Include this group on the client&apos;s quote and invoice</div>
               </div>
               <Switch checked={showOnQuote} onCheckedChange={setShowOnQuote} />
             </div>
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-sm font-medium">Show as sub-hired</div>
-                <div className="text-xs text-fg-3">Display a sub-hire indicator on client documents</div>
+                <div className="text-xs text-muted">Display a sub-hire indicator on client documents</div>
               </div>
               <Switch checked={showOnDocs} onCheckedChange={setShowOnDocs} />
             </div>
@@ -1881,19 +1881,19 @@ function SubHireItemRow({
           <div className="flex items-center gap-1.5">
             <div className="font-medium text-ink text-table-cell">{item.description}</div>
             {!item.showOnQuote && (
-              <span className="text-[10px] text-fg-4 bg-surface-2 px-1.5 py-0.5 rounded">Hidden</span>
+              <span className="text-[10px] text-faint bg-paper-2 px-1.5 py-0.5 rounded">Hidden</span>
             )}
           </div>
           {item.model && (
-            <div className="text-xs text-fg-4">{String((item.model as Record<string, unknown>)?.name ?? "")}</div>
+            <div className="text-xs text-faint">{String((item.model as Record<string, unknown>)?.name ?? "")}</div>
           )}
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-fg-3 tabular-nums">
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted tabular-nums">
             <span>Qty {item.quantity}</span>
             <span>{formatCurrency(Number(item.unitCharge))}/ea</span>
             {!isOrderTotal && (
               <>
-                <span className="text-fg-4">cost {formatCurrency(Number(item.unitCost))}</span>
-                <span className={itemMargin > 0 ? "text-success" : itemMargin < 0 ? "text-error" : "text-fg-4"}>
+                <span className="text-faint">cost {formatCurrency(Number(item.unitCost))}</span>
+                <span className={itemMargin > 0 ? "text-ok" : itemMargin < 0 ? "text-red-text" : "text-faint"}>
                   {itemMargin > 0 ? "+" : ""}{formatCurrency(itemMargin)}
                 </span>
               </>
@@ -1913,29 +1913,29 @@ function SubHireItemRow({
         <div className="flex items-center gap-1.5">
           <div className="text-sm">{item.description}</div>
           {!item.showOnQuote && (
-            <span className="text-[10px] text-fg-4 bg-surface-2 px-1.5 py-0.5 rounded">Hidden</span>
+            <span className="text-[10px] text-faint bg-paper-2 px-1.5 py-0.5 rounded">Hidden</span>
           )}
         </div>
         {item.model && (
-          <div className="text-xs text-fg-4">{String((item.model as Record<string, unknown>)?.name ?? "")}</div>
+          <div className="text-xs text-faint">{String((item.model as Record<string, unknown>)?.name ?? "")}</div>
         )}
       </TableCell>
       <TableCell className="py-2 text-right tabular-nums text-sm w-[50px]">
         {item.quantity}
       </TableCell>
       {isOrderTotal ? (
-        <TableCell className="py-2 text-right tabular-nums text-sm text-fg-2 w-[80px]">
+        <TableCell className="py-2 text-right tabular-nums text-sm text-ink-2 w-[80px]">
           {formatCurrency(Number(item.unitCharge))}
         </TableCell>
       ) : (
         <>
-          <TableCell className="py-2 text-right tabular-nums text-sm text-fg-2 w-[80px]">
+          <TableCell className="py-2 text-right tabular-nums text-sm text-ink-2 w-[80px]">
             {formatCurrency(Number(item.unitCost))}
           </TableCell>
-          <TableCell className="py-2 text-right tabular-nums text-sm text-fg-2 w-[80px]">
+          <TableCell className="py-2 text-right tabular-nums text-sm text-ink-2 w-[80px]">
             {formatCurrency(Number(item.unitCharge))}
           </TableCell>
-          <TableCell className={`py-2 text-right tabular-nums text-sm w-[80px] ${itemMargin > 0 ? "text-success" : itemMargin < 0 ? "text-error" : "text-fg-4"}`}>
+          <TableCell className={`py-2 text-right tabular-nums text-sm w-[80px] ${itemMargin > 0 ? "text-ok" : itemMargin < 0 ? "text-red-text" : "text-faint"}`}>
             {itemMargin > 0 ? "+" : ""}{formatCurrency(itemMargin)}
           </TableCell>
         </>
@@ -2143,7 +2143,7 @@ function SubHireItemForm({
             <div className="space-y-2">
               <Label>Unit Charge ($)</Label>
               <Input type="number" min={0} step={0.01} value={unitCharge} onChange={(e) => setUnitCharge(Number(e.target.value))} />
-              <p className="text-xs text-fg-4">Cost is set at the order level. This is what the client sees per item.</p>
+              <p className="text-xs text-faint">Cost is set at the order level. This is what the client sees per item.</p>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
@@ -2160,10 +2160,10 @@ function SubHireItemForm({
 
           {/* Rate comparison */}
           {modelId && (
-            <div className="rounded-md bg-bg-inset p-3 animate-in fade-in duration-150">
+            <div className="rounded-md bg-paper-2 p-3 animate-in fade-in duration-150">
               <p className="text-[10px] font-bold uppercase tracking-wider text-primary mb-2">Supplier Rates</p>
               {rates.length === 0 ? (
-                <div className="border-l-2 border-info px-3 py-2 text-xs text-fg-3">
+                <div className="border-l-2 border-info px-3 py-2 text-xs text-muted">
                   Rates are saved automatically. Comparison data will appear here after your first order.
                 </div>
               ) : (
@@ -2177,11 +2177,11 @@ function SubHireItemForm({
                         key={rate.id}
                         type="button"
                         onClick={() => setUnitCost(Number(rate.lastUnitCost))}
-                        className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-bg-elevated cursor-pointer ${isCurrentSupplier ? "border-l-2 border-primary" : ""}`}
+                        className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-elev cursor-pointer ${isCurrentSupplier ? "border-l-2 border-primary" : ""}`}
                       >
                         <span className="flex-1 text-left truncate">{rate.supplier?.name}</span>
                         <span className="tabular-nums font-medium">{formatCurrency(Number(rate.lastUnitCost))}</span>
-                        <span className="text-xs text-fg-3 w-12 text-right">{timeLabel}</span>
+                        <span className="text-xs text-muted w-12 text-right">{timeLabel}</span>
                       </button>
                     );
                   })}
@@ -2205,21 +2205,21 @@ function SubHireItemForm({
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-sm font-medium">Show on quote</div>
-                <div className="text-xs text-fg-3">Include this item on the client&apos;s quote and invoice</div>
+                <div className="text-xs text-muted">Include this item on the client&apos;s quote and invoice</div>
               </div>
               <Switch checked={showOnQuote} onCheckedChange={setShowOnQuote} />
             </div>
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-sm font-medium">Show as sub-hired</div>
-                <div className="text-xs text-fg-3">Display a sub-hire indicator on client documents</div>
+                <div className="text-xs text-muted">Display a sub-hire indicator on client documents</div>
               </div>
               <Switch checked={showOnDocs} onCheckedChange={setShowOnDocs} />
             </div>
             <div className="flex items-center justify-between">
               <div>
                 <Label htmlFor="sub-hire-item-internal" className="text-sm font-medium">{INTERNAL_LABEL}</Label>
-                <div className="text-xs text-fg-3">Held and prepped like any gear, but never quoted or billed. The cost still counts.</div>
+                <div className="text-xs text-muted">Held and prepped like any gear, but never quoted or billed. The cost still counts.</div>
               </div>
               <Checkbox id="sub-hire-item-internal" checked={internal} onCheckedChange={(c) => setInternal(c === true)} />
             </div>

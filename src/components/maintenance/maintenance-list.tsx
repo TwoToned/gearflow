@@ -25,7 +25,7 @@ import { useStableNow } from "@/hooks/use-stable-now";
 import { useActiveOrganization, useSession } from "@/lib/auth-client";
 import { StatusWord } from "@/components/ui/status-word";
 import type { LineRowData } from "@/lib/primitives/types";
-import { ToneText } from "@/components/ui/list-cells";
+import { oneLineCells, ToneText } from "@/components/ui/list-cells";
 import { downloadCsv } from "@/lib/download-csv";
 import { exportMaintenanceView } from "@/server/list-export-gear";
 import {
@@ -193,7 +193,8 @@ function MaintenanceListInner({ orgId }: { orgId: string | undefined }) {
       }),
       now,
     );
-    return { ...row, cells: maintenanceCells(m, row.status, now) };
+    // The asset (`TTP00032 IMX6A Headset +2 more`) is free text: one line, ellipsised, never a two-line cell.
+    return { ...row, cells: { ...oneLineCells(row, ["asset"]), ...maintenanceCells(m, row.status, now) } };
   });
   const primary: ListPrimary | undefined = canCreate ? { label: "+ Log maintenance", onSelect: openNew } : undefined;
 

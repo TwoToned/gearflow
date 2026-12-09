@@ -35,7 +35,7 @@ export function XeroLine({ projectId, orgId }: { projectId: string; orgId: strin
       <span className="font-medium text-ink-2">Xero · {integration.tenantName ?? "connected"}</span>
       <span>{synced} synced</span>
       <span>{toPush} to push</span>
-      <span className={failed > 0 ? "text-error" : undefined}>{failed} failed</span>
+      <span className={failed > 0 ? "text-red-text" : undefined}>{failed} failed</span>
       <CanDo resource="invoice" action="xero_push">
         <Button type="button" variant="line" size="sm" loading={check.isPending} onClick={() => check.mutate(undefined)}>
           Check payments now

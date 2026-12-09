@@ -27,7 +27,7 @@ export default async function OAuthAuthorizePage({
   if (!result.ok) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-paper px-4">
-        <div className="w-full max-w-md rounded-lg bg-bg-surface p-8 text-center surface-ring">
+        <div className="w-full max-w-md rounded-lg bg-card p-8 text-center surface-ring">
           <XCircle className="mx-auto mb-4 h-10 w-10 text-destructive" />
           <h1 className="t-page-title text-ink">Can&apos;t authorize this request</h1>
           <p className="mt-2 t-body text-muted">{result.message}</p>
@@ -40,12 +40,12 @@ export default async function OAuthAuthorizePage({
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-paper px-4">
-      <div className="w-full max-w-md rounded-lg bg-bg-surface p-8 surface-ring">
+      <div className="w-full max-w-md rounded-lg bg-card p-8 surface-ring">
         <ShieldCheck className="mb-4 h-10 w-10 text-red-text" />
         <h1 className="t-page-title text-ink">
           <span className="font-semibold">{client.name}</span> wants to connect
         </h1>
-        <p className="mt-2 t-body text-fg-3">
+        <p className="mt-2 t-body text-muted">
           This will let it act on your behalf in RVLT Flow, bounded by your own role. You can revoke
           this at any time from Settings → API keys.
         </p>
@@ -75,14 +75,14 @@ export default async function OAuthAuthorizePage({
 function ScopeList({ scopeDescriptions }: { scopeDescriptions: string[] }) {
   if (scopeDescriptions.length === 0) {
     return (
-      <p className="mt-6 t-body text-fg-3">
+      <p className="mt-6 t-body text-muted">
         No scopes are granted — your current role doesn&apos;t permit any of the requested access.
       </p>
     );
   }
   return (
     <div className="mt-6">
-      <p className="t-annotation text-fg-3">This will be able to:</p>
+      <p className="t-annotation text-muted">This will be able to:</p>
       <ul className="mt-2 space-y-1.5">
         {scopeDescriptions.map((desc) => (
           <li key={desc} className="flex items-start gap-2 t-body text-ink">

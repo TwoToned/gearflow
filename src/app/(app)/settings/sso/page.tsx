@@ -41,8 +41,8 @@ export default function SSOSettingsPage() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div className="h-32 animate-pulse rounded-lg bg-bg-surface" />
-        <div className="h-48 animate-pulse rounded-lg bg-bg-surface" />
+        <div className="h-32 animate-pulse rounded-lg bg-card" />
+        <div className="h-48 animate-pulse rounded-lg bg-card" />
       </div>
     );
   }

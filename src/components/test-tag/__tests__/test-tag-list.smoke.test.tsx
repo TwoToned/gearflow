@@ -129,7 +129,7 @@ describe("TestTagList (smoke)", () => {
   it("the page menu opens and Sync from assets runs the backfill and says what it did", async () => {
     const user = userEvent.setup();
     render(<TestTagList />);
-    await user.click(screen.getByRole("button", { name: "Test & tag options" }));
+    await user.click(screen.getByRole("button", { name: "Test & Tag options" }));
     expect(await screen.findByText("Reports…")).toBeTruthy();
     expect(screen.getByText("Quick test")).toBeTruthy();
     await user.click(screen.getByText("Sync from assets"));
@@ -155,7 +155,7 @@ describe("TestTagList (smoke)", () => {
   it("Reports… opens the dialog from the URL, and is absent without reports:view", async () => {
     const user = userEvent.setup();
     const { unmount } = render(<TestTagList />);
-    await user.click(screen.getByRole("button", { name: "Test & tag options" }));
+    await user.click(screen.getByRole("button", { name: "Test & Tag options" }));
     await user.click(await screen.findByText("Reports…"));
     expect(nav.push).toHaveBeenCalledWith("/test-and-tag?dialog=reports");
     unmount();
@@ -166,7 +166,7 @@ describe("TestTagList (smoke)", () => {
     perms.denied.add("reports:view");
     render(<TestTagList />);
     expect(screen.queryByTestId("reports")).toBeNull(); // the URL alone cannot open it for a caller without the permission
-    await user.click(screen.getByRole("button", { name: "Test & tag options" }));
+    await user.click(screen.getByRole("button", { name: "Test & Tag options" }));
     expect(await screen.findByText("Quick test")).toBeTruthy();
     expect(screen.queryByText("Reports…")).toBeNull();
   });
@@ -217,7 +217,7 @@ describe("TestTagList (smoke)", () => {
     await user.click(screen.getByRole("button", { name: "Extension lead 10m actions" }));
     await user.click(await screen.findByText("Print tag"));
     expect(screen.getByTestId("print").textContent).toBe("print:t1");
-    await user.click(screen.getByRole("button", { name: "Test & tag options" }));
+    await user.click(screen.getByRole("button", { name: "Test & Tag options" }));
     await user.click(await screen.findByText("Export registry (CSV)"));
     await vi.waitFor(() => expect(exp.downloadCsv).toHaveBeenCalledWith("Tag ID\nT-1", "test-and-tag.csv"));
   });

@@ -117,7 +117,7 @@ export function DocumentSettings({ orgName, settings, onDocumentsChange }: Docum
           placeholder={`${orgName || "Your org"} | your@email.com | 0400 000 000`}
           maxLength={200}
         />
-        <p className="text-xs text-fg-3">
+        <p className="text-xs text-muted">
           Shown at the bottom of every page. Leave blank to auto-generate from your org name, email, and phone.
         </p>
       </div>
@@ -143,7 +143,7 @@ export function DocumentSettings({ orgName, settings, onDocumentsChange }: Docum
           maxLength={4000}
           rows={5}
         />
-        <p className="text-xs text-fg-3">Always shown on quotes. Supports **bold**, *italic*, and &quot;- &quot; bullet lines.</p>
+        <p className="text-xs text-muted">Always shown on quotes. Supports **bold**, *italic*, and &quot;- &quot; bullet lines.</p>
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -165,7 +165,7 @@ export function DocumentSettings({ orgName, settings, onDocumentsChange }: Docum
           />
           Show rate breakdown on quotes &amp; invoices
         </label>
-        <p className="text-xs text-fg-3">
+        <p className="text-xs text-muted">
           Prints how each line was priced (e.g. &ldquo;1 d @ $20.00&rdquo;) under the item. Off by default — the line total already shows the charge.
         </p>
       </div>
@@ -180,7 +180,7 @@ export function DocumentSettings({ orgName, settings, onDocumentsChange }: Docum
           maxLength={2000}
           rows={4}
         />
-        <p className="text-xs text-fg-3">
+        <p className="text-xs text-muted">
           Shown on invoices only, next to the total. Supports **bold**, *italic*, and &quot;- &quot; bullet lines. Leave blank to omit.
         </p>
       </div>
@@ -196,7 +196,7 @@ export function DocumentSettings({ orgName, settings, onDocumentsChange }: Docum
           onChange={(e) => setQuoteValidityDays(e.target.valueAsNumber)}
           aria-invalid={validityOutOfRange}
         />
-        <p className="text-xs text-fg-3">
+        <p className="text-xs text-muted">
           Default &ldquo;valid for&rdquo; when sending a quote. The send dialog stamps the resulting
           &ldquo;valid until&rdquo; date onto that revision, so it never shifts afterwards.
         </p>
@@ -213,7 +213,7 @@ export function DocumentSettings({ orgName, settings, onDocumentsChange }: Docum
           onChange={(e) => setPaymentTermsDays(e.target.valueAsNumber)}
           aria-invalid={paymentTermsOutOfRange}
         />
-        <p className="text-xs text-fg-3">
+        <p className="text-xs text-muted">
           Default due date when issuing an invoice — invoice date + this many days (&ldquo;Net {paymentTermsDays || DEFAULT_PAYMENT_TERMS_DAYS}&rdquo;). The issue dialog lets you override it per invoice.
         </p>
       </div>

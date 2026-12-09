@@ -272,7 +272,7 @@ function PriceEditDialogBody({
               />
             </div>
             {margin != null && (
-              <p className="text-xs text-fg-3">
+              <p className="text-xs text-muted">
                 Margin per unit: ${margin.toFixed(2)}
               </p>
             )}

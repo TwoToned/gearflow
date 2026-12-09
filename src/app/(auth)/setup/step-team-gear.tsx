@@ -266,7 +266,7 @@ function TeamInviteSection({
           Send invite
         </Button>
       </div>
-      {selected && <p className="text-xs text-fg-3">{selected.description}</p>}
+      {selected && <p className="text-xs text-muted">{selected.description}</p>}
       <InviteList invites={invites} />
     </div>
   );
@@ -281,7 +281,7 @@ function InviteList({ invites }: { invites: InviteResult[] }) {
           {inv.ok ? (
             <>
               <Check className="h-3 w-3 flex-none text-ok" aria-hidden />
-              <span className="text-fg-2">
+              <span className="text-ink-2">
                 {inv.email} — {roleLabel(inv.role)}
               </span>
             </>
@@ -316,7 +316,7 @@ function GearSection({
   return (
     <div className="space-y-3 rounded-[var(--r)] border-2 border-line-2 bg-elev p-4">
       <h4 className="t-body font-medium text-ink">Your gear</h4>
-      <p className="text-xs text-fg-3">Import a spreadsheet, or add your first model by hand.</p>
+      <p className="text-xs text-muted">Import a spreadsheet, or add your first model by hand.</p>
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="line" onClick={onImportClick}>
@@ -349,7 +349,7 @@ function GearSection({
       {createdModels.length > 0 && (
         <ul className="space-y-1 pt-1">
           {createdModels.map((m) => (
-            <li key={m.id} className="flex items-center gap-1.5 text-xs text-fg-2">
+            <li key={m.id} className="flex items-center gap-1.5 text-xs text-ink-2">
               <Check className="h-3 w-3 flex-none text-ok" aria-hidden />
               {m.name}
             </li>

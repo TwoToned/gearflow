@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import type { ScheduleUrl } from "./use-schedule-url";
 
 /** `10 – 16 Nov` for a week, `November 2026` for a month. */
-export function rangeLabel(range: ScheduleRange): string {
+function rangeLabel(range: ScheduleRange): string {
   if (range.zoom === "month") return formatMonthYear(displayDate(range.start));
   const last = range.days[range.days.length - 1];
   return `${formatDateDayMonth(displayDate(range.start))} – ${formatDateDayMonth(displayDate(last))}`;

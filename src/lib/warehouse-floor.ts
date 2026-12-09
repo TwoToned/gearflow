@@ -242,8 +242,14 @@ export function nextOutText(jobs: readonly FloorJob[], now: number): string | nu
 export function windowText(j: FloorJob): string {
   const s = windowStart(j);
   const e = windowEnd(j);
-  const range = s == null ? "" : e == null || startOfDay(e) === startOfDay(s) ? formatDateDayMonth(new Date(s)) : `${new Date(s).getDate()} – ${formatDateDayMonth(new Date(e))}`;
-  return [j.client?.name, range].filter(Boolean).join(" · ");
+  return [j.client?.name, s == null ? "" : dayRange(new Date(s), e == null ? null : new Date(e))].filter(Boolean).join(" · ");
+}
+
+/** `12 Nov`, `12 – 14 Nov` (the month once when shared), `26 Oct – 5 Nov` (never `26 – 5 Nov`). */
+function dayRange(s: Date, e: Date | null): string {
+  if (e == null || startOfDay(e.getTime()) === startOfDay(s.getTime())) return formatDateDayMonth(s);
+  const sameMonth = s.getFullYear() === e.getFullYear() && s.getMonth() === e.getMonth();
+  return `${sameMonth ? s.getDate() : formatDateDayMonth(s)} – ${formatDateDayMonth(e)}`;
 }
 
 // ─── Board ─────────────────────────────────────────────────────────────────

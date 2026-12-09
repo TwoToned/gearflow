@@ -145,14 +145,14 @@ export default function AdminUsersPage() {
       <div className="space-y-6">
         <div>
           <h1 className="t-page-title text-ink">Users</h1>
-          <p className="text-fg-3">
+          <p className="text-muted">
             Manage all users across the platform.
           </p>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-3" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <Input
               placeholder="Search users..."
               value={search}
@@ -171,9 +171,9 @@ export default function AdminUsersPage() {
 
         {/* Pending Invitations */}
         {((pendingInvitations || []) as any[]).length > 0 && (
-          <div className="rounded-lg bg-bg-surface p-4 surface-ring">
+          <div className="rounded-lg bg-card p-4 surface-ring">
             <h3 className="text-sm font-medium mb-3 flex items-center gap-2">
-              <Mail className="h-4 w-4 text-fg-3" />
+              <Mail className="h-4 w-4 text-muted" />
               Pending Invitations
             </h3>
             <div className="space-y-2">
@@ -182,12 +182,12 @@ export default function AdminUsersPage() {
                   key={inv.id}
                   className="flex items-center gap-3 rounded-md border border-dashed p-3"
                 >
-                  <div className="hidden sm:flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-bg-inset">
-                    <Mail className="h-3.5 w-3.5 text-fg-3" />
+                  <div className="hidden sm:flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-paper-2">
+                    <Mail className="h-3.5 w-3.5 text-muted" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium truncate">{inv.email}</p>
-                    <p className="text-xs text-fg-3 truncate">
+                    <p className="text-xs text-muted truncate">
                       Invited to {inv.organization.name}
                       {inv.role ? ` as ${inv.role.charAt(0).toUpperCase() + inv.role.slice(1)}` : ""}
                       {" - "}
@@ -211,11 +211,11 @@ export default function AdminUsersPage() {
           </div>
         )}
 
-        <div className="rounded-lg bg-bg-surface p-0 surface-ring">
+        <div className="rounded-lg bg-card p-0 surface-ring">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b bg-bg-inset/50">
+                <tr className="border-b bg-paper-2/50">
                   <th className="p-3 text-left font-medium">User</th>
                   <th className="p-3 text-left font-medium">Role</th>
                   <th className="p-3 text-left font-medium hidden lg:table-cell">Organizations</th>
@@ -228,23 +228,23 @@ export default function AdminUsersPage() {
               <tbody>
                 {isLoading ? (
                   <tr>
-                    <td colSpan={7} className="p-8 text-center text-fg-3">
+                    <td colSpan={7} className="p-8 text-center text-muted">
                       Loading...
                     </td>
                   </tr>
                 ) : data?.users?.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-8 text-center text-fg-3">
+                    <td colSpan={7} className="p-8 text-center text-muted">
                       No users found.
                     </td>
                   </tr>
                 ) : (
                   data?.users?.map((user: UserRow) => (
-                    <tr key={user.id} className="border-b hover:bg-bg-elevated/30">
+                    <tr key={user.id} className="border-b hover:bg-elev/30">
                       <td className="p-3">
                         <div>
                           <div className="font-medium">{user.name}</div>
-                          <div className="text-xs text-fg-3 truncate max-w-[200px]">
+                          <div className="text-xs text-muted truncate max-w-[200px]">
                             {user.email}
                           </div>
                           <div className="flex gap-1 mt-1 sm:hidden">
@@ -265,7 +265,7 @@ export default function AdminUsersPage() {
                       <td className="p-3 hidden lg:table-cell">
                         <div className="flex flex-wrap gap-1">
                           {user.members?.length === 0 ? (
-                            <span className="text-xs text-fg-3">None</span>
+                            <span className="text-xs text-muted">None</span>
                           ) : (
                             user.members?.map(
                               (
@@ -305,7 +305,7 @@ export default function AdminUsersPage() {
                           </Badge>
                         )}
                       </td>
-                      <td className="p-3 text-fg-3 hidden md:table-cell">
+                      <td className="p-3 text-muted hidden md:table-cell">
                         {new Date(user.createdAt).toLocaleDateString()}
                       </td>
                       <td className="p-3 text-right">
@@ -384,7 +384,7 @@ export default function AdminUsersPage() {
 
         {data && data.totalPages > 1 && (
           <div className="flex items-center justify-between">
-            <p className="text-sm text-fg-3">
+            <p className="text-sm text-muted">
               Showing {data.users?.length} of {data.total}
             </p>
             <div className="flex gap-2">

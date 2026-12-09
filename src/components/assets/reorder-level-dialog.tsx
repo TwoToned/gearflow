@@ -73,7 +73,7 @@ export function ReorderLevelDialog({
         <div className="space-y-2 py-2">
           <Label htmlFor="reorder-level">Reorder at</Label>
           <Input id="reorder-level" type="number" step="1" min="0" inputMode="numeric" value={raw} onChange={(e) => setRaw(e.target.value)} placeholder="e.g. 20" autoFocus />
-          {parsed.kind === "invalid" && <p className="text-caption text-error">Enter a whole number of 0 or more, or leave it blank.</p>}
+          {parsed.kind === "invalid" && <p className="text-caption text-red-text">Enter a whole number of 0 or more, or leave it blank.</p>}
         </div>
         <DialogFooter>
           <Button variant="line" onClick={onClose}>

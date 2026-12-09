@@ -105,6 +105,9 @@ describe("card text", () => {
   });
   it("window text is client · range", () => {
     expect(windowText(floorJob({ id: "a", projectStartDate: new Date(2026, 10, 12).getTime(), projectEndDate: new Date(2026, 10, 14).getTime() }))).toBe("Acme · 12 – 14 Nov");
+    // Across a month the start keeps its month: never `26 – 5 Nov` for 26 Oct to 5 Nov.
+    expect(windowText(floorJob({ id: "b", projectStartDate: new Date(2026, 9, 26).getTime(), projectEndDate: new Date(2026, 10, 5).getTime() }))).toBe("Acme · 26 Oct – 5 Nov");
+    expect(windowText(floorJob({ id: "c", projectStartDate: new Date(2026, 11, 30).getTime(), projectEndDate: new Date(2027, 0, 2).getTime() }))).toBe("Acme · 30 Dec – 2 Jan");
   });
 });
 

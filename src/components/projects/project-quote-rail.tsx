@@ -280,7 +280,7 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
   });
 
   if (quotes === undefined || revisionState === undefined) {
-    return <p className="t-micro text-fg-4">Loading quotes…</p>;
+    return <p className="t-micro text-faint">Loading quotes…</p>;
   }
 
   const { revision, liveRevision, hasAcceptedQuote, draftQuoteId, liveQuote } = revisionState;
@@ -449,8 +449,8 @@ function QuoteRailHeader({
     // Phone: the verb goes under the explainer, right-aligned, instead of pushing off the screen edge.
     <div className="flex items-center justify-between max-md:flex-col max-md:items-end max-md:gap-2">
       <div className="min-w-0 max-md:self-stretch">
-        <h3 className="t-overline text-fg-3">Quotes</h3>
-        <p className="t-micro text-fg-4">Sending freezes pricing at that revision. Flow generates the PDF; it does not email the client.</p>
+        <h3 className="t-overline text-muted">Quotes</h3>
+        <p className="t-micro text-faint">Sending freezes pricing at that revision. Flow generates the PDF; it does not email the client.</p>
       </div>
       <CanDo resource="invoice" action="publish">
         {viewingVersion ? (
@@ -618,7 +618,7 @@ function QuoteRevisionList({
   onRaiseInvoice?: (quote: QuoteRevisionDoc) => void;
 }) {
   if (quotes.length === 0) {
-    return <p className="t-micro text-fg-4">No quote yet — sending creates v{revision}.</p>;
+    return <p className="t-micro text-faint">No quote yet — sending creates v{revision}.</p>;
   }
   return (
     <>
@@ -649,7 +649,7 @@ function QuoteRevisionList({
       {hiddenCount > 0 && !showAll && (
         <button
           type="button"
-          className="flex items-center gap-1.5 t-micro text-fg-4 underline underline-offset-2"
+          className="flex items-center gap-1.5 t-micro text-faint underline underline-offset-2"
           onClick={onShowAll}
         >
           <History className="h-3 w-3" /> Show {hiddenCount} earlier revision{hiddenCount === 1 ? "" : "s"}
@@ -862,10 +862,10 @@ function QuoteRevisionRow({
  *  promote moves the project's live version elsewhere. */
 function InvoiceLineageNote({ invoicesForVersion, version }: { invoicesForVersion: InvoiceLineageDoc[]; version: number }) {
   if (invoicesForVersion.length === 0) {
-    return <p className="pl-1 t-micro text-fg-4">No invoices from this revision yet.</p>;
+    return <p className="pl-1 t-micro text-faint">No invoices from this revision yet.</p>;
   }
   return (
-    <p className="pl-1 t-micro text-fg-4">
+    <p className="pl-1 t-micro text-faint">
       {invoicesForVersion.length} invoice{invoicesForVersion.length === 1 ? "" : "s"} from v{version}:{" "}
       {invoicesForVersion.map((inv, i) => (
         <span key={inv.id}>
@@ -950,7 +950,7 @@ function projectVersionNumberFor(quote: QuoteRevisionDoc, allProjectVersions: Qu
  *  QUOTE's revision number, a different counter (FEATUREDOCS/78). */
 function ProjectVersionTag({ show, number }: { show: boolean; number: number | null }) {
   if (!show || number == null) return null;
-  return <span className="t-micro text-fg-4">for project version {number}</span>;
+  return <span className="t-micro text-faint">for project version {number}</span>;
 }
 
 function RevisionMeta({
@@ -978,20 +978,20 @@ function RevisionMeta({
       <StatusWord
         status={{ label: quoteStatusLabel(quote.effectiveStatus), intent: quoteStatusIntent(quote.effectiveStatus), outline: isSuperseded }}
       />
-      <span className="font-medium text-fg">v{quote.version}</span>
+      <span className="font-medium text-ink">v{quote.version}</span>
       {/* "Live" (decision 13, design doc) — never "Latest": a promoted older
           version can sit above a newer one, so a recency word would fight
           what's on screen. */}
       {isLive && <Badge status="ok">Live</Badge>}
       <ProjectVersionTag show={allProjectVersions.length > 1} number={projectVersionNumber} />
-      {quote.label && <span className="truncate text-fg-4">&ldquo;{quote.label}&rdquo;</span>}
+      {quote.label && <span className="truncate text-faint">&ldquo;{quote.label}&rdquo;</span>}
       {(() => {
         const facts = quoteFactsLine(quote, recipientName, (ms) => formatDate(new Date(ms)));
-        return facts ? <span className="text-fg-4">{facts}</span> : null;
+        return facts ? <span className="text-faint">{facts}</span> : null;
       })()}
       {quote.effectiveStatus === "SENT" && quote.validUntil != null && <ValidityLabel validUntil={quote.validUntil} now={now} />}
       {/* The frozen total sits at the right edge, in mono. */}
-      {total != null && <span className="ml-auto tabular-nums text-fg-4">{formatCurrency(total)}</span>}
+      {total != null && <span className="ml-auto tabular-nums text-faint">{formatCurrency(total)}</span>}
     </div>
   );
 }
@@ -1010,7 +1010,7 @@ function ValidityLabel({ validUntil, now }: { validUntil: number; now: number })
     // The last day says so (the Finance hub's `expires today`), never `(0 days left)`.
     return <span className="font-medium text-warn">Valid until {validUntilStr} ({daysLeft === 0 ? "expires today" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`})</span>;
   }
-  return <span className="text-fg-4">Valid until {validUntilStr}</span>;
+  return <span className="text-faint">Valid until {validUntilStr}</span>;
 }
 
 
@@ -1113,7 +1113,7 @@ function ReasonDialog({ target, onClose }: { target: ReasonTarget | null; onClos
             {isRecall ? "Recall" : "Decline"} quote v{target?.version}
           </DialogTitle>
         </DialogHeader>
-        <p className="t-micro text-fg-4">
+        <p className="t-micro text-faint">
           {isRecall
             ? "Un-sends this revision so you can edit it. The document you already sent is kept for the record — the client may still be holding it."
             : "Records that the client declined this revision. The job's status is left alone."}

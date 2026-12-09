@@ -426,9 +426,9 @@ export function getStatusIntent(category: StatusCategory, value: string): ColorI
  *
  * @example
  * const styles = getStatusColor("asset", "AVAILABLE");
- * // styles.dot → "bg-success"
- * // styles.text → "text-success"
- * // styles.pill → "bg-success-subtle text-success"
+ * // styles.dot → "bg-ok"
+ * // styles.text → "text-ok"
+ * // styles.pill → "bg-ok-soft text-ok"
  */
 export function getStatusColor(category: StatusCategory, value: string) {
   const intent = getStatusIntent(category, value);

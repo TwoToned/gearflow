@@ -108,12 +108,12 @@ export function CustomFieldsInput({
                   checked={current === "true"}
                   onCheckedChange={(v) => setValue(def.fieldKey, v === true ? "true" : "false")}
                 />
-                <span className="text-sm text-fg-3">Yes</span>
+                <span className="text-sm text-muted">Yes</span>
               </label>
             )}
 
             {def.helpText && (
-              <p className="text-[11px] text-fg-4">{def.helpText}</p>
+              <p className="text-[11px] text-faint">{def.helpText}</p>
             )}
           </div>
         );

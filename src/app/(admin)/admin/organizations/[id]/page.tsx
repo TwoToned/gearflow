@@ -208,7 +208,7 @@ export default function AdminOrgDetailPage({
                 {org?.archivedAt && <Badge status="warn">Archived</Badge>}
               </div>
               {org && (
-                <p className="text-fg-3 text-sm font-mono truncate">
+                <p className="text-muted text-sm font-mono truncate">
                   {org.slug}
                 </p>
               )}
@@ -256,21 +256,21 @@ export default function AdminOrgDetailPage({
         {/* Stats */}
         {org && (
           <div className="grid grid-cols-2 gap-4">
-            <div className="rounded-lg bg-bg-surface p-4 surface-ring">
+            <div className="rounded-lg bg-card p-4 surface-ring">
               <div className="flex items-center gap-3">
-                <Package className="h-5 w-5 text-fg-3" />
+                <Package className="h-5 w-5 text-muted" />
                 <div>
                   <p className="t-title t-data">{counts.members}</p>
-                  <p className="text-xs text-fg-3">Members</p>
+                  <p className="text-xs text-muted">Members</p>
                 </div>
               </div>
             </div>
-            <div className="rounded-lg bg-bg-surface p-4 surface-ring">
+            <div className="rounded-lg bg-card p-4 surface-ring">
               <div className="flex items-center gap-3">
-                <Boxes className="h-5 w-5 text-fg-3" />
+                <Boxes className="h-5 w-5 text-muted" />
                 <div>
                   <p className="t-title t-data">{counts.invitations}</p>
-                  <p className="text-xs text-fg-3">Invitations</p>
+                  <p className="text-xs text-muted">Invitations</p>
                 </div>
               </div>
             </div>
@@ -278,7 +278,7 @@ export default function AdminOrgDetailPage({
         )}
 
         {/* Members */}
-        <div className="rounded-lg bg-bg-surface surface-ring">
+        <div className="rounded-lg bg-card surface-ring">
           <div className="flex flex-wrap items-center justify-between gap-2 p-5 sm:p-6 pb-0 sm:pb-0">
             <h3 className="t-heading">Members ({members.length})</h3>
             <Button size="sm" onClick={() => setAddOpen(true)}>
@@ -290,7 +290,7 @@ export default function AdminOrgDetailPage({
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b bg-bg-inset/50">
+                  <tr className="border-b bg-paper-2/50">
                     <th className="p-3 text-left font-medium">User</th>
                     <th className="p-3 text-left font-medium hidden md:table-cell">Email</th>
                     <th className="p-3 text-left font-medium">Role</th>
@@ -303,7 +303,7 @@ export default function AdminOrgDetailPage({
                     <tr>
                       <td
                         colSpan={5}
-                        className="p-8 text-center text-fg-3"
+                        className="p-8 text-center text-muted"
                       >
                         Loading...
                       </td>
@@ -312,7 +312,7 @@ export default function AdminOrgDetailPage({
                     <tr>
                       <td
                         colSpan={5}
-                        className="p-8 text-center text-fg-3"
+                        className="p-8 text-center text-muted"
                       >
                         No members.
                       </td>
@@ -324,7 +324,7 @@ export default function AdminOrgDetailPage({
                       return (
                         <tr
                           key={m.id}
-                          className="border-b hover:bg-bg-elevated/30"
+                          className="border-b hover:bg-elev/30"
                         >
                           <td className="p-3">
                             <div className="flex items-center gap-2">
@@ -337,7 +337,7 @@ export default function AdminOrgDetailPage({
                                   className="h-7 w-7 rounded-full shrink-0 object-cover"
                                 />
                               ) : (
-                                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-bg-inset text-xs font-medium">
+                                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper-2 text-xs font-medium">
                                   {(m.user.name || "?")[0].toUpperCase()}
                                 </div>
                               )}
@@ -350,13 +350,13 @@ export default function AdminOrgDetailPage({
                                     <Crown className="h-3.5 w-3.5 shrink-0 text-yellow-500" />
                                   )}
                                 </div>
-                                <div className="text-xs text-fg-3 truncate md:hidden">
+                                <div className="text-xs text-muted truncate md:hidden">
                                   {m.user.email}
                                 </div>
                               </div>
                             </div>
                           </td>
-                          <td className="p-3 text-fg-3 hidden md:table-cell">
+                          <td className="p-3 text-muted hidden md:table-cell">
                             {m.user.email}
                           </td>
                           <td className="p-3">
@@ -389,7 +389,7 @@ export default function AdminOrgDetailPage({
                               </Select>
                             )}
                           </td>
-                          <td className="p-3 text-fg-3 hidden sm:table-cell">
+                          <td className="p-3 text-muted hidden sm:table-cell">
                             {new Date(m.createdAt).toLocaleDateString()}
                           </td>
                           <td className="p-3 text-right">
@@ -595,7 +595,7 @@ export default function AdminOrgDetailPage({
                 value={editSlug}
                 onChange={(e) => setEditSlug(e.target.value)}
               />
-              <p className="text-xs text-fg-3">
+              <p className="text-xs text-muted">
                 Only lowercase letters, numbers, and hyphens. Used internally.
               </p>
             </div>

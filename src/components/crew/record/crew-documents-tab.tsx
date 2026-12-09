@@ -97,7 +97,7 @@ function DocumentSheet({ onOpenChange, initial, onSave }: { onOpenChange: (open:
       <div className="space-y-1.5">
         <Label htmlFor="cd-expiry">Expires</Label>
         <Input id="cd-expiry" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
-        {error ? <p className="text-caption text-danger" role="alert">{error}</p> : null}
+        {error ? <p className="text-caption text-red-text" role="alert">{error}</p> : null}
       </div>
     </FormSheet>
   );

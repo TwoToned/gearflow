@@ -26,7 +26,7 @@ export function XeroClientMapping() {
   return (
     <div className="space-y-3">
       <div className="relative">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg-3" />
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -36,9 +36,9 @@ export function XeroClientMapping() {
       </div>
       <div className="max-h-96 divide-y divide-line overflow-y-auto rounded-[var(--r)] border border-line">
         {clients === undefined ? (
-          <p className="p-3 text-table-cell text-fg-3">Loading…</p>
+          <p className="p-3 text-table-cell text-muted">Loading…</p>
         ) : clients.length === 0 ? (
-          <p className="p-3 text-table-cell text-fg-3">No clients found.</p>
+          <p className="p-3 text-table-cell text-muted">No clients found.</p>
         ) : (
           clients.map((c) => {
             const xeroContactId = c.xeroContactId as string | null | undefined;
@@ -51,7 +51,7 @@ export function XeroClientMapping() {
                   onClick={() => setExpandedId(isExpanded ? null : c.id)}
                   className="flex w-full items-center justify-between gap-2 text-left"
                 >
-                  <span className="min-w-0 truncate font-medium text-fg">{c.name}</span>
+                  <span className="min-w-0 truncate font-medium text-ink">{c.name}</span>
                   {xeroContactId ? (
                     <Badge status="ok">
                       <Link2 className="h-3 w-3" /> {xeroContactName ?? "Linked"}

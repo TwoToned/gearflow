@@ -127,17 +127,17 @@ export default function CalendarSettingsPage() {
         <div className="sm:col-span-2">
           {isLoading ? (
             <div className="flex justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-fg-3" />
+              <Loader2 className="h-6 w-6 animate-spin text-muted" />
             </div>
           ) : enabled ? (
             <div className="space-y-4">
               {FEEDS.map((feed) => (
                 <div key={feed.key} className="space-y-1.5">
                   <Label className="flex items-center gap-1.5 text-sm font-medium">
-                    <feed.icon className="h-3.5 w-3.5 text-fg-3" />
+                    <feed.icon className="h-3.5 w-3.5 text-muted" />
                     {feed.label}
                   </Label>
-                  <p className="text-xs text-fg-3 mb-1">
+                  <p className="text-xs text-muted mb-1">
                     {feed.description}
                   </p>
                   <FeedUrl

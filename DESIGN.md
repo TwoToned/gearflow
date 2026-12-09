@@ -92,7 +92,7 @@ The `.t-*` classes in `globals.css` (`t-display`, `t-title`, etc.) are app-level
 ### Type Rules
 - **Absolute font-size floor: 11px.** Never render text smaller. App ramp: 11 / 12 / 13.5 / 14 / 15 / 16 / 18 / 24 / 38px (38px = the one bright hero `Stat` figure only).
 - **§5.2 No ALL-CAPS — sentence case everywhere.** Uppercase / `text-transform: uppercase` is banned. Section labels, overlines, badges, nav headers: sentence case. (Uppercase was the rejected "industrial" misfire.)
-- Page titles: `t-page-title` (24px/800 Archivo) — `PageHeader` and every page `h1`. Never `text-2xl font-bold` scattered inline. `t-title` (20px/700) is for dialogs, cards and sections.
+- Page titles: `t-page-title` (24px/800 Archivo) — `PageHeader`, `ListPage`'s head and every page `h1`; the count after it is `HeadCount` (muted mono, `Jobs 38`, the floor too). Never `text-2xl font-bold` (or `text-page-title font-semibold`) scattered inline: `page-title-h1.test.ts` fails on it. `t-title` (20px/700) is for dialogs, cards and sections.
 - Section overlines: `t-overline` (11px/600, sentence case, `muted` color) — or use the `SectionHeader` component
 - Asset tags, IDs, quantity counts: `t-mono` (Geist Mono, `muted`)
 - Annotation moments (empty state captions, handwritten callouts): Kalam only
@@ -139,6 +139,12 @@ Dark espresso is the default app surface (`--paper: #141210`). Light "Paper" mod
 | `--link` | `#5B8DEF` (= `--blue`) | `text-link` | Link text — always blue, never red |
 | `--cream` | `#F5EFE2` | `bg-cream` | Cream tier / editorial highlight surface |
 | `--cream-ink` | `#1D1A15` | `text-cream-ink` | Text on cream surfaces |
+
+**Only these names render.** Tailwind emits nothing for a colour utility with no `--color-*` token, so a dead name fails
+silently: the element inherits its parent's colour. The pre-RVLT names (`fg`/`fg-2`/`fg-3`/`fg-4`, `bg-surface`,
+`bg-inset`, `bg-elevated`, `success`, `warning`, `error`, `danger`) are gone: write `ink` / `ink-2` / `muted` / `faint`,
+`card` / `paper-2` / `elev`, `ok`, `warn`, `red-text` (words) or `red` (fills, rules). Red words are always `red-text`.
+`src/lib/__tests__/theme-colour-classes.test.ts` fails on any of the old names.
 
 ### Module Hues (§3.7) — for nav badges, module wayfinding
 Eight named hues assigned to modules. **Red is never a module colour.** Each module gets one hue; use its soft fill for backgrounds.
@@ -251,8 +257,8 @@ Motion utilities live in `@/components/ui/motion`: `FadeIn`, `StaggerList`/`Stag
 ## Component Patterns
 
 ### Surfaces
-- **Surface:** `bg-surface + border-radius: 8px + shadow-xs + 1px border ring` — distinct content blocks
-- **Surface-inset:** `bg-inset + border-radius: 6px` — recessed content
+- **Surface:** `bg-card + border-radius: 8px + shadow-xs + 1px border ring` — distinct content blocks
+- **Surface-inset:** `bg-paper-2 + border-radius: 6px` — recessed content
 - **Surface-interactive:** Surface + `transition: all 0.2s` + hover: shadow-sm + translateY(-1px)
 - Use surfaces only for semantically distinct content blocks. NOT for every form section.
 
@@ -287,13 +293,15 @@ _Rewritten per UX unification D91 (2026-11-17)._ Status is a **dot and a word**,
 
 ### Row primitives (UX unification §5)
 All live in `src/components/ui/`; types in `src/lib/primitives/types.ts`.
-- **`LineRow` / `LineRowList`:** one row for every list. Desktop is a table row with the parent-chosen facts as columns; phone is a 60-64px card (facts folded into the subtitle, first qty/money on the right, 22px checkbox, ⋯ always visible at 40px, D39). Children are 44px with no actions. The whole row opens. Calm: hairlines, no card chrome, flags as dot-words, tags muted mono. **The checkbox** is the one `Checkbox` (prototype `.cb`): a 15px square, 4px radius, 1.5px control-line border on `paper-2`, ink-2 border on hover, action-red fill with a white tick when on; 22px / 6px radius on a phone; the 44px root is only the hit region. One fixed 48px select column holds the header, top-level row and section-head boxes so they line up. **Hierarchy — a heading never looks like an item:** a category / case head (a depth-0 section) is a `card` band under a `line-2` rule, semibold title, the count in an `elev` pill, a little taller than a row (desktop and phone). A **container** (a kit row, a Project Group or sub-hire head) is a semibold title led by its kind icon (`Package` · `Layers` · `Truck`, muted, 16px); a group / sub-hire head is a line in its category (hairline, no band, box in the select column). **Nesting:** a nested row (kit member, accessory, a group's member) steps in one 28px step per depth (phone 36px) WITH its box: the box moves out of the select column into the title cell, after a 1px `line-2` guide rail (`NestRails`) that hangs under its parent's box; a row with nothing to tick keeps the box slot empty so titles align; its words are quieter (ink-2, regular; an accessory keeps its circle after the box). The sub-line sits under the title text, not under the controls. **On a phone the title owns its line:** a row's kind tag and flag words lead its sub-line, and a head's kind tag, note and flags sit under its title, so a 375px card never cuts the name to `A…`. On desktop a flag never crushes the title either: in a column too narrow for both, the flag words wrap under the title (`TTP00001` over `job overdue`, never `T… job overdue`). A flag or sub-line that only repeats a desktop column is phone-only (`RowFlag.phoneOnly`, `subtitleOnPhone`). **Kind tags** (`RowKindTag` → `KindTag`): a quiet muted word after the title (`Kit`, `Group · n`, `Sub-hire`, `Custom`), no fill or border, as the prototypes render it; kinds differ by their word and by structure (group members indent under the group, kit members print "in kit"), never by hue. **One line, the item truncates:** the item (title) cell fills the row and ellipsises (`max-w-0 w-full`, floor 10rem); qty / money / availability facts and the status word never wrap; a column marks the rest of its cells one-line with `FactColumn.nowrap` (and takes a min width via `FactColumn.className`); the `tag` cell is one line, 10-16rem, ellipsis with the full text as its title. Free-text facts in a list (a place, a job name) print through `OneLineText` / `oneLineCells` (`list-cells.tsx`): one line, capped width, ellipsis, full text as the tooltip, never a three-line cell. On desktop `ListPage` wraps the table in its own `overflow-x-auto` frame (`data-slot="list-scroll"`) so a too-wide table scrolls rather than clipping the row ⋯. **Strips that scroll** (filter words, day chips, tabs) use the one `no-scrollbar` utility (`globals.css`), never a visible grey track; a strip or nav with more past its end fades that edge (`useScrollClip` + `SCROLL_CLIP_FADE`). A list row with no photo shows the prototype's `.thumb` tile (category initials in mono), never a broken-image glyph.
+- **`LineRow` / `LineRowList`:** one row for every list. Desktop is a table row with the parent-chosen facts as columns; phone is a 60-64px card (facts folded into the subtitle, first qty/money on the right, 22px checkbox, ⋯ always visible at 40px, D39). Children are 44px with no actions. The whole row opens. Calm: hairlines, no card chrome, flags as dot-words, tags muted mono. **The checkbox** is the one `Checkbox` (prototype `.cb`): a 15px square, 4px radius, 1.5px control-line border on `paper-2`, ink-2 border on hover, action-red fill with a white tick when on; 22px / 6px radius on a phone; the 44px root is only the hit region. One fixed 48px select column holds the header, top-level row and section-head boxes so they line up. **Hierarchy — a heading never looks like an item:** a category / case head (a depth-0 section) is a `card` band under a `line-2` rule, semibold title, the count in an `elev` pill, a little taller than a row (desktop and phone). A **container** (a kit row, a Project Group or sub-hire head) is a semibold title led by its kind icon (`Package` · `Layers` · `Truck`, muted, 16px); a group / sub-hire head is a line in its category (hairline, no band, box in the select column). **Nesting:** a nested row (kit member, accessory, a group's member) steps in one 28px step per depth (phone 36px) WITH its box: the box moves out of the select column into the title cell, after a 1px `line-2` guide rail (`NestRails`) that hangs under its parent's box; a row with nothing to tick keeps the box slot empty so titles align; its words are quieter (ink-2, regular; an accessory keeps its circle after the box). The sub-line sits under the title text, not under the controls. **On a phone the title owns its line:** a row's kind tag and flag words lead its sub-line, and a head's kind tag, note and flags sit under its title, so a 375px card never cuts the name to `A…`. On desktop a flag never crushes the title either: in a column too narrow for both, the flag words wrap under the title (`TTP00001` over `job overdue`, never `T… job overdue`). A flag or sub-line that only repeats a desktop column is phone-only (`RowFlag.phoneOnly`, `subtitleOnPhone`). **Kind tags** (`RowKindTag` → `KindTag`): a quiet muted word after the title (`Kit`, `Group · n`, `Sub-hire`, `Custom`), no fill or border, as the prototypes render it; kinds differ by their word and by structure (group members indent under the group, kit members print "in kit"), never by hue. **One line, the item truncates:** the item (title) cell fills the row and ellipsises (`max-w-0 w-full`, floor 10rem); qty / money / availability facts and the status word never wrap; a column marks the rest of its cells one-line with `FactColumn.nowrap` (and takes a min width via `FactColumn.className`); the `tag` cell is one line, 10-16rem, ellipsis with the full text as its title. Free-text facts in a list (a place, a job name) print through `OneLineText` / `oneLineCells` (`list-cells.tsx`): one line, capped width, ellipsis, full text as the tooltip, never a three-line cell. On desktop `ListPage` wraps the table in its own `overflow-x-auto` frame (`data-slot="list-scroll"`) so a too-wide table scrolls rather than clipping the row ⋯. **Strips that scroll** (filter words, day chips, tabs) use the one `no-scrollbar` utility (`globals.css`), never a visible grey track; a strip or nav with more past its end fades that edge (`useScrollClip` + `SCROLL_CLIP_FADE`). A list row with no photo shows the prototype's `.thumb` tile (category initials in mono), never a broken-image glyph: Assets, Models and Kits all lead with the one `ListThumb` (`src/components/media/list-thumb.tsx`).
 - **Row slots (additive, Phase 1c):** `LineRowData.cells` overrides a column's fact on desktop (parent and child rows; phone ignores it and opens the row). `LineRowList` takes `wrapRow(row, el)` (attach a sortable/droppable ref to the `<tr>` or phone card) and `dragHandle(row)` (desktop, in the title cell before the chevron; faint, shown on row hover, `row-grip.ts`); neither imports a DnD library. **`LineRowSection`** is a section head, not a row kind: title, mono count, derived subtotal (`null` = blank), flag dot-words, optional ⋯, collapse and a tri-state "tick all" box driven by the caller; a full-width `<tr>` on desktop, a hairline head on phone; `wrapSection(el)` for a droppable. `LineRowList` takes flat `rows` XOR `sections` (`{ section, rows, collapsed?, onCollapsedChange? }[]`): one table, one header, each head followed by its rows in the same `<tbody>`, collapsed sections hide their rows (collapse is list-owned unless `collapsed` is passed). Feed `useRowSelection` with `visibleRowIds(sections)` so shift-range and select-page cover visible rows across sections; the section's tri-state stays caller-driven.
 - **Row slots (additive, Phase 1c; 2a additions):** `LineRowData.cells` overrides a column's fact on desktop (parent and child rows; phone ignores it and opens the row). `LineRowList` takes `wrapRow(row, el)` (attach a sortable/droppable ref to the `<tr>` or phone card) and `dragHandle(row)` (desktop, in the title cell before the chevron; faint, shown on row hover, `row-grip.ts`); neither imports a DnD library. **`LineRowSection`** is a section head, not a row kind: title, mono count, derived subtotal (`null` = blank), flag dot-words, optional ⋯, collapse and a tri-state "tick all" box driven by the caller; a full-width `<tr>` on desktop, a hairline head on phone; `wrapSection(el)` for a droppable. `LineRowList` takes flat `rows` XOR `sections` (`{ section, rows, collapsed?, onCollapsedChange? }[]`): one table, one header, each head followed by its rows in the same `<tbody>`, collapsed sections hide their rows (collapse is list-owned unless `collapsed` is passed). Feed `useRowSelection` with `visibleRowIds(sections)` so shift-range and select-page cover visible rows across sections; the section's tri-state stays caller-driven. **`LineRowListSection.headless`** renders a section's rows with no head (loose lines that continue the previous block in a user-ordered list; `section` only supplies the id). **`LineRowData.selectable: false`** renders no checkbox and drops the row (and its children) from `visibleRowIds` (so shift-range and select-page never touch it): for derived rows the bulk verbs must not act on, e.g. a sub-hire order's lines.
 - **Text rows (`LineRowData.kind: "text"`) and the section sub-line:** a text row is the operator's own words between the lines (an Equipment text line, `Stage left`). It reads as a note, not a record: the words run the full width of the row in `ink-2`, regular weight, `text-ui-text`, and they WRAP (never truncate). There is no fill, select box, cells, kind tag, flag or chip; the select column stays empty so the words line up with the titles above. The grip and the ⋯ are those of any row. Nested (inside a group) it hangs off the group's rails with an empty box slot, exactly where a member's box sits. On desktop the words are an inline editor (`titleNode`); on a phone the row is a quiet `min-h-11` line and a tap opens its edit dialog (never the `RowEditorSheet`). A text row is never in `visibleRowIds`, so shift-range, select-page and the section's tick-all never reach it. **A category's subtitle** is its section head's `subtitle`: one muted line under the name (the same slot a group head uses for `$700 less $200`), sentence case, no tag or icon; documents print it the same way under the section heading.
 - **`ActionMenu`:** renders an `ActionMenuSpec` as a dropdown on desktop and a 48px-item `BottomSheet` on phone. Fixed group order, danger last and red, a destructive confirm through `Dialog`, one sub-level, E/M/D shortcuts while open. An action that does not apply is absent from the spec, never disabled. Specs come from builders in `src/lib/row-actions/`.
 - **`StatusWord`:** see Status Indicators.
-- **`StageFilter`:** stage counts as underlined words with mono counts; controlled; scrolls sideways on phone.
+- **`StageFilter`:** stage counts as underlined words with mono counts; controlled; scrolls sideways on phone. For STAGE
+  counts only (the warehouse job page, the floor's phone stage chips): a scope or segment row (the floor's `Today · This
+  week · Mine · All`) is the list pages' `ListSegments`, ink underline and sans counts, so one page never shows two looks.
 - **State glyphs (`StateGlyphIcon`):** one 18px icon per `StateGlyphKey`, with a tooltip, identical everywhere.
 - **`BottomSheet`:** the one phone sheet (Radix Sheet, 48px items, safe-area inset).
 - **`AddBar`:** a command-style input docked under a list. Typing searches the caller's sources at once, kind chips are words (not pills), Enter adds with the caller's smart defaults, a second Enter on the same result opens the row editor. Generic: Equipment (Gear · Kit · Sub-hire · Custom · Sale) is a `kinds` config. Phone: a full-width `Add` button opens it in the `BottomSheet`. It owns no data; the existing add dialogs stay behind the row editor as "more options". **Browse-all mode** (`kinds={[]} browseAll`, Logistics' `+ Add`, the redesign 2026-12): no chips, the full menu lists on open with a section heading per result (`section`) and an optional leading glyph (`icon`); typing filters it. Logistics lists Services, then Templates, then `Add "<name>" as your own service`, and ONE pick creates and opens the row (no second Enter).
@@ -311,7 +319,7 @@ All live in `src/components/ui/`; types in `src/lib/primitives/types.ts`.
 ### Tables
 - **Headers:** `t-overline` (11px/600, **sentence case**), `muted`, no background
 - **Rows:** 1px `border-top` separator, 10–12px cell padding
-- **Hover:** Left-edge 2px red bar (opacity 0→1) + subtle `bg-elevated` tint
+- **Hover:** Left-edge 2px red bar (opacity 0→1) + subtle `bg-elev` tint
 - **IDs/tags:** `t-mono` (Geist Mono), `muted`
 - **Values:** Right-aligned, `tabular-nums`, 500 weight
 - **List pages (Jobs, Assets; `ListPage` over `LineRowList`):** head with title, one primary (a create verb
@@ -339,7 +347,7 @@ All live in `src/components/ui/`; types in `src/lib/primitives/types.ts`.
 - **Layout:** Flat sections separated by `border-top`. No card wrapping per section.
 - **Section title:** 13px/700, 12px description text below
 - **Fields:** `grid-cols-2` default, 14px gap
-- **Labels:** 11px/600, `fg-2`, 3px above input
+- **Labels:** 11px/600, `ink-2`, 3px above input
 - **Inputs:** Standard (bordered, red double-ring focus) or Minimal (bottom-border for settings)
 - **Actions:** Right-aligned footer, secondary → primary left to right
 
@@ -351,9 +359,9 @@ All live in `src/components/ui/`; types in `src/lib/primitives/types.ts`.
 ### Empty States
 - **Icon container:** 44px, 2px solid border, hard offset shadow, 10px radius
 - **Heading:** `t-heading` (14px/700)
-- **Description:** `t-micro` (11px), `fg-3`. Domain-specific copy ("No assets checked out" > "No results found")
+- **Description:** `t-micro` (11px), `muted`. Domain-specific copy ("No assets checked out" > "No results found")
 - **CTA:** Primary button when an action exists
-- **Kalam annotation:** Optional — a handwritten-style caption below the description (Kalam, 14px, `fg-3`)
+- **Kalam annotation:** Optional — a handwritten-style caption below the description (Kalam, 14px, `muted`)
 - **Mascot:** Optional — only in true zero-state (first-time, nothing yet created)
 
 ### Empty State Illustrations
@@ -471,7 +479,7 @@ History (pre-Phase-11):
 Parent > Current Page
 Parent > Entity Name > Edit
 ```
-`ChevronRight` separator (3×3), `t-small text-fg-3`, links `hover:text-fg`.
+`ChevronRight` separator (3×3), `t-small text-muted`, links `hover:text-ink`.
 The trail lives ONCE, in the shell's top bar (`buildTrail`); a page never draws a second copy above its header. A
 nested record names its parent (`Suppliers › Factory Sound › FQ-20836`, `PageMeta parent`), and a word between two
 ids (`orders`) is the parent's tab, not a crumb.
@@ -568,7 +576,7 @@ Every interactive surface must implement all applicable states. `✓` = required
 | Scan/warehouse | ✓ | ✓ | ✓ | — | ✓ | — |
 
 ### State Patterns
-- **Empty:** Icon illustration + `t-heading` + `t-micro fg-3` copy + optional CTA button
+- **Empty:** Icon illustration + `t-heading` + `t-micro muted` copy + optional CTA button
 - **Loading:** Skeleton shimmer matching content shape
 - **Error:** Left-edge red bar notice + retry/back action. Never a full-page replacement for recoverable errors.
 - **Success:** Toast notification for mutations; inline confirmation for scans/check-outs
@@ -622,7 +630,7 @@ To add or swap a face, follow `src/fonts/README.md`.
 - Mobile uses card-based layout for lists (not data tables)
 - Maximum 2 columns on mobile (never 3+)
 - Detail page: single column (sidebar stacks below main content)
-- Section headers collapse to simple `fg-4` overline labels (no extending line on mobile)
+- Section headers collapse to simple `faint` overline labels (no extending line on mobile)
 - Font sizes stay at desktop values — do NOT shrink for density. The 11px floor applies on all screens.
 
 ### Safe Areas
@@ -688,7 +696,7 @@ both platforms. Today no longer has a nav entry point anywhere — the widgets
 are reachable only via "Add widget" on the dashboard board.
 
 - Active tab: RVLT red icon + red label
-- Inactive tab: `fg-4` icon + `fg-4` label
+- Inactive tab: `faint` icon + `faint` label
 - Tab height: 56px (+ safe-area-inset-bottom)
 - Icon size: 22px
 - Label: `t-micro` (11px/500)

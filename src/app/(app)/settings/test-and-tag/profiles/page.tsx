@@ -145,7 +145,7 @@ export default function TestProfilesPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-6 w-6 animate-spin text-fg-3" />
+        <Loader2 className="h-6 w-6 animate-spin text-muted" />
       </div>
     );
   }
@@ -158,8 +158,8 @@ export default function TestProfilesPage() {
           <div className="flex items-center justify-center w-11 h-11 rounded-lg bg-teal-500/10">
             <Shield className="h-5 w-5 text-teal-500" />
           </div>
-          <h2 className="text-lg font-semibold text-fg-1">No test profiles configured</h2>
-          <p className="text-sm text-fg-3 text-center max-w-md">
+          <h2 className="text-lg font-semibold text-ink">No test profiles configured</h2>
+          <p className="text-sm text-muted text-center max-w-md">
             Test profiles define which visual checks and electrical tests are required for each equipment type.
             Seed the standard AS/NZS 3760 defaults to get started.
           </p>
@@ -191,14 +191,14 @@ export default function TestProfilesPage() {
       id: "name",
       header: "Name",
       mobile: "title",
-      cell: (profile) => <div className="font-medium text-fg-1">{profile.name}</div>,
+      cell: (profile) => <div className="font-medium text-ink">{profile.name}</div>,
     },
     {
       id: "class",
       header: "Class",
       mobile: "meta",
       cell: (profile) => (
-        <span className="text-fg-2">
+        <span className="text-ink-2">
           {EQUIPMENT_CLASS_LABELS[profile.equipmentClass] || profile.equipmentClass}
         </span>
       ),
@@ -208,7 +208,7 @@ export default function TestProfilesPage() {
       header: "Type",
       mobile: "meta",
       cell: (profile) => (
-        <span className="text-fg-2">
+        <span className="text-ink-2">
           {APPLIANCE_TYPE_LABELS[profile.applianceType] || profile.applianceType}
         </span>
       ),
@@ -219,7 +219,7 @@ export default function TestProfilesPage() {
       mobile: "meta",
       cell: (profile) => {
         const enabledTests = (profile.electricalTests || []).filter((t: ElectricalTest) => t.enabled);
-        return <span className="text-sm text-fg-3">{enabledTests.length} electrical</span>;
+        return <span className="text-sm text-muted">{enabledTests.length} electrical</span>;
       },
     },
     {
@@ -228,11 +228,11 @@ export default function TestProfilesPage() {
       mobile: "meta",
       cell: (profile) =>
         profile.requiresSubTests ? (
-          <span className="text-sm text-fg-2">
+          <span className="text-sm text-ink-2">
             {profile.defaultSubTestCount} {profile.subTestLabel.toLowerCase()}s
           </span>
         ) : (
-          <span className="text-sm text-fg-3">—</span>
+          <span className="text-sm text-muted">—</span>
         ),
     },
     {
@@ -243,7 +243,7 @@ export default function TestProfilesPage() {
         profile.isActive ? (
           <Badge status="neutral" className="text-teal-600 border-teal-200 bg-teal-50">Active</Badge>
         ) : (
-          <Badge status="neutral" className="text-fg-3">Inactive</Badge>
+          <Badge status="neutral" className="text-muted">Inactive</Badge>
         ),
     },
     {
@@ -285,8 +285,8 @@ export default function TestProfilesPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-fg-1">Test Profiles</h2>
-            <p className="text-sm text-fg-3">
+            <h2 className="text-lg font-semibold text-ink">Test Profiles</h2>
+            <p className="text-sm text-muted">
               Configure which tests are required for each equipment type per AS/NZS 3760.
             </p>
           </div>
@@ -321,34 +321,34 @@ export default function TestProfilesPage() {
               {profileList.map((profile) => {
                 const enabledTests = (profile.electricalTests || []).filter((t: ElectricalTest) => t.enabled);
                 return (
-                  <TableRow key={profile.id} className="group relative hover:bg-surface-hover cursor-pointer" onClick={() => setEditingProfile(profile)}>
+                  <TableRow key={profile.id} className="group relative hover:bg-paper-2 cursor-pointer" onClick={() => setEditingProfile(profile)}>
                     <TableCell>
                       <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-teal-500 opacity-0 group-hover:opacity-100 transition-opacity" />
-                      <div className="font-medium text-fg-1">{profile.name}</div>
+                      <div className="font-medium text-ink">{profile.name}</div>
                     </TableCell>
-                    <TableCell className="text-fg-2">
+                    <TableCell className="text-ink-2">
                       {EQUIPMENT_CLASS_LABELS[profile.equipmentClass] || profile.equipmentClass}
                     </TableCell>
-                    <TableCell className="text-fg-2">
+                    <TableCell className="text-ink-2">
                       {APPLIANCE_TYPE_LABELS[profile.applianceType] || profile.applianceType}
                     </TableCell>
                     <TableCell>
-                      <span className="text-sm text-fg-3">{enabledTests.length} electrical</span>
+                      <span className="text-sm text-muted">{enabledTests.length} electrical</span>
                     </TableCell>
                     <TableCell>
                       {profile.requiresSubTests ? (
-                        <span className="text-sm text-fg-2">
+                        <span className="text-sm text-ink-2">
                           {profile.defaultSubTestCount} {profile.subTestLabel.toLowerCase()}s
                         </span>
                       ) : (
-                        <span className="text-sm text-fg-3">—</span>
+                        <span className="text-sm text-muted">—</span>
                       )}
                     </TableCell>
                     <TableCell>
                       {profile.isActive ? (
                         <Badge status="neutral" className="text-teal-600 border-teal-200 bg-teal-50">Active</Badge>
                       ) : (
-                        <Badge status="neutral" className="text-fg-3">Inactive</Badge>
+                        <Badge status="neutral" className="text-muted">Inactive</Badge>
                       )}
                     </TableCell>
                     <TableCell>
@@ -550,12 +550,12 @@ function ProfileEditDialog({
             <Label className="text-base font-medium">Visual Inspection Checks</Label>
             <div className="grid grid-cols-1 gap-2">
               {visualChecks.map((check) => (
-                <label key={check.key} className="flex items-center gap-3 p-2 rounded-md hover:bg-surface-hover cursor-pointer min-h-[44px]">
+                <label key={check.key} className="flex items-center gap-3 p-2 rounded-md hover:bg-paper-2 cursor-pointer min-h-[44px]">
                   <Checkbox
                     checked={check.enabled}
                     onCheckedChange={() => toggleVisualCheck(check.key)}
                   />
-                  <span className="text-sm text-fg-2">{check.label}</span>
+                  <span className="text-sm text-ink-2">{check.label}</span>
                 </label>
               ))}
             </div>
@@ -566,14 +566,14 @@ function ProfileEditDialog({
             <Label className="text-base font-medium">Electrical Tests</Label>
             <div className="space-y-2">
               {electricalTests.map((test) => (
-                <div key={test.key} className="flex items-center gap-3 p-2 rounded-md hover:bg-surface-hover min-h-[44px]">
+                <div key={test.key} className="flex items-center gap-3 p-2 rounded-md hover:bg-paper-2 min-h-[44px]">
                   <Checkbox
                     checked={test.enabled}
                     onCheckedChange={() => toggleElectricalTest(test.key)}
                   />
-                  <span className="text-sm text-fg-2 flex-1">{test.label}</span>
+                  <span className="text-sm text-ink-2 flex-1">{test.label}</span>
                   {test.threshold !== null && test.enabled && (
-                    <span className="text-xs text-fg-3">
+                    <span className="text-xs text-muted">
                       {test.operator === "lt" && "<"}{test.operator === "lte" && "≤"}{test.operator === "gt" && ">"}{test.operator === "gte" && "≥"}{" "}
                       {test.threshold} {test.unit}
                     </span>
@@ -589,7 +589,7 @@ function ProfileEditDialog({
             <div className="grid grid-cols-2 gap-4">
               {electricalTests.some(t => t.key === "earthContinuity" && t.enabled) && (
                 <div className="space-y-1">
-                  <Label className="text-xs text-fg-3">Earth Continuity Max (Ω)</Label>
+                  <Label className="text-xs text-muted">Earth Continuity Max (Ω)</Label>
                   <Input
                     type="number"
                     step="0.1"
@@ -601,7 +601,7 @@ function ProfileEditDialog({
               )}
               {electricalTests.some(t => t.key === "insulationResistance" && t.enabled) && (
                 <div className="space-y-1">
-                  <Label className="text-xs text-fg-3">Insulation Min (MΩ)</Label>
+                  <Label className="text-xs text-muted">Insulation Min (MΩ)</Label>
                   <Input
                     type="number"
                     step="0.1"
@@ -613,7 +613,7 @@ function ProfileEditDialog({
               )}
               {electricalTests.some(t => t.key === "leakageCurrent" && t.enabled) && (
                 <div className="space-y-1">
-                  <Label className="text-xs text-fg-3">Leakage Max (mA)</Label>
+                  <Label className="text-xs text-muted">Leakage Max (mA)</Label>
                   <Input
                     type="number"
                     step="0.1"
@@ -625,7 +625,7 @@ function ProfileEditDialog({
               )}
               {electricalTests.some(t => t.key === "rcdTripTime" && t.enabled) && (
                 <div className="space-y-1">
-                  <Label className="text-xs text-fg-3">RCD Trip Time Max (ms)</Label>
+                  <Label className="text-xs text-muted">RCD Trip Time Max (ms)</Label>
                   <Input
                     type="number"
                     step="1"
@@ -637,7 +637,7 @@ function ProfileEditDialog({
               )}
               {electricalTests.some(t => t.key === "microwaveLeakage" && t.enabled) && (
                 <div className="space-y-1">
-                  <Label className="text-xs text-fg-3">Microwave Leakage Max (mW/cm²)</Label>
+                  <Label className="text-xs text-muted">Microwave Leakage Max (mW/cm²)</Label>
                   <Input
                     type="number"
                     step="0.1"
@@ -659,7 +659,7 @@ function ProfileEditDialog({
             {requiresSubTests && (
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <Label className="text-xs text-fg-3">Default Count</Label>
+                  <Label className="text-xs text-muted">Default Count</Label>
                   <Input
                     type="number"
                     min={1}
@@ -670,7 +670,7 @@ function ProfileEditDialog({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs text-fg-3">Label</Label>
+                  <Label className="text-xs text-muted">Label</Label>
                   <Select value={subTestLabel} onValueChange={(v) => { if (v) setSubTestLabel(v); }}>
                     <SelectTrigger>
                       <SelectValue>{subTestLabel}</SelectValue>
@@ -692,7 +692,7 @@ function ProfileEditDialog({
             <div className="flex items-center justify-between py-2 border-t">
               <div>
                 <Label className="text-base font-medium">Active</Label>
-                <p className="text-xs text-fg-3">Inactive profiles won&apos;t be available for new tests</p>
+                <p className="text-xs text-muted">Inactive profiles won&apos;t be available for new tests</p>
               </div>
               <Switch checked={isActive} onCheckedChange={setIsActive} />
             </div>

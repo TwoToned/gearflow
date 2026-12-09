@@ -102,7 +102,7 @@ export default function TestTagSettingsPage() {
             />
           </div>
           <div className="sm:col-span-2">
-            <p className="text-xs text-fg-3">
+            <p className="text-xs text-muted">
               Next test tag: <span className="font-mono font-medium">{(settings.testTag?.prefix || "TT")}{String((settings.testTag?.counter ?? 0) + 1).padStart(settings.testTag?.digits ?? 4, "0")}</span>
             </p>
           </div>
@@ -112,16 +112,16 @@ export default function TestTagSettingsPage() {
           <div className="sm:col-span-2">
             <Link
               href="/settings/test-and-tag/profiles"
-              className="flex items-center justify-between rounded-lg border border-border p-4 hover:bg-surface-hover transition-colors"
+              className="flex items-center justify-between rounded-lg border border-border p-4 hover:bg-paper-2 transition-colors"
             >
               <div className="flex items-center gap-3">
-                <ShieldCheck className="h-5 w-5 text-fg-3" />
+                <ShieldCheck className="h-5 w-5 text-muted" />
                 <div>
-                  <p className="font-medium text-fg-1">Manage Test Profiles</p>
-                  <p className="text-sm text-fg-3">Define visual checks, electrical tests, and thresholds per equipment type</p>
+                  <p className="font-medium text-ink">Manage Test Profiles</p>
+                  <p className="text-sm text-muted">Define visual checks, electrical tests, and thresholds per equipment type</p>
                 </div>
               </div>
-              <ChevronRight className="h-4 w-4 text-fg-3" />
+              <ChevronRight className="h-4 w-4 text-muted" />
             </Link>
           </div>
         </FormSection>
@@ -138,7 +138,7 @@ export default function TestTagSettingsPage() {
               onChange={(e) => updateTestTagSetting("defaultIntervalMonths", parseInt(e.target.value) || 3)}
               disabled={!canEdit}
             />
-            <p className="text-xs text-fg-3">Hire/rental equipment: 3 months (AS/NZS 3760)</p>
+            <p className="text-xs text-muted">Hire/rental equipment: 3 months (AS/NZS 3760)</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="ttDueSoonDays">Due Soon Threshold (days)</Label>
@@ -164,7 +164,7 @@ export default function TestTagSettingsPage() {
               <option value="WARN">Warn on overdue items</option>
               <option value="BLOCK">Block deployment of overdue items</option>
             </select>
-            <p className="text-xs text-fg-3">
+            <p className="text-xs text-muted">
               What happens when deploying an asset with an overdue test tag
             </p>
           </div>
@@ -331,7 +331,7 @@ function AuditorLinksSection({ canEdit }: { canEdit: boolean }) {
           >
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <p className="font-medium text-sm text-fg-1">{t.name}</p>
+                <p className="font-medium text-sm text-ink">{t.name}</p>
                 {!t.isActive && (
                   <span className="text-xs bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 px-1.5 py-0.5 rounded">Revoked</span>
                 )}
@@ -344,10 +344,10 @@ function AuditorLinksSection({ canEdit }: { canEdit: boolean }) {
                   </span>
                 )}
                 {tokenScope === null && t.isActive && (
-                  <span className="text-xs text-fg-3">All assets</span>
+                  <span className="text-xs text-muted">All assets</span>
                 )}
               </div>
-              <p className="text-xs text-fg-3 mt-0.5">
+              <p className="text-xs text-muted mt-0.5">
                 Created by {t.createdBy.name || t.createdBy.email} · {formatDate(t.createdAt)}
                 {t.expiresAt && ` · Expires ${formatDate(t.expiresAt)}`}
                 {t.lastAccessedAt && ` · Last accessed ${formatDate(t.lastAccessedAt)}`}
@@ -400,7 +400,7 @@ function AuditorLinksSection({ canEdit }: { canEdit: boolean }) {
       })}
 
       {tokenList.length === 0 && !showCreate && (
-        <p className="text-sm text-fg-3">No auditor links created yet.</p>
+        <p className="text-sm text-muted">No auditor links created yet.</p>
       )}
 
       {canEdit && !showCreate && editingId === null && (
@@ -480,8 +480,8 @@ function AuditorTokenForm({
   const onSubmit = () => mode === "create" ? createMutation.mutate() : editMutation.mutate();
 
   return (
-    <div className="border rounded-lg p-4 space-y-4 bg-surface-hover">
-      <p className="text-xs font-medium text-fg-2 uppercase tracking-wider">
+    <div className="border rounded-lg p-4 space-y-4 bg-paper-2">
+      <p className="text-xs font-medium text-ink-2 uppercase tracking-wider">
         {mode === "create" ? "New Auditor Link" : "Edit Auditor Link"}
       </p>
       <div className="space-y-2">
@@ -513,7 +513,7 @@ function AuditorTokenForm({
           <ChevronRight className={`h-3.5 w-3.5 transition-transform ${showScopeOptions ? "rotate-90" : ""}`} />
           {showScopeOptions ? "Hide" : "Show"} visibility filters
         </button>
-        <p className="text-xs text-fg-3 mt-1">
+        <p className="text-xs text-muted mt-1">
           {hasScopeFilters(scope)
             ? `Filtered: ${describeScopeFilters(scope)}`
             : "No filters — auditor sees all assets"}
@@ -575,19 +575,19 @@ function ScopeEditor({
       )}
       {opts.assets.length > 0 && opts.assets.length <= 200 && (
         <div className="space-y-2">
-          <Label className="text-xs font-medium text-fg-2">Specific Assets</Label>
-          <p className="text-xs text-fg-3">Select individual assets to include. Leave empty to include all matching assets above.</p>
-          <div className="max-h-40 overflow-y-auto rounded border border-border bg-bg-surface p-2 space-y-1">
+          <Label className="text-xs font-medium text-ink-2">Specific Assets</Label>
+          <p className="text-xs text-muted">Select individual assets to include. Leave empty to include all matching assets above.</p>
+          <div className="max-h-40 overflow-y-auto rounded border border-border bg-card p-2 space-y-1">
             {opts.assets.map((a) => (
-              <label key={a.id} className="flex items-center gap-2 text-xs cursor-pointer hover:bg-surface-hover rounded px-1 py-0.5">
+              <label key={a.id} className="flex items-center gap-2 text-xs cursor-pointer hover:bg-paper-2 rounded px-1 py-0.5">
                 <input
                   type="checkbox"
                   checked={(scope.assetIds || []).includes(a.id)}
                   onChange={() => onToggle("assetIds", a.id)}
                   className="h-3 w-3 rounded border-border text-teal-600"
                 />
-                <span className="font-mono text-fg-2">{a.testTagId}</span>
-                <span className="text-fg-3 truncate">{a.description}</span>
+                <span className="font-mono text-ink-2">{a.testTagId}</span>
+                <span className="text-muted truncate">{a.description}</span>
               </label>
             ))}
           </div>
@@ -630,7 +630,7 @@ function ScopeCheckboxGroup({
 }) {
   return (
     <div className="space-y-2">
-      <Label className="text-xs font-medium text-fg-2">{label}</Label>
+      <Label className="text-xs font-medium text-ink-2">{label}</Label>
       <div className="flex flex-wrap gap-2">
         {items.map((item) => {
           const isSelected = selected.includes(item.value);
@@ -642,7 +642,7 @@ function ScopeCheckboxGroup({
               className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${
                 isSelected
                   ? "border-teal-500 bg-teal-500/10 text-teal-600 dark:text-teal-400"
-                  : "border-border text-fg-3 hover:border-fg-3"
+                  : "border-border text-muted hover:border-muted"
               }`}
             >
               {item.label}

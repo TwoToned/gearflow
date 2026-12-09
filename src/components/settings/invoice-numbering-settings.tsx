@@ -41,10 +41,10 @@ export function InvoiceNumberingSettings({ format, reset, padding, disabled, onC
   const formatError = validateProjectNumberFormat(effectiveFormat);
 
   return (
-    <div className="sm:col-span-2 space-y-3 rounded-lg border border-border/60 bg-bg-2/40 p-4">
+    <div className="sm:col-span-2 space-y-3 rounded-lg border border-border/60 bg-paper-2/40 p-4">
       <div>
-        <h4 className="t-body font-medium text-fg">Invoice numbers</h4>
-        <p className="t-micro text-fg-3">
+        <h4 className="t-body font-medium text-ink">Invoice numbers</h4>
+        <p className="t-micro text-muted">
           Every issued invoice is auto-numbered (drafts stay unnumbered) — there is no manual override.
         </p>
       </div>
@@ -93,8 +93,8 @@ export function InvoiceNumberingSettings({ format, reset, padding, disabled, onC
 
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {PROJECT_NUMBER_TOKENS.map((t) => (
-          <span key={t.token} className="t-micro text-fg-3">
-            <code className="rounded bg-bg-3 px-1 text-fg-2">{t.token}</code> {t.description}
+          <span key={t.token} className="t-micro text-muted">
+            <code className="rounded bg-elev px-1 text-ink-2">{t.token}</code> {t.description}
           </span>
         ))}
       </div>

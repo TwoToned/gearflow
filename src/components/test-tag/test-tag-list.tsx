@@ -145,7 +145,7 @@ function TestTagListInner({ orgId }: { orgId: string | undefined }) {
     <>
     <ListPage
       spec={TEST_TAG_SPEC}
-      title="Test & tag"
+      title="Test & Tag"
       titleMenu={gearListSwitchMenu("test-tag", router.push)}
       subline="Electrical safety tests and when each is next due"
       noun="items"

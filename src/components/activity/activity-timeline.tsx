@@ -21,7 +21,7 @@ export function ActivityTimeline({ entityType, entityId, limit = 5 }: ActivityTi
   const total = data?.total ?? 0;
 
   if (isLoading) {
-    return <p className="text-sm text-fg-3">Loading activity...</p>;
+    return <p className="text-sm text-muted">Loading activity...</p>;
   }
 
   if (items.length === 0) {
@@ -51,24 +51,24 @@ export function ActivityTimeline({ entityType, entityId, limit = 5 }: ActivityTi
         return (
           <div key={log.id as string} className="flex gap-3 text-sm">
             <div className="flex flex-col items-center">
-              <div className="mt-1 size-2 rounded-full bg-fg-3/40" />
+              <div className="mt-1 size-2 rounded-full bg-muted/40" />
               <div className="flex-1 w-px bg-border" />
             </div>
             <div className="flex-1 pb-3">
               <div className="flex items-center gap-2 flex-wrap">
                 <StatusIndicator category="activity" value={action} label={action.replace(/_/g, " ")} variant="pill" />
-                <span className="text-fg-3 text-xs">
+                <span className="text-muted text-xs">
                   {formatDateWithTime(log.createdAt as string)}
                 </span>
               </div>
               <p className="mt-0.5">{String(log.summary)}</p>
               {typeof log.userName === "string" && log.userName && (
-                <p className="text-xs text-fg-3">by {log.userName}</p>
+                <p className="text-xs text-muted">by {log.userName}</p>
               )}
               {changes && changes.length > 0 && (
                 <div className="mt-1 space-y-0.5">
                   {changes.map((c, i) => (
-                    <p key={i} className="text-xs text-fg-3">
+                    <p key={i} className="text-xs text-muted">
                       <span className="font-medium">{c.field}</span>:{" "}
                       <span className="line-through">{c.fromLabel || String(c.from ?? "—")}</span>
                       {" → "}
@@ -78,7 +78,7 @@ export function ActivityTimeline({ entityType, entityId, limit = 5 }: ActivityTi
                 </div>
               )}
               {justification && (
-                <p className="mt-1 text-xs text-fg-3">
+                <p className="mt-1 text-xs text-muted">
                   <span className="font-medium">Reason:</span> {justification}
                 </p>
               )}
@@ -89,7 +89,7 @@ export function ActivityTimeline({ entityType, entityId, limit = 5 }: ActivityTi
       {total > items.length && (
         <Link
           href={viewAllHref}
-          className="block text-xs text-fg-3 underline-offset-2 hover:underline"
+          className="block text-xs text-muted underline-offset-2 hover:underline"
         >
           View all {total} events →
         </Link>

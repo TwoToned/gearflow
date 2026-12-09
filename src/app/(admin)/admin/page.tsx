@@ -18,33 +18,33 @@ export default function AdminDashboardPage() {
       <div className="space-y-6">
         <div>
           <h1 className="t-page-title text-ink">Dashboard</h1>
-          <p className="text-fg-3">
+          <p className="text-muted">
             Platform overview and recent activity.
           </p>
         </div>
 
         {/* Stats */}
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="rounded-lg bg-bg-surface p-4 surface-ring">
+          <div className="rounded-lg bg-card p-4 surface-ring">
             <div className="flex items-center justify-between pb-2">
               <p className="text-sm font-medium">Total Users</p>
-              <Users className="h-4 w-4 text-fg-3" />
+              <Users className="h-4 w-4 text-muted" />
             </div>
             <div className="t-title t-data">{data?.totalUsers ?? "-"}</div>
           </div>
-          <div className="rounded-lg bg-bg-surface p-4 surface-ring">
+          <div className="rounded-lg bg-card p-4 surface-ring">
             <div className="flex items-center justify-between pb-2">
               <p className="text-sm font-medium">
                 Organizations
               </p>
-              <Building2 className="h-4 w-4 text-fg-3" />
+              <Building2 className="h-4 w-4 text-muted" />
             </div>
             <div className="t-title t-data">{data?.totalOrgs ?? "-"}</div>
           </div>
-          <div className="rounded-lg bg-bg-surface p-4 surface-ring">
+          <div className="rounded-lg bg-card p-4 surface-ring">
             <div className="flex items-center justify-between pb-2">
               <p className="text-sm font-medium">Site Admins</p>
-              <Shield className="h-4 w-4 text-fg-3" />
+              <Shield className="h-4 w-4 text-muted" />
             </div>
             <div className="t-title t-data">
               {data?.siteAdminCount ?? "-"}
@@ -57,7 +57,7 @@ export default function AdminDashboardPage() {
           <SettingsCard>
             <h3 className="t-heading mb-4">Recent Registrations</h3>
             {data?.recentUsers?.length === 0 ? (
-              <p className="text-sm text-fg-3">No users yet.</p>
+              <p className="text-sm text-muted">No users yet.</p>
             ) : (
               <div className="space-y-3">
                 {data?.recentUsers?.map(
@@ -65,9 +65,9 @@ export default function AdminDashboardPage() {
                     <div key={u.id} className="flex items-center justify-between text-sm">
                       <div>
                         <div className="font-medium">{u.name}</div>
-                        <div className="text-fg-3">{u.email}</div>
+                        <div className="text-muted">{u.email}</div>
                       </div>
-                      <div className="text-xs text-fg-3">
+                      <div className="text-xs text-muted">
                         {new Date(u.createdAt).toLocaleDateString()}
                       </div>
                     </div>
@@ -81,7 +81,7 @@ export default function AdminDashboardPage() {
           <SettingsCard>
             <h3 className="t-heading mb-4">Recent Organizations</h3>
             {data?.recentOrgs?.length === 0 ? (
-              <p className="text-sm text-fg-3">
+              <p className="text-sm text-muted">
                 No organizations yet.
               </p>
             ) : (
@@ -91,9 +91,9 @@ export default function AdminDashboardPage() {
                     <div key={o.id} className="flex items-center justify-between text-sm">
                       <div>
                         <div className="font-medium">{o.name}</div>
-                        <div className="text-fg-3">{o.slug}</div>
+                        <div className="text-muted">{o.slug}</div>
                       </div>
-                      <div className="text-xs text-fg-3">
+                      <div className="text-xs text-muted">
                         {new Date(o.createdAt).toLocaleDateString()}
                       </div>
                     </div>

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { api } from "../../../convex/_generated/api";
-import { MediaThumbnail } from "@/components/media/media-thumbnail";
+import { ListThumb } from "@/components/media/list-thumb";
 import { oneLineCells, ToneText, TwoLineCell } from "@/components/ui/list-cells";
 import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
@@ -198,6 +198,7 @@ function KitsListInner({ orgId }: { orgId: string | undefined }) {
     };
   });
   const photos = React.useMemo(() => new Map(items.map((k) => [k.id, k.media])), [items]);
+  const categoryNames = React.useMemo(() => new Map(items.map((k) => [k.id, k.category?.name])), [items]);
   const primary: ListPrimary | undefined = canCreate ? { label: "+ New kit", onSelect: openNew } : undefined;
   // Export this view and Show retired kits are for anyone who reads kits; Columns is merged in by ListPage.
   const pageMenu: ActionMenuSpec = {
@@ -226,7 +227,7 @@ function KitsListInner({ orgId }: { orgId: string | undefined }) {
       loading={isLoading}
       itemHeader={KIT_ITEM_HEADER}
       itemSortKey={KIT_ITEM_SORT_KEY}
-      leading={(row) => <MediaThumbnail url={photos.get(row.id)?.url} thumbnailUrl={photos.get(row.id)?.thumbnailUrl} alt={row.title} size={32} />}
+      leading={(row) => <ListThumb photo={photos.get(row.id)} category={categoryNames.get(row.id)} alt={row.title} />}
       primary={primary}
       pageMenu={pageMenu}
       bulk={(ids) => {

@@ -7,14 +7,14 @@ import { noMatchCopy } from "@/lib/palette/model";
 import { cn } from "@/lib/utils";
 import { PaletteIcon } from "./palette-icons";
 
-const KBD = "rounded border bg-bg-inset px-1 font-mono text-[10px]";
-const MODE_BUTTON = "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sm font-semibold text-fg-3 transition-colors hover:bg-accent hover:text-primary";
+const KBD = "rounded border bg-paper-2 px-1 font-mono text-[10px]";
+const MODE_BUTTON = "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sm font-semibold text-muted transition-colors hover:bg-accent hover:text-primary";
 const CHIP = "flex min-h-11 items-center gap-1 rounded-full border border-line px-3 text-[13px] text-ink-2";
 
 function ModeIcon({ mode, crumb }: { mode: "slash" | "at" | "search"; crumb: boolean }) {
   if (mode === "slash") return <Slash className="h-4 w-4 shrink-0 text-primary" />;
   if (mode === "at" && !crumb) return <AtSign className="h-4 w-4 shrink-0 text-primary" />;
-  return <Search className="h-4 w-4 shrink-0 text-fg-3" />;
+  return <Search className="h-4 w-4 shrink-0 text-muted" />;
 }
 
 /** The drill crumb: what you're inside (a page's records, a row's children); click to step out. */
@@ -23,8 +23,8 @@ function Crumb({ crumb, onClick }: { crumb: { label: string; icon: string }; onC
     <button type="button" onClick={onClick} className="tap-area flex shrink-0 items-center gap-1 rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/80">
       <PaletteIcon icon={crumb.icon} className="h-3 w-3" />
       <span className="max-w-[150px] truncate">{crumb.label}</span>
-      <ChevronRight className="h-3 w-3 text-fg-3" />
-      <X className="h-3 w-3 text-fg-3/60" />
+      <ChevronRight className="h-3 w-3 text-muted" />
+      <X className="h-3 w-3 text-muted/60" />
     </button>
   );
 }
@@ -84,7 +84,7 @@ export function PaletteInputBar({ inputRef, ...p }: InputBarProps) {
           aria-label="Search or jump to"
           className={cn("h-11 border-0 px-2 shadow-none focus-visible:ring-0", p.isMobile && "text-base")}
         />
-        {p.loading && <Loader2 className="h-4 w-4 animate-spin text-fg-3" aria-label="Searching" />}
+        {p.loading && <Loader2 className="h-4 w-4 animate-spin text-muted" aria-label="Searching" />}
         <InputBarEnd {...p} />
       </div>
       {p.isMobile && p.showModeButtons && <PhoneChips onMode={p.onMode} onScan={p.onScan} />}
@@ -103,7 +103,7 @@ function InputBarEnd(p: Omit<InputBarProps, "inputRef">) {
         </>
       )}
       {p.hasChildren && (
-        <button type="button" onClick={p.onToggleChildren} aria-label={p.showChildren ? "Collapse children" : "Expand children"} className="flex shrink-0 items-center justify-center rounded p-1 text-fg-3 transition-colors hover:bg-accent hover:text-fg max-md:size-11" title={p.showChildren ? "Collapse children (⌘L)" : "Expand children (⌘L)"}>
+        <button type="button" onClick={p.onToggleChildren} aria-label={p.showChildren ? "Collapse children" : "Expand children"} className="flex shrink-0 items-center justify-center rounded p-1 text-muted transition-colors hover:bg-accent hover:text-ink max-md:size-11" title={p.showChildren ? "Collapse children (⌘L)" : "Expand children (⌘L)"}>
           <ChevronsUpDown className="h-4 w-4" />
         </button>
       )}
@@ -116,7 +116,7 @@ function InputBarEnd(p: Omit<InputBarProps, "inputRef">) {
   );
 }
 
-const MESSAGE = "py-6 text-center text-sm text-fg-3";
+const MESSAGE = "py-6 text-center text-sm text-muted";
 
 /** Every "there's nothing here" line, in one place: no match, empty, a drill with nothing, the `@` and `/` hints. */
 export function PaletteMessages(p: {
@@ -134,7 +134,7 @@ export function PaletteMessages(p: {
     return (
       <div className="px-4 py-6 text-center" role="status">
         <p className="text-sm font-medium text-ink">{copy.title}</p>
-        <p className="mt-1 text-xs text-fg-3">{copy.hint}</p>
+        <p className="mt-1 text-xs text-muted">{copy.hint}</p>
       </div>
     );
   }
@@ -147,8 +147,8 @@ export function PaletteMessages(p: {
       </div>
     );
   }
-  if (p.atHint) return <p className="px-4 pb-2 text-xs text-fg-3">Type a page name to go there · add a space to search its records (e.g. <span className="font-medium text-primary">@jobs hilton</span>)</p>;
-  if (p.slashHint) return <p className="px-4 pb-2 text-xs text-fg-3">Type a command name to filter (e.g. <span className="font-medium text-primary">/quote</span>)</p>;
+  if (p.atHint) return <p className="px-4 pb-2 text-xs text-muted">Type a page name to go there · add a space to search its records (e.g. <span className="font-medium text-primary">@jobs hilton</span>)</p>;
+  if (p.slashHint) return <p className="px-4 pb-2 text-xs text-muted">Type a command name to filter (e.g. <span className="font-medium text-primary">/quote</span>)</p>;
   return null;
 }
 
@@ -178,7 +178,7 @@ export function PaletteFooter(p: {
 }) {
   if (!p.visible) return null;
   return (
-    <div className={cn("flex flex-wrap items-center gap-3 border-t px-3 py-1.5 text-xs text-fg-3", p.isMobile && "pb-[calc(0.375rem+env(safe-area-inset-bottom))]")}>
+    <div className={cn("flex flex-wrap items-center gap-3 border-t px-3 py-1.5 text-xs text-muted", p.isMobile && "pb-[calc(0.375rem+env(safe-area-inset-bottom))]")}>
       {p.isMobile ? (
         <span>{p.drilling ? "Tap to open · Cancel to close" : "Tap to open"}</span>
       ) : (

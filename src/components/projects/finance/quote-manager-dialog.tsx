@@ -59,7 +59,7 @@ export function QuoteManagerDialog({
           />
         )}
         {open && !clientId && (
-          <p className="t-micro text-fg-4">{ASSIGN_CLIENT_FOR_QUOTES_MESSAGE}</p>
+          <p className="t-micro text-faint">{ASSIGN_CLIENT_FOR_QUOTES_MESSAGE}</p>
         )}
       </DialogContent>
     </Dialog>

@@ -341,7 +341,7 @@ function SendQuoteSummaryOrNote({
 }) {
   if (targetVersion) {
     return (
-      <p className="rounded-[var(--radius)] border border-line px-3 py-2.5 text-sm text-fg-4">
+      <p className="rounded-[var(--radius)] border border-line px-3 py-2.5 text-sm text-faint">
         A pricing summary for v{targetVersion.number} specifically isn&rsquo;t shown here yet — the figures sent are
         v{targetVersion.number}&rsquo;s own current line items, computed fresh at send. Check the Equipment tab while
         viewing v{targetVersion.number} to review them first.
@@ -350,9 +350,9 @@ function SendQuoteSummaryOrNote({
   }
   return (
     <div className="space-y-1 rounded-[var(--radius)] border border-line px-3 py-2.5 text-sm">
-      <p className="t-overline text-fg-3">Summary</p>
-      {subtotal != null && <div className="flex justify-between"><span className="text-fg-4">Subtotal</span><span className="tabular-nums">{formatCurrency(subtotal)}</span></div>}
-      {taxAmount != null && <div className="flex justify-between"><span className="text-fg-4">GST</span><span className="tabular-nums">{formatCurrency(taxAmount)}</span></div>}
+      <p className="t-overline text-muted">Summary</p>
+      {subtotal != null && <div className="flex justify-between"><span className="text-faint">Subtotal</span><span className="tabular-nums">{formatCurrency(subtotal)}</span></div>}
+      {taxAmount != null && <div className="flex justify-between"><span className="text-faint">GST</span><span className="tabular-nums">{formatCurrency(taxAmount)}</span></div>}
       {total != null && <div className="flex justify-between font-medium"><span>Total</span><span className="tabular-nums">{formatCurrency(total)}</span></div>}
     </div>
   );
@@ -435,8 +435,8 @@ function SendQuoteForm({
           </div>
         </div>
         {previewValidUntil != null && (
-          <p className="text-xs text-fg-4">
-            Valid until <span className="font-medium text-fg">{formatDate(new Date(previewValidUntil))}</span>
+          <p className="text-xs text-faint">
+            Valid until <span className="font-medium text-ink">{formatDate(new Date(previewValidUntil))}</span>
           </p>
         )}
 
@@ -453,7 +453,7 @@ function SendQuoteForm({
               allowClear
             />
           ) : (
-            <p className="text-xs text-fg-4">Assign a client to this job to pick a recipient.</p>
+            <p className="text-xs text-faint">Assign a client to this job to pick a recipient.</p>
           )}
         </div>
 
@@ -479,7 +479,7 @@ function SendQuoteForm({
             />
             <span>
               Print this label on the document —{" "}
-              <span className="font-medium text-fg">&ldquo;{currentLabel}&rdquo;</span> will appear next to the version
+              <span className="font-medium text-ink">&ldquo;{currentLabel}&rdquo;</span> will appear next to the version
               number in the PDF header. Off by default: an unexplained label on a client document invites the
               obvious question about what the other options were.
             </span>
@@ -504,7 +504,7 @@ function SendQuoteForm({
           </p>
         )}
 
-        <p className="text-xs text-fg-4">
+        <p className="text-xs text-faint">
           Flow doesn&rsquo;t email clients — this generates the PDF for you to send.
         </p>
       </div>

@@ -173,6 +173,28 @@ export function formatWeekdayDayMonth(
   });
 }
 
+/**
+ * Short weekday + day with the month dropped (AU "Fri, 4"): the start of a same-month range that ends in
+ * `formatWeekdayDayMonth` ("Fri, 4 – Sat, 5 Dec"). Cut from the SAME locale pattern, so both ends punctuate alike
+ * (a hand-built `Fri 4` next to the locale's `Sat, 5 Dec` did not).
+ */
+export function formatWeekdayDay(
+  date: string | Date | number | null | undefined,
+  config: FormatConfig = DEFAULT_FORMAT_CONFIG,
+): string {
+  if (date == null) return "\u2014";
+  const parts = new Intl.DateTimeFormat(config.locale, { weekday: "short", day: "numeric", month: "short" }).formatToParts(new Date(date));
+  const m = parts.findIndex((p) => p.type === "month");
+  if (m < 0) return parts.map((p) => p.value).join("");
+  // Drop the month and the one separator that joins it to its neighbour (before it when it is last).
+  const sep = m === parts.length - 1 ? m - 1 : m + 1;
+  return parts
+    .filter((p, i) => i !== m && !(i === sep && p.type === "literal"))
+    .map((p) => p.value)
+    .join("")
+    .trim();
+}
+
 /** Clock time only (e.g. AU "2:30 pm", or "14:30" for a 24-hour locale): the
  *  hour/minute part of a timestamp, in the org's locale. */
 export function formatTime(

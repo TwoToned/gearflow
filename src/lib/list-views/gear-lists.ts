@@ -13,7 +13,7 @@ export const GEAR_LISTS: { key: GearListKey; label: string; href: string }[] = [
   { key: "kits", label: "Kits", href: "/kits" },
   { key: "locations", label: "Locations", href: "/locations" },
   { key: "maintenance", label: "Maintenance", href: "/maintenance" },
-  { key: "test-tag", label: "Test & tag", href: "/test-and-tag" },
+  { key: "test-tag", label: "Test & Tag", href: "/test-and-tag" },
   { key: "sales-stock", label: "Sales stock", href: "/assets/sales-stock" },
   { key: "overbookings", label: "Overbookings", href: "/overbookings" },
 ];

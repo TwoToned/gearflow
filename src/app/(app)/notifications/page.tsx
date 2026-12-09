@@ -58,14 +58,14 @@ const typeIcons: Record<string, React.ComponentType<{ className?: string }>> = {
 };
 
 const severityBorderColor: Record<string, string> = {
-  error: "border-l-error",
-  warning: "border-l-warning",
+  error: "border-l-red",
+  warning: "border-l-warn",
   info: "border-l-info",
 };
 
 const severityBgAccent: Record<string, string> = {
-  error: "bg-error/5",
-  warning: "bg-warning/5",
+  error: "bg-red/5",
+  warning: "bg-warn/5",
   info: "bg-transparent",
 };
 
@@ -246,7 +246,7 @@ export default function NotificationsPage() {
               </Badge>
             )}
             {warningCount > 0 && (
-              <Badge className="bg-warning-subtle text-warning text-xs">
+              <Badge className="bg-warn-soft text-warn text-xs">
                 {warningCount} warning{warningCount !== 1 ? "s" : ""}
               </Badge>
             )}
@@ -263,11 +263,11 @@ export default function NotificationsPage() {
       {!isLoading && unreadCount === 0 && (
         <FadeIn delay={0.1}>
           <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-success/10 mb-4">
-              <CheckCheck className="h-6 w-6 text-success" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-ok/10 mb-4">
+              <CheckCheck className="h-6 w-6 text-ok" />
             </div>
-            <p className="text-sm font-medium text-fg">All caught up</p>
-            <p className="text-xs text-fg-3 mt-1 max-w-xs">
+            <p className="text-sm font-medium text-ink">All caught up</p>
+            <p className="text-xs text-muted mt-1 max-w-xs">
               No pending notifications. We&apos;ll alert you when something needs your attention.
             </p>
           </div>
@@ -286,13 +286,13 @@ export default function NotificationsPage() {
               return (
                 <StaggerItem key={n.id}>
                   <div
-                    className={`group flex items-start gap-4 rounded-lg border-l-2 ${severityBorderColor[n.severity] || "border-l-fg-3"} ${severityBgAccent[n.severity] || ""} px-4 py-3 cursor-pointer transition-colors hover:bg-bg-surface`}
+                    className={`group flex items-start gap-4 rounded-lg border-l-2 ${severityBorderColor[n.severity] || "border-l-muted"} ${severityBgAccent[n.severity] || ""} px-4 py-3 cursor-pointer transition-colors hover:bg-card`}
                     onClick={() => {
                       dismiss(n.id);
                       router.push(n.href);
                     }}
                   >
-                    <div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${n.severity === "error" ? "bg-error/10" : n.severity === "warning" ? "bg-warning/10" : "bg-primary/10"}`}>
+                    <div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${n.severity === "error" ? "bg-red/10" : n.severity === "warning" ? "bg-warn/10" : "bg-primary/10"}`}>
                       <Icon className={`h-4 w-4 ${colorStyles.text}`} />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -302,8 +302,8 @@ export default function NotificationsPage() {
                           {DERIVED_TYPE_LABELS[n.type] || n.type}
                         </Badge>
                       </div>
-                      <p className="text-xs text-fg-3 mt-0.5 truncate">{n.description}</p>
-                      <p className="text-xs text-fg-3 mt-1">
+                      <p className="text-xs text-muted mt-0.5 truncate">{n.description}</p>
+                      <p className="text-xs text-muted mt-1">
                         {formatDistanceToNow(new Date(n.timestamp), { addSuffix: true })}
                       </p>
                     </div>

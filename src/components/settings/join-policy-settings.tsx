@@ -60,7 +60,7 @@ export function JoinPolicySettings() {
     return () => window.removeEventListener("beforeunload", guard);
   }, [isDirty]);
 
-  if (isLoading) return <div className="h-24 animate-pulse rounded-md bg-bg-inset" />;
+  if (isLoading) return <div className="h-24 animate-pulse rounded-md bg-paper-2" />;
 
   return (
     <div className="space-y-3">

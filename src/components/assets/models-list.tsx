@@ -7,7 +7,7 @@ import { Download, DollarSign, Upload } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { BulkAssignChecksDialog, BulkRateUpdateDialog } from "@/components/assets/model-bulk-dialogs";
 import { CSVImportDialog } from "@/components/assets/csv-import-dialog";
-import { MediaThumbnail } from "@/components/media/media-thumbnail";
+import { ListThumb } from "@/components/media/list-thumb";
 import { gearListSwitchMenu } from "@/lib/list-views/gear-lists";
 import { ListPage } from "@/components/ui/list-page";
 import type { ListPrimary } from "@/components/ui/list-page-parts";
@@ -121,6 +121,7 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
   const [dialog, setDialog] = React.useState<Dialog>(null);
   const [bulkIds, setBulkIds] = React.useState<Set<string>>(new Set());
   const photos = React.useMemo(() => new Map(items.map((m) => [m.id, m.media])), [items]);
+  const categoryNames = React.useMemo(() => new Map(items.map((m) => [m.id, m.category?.name])), [items]);
 
   useKeyboardShortcut("n", () => canCreate && router.push("/assets/models?new-model=1")); // the model sheet (ModelSheetHost, in the assets layout)
 
@@ -187,7 +188,7 @@ function ModelsListInner({ orgId }: { orgId: string | undefined }) {
         loading={isLoading}
         itemHeader={MODEL_ITEM_HEADER}
         itemSortKey={MODEL_ITEM_SORT_KEY}
-        leading={(row) => <MediaThumbnail url={photos.get(row.id)?.url} thumbnailUrl={photos.get(row.id)?.thumbnailUrl} alt={row.title} size={32} />}
+        leading={(row) => <ListThumb photo={photos.get(row.id)} category={categoryNames.get(row.id)} alt={row.title} />}
         primary={primary}
         pageMenu={pageMenu}
         bulk={(ids) =>

@@ -24,7 +24,7 @@ function Meta({ parts }: { parts: { text: string; alert?: boolean; warn?: boolea
   const out: ReactNode[] = [];
   parts.forEach((p, i) => {
     out.push(
-      <span key={i} className={p.alert ? "text-error" : p.warn ? "text-warn" : undefined}>
+      <span key={i} className={p.alert ? "text-red-text" : p.warn ? "text-warn" : undefined}>
         {" · "}
         {p.text}
       </span>,

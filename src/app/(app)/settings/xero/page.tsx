@@ -103,7 +103,7 @@ export default function XeroSettingsPage() {
     return (
       <FormSection title="Xero" description="Connect Xero to push draft invoices and resolve account coding.">
         <SettingsCard>
-          <p className="t-body text-fg-3">
+          <p className="t-body text-muted">
             Xero isn&apos;t configured on this deployment yet — an admin needs to set
             <code className="mx-1 rounded bg-paper-2 px-1 py-0.5 t-micro">XERO_CLIENT_ID</code>
             and
@@ -153,7 +153,7 @@ export default function XeroSettingsPage() {
           >
             <SettingsCard>
               <div className="flex items-center justify-between gap-4">
-                <div className="t-micro text-fg-3">
+                <div className="t-micro text-muted">
                   {accountOptions.length} accounts, {taxRateOptions.length} tax rates
                   {integration?.cacheRefreshedAt ? ` — refreshed ${formatDateWithTime(new Date(integration.cacheRefreshedAt))}` : " — never refreshed"}
                   {integration?.cacheError && <span className="block text-destructive">Last refresh failed: {integration.cacheError}</span>}
@@ -173,7 +173,7 @@ export default function XeroSettingsPage() {
           >
             <SettingsCard>
               <div className="flex items-center justify-between gap-4">
-                <div className="t-micro text-fg-3">
+                <div className="t-micro text-muted">
                   {integration?.paymentsSyncedAt ? `Last checked ${formatDateWithTime(new Date(integration.paymentsSyncedAt))}` : "Not checked yet"}
                 </div>
                 <RequirePermission resource="invoice" action="xero_push">
@@ -221,7 +221,7 @@ export default function XeroSettingsPage() {
                 <div className="grid gap-3 sm:grid-cols-3">
                   {SERVICE_TYPES.map((s) => (
                     <div key={s.key} className="space-y-1">
-                      <Label className="t-micro text-fg-3">{s.label}</Label>
+                      <Label className="t-micro text-muted">{s.label}</Label>
                       <ComboboxPicker
                         value={serviceDefaults[s.key] ?? ""}
                         onChange={(v) => setServiceDefaults((prev) => ({ ...prev, [s.key]: v }))}
@@ -268,7 +268,7 @@ export default function XeroSettingsPage() {
 
           <FormSection title="Invoice numbering" description="Configured on Settings -> Billing (same format engine as job numbers, namespaced separately). Default: INV-%YYYY-%SEQ, yearly reset, 4 digits.">
             <SettingsCard>
-              <p className="t-micro text-fg-3">
+              <p className="t-micro text-muted">
                 Format editing lives on <a className="underline" href="/settings/billing">Settings → Billing</a>, with the currency and default tax rate.
               </p>
             </SettingsCard>

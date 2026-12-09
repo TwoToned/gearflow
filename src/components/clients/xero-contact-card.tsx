@@ -69,7 +69,7 @@ export function XeroContactCard({ clientId, xeroContactId, xeroContactName }: Xe
   if (xeroContactId && !results) {
     return (
       <div className="space-y-2 text-table-cell">
-        <div className="flex items-center gap-1.5 text-fg">
+        <div className="flex items-center gap-1.5 text-ink">
           <Link2 className="h-3.5 w-3.5 text-muted" />
           <span className="font-medium">{xeroContactName ?? xeroContactId}</span>
         </div>
@@ -115,7 +115,7 @@ export function XeroContactCard({ clientId, xeroContactId, xeroContactName }: Xe
           {results.map((r) => (
             <li key={r.ContactID} className="flex items-center justify-between gap-2 rounded-[var(--r)] border border-line px-2 py-1.5 text-table-cell">
               <div className="min-w-0">
-                <p className="truncate font-medium text-fg">{r.Name}</p>
+                <p className="truncate font-medium text-ink">{r.Name}</p>
                 {r.EmailAddress && <p className="truncate text-caption text-muted">{r.EmailAddress}</p>}
               </div>
               <Button

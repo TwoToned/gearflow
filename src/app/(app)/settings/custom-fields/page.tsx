@@ -168,7 +168,7 @@ function FieldDialog({
             <div className="space-y-2">
               <Label htmlFor="cf-key">Key</Label>
               <Input id="cf-key" {...form.register("fieldKey")} className="font-mono text-sm" />
-              <p className="text-[11px] text-fg-4">
+              <p className="text-[11px] text-faint">
                 Stable identifier — auto-filled from the label{label ? "" : ""}. Can&apos;t change later.
               </p>
               {form.formState.errors.fieldKey && (
@@ -285,9 +285,9 @@ export default function CustomFieldsSettingsPage() {
       </SettingsHeaderActions>
 
       {isLoading ? (
-        <p className="text-sm text-fg-3">Loading…</p>
+        <p className="text-sm text-muted">Loading…</p>
       ) : list.length === 0 ? (
-        <div className="rounded-md border bg-bg-surface p-6 text-center text-sm text-fg-3">
+        <div className="rounded-md border bg-card p-6 text-center text-sm text-muted">
           No custom fields yet. Add one and it&apos;ll appear on every asset&apos;s
           create and edit form.
         </div>
@@ -295,15 +295,15 @@ export default function CustomFieldsSettingsPage() {
         <div className="rounded-md border divide-y">
           {list.map((def) => (
             <div key={def.id} className="flex items-center gap-3 px-3 py-2.5">
-              <GripVertical className="size-4 shrink-0 text-fg-4" />
+              <GripVertical className="size-4 shrink-0 text-faint" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium">{def.label}</span>
-                  <code className="rounded bg-bg-inset px-1 text-[11px] text-fg-3">
+                  <code className="rounded bg-paper-2 px-1 text-[11px] text-muted">
                     {def.fieldKey}
                   </code>
                   {!def.isActive && (
-                    <Badge status="neutral" className="text-fg-4">Hidden</Badge>
+                    <Badge status="neutral" className="text-faint">Hidden</Badge>
                   )}
                   {def.required && (
                     <Badge status="neutral" className="border-amber-500/40 text-amber-600">
@@ -311,7 +311,7 @@ export default function CustomFieldsSettingsPage() {
                     </Badge>
                   )}
                 </div>
-                <div className="text-xs text-fg-4">
+                <div className="text-xs text-faint">
                   {FIELD_TYPES.find((t) => t.value === def.fieldType)?.label ?? def.fieldType}
                   {def.fieldType === "SELECT" && def.options.length > 0
                     ? ` · ${def.options.length} option${def.options.length === 1 ? "" : "s"}`

@@ -77,7 +77,7 @@ export function ScanPage() {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center">
         <h2 className="t-title">Access Denied</h2>
-        <p className="mt-2 t-body text-fg-3">You don&apos;t have permission to scan.</p>
+        <p className="mt-2 t-body text-muted">You don&apos;t have permission to scan.</p>
       </div>
     );
   }
@@ -185,7 +185,7 @@ function ScanHeader({ isMobile, subtitle, primary, pageMenu }: { isMobile: boole
   return (
     <header className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
-        <h1 className="font-display text-page-title font-extrabold leading-tight tracking-tight text-ink">Scan</h1>
+        <h1 className="t-page-title text-ink">Scan</h1>
         {isMobile ? <p className="text-caption text-muted">{subtitle}</p> : null}
       </div>
       {isMobile ? null : primary}

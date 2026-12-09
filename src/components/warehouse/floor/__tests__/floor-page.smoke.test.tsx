@@ -90,7 +90,7 @@ describe("FloorPage (desktop)", () => {
     await userEvent.type(screen.getByLabelText("Scan input"), "2343{Enter}");
     expect(screen.getByText("#2343 · Expo")).toBeTruthy();
     expect(document.getElementById("floor-card-p3")?.getAttribute("data-ringed")).toBe("true");
-    await userEvent.click(screen.getByRole("button", { name: /^All/ }));
+    await userEvent.click(screen.getByRole("tab", { name: /^All/ }));
     expect(replace).toHaveBeenLastCalledWith("/warehouse?scope=all", { scroll: false });
   });
 

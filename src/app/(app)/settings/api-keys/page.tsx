@@ -277,8 +277,8 @@ function buildApiKeyColumns({
             <span className="font-medium">{key.name}</span>
             {key.origin === "oauth" && <Badge status="neutral">OAuth</Badge>}
           </div>
-          <p className="mt-0.5 font-mono text-xs text-fg-3">{key.prefix}…</p>
-          {key.oauthClientName && <p className="mt-0.5 text-xs text-fg-3">Connected app: {key.oauthClientName}</p>}
+          <p className="mt-0.5 font-mono text-xs text-muted">{key.prefix}…</p>
+          {key.oauthClientName && <p className="mt-0.5 text-xs text-muted">Connected app: {key.oauthClientName}</p>}
         </div>
       ),
     },
@@ -325,10 +325,10 @@ function buildApiKeyColumns({
 
 function ScopesCell({ keyRow }: { keyRow: ApiKeyRow }) {
   const scopes = JSON.parse(keyRow.scopes || "[]") as string[];
-  if (scopes.length === 0) return <span className="text-fg-3">None</span>;
+  if (scopes.length === 0) return <span className="text-muted">None</span>;
   if (scopes.includes("*")) return <Badge status="primary">All scopes</Badge>;
   return (
-    <span className="text-xs text-fg-3">
+    <span className="text-xs text-muted">
       {scopes.length} scope{scopes.length !== 1 ? "s" : ""}
       {keyRow.noFinancials ? " · no financials" : ""}
     </span>
@@ -414,7 +414,7 @@ function ApiKeyListCard({
             </SettingsHeaderActions>
           )}
 
-          <div className="rounded-lg bg-bg-surface surface-ring overflow-hidden">
+          <div className="rounded-lg bg-card surface-ring overflow-hidden">
             <ApiKeyListBody keys={keys} cols={cols} isLoading={isLoading} canManage={canManage} />
           </div>
         </div>
@@ -436,7 +436,7 @@ function ApiKeyListBody({
 }) {
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-12 text-fg-3">
+      <div className="flex items-center justify-center py-12 text-muted">
         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
         Loading...
       </div>
@@ -444,7 +444,7 @@ function ApiKeyListBody({
   }
   if (keys.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-12 text-fg-3">
+      <div className="flex flex-col items-center justify-center py-12 text-muted">
         <KeyRound className="mb-2 h-8 w-8 opacity-50" />
         <p className="font-medium">No API keys yet</p>
         <p className="mt-1 text-xs">

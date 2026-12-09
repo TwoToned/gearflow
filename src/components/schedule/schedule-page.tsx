@@ -17,7 +17,7 @@ import { useStableNow } from "@/hooks/use-stable-now";
 import { useActiveOrganization, useSession } from "@/lib/auth-client";
 import { keyOfMs, localDayKey } from "@/lib/crew-planner";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
-import { jobsWord, phoneDayOf, rangeQueryMs, scheduleCsv, type ScheduleJob } from "@/lib/schedule";
+import { phoneDayOf, rangeQueryMs, scheduleCsv, type ScheduleJob } from "@/lib/schedule";
 import { useJobSheetFacts, useSubHireRequests } from "./use-schedule-extras";
 import { cellAt, gearCsv, shortModelsOnDay } from "@/lib/schedule-gear";
 import { parseCell } from "@/lib/schedule-url";
@@ -30,7 +30,7 @@ import { JobsTimeline, type JobSelection } from "./jobs-timeline";
 import { PhoneGear } from "./phone-gear";
 import { PhoneSchedule } from "./phone-schedule";
 import { DaySheet, JobSheet } from "./schedule-sheets";
-import { rangeLabel, ScheduleToolbar } from "./schedule-toolbar";
+import { ScheduleToolbar } from "./schedule-toolbar";
 import { useGearBulk } from "./use-gear-bulk";
 import { useScheduleActions } from "./use-schedule-actions";
 import { useScheduleBulk } from "./use-schedule-bulk";
@@ -81,7 +81,7 @@ function ScheduleInner({ orgId }: { orgId: string | undefined }) {
 
   return (
     <div className="space-y-4">
-      <ListHead title="Schedule" headWords={headWords} subline={subline(url, read)} pageMenu={act.pageMenu} primary={act.primary} />
+      <ListHead title="Schedule" headWords={headWords} pageMenu={act.pageMenu} primary={act.primary} />
       <Strip url={url} read={read} />
       <ScheduleToolbar url={url} defs={read.defs} phone={phone} />
       {url.mode === "gear" ? (
@@ -96,18 +96,6 @@ function ScheduleInner({ orgId }: { orgId: string | undefined }) {
       <GateDialogs bulk={bulk} />
     </div>
   );
-}
-
-/** `10 – 16 Nov · 9 jobs · 2 clash` or `10 – 16 Nov · 16 models · 1 short`, once the data is in. */
-function subline(url: ScheduleUrl, read: Read): string | undefined {
-  if (url.mode === "gear") {
-    if (!read.gear.data) return undefined;
-    const short = read.gear.counts?.short ?? 0;
-    return `${rangeLabel(url.range)} · ${read.gear.filtered.length} models${short > 0 ? ` · ${short} short` : ""}`;
-  }
-  if (!read.jobs.data) return undefined;
-  const clashes = read.jobs.counts?.clashes ?? 0;
-  return `${rangeLabel(url.range)} · ${jobsWord(read.jobs.filtered.length)}${clashes > 0 ? ` · ${clashes} clash` : ""}`;
 }
 
 function Strip({ url, read }: { url: ScheduleUrl; read: Read }) {

@@ -81,7 +81,7 @@ function ThreadRow({ orgId, thread, members, allowBlocking }: { orgId: string; t
           <b className="text-ink">{author}</b>
           <span className="text-faint">{timeAgo(thread.createdAt)}</span>
           {mentionIds.length > 0 && <MentionChips ids={mentionIds} members={members} />}
-          {!!thread.isBlocking && !resolved && <span className="font-medium text-error">● Blocking · holds prep</span>}
+          {!!thread.isBlocking && !resolved && <span className="font-medium text-red-text">● Blocking · holds prep</span>}
           {resolved && <span className="text-faint">Resolved</span>}
         </div>
         {first && <p className="whitespace-pre-wrap break-words text-ui-text">{first.body}</p>}
@@ -187,7 +187,7 @@ function Composer({ projectId, members, allowBlocking }: { projectId: string; me
             type="button"
             aria-pressed={blocking}
             onClick={() => setBlocking((b) => !b)}
-            className={cn(bit, blocking ? "font-medium text-error" : "text-muted hover:text-ink")}
+            className={cn(bit, blocking ? "font-medium text-red-text" : "text-muted hover:text-ink")}
           >
             {blocking ? "● Blocking · holds prep & dispatch" : "○ Blocking"}
           </button>

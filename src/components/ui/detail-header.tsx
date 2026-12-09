@@ -209,7 +209,7 @@ function TitleBlock({
           </Link>
         ) : null}
         {number ? <span className="t-mono text-table-cell text-muted">{number}</span> : null}
-        <h1 className="font-display text-page-title font-extrabold leading-tight tracking-tight text-ink">{title}</h1>
+        <h1 className="t-page-title text-ink">{title}</h1>
         <StatusWord status={status} />
         {lock ? <LockGlyph lock={lock} /> : null}
       </div>

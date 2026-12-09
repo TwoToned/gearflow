@@ -136,7 +136,7 @@ export function ReturningMode({ orgId, now, isMobile, state, update }: {
     <div className="flex flex-col gap-4">
       <header className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-page-title font-extrabold leading-tight tracking-tight text-ink">
+          <h1 className="t-page-title text-ink">
             {/* Nothing is known while the board loads: no `0 out` / `0 jobs` that the data would contradict a moment later. */}
             Returning {isLoading ? null : <span className="text-muted">· {totals.out} out</span>}
           </h1>

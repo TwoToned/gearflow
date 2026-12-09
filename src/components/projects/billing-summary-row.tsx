@@ -103,9 +103,9 @@ export function BillingSummaryRow({
 
   return (
     <div className="flex items-baseline justify-between gap-2">
-      <span className="text-xs text-fg-3">Billed as</span>
+      <span className="text-xs text-muted">Billed as</span>
       <div className="flex items-center gap-1.5">
-        <span className="tabular-nums text-xs text-fg-2">
+        <span className="tabular-nums text-xs text-ink-2">
           {summary.weeks} wk {summary.days} d
         </span>
         {summary.edited && (
@@ -124,7 +124,7 @@ export function BillingSummaryRow({
               type="button"
               onClick={openDialog}
               aria-label="Edit billing period"
-              className="text-xs text-fg-4 underline-offset-2 transition-colors hover:text-fg-2 hover:underline"
+              className="text-xs text-faint underline-offset-2 transition-colors hover:text-ink-2 hover:underline"
             >
               change
             </button>

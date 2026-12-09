@@ -54,9 +54,9 @@ function RequestRow(p: {
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-center gap-2">
           <p className="truncate text-sm font-medium">{request.name || request.email}</p>
-          {request.name && <span className="truncate text-xs text-fg-3">{request.email}</span>}
+          {request.name && <span className="truncate text-xs text-muted">{request.email}</span>}
         </div>
-        <p className="text-xs text-fg-3">{formatDate(new Date(request.createdAt))}</p>
+        <p className="text-xs text-muted">{formatDate(new Date(request.createdAt))}</p>
       </div>
       <RoleSelect value={p.role} onChange={p.onRole} />
       <Button size="sm" variant="line" aria-label={`Approve ${request.email}`} onClick={p.onApprove} disabled={p.busy}>
@@ -147,10 +147,10 @@ export function JoinRequestApprovals() {
   const list = (requests ?? []) as JoinRequest[];
   const bulk = useBulk(list, roleOverrides, refetch);
 
-  if (isLoading) return <div className="h-20 animate-pulse rounded-md bg-bg-inset" />;
+  if (isLoading) return <div className="h-20 animate-pulse rounded-md bg-paper-2" />;
   if (list.length === 0) {
     return (
-      <div className="py-6 text-center text-sm text-fg-3">
+      <div className="py-6 text-center text-sm text-muted">
         <Clock className="mx-auto mb-2 h-8 w-8 opacity-50" />
         No pending join requests.
       </div>

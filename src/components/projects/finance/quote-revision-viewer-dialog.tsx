@@ -170,7 +170,7 @@ function NoSnapshotDialog({
         <DialogHeader>
           <DialogTitle>Quote v{quote.version}</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-fg-4">
+        <p className="text-sm text-faint">
           Sent before version history — the PDF is the record.
         </p>
         <PdfDownloadLink quoteId={quote.id} pdfFileId={quote.pdfFileId} className="w-fit" />
@@ -231,11 +231,11 @@ function DiffTotalsSummary({ diff }: { diff: Diff }) {
   return (
     <div className="grid grid-cols-1 gap-3 rounded-[var(--radius)] border border-line p-3 text-sm sm:grid-cols-3">
       <div>
-        <p className="text-xs text-fg-4">Subtotal</p>
+        <p className="text-xs text-faint">Subtotal</p>
         <p className="tabular-nums">{money(diff.before?.subtotal)} → {money(diff.after?.subtotal)}</p>
       </div>
       <div>
-        <p className="text-xs text-fg-4">Total</p>
+        <p className="text-xs text-faint">Total</p>
         <p className="tabular-nums">{money(diff.before?.total)} → {money(diff.after?.total)}</p>
       </div>
       <MarginCell before={diff.before?.margin} after={diff.after?.margin} />
@@ -248,7 +248,7 @@ function MarginCell({ before, after }: { before: number | null | undefined; afte
   if (before == null && after == null) return null;
   return (
     <div>
-      <p className="text-xs text-fg-4">Margin</p>
+      <p className="text-xs text-faint">Margin</p>
       <p className="tabular-nums">{money(before)} → {money(after)}</p>
     </div>
   );
@@ -257,8 +257,8 @@ function MarginCell({ before, after }: { before: number | null | undefined; afte
 function DiffRowList({ diff }: { diff: Diff }) {
   return (
     <div className="max-h-72 space-y-1.5 overflow-y-auto">
-      {!diff && <p className="text-sm text-fg-4">Loading…</p>}
-      {diff && diff.rows.length === 0 && <p className="text-sm text-fg-4">No changes.</p>}
+      {!diff && <p className="text-sm text-faint">Loading…</p>}
+      {diff && diff.rows.length === 0 && <p className="text-sm text-faint">No changes.</p>}
       {diff?.rows.map((row) => (
         <div
           key={`${row.entityType}:${row.entityId}`}
@@ -269,7 +269,7 @@ function DiffRowList({ diff }: { diff: Diff }) {
             <span className="truncate">{row.label}</span>
           </span>
           {(row.beforePrice != null || row.afterPrice != null) && (
-            <span className="shrink-0 tabular-nums text-fg-4">
+            <span className="shrink-0 tabular-nums text-faint">
               {money(row.beforePrice)} → {money(row.afterPrice)}
             </span>
           )}

@@ -6,7 +6,7 @@ import type { DetailHeaderProps } from "@/components/ui/detail-header";
 import type { ActionItem, ActionMenuSpec } from "@/lib/primitives/types";
 import type { LabelIndexEntry } from "@/lib/pdfme/container-labels";
 import { getStatusIntent } from "@/lib/status-colors";
-import { formatDateDayMonth, formatWeekday, formatWeekdayDayMonth } from "@/lib/formatters";
+import { formatDateDayMonth, formatWeekdayDay, formatWeekdayDayMonth } from "@/lib/formatters";
 import { labelGroup } from "@/lib/warehouse-label-items";
 import { ALL_PROJECT_STATUSES, nextStage, progressFor, projectStatusLabel } from "@/lib/job-lifecycle";
 
@@ -252,7 +252,7 @@ export function rentalDatesLabel(start: string | null | undefined, end: string |
   if (!range) return null;
   const { s, e, days } = range;
   const sameMonth = s.getFullYear() === e.getFullYear() && s.getMonth() === e.getMonth();
-  const from = sameMonth ? `${formatWeekday(s)} ${s.getDate()}` : formatWeekdayDayMonth(s);
+  const from = sameMonth ? formatWeekdayDay(s) : formatWeekdayDayMonth(s);
   const span = days === 1 ? formatWeekdayDayMonth(s) : `${from} – ${formatWeekdayDayMonth(e)}`;
   return `${span} · ${days} ${days === 1 ? "day" : "days"}`;
 }

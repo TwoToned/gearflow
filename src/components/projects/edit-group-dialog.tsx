@@ -182,7 +182,7 @@ function EditGroupDialogBody({
           {!locked && group.suggestedPrice != null && (
             <button
               type="button"
-              className="text-xs text-fg-3 hover:text-fg transition-colors"
+              className="text-xs text-muted hover:text-ink transition-colors"
               onClick={() => setPrice(String(Number(group.suggestedPrice)))}
             >
               Suggested: {formatCurrency(Number(group.suggestedPrice))}

@@ -377,7 +377,7 @@ function CountrySelectField({
           ))}
         </SelectContent>
       </Select>
-      <p className="flex items-start gap-1.5 text-xs text-fg-3">
+      <p className="flex items-start gap-1.5 text-xs text-muted">
         <Lock className="mt-0.5 h-3 w-3 flex-none" aria-hidden />
         {lockedPrefix}Permanent. It sets your currency, tax, paper size and date format, so it
         can&apos;t be changed once you&apos;re running. Everything else on this page can.
@@ -443,7 +443,7 @@ function CountryAutofillSection({
           value={businessNumber}
           onChange={(e) => onBusinessNumberChange(e.target.value)}
         />
-        <p className="text-xs text-fg-3">Your business number. Prints on every tax invoice.</p>
+        <p className="text-xs text-muted">Your business number. Prints on every tax invoice.</p>
       </div>
     </div>
   );

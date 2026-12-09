@@ -25,17 +25,17 @@ export function MediaThumbnail({
   if (!src) {
     return (
       <div
-        className={`flex items-center justify-center rounded-md bg-bg-inset ${className}`}
+        className={`flex items-center justify-center rounded-md bg-paper-2 ${className}`}
         style={{ width: size, height: size }}
       >
-        <ImageIcon className="h-4 w-4 text-fg-3" />
+        <ImageIcon className="h-4 w-4 text-muted" />
       </div>
     );
   }
 
   return (
     <div
-      className={`overflow-hidden rounded-md bg-bg-inset ${className} ${onClick ? "cursor-pointer" : ""}`}
+      className={`overflow-hidden rounded-md bg-paper-2 ${className} ${onClick ? "cursor-pointer" : ""}`}
       style={{ width: size, height: size }}
       onClick={onClick}
     >

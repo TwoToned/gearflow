@@ -160,7 +160,7 @@ export default function CheckItemsPage() {
         <div>
           <span className="font-medium">{item.label as string}</span>
           {item.description ? (
-            <p className="mt-0.5 text-xs text-fg-3 line-clamp-1">
+            <p className="mt-0.5 text-xs text-muted line-clamp-1">
               {item.description as string}
             </p>
           ) : null}
@@ -264,14 +264,14 @@ export default function CheckItemsPage() {
           />
         )}
 
-        <div className="rounded-lg bg-bg-surface surface-ring overflow-hidden">
+        <div className="rounded-lg bg-card surface-ring overflow-hidden">
           {isLoading ? (
-            <div className="flex items-center justify-center py-12 text-fg-3">
+            <div className="flex items-center justify-center py-12 text-muted">
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               Loading...
             </div>
           ) : filtered.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-fg-3">
+            <div className="flex flex-col items-center justify-center py-12 text-muted">
               <ClipboardCheck className="mb-2 h-8 w-8 opacity-50" />
               <p className="font-medium">
                 {items.length === 0 ? "No check items yet" : "No matching items"}
@@ -307,7 +307,7 @@ export default function CheckItemsPage() {
                           <div>
                             <span className="font-medium">{item.label as string}</span>
                             {item.description ? (
-                              <p className="mt-0.5 text-xs text-fg-3 line-clamp-1">
+                              <p className="mt-0.5 text-xs text-muted line-clamp-1">
                                 {item.description as string}
                               </p>
                             ) : null}
@@ -319,10 +319,10 @@ export default function CheckItemsPage() {
                             {TYPE_LABELS[type]}
                           </Badge>
                         </TableCell>
-                        <TableCell className="hidden sm:table-cell text-fg-3 text-sm">
+                        <TableCell className="hidden sm:table-cell text-muted text-sm">
                           {(item.category as string) || "—"}
                         </TableCell>
-                        <TableCell className="hidden md:table-cell text-fg-3 text-sm">
+                        <TableCell className="hidden md:table-cell text-muted text-sm">
                           {count?.modelCheckItems ?? 0} model{(count?.modelCheckItems ?? 0) !== 1 ? "s" : ""}
                         </TableCell>
                         {(canEdit || canDelete) && (
@@ -551,7 +551,7 @@ function CheckItemDialog({
           {/* Measurement-specific fields */}
           {watchType === "MEASUREMENT" && (
             <div className="space-y-3 rounded-md border border-border p-3">
-              <p className="text-xs font-medium text-fg-2">Measurement Thresholds</p>
+              <p className="text-xs font-medium text-ink-2">Measurement Thresholds</p>
               <div className="space-y-1.5">
                 <Label>Unit</Label>
                 <Input
@@ -584,7 +584,7 @@ function CheckItemDialog({
                   {form.formState.errors.measurementMin.message}
                 </p>
               )}
-              <p className="text-xs text-fg-3">
+              <p className="text-xs text-muted">
                 Values within range auto-pass. Values outside auto-fail.
               </p>
             </div>
@@ -594,7 +594,7 @@ function CheckItemDialog({
           {watchType === "DROPDOWN" && (
             <div className="space-y-3 rounded-md border border-border p-3">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-fg-2">Dropdown Options</p>
+                <p className="text-xs font-medium text-ink-2">Dropdown Options</p>
                 <Button
                   type="button"
                   variant="line"
@@ -606,14 +606,14 @@ function CheckItemDialog({
                 </Button>
               </div>
               {fields.length === 0 && (
-                <p className="text-xs text-fg-3">
+                <p className="text-xs text-muted">
                   Add at least 2 options. Mark options as &quot;Fail&quot; to trigger fail results.
                 </p>
               )}
               <div className="space-y-2">
                 {fields.map((field, index) => (
                   <div key={field.id} className="flex items-center gap-2">
-                    <GripVertical className="h-3.5 w-3.5 shrink-0 text-fg-3" />
+                    <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted" />
                     <Input
                       {...form.register(`dropdownOptions.${index}.label`)}
                       placeholder="Option label"

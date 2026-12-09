@@ -365,7 +365,7 @@ function LogoUploadField({
               </button>
             </>
           ) : (
-            <ImageIcon className="h-6 w-6 text-fg-3" aria-hidden />
+            <ImageIcon className="h-6 w-6 text-muted" aria-hidden />
           )}
         </div>
         <label htmlFor={inputId} className="cursor-pointer">
@@ -387,7 +387,7 @@ function LogoUploadField({
           />
         </label>
       </div>
-      <p className="text-xs text-fg-3">{description}</p>
+      <p className="text-xs text-muted">{description}</p>
     </div>
   );
 }
@@ -474,7 +474,7 @@ function ColorField({
             type="button"
             onClick={() => onChange(defaultValue)}
             aria-label={`Reset ${label.toLowerCase()} to default`}
-            className="text-fg-3 hover:text-ink"
+            className="text-muted hover:text-ink"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -533,7 +533,7 @@ function HeaderPreview({
 
   return (
     <div className="rounded-[var(--r)] border-2 border-line-2 bg-white p-5" data-testid="header-preview">
-      <p className="mb-3 text-[11px] uppercase tracking-wide text-fg-3">Preview — how your quote header prints</p>
+      <p className="mb-3 text-[11px] uppercase tracking-wide text-muted">Preview — how your quote header prints</p>
       <div className="flex items-start justify-between gap-4">
         <div className={showIcon ? "flex items-center gap-2.5" : "flex flex-col items-start gap-1.5"}>
           {showLogo && (
@@ -549,7 +549,7 @@ function HeaderPreview({
               {orgName}
             </p>
             {detailLines.map((line) => (
-              <p key={line} className="text-[11px] text-fg-3">
+              <p key={line} className="text-[11px] text-muted">
                 {line}
               </p>
             ))}
@@ -559,8 +559,8 @@ function HeaderPreview({
           <p className="text-lg font-bold" style={{ color: documentColor }}>
             QUOTE
           </p>
-          <p className="text-[11px] text-fg-3">Q-2024-0001</p>
-          <p className="text-[11px] text-fg-3">{today}</p>
+          <p className="text-[11px] text-muted">Q-2024-0001</p>
+          <p className="text-[11px] text-muted">{today}</p>
         </div>
       </div>
     </div>

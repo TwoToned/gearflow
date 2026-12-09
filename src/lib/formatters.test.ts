@@ -356,3 +356,13 @@ describe("timezone-pinned day roles + number/time roles (locale ratchet)", () =>
     expect(formatNumber(null)).toBe("\u2014");
   });
 });
+
+describe("formatWeekdayDay", () => {
+  it("is formatWeekdayDayMonth with the month cut out, punctuation kept", async () => {
+    const { formatWeekdayDay, formatWeekdayDayMonth } = await import("./formatters");
+    const d = new Date(2026, 11, 4);
+    const full = formatWeekdayDayMonth(d);
+    expect(formatWeekdayDay(d)).toBe(full.replace(/\s*Dec\.?$/, ""));
+    expect(formatWeekdayDay(d, { ...DEFAULT_FORMAT_CONFIG, locale: "en-US" })).toBe("Fri, 4");
+  });
+});

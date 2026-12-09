@@ -76,7 +76,7 @@ export function FinanceStrip({
       </div>
     );
   }
-  if (!clientId) return <p className="t-micro text-fg-4">{ASSIGN_CLIENT_FOR_QUOTES_MESSAGE}</p>;
+  if (!clientId) return <p className="t-micro text-faint">{ASSIGN_CLIENT_FOR_QUOTES_MESSAGE}</p>;
   const versionContext: QuoteRailVersionContext = {
     versions: versions.map((v) => ({ id: v.id, number: v.number, label: v.label })),
     viewing: isViewingVersion && viewingVersion ? { id: viewingVersion.id, number: viewingVersion.number, label: viewingVersion.label } : null,

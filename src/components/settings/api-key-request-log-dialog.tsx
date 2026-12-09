@@ -52,12 +52,12 @@ export function RequestLogDialog({
         </DialogHeader>
 
         {isLoading ? (
-          <div className="flex items-center justify-center py-12 text-fg-3">
+          <div className="flex items-center justify-center py-12 text-muted">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             Loading...
           </div>
         ) : entries.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 text-fg-3">
+          <div className="flex flex-col items-center justify-center py-12 text-muted">
             <FileClock className="mb-2 h-8 w-8 opacity-50" />
             <p className="font-medium">No calls yet</p>
             <p className="mt-1 text-xs">Requests made with this key will appear here.</p>
@@ -75,7 +75,7 @@ export function RequestLogDialog({
                   </Badge>
                   <span className="truncate font-mono">{entry.operation}</span>
                 </div>
-                <div className="flex shrink-0 items-center gap-3 text-fg-3">
+                <div className="flex shrink-0 items-center gap-3 text-muted">
                   {entry.errorCode && <span>{entry.errorCode}</span>}
                   {entry.missingScope && <span>missing: {entry.missingScope}</span>}
                   <span>{entry.latencyMs}ms</span>

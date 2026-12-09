@@ -47,8 +47,8 @@ export function NotesEditor({
   if (isViewer) {
     return (
       <SettingsCard>
-        <h3 className="t-heading text-fg mb-4">{title}</h3>
-        <p className="whitespace-pre-wrap text-sm text-fg-3">
+        <h3 className="t-heading text-ink mb-4">{title}</h3>
+        <p className="whitespace-pre-wrap text-sm text-muted">
           {initialNotes || "No notes."}
         </p>
       </SettingsCard>
@@ -58,7 +58,7 @@ export function NotesEditor({
   return (
     <SettingsCard>
       <div className="flex items-center justify-between mb-4">
-        <h3 className="t-heading text-fg">{title}</h3>
+        <h3 className="t-heading text-ink">{title}</h3>
         <Button
           size="sm"
           onClick={() => mutation.mutate()}
@@ -73,7 +73,7 @@ export function NotesEditor({
         onChange={(e) => setNotes(e.target.value)}
         rows={rows}
         placeholder={placeholder}
-        className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-fg-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
+        className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
       />
     </SettingsCard>
   );

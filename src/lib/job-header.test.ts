@@ -155,6 +155,9 @@ describe("rentalDatesLabel", () => {
     expect(rentalDatesLabel("2026-11-12T00:00:00", "2026-11-14T00:00:00")).toMatch(/ · 3 days$/);
     expect(rentalDatesLabel("2026-11-12T00:00:00", null)).toMatch(/ · 1 day$/);
     expect(rentalDatesLabel("2026-11-12T00:00:00", "2026-11-14T00:00:00")).toMatch(/^Thu,? 12 – Sat,? 14 Nov · 3 days$/); // the month once when shared
+    // Both ends punctuate alike: never `Thu 12 – Sat, 14 Nov`.
+    const [from, to] = rentalDatesLabel("2026-11-12T00:00:00", "2026-11-14T00:00:00")!.split(" · ")[0].split(" – ");
+    expect(from.includes(",")).toBe(to.includes(","));
     expect(rentalDatesLabel("2026-11-30T00:00:00", "2026-12-02T00:00:00")).toMatch(/^Mon,? 30 Nov – Wed,? 2 Dec · 3 days$/);
     expect(rentalDatesLabel(null, null)).toBeNull();
     expect(rentalDatesLabel("garbage", null)).toBeNull();

@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import { readCounterValues, ZERO_COUNTERS } from "./dashboardCounters";
+import { assetRowStats } from "./lib/assetRowCount";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { overdueReturnsForOrg } from "./lib/overdueReturns";
 import { OVERDUE_MAINTENANCE_STATUSES, isOverdueMaintenance, overdueCutoff } from "./lib/maintenanceOpen";
@@ -96,9 +97,13 @@ export const bundle = query({
     // lines, bounded, with a `truncated` flag.
     // The tile's sub-line counts the lines still out, so this caller counts them.
     const overdue = await overdueReturnsForOrg(ctx, orgId, now, { countLines: true });
+    const assetRows = await assetRowStats(ctx, orgId, counter.activeAssets, ready);
 
     return {
+      // Units (bulk quantity included): Mira's snapshot reads this as "asset units on file".
       totalAssets: counter.activeAssets + counter.bulkQuantity,
+      // Rows, the Assets page's own figure (owner 2026-12-09): the Gear deployed tile's "of n".
+      ...assetRows,
       checkedOutAssets: counter.checkedOutAssets,
       activeProjects: counter.activeProjects,
       activeCrew: counter.activeCrew,

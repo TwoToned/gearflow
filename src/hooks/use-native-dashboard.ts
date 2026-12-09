@@ -13,7 +13,12 @@ const MINUTE = 60_000;
 const RECONCILE_BACKSTOP_MS = 60 * MINUTE;
 
 export interface NativeDashboardStats {
+  /** Asset UNITS (bulk quantity included). */
   totalAssets: number;
+  /** Asset ROWS, the Assets page's figure: active serialised assets + active bulk rows. */
+  assetRows: number;
+  /** The bulk-row read was capped: print `n+`. */
+  assetRowsTruncated?: boolean;
   checkedOutAssets: number;
   activeProjects: number;
   activeCrew: number;

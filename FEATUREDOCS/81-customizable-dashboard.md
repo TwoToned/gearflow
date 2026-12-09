@@ -85,6 +85,8 @@ The same eleven kinds, grid and per-user save, in a calmer skin:
   lines still out (`overdueReturns`) are its sub-line, `67 items to chase`, followed by the
   closed jobs among them (`overdueClosedJobs`, `· 6 on closed jobs`, `src/lib/overdue-returns-words.ts`).
   The Needs attention line carries the same words as its detail.
+  Gear deployed's `of n` is the Assets page's own figure, ROWS (`assetRows`: serialised assets + active bulk rows,
+  `convex/lib/assetRowCount.ts`), never bulk units (owner 2026-12-09); `totalAssets` stays units for Mira's snapshot.
   A sub-line built from the stats (Overdue returns', Gear deployed's `36% of 147 out`) is ABSENT until the stats
   load: a tile never says `all back` or `0% of 0 out` before the data does.
 - **Needs attention** is a set of dot-word lines with a mono count, derived by the pure

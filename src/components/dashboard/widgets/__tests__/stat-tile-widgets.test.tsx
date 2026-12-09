@@ -23,9 +23,10 @@ describe("Home stat tiles", () => {
   });
 
   it("print the words once the stats arrive", () => {
-    stats.value = { overdueReturnJobs: 4, overdueReturns: 66, overdueClosedJobs: 4, checkedOutAssets: 53, totalAssets: 147 };
+    stats.value = { overdueReturnJobs: 4, overdueReturns: 66, overdueClosedJobs: 4, checkedOutAssets: 53, totalAssets: 320, assetRows: 147 };
     render(<><StatOverdueReturnsWidget orgId="o1" /><StatGearDeployedWidget orgId="o1" /></>);
     expect(screen.getByText("66 items to chase · 4 on closed jobs")).toBeTruthy();
+    // Rows, the Assets page's figure: `of 147`, never the 320 units.
     expect(screen.getByText("36% of 147 out")).toBeTruthy();
   });
 });

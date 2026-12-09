@@ -364,10 +364,11 @@ export default function CrewMemberDetailPage({
               <button
                 type="button"
                 aria-label="Change profile picture"
-                className={`absolute inset-0 flex items-center justify-center rounded-full bg-paper/70 opacity-0 transition-opacity cursor-pointer group-hover:opacity-100 pointer-coarse:inset-auto pointer-coarse:-bottom-1 pointer-coarse:-right-1 pointer-coarse:size-11 pointer-coarse:border-2 pointer-coarse:border-border pointer-coarse:bg-paper pointer-coarse:opacity-100 ${focusRing}`}
+                className={`absolute inset-0 flex items-center justify-center rounded-full bg-paper/70 opacity-0 transition-opacity cursor-pointer group-hover:opacity-100 pointer-coarse:inset-auto pointer-coarse:-bottom-1 pointer-coarse:-right-1 pointer-coarse:size-7 pointer-coarse:border-2 pointer-coarse:border-border pointer-coarse:bg-paper pointer-coarse:opacity-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-[''] ${focusRing}`}
                 onClick={() => avatarInputRef.current?.click()}
               >
-                <Camera className="size-5 text-ink" />
+                {/* Touch: a 28px badge on the avatar's corner (a 44px one hid half the initials) with a 44px hit area. */}
+                <Camera className="size-5 text-ink pointer-coarse:size-3.5" />
               </button>
               <input
                 ref={avatarInputRef}

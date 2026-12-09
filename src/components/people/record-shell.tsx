@@ -93,28 +93,36 @@ export function RecordShell({
   const [tab, setTab] = useRecordTab(tabs);
   const active = tabs.find((t) => t.value === tab) ?? tabs[0];
   const showRail = !!rail && active.value !== tabs[0].value;
-  // A phone whose sticky bar already says `Edit` drops the header's Edit (two red Edits one screen apart).
-  const dockShown = isMobile && !!phonePrimary && !bulkActive;
-  const headerEdit = dockShown && phonePrimary?.label === "Edit" ? undefined : onEdit;
+  const dock = isMobile && !bulkActive ? phonePrimary : undefined;
   return (
     <RecordBulkProvider value={setBulkActive}>
     <div className="flex flex-col gap-4">
       <PageMeta title={title} parent={parent} />
-      <DetailHeader title={title} status={status} meta={meta} onEdit={headerEdit} editAsPrimary primary={primary} menu={menu} phoneIdentity={phoneIdentity ?? identityOf(meta)} strip={banner} />
+      <DetailHeader title={title} status={status} meta={meta} onEdit={headerEditFor(dock, onEdit)} editAsPrimary primary={primary} menu={menu} phoneIdentity={phoneIdentity ?? identityOf(meta)} strip={banner} />
       <TabStrip items={tabs.map(({ panel: _panel, ...item }) => item)} value={active.value} onValueChange={setTab} idPrefix="rec" />
       <div className={cn("grid gap-8", showRail && "lg:grid-cols-[minmax(0,1fr)_260px]")} role="tabpanel" aria-labelledby={`rec-${active.value}`}>
         <div className="min-w-0">{active.panel}</div>
         {showRail ? <aside className="hidden text-table-cell text-ink-2 lg:block">{rail}</aside> : null}
       </div>
-      {dockShown && phonePrimary ? (
-        <PinnedAboveBottomNav>
-          <Button className="w-full" onClick={phonePrimary.onSelect}>
-            {phonePrimary.label}
-          </Button>
-        </PinnedAboveBottomNav>
-      ) : null}
+      {dock ? <RecordDock primary={dock} /> : null}
     </div>
     </RecordBulkProvider>
+  );
+}
+
+/** A phone whose sticky bar already says `Edit` drops the header's Edit (two red Edits one screen apart). */
+function headerEditFor(dock: { label: string } | undefined, onEdit: (() => void) | undefined) {
+  return dock?.label === "Edit" ? undefined : onEdit;
+}
+
+/** The record's phone dock: one full-width primary pinned above the bottom nav. */
+function RecordDock({ primary }: { primary: { label: string; onSelect: () => void } }) {
+  return (
+    <PinnedAboveBottomNav>
+      <Button className="w-full" onClick={primary.onSelect}>
+        {primary.label}
+      </Button>
+    </PinnedAboveBottomNav>
   );
 }
 

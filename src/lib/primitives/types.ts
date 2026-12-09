@@ -337,6 +337,11 @@ export interface FactColumn {
   nowrap?: boolean;
   /** Desktop: extra classes on the column's header and cells (a min width, e.g. `min-w-24`). */
   className?: string;
+  /**
+   * The cell is a bare COUNT of this noun (`open order`): a phone, which has no header beside it, folds it as
+   * `2 open orders`, never a lone `2`. Explicit, because a bare number can be an id too (a job number).
+   */
+  countNoun?: string;
 }
 
 /** The list's current sort: the active `sortKey` and its direction. */

@@ -13,6 +13,7 @@ import { StatusWord } from "@/components/ui/status-word";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { factText, splitPhoneFacts } from "@/lib/primitives/facts";
 import type { Fact, FactColumn, LineRowData, LineRowSectionData, ListSort, RowChip, RowFlag, RowSelection } from "@/lib/primitives/types";
+import { plural } from "@/lib/plural";
 import { intentStyles } from "@/lib/status-colors";
 import { cn } from "@/lib/utils";
 
@@ -608,20 +609,19 @@ function PhoneRight({ row, fact }: { row: LineRowData; fact?: Fact }) {
 }
 
 /**
- * A folded fact's words. A bare number has no column header beside it on a phone, so it takes the header's word after
- * it (`2 open orders`, `1 open order`), never a lone `2` under the title.
+ * A folded fact's words. A count column (`countNoun`) has no header beside it on a phone, so its number takes the noun
+ * (`2 open orders`, `1 open order`), never a lone `2` under the title. Any other text folds as it is (a job number).
  */
-function foldedFactText(fact: Fact, header: string | undefined): string {
+function foldedFactText(fact: Fact, countNoun: string | undefined): string {
   const text = factText(fact);
-  if (!header || !/^\d+$/.test(text)) return text;
-  const word = header.toLowerCase();
-  return `${text} ${text === "1" && word.endsWith("s") ? word.slice(0, -1) : word}`;
+  const n = Number(text);
+  return countNoun && /^\d+$/.test(text) ? plural(n, countNoun) : text;
 }
 
 /** The sub-line: plain text joins the folded facts with a dot; a node subtitle is shown as given with the facts after it. */
 function phoneSubtitle(subtitle: React.ReactNode, folded: Fact[], columns: FactColumn[], facts: Record<string, Fact>): React.ReactNode {
-  const headerOf = (f: Fact) => columns.find((c) => facts[c.id] === f)?.header;
-  const texts = folded.map((f) => foldedFactText(f, headerOf(f)));
+  const nounOf = (f: Fact) => columns.find((c) => facts[c.id] === f)?.countNoun;
+  const texts = folded.map((f) => foldedFactText(f, nounOf(f)));
   if (subtitle != null && typeof subtitle !== "string") {
     const rest = texts.join(" · ");
     return rest ? <>{subtitle} · {rest}</> : subtitle;

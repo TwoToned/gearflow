@@ -1218,6 +1218,9 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
   nothing is priced, never stored), `n short` (error), `n unpriced` (warning), `Combined price` (info). ⋯ gains Move up /
   Move down (the drag's own `reorderCategoriesNative`, absent at the edges) and uses the mockup's words (Show combined price /
   Show individual prices / Delete category).
+- **Money prints its cents when it has them** (`formatCurrency(…, { cents: "whenNeeded" })`, a money fact's `exact`, a
+  section's `amountExact`): row totals, group and category subtotals, the orders and the footer read `$1,800` but `$37.50`,
+  never a rounded `$38` beside the row's to-the-cent `$50.00` and `−$12.50`. List pages keep whole dollars.
 - **Footer.** `EquipmentFooter` (`equipment-footer.tsx`): left `n lines · n short · n unpriced · sub-hire $ · n% margin`
   (margin only when the server sent every sub-hire group's cost), right `Breakdown` (dialog: Gear and kits, Sub-hire charged
   on, Sales, Services, Discounts, Total, Sub-hire cost of confirmed orders) and `Total $ ex GST`. The total and Breakdown come

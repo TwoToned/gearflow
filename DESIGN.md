@@ -329,7 +329,8 @@ All live in `src/components/ui/`; types in `src/lib/primitives/types.ts`.
   ⋯; a calm segment strip with counts (underlined word, no pills); a toolbar of search, filter
   WORDS (`Status: 2 chosen ✕`, never chips), saved views and the view words (`Table · Board`,
   `Table · Grid`); sortable header words with `aria-sort`; flags are red dot-words, status is a
-  `StatusWord`; money has no cents. Footer `38 jobs · 1–25 ‹ 1 / 2 ›`. Empty states say
+  `StatusWord`; money has no cents (the Equipment tab, which prints unit prices to the cent, gives a total its cents
+  when it has them: `$37.50`, never a rounded `$38`). Footer `38 jobs · 1–25 ‹ 1 / 2 ›`. Empty states say
   "none yet" (with the next action), "nothing matches" (`Clear filters`), or, for an empty
   segment while All has rows, `Nothing in Expired` (`Show all quotes`) — never "none yet" then. Bulk replaces the
   sticky primary on phone (`BulkBar`, above the bottom nav). Phone shows cards with a 40px ⋯ and

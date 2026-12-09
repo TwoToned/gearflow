@@ -19,6 +19,13 @@ import {
 } from "./formatters";
 
 describe("formatCurrency", () => {
+  it('cents: "whenNeeded" prints whole dollars unless the amount has cents', () => {
+    expect(formatCurrency(1800, undefined, { cents: "whenNeeded" })).toBe("$1,800");
+    expect(formatCurrency(37.5, undefined, { cents: "whenNeeded" })).toBe("$37.50");
+    expect(formatCurrency(-12.5, undefined, { cents: "whenNeeded" })).toMatch(/12\.50/);
+    expect(formatCurrency(37.5, undefined, { cents: false })).toBe("$38");
+  });
+
   it("formats positive whole number", () => {
     expect(formatCurrency(1500)).toBe("$1,500.00");
   });

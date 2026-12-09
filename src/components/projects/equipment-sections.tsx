@@ -63,7 +63,8 @@ export function equipmentColumns(showCost: boolean): FactColumn[] {
 /** A margin under 15% reads as a warning (the prototype's rule). */
 const LOW_MARGIN_PERCENT = 15;
 
-const money = (n: number) => formatCurrency(n, undefined, { cents: false });
+// Cents when the figure has them (`$37.50`), never rounded next to the tab's to-the-cent unit prices.
+const money = (n: number) => formatCurrency(n, undefined, { cents: "whenNeeded" });
 
 interface Placement {
   categoryId?: string;
@@ -958,6 +959,7 @@ function categoryHead(cat: CategoryData, count: number, c: Ctx, index: number, t
     count,
     // Derived, never stored; blank (not $0) when nothing in the category is priced.
     amount: summary.amount,
+    amountExact: true,
     flags: categoryFlags(summary, cat.pricingDisplay === "ROLLUP", cat.internal),
     menu: buildCategoryActions(
       { name: cat.name, pricingDisplay: cat.pricingDisplay, subtitle: cat.subtitle, internal: cat.internal },

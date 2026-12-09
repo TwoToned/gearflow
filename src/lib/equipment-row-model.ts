@@ -253,8 +253,9 @@ export function equipmentRowModel(item: LineItemData, ctx: EquipmentRowCtx = {})
   const internalWord: Fact = { kind: "text", label: INTERNAL_LABEL };
   const facts: Record<string, Fact> = {
     qty: { kind: "qty", value: item.quantity },
-    unit: item.internal ? internalWord : { kind: "money", amount: numOrNull(item.unitPrice) },
-    total: item.internal ? internalWord : { kind: "money", amount: numOrNull(item.lineTotal) },
+    // Exact: the tab prints unit prices and discounts to the cent, so a total never rounds to a figure its own row contradicts.
+    unit: item.internal ? internalWord : { kind: "money", amount: numOrNull(item.unitPrice), exact: true },
+    total: item.internal ? internalWord : { kind: "money", amount: numOrNull(item.lineTotal), exact: true },
     availability: availabilityFact(item, ctx),
   };
   return {

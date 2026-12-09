@@ -66,7 +66,7 @@ export interface OrdersCtx {
 }
 
 const money = (n: number | null | undefined): Fact => ({ kind: "money", amount: n == null ? null : Number(n) });
-const fmt = (n: number) => formatCurrency(n, undefined, { cents: false });
+const fmt = (n: number) => formatCurrency(n, undefined, { cents: "whenNeeded" });
 
 function orderStatus(o: OrderSource, now: Date): StatusValue {
   const overdue = o.status === "ON_HIRE" && !!o.hireEnd && new Date(o.hireEnd) < now;

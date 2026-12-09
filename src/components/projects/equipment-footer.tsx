@@ -79,7 +79,7 @@ export function EquipmentFooter({
 }) {
   const { formatCurrency } = useFormatters();
   const [open, setOpen] = React.useState(false);
-  const money = (n: number) => formatCurrency(n, { cents: false });
+  const money = (n: number) => formatCurrency(n, { cents: "whenNeeded" });
   const { total, lines } = breakdownOf(anchors, summary.subHireCharge);
   const margin = marginPercent(summary.subHireCharge, summary.subHireCost);
   return (
@@ -118,7 +118,7 @@ export function EquipmentFooter({
                 {lines.map((l) => (
                   <div key={l.label} className={cn("flex items-baseline justify-between gap-4 py-2 text-ui-text", l.note && "pl-4 text-muted")}>
                     <dt>{l.label}</dt>
-                    <dd className={cn("tabular-nums", l.label === "Total" ? "font-semibold text-ink" : "text-ink-2")}>{formatCurrency(l.amount, { cents: false })}</dd>
+                    <dd className={cn("tabular-nums", l.label === "Total" ? "font-semibold text-ink" : "text-ink-2")}>{formatCurrency(l.amount, { cents: "whenNeeded" })}</dd>
                   </div>
                 ))}
               </dl>

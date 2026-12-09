@@ -1066,7 +1066,7 @@ function SectionSubLine({ section, phone }: { section: LineRowSectionData; phone
 function SectionHeadTail({ section }: { section: LineRowSectionData }) {
   return (
     <>
-      {section.amount !== undefined && <FactBody fact={{ kind: "money", amount: section.amount }} />}
+      {section.amount !== undefined && <FactBody fact={{ kind: "money", amount: section.amount, exact: section.amountExact }} />}
       {section.menu && <ActionMenu spec={section.menu} label={`${section.title} actions`} />}
     </>
   );

@@ -56,16 +56,27 @@ export function formatConfigFromOrgSettings(settings: OrgSettings | null | undef
   };
 }
 
+/** How many cents a figure prints: `false` none, `true`/absent two, `"whenNeeded"` two only when it has cents. */
+export type CentsMode = boolean | "whenNeeded";
+
+function centsDigits(value: number, mode: CentsMode | undefined): number {
+  if (mode === "whenNeeded") return Math.round(value * 100) % 100 === 0 ? 0 : 2;
+  return mode === false ? 0 : 2;
+}
+
 export function formatCurrency(
   value: number | null | undefined,
   config: FormatConfig = DEFAULT_FORMAT_CONFIG,
   /** `cents: false` prints whole dollars (`$23,880`) for lists (playbook §3.7);
-   *  cents stay the default for finance documents and inline editors. */
-  opts: { cents?: boolean } = {},
+   *  cents stay the default for finance documents and inline editors.
+   *  `cents: "whenNeeded"` prints whole dollars unless the amount has cents (`$1,800`, `$37.50`): a surface
+   *  that shows cents beside it (the Equipment tab's unit prices) must never round a total to a figure
+   *  its own row contradicts. */
+  opts: { cents?: CentsMode } = {},
 ): string {
   if (value == null) return "\u2014";
   const symbol = currencySymbol(config.currency);
-  const digits = opts.cents === false ? 0 : 2;
+  const digits = centsDigits(Number(value), opts.cents);
   return `${symbol}${Number(value).toLocaleString(config.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 

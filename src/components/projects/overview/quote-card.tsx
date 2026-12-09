@@ -232,7 +232,8 @@ export function QuoteMoneyLine({
           {/* Cents and "inc GST", as the card printed: a sent quote's figure must
               match its stored PDF to the cent. A null amount is "—", never $0. */}
           <OverviewLine>
-            <b className="font-mono font-semibold tabular-nums">{formatCurrency(view.amount)}</b>
+            {/* Sans tabular figures, as the Invoicing line beside it and every money value: mono is for ids and tags. */}
+            <b className="font-semibold tabular-nums">{formatCurrency(view.amount)}</b>
             {view.amount != null ? <span className="text-muted"> inc GST</span> : null}{" "}
             <span className="text-muted">· {quoteStateWords(view, now)}</span>
           </OverviewLine>

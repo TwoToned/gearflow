@@ -962,11 +962,12 @@ now — CLAUDE.md's "no `AlertDialog` — use `Dialog`" convention, DESIGN.md.
 
 ### `quoteStatusIntent()` (`src/lib/status-colors.ts`)
 
-`DRAFT → neutral, SENT → info, ACCEPTED → primary, DECLINED → error,
+`DRAFT → neutral, SENT → info, ACCEPTED → success, DECLINED → error,
 EXPIRED/RECALLED → warning`; `SUPERSEDED` renders no pill at all (plain muted
 text — a dead revision doesn't earn a filled shape). `Badge` gained `info`/
-`primary` variants so SENT/ACCEPTED render in the SAME solid-red-is-live
-vocabulary DESIGN.md defines, rather than being lossily mapped onto the
+`primary` variants so SENT renders in the vocabulary DESIGN.md defines (ACCEPTED was
+solid red until the owner ruling of 2026-12-09 made it green: a red Accepted read as
+the red Declined beside it), rather than being lossily mapped onto the
 pre-existing ok/warn/overbooked set. Expiry is colour **and** words — "Valid
 until 25 Aug (3 days left)" in warn inside `QUOTE_EXPIRING_SOON_DAYS`, "Expired
 2 days ago" in the error tone past it — never colour alone (a11y). On its last day it says

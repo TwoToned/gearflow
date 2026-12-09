@@ -12,6 +12,12 @@ describe("status-colors", () => {
   // ─── getStatusIntent ───────────────────────────────────────────────
 
   describe("getStatusIntent", () => {
+    it("an Accepted quote is green, never the red of a Declined one (owner 2026-12-09)", () => {
+      expect(getStatusIntent("quote", "ACCEPTED")).toBe("success");
+      expect(getStatusIntent("quote", "DECLINED")).toBe("error");
+      expect(getStatusIntent("quote", "SENT")).toBe("info");
+    });
+
     it("a job's solid red is only for live states: Returned is the amber gear stage, never an error red", () => {
       expect(getStatusIntent("project", "CHECKED_OUT")).toBe("primary");
       expect(getStatusIntent("project", "ON_SITE")).toBe("primary");

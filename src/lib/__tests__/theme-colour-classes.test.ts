@@ -81,7 +81,7 @@ describe("theme colour classes", () => {
       for (const m of readFileSync(file, "utf8").matchAll(/\[[^\]\s"']*?var\((--[\w-]+)/g)) {
         const name = m[1];
         if (name.startsWith("--radix-")) continue; // set at runtime by Radix on the element
-        const escaped = name.replace(/[-]/g, "\\-");
+        const escaped = name.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
         const definedInCss = new RegExp(`${escaped}\\s*:`).test(css);
         const setInline = new RegExp(`["'\`]${escaped}["'\`]`).test(code);
         if (!definedInCss && !setInline) undefinedVars.add(`${name} (${file.replace(process.cwd() + "/", "")})`);

@@ -184,7 +184,7 @@ Use `PersonAvatar` and `FeaturePatch` components, which encode this rule interna
 
 | Token | Value | Treatment | Meaning |
 |-------|-------|-----------|---------|
-| `--red` | `#E0363D` | Solid fill `bg-red text-white` | **LIVE / ACTIVE / IN-USE** — CHECKED_OUT, ON_SITE, ACCEPTED |
+| `--red` | `#E0363D` | Solid fill `bg-red text-white` | **LIVE / ACTIVE / IN-USE** — CHECKED_OUT, ON_SITE |
 | `--t-out` | `#F26F73` | Tinted `bg-out-soft text-t-out` | **PROBLEM / OVERDUE / FAILED** — CANCELLED, T&T FAILED, overdue returns |
 
 `--red` = the RVLT brand red (saturated, energetic). `--t-out` = the timed-out/overdue semantic (lighter, warmer — distinct at a glance). Do not mix them.
@@ -287,7 +287,7 @@ Always use `PersonAvatar name="…"` for any crew/person display. It derives a d
 _Rewritten per UX unification D91 (2026-11-17)._ Status is a **dot and a word**, never a filled pill: `StatusWord` (`src/components/ui/status-word.tsx`) renders a `StatusValue` (`{ label, intent, outline? }`).
 - **Dot + word:** 7px dot, then the status word in the intent's text colour. Colour AND label always (§3.3), never colour-only.
 - **Colours come only from `intentStyles`** in `status-colors.ts`. Nothing maps a stage to a class itself; a gear stage goes through `gearStageValue(stage)` (words from `vocabulary.ts`, intent from the `gearStage` category).
-- **Out = a red dot** (solid red is reserved for live: CHECKED_OUT, ON_SITE, ACCEPTED). Returned = amber, De-prepped = green, Prepped = blue, To pick = neutral (D2). A JOB at `RETURNED` takes the same amber (`projectStatusIntent` reads `gearStageIntent.returned`), never red: back is not live and not an error.
+- **Out = a red dot** (solid red is reserved for live: CHECKED_OUT, ON_SITE; an Accepted quote is green, never the red of Declined beside it, owner 2026-12-09). Returned = amber, De-prepped = green, Prepped = blue, To pick = neutral (D2). A JOB at `RETURNED` takes the same amber (`projectStatusIntent` reads `gearStageIntent.returned`), never red: back is not live and not an error.
 - **Closed is an outline dot** (neutral ring, no fill), the one stage that is not coloured (D2).
 - **Error/problem** is the tinted red intent (`error`: CANCELLED, overdue, conflict), still a dot and a word.
 - **Deprecated:** the filled pill (`StatusIndicator variant="pill"` in `status-indicator.tsx`). The default dot variant of that component now delegates to `StatusWord`; its 46 consumers migrate surface by surface and the pill variant is removed when the last one has (R-4.4).

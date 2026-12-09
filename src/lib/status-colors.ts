@@ -336,16 +336,15 @@ const conflictSeverityIntent: Record<string, ColorIntent> = {
 };
 
 // Quote revision state (#989 — finance-workflow-ux.md §3.5). SENT is `info`
-// (blue) and ACCEPTED is `primary` (solid red) — an earlier draft inverted
-// these (SENT/ACCEPTED both mapped to a green "ok" pill in the Phase A rail's
-// ad-hoc map), which contradicted DESIGN.md's own worked example: solid red is
-// LIVE/ACTIVE and explicitly names ACCEPTED as a member. SUPERSEDED has no
-// entry — a dead revision doesn't earn a filled pill (rendered as plain
-// `text-muted` text by the caller, not looked up here).
+// (blue) and ACCEPTED is `success` (green; owner ruling 2026-12-09: a red
+// Accepted read as the red Declined beside it, the client said yes and that is
+// good news, not "live"). SUPERSEDED has no entry — a dead revision doesn't earn
+// a filled shape (rendered as plain `text-muted` text by the caller, not looked
+// up here).
 const quoteStatusIntentMap: Record<string, ColorIntent> = {
   DRAFT: "neutral",
   SENT: "info",
-  ACCEPTED: "primary",
+  ACCEPTED: "success",
   DECLINED: "error",
   EXPIRED: "warning",
   RECALLED: "warning",
@@ -459,7 +458,7 @@ export function intentBorderClass(intent: ColorIntent): string {
  *
  * @example
  * quoteStatusIntent("SENT")     // → "info"
- * quoteStatusIntent("ACCEPTED") // → "primary"
+ * quoteStatusIntent("ACCEPTED") // → "success"
  */
 export function quoteStatusIntent(status: string): ColorIntent {
   return getStatusIntent("quote", status);

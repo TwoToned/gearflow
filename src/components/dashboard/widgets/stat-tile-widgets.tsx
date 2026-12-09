@@ -4,7 +4,7 @@
 // a tooltip naming the target. Hrefs come from the one link table.
 
 import Link from "next/link";
-import { useNativeDashboardStats } from "@/hooks/use-native-dashboard";
+import { useNativeDashboardStats, type NativeDashboardStats } from "@/hooks/use-native-dashboard";
 import { AnimatedNumber } from "@/components/ui/motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DASHBOARD_LINKS, type DashboardLink } from "@/lib/dashboard-links";
@@ -106,18 +106,25 @@ export function StatCrewBookedWidget({ orgId }: { orgId: string | undefined }) {
   return <StatTile label="Crew booked" value={stats?.activeCrew} loading={isLoading} sub="on the books" link={DASHBOARD_LINKS.crewBooked} />;
 }
 
+/**
+ * Deployed as a share of the asset ROWS, the figure the Assets page shows (`of 147`), never bulk units (`of 320`):
+ * the tile opens that page (owner 2026-12-09).
+ */
+function deployedPercent(stats: NativeDashboardStats | undefined): number {
+  const total = stats?.assetRows ?? 0;
+  return total > 0 ? Math.round(((stats?.checkedOutAssets ?? 0) / total) * 100) : 0;
+}
+
 export function StatGearDeployedWidget({ orgId }: { orgId: string | undefined }) {
   const { data: stats, isLoading } = useNativeDashboardStats(orgId);
-  const deployed = stats?.checkedOutAssets ?? 0;
-  const total = stats?.totalAssets ?? 0;
-  const util = total > 0 ? Math.round((deployed / total) * 100) : 0;
+  const util = deployedPercent(stats);
   const meter = util >= 85 ? "bg-t-out" : util >= 60 ? "bg-warn" : "bg-ink-2";
   return (
     <StatTile
       label="Gear deployed"
       value={stats?.checkedOutAssets}
       loading={isLoading}
-      sub={stats ? `${util}% of ${total} out` : undefined}
+      sub={stats ? `${util}% of ${stats.assetRows}${stats.assetRowsTruncated ? "+" : ""} out` : undefined}
       link={DASHBOARD_LINKS.gearDeployed}
     >
       <span className="mt-2.5 block h-[3px] max-w-[140px] overflow-hidden rounded-sm bg-line-2" aria-hidden>

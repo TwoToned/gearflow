@@ -97,7 +97,8 @@ model", "Export CSV") went missing until the DataTable toolbar was made to wrap.
   `count` source (`NavCountSource`, `src/lib/nav-counts.ts`); `moreSheetGroups`
   passes it through and the row reads it with `useNavCount`
   (`src/hooks/use-nav-counts.ts`):
-  - `navCounts.get` (`convex/navCounts.ts`) for assets (the O(1) counters), Test &
+  - `navCounts.get` (`convex/navCounts.ts`) for assets (the Assets page's own ROW figure: the O(1) serialised
+    counter plus active bulk rows, never bulk quantity, `convex/lib/assetRowCount.ts`, owner 2026-12-09), Test &
     tag overdue, Maintenance open · overdue, Returns overdue (the shared overdue
     rule), Clients, Suppliers, Locations and crew. Each source is org-guarded on its
     own resource AND role-checked (`callerMayRead`): a role that can't read it gets

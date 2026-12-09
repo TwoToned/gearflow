@@ -45,6 +45,7 @@ vi.mock("sonner", () => ({ toast: Object.assign(m.toast, { success: m.toast, err
 
 const STATS = {
   totalAssets: 40,
+  assetRows: 40,
   checkedOutAssets: 10,
   activeProjects: 18,
   activeCrew: 2,

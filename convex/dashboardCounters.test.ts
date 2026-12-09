@@ -122,6 +122,14 @@ describe("dashboardCounters", () => {
     });
   });
 
+  test("the More sheet's Assets row counts ROWS, as the Assets page does (never bulk quantity)", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.withIdentity(SERVICE).mutation(api.dashboardCounters.reconcile, { orgId: ORG, now: NOW });
+    const row = await t.withIdentity(asUser(ORG)).query(api.navCounts.get, { orgId: ORG, source: "assets", now: NOW });
+    expect(row).toEqual({ value: 2 + 2, truncated: false });
+  });
+
   test("dashboardStats.bundle returns the 7 stats (counters + date-derived)", async () => {
     const t = makeT();
     await seed(t);
@@ -129,6 +137,8 @@ describe("dashboardCounters", () => {
     const stats = await t.withIdentity(asUser(ORG)).query(api.dashboardStats.bundle, { orgId: ORG, now: NOW });
     expect(stats).toMatchObject({
       totalAssets: 2 + 15, // activeAssets + bulkQuantity
+      assetRows: 2 + 2, // the Assets page's figure: active serialised + active bulk ROWS (b1, b2), never their quantity
+      assetRowsTruncated: false,
       checkedOutAssets: 1,
       activeProjects: 3,
       activeCrew: 2,

@@ -6,6 +6,7 @@ import type { Doc } from "./_generated/dataModel";
 import { callerMayRead, requireOrgReadFor } from "./lib/auth";
 import type { Resource } from "./lib/permissionsCore";
 import { readCounterValues } from "./dashboardCounters";
+import { activeBulkRowCount } from "./lib/assetRowCount";
 import { overdueReturnsForOrg } from "./lib/overdueReturns";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { deriveTestTagState } from "./lib/testTagListState";
@@ -66,7 +67,7 @@ async function byOrg<T extends "clients" | "suppliers" | "locations" | "crewMemb
   return q.withIndex("by_organizationId", (b) => b.eq("organizationId", orgId)).take(NAV_COUNT_CAP + 1);
 }
 
-/** Assets: the live counters, O(1) — the same figure as Home's Gear total. Null until seeded. */
+/** Assets: the Assets page's own figure (rows: serialised assets + bulk rows, never bulk quantity). Null until seeded. */
 async function assetsCount(ctx: QueryCtx, orgId: string): Promise<NavCount | null> {
   const row = await ctx.db
     .query("dashboardCounters")
@@ -74,7 +75,8 @@ async function assetsCount(ctx: QueryCtx, orgId: string): Promise<NavCount | nul
     .first();
   if (row?.shardsSeededAt == null) return null;
   const c = await readCounterValues(ctx, orgId);
-  return { value: c.activeAssets + c.bulkQuantity, truncated: false };
+  const bulk = await activeBulkRowCount(ctx, orgId);
+  return { value: c.activeAssets + bulk.count, truncated: bulk.truncated };
 }
 
 /**

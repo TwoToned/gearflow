@@ -163,7 +163,7 @@ describe("Overview › readiness", () => {
     expect(within(rows).getAllByRole("button").map((b) => b.textContent)).toEqual([
       expect.stringContaining("2 of 5 crew unconfirmed"),
       expect.stringContaining("1 line item unpriced"),
-      expect.stringContaining("1 of 4 lines have no case yet"),
+      expect.stringContaining("1 of 4 lines has no case yet"),
       "and 1 more ›",
     ]);
     await user.click(within(rows).getByRole("button", { name: /2 of 5 crew unconfirmed/ }));

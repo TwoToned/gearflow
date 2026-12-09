@@ -70,4 +70,31 @@ describe("theme colour classes", () => {
     );
     expect(hits).toEqual([]);
   });
+
+  it("every `[var(--x)]` in a class names a variable something defines (a missing one renders nothing: square corners)", () => {
+    const srcDir = join(process.cwd(), "src");
+    const css = cssFiles(srcDir).map((f) => readFileSync(f, "utf8")).join("\n");
+    const files = sourceFiles(srcDir);
+    const code = files.map((f) => readFileSync(f, "utf8")).join("\n");
+    const undefinedVars = new Set<string>();
+    for (const file of files) {
+      for (const m of readFileSync(file, "utf8").matchAll(/\[[^\]\s"']*?var\((--[\w-]+)/g)) {
+        const name = m[1];
+        if (name.startsWith("--radix-")) continue; // set at runtime by Radix on the element
+        const escaped = name.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
+        const definedInCss = new RegExp(`${escaped}\\s*:`).test(css);
+        const setInline = new RegExp(`["'\`]${escaped}["'\`]`).test(code);
+        if (!definedInCss && !setInline) undefinedVars.add(`${name} (${file.replace(process.cwd() + "/", "")})`);
+      }
+    }
+    expect([...undefinedVars]).toEqual([]);
+  });
 });
+
+function cssFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return cssFiles(path);
+    return name.endsWith(".css") ? [path] : [];
+  });
+}

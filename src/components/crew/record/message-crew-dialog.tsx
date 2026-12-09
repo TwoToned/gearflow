@@ -75,7 +75,7 @@ export function MessageCrewDialog({ recipients, open, onOpenChange }: { recipien
           </DialogDescription>
         </DialogHeader>
         {confirming ? (
-          <p className="max-h-40 overflow-auto whitespace-pre-wrap rounded-[var(--r-md)] bg-paper-2 p-3 text-table-cell text-ink-2">{text.trim()}</p>
+          <p className="max-h-40 overflow-auto whitespace-pre-wrap rounded-[var(--r)] bg-paper-2 p-3 text-table-cell text-ink-2">{text.trim()}</p>
         ) : (
           <div className="space-y-2">
             <Label htmlFor="crew-message">Message</Label>

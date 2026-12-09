@@ -11,7 +11,7 @@ import { ROW_GRIP_SPACER_CLASS } from "@/components/ui/row-grip";
 import { StateGlyphs } from "@/components/ui/state-glyph";
 import { StatusWord } from "@/components/ui/status-word";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { factText, splitPhoneFacts } from "@/lib/primitives/facts";
+import { factText, isBlankFact, splitPhoneFacts } from "@/lib/primitives/facts";
 import type { Fact, FactColumn, LineRowData, LineRowSectionData, ListSort, RowChip, RowFlag, RowSelection } from "@/lib/primitives/types";
 import { plural } from "@/lib/plural";
 import { intentStyles } from "@/lib/status-colors";
@@ -588,7 +588,7 @@ function phoneFacts(row: LineRowData, columns: FactColumn[]): { right?: Fact; fo
   const folded = columns
     .filter((c) => !hidden.has(c.id))
     .map((c) => row.facts[c.id])
-    .filter((f): f is Fact => !!f && !(f.kind === "money" && f.amount == null))
+    .filter((f): f is Fact => !!f && !isBlankFact(f))
     .filter(notStatus);
   return { right: row.phone.right, folded };
 }
@@ -1049,7 +1049,13 @@ function SectionSubLine({ section, phone }: { section: LineRowSectionData; phone
     return (
       <span className="flex min-w-0 items-center gap-1.5 text-caption font-normal text-muted">
         <SectionWords section={section} withTag />
-        {subtitle && <span className="min-w-0 truncate">{subtitle}</span>}
+        {/* The words and the subtitle are one sentence: dot-joined like every sub-line (`Group · 16 · $2,400 less $600`). */}
+        {subtitle && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="min-w-0 truncate">{subtitle}</span>
+          </>
+        )}
       </span>
     );
   }

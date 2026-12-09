@@ -89,9 +89,12 @@ export function lastMovementLabel(ms: number | null, now: number, config: Format
   return new Date(ms).getFullYear() === new Date(now).getFullYear() ? formatDateDayMonth(ms, config) : formatDate(new Date(ms), config);
 }
 
-/** `412 / 600 · 69%` with a capacity; just the count without one (never a 0%). */
+/**
+ * `412 / 600 · 69%` with a capacity; a dash without one (never a 0%), as Last movement beside it. A phone card skips
+ * the dash, where a folded `not set` had no header to say what wasn't set.
+ */
 export function capacityText(l: Pick<LocationSource, "stored" | "capacity" | "fill">): string {
-  return l.capacity == null ? "not set" : `${l.stored} / ${l.capacity} · ${l.fill}%`;
+  return l.capacity == null ? "—" : `${l.stored} / ${l.capacity} · ${l.fill}%`;
 }
 
 /** `Type · in <parent> · n bins`: the muted line under a location. */

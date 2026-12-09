@@ -23,9 +23,13 @@ export function factText(fact: Fact): string {
   return (FORMATTERS[fact.kind] as unknown as (f: Fact) => string)(fact);
 }
 
-/** A blank money fact has nothing to say: a desktop cell shows `—`, the phone subtitle skips it. */
-function isBlankFact(fact: Fact): boolean {
-  return fact.kind === "money" && fact.amount == null;
+/**
+ * A blank fact has nothing to say: a desktop cell shows `—`, the phone sub-line skips it (never `TTP00001 · — · —`).
+ * Blank money (`null`) and a text fact that is only a dash or empty.
+ */
+export function isBlankFact(fact: Fact): boolean {
+  if (fact.kind === "money") return fact.amount == null;
+  return fact.kind === "text" && (fact.label.trim() === "" || fact.label.trim() === "—");
 }
 
 function isRightFact(fact: Fact): boolean {

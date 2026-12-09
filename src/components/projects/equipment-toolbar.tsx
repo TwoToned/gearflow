@@ -73,7 +73,7 @@ export function EquipmentToolbar({
 
 function FindBox({ value, onChange }: { value: string; onChange: (q: string) => void }) {
   return (
-    <label className="flex h-8 w-full items-center gap-2 rounded-[var(--r-pill)] border border-line-2 bg-card px-3 text-muted sm:w-52">
+    <label className="flex h-8 w-full items-center gap-2 rounded-[var(--r)] border border-line-2 bg-card px-3 text-muted sm:w-52">
       <Search className="size-3.5 shrink-0" aria-hidden="true" />
       <input
         type="search"

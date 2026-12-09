@@ -98,7 +98,7 @@ crew-member form (see [31-crew-management](./31-crew-management.md)), the
 A `ListPage` (`src/components/locations/locations-list.tsx`, config `src/lib/list-views/locations.ts`) over
 `locationsList.listPage`. Strip `All · Warehouses · Vehicles · Sites · Empty` (Sites = Venue + Offsite;
 Empty = nothing in the place or any bin under it). Columns: Assets (assets + bulk lines + kits stored
-here), Capacity (`412 / 600 · 69%`, `not set` without one, never 0%), Last movement (a date, `—` when none
+here), Capacity (`412 / 600 · 69%`, `—` without one, never 0%; a phone card skips the dash), Last movement (a date, `—` when none
 was ever recorded); opt-in Address, Tags. Bins are child locations. Row ⋯: Open, Edit, Move contents…,
 Print bin label, Delete… (the existing guarded delete: refused while the place has bins or contents; there
 is no archived state; no Undo). Bulk: `Move contents n` and `Print bin labels n`.

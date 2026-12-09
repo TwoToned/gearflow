@@ -32,15 +32,17 @@ DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName;
 const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, style, ...props }, ref) => (
   <DrawerPortal>
     <DrawerOverlay />
     <DrawerPrimitive.Content
       ref={ref}
+      // Safe area by inline env() (DESIGN.md §15): the old `var(--safe-b)` was defined nowhere, so it never cleared the home bar.
+      style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))", ...style }}
       className={cn(
         "fixed inset-x-0 bottom-0 z-50 flex flex-col",
         "bg-elev border-2 border-border rounded-t-[20px] shadow-[var(--sh-card),var(--lit)]",
-        "mt-24 max-h-[96svh] pb-[max(1rem,var(--safe-b,0px))]",
+        "mt-24 max-h-[96svh]",
         className,
       )}
       {...props}

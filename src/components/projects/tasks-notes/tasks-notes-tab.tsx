@@ -149,7 +149,7 @@ export function TasksNotesTab({
           <button
             type="button"
             onClick={addTask}
-            className={cn("flex min-h-11 w-full items-center justify-center gap-1 rounded-[var(--r-md)] bg-ink px-3 text-ui-text font-medium text-paper", focusRing)}
+            className={cn("flex min-h-11 w-full items-center justify-center gap-1 rounded-[var(--r)] bg-ink px-3 text-ui-text font-medium text-paper", focusRing)}
           >
             <Plus className="size-4" aria-hidden="true" />
             Add task

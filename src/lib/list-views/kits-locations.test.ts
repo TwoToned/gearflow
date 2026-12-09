@@ -82,9 +82,9 @@ const loc = (over: Partial<LocationSource> = {}): LocationSource => ({
 });
 
 describe("locations list view", () => {
-  it("capacity reads `412 / 600 · 69%`, and `not set` without one", () => {
+  it("capacity reads `412 / 600 · 69%`, and a dash without one", () => {
     expect(capacityText(loc())).toBe("412 / 600 · 69%");
-    expect(capacityText(loc({ capacity: null, fill: null }))).toBe("not set");
+    expect(capacityText(loc({ capacity: null, fill: null }))).toBe("—");
   });
 
   it("last movement reads Today with the time, a day-month this year, and the year otherwise", () => {

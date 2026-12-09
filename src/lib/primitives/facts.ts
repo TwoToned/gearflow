@@ -5,7 +5,7 @@ import type { Fact } from "@/lib/primitives/types";
 const FORMATTERS: { [K in Fact["kind"]]: (f: Extract<Fact, { kind: K }>) => string } = {
   qty: (f) => `${f.of != null ? `${f.value}/${f.of}` : f.value}${f.unit ? ` ${f.unit}` : ""}`,
   // Whole dollars in lists (playbook §3.7). null is BLANK (an em dash), never $0 (CLAUDE.md "$0 is a PRICE").
-  money: (f) => formatCurrency(f.amount, undefined, { cents: false }),
+  money: (f) => formatCurrency(f.amount, undefined, { cents: f.exact ? "whenNeeded" : false }),
   availability: (f) => {
     if (f.state === "short") return `Short ${f.short ?? ""}`.trim();
     if (f.state === "ok") return f.free != null ? (f.of != null ? `${f.free} of ${f.of} free` : `${f.free} free`) : "Free";

@@ -32,7 +32,6 @@ import { daysUntilValidUntil, QUOTE_EXPIRING_SOON_DAYS } from "@/lib/quote-valid
 import { useCanDo, useIsOwner } from "@/lib/use-permissions";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -982,7 +981,8 @@ function RevisionMeta({
       {/* "Live" (decision 13, design doc) — never "Latest": a promoted older
           version can sit above a newer one, so a recency word would fight
           what's on screen. */}
-      {isLive && <Badge status="ok">Live</Badge>}
+      {/* A dot-word, as the Versions tab draws `Live`: never a filled chip (D91). */}
+      {isLive && <StatusWord status={{ label: "Live", intent: "success" }} className="text-caption" />}
       <ProjectVersionTag show={allProjectVersions.length > 1} number={projectVersionNumber} />
       {quote.label && <span className="truncate text-faint">&ldquo;{quote.label}&rdquo;</span>}
       {(() => {

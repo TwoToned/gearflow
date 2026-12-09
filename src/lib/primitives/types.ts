@@ -134,7 +134,8 @@ export type RowKind =
  */
 export type Fact =
   | { kind: "qty"; value: number; of?: number; unit?: string }
-  | { kind: "money"; amount: number | null }
+  /** `exact`: cents when the amount has them (`$37.50`), on a surface that prints cents beside it; lists stay whole dollars. */
+  | { kind: "money"; amount: number | null; exact?: boolean }
   | {
       kind: "availability";
       state: "ok" | "short" | "unknown";
@@ -293,6 +294,8 @@ export interface LineRowSectionData {
   extras?: ReactNode;
   /** Derived subtotal; `null` is BLANK (never $0), `undefined` omits it. Never stored. */
   amount?: number | null;
+  /** The subtotal prints cents when it has them, as the rows' `exact` money facts do. */
+  amountExact?: boolean;
   /** Muted words after the count (`12 packed`). */
   note?: string;
   /** Dot-words after the count (`Sealed`, `Packing`, `Active`), same look as row flags. */

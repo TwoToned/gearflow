@@ -15,6 +15,7 @@ import {
   formatNumber as baseFormatNumber,
   formatConfigFromOrgSettings,
   DEFAULT_FORMAT_CONFIG,
+  type CentsMode,
   type FormatConfig,
 } from "@/lib/formatters";
 import type { OrgSettings } from "@/lib/org-settings-types";
@@ -49,7 +50,7 @@ type DateOrMsArg = DateArg | number;
 
 export interface Formatters {
   /** `{ cents: false }` prints whole dollars for lists (playbook §3.7). */
-  formatCurrency: (value: number | null | undefined, opts?: { cents?: boolean }) => string;
+  formatCurrency: (value: number | null | undefined, opts?: { cents?: CentsMode }) => string;
   /** The "short" role — day, short month, year. */
   formatDate: (date: DateArg) => string;
   /** No year — a compact range/relative label. */
@@ -80,7 +81,7 @@ export function useFormatters(): Formatters {
   const config = useContext(FormatContext);
   return useMemo(
     () => ({
-      formatCurrency: (value: number | null | undefined, opts?: { cents?: boolean }) =>
+      formatCurrency: (value: number | null | undefined, opts?: { cents?: CentsMode }) =>
         baseFormatCurrency(value, config, opts),
       formatDate: (date: DateArg) => baseFormatDate(date, config),
       formatDateDayMonth: (date: DateOrMsArg, timeZone?: string | null) => baseFormatDateDayMonth(date, config, timeZone),

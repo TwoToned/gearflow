@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import type { LineItemData } from "@/components/projects/equipment-row-types";
+import { factText } from "@/lib/primitives/facts";
 import { equipmentRowModel, isUnpricedLine, rowKind, stageOf } from "./equipment-row-model";
 
 const line = (over: Partial<LineItemData> = {}): LineItemData => ({
@@ -19,18 +20,18 @@ describe("equipmentRowModel", () => {
     expect(m.title).toBe("Source Four");
     expect(m.kindTag).toBeUndefined();
     expect(m.facts.qty).toEqual({ kind: "qty", value: 4 });
-    expect(m.facts.unit).toEqual({ kind: "money", amount: 25 });
-    expect(m.facts.total).toEqual({ kind: "money", amount: 100 });
+    expect(m.facts.unit).toEqual({ kind: "money", amount: 25, exact: true });
+    expect(m.facts.total).toEqual({ kind: "money", amount: 100, exact: true });
     expect(m.facts.availability).toEqual({ kind: "availability", state: "ok" });
   });
 
   it("$0 is a price, a missing price is BLANK and flagged Unpriced", () => {
     const free = equipmentRowModel(line({ unitPrice: 0, lineTotal: 0 }));
-    expect(free.facts.unit).toEqual({ kind: "money", amount: 0 });
+    expect(free.facts.unit).toEqual({ kind: "money", amount: 0, exact: true });
     expect(free.flags).toEqual([]);
     const blank = equipmentRowModel(line({ unitPrice: null, lineTotal: null }));
-    expect(blank.facts.unit).toEqual({ kind: "money", amount: null });
-    expect(blank.facts.total).toEqual({ kind: "money", amount: null });
+    expect(blank.facts.unit).toEqual({ kind: "money", amount: null, exact: true });
+    expect(blank.facts.total).toEqual({ kind: "money", amount: null, exact: true });
     expect(blank.flags).toContainEqual({ label: "Unpriced", tone: "warning" });
   });
 
@@ -96,7 +97,7 @@ describe("equipmentRowModel", () => {
 
   it("the phone card puts the total on the right with ×qty under it", () => {
     const m = equipmentRowModel(line());
-    expect(m.phone.right).toEqual({ kind: "money", amount: 100 });
+    expect(m.phone.right).toEqual({ kind: "money", amount: 100, exact: true });
     expect(m.phone.under).toBe("×4");
   });
 
@@ -136,5 +137,11 @@ describe("equipmentRowModel", () => {
   it("an inherited verdict names its source in the flag", () => {
     expect(equipmentRowModel(line({ internal: true, internalSource: "category" })).flags.map((f) => f.label)).toEqual(["Internal (from category)"]);
     expect(equipmentRowModel(line({ internal: true, internalSource: "parent" })).flags.map((f) => f.label)).toEqual(["Internal (from kit)"]);
+  });
+
+  it("a line total prints its cents beside the to-the-cent unit price (`$37.50`, never a rounded `$38`)", () => {
+    const m = equipmentRowModel(line({ unitPrice: 50, discount: 12.5, lineTotal: 37.5 }));
+    expect(factText(m.facts.total)).toBe("$37.50");
+    expect(factText(equipmentRowModel(line({ lineTotal: 1800 })).facts.total)).toBe("$1,800");
   });
 });

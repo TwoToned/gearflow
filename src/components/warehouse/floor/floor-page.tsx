@@ -38,6 +38,7 @@ import { PullSheetDialog } from "@/components/warehouse/pull-sheet-dialog";
 import { useMemberRoster } from "@/hooks/use-member-roster";
 import { useScanTarget } from "@/components/scanner/scan-target";
 import type { FloorUrlState } from "@/lib/warehouse-floor";
+import { plural } from "@/lib/list-write-toast";
 
 const SCOPE_LABELS: Record<FloorScope, string> = { today: "Today", week: "This week", mine: "Mine", all: "All" };
 
@@ -85,7 +86,7 @@ function FloorHead({ count, overdue, nextOut, now, onScan, menu, isMobile }: {
   count: number | undefined; overdue: number; nextOut: string | null; now: number; onScan: () => void; menu: ActionMenuSpec; isMobile: boolean;
 }) {
   const late = overdue ? `${overdue} overdue` : null;
-  const sub = isMobile ? [count == null ? null : `${count} jobs`, late] : [formatDateLong(new Date(now)), nextOut, late];
+  const sub = isMobile ? [count == null ? null : plural(count, "job"), late] : [formatDateLong(new Date(now)), nextOut, late];
   return (
     <header className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
@@ -233,7 +234,7 @@ function FloorBoardMode({ now, isMobile, state, update }: {
           modes={FLOOR_DOCK_MODES}
           mode="lookup"
           onModeChange={(m) => m === "receive" && toReturning()}
-          placeholder="Scan a tag, or type a job, name or client"
+          placeholder="Scan a tag, or type a job or client"
           inputRef={inputRef}
           inputId="q"
           onValueChange={(q) => update({ q })}
@@ -247,7 +248,7 @@ function FloorBoardMode({ now, isMobile, state, update }: {
         {isMobile ? <FloorPhoneList {...boardProps} stage={state.stage} /> : <FloorBoard {...boardProps} />}
       </FloorBody>
       {visible.length > 0 ? (
-        <p className="text-caption text-muted">{`${visible.length} of ${jobs.length} jobs · ${SCOPE_LABELS[state.scope]}`}</p>
+        <p className="text-caption text-muted">{`${visible.length} of ${plural(jobs.length, "job")} · ${SCOPE_LABELS[state.scope]}`}</p>
       ) : null}
       <BulkBar selection={selection} actions={bulk} noun="job" />
       <PackerDialog

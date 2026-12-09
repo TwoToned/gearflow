@@ -26,6 +26,7 @@ import { ReturningView } from "./returning-view";
 import { useReceiveScan, type ReceiveEntry } from "./use-receive-scan";
 import { useReturningWrites } from "./use-returning-writes";
 import { WhichJobDialog } from "./which-job-dialog";
+import { plural } from "@/lib/list-write-toast";
 
 export const FLOOR_DOCK_MODES = [
   { value: "lookup", label: "Look up" },
@@ -140,7 +141,7 @@ export function ReturningMode({ orgId, now, isMobile, state, update }: {
             {/* Nothing is known while the board loads: no `0 out` / `0 jobs` that the data would contradict a moment later. */}
             Returning {isLoading ? null : <span className="text-muted">· {totals.out} out</span>}
           </h1>
-          {isLoading ? null : <p className="text-caption text-muted">{[`${groups.length} jobs`, overdue ? `${overdue} overdue` : null].filter(Boolean).join(" · ")}</p>}
+          {isLoading ? null : <p className="text-caption text-muted">{[plural(groups.length, "job"), overdue ? `${overdue} overdue` : null].filter(Boolean).join(" · ")}</p>}
         </div>
         <ActionMenu spec={pageMenu} label="Returning actions" />
       </header>

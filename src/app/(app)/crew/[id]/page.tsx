@@ -312,7 +312,7 @@ export default function CrewMemberDetailPage({
     // `Resend offer ›` comes from the planner's ONE verb table (canCrewCall); it emails, so it confirms first and has no Undo.
     ...unconfirmedCalls.map((a) => {
       const label = unconfirmedCallLabel(a, member.crewRole?.name);
-      const ago = a.status === "OFFERED" && a.offeredAt ? ` · offered ${Math.max(0, Math.floor((now.getTime() - new Date(a.offeredAt).getTime()) / 86_400_000))} d ago` : "";
+      const ago = a.status === "OFFERED" && a.offeredAt ? ` · offered ${offeredAgo(Math.max(0, Math.floor((now.getTime() - new Date(a.offeredAt).getTime()) / 86_400_000)))}` : "";
       const canOffer = canUpdate && !!member.email && canCrewCall(a.status, "offer");
       return {
         key: `call-${a.id}`, tone: "warning" as const, text: `${label} not confirmed${ago}`,
@@ -364,10 +364,11 @@ export default function CrewMemberDetailPage({
               <button
                 type="button"
                 aria-label="Change profile picture"
-                className={`absolute inset-0 flex items-center justify-center rounded-full bg-paper/70 opacity-0 transition-opacity cursor-pointer group-hover:opacity-100 pointer-coarse:inset-auto pointer-coarse:-bottom-1 pointer-coarse:-right-1 pointer-coarse:size-11 pointer-coarse:border-2 pointer-coarse:border-border pointer-coarse:bg-paper pointer-coarse:opacity-100 ${focusRing}`}
+                className={`absolute inset-0 flex items-center justify-center rounded-full bg-paper/70 opacity-0 transition-opacity cursor-pointer group-hover:opacity-100 pointer-coarse:inset-auto pointer-coarse:-bottom-1 pointer-coarse:-right-1 pointer-coarse:size-7 pointer-coarse:border-2 pointer-coarse:border-border pointer-coarse:bg-paper pointer-coarse:opacity-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-[''] ${focusRing}`}
                 onClick={() => avatarInputRef.current?.click()}
               >
-                <Camera className="size-5 text-ink" />
+                {/* Touch: a 28px badge on the avatar's corner (a 44px one hid half the initials) with a 44px hit area. */}
+                <Camera className="size-5 text-ink pointer-coarse:size-3.5" />
               </button>
               <input
                 ref={avatarInputRef}
@@ -828,4 +829,9 @@ function AddTimeEntryDialog({
 /** `TTP-C1 Rigger`: the call's role, else the person's own, else just `call` (never a bare `TTP-C1 not confirmed`). */
 function unconfirmedCallLabel(a: { project?: { projectNumber?: string | null } | null; crewRole?: { name?: string | null } | null }, memberRole: string | null | undefined): string {
   return [a.project?.projectNumber, a.crewRole?.name ?? memberRole ?? "call"].filter(Boolean).join(" ");
+}
+
+/** `today`, `3d ago`: the app's one short-days shape (`34d overdue`, `expired 3d ago`), never `53 d ago`. */
+function offeredAgo(days: number): string {
+  return days === 0 ? "today" : `${days}d ago`;
 }

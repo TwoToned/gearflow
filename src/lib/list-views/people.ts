@@ -365,7 +365,7 @@ export const supplierSegments = (counts: Record<string, number> | undefined): Li
 
 export function supplierColumns(moneyVisible: boolean): FactColumn[] {
   return [
-    { id: "openOrders", header: "Open orders", sortKey: "openOrders", align: "end", nowrap: true },
+    { id: "openOrders", header: "Open orders", sortKey: "openOrders", align: "end", nowrap: true, countNoun: "open order" },
     { id: "onHire", header: "On hire now", sortKey: "onHire", align: "end", nowrap: true },
     { id: "dueBack", header: "Due back", sortKey: "dueBack", nowrap: true },
     ...(moneyVisible ? [{ id: "spend", header: "Spend YTD", sortKey: "spend", align: "end" as const, nowrap: true }] : []),

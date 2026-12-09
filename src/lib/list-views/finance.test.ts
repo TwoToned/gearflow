@@ -222,3 +222,15 @@ describe("row builders follow the org format config (locale ratchet)", () => {
     expect(invoiceStatusLine(src, { locale: "de-DE", currency: "EUR" })).toBe("\u20ac2.950 to go");
   });
 });
+
+describe("quoteRow on a phone", () => {
+  it("folds only the client after the job name: the title already carries the number", () => {
+    const row = quoteRow({
+      id: "q1", version: 2, status: "DRAFT", sentAt: null, total: null,
+      project: { id: "p1", projectNumber: "261001", name: "35mm", clientName: "Ballet Co", clientContact: null, projectManager: null },
+    } as unknown as Parameters<typeof quoteRow>[0]);
+    expect(row.title).toBe("261001 v2");
+    expect(row.subtitle).toBe("35mm");
+    expect(row.facts.job).toEqual({ kind: "text", label: "Ballet Co" });
+  });
+});

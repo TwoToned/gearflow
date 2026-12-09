@@ -100,6 +100,26 @@ describe("RecordShell phone primary", () => {
     expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
   });
 
+  it("a phone shows ONE Edit: the header drops its own while the sticky bar says Edit; desktop keeps the header's", () => {
+    const withEdit = (
+      <RecordShell
+        title="Hilton"
+        status={{ label: "Active", intent: "success" }}
+        meta={[]}
+        onEdit={vi.fn()}
+        phonePrimary={{ label: "Edit", onSelect: vi.fn() }}
+        tabs={[{ value: "overview", label: "Overview", panel: <p>x</p> }]}
+      />
+    );
+    mobile.value = true;
+    const { unmount } = render(withEdit);
+    expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(1);
+    unmount();
+    mobile.value = false;
+    render(withEdit);
+    expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(1);
+  });
+
   it("is absent on desktop (the header carries Edit)", () => {
     render(shell(false));
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();

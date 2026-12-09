@@ -404,14 +404,17 @@ describe("LineRowList sections", () => {
 
   it("phone: a folded bare number takes its column's word (`2 open orders`, `1 open order`), never a lone `2`", () => {
     mobile.value = true;
-    const cols: FactColumn[] = [{ id: "open", header: "Open orders" }, { id: "due", header: "Due back" }];
+    const cols: FactColumn[] = [{ id: "open", header: "Open orders", countNoun: "open order" }, { id: "due", header: "Due back" }, { id: "job", header: "Open jobs" }];
     const list: LineRowData[] = [
       { id: "s1", kind: "gear", title: "Factory Sound", facts: { open: { kind: "text", label: "2" }, due: { kind: "text", label: "8 Dec" } } },
       { id: "s2", kind: "gear", title: "Scene Change", facts: { open: { kind: "text", label: "1" } } },
+      // A bare number in a column that is NOT a count (a job number) folds as it is: never `270901 open jobs`.
+      { id: "s3", kind: "gear", title: "Rahul Ganguly", facts: { job: { kind: "text", label: "270901" } } },
     ];
     render(<LineRowList rows={list} columns={cols} />);
     expect(screen.getByText("2 open orders · 8 Dec")).toBeTruthy();
     expect(screen.getByText("1 open order")).toBeTruthy();
+    expect(screen.getByText("270901")).toBeTruthy();
   });
 
   it("a head's phoneSubtitle prints only on a phone; desktop prints its own subtitle", () => {

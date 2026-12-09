@@ -316,7 +316,9 @@ describe("TimesheetsList (smoke)", () => {
   it("phone: cards with the total on the right and the sticky Log time; head words on their own row", () => {
     mobile.value = true;
     render(<TimesheetsList />);
-    expect(screen.getByText("#2336 · Sat 7 Nov · 8.5h · Submitted")).toBeTruthy();
+    // The status word sits on the card's right edge, so the sub-line no longer repeats it.
+    expect(screen.getAllByText("#2336 · Sat 7 Nov · 8.5h").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Submitted").length).toBeGreaterThan(0);
     expect(screen.getAllByText("$450").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Log time" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Planner" }).className).toContain("min-h-11");

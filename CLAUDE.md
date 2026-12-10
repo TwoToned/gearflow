@@ -1634,7 +1634,7 @@ import); `Open PDF` streams the stored bytes and `Generate PDF` is attach-once, 
 reverse); export is `toCsv` only and a money column exists only when the server sent money.
 
 ### Design System
-Always read `DESIGN.md` before making any visual or UI decisions. All font choices, colors, spacing, component patterns, and aesthetic direction are defined there. Do not deviate without explicit user approval. In QA mode, flag any code that doesn't match DESIGN.md.
+Always read `DESIGN.md` before making any visual or UI decisions. Its section "The owner's UI/UX standard: a surface answers, it never dumps" is the owner's bar for every screen (one headline, one next step, each fact once, detail folded, verbs scarce, rows that stack on a phone): a page that is correct but an info dump is a defect, and UX sweeps re-check already-checked pages against it. All font choices, colors, spacing, component patterns, and aesthetic direction are defined there. Do not deviate without explicit user approval. In QA mode, flag any code that doesn't match DESIGN.md.
 
 ### PDF generation — two vendor pipelines, one per doc family
 **#790 redesign (2026-07-26)** ripped out the old PDF customization engine

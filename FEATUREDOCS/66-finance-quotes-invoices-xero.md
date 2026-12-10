@@ -978,8 +978,7 @@ the red Declined beside it), rather than being lossily mapped onto the
 pre-existing ok/warn/overbooked set. Expiry is colour **and** words — "Valid
 until 25 Aug (3 days left)" in warn inside `QUOTE_EXPIRING_SOON_DAYS`, "Expired
 2 days ago" in the error tone past it — never colour alone (a11y). On its last day it says
-"(expires today)", never "(0 days left)" (the job rail's `ValidityLabel` and the Finance
-position tile's `validityDetail` alike).
+"(expires today)", never "(0 days left)" (the job rail's `ValidityLabel` alike).
 
 ## Org-level Finance section (#992 — Phase F of #985)
 
@@ -1753,36 +1752,49 @@ Payments → Check now**. Token refresh is serialised by a lease on `xeroIntegra
 (`tokenLeaseHolder`/`tokenLeaseUntil`, `src/lib/xero-token.ts`) so the sync and an invoice push
 can't both spend the same rotating refresh token.
 
-## The job Finance tab (UX Phase 10, spec §8b)
+## The job Finance tab (the Ledger layout, 2026-12-10)
 
-`FinanceTabSlot` (`src/components/projects/job-tab-slots.tsx`) composes, top to bottom:
+`FinanceTabSlot` (`src/components/projects/job-tab-slots.tsx`) composes, top to bottom. It replaced
+UX Phase 10's four position tiles and Quotes / Invoices words-switch (`?fin=` is gone), which said
+the total four times and the same "nothing invoiced yet" fact three ways.
 
-- **Position tiles** (`finance/position-tiles.tsx`, words in `src/lib/finance-position.ts`):
-  each is a big figure, a status word, a detail line and the NEXT ACTION. Quote (`Quote · v3`,
-  the FROZEN total from the snapshot, `6 Nov · PO 77812` once accepted or `valid until … · n
-  days` (`valid until … · expires today` on the last day, never `0 days`); a draft shows live pricing and says so; `Send quote vN` / `Mark accepted` / `Create
-  quote vN+1`), Invoiced (`$x of $y`, the `deriveInvoicingState` headline as the word: Not
-  started · Draft · Awaiting payment · **Overdue** · Partially paid · **Deposit paid** · Paid in
-  full, `$z not yet raised · 1 draft`, `Invoice ▾`), Paid (`$x of $y issued`, the oldest unpaid
-  invoice's number and due date or its days overdue, `Record payment`) and **Margin ex GST**
-  (a % with a bar coloured at 20 / 40 and `$rev revenue · $costs costs`). DERIVED, never stored.
-  Each action opens the SAME dialog the strips use (`SendQuoteDialog`, `AcceptQuoteDialog`,
-  `RecordPaymentDialog`, `CreatePartialInvoiceDialog`, `useCreateRemainingInvoice`): a second entry
-  point, not a second write path. No tile offers a write while a historical version is on screen.
-  The Margin tile (and its costs) exists only when the server sent a margin; `null` is absent,
-  never `$0` (owner ruling 2026-11-24, `jobCostVisible`).
-- **Stale-pricing notice**, then a **Quotes / Invoices words-switch** (D55). The URL is the only
-  state: `?fin=invoices` (Quotes is the default, `src/lib/finance-view.ts`). One strip each.
-- **Quotes strip** = `ProjectQuoteRail`; **Invoices strip** = `ProjectInvoiceLedger` plus a
-  one-line **Xero line** (`finance/xero-line.tsx`: organisation, synced / to push / failed from
-  the invoices already loaded, `Check payments now`, Settings). Both components are shared
-  with Overview's manager dialogs (R-3.1), so the rows below appear there too.
-- **Invoice header** (`project-invoice-ledger.tsx`): the overline, a one-line hint (`Not yet fully
-  invoiced · $x of $y still to raise · <Client>'s partials default to 25% · Payment terms …`) and
-  `Invoice ▾` as the primary (`finance/invoice-menu.tsx`: `Partial balance…` with `defaults to 25%`,
-  `Remaining balance` with the amount). On a phone the same menu is a sticky bar above the bottom
-  nav (Finance tab only: the Overview manager dialog embeds the ledger without it, because a
-  body-portaled bar is click-locked inside a modal Dialog).
+- **The money line** (`finance/money-line.tsx`, words in `src/lib/finance-ledger.ts`, pure):
+  ONE headline figure (`Quoted, incl. GST` + the FROZEN total while nothing is invoiced, or
+  `Job total` with no quote out; `Outstanding` / **`Overdue`** + what is owed once invoices exist;
+  `Paid in full`), a context line (`Quote v2 · sent 10 Dec · valid until 9 Jan` / `of $x invoiced ·
+  $y not raised yet`) and four steps, `Quoted → Accepted → Invoiced → Paid`, each with its value
+  and a bar filled by the share raised / paid; the first step not done is current. DERIVED from
+  the live quote (`effectiveStatus`) and `deriveInvoicingState`, never stored. No margin here.
+- **Next** — ONE sentence and at most one primary verb (`Send quote vN`, `Mark accepted`,
+  `Create quote vN+1`, `Invoice ▾`, `Record payment`), with a quieter second verb only when a
+  payment is due AND more is left to raise, or an expired quote (`Mark accepted` or a new version).
+  Money on an invoice outranks the quote's story: an org that invoices without marking the quote
+  accepted is asked for payment, never "mark it accepted". Each verb opens the SAME dialog the
+  rows use (`SendQuoteDialog`, `AcceptQuoteDialog`, `RecordPaymentDialog`,
+  `CreatePartialInvoiceDialog`, `useCreateRemainingInvoice`, `quoteWrites.newVersion`): a second
+  entry point, never a second write path. On a phone the verbs pin above the bottom nav
+  (`PinnedAboveBottomNav`). No verb while a historical version is on screen.
+- **Stale-pricing notice** under Next. Given the quote the client holds (`quoteOut`), it adds
+  `vN went out at the old price, so repricing means sending the client a new version.`
+- **Documents** — ONE list (`FinanceDocuments`): invoices first once there are any, otherwise the
+  quote first. The rows are the SAME `ProjectInvoiceLedger` and `ProjectQuoteRail` Overview's
+  manager dialogs embed (R-3.1), in their `inLedger` mode: the invoice list draws no header (the
+  money line owns `Invoice ▾` and the "not raised" figure); the quote rail drops its explainer
+  sentence, its `Send quote vN` (the next step offers it; `Create quote vN+1` and a viewed
+  version's send stay), the "can't be confirmed until accepted" sentence, and shows only the
+  newest revision with the rest under `Show n earlier revisions`. A revision with no invoices says
+  nothing (the old "No invoices from this revision yet." repeated on every row).
+- **`What makes up $X`** — a disclosure, closed by default (`FinanceBreakdown`, `$sub + GST $tax`
+  on its summary), holding the Financials card: what the client pays, what it costs us, and the
+  margin. Margin and costs render by PRESENCE: `null` is absent, never `$0` (owner ruling
+  2026-11-24, `jobCostVisible`).
+- **Xero** as one line at the foot (`finance/xero-line.tsx`: organisation, synced / to push /
+  failed from the invoices already loaded, `Check payments now`, Settings).
+- **Invoice header**, outside the Ledger only (Overview's manager dialog,
+  `project-invoice-ledger.tsx`): the overline, a one-line hint (`Not yet fully invoiced · $x of $y
+  still to raise · <Client>'s partials default to 25% · Payment terms …`) and `Invoice ▾`
+  (`finance/invoice-menu.tsx`: `Partial balance…` with `defaults to 25%`, `Remaining balance` with
+  the amount).
 - **Rows**: an invoice row is `status word · number (a draft: "Deposit (draft)", never the raw
   enum) · kind tag (Deposit 25% / Balance / Full / Credit note, `invoiceKindTag`) · Xero chip
   (`Xero ✓` / `Xero failed` / `not in Xero`) · dates · total right-aligned`; the dates read `from
@@ -1793,8 +1805,8 @@ can't both spend the same rotating refresh token.
   disabled): quote ⋯ = View, Send… (the open live draft only), Rename, Mark accepted, Chase,
   Declined, Recall, Delete permanently (owner, recalled drafts); invoice ⋯ = **Issue…** (draft),
   **Credit note…** (issued, not already credited, `invoice:create`), Delete draft, Void,
-  Delete permanently. `Record payment` and `Push to Xero` deliberately stay on the invoice row.
-  The page-level `Send quote vN` / `Create quote vN+1` stays in the strip head.
+  Delete permanently. `Record payment` and `Push to Xero` deliberately stay on the invoice row. A paid invoice offers no `Record payment`. On a phone each quote and invoice row stacks: the word, the number and the total on the first line, the tags and dates under it, the verbs wrapping below. In the Ledger, `Create quote vN+1` is a quiet text button under the quote revisions, not an outline button above them.
+  The page-level `Create quote vN+1` stays in the quote list's head; `Send quote vN` is the money line's next step.
 - **One status word per invoice** (`invoicePillState`, `convex/lib/invoiceOverdue.ts`; D56:
   Void · Credit · Draft · Paid · **Overdue** · Part paid · Issued) as a dot and a word, with a
   date line (`issued 6 Nov · due 20 Nov`, `3 days overdue`, `paid 8 Nov`). Quote rows say Draft ·

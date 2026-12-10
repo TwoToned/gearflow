@@ -55,6 +55,8 @@ import { QuoteRevisionViewerDialog } from "@/components/projects/finance/quote-r
 /** Rows beyond this are collapsed behind "Show N earlier revisions" — a haggled
  *  job reaching v7 would otherwise push invoices below the fold. */
 const INITIAL_VISIBLE_REVISIONS = 3;
+/** In the Finance tab's Ledger only the newest revision shows; the rest fold under `Show n earlier`. */
+const initialVisibleRevisions = (inLedger: boolean | undefined) => (inLedger ? 1 : INITIAL_VISIBLE_REVISIONS);
 
 interface QuoteRevisionDoc {
   id: string;
@@ -166,6 +168,13 @@ interface ProjectQuoteRailProps {
   invoices?: InvoiceLineageDoc[];
   /** #1233 (Phase 6) UI follow-up — see `QuoteRailVersionContext`'s own doc. */
   versionContext?: QuoteRailVersionContext;
+  /**
+   * Embedded in the Finance tab's document list (the Ledger layout): the money line above
+   * already says what to do next, so the rail drops its explainer sentence, its `Send quote vN`
+   * (the next step offers it), the "can't be confirmed until accepted" sentence, and shows only
+   * the newest revision with the rest folded under `Show n earlier revisions`.
+   */
+  inLedger?: boolean;
 }
 
 /** The quote row at `liveRevision`, if any — pulled out to a plain function
@@ -246,7 +255,7 @@ function resolveQuoteRailVersionState(
  *  budget (R-3.6). Shared here so the message can't drift between sites. */
 export const ASSIGN_CLIENT_FOR_QUOTES_MESSAGE = "Assign a client to this job to generate quotes.";
 
-export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, projectStatus, subtotal, taxAmount, total, invoices, versionContext }: ProjectQuoteRailProps) {
+export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, projectStatus, subtotal, taxAmount, total, invoices, versionContext, inLedger }: ProjectQuoteRailProps) {
   // Frozen at mount: `now` only drives the DERIVED expiry read, and a value that
   // changed every render would re-subscribe the queries on every render.
   const [now] = useState(() => Date.now());
@@ -286,7 +295,7 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
 
   const { revision, liveRevision, hasAcceptedQuote, draftQuoteId, liveQuote } = revisionState;
   const hasOpenDraft = draftQuoteId != null || quotes.length === 0;
-  const visibleQuotes = showAll ? quotes : quotes.slice(0, INITIAL_VISIBLE_REVISIONS);
+  const visibleQuotes = showAll ? quotes : quotes.slice(0, initialVisibleRevisions(inLedger));
   const hiddenCount = quotes.length - visibleQuotes.length;
   const liveQuoteForPromote = findLiveQuote(quotes, liveRevision);
 
@@ -303,17 +312,21 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
   } = resolveQuoteRailVersionState(quotes, versionContext, liveQuoteForPromote);
 
   return (
-    <div className="space-y-2">
-      <QuoteRailHeader
-        revision={revision}
-        liveRevision={liveRevision}
-        hasOpenDraft={hasOpenDraft}
-        onSend={() => setSendOpen(true)}
-        onCreateNextVersion={() => newVersionMutation.mutate(undefined)}
-        creatingNextVersion={newVersionMutation.isPending}
-        viewingVersion={viewingVersion}
-        viewedVersionQuoteWritable={viewedVersionQuoteWritable}
-      />
+    <div className={inLedger ? "flex flex-col gap-2" : "space-y-2"}>
+      {/* In the Ledger the header's verb sits UNDER the revisions (`order-last`), not floating above them. */}
+      <div className={inLedger ? "order-last" : undefined}>
+        <QuoteRailHeader
+          revision={revision}
+          liveRevision={liveRevision}
+          hasOpenDraft={hasOpenDraft}
+          onSend={() => setSendOpen(true)}
+          onCreateNextVersion={() => newVersionMutation.mutate(undefined)}
+          creatingNextVersion={newVersionMutation.isPending}
+          viewingVersion={viewingVersion}
+          viewedVersionQuoteWritable={viewedVersionQuoteWritable}
+          inLedger={!!inLedger}
+        />
+      </div>
 
       <MultipleVersionsQuotedNotice count={outWithClientCount} />
 
@@ -365,7 +378,7 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
         }
       />
 
-      <UnacceptedLiveQuoteNotice liveQuote={liveQuote} hasAcceptedQuote={hasAcceptedQuote} />
+      <UnacceptedLiveQuoteNotice liveQuote={liveQuote} hasAcceptedQuote={hasAcceptedQuote} hidden={inLedger} />
 
       <ReasonDialog target={reasonTarget} onClose={() => setReasonTarget(null)} />
 
@@ -427,6 +440,9 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
  * same way the live branch relies on row actions once nothing is "the open
  * draft" left to send.
  */
+const LEDGER_HEADER_VERB = { variant: "ghost", className: "px-0" } as const;
+const RAIL_HEADER_VERB = { variant: "line" } as const;
+
 function QuoteRailHeader({
   revision,
   liveRevision,
@@ -436,6 +452,7 @@ function QuoteRailHeader({
   creatingNextVersion,
   viewingVersion,
   viewedVersionQuoteWritable,
+  inLedger,
 }: {
   revision: number;
   liveRevision: number;
@@ -445,18 +462,27 @@ function QuoteRailHeader({
   creatingNextVersion: boolean;
   viewingVersion: QuoteRailProjectVersion | null;
   viewedVersionQuoteWritable: boolean;
+  inLedger: boolean;
 }) {
+  // In the Ledger the next step already offers `Send quote vN`: the header would only repeat it.
+  if (inLedger && !viewingVersion && hasOpenDraft) return null;
+  // In the Ledger the verb is a quiet text button under the revisions (it is not the next step), never
+  // a lone outline button floating on its own line above them.
+  // No side padding on the text button, so its icon lines up with the list's left edge.
+  const verb = inLedger ? LEDGER_HEADER_VERB : RAIL_HEADER_VERB;
   return (
     // Phone: the verb goes under the explainer, right-aligned, instead of pushing off the screen edge.
-    <div className="flex items-center justify-between max-md:flex-col max-md:items-end max-md:gap-2">
+    <div className={inLedger ? "flex" : "flex items-center justify-between max-md:flex-col max-md:items-end max-md:gap-2"}>
       {/* No `Quotes` heading: the Finance tab's Quotes word and the dialog's title already name it. */}
-      <div className="min-w-0 max-md:self-stretch">
-        <p className="t-micro text-faint">Sending freezes pricing at that revision. Flow generates the PDF; it does not email the client.</p>
-      </div>
+      {!inLedger && (
+        <div className="min-w-0 max-md:self-stretch">
+          <p className="t-micro text-faint">Sending freezes pricing at that revision. Flow generates the PDF; it does not email the client.</p>
+        </div>
+      )}
       <CanDo resource="invoice" action="publish">
         {viewingVersion ? (
           viewedVersionQuoteWritable && (
-            <Button type="button" variant="line" size="sm" onClick={onSend}>
+            <Button type="button" {...verb} size="sm" onClick={onSend}>
               <Send className="h-3.5 w-3.5" /> Send v{viewingVersion.number}&rsquo;s quote
             </Button>
           )
@@ -467,7 +493,7 @@ function QuoteRailHeader({
             <Send className="h-3.5 w-3.5" /> Send quote v{liveRevision}
           </Button>
         ) : (
-          <Button type="button" variant="line" size="sm" loading={creatingNextVersion} onClick={onCreateNextVersion}>
+          <Button type="button" {...verb} size="sm" loading={creatingNextVersion} onClick={onCreateNextVersion}>
             <FileText className="h-3.5 w-3.5" /> Create quote v{revision + 1}
           </Button>
         )}
@@ -663,11 +689,14 @@ function QuoteRevisionList({
 function UnacceptedLiveQuoteNotice({
   liveQuote,
   hasAcceptedQuote,
+  hidden,
 }: {
   liveQuote: { id: string } | null | undefined;
   hasAcceptedQuote: boolean;
+  /** In the Finance tab's Ledger the money line's next step already says it. */
+  hidden?: boolean;
 }) {
-  if (!liveQuote || hasAcceptedQuote) return null;
+  if (hidden || !liveQuote || hasAcceptedQuote) return null;
   return (
     <p className="t-micro text-warn">
       This project can&rsquo;t be confirmed until a quote revision is marked accepted (admins and the
@@ -830,11 +859,12 @@ function QuoteRevisionRow({
 
   return (
     <li className="flex flex-col gap-1.5 border-t border-line py-2.5 text-table-cell first:border-t-0">
-      <div className="flex items-center justify-between gap-2">
+      {/* Phone: the facts take the full width and the verbs go under them; side by side they crushed the facts. */}
+      <div className="flex items-center justify-between gap-2 max-md:flex-col max-md:items-stretch">
         <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={onView}>
           <RevisionMeta quote={quote} isLive={isLive} now={now} allProjectVersions={allProjectVersions} recipientName={recipientName} />
         </button>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 max-md:flex-wrap">
           <QuoteDocumentAction quote={quote} projectId={projectId} />
           <QuoteRowActions
             quote={quote}
@@ -862,9 +892,8 @@ function QuoteRevisionRow({
  *  version that actually produced an invoice's figures, even after a later
  *  promote moves the project's live version elsewhere. */
 function InvoiceLineageNote({ invoicesForVersion, version }: { invoicesForVersion: InvoiceLineageDoc[]; version: number }) {
-  if (invoicesForVersion.length === 0) {
-    return <p className="pl-1 t-micro text-faint">No invoices from this revision yet.</p>;
-  }
+  // Nothing raised from this revision says nothing: the line repeated on every row and read as noise.
+  if (invoicesForVersion.length === 0) return null;
   return (
     <p className="pl-1 t-micro text-faint">
       {invoicesForVersion.length} invoice{invoicesForVersion.length === 1 ? "" : "s"} from v{version}:{" "}
@@ -977,18 +1006,22 @@ function RevisionMeta({
   const isSuperseded = quote.effectiveStatus === "SUPERSEDED";
   const projectVersionNumber = projectVersionNumberFor(quote, allProjectVersions);
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    // Phone: the line break after the total is a flex line of its own, so it adds a second row gap;
+    // `gap-y-1` keeps the space under the first line at 8px, the invoice row's.
+    <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:gap-y-1">
       {/* A dot and a human word (D91), never the raw enum. A SUPERSEDED revision is
           an outline dot: a dead revision doesn't earn a filled shape. */}
+      {/* Phone: the word, the version, Live and the total share the first line (`order-first`); the facts wrap under. */}
       <StatusWord
         status={{ label: quoteStatusLabel(quote.effectiveStatus), intent: quoteStatusIntent(quote.effectiveStatus), outline: isSuperseded }}
+        className="max-md:order-first"
       />
-      <span className="font-medium text-ink">v{quote.version}</span>
+      <span className="font-medium text-ink max-md:order-first">v{quote.version}</span>
       {/* "Live" (decision 13, design doc) — never "Latest": a promoted older
           version can sit above a newer one, so a recency word would fight
           what's on screen. */}
       {/* A dot-word, as the Versions tab draws `Live`: never a filled chip (D91). */}
-      {isLive && <StatusWord status={{ label: "Live", intent: "success" }} className="text-caption" />}
+      {isLive && <StatusWord status={{ label: "Live", intent: "success" }} className="text-caption max-md:order-first" />}
       <ProjectVersionTag show={allProjectVersions.length > 1} number={projectVersionNumber} />
       {quote.label && <span className="truncate text-faint">&ldquo;{quote.label}&rdquo;</span>}
       {(() => {
@@ -997,7 +1030,9 @@ function RevisionMeta({
       })()}
       {quote.effectiveStatus === "SENT" && quote.validUntil != null && <ValidityLabel validUntil={quote.validUntil} now={now} />}
       {/* The frozen total sits at the right edge, in mono. */}
-      {total != null && <span className="ml-auto tabular-nums text-faint">{formatCurrency(total)}</span>}
+      {total != null && <span className="ml-auto tabular-nums text-faint max-md:order-first">{formatCurrency(total)}</span>}
+      {/* Phone: end the first line after the total, so nothing squeezes in beside it. */}
+      <span aria-hidden="true" className="hidden h-0 basis-full max-md:order-first max-md:block" />
     </div>
   );
 }

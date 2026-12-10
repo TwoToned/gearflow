@@ -49,6 +49,37 @@
   - **ALL-CAPS / uppercase text** (§5.2 — sentence case everywhere; uppercase is the rejected industrial misfire)
   - White text assumed on coloured fills (§3.7 on-fill rule — use `text-dark`, never assume white)
 
+## The owner's UI/UX standard: a surface answers, it never dumps
+
+**This is the owner's standard for every screen (2026-12-10), and the first thing a design review or UX sweep
+checks.** A page that shows everything it knows, with nothing saying what matters, is a defect even when every
+number on it is right. The Finance tab before the Ledger layout (PR #1503, FEATUREDOCS/66) is the reference
+failure: four tiles that repeated each other, a Quotes / Invoices switch, three stacked banners, every verb as a
+button on every row. Its Ledger layout is the reference fix.
+
+A surface meets the standard when:
+
+1. **It answers one question first.** The top of the page says the state in words, with one figure where money
+   or a count is the point (`Overdue $168.58`, `Paid in full`), not a grid of equal-weight numbers.
+2. **It says the next step, once.** One sentence and one primary verb (`Mark accepted`, `Record payment`).
+   A page with nothing to do says so (`Paid in full. Nothing to do.`) rather than showing idle buttons.
+3. **Every fact appears once.** If the headline says it, a tile, a banner and a row caption don't repeat it.
+   Two places for one number is two numbers that can disagree.
+4. **One list, not a switch.** Related records (quotes and invoices) are one list in a sensible order, not tabs or
+   segmented switches that hide half the story.
+5. **Detail is folded, not deleted.** Breakdowns, history and the arithmetic behind a figure live under a
+   disclosure (`What makes up $337.15`) or on the tab that owns them, closed by default.
+6. **Verbs are scarce.** A row shows at most the one or two verbs it is actually for; the rest go in ⋯. A verb
+   that doesn't apply is absent (a paid invoice has no `Record payment`), never disabled.
+7. **Warnings are one line where the decision is.** A notice sits next to the thing it is about and says what
+   it means for the user (`v2 went out at the old price, so repricing means sending the client a new version`),
+   never a stack of generic banners.
+8. **It reads on a phone.** Rows stack (word, name and figure on the first line, facts under them, verbs wrapping
+   below); nothing is crushed beside a button group or runs off the screen edge.
+
+When reviewing or sweeping, re-check pages that were already checked against this standard, not just new ones:
+a page can be correct and consistent with the design tokens and still be an info dump.
+
 ## Typography
 
 ### Type Stack
@@ -796,3 +827,4 @@ Login / register / onboarding use expressive decorative chrome; app controls, ty
 | 2026-10-19 | App icon = the R mark in cream on an RVLT-red tile (PWA icons, favicon, in-app favicon default) | Replaces the pre-rebrand teal "G"; same build as Binder's icon |
 | 2026-10-19 | Albert is RVLT's character; the stage light stays Flow's in-app mascot | Brand decision; Albert pack lives in rvlt-designlanguage |
 | 2026-11-17 | Phase 0 vocabulary + tokens (UX unification): Jobs / Home / Schedule, Out / To pick / Loose, one stage→intent table, sidebar 220px, automatic 72px rail at <= 1023px, phone breakpoint 859px | Decisions D2, D7, D66, D67, D68, D90 of docs/designs/ux-unification-2026-10.md; labels only, routes and enums unchanged |
+| 2026-12-10 | The owner's UI/UX standard: a surface answers, it never dumps (one headline, one next step, each fact once, detail folded) | Owner direction after the Finance tab info dump; the Ledger layout (#1503) is the reference |

@@ -75,10 +75,10 @@ describe("toolbar row 1", () => {
     await userEvent.type(screen.getByLabelText("Find"), "x");
     expect(props.find.onChange).toHaveBeenCalledWith("x");
   });
-  it("Out has no case chips, just the stage note, and a quiet chip when nothing needs you", () => {
+  it("Out has no case chips, just the stage note, and no chip when nothing needs you (a filter with nothing to filter is absent)", () => {
     render(<JobToolbar stage="out" {...props} needs={{ count: 0, on: false, toggle: () => {} }} />);
     expect(screen.queryByRole("group", { name: "Packing into" })).toBeNull();
-    expect(screen.getByText("Nothing needs you")).toBeTruthy();
+    expect(screen.queryByText("Nothing needs you")).toBeNull();
   });
 });
 
@@ -95,10 +95,10 @@ describe("strip, footer and phone bar", () => {
   });
   it("the footer prints its line and the pull slip link", async () => {
     const onPullSlip = vi.fn();
-    render(<JobFooter text="19 of 30 prepped" onPullSlip={onPullSlip} onCaseLabels={() => {}} />);
+    render(<JobFooter text="3 accessories still to pick" onPullSlip={onPullSlip} onCaseLabels={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Print pull slip" }));
     expect(onPullSlip).toHaveBeenCalled();
-    expect(screen.getByText("19 of 30 prepped")).toBeTruthy();
+    expect(screen.getByText("3 accessories still to pick")).toBeTruthy();
   });
   it("the verbs bar renders with nothing ticked (hint) and swaps to `n selected` + Clear when ticked", () => {
     const { rerender } = render(<StageActionBar selection={{ count: 0, clear: () => {} }} hint="select lines, or scan"><button type="button">Prep</button></StageActionBar>);

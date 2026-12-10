@@ -78,9 +78,9 @@ describe("Prepped case heads (J18)", () => {
 describe("footer + progress (J22, J17)", () => {
   const counts = { pick: 11, prepped: 18, out: 1, returned: 0, deprepped: 0 };
   it("prints N of total prepped and the accessories clause only when there are accessories", () => {
-    expect(jobFooterText(counts, [])).toBe("19 of 30 prepped");
+    expect(jobFooterText(counts, [])).toBeNull();
     const parent = li({ id: "p", childLineItems: [li({ id: "a1", isKitChild: true, childKind: "ACCESSORY", prepStatus: "PACKED" } as never), li({ id: "a2", isKitChild: true, childKind: "ACCESSORY" } as never)] } as never);
-    expect(jobFooterText(counts, [parent])).toBe("19 of 30 prepped · accessories: 1 packed · 1 to pick");
+    expect(jobFooterText(counts, [parent])).toBe("1 accessory still to pick");
     expect(jobFooterText({ pick: 0, prepped: 0, out: 0, returned: 0, deprepped: 0 }, [])).toBeNull();
   });
   it("progress is the share of lines that have left To pick", () => {

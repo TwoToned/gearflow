@@ -94,7 +94,7 @@ describe("sections", () => {
 describe("footer, header and builders", () => {
   it("the footer adds the skipped count", () => {
     const counts = { pick: 1, prepped: 1, out: 0, returned: 0, deprepped: 0 };
-    expect(jobFooterText(counts, [], 2)).toBe("1 of 2 prepped · 2 skipped");
+    expect(jobFooterText(counts, [], 2)).toBe("2 skipped");
   });
   it("truck line", () => {
     const f = () => "11 Nov";

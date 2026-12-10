@@ -25,6 +25,7 @@ vi.mock("@/hooks/use-locations", () => ({ useLocations: () => [] }));
 vi.mock("@/components/layout/page-meta", () => ({ PageMeta: () => null }));
 vi.mock("@/components/locations/location-sheet-host", () => ({ LocationSheetHost: () => null }));
 vi.mock("@/components/activity/activity-timeline", () => ({ ActivityTimeline: () => <div>activity timeline</div> }));
+vi.mock("@/hooks/use-activity-log", () => ({ useEntityActivityLog: () => ({ data: { items: [] }, isLoading: false }) }));
 vi.mock("@/components/media/media-uploader", () => ({ MediaUploader: () => <div>uploader</div> }));
 
 import { LocationDetailPage } from "@/components/locations/record/location-detail";
@@ -37,7 +38,7 @@ const base = {
   bulkAssets: [],
   kits: [{ id: "k1", assetTag: "K-1", name: "Mic case", status: "INCOMPLETE" }],
   projects: [{ id: "p1", projectNumber: "#2341", name: "Hilton", status: "CONFIRMED", client: { name: "Hilton" }, createdAt: "2026-11-01T00:00:00.000Z" }],
-  media: [], _count: { assets: 1, bulkAssets: 0, kits: 1, children: 1, projects: 1 },
+  media: [], _count: { assets: 1, bulkAssets: 0, kits: 1, children: 1, projects: 1 }, stock: { out: 0, contents: 2 },
 };
 
 describe("LocationDetailPage", () => {

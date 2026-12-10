@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 
-import { ActivityTimeline } from "@/components/activity/activity-timeline";
 import { Block, Overline } from "@/components/assets/model-record/model-facts";
 import { RecordChecks, type RecordCheckRow } from "@/components/assets/model-record/record-checks";
 import { KitAllocationPanel } from "@/components/kits/kit-allocation-panel";
+import { RecentBlock } from "@/components/people/record-overview";
 import { useFormatters } from "@/components/providers/format-provider";
 import type { NativeKitDetail } from "@/lib/kit-detail-reconstruct";
 import { kitHeadline, kitHealth, type KitHealthRow } from "@/lib/kit-record";
@@ -65,7 +65,7 @@ function Identity({ kit }: { kit: NativeKitDetail }) {
  * Overview (§9n): `Can't go out` / `Nearly ready` / `Ready to go` and what needs a look first, then
  * Now · Condition · Value, Identity, revenue allocation and Recent. No rail: nothing shows twice.
  */
-export function KitOverview({ kit, retired, openTab, onMarkComplete }: { kit: NativeKitDetail; retired: boolean; openTab: (t: "contents" | "checks") => void; onMarkComplete?: () => void }) {
+export function KitOverview({ kit, retired, openTab, onMarkComplete }: { kit: NativeKitDetail; retired: boolean; openTab: (t: "contents" | "checks" | "history") => void; onMarkComplete?: () => void }) {
   const rows = healthOf(kit);
   const { head, lead, blocked } = kitHeadline(rows, retired);
   return (
@@ -78,7 +78,7 @@ export function KitOverview({ kit, retired, openTab, onMarkComplete }: { kit: Na
       <KitFacts kit={kit} />
       <Identity kit={kit} />
       <section aria-label="Revenue allocation"><Overline>Revenue allocation</Overline><KitAllocationPanel kitId={kit.id} /></section>
-      <Block title="Recent"><ActivityTimeline entityType="kit" entityId={kit.id} limit={4} /></Block>
+      <RecentBlock entityType="kit" entityId={kit.id} onHistory={() => openTab("history")} />
     </div>
   );
 }

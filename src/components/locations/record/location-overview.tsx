@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { ActivityTimeline } from "@/components/activity/activity-timeline";
+import { RecentBlock } from "@/components/people/record-overview";
 import { Block, Overline, linkBtn } from "@/components/assets/model-record/model-facts";
 import { RecordChecks, type RecordCheckRow } from "@/components/assets/model-record/record-checks";
 import { useFormatters } from "@/components/providers/format-provider";
@@ -39,7 +39,8 @@ function locationCheckRows(rows: LocationHealthRow[], openTab: (t: LocationTabKe
 function LocationFacts({ location, className }: { location: LocationDetail; className?: string }) {
   const { formatDate } = useFormatters();
   const stored = location._count.assets + location._count.bulkAssets + location._count.kits;
-  const out = [...location.assets, ...location.bulkAssets, ...location.kits].filter((r) => r.status === "CHECKED_OUT").length;
+  // Exact, from the server (never counted from the capped lists, which once read "1 in the building · 50 out").
+  const out = location.stock.out;
   const maps = mapsHref(location);
   return (
     <div className={cn("grid gap-6 sm:grid-cols-3", className)}>
@@ -91,7 +92,7 @@ export function LocationOverview({ location, openTab, onLabels }: { location: Lo
       </section>
       <LocationFacts location={location} />
       <Identity location={location} />
-      <Block title="Recent"><ActivityTimeline entityType="location" entityId={location.id} limit={4} /></Block>
+      <RecentBlock entityType="location" entityId={location.id} onHistory={() => openTab("history")} />
     </div>
   );
 }

@@ -94,6 +94,15 @@ export const detail = query({
     const projectsHere = projects.filter((p) => p.locationId === id);
 
     const _count = { assets: assetsHere.length, bulkAssets: bulkHere.length, kits: kitsHere.length, children: childrenAll.length, projects: projectsHere.length };
+    // Exact figures from the FULL rows (the arrays below are capped at 50 a kind, so nothing may be counted from them):
+    // `out` = of the rows directly here (the `_count` base), those out on a job; `contents` = every row the Contents tab
+    // lists (active, here and in the bins).
+    const isOut = (r: { status?: string }) => r.status === "CHECKED_OUT";
+    const active = <T extends { isActive?: boolean }>(rows: T[]) => rows.filter((r) => r.isActive !== false);
+    const stock = {
+      out: [...assetsHere, ...bulkHere, ...kitsHere].filter(isOut).length,
+      contents: active(assets).length + active(bulk).length + active(kits).length,
+    };
 
     const parentRow = self.parentId ? locs.find((l) => l.id === self.parentId) : undefined;
     const parent = parentRow ? { id: parentRow.id, name: parentRow.name, address: parentRow.address ?? null, latitude: parentRow.latitude ?? null, longitude: parentRow.longitude ?? null } : null;
@@ -174,7 +183,7 @@ export const detail = query({
       capacity: self.capacity ?? null, fill: locationFill(_count.assets + _count.bulkAssets + _count.kits, self.capacity),
       lastMovement: self.lastMovementAt ?? null, labelState: binLabelState(self.labelPrintedAt),
       createdAt: new Date(self.createdAt ?? 0).toISOString(), updatedAt: new Date(self.updatedAt ?? 0).toISOString(),
-      parent, children, assets: assetsOut, bulkAssets: bulkOut, kits: kitsOut, projects: projectsOut, media, _count,
+      parent, children, assets: assetsOut, bulkAssets: bulkOut, kits: kitsOut, projects: projectsOut, media, _count, stock,
     };
   },
 });

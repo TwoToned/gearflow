@@ -814,7 +814,7 @@ quoted / per-job totals come from `clientAccount` (`canSeeJobCost`, the Clients 
 gear…` is the header edit to RECEIVED (`orderStatusMachine`), not a second write.
 
 **Record Overview and History are ONE kit** (`src/components/people/record-overview.tsx`, `record-history.tsx`): every
-record composes `OverviewHero` / `FactsBand` / `OverviewRows` / `NotesBlock` / `RecentBlock` and a per-record `RailBlock`
+record composes `OverviewHero` / `FactsBand` / `OverviewRows` / `NotesBlock` / `RecentBlock` (also the model, kit and location Recent) and a per-record `RailBlock`
 rail; never hand-build a second Overview. A note is an entity comment thread (`collaboration.createThread`); the crew
 calendar feed is a dialog from ⋯, not a tab. FEATUREDOCS/22 "Record Overview, rail, History…".
 
@@ -1015,7 +1015,9 @@ trailing count is a `count` source ON its NAV row (`src/lib/nav-counts.ts`), rea
 every `navCounts.get` source is role-checked on the server (`callerMayRead`). The org switcher
 is the sidebar head (`useOrgSwitch` — ONE `setActive` closure, the Undo toast reuses
 it); the user menu is personal. Top-bar titles come from `buildTrail`: a detail page
-names its record via `<PageMeta title>`/`useBreadcrumbs`, never a raw id.
+names its record via `<PageMeta title>`/`useBreadcrumbs`, never a raw id. The browser tab
+title is that same last segment, written ONLY by `TopBar` (it re-applies it when Next's streamed root
+metadata rewrites `<title>`): never set `document.title` anywhere else.
 
 **The phone header's identity line and ⋯ are ONE mechanism** (`src/components/layout/shell-header.tsx`): a page publishes
 them with `usePhoneHeader({ identity, menu })` or the same two props on `<PageMeta>`; the top bar renders them

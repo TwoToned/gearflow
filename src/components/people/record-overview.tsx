@@ -118,9 +118,13 @@ export function NotesBlock({
 }
 
 /** The newest four audit rows for the record (bounded by the read's `limit`), then `History ›`. */
-export function RecentBlock({ entityType, entityId, onHistory }: { entityType: string; entityId: string; onHistory: () => void }) {
+/**
+ * `Recent`: the newest audit rows as muted lines (`Peter Created client … · 7 May 2026`), then `History ›` when the
+ * record has a History tab. THE Recent on every record Overview and rail (people, model, kit, location): never badges.
+ */
+export function RecentBlock({ entityType, entityId, onHistory, limit = 4 }: { entityType: string; entityId: string; onHistory?: () => void; limit?: number }) {
   const { formatDate } = useFormatters();
-  const { data } = useEntityActivityLog(entityType, entityId, 4);
+  const { data } = useEntityActivityLog(entityType, entityId, limit);
   const items = (data?.items ?? []) as { id: string; summary?: string; userName?: string; createdAt?: string }[];
   return (
     <section aria-label="Recent">
@@ -137,7 +141,7 @@ export function RecentBlock({ entityType, entityId, onHistory }: { entityType: s
           ))}
         </ul>
       )}
-      <LinkButton onClick={onHistory}>History ›</LinkButton>
+      {onHistory ? <LinkButton onClick={onHistory}>History ›</LinkButton> : null}
     </section>
   );
 }

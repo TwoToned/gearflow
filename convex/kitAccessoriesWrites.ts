@@ -91,7 +91,19 @@ function isDuplicate(existing: Row[], candidate: { bulkAssetId?: string; name?: 
       : r.name !== undefined && r.name.toLowerCase() === candidate.name?.toLowerCase());
 }
 
-const label = (r: { name?: string; bulkAssetId?: string }) => r.name ?? r.bulkAssetId ?? "accessory";
+/**
+ * What the activity line calls an accessory: its typed name, or the stock item's MODEL name (then its tag),
+ * never the raw bulk-asset id (the kit page's Recent printed `1x qy0xhixu5cf9…`). Both reads are by the
+ * global `by_cuid` index, so each is org-checked; a row we cannot read falls back to `a stock item`.
+ */
+async function label(ctx: MutationCtx, orgId: string, r: { name?: string; bulkAssetId?: string }): Promise<string> {
+  if (r.name) return r.name;
+  if (!r.bulkAssetId) return "accessory";
+  const bulk = await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", r.bulkAssetId!)).first();
+  if (!bulk || bulk.organizationId !== orgId) return "a stock item";
+  const model = bulk.modelId ? await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", bulk.modelId)).first() : null;
+  return model && model.organizationId === orgId ? model.name : bulk.assetTag;
+}
 
 /** Every refusal of an add, in one place: shape, bounds, org-owned refs, free audit id, cap, duplicate. */
 async function checkAdd(
@@ -143,7 +155,7 @@ export const addNative = mutation({
     await ctx.db.insert(TABLE, doc);
     await recordRowOp(ctx, {
       orgId: a.orgId, entityType: "kit", entityId: a.kitId, entityName: kit.assetTag, auditId: a.auditId, actor, now: a.now, action: "UPDATE",
-      summary: `Added ${a.inclusion === "OPTIONAL" ? "optional" : "default"} accessory ${a.quantity}x ${label(doc)} to kit ${kit.assetTag}`,
+      summary: `Added ${a.inclusion === "OPTIONAL" ? "optional" : "default"} accessory ${a.quantity}x ${await label(ctx, a.orgId, doc)} to kit ${kit.assetTag}`,
       op: { op: "add", table: TABLE, rowId: id, snapshot: snapshotOf(doc) },
     });
     return { id, auditId: a.auditId };
@@ -176,7 +188,7 @@ export const updateNative = mutation({
     if (!diff) return { id: a.id, auditId: null, changed: false };
     await recordFieldEdit(ctx, {
       orgId: a.orgId, entityType: "kit", entityId: row.kitId, entityName: kit.assetTag, auditId: a.auditId, actor, now: a.now, diff,
-      summary: `Edited accessory ${label(row)} on kit ${kit.assetTag}`, links: { kitId: row.kitId }, extraDetails: { accessoryId: row.id },
+      summary: `Edited accessory ${await label(ctx, a.orgId, row)} on kit ${kit.assetTag}`, links: { kitId: row.kitId }, extraDetails: { accessoryId: row.id },
     });
     await ctx.db.patch(row._id, { quantity: next.quantity as number, inclusion: next.inclusion as Row["inclusion"], notes: next.notes as string | undefined });
     return { id: a.id, auditId: a.auditId, changed: true };
@@ -198,7 +210,7 @@ export const removeNative = mutation({
     await ctx.db.delete(row._id);
     await recordRowOp(ctx, {
       orgId: a.orgId, entityType: "kit", entityId: row.kitId, entityName: kit.assetTag, auditId: a.auditId, actor, now: a.now, action: "UPDATE",
-      summary: `Removed accessory ${row.quantity}x ${label(row)} from kit ${kit.assetTag}`,
+      summary: `Removed accessory ${row.quantity}x ${await label(ctx, a.orgId, row)} from kit ${kit.assetTag}`,
       op: { op: "remove", table: TABLE, rowId: row.id, snapshot: snapshotOf(row) },
     });
     return { id: a.id, auditId: a.auditId };

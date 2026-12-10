@@ -87,7 +87,12 @@ export function lineagePoolDelta(before: readonly PoolRow[], after: readonly Poo
   return delta;
 }
 
-export type SaleStockState = "OK" | "LOW" | "OUT";
+/**
+ * `UNTRACKED`: the pool was never set and nothing is reserved. Every model is sellable, so the Sales stock list shows the
+ * whole catalogue to let an operator set stock; a model nobody has stocked is not "out of stock" (an unset pool is
+ * absent, never read as 0, like `reorderLevel`). It stays in All and is in neither Low nor Out.
+ */
+export type SaleStockState = "OK" | "LOW" | "OUT" | "UNTRACKED";
 
 export interface SaleStockFacts {
   onHand: number;
@@ -102,8 +107,10 @@ export function saleStockFacts(a: { pool: number | null | undefined; reserved: n
   const available = a.pool ?? 0;
   const reserved = Math.max(0, a.reserved);
   const onHand = available + reserved;
-  // OUT: nothing left to sell (a negative pool is oversold). LOW: at or under a SET reorder level.
-  const state: SaleStockState = available <= 0 ? "OUT" : a.reorderLevel != null && available <= a.reorderLevel ? "LOW" : "OK";
+  // UNTRACKED: never stocked and nothing held. OUT: nothing left to sell (a negative pool is oversold). LOW: at or under
+  // a SET reorder level.
+  const state: SaleStockState =
+    a.pool == null && reserved === 0 ? "UNTRACKED" : available <= 0 ? "OUT" : a.reorderLevel != null && available <= a.reorderLevel ? "LOW" : "OK";
   return { onHand, reserved, available, state };
 }
 

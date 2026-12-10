@@ -63,7 +63,8 @@ export interface SaleStockSource {
   onHand: number | null;
   reserved: number | null;
   available: number;
-  state: "OK" | "LOW" | "OUT";
+  /** `UNTRACKED`: never stocked (no pool set, nothing reserved): no word, in neither Low nor Out. */
+  state: "OK" | "LOW" | "OUT" | "UNTRACKED";
 }
 
 /** `Out of stock` / `Low stock` print inline after the name as dot-words; an oversold pool says so. */

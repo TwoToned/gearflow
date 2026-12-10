@@ -85,7 +85,12 @@ describe("crewRowOf", () => {
   });
   it("a member with no rate field gets no rate fact (absent, not zero)", () => {
     expect("rate" in crewRowOf(crew()).facts).toBe(false);
-    expect("week" in crewRowOf(crew()).facts).toBe(false);
+  });
+  it("an empty cell is a blank dash fact, never an empty cell (the phone sub-line skips it)", () => {
+    const f = crewRowOf(crew()).facts;
+    expect(f.week).toEqual({ kind: "text", label: "—" });
+    expect(f.phone).toEqual({ kind: "text", label: "—" });
+    expect(crewRowOf(crew({ defaultDayRate: null })).facts.rate).toEqual({ kind: "money", amount: null });
   });
   it("prefers the linked user's name", () => {
     expect(crewRowOf(crew({ user: { name: "Samuel O." } })).title).toBe("Samuel O.");

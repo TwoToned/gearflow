@@ -440,6 +440,9 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
  * same way the live branch relies on row actions once nothing is "the open
  * draft" left to send.
  */
+const LEDGER_HEADER_VERB = { variant: "ghost", className: "px-0" } as const;
+const RAIL_HEADER_VERB = { variant: "line" } as const;
+
 function QuoteRailHeader({
   revision,
   liveRevision,
@@ -465,9 +468,8 @@ function QuoteRailHeader({
   if (inLedger && !viewingVersion && hasOpenDraft) return null;
   // In the Ledger the verb is a quiet text button under the revisions (it is not the next step), never
   // a lone outline button floating on its own line above them.
-  const variant = inLedger ? "ghost" : "line";
   // No side padding on the text button, so its icon lines up with the list's left edge.
-  const verbClass = inLedger ? "px-0" : undefined;
+  const verb = inLedger ? LEDGER_HEADER_VERB : RAIL_HEADER_VERB;
   return (
     // Phone: the verb goes under the explainer, right-aligned, instead of pushing off the screen edge.
     <div className={inLedger ? "flex" : "flex items-center justify-between max-md:flex-col max-md:items-end max-md:gap-2"}>
@@ -480,7 +482,7 @@ function QuoteRailHeader({
       <CanDo resource="invoice" action="publish">
         {viewingVersion ? (
           viewedVersionQuoteWritable && (
-            <Button type="button" variant={variant} size="sm" className={verbClass} onClick={onSend}>
+            <Button type="button" {...verb} size="sm" onClick={onSend}>
               <Send className="h-3.5 w-3.5" /> Send v{viewingVersion.number}&rsquo;s quote
             </Button>
           )
@@ -491,7 +493,7 @@ function QuoteRailHeader({
             <Send className="h-3.5 w-3.5" /> Send quote v{liveRevision}
           </Button>
         ) : (
-          <Button type="button" variant={variant} size="sm" className={verbClass} loading={creatingNextVersion} onClick={onCreateNextVersion}>
+          <Button type="button" {...verb} size="sm" loading={creatingNextVersion} onClick={onCreateNextVersion}>
             <FileText className="h-3.5 w-3.5" /> Create quote v{revision + 1}
           </Button>
         )}

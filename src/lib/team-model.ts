@@ -1,4 +1,5 @@
 import type { ActionItem, BulkAction, LineRowData, StatusValue } from "@/lib/primitives/types";
+import { formatDate } from "@/lib/formatters";
 import { ASSIGNABLE_ROLE_OPTIONS } from "@/lib/role-descriptions";
 import { roleLabel } from "@/lib/permissions";
 import { canAssignRole, canManageMember, removeMemberVerdict } from "@/lib/member-role-policy";
@@ -43,7 +44,7 @@ export function inviteStatus(expiresAt: string | Date, now: number): StatusValue
     : { label: "Pending", intent: "info" };
 }
 
-const dateText = (d: string | Date) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const dateText = (d: string | Date) => formatDate(new Date(d));
 
 export interface MemberActionHandlers {
   onChangeRole: (memberId: string, role: string) => void | Promise<void>;

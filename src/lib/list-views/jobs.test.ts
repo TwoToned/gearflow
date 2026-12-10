@@ -135,7 +135,7 @@ describe("jobRowOf", () => {
     const at = (y: number, m: number, d: number) => new Date(y, m, d).getTime();
     const dates = (s: number, e: number) => jobRowOf({ ...p, rentalStartDate: s, rentalEndDate: e }, { thisYear: 2026 }).facts.dates;
     expect(dates(at(2026, 11, 26), at(2026, 11, 28))).toEqual({ kind: "dateRange", start: "26", end: "28 Dec" });
-    expect(dates(at(2027, 8, 11), at(2027, 8, 12))).toEqual({ kind: "dateRange", start: "11", end: "12 Sept 2027" });
+    expect(dates(at(2027, 8, 11), at(2027, 8, 12))).toEqual({ kind: "dateRange", start: "11", end: "12 Sep 2027" });
     expect(dates(at(2026, 11, 30), at(2027, 0, 2))).toEqual({ kind: "dateRange", start: "30 Dec 2026", end: "2 Jan 2027" });
     expect(dates(at(2027, 1, 10), at(2027, 1, 10))).toEqual({ kind: "text", label: "10 Feb 2027" });
   });

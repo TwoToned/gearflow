@@ -8,6 +8,7 @@
  * it from the role. Blank pay stays blank, a day rate already carried by an
  * earlier entry prints `incl.`, never $0.
  */
+import { DEFAULT_FORMAT_CONFIG, formatWeekdayDayMonth } from "@/lib/formatters";
 import type { ListFilterDef, ListSegment } from "@/components/ui/list-page-parts";
 import { LIST_PAGE_SIZE, type ListUrlSpec, type ListUrlState } from "@/lib/list-url-state";
 import type { LegacyKeyAliases } from "@/lib/list-views/saved-view-url";
@@ -211,7 +212,7 @@ export function personName(e: TimeEntrySource): string {
 
 /** `Fri 7 Nov` — entries are stored at UTC midnight, so the day is read in UTC. */
 export function entryDay(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(",", "");
+  return formatWeekdayDayMonth(iso, DEFAULT_FORMAT_CONFIG, "UTC").replace(",", "");
 }
 
 function hoursText(h: number | null | undefined): string {

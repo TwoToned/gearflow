@@ -18,6 +18,18 @@ import {
   DEFAULT_FORMAT_CONFIG,
 } from "./formatters";
 
+describe("short months are three letters in English", () => {
+  it("June, July and Sept print as Jun, Jul and Sep, like every other month (en-AU)", () => {
+    const au = { locale: "en-AU", currency: "AUD" };
+    expect(formatDateDayMonth(new Date(2026, 5, 7), au)).toBe("7 Jun");
+    expect(formatDateDayMonth(new Date(2026, 6, 20), au)).toBe("20 Jul");
+    expect(formatDateDayMonth(new Date(2026, 8, 11), au)).toBe("11 Sep");
+    expect(formatDateDayMonth(new Date(2026, 1, 10), au)).toBe("10 Feb");
+    expect(formatDate(new Date(2026, 8, 11), au)).toBe("11 Sep 2026");
+    expect(formatWeekdayDayMonth(new Date(2026, 5, 7), au)).toMatch(/7 Jun$/);
+  });
+});
+
 describe("formatCurrency", () => {
   it('cents: "whenNeeded" prints whole dollars unless the amount has cents', () => {
     expect(formatCurrency(1800, undefined, { cents: "whenNeeded" })).toBe("$1,800");
@@ -334,14 +346,16 @@ describe("timezone-pinned day roles + number/time roles (locale ratchet)", () =>
   const ms = Date.UTC(2024, 6, 14, 20, 0); // 14 Jul 20:00 UTC = 15 Jul in Sydney
   const US = { locale: "en-US", currency: "USD" };
 
-  it("default config reproduces the old hard-coded en-AU output byte-for-byte", () => {
+  it("default config reproduces the old hard-coded en-AU output, with the month cut to three letters", () => {
+    // The one deliberate change since: en-AU's four-letter `July` / `June` / `Sept` print as `Jul` / `Jun` / `Sep`.
+    const three = (s: string) => s.replace(/\b(June|July|Sept)\b/, (m) => m.slice(0, 3));
     expect(formatDateDayMonth(ms, DEFAULT_FORMAT_CONFIG, "UTC")).toBe(
-      new Date(ms).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" }),
+      three(new Date(ms).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" })),
     );
     expect(formatWeekdayDayMonth(ms, DEFAULT_FORMAT_CONFIG, "UTC")).toBe(
-      new Date(ms).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }),
+      three(new Date(ms).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })),
     );
-    expect(formatDateDayMonth(ms)).toBe(new Date(ms).toLocaleDateString("en-AU", { day: "numeric", month: "short" }));
+    expect(formatDateDayMonth(ms)).toBe(three(new Date(ms).toLocaleDateString("en-AU", { day: "numeric", month: "short" })));
     expect(formatNumber(1234567)).toBe((1234567).toLocaleString("en-AU"));
     expect(formatNumber(1234.5, DEFAULT_FORMAT_CONFIG, { minimumFractionDigits: 2, maximumFractionDigits: 2 })).toBe("1,234.50");
   });

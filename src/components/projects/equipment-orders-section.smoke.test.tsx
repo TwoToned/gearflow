@@ -43,7 +43,7 @@ describe("Orders section", () => {
     });
     const hidden = buildOrdersSection([o], { now: NOW, showCost: false, onOpen: vi.fn(), onSetStatus: vi.fn() })!;
     const row = hidden.rows[0];
-    expect(row.subtitle).toBe("12 June → 14 June · 2 items · ref Q-77 · 1 file");
+    expect(row.subtitle).toBe("12 Jun → 14 Jun · 2 items · ref Q-77 · 1 file");
     expect(row.tags).toEqual(["Acme Hire", "PO", "part paid"]);
     const numbered = buildOrdersSection([{ ...o, poNumber: "PO-0012" }], { now: NOW, showCost: false, onOpen: vi.fn(), onSetStatus: vi.fn() })!;
     expect(numbered.rows[0].tags).toContain("PO PO-0012");

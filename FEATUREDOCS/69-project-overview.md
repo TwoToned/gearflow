@@ -226,7 +226,9 @@ next line (the Finance tab's Invoiced tile says `nothing to raise`), never both 
   collaboration feed): the four newest rows touching the job, from
   `activityLog.recentForProject` (bounded: `by_organizationId_projectId`,
   newest first, `take(limit ≤ 20)` — never `listByEntity`, which collects a
-  project's whole history). `All activity ›` (→
+  project's whole history). It reads 12 and shows at most four LINES: consecutive identical rows fold into one
+  (`· 4 times`), a status enum reads as its label, `line(s)` is pluralised, and the job calls itself `the job`
+  (`src/lib/recent-activity.ts`, also used by every record's `RecentBlock`; the stored summary is untouched). `All activity ›` (→
   `/activity?entityType=project&entityId=…`) shows only when the NAV would show
   `/activity` (the `reports` gate, `useNavItems`), so it is never a dead link.
   `Discussion ›` opens the header's comments panel, lifted to the page so both

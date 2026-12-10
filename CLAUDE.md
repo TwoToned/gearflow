@@ -1263,7 +1263,7 @@ rendering both would show those facts twice on one tab. Those facts are shaped
 once in `src/lib/project-context.ts` and shared by both renderings; if you add a
 field, add it there, not in one renderer. **Recent is NOT the sidebar's
 Activity**: Recent is the AUDIT LOG (`activityLog.recentForProject`, bounded,
-newest four), while the sidebar's Activity is the collaboration feed
+newest four lines, worded by `src/lib/recent-activity.ts`), while the sidebar's Activity is the collaboration feed
 (`collaboration.listActivityEvents`). Don't describe them as the same content,
 and never point Recent back at an unbounded read (`listByEntity` collects).
 

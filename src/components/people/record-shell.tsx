@@ -171,22 +171,24 @@ export function HealthRows({ items, allClear }: { items: HealthItem[]; allClear:
   );
 }
 
-/** Label / value facts in one column. A blank value is omitted, never `—`-filled. */
+/**
+ * Label / value facts in one column. A blank value is omitted, never `—`-filled, and a column with nothing set is
+ * absent (never a `Nothing set.` block: a missing date or owner is the health row's job, with its fix).
+ */
 export function Facts({ title, facts }: { title: string; facts: { label: string; value: React.ReactNode }[] }) {
   const shown = facts.filter((f) => f.value != null && f.value !== "");
+  if (shown.length === 0) return null;
   return (
     <section aria-label={title}>
       <Overline>{title}</Overline>
-      {shown.length === 0 ? <p className="text-table-cell text-muted">Nothing set.</p> : (
-        <dl className="space-y-1 text-table-cell">
-          {shown.map((f) => (
-            <div key={f.label} className="flex gap-3">
-              <dt className="w-28 shrink-0 text-muted">{f.label}</dt>
-              <dd className="min-w-0 break-words text-ink">{f.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      <dl className="space-y-1 text-table-cell">
+        {shown.map((f) => (
+          <div key={f.label} className="flex gap-3">
+            <dt className="w-28 shrink-0 text-muted">{f.label}</dt>
+            <dd className="min-w-0 break-words text-ink">{f.value}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

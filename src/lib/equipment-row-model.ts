@@ -18,6 +18,7 @@ import { getStatusIntent } from "@/lib/status-colors";
 import { subHireStatusLabels } from "@/lib/status-labels";
 import { GEAR_STAGE_LABELS, INTERNAL_LABEL, internalSourceLabel, type GearStageKey } from "@/lib/vocabulary";
 import { isTextLine } from "../../convex/lib/textLine";
+import { isUnpricedLine as isUnpricedLineRule } from "../../convex/lib/unpricedLine";
 
 /**
  * The desktop columns the Equipment list shows, in order (spec §7.1): select · Item · Availability · Qty · Unit ·
@@ -153,21 +154,13 @@ function shortFlag(info: OverbookedInfo): RowFlag {
   return { label: `Short ${info.overBy}`, tone: softShort(info) ? "warning" : "error", phoneOnly: true };
 }
 
-function numOrNullPrice(item: LineItemData): number | null {
-  return numOrNull(item.unitPrice);
-}
-
 /**
- * A blank price is a missing price, not a $0 one: both a locked-add and a null
- * read as Unpriced. The ONE definition: the row flag, the category head, the
- * footer count and the `Unpriced` filter all read it. A text line has no price to
- * miss (it is words, convex/lib/textLine.ts), so it is never Unpriced.
+ * A blank price is a missing price, not a $0 one: both a locked-add and a null read as Unpriced. The row flag, the
+ * category head, the footer count and the `Unpriced` filter all read it, and so does the job's readiness check: the
+ * rule itself is `convex/lib/unpricedLine.ts` (never a second copy).
  */
 export function isUnpricedLine(item: LineItemData): boolean {
-  if (isTextLine(item)) return false;
-  // An Internal line is never billed, so a missing price is not a miss (it says `Internal` where a price would be).
-  if (item.internal) return false;
-  return !!item.pricedUnderLock || (!item.isKitChild && numOrNullPrice(item) == null && !item.isContainerLineItem);
+  return isUnpricedLineRule(item);
 }
 
 /** Gear stage for the row's stage word; `undefined` while nothing has happened. */

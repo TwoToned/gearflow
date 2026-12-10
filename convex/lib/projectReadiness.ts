@@ -38,6 +38,7 @@ import {
 import { EXCLUDED_ASSIGNMENT_STATUSES } from "./crewConflicts";
 import { isPackedUnit, type PackableUnit } from "./packedUnit";
 import { isPlannableLine } from "./packingPlan";
+import { countsOnItsOwn, isUnpricedGroup, isUnpricedLine as isUnpricedRow } from "./unpricedLine";
 
 /**
  * The models THIS project actually books as real (non-optional, non-cancelled,
@@ -289,6 +290,12 @@ export interface PricingLineInput {
   status?: string | null;
   /** Effectively Internal (convex/lib/internalLine.ts verdict): never billed, so never an unpriced gap. */
   internal?: boolean | null;
+  type?: string | null;
+  /** Absent = a blank price box (unpriced); `0` is a price. */
+  unitPrice?: number | null;
+  isContainerLineItem?: boolean | null;
+  groupId?: string | null;
+  subHireGroupId?: string | null;
 }
 
 export interface PricingGroupInput {
@@ -297,23 +304,18 @@ export interface PricingGroupInput {
   title: string;
   pricedUnderLock?: boolean | null;
   internal?: boolean | null;
+  /** The bundle price; absent = unpriced. */
+  price?: number | null;
 }
 
 /**
- * Lines and groups the server forced to $0 by a lifecycle lock's
- * `defaultToZero` guard — i.e. added after the financials were locked and
- * never deliberately priced since.
- *
- * `pricedUnderLock` is the server's own record of that reset, NOT an inference
- * from "locked and currently $0" — the same distinction `equipment-rows.tsx`'s
- * `UnpricedBadge` makes, and for the same reason: a line that has legitimately
- * been $0 since before any lock existed is not a pricing gap. Kit children are
- * excluded because they are never independently priced by design.
+ * The rows the Equipment tab marks Unpriced, by the SAME rule (`convex/lib/unpricedLine.ts`, owner ruling 2026-12-10):
+ * a blank price (never `$0`, which is a deliberate price) or one the server forced to $0 under a price lock
+ * (`pricedUnderLock`). Counted the way the Equipment footer counts: each line on its own (`countsOnItsOwn`) and each
+ * Project Group by its bundle price, its members covered by it.
  */
 function isUnpricedLine(li: PricingLineInput, projectId: string): boolean {
-  if (li.projectId !== projectId || li.internal) return false;
-  if (!li.pricedUnderLock || li.isKitChild) return false;
-  return (li.status ?? "") !== "CANCELLED";
+  return li.projectId === projectId && countsOnItsOwn(li) && isUnpricedRow(li);
 }
 
 export function computeProjectPricingReadiness(
@@ -330,7 +332,7 @@ export function computeProjectPricingReadiness(
         kind: "LINE",
       })),
     ...groups
-      .filter((g) => g.projectId === projectId && g.pricedUnderLock && !g.internal)
+      .filter((g) => g.projectId === projectId && isUnpricedGroup(g))
       .map((g): ReadinessPricedRow => ({ id: g.id, label: g.title, kind: "GROUP" })),
   ];
   return { unpriced, unpricedCount: unpriced.length };

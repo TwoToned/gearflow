@@ -1221,6 +1221,9 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
 - **Money prints its cents when it has them** (`formatCurrency(…, { cents: "whenNeeded" })`, a money fact's `exact`, a
   section's `amountExact`): row totals, group and category subtotals, the orders and the footer read `$1,800` but `$37.50`,
   never a rounded `$38` beside the row's to-the-cent `$50.00` and `−$12.50`. List pages keep whole dollars.
+- **Unpriced is ONE rule** (`convex/lib/unpricedLine.ts`: `isUnpricedLine`, `isUnpricedGroup`, `countsOnItsOwn`): a blank
+  price (never `$0`) or a price forced to $0 under a lock; a group by its bundle price, its members covered by it. The row word,
+  the category head's and footer's `n unpriced`, the `Unpriced` filter and the job's readiness check (FEATUREDOCS/69) all read it.
 - **Footer.** `EquipmentFooter` (`equipment-footer.tsx`): left `n lines · n short · n unpriced · sub-hire $ · n% margin`
   (margin only when the server sent every sub-hire group's cost), right `Breakdown` (dialog: Gear and kits, Sub-hire charged
   on, Sales, Services, Discounts, Total, Sub-hire cost of confirmed orders) and `Total $ ex GST`. The total and Breakdown come

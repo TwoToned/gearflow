@@ -546,6 +546,9 @@ having a rate (`dailyRate != null || weeklyRate != null`) before calling
 price-looking $0 plus a `priceBreakdown` that makes it look auto-priced. See
 `addLineItemSmartNative` and `groupTemplatesWrites.applyNative`.
 
+Which rows are **unpriced** is ONE rule, `convex/lib/unpricedLine.ts` (a blank price, or one forced to $0 under a lock;
+a group by its bundle price): the Equipment tab and the job's readiness check both read it. Never re-derive it.
+
 
 ### ⚠️ An ITEMIZED kit's parent line CARRIES its members' total — one helper writes it
 `recalcProjectTotals` excludes every `isKitChild` row, so an ITEMIZED kit's members bill ONLY through the kit's

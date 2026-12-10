@@ -16,6 +16,7 @@ import {
 } from "./lib/projectReadiness";
 import { liveRows } from "./lib/versionScope";
 import { buildInternalIndex } from "./lib/internalLine";
+import { countsOnItsOwn, isUnpricedLine } from "./lib/unpricedLine";
 import { resolveOrgInvoiceConfig } from "./lib/orgSettings";
 import { isTaskOverdue } from "./lib/taskDue";
 import { readPaperwork } from "./lib/jobPaperwork";
@@ -25,7 +26,7 @@ import { gearStillOutCount } from "./lib/overdueReturns";
 const TASK_SCAN_CAP = 500;
 
 /**
- * Lines and groups a lifecycle lock forced to $0, with a usable label on each.
+ * The lines and groups the Equipment tab marks Unpriced (convex/lib/unpricedLine.ts), with a usable label on each.
  *
  * Model names are resolved only for the rows that will actually be listed: an
  * unpriced line usually has no hand-typed description (it was added by picking
@@ -58,7 +59,7 @@ async function readPricingReadiness(ctx: QueryCtx, orgId: string, projectId: str
   const namedModelIds = [
     ...new Set(
       scopedLines
-        .filter((li) => li.pricedUnderLock && !li.isKitChild && !li.description && li.modelId)
+        .filter((li) => !li.description && li.modelId && countsOnItsOwn(li) && isUnpricedLine({ ...li, internal: internal.internalLineIds.has(li.id) }))
         .map((li) => li.modelId!),
     ),
   ];
@@ -76,10 +77,16 @@ async function readPricingReadiness(ctx: QueryCtx, orgId: string, projectId: str
       projectId: li.projectId,
       description: li.description ?? null,
       modelName: li.modelId ? modelNameById.get(li.modelId) ?? null : null,
-      pricedUnderLock: li.pricedUnderLock ?? false,
-      isKitChild: li.isKitChild ?? false,
-      status: li.status ?? null,
+      // Optional fields pass through as-is: absent reads the same as null / false in every predicate.
+      pricedUnderLock: li.pricedUnderLock,
+      isKitChild: li.isKitChild,
+      status: li.status,
       internal: internal.internalLineIds.has(li.id),
+      type: li.type,
+      unitPrice: li.unitPrice,
+      isContainerLineItem: li.isContainerLineItem,
+      groupId: li.groupId,
+      subHireGroupId: li.subHireGroupId,
     })),
     scopedGroups.map((g) => ({
       id: g.id,
@@ -87,6 +94,7 @@ async function readPricingReadiness(ctx: QueryCtx, orgId: string, projectId: str
       title: g.title,
       pricedUnderLock: g.pricedUnderLock ?? false,
       internal: internal.internalGroupIds.has(g.id),
+      price: g.price ?? null,
     })),
   );
 }

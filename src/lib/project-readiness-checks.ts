@@ -440,7 +440,7 @@ function pricingCheck(pricing: ReadinessPricingInput): ReadinessCheck {
     id: "pricing",
     severity: "warning",
     title: `${pricing.unpricedCount} ${plural(pricing.unpricedCount, "line item")} unpriced`,
-    detail: `Added while financials were locked — ${pricing.unpriced.slice(0, 3).map((u) => u.label).join(", ")}`,
+    detail: pricing.unpriced.slice(0, 3).map((u) => u.label).join(", "),
     actionLabel: "Review",
     fix: TAB_FIX("equipment"),
   };

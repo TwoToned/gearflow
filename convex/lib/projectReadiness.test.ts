@@ -211,11 +211,28 @@ describe("computeProjectPricingReadiness", () => {
       [
         pline({ id: "l1", description: "Kit child", isKitChild: true }),
         pline({ id: "l2", description: "Cancelled", status: "CANCELLED" }),
-        pline({ id: "l3", description: "Free on purpose", pricedUnderLock: false }),
+        pline({ id: "l3", description: "Free on purpose", pricedUnderLock: false, unitPrice: 0 }),
       ],
-      [pgroup({ id: "g1", title: "Free group", pricedUnderLock: false })],
+      [pgroup({ id: "g1", title: "Free group", pricedUnderLock: false, price: 0 })],
     );
     expect(r.unpricedCount).toBe(0);
+  });
+
+  test("a blank price is unpriced, as on the Equipment tab; a group's members are covered by its bundle", () => {
+    const r = computeProjectPricingReadiness(
+      "p1",
+      [
+        pline({ id: "l1", description: "RF Kit 1", pricedUnderLock: false }),
+        pline({ id: "l2", description: "In a group", pricedUnderLock: false, groupId: "g1" }),
+        pline({ id: "l3", description: "Priced", pricedUnderLock: false, unitPrice: 120 }),
+        pline({ id: "l4", description: "Gaffer note", pricedUnderLock: false, type: "TEXT" }),
+        pline({ id: "l5", description: "Spare cable", pricedUnderLock: false, internal: true }),
+        pline({ id: "l6", description: "Road case", pricedUnderLock: false, isContainerLineItem: true }),
+        pline({ id: "l7", description: "Sub-hire wrapper", pricedUnderLock: false, subHireGroupId: "sh1" }),
+      ],
+      [pgroup({ id: "g1", title: "FOH rig", pricedUnderLock: false }), pgroup({ id: "g2", title: "Bundle", pricedUnderLock: false, price: 900 })],
+    );
+    expect(r.unpriced.map((u) => u.label)).toEqual(["RF Kit 1", "FOH rig"]);
   });
 
   test("another project's rows never leak in", () => {

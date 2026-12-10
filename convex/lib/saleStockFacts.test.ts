@@ -63,4 +63,15 @@ describe("segments", () => {
     expect(saleStockInSegment("OUT", "out")).toBe(true);
     expect(saleStockInSegment("OK", "all")).toBe(true);
   });
+
+  test("a pool never set, with nothing reserved, is UNTRACKED: no word, in All, in neither Low nor Out", () => {
+    expect(saleStockFacts({ pool: undefined, reserved: 0 }).state).toBe("UNTRACKED");
+    expect(saleStockFacts({ pool: null, reserved: 0, reorderLevel: 5 }).state).toBe("UNTRACKED");
+    expect(saleStockInSegment("UNTRACKED", "all")).toBe(true);
+    expect(saleStockInSegment("UNTRACKED", "out")).toBe(false);
+    expect(saleStockInSegment("UNTRACKED", "low")).toBe(false);
+    // A pool explicitly at 0 is genuinely out; and held stock against an unset pool still reads as out, never hidden.
+    expect(saleStockFacts({ pool: 0, reserved: 0 }).state).toBe("OUT");
+    expect(saleStockFacts({ pool: undefined, reserved: 3 }).state).toBe("OUT");
+  });
 });

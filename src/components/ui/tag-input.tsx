@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input"
  *
  * The suggestion dropdown is a **Radix** Popover (anchored to the input box).
  * It used to be a hand-rolled `createPortal(..., document.body)` dropdown, which
- * broke inside Radix modal Dialogs (used in category-manager, equipment-add,
+ * broke inside Radix modal Dialogs (used in equipment-add,
  * warehouse, etc.): a body-portaled element inherits the dialog's
  * `pointer-events: none` lock so suggestions were unclickable, and — being
  * outside the dialog's layer stack — a click on a suggestion registered as an

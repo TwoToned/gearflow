@@ -328,8 +328,11 @@ derived in ONE helper, `convex/lib/saleStockFacts.ts`, and a test pins that they
   (still the logged follow-up: it restores nothing and keeps counting as reserved). `restoreSaleStockOnDelete` and
   `applySaleStockOnPatch` go through `takesFromPool` too: one predicate on every path.
 - **On hand** = Available + Reserved, so `On hand − Reserved = Available` by construction.
-- **State**: `OUT` when Available ≤ 0 (a negative pool reads `Oversold n`), `LOW` when a reorder level is
-  set and Available ≤ it. An unset `models.reorderLevel` is never read as 0.
+- **State**: `UNTRACKED` when the pool was never set (`models.saleStockQuantity` absent) and nothing is reserved: no
+  word, listed in All (that is where stock gets set), in neither Low stock nor Out of stock, so the red `Out of
+  stock n` counts only models someone actually stocked or sold. `OUT` when Available ≤ 0 (a pool at 0, or held
+  stock against an unset pool; a negative pool reads `Oversold n`), `LOW` when a reorder level is set and
+  Available ≤ it. Neither an unset `models.saleStockQuantity` nor an unset `models.reorderLevel` is read as 0.
 
 `Adjust stock…` (row ⋯ and bulk) applies one whole-number quantity to each model through
 `adjustSaleStockManyNative`, which returns each write's audit id. The toast's Undo is

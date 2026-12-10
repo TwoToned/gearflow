@@ -489,6 +489,14 @@ mounts it. The model read stays the one-shot `models.detail`; every write refetc
   model (`deriveModelRow` over the same `loadSchedule` read, budget and `stockBackedQty` claim math: never a second
   availability formula; a day the read could not cover is `unknown`, printed as a dash). `heldFor` = the held claims
   (job not yet out) on today. It needs project read; without it the lead falls back to the unit-status `n reserved`.
+  **The strip and its summary line show only when they say something** (DESIGN.md's "a surface answers, it never
+  dumps"): when every day reads today's free count (`freeStripVaries` false), fourteen identical numbers would only
+  repeat the stock line's `4 free`, so neither is drawn. A day that could not be read always shows.
+- **Accessories read as a list** on the Overview and in the rail; the two editors (`ModelAccessoriesManager`,
+  `ModelCustomAccessoriesManager`) open in a dialog from `Edit accessories` (`Add accessories` when there are none,
+  `model:update`), never inline on the page. Both are Radix, so they are safe in the modal Dialog.
+- **One `Edit model` link** (under Value); Compliance has none. A stored `0` weight or power draw prints a dash,
+  never `0 kg` / `0 W` (an untouched form field, not a measurement).
 - **Retired units** are returned apart (`models.detail.retiredAssets`: `isActive:false` + status RETIRED); owned counts,
   stock and labels never include them, the Assets tab lists them only in its Retired segment (Reinstate is the row verb).
 - **Not built:** `Test & tag due` on the short New asset sheet is a read-only hint (the schedule registers on the first test).

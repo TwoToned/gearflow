@@ -322,21 +322,22 @@ function Cell({ row, id }: { row: LineRowData; id: string }) {
   return <FactBody fact={row.facts[id]} />;
 }
 
-function FactBody({ fact }: { fact?: Fact }) {
-  if (!fact) return null;
-  // A blank cell is ONE dash in every column: a blank money cell in mono read narrower than a text one beside it
-  // (Suppliers: `—  —  —  –`).
-  if (isBlankFact(fact)) return <span className="text-table-cell text-ink-2">—</span>;
+/** A filled cell's classes: figures in mono, one line for a figure or an availability, red/amber when short. */
+function factClass(fact: Fact): string {
   const right = fact.kind === "qty" || fact.kind === "money";
   const short = fact.kind === "availability" && fact.state === "short";
   const warn = short ? (fact.soft ? intentStyles.warning.text : "text-t-out") : undefined;
   // A figure or an availability (`0 of 1 free`) is one line, always.
   const oneLine = right || fact.kind === "availability";
-  return (
-    <span className={cn("text-table-cell", right && "font-mono tabular-nums", oneLine && "whitespace-nowrap", warn ?? "text-ink-2")}>
-      {factText(fact)}
-    </span>
-  );
+  return cn("text-table-cell", right && "font-mono tabular-nums", oneLine && "whitespace-nowrap", warn ?? "text-ink-2");
+}
+
+function FactBody({ fact }: { fact?: Fact }) {
+  if (!fact) return null;
+  // A blank cell is ONE dash in every column: a blank money cell in mono read narrower than a text one beside it
+  // (Suppliers: `—  —  —  –`).
+  if (isBlankFact(fact)) return <span className="text-table-cell text-ink-2">—</span>;
+  return <span className={factClass(fact)}>{factText(fact)}</span>;
 }
 
 /** `primary` is sanctioned for accessory rows only (§9.5); ignored (dev warning) elsewhere. */

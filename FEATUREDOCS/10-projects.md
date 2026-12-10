@@ -1303,7 +1303,7 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
   Not built: sale New stock / From fleet switch, kit-member ⋯ + qty, group `Charge as extra`.
 - **The row (UX fidelity, slice B1).** Columns are select · Item · Availability · Qty · Unit · [Cost · Margin under `Show cost
   & margin`] · Total · ⋯ (`equipmentColumns`): no Stage column (the stage is a dot-word in the Item cell) and no Disc. column
-  (the discount sits under Unit: `+ Discount` on hover, `−10%` once set). Every state is a WORD (D91), never an icon-only
+  (the discount sits under Unit: `+ Discount` on hover, `−10%` once set; the empty `+ Discount` hangs in a zero-height slot so a single-line price stays centred with Qty and Total). Every state is a WORD (D91), never an icon-only
   glyph (`glyphsFor` is gone): `Optional`, `Price hidden` / `Price shown` (combined category), `ROI excluded`, `Needs review` /
   `Follow up` (the marker's kind), `Added after lock` (instead of `Unpriced`), `Prepped` / `Out` / `Returned`, the sub-hire
   order status. Kind tags (`RowKindTag`, one renderer `KindTag`, a tinted tag right after the title, prototype `.tag-kit` /

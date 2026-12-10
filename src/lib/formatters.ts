@@ -87,7 +87,19 @@ function formatDateWithOptions(
 ): string {
   if (!date) return "\u2014";
   const d = typeof date === "string" ? new Date(date) : date;
-  return d.toLocaleDateString(config.locale, options);
+  if (options.month !== "short" || !/^en\b/i.test(config.locale)) return d.toLocaleDateString(config.locale, options);
+  return new Intl.DateTimeFormat(config.locale, options)
+    .formatToParts(d)
+    .map((p) => (p.type === "month" ? threeLetterMonth(p.value) : p.value))
+    .join("");
+}
+
+/**
+ * English short months are three letters, every month: en-AU abbreviates `June`, `July` and `Sept` (4) beside
+ * `Jun`'s neighbours `May`, `Aug` (3), so a column read `7 June` over `26 Oct`. Other languages keep the locale's form.
+ */
+function threeLetterMonth(month: string): string {
+  return month.replace(/\.$/, "").slice(0, 3);
 }
 
 /** The "short" date role \u2014 day, short month, year (e.g. AU "15 Jul 2024",

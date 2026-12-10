@@ -14,12 +14,13 @@ import { viewQuery, type UrlBuiltInView } from "@/lib/list-views/saved-view-url"
 import type { ActionMenuSpec, Fact, FactColumn, LineRowData, RowFlag, StatusValue } from "@/lib/primitives/types";
 import { clientTypeLabels, crewMemberTypeLabels } from "@/lib/status-labels";
 import { unlessSameName } from "@/lib/row-names";
+import { DEFAULT_FORMAT_CONFIG, formatDateDayMonth } from "@/lib/formatters";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** `26 Nov` from a day number (`floor(ms / DAY_MS)`), in UTC so server and page agree. */
 export function dayLabel(day: number): string {
-  return new Date(day * DAY_MS).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" });
+  return formatDateDayMonth(day * DAY_MS, DEFAULT_FORMAT_CONFIG, "UTC");
 }
 function msLabel(ms: number): string {
   return dayLabel(Math.floor(ms / DAY_MS));

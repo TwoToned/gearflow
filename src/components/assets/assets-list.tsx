@@ -301,7 +301,7 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
         subline="Every unit you own, tagged and tracked"
         noun="assets"
         bulkNoun="asset"
-        searchPlaceholder="Search tag, serial, model or location"
+        searchPlaceholder="Search tag, serial or model"
         segments={assetSegments(kind, counts)}
         segmentEmpty={ASSET_SEGMENT_EMPTY}
         secondary={scan}

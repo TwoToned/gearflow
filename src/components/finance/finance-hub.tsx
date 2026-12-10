@@ -127,7 +127,7 @@ function columnsOf(tab: HubTab, seg: string, moneyVisible: boolean, xeroConnecte
 
 const TAB_COPY: Record<HubTab, { word: string; noun: string; bulkNoun: string; search: string; itemHeader: string; empty: string }> = {
   quotes: { word: "Quotes", noun: "quotes", bulkNoun: "quote", search: "Search job, client or quote number", itemHeader: "Quote", empty: "No quotes here" },
-  invoices: { word: "Invoices", noun: "invoices", bulkNoun: "invoice", search: "Search invoice number, job or client", itemHeader: "Invoice", empty: "No invoices here" },
+  invoices: { word: "Invoices", noun: "invoices", bulkNoun: "invoice", search: "Search invoice, job or client", itemHeader: "Invoice", empty: "No invoices here" },
 };
 
 /** Everything the list needs that depends on the tab and the server's counts, in one place. */

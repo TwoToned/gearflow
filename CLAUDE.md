@@ -837,6 +837,15 @@ client page and have no Undo of their own.
 added); its Undo is the existing `undoCreateNative` (it takes those members back exactly, or refuses): never a second create write or
 a second Undo for members.
 
+### Job types are ORG-MANAGED — a job stores the KEY, never a label
+`projects.type` is an org's job type KEY (`v.string()`), not a fixed enum (Settings → Job types, FEATUREDOCS/10
+"Project Types"). The built-ins and the resolver are ONE pure module, `convex/lib/jobTypes.ts`; an org's
+`jobTypes` rows hold only overrides (rename / remove of a built-in) and its own `custom_<cuid>` types. Read labels
+through `useJobTypes` + `jobTypeLabel`, never a local `DRY_HIRE: "Dry hire"` map. "Remove" is an archive: the type
+leaves the pickers, jobs that have it keep it. Any write that sets a job's type goes through
+`assertJobTypeAssignable` (`convex/lib/jobTypesRead.ts`: known to the org, and a removed type only stays, never is
+newly given). Writes are `convex/jobTypes.ts`, each with an exact ids-only Undo.
+
 ### Project status advances itself — add a TRIGGER, never a second patch site
 `convex/lib/projectAutoStatus.ts` is the ONE place a job's status moves as a side
 effect of other work (#1160, FEATUREDOCS/76): quote sent → `QUOTED`, first item

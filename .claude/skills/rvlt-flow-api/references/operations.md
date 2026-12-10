@@ -32,8 +32,11 @@ are omitted because you never send them. Danger: `L`/`M`/`H`; `H` needs
 | Archive | `projectWrites.archiveNative` | **H** | `project:update` | `id` |
 | Delete | `projectWrites.deleteNative` | **H** | `project:delete` | `id`, `defaultLocationId` — no preset grants delete |
 
-Project types: `DRY_HIRE, WET_HIRE, INSTALLATION, TOUR, CORPORATE, THEATRE,
-FESTIVAL, CONFERENCE, OTHER`.
+Project types are per org: call `jobTypes.list` for the org's list (`key`, `label`,
+`archived`) and pass a `key` as `type`. Built-in keys are `DRY_HIRE, WET_HIRE, INSTALLATION,
+TOUR, CORPORATE, THEATRE, FESTIVAL, CONFERENCE, OTHER` (an org may have renamed or removed
+them); an org's own types are `custom_<id>`. A key not in the list is `JOB_TYPE_UNKNOWN`; a
+removed type can't be given to a job (`JOB_TYPE_REMOVED`) but stays on jobs that have it.
 
 ## Line items (gear on a job)
 

@@ -1,9 +1,8 @@
 "use client";
 
-import { StalePricingBanner } from "@/components/projects/stale-pricing-banner";
-import { PositionTiles } from "@/components/projects/finance/position-tiles";
-import { FinanceStrip, FinanceWordsSwitch, FinancialsCard } from "@/components/projects/finance/finance-tab-parts";
-import { useFinanceView } from "@/hooks/use-finance-view";
+import { MoneyLine } from "@/components/projects/finance/money-line";
+import { FinanceBreakdown, FinanceDocuments, FinancialsCard } from "@/components/projects/finance/finance-tab-parts";
+import { XeroLine } from "@/components/projects/finance/xero-line";
 import { VersionNotTrackedNote } from "@/components/projects/version-not-tracked-note";
 import { useProjectVersion } from "@/components/projects/project-version-context";
 
@@ -41,14 +40,15 @@ interface FinanceTabSlotProps {
 }
 
 /**
- * The Finance tab (UX Phase 10, spec §8b): four position tiles, the stale-pricing
- * notice, a Quotes / Invoices words-switch (D55; `?fin=`) with one strip each,
- * then the Financials card. Margin, costs and the P&L render by PRESENCE: a
- * caller without job cost gets none of them from the server (`null` = absent).
+ * The Finance tab, in the Ledger layout (2026-12-10, replacing UX Phase 10's tiles and
+ * Quotes / Invoices switch): the money line (the figure once, `Quoted → Accepted →
+ * Invoiced → Paid`, ONE next step, the stale-pricing notice), ONE document list, the
+ * breakdown and margin folded under `What makes up $X`, then Xero as one line. Margin,
+ * costs and the P&L render by PRESENCE: a caller without job cost gets none of them
+ * from the server (`null` = absent).
  */
 export function FinanceTabSlot(props: FinanceTabSlotProps) {
   const { isViewingVersion } = useProjectVersion();
-  const [view, setView] = useFinanceView();
   const allGroups = props.categories?.flatMap((c) => c.groups) ?? [];
   const totalGroupCount = allGroups.length;
   const pricedGroupCount = allGroups.filter((g) => g.price != null && Number(g.price) > 0).length;
@@ -61,7 +61,7 @@ export function FinanceTabSlot(props: FinanceTabSlotProps) {
 
   return (
     <div className="space-y-6">
-      <PositionTiles
+      <MoneyLine
         projectId={props.projectId}
         orgId={props.orgId}
         clientId={props.clientId}
@@ -70,26 +70,18 @@ export function FinanceTabSlot(props: FinanceTabSlotProps) {
         subtotal={props.subtotal}
         total={props.total}
         taxAmount={props.taxAmount}
-        margin={props.margin}
         readOnly={isViewingVersion}
       />
-      {/* Recalculate is a live-data write action — not meaningful while
-          viewing a read-only historical version. */}
-      {!isViewingVersion && <StalePricingBanner projectId={props.projectId} orgId={props.orgId} />}
-      <div className="space-y-4">
-        <FinanceWordsSwitch value={view} onValueChange={setView} />
-        <FinanceStrip
-          view={view}
-          projectId={props.projectId}
-          projectNumber={props.projectNumber}
-          clientId={props.clientId}
-          projectStatus={props.projectStatus}
-          subtotal={props.subtotal}
-          taxAmount={props.taxAmount}
-          total={props.total}
-        />
-      </div>
-      <div className="h-px bg-line" />
+      <FinanceDocuments
+        projectId={props.projectId}
+        projectNumber={props.projectNumber}
+        clientId={props.clientId}
+        projectStatus={props.projectStatus}
+        subtotal={props.subtotal}
+        taxAmount={props.taxAmount}
+        total={props.total}
+      />
+      <FinanceBreakdown total={props.total} taxAmount={props.taxAmount}>
       {/* The money breakdown is always the LIVE project's — a viewed version's OWN
           figures aren't computable without recalculating totals against that
           version's line items (`recalcVersionTotals`, a Convex-side job). */}
@@ -125,6 +117,8 @@ export function FinanceTabSlot(props: FinanceTabSlotProps) {
         totalGroupCount={totalGroupCount}
         groupBreakdown={groupBreakdown}
       />
+      </FinanceBreakdown>
+      <XeroLine projectId={props.projectId} orgId={props.orgId} />
     </div>
   );
 }

@@ -55,6 +55,8 @@ import { QuoteRevisionViewerDialog } from "@/components/projects/finance/quote-r
 /** Rows beyond this are collapsed behind "Show N earlier revisions" — a haggled
  *  job reaching v7 would otherwise push invoices below the fold. */
 const INITIAL_VISIBLE_REVISIONS = 3;
+/** In the Finance tab's Ledger only the newest revision shows; the rest fold under `Show n earlier`. */
+const initialVisibleRevisions = (inLedger: boolean | undefined) => (inLedger ? 1 : INITIAL_VISIBLE_REVISIONS);
 
 interface QuoteRevisionDoc {
   id: string;
@@ -166,6 +168,13 @@ interface ProjectQuoteRailProps {
   invoices?: InvoiceLineageDoc[];
   /** #1233 (Phase 6) UI follow-up — see `QuoteRailVersionContext`'s own doc. */
   versionContext?: QuoteRailVersionContext;
+  /**
+   * Embedded in the Finance tab's document list (the Ledger layout): the money line above
+   * already says what to do next, so the rail drops its explainer sentence, its `Send quote vN`
+   * (the next step offers it), the "can't be confirmed until accepted" sentence, and shows only
+   * the newest revision with the rest folded under `Show n earlier revisions`.
+   */
+  inLedger?: boolean;
 }
 
 /** The quote row at `liveRevision`, if any — pulled out to a plain function
@@ -246,7 +255,7 @@ function resolveQuoteRailVersionState(
  *  budget (R-3.6). Shared here so the message can't drift between sites. */
 export const ASSIGN_CLIENT_FOR_QUOTES_MESSAGE = "Assign a client to this job to generate quotes.";
 
-export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, projectStatus, subtotal, taxAmount, total, invoices, versionContext }: ProjectQuoteRailProps) {
+export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, projectStatus, subtotal, taxAmount, total, invoices, versionContext, inLedger }: ProjectQuoteRailProps) {
   // Frozen at mount: `now` only drives the DERIVED expiry read, and a value that
   // changed every render would re-subscribe the queries on every render.
   const [now] = useState(() => Date.now());
@@ -286,7 +295,7 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
 
   const { revision, liveRevision, hasAcceptedQuote, draftQuoteId, liveQuote } = revisionState;
   const hasOpenDraft = draftQuoteId != null || quotes.length === 0;
-  const visibleQuotes = showAll ? quotes : quotes.slice(0, INITIAL_VISIBLE_REVISIONS);
+  const visibleQuotes = showAll ? quotes : quotes.slice(0, initialVisibleRevisions(inLedger));
   const hiddenCount = quotes.length - visibleQuotes.length;
   const liveQuoteForPromote = findLiveQuote(quotes, liveRevision);
 
@@ -313,6 +322,7 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
         creatingNextVersion={newVersionMutation.isPending}
         viewingVersion={viewingVersion}
         viewedVersionQuoteWritable={viewedVersionQuoteWritable}
+        inLedger={!!inLedger}
       />
 
       <MultipleVersionsQuotedNotice count={outWithClientCount} />
@@ -365,7 +375,7 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
         }
       />
 
-      <UnacceptedLiveQuoteNotice liveQuote={liveQuote} hasAcceptedQuote={hasAcceptedQuote} />
+      <UnacceptedLiveQuoteNotice liveQuote={liveQuote} hasAcceptedQuote={hasAcceptedQuote} hidden={inLedger} />
 
       <ReasonDialog target={reasonTarget} onClose={() => setReasonTarget(null)} />
 
@@ -436,6 +446,7 @@ function QuoteRailHeader({
   creatingNextVersion,
   viewingVersion,
   viewedVersionQuoteWritable,
+  inLedger,
 }: {
   revision: number;
   liveRevision: number;
@@ -445,13 +456,16 @@ function QuoteRailHeader({
   creatingNextVersion: boolean;
   viewingVersion: QuoteRailProjectVersion | null;
   viewedVersionQuoteWritable: boolean;
+  inLedger: boolean;
 }) {
+  // In the Ledger the next step already offers `Send quote vN`: the header would only repeat it.
+  if (inLedger && !viewingVersion && hasOpenDraft) return null;
   return (
     // Phone: the verb goes under the explainer, right-aligned, instead of pushing off the screen edge.
     <div className="flex items-center justify-between max-md:flex-col max-md:items-end max-md:gap-2">
       {/* No `Quotes` heading: the Finance tab's Quotes word and the dialog's title already name it. */}
       <div className="min-w-0 max-md:self-stretch">
-        <p className="t-micro text-faint">Sending freezes pricing at that revision. Flow generates the PDF; it does not email the client.</p>
+        {!inLedger && <p className="t-micro text-faint">Sending freezes pricing at that revision. Flow generates the PDF; it does not email the client.</p>}
       </div>
       <CanDo resource="invoice" action="publish">
         {viewingVersion ? (
@@ -663,11 +677,14 @@ function QuoteRevisionList({
 function UnacceptedLiveQuoteNotice({
   liveQuote,
   hasAcceptedQuote,
+  hidden,
 }: {
   liveQuote: { id: string } | null | undefined;
   hasAcceptedQuote: boolean;
+  /** In the Finance tab's Ledger the money line's next step already says it. */
+  hidden?: boolean;
 }) {
-  if (!liveQuote || hasAcceptedQuote) return null;
+  if (hidden || !liveQuote || hasAcceptedQuote) return null;
   return (
     <p className="t-micro text-warn">
       This project can&rsquo;t be confirmed until a quote revision is marked accepted (admins and the
@@ -862,9 +879,8 @@ function QuoteRevisionRow({
  *  version that actually produced an invoice's figures, even after a later
  *  promote moves the project's live version elsewhere. */
 function InvoiceLineageNote({ invoicesForVersion, version }: { invoicesForVersion: InvoiceLineageDoc[]; version: number }) {
-  if (invoicesForVersion.length === 0) {
-    return <p className="pl-1 t-micro text-faint">No invoices from this revision yet.</p>;
-  }
+  // Nothing raised from this revision says nothing: the line repeated on every row and read as noise.
+  if (invoicesForVersion.length === 0) return null;
   return (
     <p className="pl-1 t-micro text-faint">
       {invoicesForVersion.length} invoice{invoicesForVersion.length === 1 ? "" : "s"} from v{version}:{" "}

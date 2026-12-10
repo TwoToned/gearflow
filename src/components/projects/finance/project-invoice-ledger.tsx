@@ -17,10 +17,8 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { PinnedAboveBottomNav } from "@/components/ui/bulk-bar";
 import { InvoiceMenu } from "@/components/projects/finance/invoice-menu";
 import { useCreateRemainingInvoice } from "@/components/projects/finance/use-create-remaining-invoice";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { IssueInvoiceDialog } from "@/components/projects/finance/issue-invoice-dialog";
 import { CreatePartialInvoiceDialog } from "@/components/projects/finance/create-partial-invoice-dialog";
 import { RecordPaymentDialog } from "@/components/projects/finance/record-payment-dialog";
@@ -36,11 +34,11 @@ interface ProjectInvoiceLedgerProps {
   projectStatus?: string | null;
   total: number | null;
   /**
-   * Phone: pin `Invoice ▾` above the bottom nav. Only the Finance tab sets it: the Overview
-   * manager dialog embeds this ledger inside a modal Dialog, whose pointer-events lock would
-   * swallow a body-portaled bar.
+   * Embedded in the Finance tab's document list (the Ledger layout): the money line above owns
+   * `Invoice ▾` (pinned above the bottom nav on a phone) and the "not yet raised" figure, so this
+   * list draws no header of its own. The Overview manager dialog leaves it off and keeps the header.
    */
-  phoneSticky?: boolean;
+  inLedger?: boolean;
 }
 
 /**
@@ -64,10 +62,9 @@ interface ProjectInvoiceLedgerProps {
  * of live project state (see `invoice-row.tsx`). Rows are `InvoiceRow`s: one
  * status word (D56), `Issue…` / `Credit note…` / Void in ⋯.
  */
-export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus, total, phoneSticky = false }: ProjectInvoiceLedgerProps) {
+export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus, total, inLedger = false }: ProjectInvoiceLedgerProps) {
   const xeroLinked = useXeroLinked();
   const now = useStableNow();
-  const isMobile = useIsMobile();
 
   const invoices = useAuthedQuery(api.invoices.listForProject, orgId ? { orgId, projectId } : "skip");
   const client = useAuthedQuery(api.clients.getById, clientId ? { id: clientId } : "skip");
@@ -156,7 +153,7 @@ export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus
 
   return (
     <div className="space-y-6">
-      <InvoicesHeader
+      {!inLedger && <InvoicesHeader
         state={invoicingState}
         total={total}
         depositPercent={depositPercent}
@@ -164,8 +161,7 @@ export function ProjectInvoiceLedger({ projectId, orgId, clientId, projectStatus
         paymentTerms={(client as { paymentTerms?: string } | null)?.paymentTerms}
         onPartial={() => setPartialDialogOpen(true)}
         onRemaining={() => void createRemaining(remainingStep)}
-        isMobile={isMobile && phoneSticky}
-      />
+      />}
 
       <div className="space-y-2">
         {rows.length === 0 ? (
@@ -334,7 +330,6 @@ function InvoicesHeader({
   paymentTerms,
   onPartial,
   onRemaining,
-  isMobile,
 }: {
   state: ReturnType<typeof deriveInvoicingState>;
   total: number | null;
@@ -343,7 +338,6 @@ function InvoicesHeader({
   paymentTerms?: string;
   onPartial: () => void;
   onRemaining: () => void;
-  isMobile: boolean;
 }) {
   const canRaise = state.partialStep.kind !== "NONE" || state.remainingStep.kind !== "NONE";
   const hint = [
@@ -357,14 +351,9 @@ function InvoicesHeader({
     <div className="space-y-1">
       <div className="flex items-center justify-between gap-2">
         <h3 className="t-overline text-muted">Invoices</h3>
-        {!isMobile && <InvoiceMenu state={state} depositPercent={depositPercent} onPartial={onPartial} onRemaining={onRemaining} />}
+        <InvoiceMenu state={state} depositPercent={depositPercent} onPartial={onPartial} onRemaining={onRemaining} />
       </div>
       {hint.length > 0 && <p className="t-micro text-faint">{hint.join(" · ")}</p>}
-      {isMobile && canRaise && (
-        <PinnedAboveBottomNav>
-          <InvoiceMenu state={state} depositPercent={depositPercent} onPartial={onPartial} onRemaining={onRemaining} className="w-full" />
-        </PinnedAboveBottomNav>
-      )}
     </div>
   );
 }

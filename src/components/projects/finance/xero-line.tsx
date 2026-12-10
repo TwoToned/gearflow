@@ -13,7 +13,7 @@ import { CanDo } from "@/components/auth/permission-gate";
 import { Button } from "@/components/ui/button";
 
 /**
- * Xero as ONE line on the Invoices strip (UX Phase 10, spec §8b): the connected
+ * Xero as ONE line at the foot of the Finance tab (UX Phase 10, spec §8b): the connected
  * organisation, this job's synced / to push / failed counts (derived from the
  * invoices already loaded; per-row `Push to Xero` stays on the row), `Check
  * payments now` (the same server action as Settings › Xero) and a Settings link.

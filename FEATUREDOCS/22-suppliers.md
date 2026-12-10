@@ -384,6 +384,9 @@ the job-cost line). Order record: ⋯ gains Attach / Replace supplier invoice…
   figure once: `1 open job` when every job is open, `quoted` only when it differs from lifetime, Billing lists only
   what the client overrides (else one muted `Org defaults`), the Xero column only names a mapped contact (unmapped is
   the health row with its Map ›), and `All n jobs ›` only when Open jobs doesn't already show them all.
+  The supplier Overview follows the same rule: no Open orders block with none open (the headline says `0 open
+  orders`; New order is in ⋯), no `0 orders` under Spend, no `0 contacts ›` beside the no-contact health row,
+  Account lists only what the supplier sets (else `Org defaults`), and Tags is absent with none.
 - **History type words** (`activityLog.recordHistory`, `convex/lib/historyType.ts`): a client / crew / supplier / order's own
   audit rows plus its jobs' and invoices' / calls' and time entries' / orders' rows, bounded and newest first, each with a
   type DERIVED from its own entity / details (Jobs · Money, Calls · Time, Orders, Status · Files). Never a stored word. A

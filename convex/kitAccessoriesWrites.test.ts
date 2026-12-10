@@ -68,6 +68,22 @@ describe("kitAccessories add", () => {
     ]);
   });
 
+  test("the activity line names a stock accessory by its model, never by its raw id", async () => {
+    const t = makeT(); await seed(t);
+    await t.run(async (ctx) => { await ctx.db.insert("models", { id: "bm", organizationId: ORG, name: "XLR 5m", assetType: "BULK", isActive: true } as never); });
+    await add(t, { bulkAssetId: "b1", quantity: 3, inclusion: "OPTIONAL" });
+    const logs = await t.run(async (ctx) => await ctx.db.query("activityLogs").collect());
+    const line = logs.map((l) => l.summary ?? "").find((s) => s.startsWith("Added"));
+    expect(line).toBe("Added optional accessory 3x XLR 5m to kit K-1");
+  });
+
+  test("with no readable model the line falls back to the stock item's tag", async () => {
+    const t = makeT(); await seed(t);
+    await add(t, { bulkAssetId: "b1" });
+    const logs = await t.run(async (ctx) => await ctx.db.query("activityLogs").collect());
+    expect(logs.map((l) => l.summary ?? "").find((s) => s.startsWith("Added"))).toBe("Added default accessory 2x B-1 to kit K-1");
+  });
+
   test.each([
     ["neither bulkAssetId nor name", { }],
     ["both bulkAssetId and name", { bulkAssetId: "b1", name: "x" }],

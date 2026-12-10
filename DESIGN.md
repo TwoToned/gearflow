@@ -76,6 +76,10 @@ A surface meets the standard when:
    never a stack of generic banners.
 8. **It reads on a phone.** Rows stack (word, name and figure on the first line, facts under them, verbs wrapping
    below); nothing is crushed beside a button group or runs off the screen edge.
+9. **It reads at a glance.** Someone landing on the page can tell what it is about and what state it is in without
+   having to focus: one clear subject per region, strong hierarchy (one thing big, the rest quiet), whitespace
+   between groups, and no wall of equal-weight lines or links. If you have to read every line to know what the page
+   is telling you, it fails. Home, the job Overview and the job Logistics tab are the owner's named examples to fix.
 
 When reviewing or sweeping, re-check pages that were already checked against this standard, not just new ones:
 a page can be correct and consistent with the design tokens and still be an info dump.

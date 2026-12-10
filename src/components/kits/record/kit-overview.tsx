@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 
 import { Block, Overline } from "@/components/assets/model-record/model-facts";
 import { RecordChecks, type RecordCheckRow } from "@/components/assets/model-record/record-checks";
@@ -46,7 +47,7 @@ function KitFacts({ kit, className }: { kit: NativeKitDetail; className?: string
 
 function Identity({ kit }: { kit: NativeKitDetail }) {
   const rows: [string, React.ReactNode][] = ([
-    ["Case", [kit.caseType, kit.caseDimensions, kit.weight != null ? `${kit.weight} kg` : null].filter(Boolean).join(" · ")],
+    ["Case", [kit.caseType, kit.caseDimensions, Number(kit.weight) > 0 ? `${kit.weight} kg` : null].filter(Boolean).join(" · ")],
     ["Description", kit.description],
     ["Notes", kit.notes ? <span key="n" className="whitespace-pre-wrap">{kit.notes}</span> : null],
   ] as [string, React.ReactNode][]).filter(([, v]) => !!v);
@@ -63,7 +64,7 @@ function Identity({ kit }: { kit: NativeKitDetail }) {
 
 /**
  * Overview (§9n): `Can't go out` / `Nearly ready` / `Ready to go` and what needs a look first, then
- * Now · Condition · Value, Identity, revenue allocation and Recent. No rail: nothing shows twice.
+ * Now · Condition · Value, Identity, the revenue split (folded) and Recent. No rail: nothing shows twice.
  */
 export function KitOverview({ kit, retired, openTab, onMarkComplete }: { kit: NativeKitDetail; retired: boolean; openTab: (t: "contents" | "checks" | "history") => void; onMarkComplete?: () => void }) {
   const rows = healthOf(kit);
@@ -77,7 +78,15 @@ export function KitOverview({ kit, retired, openTab, onMarkComplete }: { kit: Na
       </section>
       <KitFacts kit={kit} />
       <Identity kit={kit} />
-      <section aria-label="Revenue allocation"><Overline>Revenue allocation</Overline><KitAllocationPanel kitId={kit.id} /></section>
+      {/* The revenue split is a setting, not a fact to read at a glance: folded, closed by default (DESIGN.md, "detail is folded"). */}
+      <details className="group rounded-[var(--radius)] border border-line" aria-label="Revenue split">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-ui-text font-semibold text-ink [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-4 text-muted transition-transform group-open:rotate-90" aria-hidden="true" />
+          How this kit&rsquo;s revenue is split
+          <span className="ml-auto text-caption font-normal text-muted">for ROI</span>
+        </summary>
+        <div className="border-t border-line px-4 py-3"><KitAllocationPanel kitId={kit.id} /></div>
+      </details>
       <RecentBlock entityType="kit" entityId={kit.id} onHistory={() => openTab("history")} />
     </div>
   );

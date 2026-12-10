@@ -34,8 +34,10 @@ describe("testTagChecks", () => {
     expect(c.items.find((i) => i.key === "current")).toMatchObject({ tone: "bad", fix: "test" });
     expect(c.items.find((i) => i.key === "profile")).toMatchObject({ tone: "warn", fix: "edit" });
     const n = testTagChecks({ status: "NOT_YET_TESTED", isActive: true, testProfileId: "p" }, NOW);
-    expect(n.items.find((i) => i.key === "result")).toMatchObject({ tone: "unknown" });
-    expect(n.clear).toBe(1);
+    // Never tested is ONE row: no second "Last test: not checked" row saying the same thing.
+    expect(n.items.find((i) => i.key === "result")).toBeUndefined();
+    expect(n.items.find((i) => i.key === "current")).toMatchObject({ tone: "bad", text: "Never tested", fix: "test" });
+    expect(n).toMatchObject({ total: 2, clear: 1 });
   });
 
   it("a failed last test fails the result check; a retired item runs no checks", () => {

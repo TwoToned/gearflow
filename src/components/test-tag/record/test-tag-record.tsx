@@ -99,9 +99,10 @@ function testRowOf(r: TestRow): RecordRow {
 
 const labelOf = (table: Record<string, string>, key: string | null | undefined): string | null | undefined => (key ? table[key] ?? key : key);
 
-function lastTestLine(item: ItemDetail): string {
+function lastTestLine(item: ItemDetail): string | undefined {
   const last = item.testRecords[0];
-  if (!last) return "Never tested";
+  // Never tested: the headline (`Not yet tested`) and the check row already say it.
+  if (!last) return undefined;
   return `Last test: ${labelOf(testTagResultLabels, last.result) ?? "recorded"} · ${dateOf(item.lastTestDate) ?? ""}`;
 }
 
@@ -117,9 +118,8 @@ const dateFacts = (item: ItemDetail, word: TestTagWord) => [
   { label: "Next due", value: nextDueText(item, word) },
   { label: "Interval", value: item.testIntervalMonths ? `${item.testIntervalMonths} months` : null },
 ];
+// Class and type are in the header's meta line.
 const itemFacts = (item: ItemDetail) => [
-  { label: "Class", value: labelOf(equipmentClassLabels, item.equipmentClass) },
-  { label: "Type", value: labelOf(applianceTypeLabels, item.applianceType) },
   { label: "Make", value: [item.make, item.modelName].filter(Boolean).join(" ") },
   { label: "Serial", value: item.serialNumber },
   { label: "Outlets", value: item.outletCount },
@@ -283,7 +283,10 @@ function RecordBody({ item, orgId }: { item: ItemDetail; orgId: string | undefin
     { value: "tests", label: "Tests", count: item._count.testRecords, panel: <TestsTab orgId={orgId} id={item.id} total={item._count.testRecords} /> },
     { value: "history", label: "History", panel: <ActivityTimeline entityType="testTagAsset" entityId={item.id} limit={25} /> },
   ];
-  const meta = [item.testTagId, labelOf(equipmentClassLabels, item.equipmentClass), labelOf(applianceTypeLabels, item.applianceType), item.asset?.assetTag].filter(Boolean);
+  // Each word once: a tag the title already carries, or the linked asset's tag equal to the T&T id, is not repeated.
+  const meta = [...new Set([item.testTagId, labelOf(equipmentClassLabels, item.equipmentClass), labelOf(applianceTypeLabels, item.applianceType), item.asset?.assetTag]
+    .filter((w): w is string => !!w))]
+    .filter((w) => !item.description?.includes(w));
   return (
     <>
       <RecordShell
@@ -294,7 +297,7 @@ function RecordBody({ item, orgId }: { item: ItemDetail; orgId: string | undefin
         primary={act.primary}
         menu={act.menu}
         tabs={tabs}
-        rail={<Facts title="At a glance" facts={[{ label: "Status", value: word.label }, { label: "Last test", value: dateOf(item.lastTestDate) }, { label: "Next due", value: nextDueText(item, word) }, { label: "Tests", value: item._count.testRecords }]} />}
+        rail={<Facts title="At a glance" facts={[{ label: "Last test", value: dateOf(item.lastTestDate) }, { label: "Next due", value: nextDueText(item, word) }, { label: "Tests", value: item._count.testRecords }]} />}
       />
       <PrintableLabel item={item} />
       <ScheduleTestDialog items={scheduling} onClose={() => setScheduling(null)} />

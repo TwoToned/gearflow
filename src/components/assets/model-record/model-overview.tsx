@@ -11,7 +11,7 @@ import { useModelRoi } from "@/hooks/use-roi";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { resolveModelPhotoUrl } from "@/lib/media-utils";
 import { defaultRoiWindow } from "@/lib/roi";
-import { freeStripSummary, isLowDay, modelHealth, stockLead, stockLine, type ModelAssetExtra, type ModelStock, type ModelTabKey } from "@/lib/model-record";
+import { freeStripSummary, freeStripVaries, isLowDay, modelHealth, stockLead, stockLine, type ModelAssetExtra, type ModelStock, type ModelTabKey } from "@/lib/model-record";
 import { getStatusIntent } from "@/lib/status-colors";
 import { formatLabel } from "@/lib/formatters";
 import { OUT_LABEL } from "@/lib/vocabulary";
@@ -94,9 +94,10 @@ const DOW = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
  * shows (`scheduleBoard.modelFree`); low days (half the fleet or fewer) in the warn colour, a day that
  * could not be read prints a dash, never a number.
  */
-function FreeStrip({ free, owned }: { free: ModelFree | undefined; owned: number }) {
+function FreeStrip({ free, owned, freeToday }: { free: ModelFree | undefined; owned: number; freeToday: number }) {
   const { formatWeekdayDayMonth } = useFormatters();
-  if (!free) return null;
+  // Fourteen days of the same number only repeat the stock line's `4 free`: show the strip only when it varies.
+  if (!free || !freeStripVaries(free.cells.slice(1), freeToday)) return null;
   const days = free.cells.slice(1).map((cell, i) => ({ cell, day: free.dayStarts[i + 1] }));
   return (
     <div>
@@ -118,7 +119,7 @@ function FreeStrip({ free, owned }: { free: ModelFree | undefined; owned: number
   );
 }
 
-function Booked({ model, orgId, free }: { model: ModelDetail; orgId: string | undefined; free: ModelFree | undefined }) {
+function Booked({ model, orgId, free, freeToday }: { model: ModelDetail; orgId: string | undefined; free: ModelFree | undefined; freeToday: number }) {
   const now = useStableNow();
   const { formatDateDayMonth } = useFormatters();
   const { data } = useModelBookings(orgId, model.id, now, 30);
@@ -126,7 +127,7 @@ function Booked({ model, orgId, free }: { model: ModelDetail; orgId: string | un
   return (
     <section aria-label="Booked">
       <SecHead title="Booked" count={rows.length} right={<Link href="/availability" className={linkBtn}>Schedule ›</Link>} />
-      <FreeStrip free={free} owned={free?.owned ?? 0} />
+      <FreeStrip free={free} owned={free?.owned ?? 0} freeToday={freeToday} />
       {rows.length === 0 ? <p className="py-3 text-table-cell text-muted">Not booked in the next 30 days.</p> : (
         <ul className="divide-y divide-line">
           {rows.slice(0, 6).map((b) => (
@@ -146,6 +147,12 @@ function Booked({ model, orgId, free }: { model: ModelDetail; orgId: string | un
       )}
     </section>
   );
+}
+
+/** One line on how free stock moves over the strip's days; nothing when it doesn't move (the stock line says it). */
+function StripSummary({ free, freeToday }: { free: ModelFree | undefined; freeToday: number }) {
+  const summary = free ? freeStripSummary(free.cells.slice(1), freeToday) : null;
+  return summary ? <p className="mt-2.5 text-caption text-muted">{summary}</p> : null;
 }
 
 /**
@@ -171,7 +178,7 @@ export function ModelOverview({ model, orgId, stock, extras, openTab, onEdit, on
           <h2 className="font-display text-page-title font-extrabold leading-tight text-ink">{stockLine(stock, OUT_LABEL)}</h2>
           <p className="mt-0.5 text-table-cell text-muted">{stockLead(stock, free?.heldFor)}</p>
           <Health rows={health} openTab={openTab} />
-          {free && freeStripSummary(free.cells.slice(1)) ? <p className="mt-2.5 text-caption text-muted">{freeStripSummary(free.cells.slice(1))}</p> : null}
+          <StripSummary free={free} freeToday={stock.free} />
         </div>
       </section>
 
@@ -180,14 +187,14 @@ export function ModelOverview({ model, orgId, stock, extras, openTab, onEdit, on
         <ValueBlock model={model} onEdit={onEdit} />
       </section>
 
-      <Booked model={model} orgId={orgId} free={free} />
+      <Booked model={model} orgId={orgId} free={free} freeToday={stock.free} />
 
       <AccessoriesBlock model={model} onChanged={onChanged} />
 
       <section className="grid gap-6 sm:grid-cols-3">
         <ModelBlock model={model} />
         <TechnicalBlock model={model} />
-        <ComplianceBlock model={model} onEdit={onEdit} />
+        <ComplianceBlock model={model} />
       </section>
 
       {model.description ? (

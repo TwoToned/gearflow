@@ -106,6 +106,25 @@ describe("ModelDetailPage", () => {
     expect(screen.queryByText(/Free units (never|drop)/)).toBeNull();
   });
 
+  it("Overview: a strip that never moves from today's free count is not drawn, and says nothing", () => {
+    h.free = freeRead(Array.from({ length: 14 }, () => 1));
+    render(<ModelDetailPage id="m1" />);
+    expect(screen.getByText(/^1 free/)).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Free units per day" })).toBeNull();
+    expect(screen.queryByText(/Free units (never|drop)/)).toBeNull();
+  });
+
+  it("Overview: accessories read as a list; the editors open in a dialog, not on the page", async () => {
+    h.model = { ...model, customAccessories: [{ id: "ca1", name: "Foam windshield", quantity: 2, inclusion: "DEFAULT" }] };
+    render(<ModelDetailPage id="m1" />);
+    expect(screen.getByText("Foam windshield")).toBeTruthy();
+    expect(screen.queryByText("accessories manager")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Edit model" })).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Edit accessories" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("accessories manager")).toBeTruthy();
+  });
+
   it("Assets: retired units come from their own list and show only in the Retired segment", async () => {
     h.params = new URLSearchParams("tab=assets");
     render(<ModelDetailPage id="m1" />);

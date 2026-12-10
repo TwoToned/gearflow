@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeStripSummary, isLowDay, stockLead, type FreeCell, type ModelStock } from "./model-record";
+import { freeStripSummary, freeStripVaries, isLowDay, stockLead, type FreeCell, type ModelStock } from "./model-record";
 
 const stock: ModelStock = { owned: 12, out: 3, inService: 1, free: 4, reserved: 2 };
 const cells = (...n: number[]): FreeCell[] => n.map((free) => ({ unknown: false, free }));
@@ -28,5 +28,12 @@ describe("free-units strip", () => {
     expect(freeStripSummary(cells(5, 1, 3))).toBe("Free units drop to 1 in the next 3 days");
     expect(freeStripSummary([...cells(5), { unknown: true }])).toBeNull();
     expect(freeStripSummary([])).toBeNull();
+  });
+  it("says nothing, and hides the strip, when every day reads today's free count", () => {
+    expect(freeStripSummary(cells(4, 4, 4), 4)).toBeNull();
+    expect(freeStripVaries(cells(4, 4, 4), 4)).toBe(false);
+    expect(freeStripSummary(cells(4, 2, 4), 4)).toBe("Free units drop to 2 in the next 3 days");
+    expect(freeStripVaries(cells(4, 2, 4), 4)).toBe(true);
+    expect(freeStripVaries([...cells(4), { unknown: true }], 4)).toBe(true);
   });
 });

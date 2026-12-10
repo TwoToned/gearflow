@@ -106,7 +106,8 @@ export function useJobStages(deps: {
   const done = (s: Stage, fn: () => void) => () => { fn(); selection[s].clear(); };
   const [binCount, setBinCount] = useState<{ lineItemId: string; name: string; remaining: number } | null>(null);
 
-  // The persistent verbs (J10): with nothing ticked the stage's forward verb acts on EVERY line (`Deploy all · 18`),
+  // The persistent verbs (J10): with nothing ticked the stage's forward verb acts on EVERY line (`Deploy all`; the
+  // count is the stage strip's, which counts lines, so the verb does not print a second, row-based number),
   // through the same handlers and gates; ticked rows narrow it (`Deploy 3`). Sideways moves need a selection.
   const topLevelIds = (s: Stage) => sections[s].flatMap((x) => x.rows).filter((r) => r.selectable !== false).map((r) => r.id);
   const scopeOf = (s: Stage) => {
@@ -114,7 +115,7 @@ export function useJobStages(deps: {
     const ids = ticked ? [...selection[s].selected] : topLevelIds(s);
     return { n: ticked ? selection[s].count : ids.length, ids, keys: () => keysForRowIds(lineItems, ids, s), none: ids.length === 0 };
   };
-  const forward = (s: Stage, word: string) => { const sc = scopeOf(s); return { label: selection[s].count > 0 ? `${word} ${sc.n}` : `${word} all · ${sc.n}`, disabled: sc.none, sc }; };
+  const forward = (s: Stage, word: string) => { const sc = scopeOf(s); return { label: selection[s].count > 0 ? `${word} ${sc.n}` : `${word} all`, disabled: sc.none, sc }; };
   const noneTicked = (s: Stage) => selection[s].count === 0;
 
   const returnedActions: StageAction[] = [

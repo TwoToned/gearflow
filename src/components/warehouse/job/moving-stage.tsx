@@ -9,14 +9,14 @@ import type { JobSection } from "@/lib/warehouse-job-rows";
 
 export interface StageAction {
   key: string;
-  /** The words as printed, count included (`Deploy 3` ticked, `Deploy all · 18` idle). */
+  /** The words as printed, count included (`Deploy 3` ticked, `Deploy all` idle). */
   label: string;
   run: () => void;
   /** The one forward verb is `primary`; moves back / sideways are `line`. */
   primary?: boolean;
   loading?: boolean;
   disabled?: boolean;
-  /** `ticked`: shown only while rows are ticked (a sideways move). Default: always shown, so `Deploy all · 18` is one tap. */
+  /** `ticked`: shown only while rows are ticked (a sideways move). Default: always shown, so `Deploy all` is one tap. */
   when?: "ticked";
 }
 
@@ -45,13 +45,16 @@ export function MovingStage({
     <div className="flex flex-col gap-3" data-testid="moving-stage">
       {children}
       {toolbar}
-      <StageActionBar selection={selection} hint={hint}>
-        {actions.filter((a) => !a.when || selection.count > 0).map((a) => (
-          <Button key={a.key} size="sm" variant={a.primary ? "primary" : "line"} disabled={a.disabled} loading={a.loading} onClick={a.run}>
-            {a.label}
-          </Button>
-        ))}
-      </StageActionBar>
+      {/* An empty stage has nothing to act on: its verbs row is absent, not a disabled `Receive all` (DESIGN.md). */}
+      {sections.length > 0 && (
+        <StageActionBar selection={selection} hint={hint}>
+          {actions.filter((a) => !a.when || selection.count > 0).map((a) => (
+            <Button key={a.key} size="sm" variant={a.primary ? "primary" : "line"} disabled={a.disabled} loading={a.loading} onClick={a.run}>
+              {a.label}
+            </Button>
+          ))}
+        </StageActionBar>
+      )}
       {sections.length === 0 ? (
         <EmptyState title={empty.title} description={empty.description} />
       ) : (

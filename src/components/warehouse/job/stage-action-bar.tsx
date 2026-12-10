@@ -19,7 +19,7 @@ function idleText(hint: StageHint | undefined, isMobile: boolean): string | unde
 
 /**
  * The stage verbs row (spec §9.2, §9.4, prototype toolbar 2): ALWAYS present above the table so a packer can
- * `Deploy all · 18` in one tap with nothing ticked; with rows ticked the same verbs act on the selection and
+ * `Deploy all` in one tap with nothing ticked; with rows ticked the same verbs act on the selection and
  * a `n selected` hint (and Clear) appear. On a phone it is pinned above the bottom nav (the dock `BulkBar`
  * uses), so the stage verb is always one thumb away. Verbs are children (buttons); `hint` is the muted idle
  * text (`select lines, or scan`).

@@ -22,10 +22,10 @@ function Harness({ actions, hint }: { actions: (n: number) => StageAction[]; hin
 }
 
 describe("MovingStage verbs row (J10)", () => {
-  it("the forward verb is present with nothing ticked (`Deploy all · 1`), above the table, with the idle hint", () => {
+  it("the forward verb is present with nothing ticked (`Deploy all`), above the table, with the idle hint", () => {
     const run = vi.fn();
-    render(<Harness hint="drag a line onto a case to move it" actions={(n) => [{ key: "go", label: n ? `Deploy ${n}` : "Deploy all · 1", primary: true, run }]} />);
-    const verb = screen.getByRole("button", { name: "Deploy all · 1" });
+    render(<Harness hint="drag a line onto a case to move it" actions={(n) => [{ key: "go", label: n ? `Deploy ${n}` : "Deploy all", primary: true, run }]} />);
+    const verb = screen.getByRole("button", { name: "Deploy all" });
     expect(screen.getByText("drag a line onto a case to move it")).toBeTruthy();
     // above the table in the DOM
     expect(verb.compareDocumentPosition(screen.getByRole("table")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -34,7 +34,7 @@ describe("MovingStage verbs row (J10)", () => {
   });
   it("ticking a row renames it (`Deploy 1`), shows `1 selected`, and reveals the sideways verbs", () => {
     const actions = (n: number): StageAction[] => [
-      { key: "go", label: n ? `Deploy ${n}` : "Deploy all · 1", primary: true, run: () => {} },
+      { key: "go", label: n ? `Deploy ${n}` : "Deploy all", primary: true, run: () => {} },
       { key: "back", label: "Move to Pick", when: "ticked", run: () => {} },
       { key: "move", label: "Move to…", disabled: n === 0, run: () => {} },
     ];
@@ -49,7 +49,9 @@ describe("MovingStage verbs row (J10)", () => {
   });
   it("renders the empty state with no sections", () => {
     const selection = { count: 0, clear: () => {} } as never;
-    render(<MovingStage sections={[]} selection={selection} actions={[]} empty={{ title: "Nothing prepped", description: "d" }} />);
+    render(<MovingStage sections={[]} selection={selection} actions={[{ key: "go", label: "Deploy all", primary: true, disabled: true, run: () => {} }]} empty={{ title: "Nothing prepped", description: "d" }} />);
     expect(screen.getByText("Nothing prepped")).toBeTruthy();
+    // Nothing to act on: the verbs row is absent, never a disabled `Deploy all`.
+    expect(screen.queryByRole("toolbar", { name: "Stage actions" })).toBeNull();
   });
 });

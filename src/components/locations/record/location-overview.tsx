@@ -7,7 +7,6 @@ import { Block, Overline, linkBtn } from "@/components/assets/model-record/model
 import { RecordChecks, type RecordCheckRow } from "@/components/assets/model-record/record-checks";
 import { useFormatters } from "@/components/providers/format-provider";
 import { locationHeadline, locationHealth, type LocationHealthRow, type LocationTabKey } from "@/lib/location-record";
-import { locationTypeLabels } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
 import type { LocationDetail } from "./use-location-record";
 
@@ -19,6 +18,7 @@ function healthOf(l: LocationDetail): LocationHealthRow[] {
   return locationHealth({
     address: l.address ?? l.parent?.address ?? null,
     isBin: l.parent != null,
+    stored: l._count.assets + l._count.bulkAssets + l._count.kits,
     labelState: l.labelState,
     fill: l.fill,
     children: l.children,
@@ -35,7 +35,11 @@ function locationCheckRows(rows: LocationHealthRow[], openTab: (t: LocationTabKe
   });
 }
 
-/** `Now`, `Last movement`, `Place`: the same three facts the rail prints on every other tab. */
+/**
+ * `Now`, `Last movement`, `Place`: the same three facts the rail prints on every other tab. Each says only what the
+ * header can't: an empty place with no capacity has no Now (the header's `0 assets` says it), and Place is only
+ * the Maps link (the header prints the address, Identity the parent).
+ */
 function LocationFacts({ location, className }: { location: LocationDetail; className?: string }) {
   const { formatDate } = useFormatters();
   const stored = location._count.assets + location._count.bulkAssets + location._count.kits;
@@ -44,28 +48,31 @@ function LocationFacts({ location, className }: { location: LocationDetail; clas
   const maps = mapsHref(location);
   return (
     <div className={cn("grid gap-6 sm:grid-cols-3", className)}>
-      <Block title="Now">
+      {stored === 0 && location.capacity == null ? null : <Block title="Now">
         <p><b className="t-mono">{stored}</b> {location.capacity != null ? <><span className="text-muted">of</span> <b className="t-mono">{location.capacity}</b>{location.fill != null ? <span className="text-muted"> · {location.fill}% full</span> : null}</> : <span className="text-muted">stored here</span>}</p>
         <p className="text-muted">{stored - out} in the building · {out > 0 ? `${out} out` : "none out"}</p>
-      </Block>
+      </Block>}
       <Block title="Last movement">
         {location.lastMovement != null ? <p className="t-mono">{formatDate(new Date(location.lastMovement))}</p> : <p className="text-muted">No movement on record</p>}
       </Block>
-      <Block title="Place">
-        {location.address ? <><p>{location.address}</p>{maps ? <a className={linkBtn} href={maps} target="_blank" rel="noopener noreferrer">Open in Maps ↗</a> : null}</> : location.parent ? <p>Inside <Link className="text-link hover:underline" href={`/locations/${location.parent.id}`}>{location.parent.name}</Link></p> : <p className="text-muted">No address set</p>}
-      </Block>
+      {maps ? (
+        <Block title="Place">
+          <a className={linkBtn} href={maps} target="_blank" rel="noopener noreferrer">Open in Maps ↗</a>
+        </Block>
+      ) : null}
     </div>
   );
 }
 
 function Identity({ location }: { location: LocationDetail }) {
+  // The type is in the header; a top-level place has no "Inside" (absent, never "Top level").
   const rows: [string, React.ReactNode][] = [
-    ["Type", locationTypeLabels[location.type] ?? location.type],
-    ["Inside", location.parent ? <Link key="p" className="text-link hover:underline" href={`/locations/${location.parent.id}`}>{location.parent.name}</Link> : "Top level"],
+    ...(location.parent ? ([["Inside", <Link key="p" className="text-link hover:underline" href={`/locations/${location.parent.id}`}>{location.parent.name}</Link>]] as [string, React.ReactNode][]) : []),
     ...(location.isDefault ? ([["Default", "New assets start here"]] as [string, React.ReactNode][]) : []),
     ...(location.tags.length ? ([["Tags", <span key="t" className="text-muted">{location.tags.join(", ")}</span>]] as [string, React.ReactNode][]) : []),
     ...(location.notes ? ([["Notes", <span key="n" className="whitespace-pre-wrap">{location.notes}</span>]] as [string, React.ReactNode][]) : []),
   ];
+  if (rows.length === 0) return null;
   return (
     <section aria-label="Identity">
       <Overline>Identity</Overline>

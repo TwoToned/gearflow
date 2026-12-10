@@ -162,7 +162,7 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
       <OverviewHero
         overline="On hire now"
         headline={`${unitsOnHire > 0 ? plural(unitsOnHire, "unit") + " on hire" : "Nothing on hire"} · ${plural(openOrders.length, "open order")}`}
-        // The tags live in the Tags block below; the lead never repeats them (it once said "no tags" over "Tags · None").
+        // The tags live in the Tags block below (absent with none); the lead never repeats them.
         lead={jobsUsed > 0 ? `Used on ${plural(jobsUsed, "job")}` : undefined}
         items={health}
         allClear="Nothing needs a look."
@@ -172,21 +172,25 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
         {supplier.spend ? (
           <Column title="Spend" links={<LinkButton onClick={() => goTab("orders")}>Orders ›</LinkButton>}>
             <Line><b className="t-mono">{formatCurrency(supplier.spend.totalSpend)}</b> <span className="text-muted">· committed</span></Line>
-            <Line><span className="text-muted">{plural(spendOrders, "order")}{spendOrders > 0 ? ` · ${formatCurrency(supplier.spend.totalSpend / spendOrders)} average` : ""}</span></Line>
+            {spendOrders > 0 ? <Line><span className="text-muted">{plural(spendOrders, "order")} · {formatCurrency(supplier.spend.totalSpend / spendOrders)} average</span></Line> : null}
           </Column>
         ) : null}
         <Column title="Account">
           <Line label="Account #">{supplier.accountNumber}</Line>
-          <Line label="Payment terms">{supplier.paymentTerms || "Org default"}</Line>
+          <Line label="Payment terms">{supplier.paymentTerms}</Line>
           <Line label="Lead time">{supplier.defaultLeadTime}</Line>
+          {/* A default is absent: only what this supplier sets is a line (as on the client record). */}
+          {!supplier.accountNumber && !supplier.paymentTerms && !supplier.defaultLeadTime ? <Line><span className="text-muted">Org defaults</span></Line> : null}
         </Column>
-        <Column title="Address" links={<LinkButton onClick={() => goTab("contacts")}>{plural(contacts.length, "contact")} ›</LinkButton>}>
+        {/* With no contact the health row already says so with its own Contacts ›. */}
+        <Column title="Address" links={contacts.length > 0 ? <LinkButton onClick={() => goTab("contacts")}>{plural(contacts.length, "contact")} ›</LinkButton> : undefined}>
           <Line>{supplier.address ? <AddressDisplay address={supplier.address} latitude={supplier.latitude} longitude={supplier.longitude} label={supplier.name} compact /> : null}</Line>
           <Line>{supplier.website}</Line>
           {!supplier.address && !supplier.website ? <Line><span className="text-muted">No address</span></Line> : null}
         </Column>
       </FactsBand>
-      <OverviewRows
+      {/* No open orders: the headline already says `0 open orders`, and New order is in ⋯. */}
+      {openOrders.length === 0 ? null : <OverviewRows
         title="Open orders"
         count={openOrders.length}
         empty="No open orders."
@@ -196,10 +200,10 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
           meta: [o.returnDueDate ? `to ${day(o.returnDueDate)}` : o.orderDate ? day(o.orderDate) : null, plural(unitsOf(o), "unit")],
           status: orderStatus(o), amount: o.total != null ? formatCurrency(o.total) : null, href: orderHref(o),
         }))}
-      />
+      />}
       <LowerBand>
         <NotesBlock notes={supplier.notes} canEdit={canUpdate} onEdit={() => router.push(`/suppliers/${id}?edit=1`)} />
-        <Column title="Tags"><Line>{tagLine ?? <span className="text-muted">None</span>}</Line></Column>
+        {tagLine ? <Column title="Tags"><Line>{tagLine}</Line></Column> : null}
       </LowerBand>
       <RecentBlock entityType="supplier" entityId={id} onHistory={goHistory} />
     </div>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { contentsList, contentsOf, locationHeadline, locationHealth, locationStatusWord, locationTabItems, resolveLocationTab } from "./location-record";
 
-const base = { address: "14 Industry Rd", isBin: false, labelState: "printed" as const, fill: 40, children: [], kits: [] };
+const base = { address: "14 Industry Rd", isBin: false, stored: 5, labelState: "printed" as const, fill: 40, children: [{ id: "0", name: "B0", fill: 40, labelState: "printed" as const }], kits: [] };
 
 describe("tabs", () => {
   it("a bin has no Bins or Jobs tab, and an unknown tab falls back to Overview", () => {
@@ -41,6 +41,11 @@ describe("health", () => {
     });
     expect(rows.map((r) => r.key)).toEqual(["count", "labels", "kits", "full-B1", "capacity", "address"]);
     expect(rows[1].title).toBe("1 bin with no printed label");
+  });
+  it("an empty place with no bins has no stocktake or capacity row: just the address, All tidy", () => {
+    const rows = locationHealth({ ...base, stored: 0, children: [], fill: null });
+    expect(rows.map((r) => r.key)).toEqual(["address"]);
+    expect(locationHeadline(rows).head).toBe("All tidy");
   });
 });
 

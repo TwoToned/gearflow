@@ -1263,7 +1263,7 @@ rendering both would show those facts twice on one tab. Those facts are shaped
 once in `src/lib/project-context.ts` and shared by both renderings; if you add a
 field, add it there, not in one renderer. **Recent is NOT the sidebar's
 Activity**: Recent is the AUDIT LOG (`activityLog.recentForProject`, bounded,
-newest four), while the sidebar's Activity is the collaboration feed
+newest four lines, worded by `src/lib/recent-activity.ts`), while the sidebar's Activity is the collaboration feed
 (`collaboration.listActivityEvents`). Don't describe them as the same content,
 and never point Recent back at an unbounded read (`listByEntity` collects).
 
@@ -1521,8 +1521,8 @@ once per click and adds no guard of its own; never derive a second reverse mutat
   `excludedReasons` written by `setAccessoryExcludedNative` (the Equipment tab's own plan field, no new storage), its
   Undo reads its own audit row (`accessorySkip` marker) and re-runs the packed gate. A Move-to-case / drag Undo
   (`undoMoveUnitsNative`) reads `metadata.moves` of the forward row: never accept a "restore to" from the client.
-- **`StageActionBar` is the persistent verbs row (above the table, always present):** `Deploy all · n` /
-  `Receive all · n` / `De-prep all · n` run the existing handlers over every line, `Prep ▾` is disabled with
+- **`StageActionBar` is the persistent verbs row (above the table, always present):** `Deploy all` /
+  `Receive all` / `De-prep all` (no count: the stage strip's line count is the one number) run the existing handlers over every line, `Prep ▾` is disabled with
   nothing ticked. The Out verb is `Receive`. The active case is chosen by `CaseChips` (never a dropdown in
   the scan input); a Prepped drop onto a case head is `useMoveToCase().dropOnCase`, the dialog's own write.
 

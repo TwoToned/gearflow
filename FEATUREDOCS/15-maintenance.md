@@ -27,7 +27,9 @@ Status, Result. Search matches title, description, tags and (within a read budge
 (`src/lib/maintenance-record-facts.ts`: `Awaiting parts`, `18d overdue`, `Completed`; overdue is THE rule in
 `convex/lib/maintenanceOpen.ts`, held work is not late), then Overview · Assets · Parts · History · Files. Overview is
 `n of m checks clear` (gear linked, a date that is not past, parts in, someone assigned; a parts read that has not
-arrived is `not checked`, never a pass) with each failing check's one muted action, then Dates · Job · Cost facts.
+arrived is `not checked`, never a pass) with each failing check's one muted action, then Dates · Job · Cost facts (a column with nothing set is absent, not `Nothing set.`: the missing date or
+owner is already a check row with its fix; Job leaves out the type, which is in the header, and the rail leaves out
+the status word).
 `Edit` is still the existing edit page until the sheet slice; `Complete…` (open jobs only) and `Reopen` (completed
 only) sit in the ⋯ with `Delete…` red and last (`buildMaintenanceRecordActions`); an unavailable verb is absent.
 - **Parts are rows** (`maintenanceParts`: name, supplier, quantity, unit price, ETA, arrived; D76). On order versus

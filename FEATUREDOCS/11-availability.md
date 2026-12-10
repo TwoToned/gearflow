@@ -118,6 +118,8 @@ Each clash row carries the model, the job's own shortfall, the run and the other
 - **Never a confident `none` from an incomplete read.** `unknown` ("not checked") is returned for a job whose lines
   exceeded the per-job cap or the budget (the exact-spend case included), on a model whose stock the budget could not
   cover, and for EVERY alive job when the alive scan itself was cut (`claimsComplete: false`).
+- **The legend** under the board (`Solid bar holds gear · …` / `Free = …`) shows only when the board has something on it: an
+  empty week has nothing to explain.
 - **`truncated`** is true whenever any part of the read was incomplete (a finished older job missing, any job's lines or
   model's stock unread, the alive scan cut); the page prints a note.
 Pinned in `convex/scheduleBoard.test.ts` (each guard mutation-proven). The query is read-only, `danger: "low"`,

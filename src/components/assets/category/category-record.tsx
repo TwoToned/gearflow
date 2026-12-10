@@ -74,9 +74,12 @@ function Overview({ c, unrated }: { c: CategoryDetail; unrated: number }) {
     <div className="flex flex-col gap-8">
       <Headline sub={c.description || undefined}>{word.label}</Headline>
       <div className="grid gap-8 md:grid-cols-3">
-        <Facts title="Contents" facts={[{ label: "Models", value: c._count.models }, { label: "Kits", value: c._count.kits }, { label: "Subcategories", value: c._count.children }]} />
-        <Facts title="Place" facts={[{ label: "Parent", value: c.parent ? <Link className="hover:underline" href={`/assets/categories/${c.parent.id}`}>{c.parent.name}</Link> : "Top level" }, { label: "Tags", value: c.tags?.join(", ") }]} />
-        <Facts title="Test & tag defaults" facts={[{ label: "Default", value: defaults ?? "None set" }, { label: "Applies to", value: "Its own models, unless a model sets its own" }]} />
+        {/* The header already counts models and kits and names the parent: these columns add only what it can't
+            (subcategories, the parent as a link, tags, the T&T default). An unset value is absent, never `Top level`
+            or `None set`, and a column with nothing in it is absent (`Facts`). */}
+        <Facts title="Contents" facts={[{ label: "Subcategories", value: c._count.children || null }]} />
+        <Facts title="Place" facts={[{ label: "Parent", value: c.parent ? <Link className="hover:underline" href={`/assets/categories/${c.parent.id}`}>{c.parent.name}</Link> : null }, { label: "Tags", value: c.tags?.join(", ") }]} />
+        <Facts title="Test & tag default" facts={[{ label: "For its models", value: defaults }]} />
       </div>
     </div>
   );
@@ -144,11 +147,11 @@ function RecordBody({ c, includeSub, setIncludeSub, orgId }: { c: CategoryDetail
       <RecordShell
         title={`${c.icon ? `${c.icon} ` : ""}${c.name}`}
         status={{ label: word.label, intent: word.intent, outline: word.outline }}
-        meta={[c.parent?.name ?? "Top level", plural(c._count.models, "model"), plural(c._count.kits, "kit")]}
+        meta={[c.parent?.name, plural(c._count.models, "model"), c._count.kits > 0 ? plural(c._count.kits, "kit") : null].filter((w): w is string => !!w)}
         onEdit={act.edit}
         menu={act.menu}
         tabs={tabs}
-        rail={<Facts title="At a glance" facts={[{ label: "Parent", value: c.parent?.name ?? "Top level" }, { label: "Test & tag", value: testDefaultsText(c) ?? "No default" }, { label: "Models", value: c._count.models }, { label: "Kits", value: c._count.kits }]} />}
+        rail={<Facts title="At a glance" facts={[{ label: "Test & tag", value: testDefaultsText(c) }]} />}
       />
       <CategorySheetHost category={categorySheetInitialOf(c)} excludedParentIds={subtreeIds(allCategories, c.id)} />
     </>

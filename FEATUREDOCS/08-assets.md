@@ -151,7 +151,10 @@ is no archived state; no Undo). Bulk: `Move contents n` and `Print bin labels n`
   Overview · Contents · History · Files), a context rail on every tab but Overview. Overview is `Needs
   attention / Nearly tidy / All tidy` over `n of m checks clear` rows (bins with no printed label, kits
   incomplete from the server's derived kit key, bins at 85%+, `Stocktake not checked` always `unknown`: Flow
-  has no count record). `locations.detail` lists at most 50 rows a kind, so nothing on the page counts those lists:
+  has no count record; it and `No bin over capacity` appear only when there is something to count or bins to fill,
+  so an empty venue reads `All tidy`). Each fact once: the header carries type, address and a non-zero bin count; Now
+  is absent for an empty place with no capacity, Place is only the Maps link, and Identity drops Type and a
+  top-level `Inside`. `locations.detail` lists at most 50 rows a kind, so nothing on the page counts those lists:
   the Contents tab's count and the Overview's `n in the building · n out` come from the read's exact `stock`
   (`contents`: every active row here and in the bins; `out`: rows directly here that are out on a job, the `_count`
   base). The location and kit Overviews share ONE checks list,
@@ -370,6 +373,9 @@ UX Phase 12 (§9d, D30-D34): a record page in the calm language of the job page.
   check records; the page's own tag scan now writes one, see BK-A2 above). Cost is printed only when the server sent
   it (absent for a `noFinancials` key). The third column is `Value & owner` (an owner, or `Owned`). Its Warranty line is
   `warrantyText` (`src/lib/asset-warranty.ts`): `to <date>` while it runs, `expired <date>` once ended, never `to` a past date.
+  Each fact once: Identity (`src/lib/asset-identity.ts`) drops a barcode equal to the tag, the category (in the header)
+  and the test & tag state (its own health row with View); Now has no `Home:` line (the header's place path); with no
+  accessories the block is one line, `None attached. They travel with this asset.` + Attach, not a dashed panel.
 - **Where is it now** (`src/lib/asset-whereabouts.ts`): deployed (job link) /
   maintenance / available / **sold on job** (WS11) / status + home. ONE function.
 - **Bookings** feed the double-booked row: `availability.assetBookings` over the next
@@ -582,6 +588,9 @@ line-item design.
 ## Categories
 - **Routes**: `/assets/categories` (list table), `/assets/categories/[id]` (detail page)
 - **Hierarchy**: Self-referential `parentId` on Category model. Table view indents children under parents.
+- **Record Overview** says each fact once: the header carries the parent (absent at top level, never `Top level`),
+  the model count and a non-zero kit count; the columns add only subcategories, the parent as a link, tags and the T&T
+  default for its models, each absent when unset (never `None set`); the rail keeps only the T&T default.
 - **List row ⋯** (`buildCategoryListRowActions`, `src/lib/row-actions/category-record.ts`): the record page's OWN verbs, so
   the two cannot disagree. `Add subcategory…` (top level only; the list's dialog is create-only), `Edit…` (opens the
   record's edit sheet, `?edit=1`), and the record's `Delete…` with the same confirm, through the ONE

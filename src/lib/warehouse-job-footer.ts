@@ -1,7 +1,8 @@
 /**
- * The job card's footer line (spec §9.2, prototype `renderFoot`): `18 of 30 prepped · accessories: 30 packed ·
- * 11 to pick`. Derived on read from the strip's own line counts and the accessory lines' prep state; a
- * skipped accessory has no data source here, so that clause is not printed (FEATUREDOCS/12 "Needs backend").
+ * The job card's footer line (spec §9.2): ONLY what the stage strip above it cannot say, the accessories still to
+ * pick and any skipped (`3 accessories still to pick · 1 skipped`). The strip already prints every stage's line
+ * count and the progress bar, so the footer no longer repeats them as `19 of 30 prepped` (DESIGN.md, each fact
+ * once): with nothing to add it is null and the footer keeps only its print links.
  */
 import { accessoryChildrenOf, type LineItem } from "@/components/warehouse/warehouse-types";
 
@@ -12,8 +13,9 @@ export function jobFooterText(counts: JobFooterCounts, equipment: readonly LineI
   if (total === 0) return null;
   const acc = equipment.flatMap((li) => accessoryChildrenOf(li)).filter((a) => a.status !== "CANCELLED");
   const packed = acc.filter((a) => a.prepStatus === "PACKED" || a.status === "CHECKED_OUT" || a.status === "RETURNED").length;
-  const parts = [`${total - counts.pick} of ${total} prepped`];
-  if (acc.length > 0) parts.push(`accessories: ${packed} packed · ${acc.length - packed} to pick${skipped > 0 ? ` · ${skipped} skipped` : ""}`);
-  else if (skipped > 0) parts.push(`${skipped} skipped`);
-  return parts.join(" · ");
+  const toPick = acc.length - packed;
+  const parts: string[] = [];
+  if (toPick > 0) parts.push(`${toPick} ${toPick === 1 ? "accessory" : "accessories"} still to pick`);
+  if (skipped > 0) parts.push(`${skipped} skipped`);
+  return parts.length ? parts.join(" · ") : null;
 }

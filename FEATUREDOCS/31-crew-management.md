@@ -1252,6 +1252,10 @@ does not rewrite crew times — only an actual schedule change does.
 - **Resend offer** on the Overview health row goes through the same verb table (`canCrewCall(status, "offer")`), with a
   confirm and no Undo. The row names the call `<job #> <role>`: the call's role, else the person's own, else the word
   `call` (`TTP-C1 call not confirmed`, never a bare `TTP-C1 not confirmed`).
+  Two or more unconfirmed calls are ONE row, `3 calls not confirmed` › Calls, because Upcoming calls under it already
+  lists each with its own Unconfirmed word. The header says the role and type once: a person with no role shows none
+  (never `No role assigned`), the Role column drops Type, a linked account named like the person reads `Linked`, and
+  the rail keeps only Skills.
 
 ### Timesheets fidelity pass
 - `Job ▾` and `Dates ▾` (This week / Last week / Last 30 days) filters and Job / Total sort keys: `crewTimeEntries.allEntries` filters carry `jobId` (project ids, `general` = no job) and

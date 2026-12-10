@@ -63,7 +63,7 @@ function Locator({ w }: { w: Whereabouts }) {
         <Link href={`/projects/${w.job.projectId}`} className={link}>{w.job.name}</Link>
         <span className="t-mono text-muted"> · {w.job.number}</span>
       </p>
-      {w.kind === "deployed" && w.home ? <p className="text-muted">Home: {w.home}</p> : null}
+      {/* No `Home:` line: the header's place path already names where it lives. */}
     </>
   );
 }

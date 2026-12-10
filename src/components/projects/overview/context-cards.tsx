@@ -5,6 +5,7 @@ import * as React from "react";
 import Link from "next/link";
 
 import { useAuthedQuery } from "@/hooks/use-authed-query";
+import { collapseRecent, type RecentSelf } from "@/lib/recent-activity";
 import { useReadinessArgs } from "@/hooks/use-project-readiness";
 import { useNavItems } from "@/hooks/use-nav-items";
 import { useOpenJobEdit } from "@/hooks/use-open-job-edit";
@@ -199,15 +200,19 @@ type LogRow = { id: string; userName?: string | null; summary?: string; createdA
 export function OverviewRecent({
   projectId,
   orgId,
+  self,
   onOpenDiscussion,
 }: {
   projectId: string;
   orgId: string | undefined;
+  /** The job's own number and name, so its lines say `the job` (`readableSummary`). */
+  self?: RecentSelf;
   onOpenDiscussion?: () => void;
 }) {
-  const data = useAuthedQuery(api.activityLog.recentForProject, orgId ? { orgId, projectId, limit: 4 } : "skip");
+  // Read a few more than shown: consecutive identical rows collapse into one line (`collapseRecent`).
+  const data = useAuthedQuery(api.activityLog.recentForProject, orgId ? { orgId, projectId, limit: 12 } : "skip");
   const canOpenActivity = !!useNavItems().byKey("activity");
-  const items = (data?.items ?? []) as LogRow[];
+  const items = collapseRecent((data?.items ?? []) as LogRow[], 4, self);
   const allHref = `/activity?entityType=project&entityId=${encodeURIComponent(projectId)}`;
   return (
     <div className="min-w-0">
@@ -217,10 +222,10 @@ export function OverviewRecent({
       ) : items.length === 0 ? (
         <OverviewLine muted>Nothing has happened on this job yet.</OverviewLine>
       ) : (
-        items.map((log) => (
+        items.map(({ row: log, summary, times }) => (
           <OverviewLine key={log.id} muted>
-            {log.userName ? <b className="font-semibold text-ink-2">{log.userName}</b> : null} {log.summary}{" "}
-            <span className="text-faint">· {timeAgo(new Date(log.createdAt).getTime())}</span>
+            {log.userName ? <b className="font-semibold text-ink-2">{log.userName}</b> : null} {summary}{" "}
+            <span className="text-faint">· {times > 1 ? `${times} times · ` : ""}{timeAgo(new Date(log.createdAt).getTime())}</span>
           </OverviewLine>
         ))
       )}

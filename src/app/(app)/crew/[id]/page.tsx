@@ -310,7 +310,12 @@ export default function CrewMemberDetailPage({
   // The offer itself is re-sent from Calls (it emails the crew, so it keeps its confirm and has no Undo).
   const health: HealthItem[] = [
     // `Resend offer ›` comes from the planner's ONE verb table (canCrewCall); it emails, so it confirms first and has no Undo.
-    ...unconfirmedCalls.map((a) => {
+    // Two or more: ONE row ("3 calls not confirmed"), since Upcoming calls below already lists each with its own
+    // Unconfirmed word; the per-call Offer lives on Calls. One call keeps its own row and its Offer.
+    ...(unconfirmedCalls.length > 1 ? [{
+      key: "calls", tone: "warning" as const, text: `${unconfirmedCalls.length} calls not confirmed`,
+      action: { label: "Calls", onSelect: () => goTab("calls") },
+    }] : unconfirmedCalls.map((a) => {
       const label = unconfirmedCallLabel(a, member.crewRole?.name);
       const ago = a.status === "OFFERED" && a.offeredAt ? ` · offered ${offeredAgo(Math.max(0, Math.floor((now.getTime() - new Date(a.offeredAt).getTime()) / 86_400_000)))}` : "";
       const canOffer = canUpdate && !!member.email && canCrewCall(a.status, "offer");
@@ -318,7 +323,7 @@ export default function CrewMemberDetailPage({
         key: `call-${a.id}`, tone: "warning" as const, text: `${label} not confirmed${ago}`,
         action: canOffer ? { label: a.status === "OFFERED" ? "Resend offer" : "Offer", onSelect: () => setResendTarget({ id: a.id, resend: a.status === "OFFERED", label }) } : { label: "Calls", onSelect: () => goTab("calls") },
       };
-    }),
+    })),
     ...(docHealth ? [docHealth] : []),
     ...(pendingEntries.length > 0 ? [{ key: "times", tone: "warning" as const, text: `${pendingEntries.length === 1 ? "1 timesheet" : `${pendingEntries.length} timesheets`} awaiting approval${pendingHours > 0 ? ` · ${hoursText(pendingHours)}` : ""}`, action: { label: "Review", onSelect: () => goTab("timesheets") } }] : []),
     ...(activeUnavailable ? [{ key: "away", tone: "neutral" as const, text: "Unavailable right now", action: { label: "Availability", onSelect: () => goTab("availability") } }] : []),
@@ -417,9 +422,9 @@ export default function CrewMemberDetailPage({
         <Column title="Role">
           <Line label="Role">{member.crewRole?.name}</Line>
           <Line label="Department">{member.department}</Line>
-          <Line label="Type">{crewMemberTypeLabels[member.type] || formatLabel(member.type)}</Line>
           <Line label="Skills">{[...skills.map((sk: { name: string }) => sk.name), ...(member.tags ?? [])].join(" · ") || null}</Line>
-          <Line label="Platform account">{member.user ? member.user.name || member.user.email : <span className="text-muted">Not linked</span>}</Line>
+          {/* The header names the person; a linked account with the same name only says it is linked. */}
+          <Line label="Platform account">{member.user ? (member.user.name && member.user.name !== fullName ? member.user.name : "Linked") : <span className="text-muted">Not linked</span>}</Line>
           <Line label="Address">{member.address}</Line>
         </Column>
         <Column title="Availability" links={<LinkButton onClick={() => goTab("availability")}>Availability ›</LinkButton>}>
@@ -490,7 +495,7 @@ export default function CrewMemberDetailPage({
       <RecordShell
         title={fullName}
         status={statusWord}
-        meta={[member.crewRole?.name ?? "No role assigned", member.department, crewMemberTypeLabels[member.type] || formatLabel(member.type), displayEmail, member.phone].filter(Boolean)}
+        meta={[member.crewRole?.name, member.department, crewMemberTypeLabels[member.type] || formatLabel(member.type), displayEmail, member.phone].filter(Boolean)}
         banner={inactive ? (
           <span>
             Inactive. Not offered new calls, and left out of the planner&apos;s open list; calls, timesheets and history stay.
@@ -516,11 +521,12 @@ export default function CrewMemberDetailPage({
                 {canUpdate ? <LinkButton href={`/crew/${id}?edit=1`}>Edit crew member</LinkButton> : null}
               </RailBlock>
             ) : null}
-            <RailBlock title="Role">
-              <Line label="Role">{member.crewRole?.name}</Line>
-              <Line label="Type">{crewMemberTypeLabels[member.type] || formatLabel(member.type)}</Line>
-              <Line><span className="text-caption text-muted">{skills.map((sk: { name: string }) => sk.name).join(" · ")}</span></Line>
-            </RailBlock>
+            {/* Role and type are in the header on every tab: the rail adds only the skills. */}
+            {skills.length > 0 ? (
+              <RailBlock title="Skills">
+                <Line><span className="text-caption text-muted">{skills.map((sk: { name: string }) => sk.name).join(" · ")}</span></Line>
+              </RailBlock>
+            ) : null}
           </>
         }
       />

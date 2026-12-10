@@ -59,9 +59,9 @@ once before paint, so an out job opens on Out rather than an empty To pick. The 
 - **Stage verbs row, toolbar and strip (UX fidelity, slice B).** Above the table, in order: toolbar row 1
   (`JobToolbar`: `Packing into` `CaseChips` with packed counts + `New` on To pick / Prepped, the `n need you`
   chip and `Find`), then the PERSISTENT verbs row (`StageActionBar`, shown with nothing ticked): To pick
-  `Prep ▾` (disabled until lines are ticked, hint `select lines, or scan`), Prepped `Deploy all · n` +
-  `Move to…` + `Move to Pick` (the last two disabled until ticked), Out `Receive all · n` (the Out verb is
-  `Receive`, not `Return`), Returned `De-prep all · n`. Ticking narrows the forward verb to the selection
+  `Prep ▾` (disabled until lines are ticked, hint `select lines, or scan`), Prepped `Deploy all` +
+  `Move to…` + `Move to Pick` (the last two disabled until ticked), Out `Receive all` (the Out verb is
+  `Receive`, not `Return`), Returned `De-prep all` (no count on the idle verb: the stage strip's line count is the one number; a relocated accessory's sub-line says only where its parent is, `Aura is in LX-04`). Ticking narrows the forward verb to the selection
   (`Deploy 3`); sideways moves (`Move to Out`, `Move to case…`, `Report issue`) appear only while ticked
   (`StageAction.when`). `… all` runs the SAME handlers and gates over every top-level line of the stage
   (`scopeOf` in `use-job-stages.ts`); it never bypasses the deploy gate. The old dropdown inside the scan

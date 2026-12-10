@@ -207,14 +207,18 @@ export function buildJobRow(li: LineItem, ctx: JobRowsCtx, packWithParent: (acce
   };
 }
 
-/** A relocated accessory (packed apart from its parent): `accessory of Aura · parent in LX-04 · deploys and returns with it`. */
+/**
+ * A relocated accessory (packed apart from its parent) says only where its parent is: `Aura is in LX-04` /
+ * `Aura is loose`. Its title already reads `… (accessory of Aura)`, and "deploys and returns with it" is the
+ * rule for every relocated accessory, so neither is repeated on each row (DESIGN.md, each fact once).
+ */
 function relocatedSubLine(li: LineItem, ctx: JobRowsCtx): string | undefined {
   if (!isRelocatedLineId(li.id) || !li.parentLineItemId) return undefined;
   const parent = ctx.parentOf?.(li.parentLineItemId);
   if (!parent) return undefined;
   const parentCase = resolveItemContainerId(parent);
   const where = parentCase ? ctx.containerLabelById.get(parentCase) : undefined;
-  return [`accessory of ${modelDisplayName(parent)}`, where ? `parent in ${where}` : "parent loose", "deploys and returns with it"].join(" · ");
+  return where ? `${modelDisplayName(parent)} is in ${where}` : `${modelDisplayName(parent)} is loose`;
 }
 
 /** The sub-line, red chips, tag cell, unit chips and ⋯ of a line (all derived on read, see `warehouse-job-row-facts`). */

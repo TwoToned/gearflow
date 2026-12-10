@@ -88,7 +88,7 @@ function ScheduleInner({ orgId }: { orgId: string | undefined }) {
       ) : (
         <JobsBody read={read} url={url} today={today} phone={phone} menuFor={act.menuFor} selection={bulk.selection} />
       )}
-      <Notes truncated={read.truncated} mode={url.mode} />
+      <Notes truncated={read.truncated} mode={url.mode} empty={url.mode === "jobs" ? read.jobs.counts?.all === 0 : read.gear.counts?.all === 0} />
       {url.mode === "jobs" && <BulkBar selection={{ count: bulk.ticked.length, clear: bulk.clear }} actions={bulk.actions} noun="job" />}
       {phone && url.mode === "jobs" && bulk.ticked.length === 0 && <PhonePrimary primary={act.primary} />}
       <Sheets orgId={orgId} url={url} read={read} phone={phone} nameOf={roster.nameOf} bulk={bulk} />
@@ -128,7 +128,8 @@ function PhonePrimary({ primary }: { primary: ListPrimary | undefined }) {
   );
 }
 
-function Notes({ truncated, mode }: { truncated: boolean; mode: "jobs" | "gear" }) {
+/** The read's caveat, and the legend for the bars or cells on screen: an empty board has nothing to explain. */
+function Notes({ truncated, mode, empty }: { truncated: boolean; mode: "jobs" | "gear"; empty: boolean }) {
   return (
     <>
       {truncated && (
@@ -136,11 +137,11 @@ function Notes({ truncated, mode }: { truncated: boolean; mode: "jobs" | "gear" 
           Part of this schedule could not be read in full: {mode === "gear" ? "a cell marked not checked has no number" : "jobs marked not checked may clash"}, and some finished jobs may be missing.
         </p>
       )}
-      <p className="text-caption text-muted">
+      {empty ? null : <p className="text-caption text-muted">
         {mode === "gear"
           ? "Free = serviceable − held by confirmed jobs · pencilled jobs never count until confirmed"
           : "Solid bar holds gear · dashed bar is pencilled and holds nothing"}
-      </p>
+      </p>}
     </>
   );
 }

@@ -112,6 +112,15 @@ describe("the crew record", () => {
     expect(screen.getByText("TTP-C1 call not confirmed")).toBeTruthy();
   });
 
+  it("two or more unconfirmed calls are ONE row (Upcoming calls lists each), and a missing role is absent, not 'No role assigned'", async () => {
+    const call = (id: string) => ({ id, status: "PENDING", project: { id: "p1", projectNumber: "TTP-C1", name: "Corrections" }, crewRole: null });
+    setup({ member: { crewRole: null, assignments: [call("a1"), call("a2"), call("a3")] } });
+    await renderPage();
+    expect(screen.getByText("3 calls not confirmed")).toBeTruthy();
+    expect(screen.queryByText("TTP-C1 call not confirmed")).toBeNull();
+    expect(screen.queryByText("No role assigned")).toBeNull();
+  });
+
   it("Rates exist only when the server sent them (the pay line): absent, never zero or a dash", async () => {
     setup();
     await renderPage();

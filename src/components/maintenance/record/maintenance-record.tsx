@@ -76,7 +76,8 @@ function Overview({ record, word, checks, health, parts }: { record: RecordDetai
       )}
       <div className="grid gap-8 md:grid-cols-3">
         <Facts title="Dates" facts={[{ label: "Scheduled", value: dateOf(record.scheduledDate) }, { label: "Completed", value: dateOf(record.completedDate) }, { label: "Next due", value: dateOf(record.nextDueDate) }]} />
-        <Facts title="Job" facts={[{ label: "Type", value: maintenanceTypeLabels[record.type] ?? formatLabel(record.type) }, { label: "Assigned to", value: record.assignedTo?.name }, { label: "Reported by", value: record.reportedBy?.name }, { label: "Result", value: resultLabel(record.result) }]} />
+        {/* The type is in the header. */}
+        <Facts title="Job" facts={[{ label: "Assigned to", value: record.assignedTo?.name }, { label: "Reported by", value: record.reportedBy?.name }, { label: "Result", value: resultLabel(record.result) }]} />
         {cost ? <Facts title="Cost" facts={[{ label: "Parts", value: parts?.summary.count ? formatCurrency(cost.parts) : null }, { label: "Labour", value: cost.labour == null ? null : formatCurrency(cost.labour) }, { label: "Total", value: cost.total == null ? null : formatCurrency(cost.total) }]} /> : <div />}
       </div>
       {record.description ? <p className="max-w-prose whitespace-pre-wrap text-table-cell text-ink-2">{record.description}</p> : null}
@@ -214,7 +215,7 @@ export function MaintenanceRecord({ id, orgId }: { id: string; orgId: string | u
           onDelete: canDelete ? () => void cmd.remove() : undefined,
         })}
         tabs={tabs}
-        rail={<Facts title="At a glance" facts={[{ label: "Status", value: word.label }, { label: "Scheduled", value: dateOf(record.scheduledDate) }, { label: "Assigned to", value: record.assignedTo?.name }, { label: "Total", value: total != null ? formatCurrency(total) : null }]} />}
+        rail={<Facts title="At a glance" facts={[{ label: "Scheduled", value: dateOf(record.scheduledDate) }, { label: "Assigned to", value: record.assignedTo?.name }, { label: "Total", value: total != null ? formatCurrency(total) : null }]} />}
       />
       <MaintenanceSheetHost mode="edit" record={maintenanceSheetInitialOf(record)} />
       <CompleteRecordDialog orgId={orgId} id={id} open={completing} onOpenChange={setCompleting} />

@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { HealthRows, Overline, type HealthItem } from "@/components/people/record-shell";
 import { useFormatters } from "@/components/providers/format-provider";
+import { collapseRecent } from "@/lib/recent-activity";
 import { StatusWord } from "@/components/ui/status-word";
 import { useEntityActivityLog } from "@/hooks/use-activity-log";
 import type { StatusValue } from "@/lib/primitives/types";
@@ -124,8 +125,9 @@ export function NotesBlock({
  */
 export function RecentBlock({ entityType, entityId, onHistory, limit = 4 }: { entityType: string; entityId: string; onHistory?: () => void; limit?: number }) {
   const { formatDate } = useFormatters();
-  const { data } = useEntityActivityLog(entityType, entityId, limit);
-  const items = (data?.items ?? []) as { id: string; summary?: string; userName?: string; createdAt?: string }[];
+  // Read a few more than shown: consecutive identical rows collapse into one line (`collapseRecent`).
+  const { data } = useEntityActivityLog(entityType, entityId, limit * 3);
+  const items = collapseRecent((data?.items ?? []) as { id: string; summary?: string; userName?: string; createdAt?: string }[], limit);
   return (
     <section aria-label="Recent">
       <Overline>Recent</Overline>
@@ -133,9 +135,10 @@ export function RecentBlock({ entityType, entityId, onHistory, limit = 4 }: { en
         <p className="text-table-cell text-muted">Nothing yet.</p>
       ) : (
         <ul className="space-y-0.5 text-table-cell text-muted">
-          {items.map((e) => (
+          {items.map(({ row: e, summary, times }) => (
             <li key={e.id}>
-              <b className="font-semibold text-ink-2">{(e.userName ?? "").split(" ")[0]}</b> {e.summary}
+              <b className="font-semibold text-ink-2">{(e.userName ?? "").split(" ")[0]}</b> {summary}
+              {times > 1 ? <span className="text-faint"> · {times} times</span> : null}
               {e.createdAt ? <span className="text-faint"> · {formatDate(e.createdAt)}</span> : null}
             </li>
           ))}

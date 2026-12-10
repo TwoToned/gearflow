@@ -64,12 +64,14 @@ export function testTagChecks(item: TestTagItemFacts, now: number, dueSoonDays: 
   const word = testTagStateWord(item, now, dueSoonDays);
   if (word.state === "RETIRED") return { items: [], total: 0, clear: 0, closed: true };
   const tested = item.lastTestDate != null;
-  const items: TestTagCheck[] = [
+  // Never tested: "the last test" is the SAME fact as `Never tested`, so there is no second (always-unknown) row for
+  // it with a second identical `Record test ›` (DESIGN.md, each fact once).
+  const items: (TestTagCheck | null)[] = [
     word.state === "PASSED"
       ? { key: "current", tone: "ok", text: "Tested and within its interval" }
       : { key: "current", tone: "bad", text: tested ? `Test ${word.label.toLowerCase()}` : "Never tested", fix: "test" },
     !tested
-      ? { key: "result", tone: "unknown", text: "Last test: not checked", fix: "test" }
+      ? null
       : item.lastResult === "FAIL" || word.state === "FAILED"
         ? { key: "result", tone: "bad", text: "The last test failed", fix: "test" }
         : { key: "result", tone: "ok", text: "The last test passed" },
@@ -77,7 +79,8 @@ export function testTagChecks(item: TestTagItemFacts, now: number, dueSoonDays: 
       ? { key: "profile", tone: "ok", text: "A test profile is set" }
       : { key: "profile", tone: "warn", text: "No test profile", fix: "edit" },
   ];
-  return { items, total: items.length, clear: items.filter((c) => c.tone === "ok").length, closed: false };
+  const shown = items.filter((c): c is TestTagCheck => c != null);
+  return { items: shown, total: shown.length, clear: shown.filter((c) => c.tone === "ok").length, closed: false };
 }
 
 /** The readings of one test record as short words (`Earth 0.12 Ω`), only the ones that were recorded. */

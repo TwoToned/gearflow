@@ -6,16 +6,14 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { ActivityTimeline } from "@/components/activity/activity-timeline";
 import { CategorySheetHost } from "@/components/assets/category/category-sheet-host";
+import { useDeleteCategory } from "@/components/assets/category/use-delete-category";
 import { Facts, Headline, RecordRows, RecordShell, type RecordRow, type RecordTab } from "@/components/people/record-shell";
 import { Button } from "@/components/ui/button";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useCategories } from "@/hooks/use-categories";
-import { useCategoryWrites } from "@/hooks/use-category-writes";
 import { categoryStateWord, modelsWithoutRates, subtreeIds, type CategoryCounts } from "@/lib/category-record-facts";
 import { categorySheetInitialOf } from "@/lib/category-sheet";
-import { announceListWrite } from "@/lib/list-write-toast";
 import { buildCategoryRecordActions } from "@/lib/row-actions/category-record";
-import { showError } from "@/lib/show-error";
 import { equipmentClassLabels } from "@/lib/status-labels";
 import { useCanDo } from "@/lib/use-permissions";
 import { api } from "../../../../convex/_generated/api";
@@ -84,19 +82,13 @@ function Overview({ c, unrated }: { c: CategoryDetail; unrated: number }) {
   );
 }
 
-/** Retire-free Delete: models and kits to Uncategorised, subcategories up; the toast carries the exact Undo. */
-function useDeleteCategory(c: CategoryDetail | null | undefined) {
+/** Retire-free Delete (the shared `useDeleteCategory`), then leave for the parent. */
+function useDeleteThisCategory(c: CategoryDetail | null | undefined) {
   const router = useRouter();
-  const writes = useCategoryWrites();
+  const del = useDeleteCategory();
   return async () => {
     if (!c) return;
-    try {
-      const r = await writes.deleteMoving(c.id);
-      announceListWrite({ title: `Deleted ${c.name}`, undoneTitle: `Restored ${c.name}`, performUndo: async () => void (await writes.undoDelete(c.id, r.auditId)) });
-      router.push(c.parent ? `/assets/categories/${c.parent.id}` : "/assets/categories");
-    } catch (e) {
-      showError(e, { fallbackTitle: "Could not delete the category" });
-    }
+    await del(c, () => router.push(c.parent ? `/assets/categories/${c.parent.id}` : "/assets/categories"));
   };
 }
 
@@ -122,7 +114,7 @@ function useHeaderActions(c: CategoryDetail) {
   const params = useSearchParams();
   const canUpdate = useCanDo("model", "update");
   const canDelete = useCanDo("model", "delete");
-  const remove = useDeleteCategory(c);
+  const remove = useDeleteThisCategory(c);
   const edit = () => {
     const q = new URLSearchParams(params.toString());
     q.set("edit", "1");

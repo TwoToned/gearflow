@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Pencil, Trash2, Boxes, Container, FolderOpen, Folder, FolderTree, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { FolderOpen, Folder, FolderTree, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { categorySchema, type CategoryFormValues } from "@/lib/validations/category";
@@ -14,7 +15,10 @@ import { useCategoryCounts } from "@/hooks/use-category-counts";
 import { useCategories } from "@/hooks/use-categories";
 import { useServerMutation } from "@/hooks/use-server-mutation";
 import { Button } from "@/components/ui/button";
-import { DeleteDialog } from "@/components/ui/delete-dialog";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { useDeleteCategory } from "@/components/assets/category/use-delete-category";
+import { buildCategoryListRowActions } from "@/lib/row-actions/category-record";
+import type { ActionMenuSpec } from "@/lib/primitives/types";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,11 +58,11 @@ function CategoriesContent() {
   const canCreate = useCanDo("model", "create");
   const canUpdate = useCanDo("model", "update");
   const canDelete = useCanDo("model", "delete");
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const router = useRouter();
+  const deleteCategory = useDeleteCategory();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [parentId, setParentId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [deleteId, setDeleteId] = useState<string | null>(null);
   const { data: activeOrg } = useActiveOrganization();
   const orgId = activeOrg?.id;
 
@@ -102,26 +106,8 @@ function CategoriesContent() {
     onError: (e) => toast.error(e.message),
   });
 
-  const updateMutation = useServerMutation({
-    mutationFn: ({ id, data }: { id: string; data: CategoryFormValues }) => writes.update(id, data),
-    onSuccess: () => {
-      toast.success("Category updated");
-      resetForm();
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  const deleteMutation = useServerMutation({
-    mutationFn: (id: string) => writes.remove(id),
-    onSuccess: () => {
-      toast.success("Category deleted");
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
   function resetForm() {
     form.reset({ name: "", description: "", icon: "", sortOrder: 0 });
-    setEditingId(null);
     setParentId(null);
     setDialogOpen(false);
   }
@@ -134,26 +120,22 @@ function CategoriesContent() {
     setDialogOpen(true);
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  function openEdit(cat: any) {
-    setEditingId(cat.id);
-    setParentId(cat.parentId);
-    form.reset({
-      name: cat.name,
-      description: cat.description || "",
-      icon: cat.icon || "",
-      sortOrder: cat.sortOrder,
-    });
-    setDialogOpen(true);
+  function onSubmit(data: CategoryFormValues) {
+    createMutation.mutate({ ...data, parentId });
   }
 
-  function onSubmit(data: CategoryFormValues) {
-    const payload = { ...data, parentId };
-    if (editingId) {
-      updateMutation.mutate({ id: editingId, data: payload });
-    } else {
-      createMutation.mutate(payload);
-    }
+  /** The row's ⋯: the record page's own verbs (`buildCategoryListRowActions`). */
+  function rowMenu(cat: (typeof categories)[number], depth: number): ActionMenuSpec {
+    const parentName = depth === 0 ? null : (categories.find((c) => c.id === cat.parentId)?.name ?? null);
+    return buildCategoryListRowActions({
+      name: cat.name,
+      counts: cat._count,
+      parentName,
+      topLevel: depth === 0,
+      onAddSubcategory: canCreate ? () => openCreate(cat.id) : undefined,
+      onEdit: canUpdate ? () => router.push(`/assets/categories/${cat.id}?edit=1`) : undefined,
+      onDelete: canDelete ? () => void deleteCategory(cat) : undefined,
+    });
   }
 
   // Build flat list with parents followed by their children (indented)
@@ -186,7 +168,7 @@ function CategoriesContent() {
         actions={canCreate ? (
           <Button onClick={() => openCreate()}>
             <Plus className="h-4 w-4" />
-            Add category
+            New category
           </Button>
         ) : undefined}
       />
@@ -216,7 +198,7 @@ function CategoriesContent() {
               <TableHead className="text-right hidden md:table-cell">Subcategories</TableHead>
               <TableHead className="hidden lg:table-cell">Tags</TableHead>
               {(canUpdate || canDelete || canCreate) && (
-                <TableHead className="w-[100px]"></TableHead>
+                <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
               )}
             </TableRow>
           </TableHeader>
@@ -270,28 +252,12 @@ function CategoriesContent() {
                   <TableCell className="hidden sm:table-cell text-muted max-w-[200px] truncate">
                     {cat.description || "\u2014"}
                   </TableCell>
-                  <TableCell className="text-right t-data">
-                    {cat._count.models > 0 ? (
-                      <Badge status="neutral" className="gap-1">
-                        <Boxes className="h-3 w-3" />
-                        {cat._count.models}
-                      </Badge>
-                    ) : (
-                      <span className="text-muted">0</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right hidden sm:table-cell t-data">
-                    {cat._count.kits > 0 ? (
-                      <Badge status="neutral" className="gap-1">
-                        <Container className="h-3 w-3" />
-                        {cat._count.kits}
-                      </Badge>
-                    ) : (
-                      <span className="text-muted">0</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right hidden md:table-cell t-data text-ink">
-                    {cat._count.children > 0 ? cat._count.children : "\u2014"}
+                  {/* Plain counts, one style (the Models list's `Owned`): a zero is a muted 0; a subcategory has no
+                      subcategories of its own, so that cell is a dash (does not apply), not a 0. */}
+                  <TableCell className={cn("text-right t-data", cat._count.models === 0 && "text-muted")}>{cat._count.models}</TableCell>
+                  <TableCell className={cn("text-right hidden sm:table-cell t-data", cat._count.kits === 0 && "text-muted")}>{cat._count.kits}</TableCell>
+                  <TableCell className={cn("text-right hidden md:table-cell t-data", (depth > 0 || cat._count.children === 0) && "text-muted")}>
+                    {depth > 0 ? "\u2014" : cat._count.children}
                   </TableCell>
                   <TableCell className="hidden lg:table-cell">
                     <div className="flex flex-wrap gap-1">
@@ -303,30 +269,8 @@ function CategoriesContent() {
                     </div>
                   </TableCell>
                   {(canUpdate || canDelete || canCreate) && (
-                    <TableCell>
-                      <div className="flex items-center justify-end gap-1">
-                        {canCreate && depth === 0 && (
-                          <Button variant="ghost" size="icon" className="h-11 w-11 md:h-7 md:w-7" onClick={() => openCreate(cat.id)} title="Add subcategory">
-                            <Plus className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
-                        {canUpdate && (
-                          <Button variant="ghost" size="icon" className="h-11 w-11 md:h-7 md:w-7" onClick={() => openEdit(cat)} title="Edit">
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
-                        {canDelete && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-11 w-11 text-t-out md:h-7 md:w-7"
-                            title="Delete"
-                            onClick={() => setDeleteId(cat.id)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
-                      </div>
+                    <TableCell className="text-right">
+                      <ActionMenu spec={rowMenu(cat, depth)} label={`${cat.name} actions`} />
                     </TableCell>
                   )}
                 </TableRow>
@@ -340,7 +284,7 @@ function CategoriesContent() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingId ? "Edit category" : "New category"}</DialogTitle>
+            <DialogTitle>{parentId ? "New subcategory" : "New category"}</DialogTitle>
           </DialogHeader>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-2">
@@ -374,28 +318,14 @@ function CategoriesContent() {
                   Cancel
                 </Button>
               </DialogClose>
-              <Button type="submit" loading={createMutation.isPending || updateMutation.isPending}>
-                {editingId ? "Update" : "Create"}
+              <Button type="submit" loading={createMutation.isPending}>
+                Create
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
     </div>
-    <DeleteDialog
-      open={!!deleteId}
-      onOpenChange={(open) => !open && setDeleteId(null)}
-      title="Delete this category?"
-      description="Models, assets, and jobs assigned to this category will be unlinked. Sub-categories under it will also be removed."
-      confirmLabel="Delete category"
-      onConfirm={() => {
-        if (deleteId) {
-          deleteMutation.mutate(deleteId);
-          setDeleteId(null);
-        }
-      }}
-      pending={deleteMutation.isPending}
-    />
     </FadeIn>
   );
 }

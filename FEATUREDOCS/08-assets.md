@@ -568,6 +568,14 @@ line-item design.
 ## Categories
 - **Routes**: `/assets/categories` (list table), `/assets/categories/[id]` (detail page)
 - **Hierarchy**: Self-referential `parentId` on Category model. Table view indents children under parents.
+- **List row ⋯** (`buildCategoryListRowActions`, `src/lib/row-actions/category-record.ts`): the record page's OWN verbs, so
+  the two cannot disagree. `Add subcategory…` (top level only; the list's dialog is create-only), `Edit…` (opens the
+  record's edit sheet, `?edit=1`), and the record's `Delete…` with the same confirm, through the ONE
+  `useDeleteCategory` (`components/assets/category/use-delete-category.ts`: `deleteNative` + the toast's exact Undo).
+  The list once deleted through the older `removeNative` (which refuses a non-empty category) behind a dialog that said
+  subcategories "will also be removed", and edited through the full-replace `updateNative`, which cleared tags and the
+  Xero code: neither is reachable from a page any more. Counts are plain figures (a zero is a muted 0; a subcategory's
+  own Subcategories cell is a dash, it cannot have any).
 - **Relations**: Category → Model[], Category → Kit[], Category → children Category[]
 - **Detail page** (UX Phase 14, 14b-5, `CategoryRecord`): header word derived from the live counts (`2 models without
   rates`, `12 models`, `Empty`; a model with a rate of 0 HAS a rate), Overview (contents, parent, the default Test & tag

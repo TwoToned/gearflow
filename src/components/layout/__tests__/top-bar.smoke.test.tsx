@@ -80,6 +80,15 @@ describe("TopBar trail", () => {
     expect(push).toHaveBeenCalledWith("/projects");
   });
 
+  it("keeps the tab title when the streamed root metadata rewrites <title> after hydration", async () => {
+    renderBar("#2341 Hilton gala");
+    let el = document.head.querySelector("title");
+    if (!el) { el = document.createElement("title"); document.head.appendChild(el); }
+    el.textContent = "RVLT Flow — Asset & Rental Management"; // what Next's streamed generateMetadata writes
+    await new Promise((r) => setTimeout(r, 0)); // MutationObserver callbacks run as a microtask
+    expect(document.title).toBe("#2341 Hilton gala — RVLT Flow");
+  });
+
   it("never prints the raw id while the record is still loading", () => {
     renderBar(undefined);
     expect(document.body.textContent).not.toContain("cm1abcdefghijklmnopqrstuv");

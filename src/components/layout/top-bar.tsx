@@ -14,11 +14,21 @@ import { Breadcrumbs, useTrail } from "@/components/layout/breadcrumbs";
 import { NavLink } from "@/components/layout/nav-link";
 import { usePlatformName } from "@/lib/use-platform-name";
 
-/** The page's identity for the tab title: the trail's last segment (one source, §6d.9). */
+/**
+ * The page's identity for the tab title: the trail's last segment (one source, §6d.9). The ONLY writer of
+ * `document.title` in the app shell. The root layout's async `generateMetadata` streams its default
+ * `<title>` in AFTER hydration, which overwrote a one-shot assignment (tabs read "RVLT Flow — Asset & Rental
+ * Management" on most pages), so the title is re-applied whenever the head changes it.
+ */
 function useDocumentTitle(title: string) {
   const platformName = usePlatformName();
   useEffect(() => {
-    document.title = `${title} — ${platformName}`;
+    const want = `${title} — ${platformName}`;
+    const apply = () => { if (document.title !== want) document.title = want; };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
   }, [title, platformName]);
 }
 

@@ -108,7 +108,7 @@ with the `n lines still out` row (closing never returns gear; it stays an overdu
 | Blocking discussions hold prep (from Out onward: "n blocking discussions open", holds further send-out) | `collaboration.getProjectBlockingSummary` (the header's subscription) | `blocking`; `unknown` while the count loads (never dropped, so it can't read "Ready" early) | the comments panel | never |
 | Services not confirmed / short of crew | `forProject` | `warning` | Logistics | no active services |
 | Crew unconfirmed | `forProject` | `warning` | Logistics | no crew assigned |
-| Lines unpriced | `forProject` | `warning` | Equipment | never |
+| Lines unpriced (the rows the Equipment tab marks `Unpriced`: a blank price, or one forced to $0 under a price lock; one rule, `convex/lib/unpricedLine.ts`, so the Overview can never say "Every line is priced" beside an `n unpriced` category; `$0` is a price) | `forProject` | `warning` | Equipment | never |
 | Lines not planned (no container) | `forProject` | `warning` | Packing | no plannable equipment |
 | Open incidents on this job's gear | `forProject` (`incidents`, bounded) | `warning` | the job's warehouse page | never |
 | Gear still out (`gearOut`) | `forProject` (`gearOut`: `gearStillOutCount`, the close-out heads-up's own count, read only at Returned / Completed / Invoiced) | `warning` (`57 lines still out`); `pass` `All gear is back` | the job's warehouse page | any status before Returned (`gearOut: null`) |

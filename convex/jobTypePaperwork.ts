@@ -9,6 +9,8 @@ import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
 import { canonicalCategories, PAPERWORK_CATEGORIES } from "./lib/jobPaperwork";
 import * as enums from "./lib/validators";
+import { assertJobTypeKnown } from "./lib/jobTypesRead";
+import { jobTypeLabel } from "./lib/jobTypes";
 
 /**
  * Settings → Operations → Job paperwork (owner decision 2026-12-02): which FILE categories each job type
@@ -29,12 +31,12 @@ const FIELDS = ["categories"] as const;
 const ENTITY = "jobTypePaperwork";
 
 const refuse = (code: string, message: string) => new ConvexError({ code, message });
-const typeWords = (projectType: string) => projectType.toLowerCase().replace(/_/g, " ");
+const typeWords = (projectType: string) => jobTypeLabel(projectType)?.toLowerCase() ?? "job type";
 
 async function loadRow(ctx: MutationCtx, orgId: string, projectType: string): Promise<Doc<"jobTypePaperwork"> | null> {
   const row = await ctx.db
     .query("jobTypePaperwork")
-    .withIndex("by_organizationId_projectType", (q) => q.eq("organizationId", orgId).eq("projectType", projectType as never))
+    .withIndex("by_organizationId_projectType", (q) => q.eq("organizationId", orgId).eq("projectType", projectType))
     .first();
   return row && row.organizationId === orgId ? row : null;
 }
@@ -66,6 +68,7 @@ export const setNative = mutation({
     await requireOrgPermission(ctx, a.orgId, "orgSettings", "update");
     const actor = await resolveActor(ctx, a.actor);
     const next = assertCategories(a.categories);
+    await assertJobTypeKnown(ctx, a.orgId, a.projectType);
     const row = await loadRow(ctx, a.orgId, a.projectType);
 
     const diff = diffFields({ categories: row?.categories ?? [] }, { categories: next }, FIELDS);

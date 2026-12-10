@@ -16,6 +16,7 @@ import { MAX_TAGS } from "./lib/tagLimits";
 import { assertBulkSizeOk } from "./lib/rateLimiter";
 import { assertDatesMovable } from "./lib/projectDatesLock";
 import { assertRefInOrg, assertClientContactBelongsToClient, assertMemberInOrg } from "./lib/orgRef";
+import { assertJobTypeAssignable } from "./lib/jobTypesRead";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { getKitByCuid } from "./lib/kits";
@@ -637,6 +638,8 @@ export const updateNative = mutation({
     if (typeof setObj.locationId === "string") {
       await assertRefInOrg(ctx, "locations", setObj.locationId, orgId);
     }
+    // The type must be in the org's job type list; a REMOVED type may stay on a job that has it, never be newly given.
+    if ("type" in setObj) await assertJobTypeAssignable(ctx, orgId, setObj.type, project.type);
 
     // clientContactId (WS9 #948) — validate/clear-on-client-change, extracted to
     // keep this already-large handler's own complexity from growing further.
@@ -902,6 +905,8 @@ export const createNative = mutation({
     if (fields.locationId) {
       await assertRefInOrg(ctx, "locations", fields.locationId, fields.organizationId);
     }
+    // The type must be one in the org's job type list now (Settings → Job types), not a removed one.
+    await assertJobTypeAssignable(ctx, fields.organizationId, fields.type);
 
     // Discount cascade (#953 / QW-4): when the caller doesn't pass an explicit
     // discountPercent, snapshot the client's `defaultDiscount` onto the project

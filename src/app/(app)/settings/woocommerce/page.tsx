@@ -36,6 +36,8 @@ import {
 } from "@/server/woocommerce";
 import { useLocations } from "@/hooks/use-locations";
 import { useActiveOrganization } from "@/lib/auth-client";
+import { useJobTypes } from "@/hooks/use-job-types";
+import { jobTypeOptions } from "@/lib/project-type-labels";
 
 import { Button } from "@/components/ui/button";
 import { SettingsHeaderActions } from "@/components/settings/settings-header-slot";
@@ -61,18 +63,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const projectTypeOptions = [
-  { value: "DRY_HIRE", label: "Dry Hire" },
-  { value: "WET_HIRE", label: "Wet Hire" },
-  { value: "INSTALLATION", label: "Installation" },
-  { value: "TOUR", label: "Tour" },
-  { value: "CORPORATE", label: "Corporate" },
-  { value: "THEATRE", label: "Theatre" },
-  { value: "FESTIVAL", label: "Festival" },
-  { value: "CONFERENCE", label: "Conference" },
-  { value: "OTHER", label: "Other" },
-];
-
 const dateFormatOptions = [
   { value: "auto", label: "Auto-detect" },
   { value: "DD/MM/YYYY", label: "DD/MM/YYYY (Australian)" },
@@ -82,6 +72,7 @@ const dateFormatOptions = [
 
 export default function WooCommerceSettingsPage() {
   const { data: activeOrg } = useActiveOrganization();
+  const jobTypes = useJobTypes(activeOrg?.id);
   const orgId = activeOrg?.id;
   const [showSecret, setShowSecret] = useState(false);
   const [showSetupGuide, setShowSetupGuide] = useState(false);
@@ -535,7 +526,9 @@ export default function WooCommerceSettingsPage() {
               <Controller
                 name="defaultProjectType"
                 control={form.control}
-                render={({ field }) => (
+                render={({ field }) => {
+                  const projectTypeOptions = jobTypeOptions(jobTypes ?? [], form.formState.defaultValues?.defaultProjectType);
+                  return (
                   <Select value={field.value} onValueChange={field.onChange}>
                     <SelectTrigger className="w-full">
                       <SelectValue>
@@ -550,7 +543,8 @@ export default function WooCommerceSettingsPage() {
                       ))}
                     </SelectContent>
                   </Select>
-                )}
+                  );
+                }}
               />
             </div>
 

@@ -59,12 +59,22 @@ export async function getWooCommerceIntegration() {
   return integration ? serialize(integration) : null;
 }
 
+/** The default type must be in the org's job type list (Settings → Job types); a removed one may only stay. */
+async function assertDefaultJobType(
+  convex: Awaited<ReturnType<typeof getConvexClient>>, orgId: string, key: string, current: string | null | undefined,
+) {
+  const chosen = (await convex.query(api.jobTypes.list, { orgId })).find((t) => t.key === key);
+  if (!chosen || (chosen.archived && key !== current)) throw new Error("Choose a job type that is in your job types list.");
+}
+
 export async function updateWooCommerceIntegration(data: WooCommerceIntegrationFormValues) {
   const { organizationId, userId, userName } = await requirePermission("orgSettings", "update");
   const parsed = wooCommerceIntegrationSchema.parse(data);
 
   const convex = await getConvexClient();
   const existing = await getWooCommerceIntegrationByOrg(organizationId);
+
+  await assertDefaultJobType(convex, organizationId, parsed.defaultProjectType, existing?.defaultProjectType);
 
   // Nullable optional-string fields: empty → cleared/omitted.
   const nullableKeys = [

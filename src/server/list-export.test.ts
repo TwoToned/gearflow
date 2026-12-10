@@ -11,6 +11,7 @@ vi.mock("@/lib/org-context", () => ({ requirePermission: (...a: unknown[]) => (r
 vi.mock("@/lib/crew-pay-caller", () => ({ callerSeesJobCost: async () => true, jobCostSortAllowed: () => true }));
 
 import { exportAssetsView, exportJobsView } from "./list-export";
+import { resolveJobTypes } from "@/lib/project-type-labels";
 
 const NOW = Date.UTC(2026, 10, 30);
 const job = (n: number, name = `Job ${n}`) => ({ id: `j${n}`, projectNumber: `P-${n}`, name, status: "CONFIRMED", total: 100 * n, client: { name: "Acme" } });
@@ -24,11 +25,15 @@ describe("exportJobsView", () => {
   it("walks every page of the filtered list and guards formula cells", async () => {
     query
       .mockResolvedValueOnce({ items: [job(1, "=HYPERLINK(1)")], total: 2 })
-      .mockResolvedValueOnce({ items: [job(2)], total: 2 });
+      .mockResolvedValueOnce({ items: [{ ...job(2), type: "TOUR" }], total: 2 })
+      .mockResolvedValueOnce(resolveJobTypes([{ key: "TOUR", label: "Touring" }]));
     const r = await exportJobsView({ query: "seg=booked&status=CONFIRMED&date=none", now: NOW });
     expect(r).toMatchObject({ count: 2, truncated: false });
     expect(r.csv.split("\n")[1]).toContain("'=HYPERLINK(1)");
-    expect(query).toHaveBeenCalledTimes(2);
+    // The Type column prints the org's own label (Settings → Job types), read once after the walk.
+    expect(r.csv.split("\n")[2]).toContain("Touring");
+    expect(query).toHaveBeenCalledTimes(3);
+    expect(query.mock.calls[2][1]).toEqual({ orgId: "org_1" });
     expect(query.mock.calls[0][1]).toMatchObject({ orgId: "org_1", segment: "booked", statusIn: ["CONFIRMED"], noDates: true, page: 1 });
     expect(query.mock.calls[1][1]).toMatchObject({ page: 2 });
     expect(requirePermission).toHaveBeenCalledWith("project", "read");

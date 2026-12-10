@@ -22,9 +22,18 @@ the default tax rate** live on **Billing** (the old Billing "Tax rate" box wrote
 which nothing reads, so it was dropped, not moved); the **API kill switch** lives on
 **Danger zone** (`/settings/danger-zone`, same `setOrgApiKillSwitch`, `orgSettings:update`).
 
+## Settings → Job types
+
+`/settings/job-types` (group Operations, `orgSettings` gate): the types a job can be. One list with a row ⋯
+(`buildJobTypeRowActions`, `src/lib/row-actions/job-type.ts`: Rename… · red Remove…, absent on the last type) and an
+inline `Add` field; removed types sit in a `Removed` section with Restore. Each change saves at once with one toast
+and an exact Undo. The duplicate / empty / length rule shows inline from the same `jobTypeLabelProblem` the server
+runs. Model and write rules: [10](./10-projects.md) "Project Types". The `jobTypes` table is `DIRECT` in
+`scripts/org-export-tables.ts`.
+
 ## Settings → Job paperwork (owner decision 2026-12-02)
 
-`/settings/job-paperwork` (group Operations, `orgSettings` gate) lists every job type with a checkbox per
+`/settings/job-paperwork` (group Operations, `orgSettings` gate) lists every job type still in the org's list with a checkbox per
 requirable file category; a toggle saves that type's whole list at once (`jobTypePaperwork.setNative`, one
 toast, exact Undo by ids). The Job Overview's readiness reads the list against the job's Files
 ([69](./69-project-overview.md) "Readiness"). The table is `DIRECT` in `scripts/org-export-tables.ts`.

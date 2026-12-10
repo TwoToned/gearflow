@@ -15,7 +15,8 @@ import { useActiveOrganization } from "@/lib/auth-client";
 import { useCanDo } from "@/lib/use-permissions";
 import { useRowSelection } from "@/lib/primitives/use-row-selection";
 import { buildTemplateBulkActions, buildTemplateRowActions } from "@/lib/row-actions/template";
-import { PROJECT_TYPE_LABELS } from "@/lib/project-type-labels";
+import { jobTypeLabel } from "@/lib/project-type-labels";
+import { useJobTypes } from "@/hooks/use-job-types";
 import { useTemplates, useTemplateWrites, type TemplateRow } from "@/hooks/use-templates";
 import { cn, focusRing } from "@/lib/utils";
 
@@ -32,6 +33,7 @@ export function ManageTemplatesDialog({ open, onOpenChange }: { open: boolean; o
   const [archived, setArchived] = useState(false);
   const result = useTemplates(orgId, archived);
   const rows = result?.templates ?? [];
+  const jobTypes = useJobTypes(orgId);
   const writes = useTemplateWrites();
   const canCreate = useCanDo("project", "create");
   const canUpdate = useCanDo("project", "update");
@@ -155,7 +157,7 @@ export function ManageTemplatesDialog({ open, onOpenChange }: { open: boolean; o
                     <Link href={`/projects/${r.id}`} onClick={close} className={cn("block truncate text-ui-text font-medium text-ink hover:underline", focusRing)}>{r.name}</Link>
                     <p className="truncate text-caption text-muted">
                       <span className="font-mono">{r.number}</span>
-                      {r.type ? ` · ${PROJECT_TYPE_LABELS[r.type] ?? r.type}` : ""}
+                      {r.type ? ` · ${jobTypeLabel(r.type, jobTypes)}` : ""}
                       {r.clientName ? ` · ${r.clientName}` : ""}
                     </p>
                   </div>

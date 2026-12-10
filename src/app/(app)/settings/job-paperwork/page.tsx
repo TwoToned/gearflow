@@ -9,7 +9,7 @@ import { useJobPaperwork, useJobPaperworkWrites } from "@/hooks/use-job-paperwor
 import { useActiveOrganization } from "@/lib/auth-client";
 import { FILE_CATEGORIES } from "@/lib/file-category";
 import { announceListWrite } from "@/lib/list-write-toast";
-import { PROJECT_TYPE_OPTIONS } from "@/lib/project-type-labels";
+import { useJobTypes } from "@/hooks/use-job-types";
 import { showError } from "@/lib/show-error";
 import { useCanDo } from "@/lib/use-permissions";
 import { PAPERWORK_CATEGORIES } from "../../../../../convex/lib/jobPaperwork";
@@ -28,8 +28,9 @@ export default function JobPaperworkSettingsPage() {
   const orgId = activeOrg?.id;
   const required = useJobPaperwork(orgId);
   const writes = useJobPaperworkWrites(orgId);
+  const jobTypes = useJobTypes(orgId);
 
-  if (!required) return <Skeleton className="h-64 w-full rounded-[var(--r-lg)]" />;
+  if (!required || !jobTypes) return <Skeleton className="h-64 w-full rounded-[var(--r-lg)]" />;
 
   const toggle = async (projectType: string, typeLabel: string, category: string, on: boolean) => {
     const current = required.get(projectType) ?? [];
@@ -50,7 +51,7 @@ export default function JobPaperworkSettingsPage() {
   return (
     <FadeIn>
       <SettingsSections>
-        {PROJECT_TYPE_OPTIONS.map(({ value, label }) => {
+        {jobTypes.filter((t) => !t.archived).map(({ key: value, label }) => {
           const chosen = required.get(value) ?? [];
           return (
             <SettingsSection key={value} title={label} description={`Files a ${label.toLowerCase()} job needs on file before it reads as ready.`}>

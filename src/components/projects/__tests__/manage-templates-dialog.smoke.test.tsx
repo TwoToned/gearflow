@@ -28,6 +28,11 @@ const perms = { create: true, update: true, delete: true };
 let state: { templates: unknown[]; total: number; truncated: boolean } | undefined;
 let lastArchivedArg: boolean | undefined;
 
+vi.mock("@/hooks/use-job-types", async () => {
+  const { resolveJobTypes } = await import("@/lib/project-type-labels");
+  const types = resolveJobTypes([]);
+  return { useJobTypes: () => types, useJobTypeWrites: () => ({}) };
+});
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => <a href={href} {...p}>{children}</a> }));
 vi.mock("@/lib/auth-client", () => ({ useActiveOrganization: () => ({ data: { id: "org1" } }), useSession: () => ({ data: { user: { id: "u1" } } }) }));

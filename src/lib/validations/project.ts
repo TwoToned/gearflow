@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_TAG_LEN, MAX_TAGS } from "../../../convex/lib/tagLimits";
+import { DEFAULT_JOB_TYPE, JOB_TYPE_KEY_MAX } from "../../../convex/lib/jobTypes";
 
 export const projectSchema = z.object({
   projectNumber: z.string().max(50).optional().default(""),
@@ -24,19 +25,9 @@ export const projectSchema = z.object({
       "CANCELLED",
     ])
     .default("ENQUIRY"),
-  type: z
-    .enum([
-      "DRY_HIRE",
-      "WET_HIRE",
-      "INSTALLATION",
-      "TOUR",
-      "CORPORATE",
-      "THEATRE",
-      "FESTIVAL",
-      "CONFERENCE",
-      "OTHER",
-    ])
-    .default("OTHER"),
+  // A job type KEY from the org's list (Settings → Job types). The list is per org, so the server checks the
+  // value (`assertJobTypeAssignable`); here only its shape.
+  type: z.string().min(1).max(JOB_TYPE_KEY_MAX).default(DEFAULT_JOB_TYPE),
   description: z.string().max(2000).optional(),
   locationId: z.string().optional(),
   siteContactName: z.string().max(200).optional(),

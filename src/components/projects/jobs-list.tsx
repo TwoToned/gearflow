@@ -28,6 +28,7 @@ import { useMemberRoster } from "@/hooks/use-member-roster";
 import { usePaginatedTableResult } from "@/hooks/use-paginated-table-result";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { useStableNow } from "@/hooks/use-stable-now";
+import { useJobTypes } from "@/hooks/use-job-types";
 import { useActiveOrganization, useSession } from "@/lib/auth-client";
 import {
   JOB_COLUMNS,
@@ -168,7 +169,8 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
     for (const p of items) seen.current.set(p.id, p);
   }, [items]);
 
-  const w = useJobListWrites(orgId, seen);
+  const jobTypes = useJobTypes(orgId);
+  const w = useJobListWrites(orgId, seen, jobTypes);
   const [dialog, setDialog] = React.useState<Dialog>(null);
   const [tagIds, setTagIds] = React.useState<string[] | null>(null);
   const [pmIds, setPmIds] = React.useState<string[] | null>(null);
@@ -183,7 +185,7 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
   const rows = items.map((p) => {
     const menu = buildJobActions({ title: p.name, status: p.status }, rowCtxFor(p, perms, w, setDialog, router.push));
     const pmName = p.projectManagerId ? pms.nameOf.get(p.projectManagerId) : undefined;
-    const row = jobRowOf(p, { issues: issues?.[p.id] ?? null, blocking: blocking?.[p.id] ?? 0, pmName, phone: isMobile, thisYear: new Date(now).getFullYear() }, menu, config);
+    const row = jobRowOf(p, { issues: issues?.[p.id] ?? null, blocking: blocking?.[p.id] ?? 0, pmName, phone: isMobile, thisYear: new Date(now).getFullYear(), types: jobTypes }, menu, config);
     const dates = row.facts.dates;
     return { ...row, cells: { status: statusCell(row, p), ...(dates ? { dates: <ToneText mono>{factText(dates)}</ToneText> } : {}) } };
   });
@@ -198,6 +200,7 @@ function JobsListInner({ orgId }: { orgId: string | undefined }) {
     (clients ?? []).map((c) => ({ id: c.id, name: c.name })),
     { value: clientSearch, onChange: setClientSearch },
     pms.options,
+    jobTypes ?? [],
   );
 
   return (

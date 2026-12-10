@@ -22,6 +22,8 @@ import { api } from "../../../convex/_generated/api";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { getProjectIssueFlags } from "@/server/projects";
 import { useActiveOrganization } from "@/lib/auth-client";
+import { useJobTypes } from "@/hooks/use-job-types";
+import { jobTypeLabel } from "@/lib/project-type-labels";
 import { clientUnderJob } from "@/lib/row-names";
 import { useNativeProjectStatus } from "@/hooks/use-native-project-writes";
 import { useConfirmStatusGate } from "@/hooks/use-confirm-status-gate";
@@ -55,11 +57,6 @@ const STAGES: { key: string; label: string; statuses: string[]; hue: Hue; live?:
 
 const hueDot: Record<Hue, string> = { rep: "bg-rep", blue: "bg-blue", ok: "bg-ok", warn: "bg-warn", red: "bg-red" };
 const hueText: Record<Hue, string> = { rep: "text-rep", blue: "text-blue", ok: "text-ok", warn: "text-warn", red: "text-red-text" };
-
-const typeLabels: Record<string, string> = {
-  DRY_HIRE: "Dry hire", WET_HIRE: "Wet hire", INSTALLATION: "Install", TOUR: "Tour",
-  CORPORATE: "Corporate", THEATRE: "Theatre", FESTIVAL: "Festival", CONFERENCE: "Conference", OTHER: "Other",
-};
 
 const DAY = 24 * 60 * 60 * 1000;
 // Design §8.4/§8.3 — "quoted cards show rotting" (a simple days-since-touch
@@ -466,6 +463,8 @@ function ProjectCard({
   const client = project.client as { name?: string } | null;
   const clientLine = clientUnderJob(project.name, client?.name);
   const { formatDateDayMonth, formatCurrency } = useFormatters();
+  const jobTypes = useJobTypes();
+  const typeName = jobTypeLabel(project.type as string | null | undefined, jobTypes);
   const dl = dateLine(project, (d) => formatDateDayMonth(new Date(d)));
   const total = project.total != null ? formatCurrency(Number(project.total), { cents: false }) : null;
 
@@ -495,7 +494,7 @@ function ProjectCard({
       <div className="mt-2 flex items-center justify-between gap-2">
         {dl ? <span className={cn("text-[11px] font-medium", toneText[dl.tone])}>{dl.text}</span> : <span className="t-micro text-muted">No dates</span>}
         <div className="flex items-center gap-1.5">
-          {project.type && <span className="rounded-full border border-line px-1.5 py-0.5 text-[11px] text-muted">{typeLabels[project.type] || project.type}</span>}
+          {typeName && <span className="rounded-full border border-line px-1.5 py-0.5 text-[11px] text-muted">{typeName}</span>}
           {total && <span className={cn("text-[11px] font-semibold tabular-nums", hueText[hue])}>{total}</span>}
         </div>
       </div>

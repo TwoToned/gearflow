@@ -79,8 +79,11 @@ a client, a venue, two date windows (see SKILL.md), a project manager, a status,
 a type, notes at three visibility levels (crew / internal / client-facing), and
 line items. Numbered sequentially per org.
 
-Types: `DRY_HIRE` (gear only), `WET_HIRE` (gear plus crew), `INSTALLATION`,
-`TOUR`, `CORPORATE`, `THEATRE`, `FESTIVAL`, `CONFERENCE`, `OTHER`.
+Types are per org (Settings → Job types; `jobTypes.list`). The built-ins are
+`DRY_HIRE` (gear only), `WET_HIRE` (gear plus crew), `INSTALLATION`, `TOUR`,
+`CORPORATE`, `THEATRE`, `FESTIVAL`, `CONFERENCE`, `OTHER`; an org can rename or
+remove them and add its own (`custom_<id>`). A job stores the key, so a rename
+changes every job; a removed type stays on the jobs that already have it.
 
 **Line item** — one row on a job. Types: `EQUIPMENT`, `SERVICE`, `LABOUR`,
 `TRANSPORT`, `MISC`, `SALE`. Only `EQUIPMENT` lines physically move through the

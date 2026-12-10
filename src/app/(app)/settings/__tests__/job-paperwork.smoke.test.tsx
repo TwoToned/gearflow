@@ -13,6 +13,11 @@ const h = vi.hoisted(() => ({
   announce: vi.fn(),
 }));
 
+vi.mock("@/hooks/use-job-types", async () => {
+  const { resolveJobTypes } = await import("@/lib/project-type-labels");
+  const types = resolveJobTypes([]);
+  return { useJobTypes: () => types, useJobTypeWrites: () => ({}) };
+});
 vi.mock("@/lib/auth-client", () => ({ useActiveOrganization: () => ({ data: { id: "org_1" } }) }));
 vi.mock("@/lib/use-permissions", () => ({ useCanDo: () => h.canEdit }));
 vi.mock("@/hooks/use-job-paperwork", () => ({

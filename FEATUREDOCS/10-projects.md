@@ -947,8 +947,30 @@ designed layout.
   editing only the start date left a stale `endDate` and silently turned a 1-day
   service into a 2-day span (also clamps `endDate` < `date`).
 
-## Project Types
-`DRY_HIRE, WET_HIRE, INSTALLATION, TOUR, CORPORATE, THEATRE, FESTIVAL, CONFERENCE, OTHER`
+## Project Types (org-managed, Settings → Job types)
+Every org starts with nine built-in types: `DRY_HIRE, WET_HIRE, INSTALLATION, TOUR, CORPORATE, THEATRE,
+FESTIVAL, CONFERENCE, OTHER`. An org can **add**, **rename** and **remove** types at `/settings/job-types`.
+
+- **One definition:** `convex/lib/jobTypes.ts` (`BUILTIN_JOB_TYPES`, `resolveJobTypes`, `jobTypeLabel`), pure so
+  `src/` imports it (`src/lib/project-type-labels.ts` re-exports it). Never keep a second map of type labels.
+- **Storage:** a job stores the type KEY in `projects.type` (now `v.string()`). The `jobTypes` table holds only
+  what differs from the built-ins: a built-in key with a row = renamed and/or removed; any other key
+  (`custom_<cuid>`) = a type the org added. Absent = the built-in default, so there is no seeding or backfill.
+- **Rename** changes the label only: every job, template, paperwork rule and the WooCommerce default follow it.
+- **Remove** archives (`archived: true`): the type leaves every picker, but a job or template that has it keeps
+  it and still prints its label (the job's Type select shows it as `Name (removed)`). Restore puts it back. The
+  last type in the list can't be removed (`LAST_JOB_TYPE`).
+- **The write gate:** `assertJobTypeAssignable` (`convex/lib/jobTypesRead.ts`) in `projectWrites.createNative` /
+  `updateNative` (so API/MCP and Mira too): the key must be in the org's list (`JOB_TYPE_UNKNOWN`), and a removed
+  type may only stay on a job that already has it (`JOB_TYPE_REMOVED`). Copies (duplicate, template apply) keep the
+  source's type. `jobTypePaperwork.setNative` checks the key is known; the WooCommerce save action checks its
+  default the same way.
+- **Writes** (`convex/jobTypes.ts`, `orgSettings:update`): `createNative` (Undo `undoCreateNative`: deletes the type
+  only while it is exactly as added and nothing uses it: no job or template, no paperwork rule, not the
+  WooCommerce default, else `IN_USE` / `CHANGED_SINCE`), `updateNative` (rename / remove / restore, Undo
+  `undoUpdateNative` via `fieldEditUndo`). Read: `jobTypes.list` (`project` read), client hook `useJobTypes`.
+- A NEW job starts on `Other`, or on the first type still in the list when `Other` was removed
+  (`defaultJobTypeKey`, `useNewJobTypeDefault` in `project-fields.tsx`).
 
 ## Subhire
 Line items with `isSubhire: true` and `supplierId` reference third-party equipment. `showSubhireOnDocs` controls visibility on client-facing PDFs.

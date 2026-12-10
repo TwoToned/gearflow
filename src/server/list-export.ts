@@ -41,7 +41,8 @@ export async function exportJobsView(input: ListViewExportInput): Promise<ViewEx
   const { rows, truncated } = await walk<JobSource>(
     async (page) => (await convex.query(api.projects.listPage, { orgId: organizationId, ...args, sortBy, page, pageSize: EXPORT_PAGE_SIZE })) as unknown as Page<JobSource>,
   );
-  return { csv: jobsCsv(rows), count: rows.length, truncated };
+  const types = await convex.query(api.jobTypes.list, { orgId: organizationId });
+  return { csv: jobsCsv(rows, types), count: rows.length, truncated };
 }
 
 /** Every row of the Assets table's current view (the mixed read, walked page by page). */

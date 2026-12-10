@@ -43,6 +43,7 @@ import {
   computeBlendedCharge,
   serializePriceBreakdown,
   parsePriceBreakdown,
+  priceStillDerived,
   isBreakdownStale,
   type PriceBreakdown,
 } from "./lib/billingDerivation";
@@ -1176,9 +1177,11 @@ async function computeAutoPricedLineUpdate(
   ctx: MutationCtx | QueryCtx,
   li: { modelId?: string; organizationId: string; priceBreakdown?: string; priceOverridden?: boolean; unitPrice?: number; quantity?: number; discount?: number },
   chargeableDays: number,
-): Promise<{ stale: boolean; unitPrice: number; breakdown: PriceBreakdown } | null> {
+): Promise<{ stale: boolean; unitPrice: number; breakdown: PriceBreakdown; stored: PriceBreakdown } | null> {
   if (!li.priceBreakdown || li.priceOverridden === true) return null;
   const stored = parsePriceBreakdown(li.priceBreakdown);
+  // A price typed by hand since it was auto-priced is a human choice, like `priceOverridden`.
+  if (stored && !priceStillDerived(li.unitPrice, stored)) return null;
   const model = stored ? await ratedModelOf(ctx, li) : null;
   if (!stored || !model) return null;
   const { perUnitCharge, breakdown } = computeBlendedCharge({
@@ -1186,7 +1189,7 @@ async function computeAutoPricedLineUpdate(
     dailyRate: model.dailyRate ?? null,
     weeklyRate: model.weeklyRate ?? null,
   });
-  return { stale: isBreakdownStale(stored, breakdown), unitPrice: perUnitCharge, breakdown };
+  return { stale: isBreakdownStale(stored, breakdown), unitPrice: perUnitCharge, breakdown, stored };
 }
 
 /**
@@ -1196,8 +1199,15 @@ async function computeAutoPricedLineUpdate(
  * (POLICY.md — nothing silent), it just makes THIS query start returning a
  * non-zero count until the user explicitly recalculates.
  */
+const hireLength = v.object({ weeks: v.number(), days: v.number() });
+
 export const projectPricingStaleness = query({
-  returns: v.object({ staleLineCount: v.number() }),
+  returns: v.object({
+    staleLineCount: v.number(),
+    /** What the job is billed as now, and (only when every stale line agrees) what they were priced for. */
+    jobLength: v.optional(hireLength),
+    pricedLength: v.optional(hireLength),
+  }),
   args: { projectId: v.string(), orgId: v.string() },
   handler: async (ctx, { projectId, orgId }) => {
     const project = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", projectId)).first();
@@ -1206,11 +1216,17 @@ export const projectPricingStaleness = query({
     // LIVE-ONLY (#1228).
     const lines = (await liveRows(ctx, project, "projectLineItems")).filter((li) => li.organizationId === orgId);
     let staleLineCount = 0;
+    const priced = new Set<string>();
+    let jobLength: { weeks: number; days: number } | undefined;
     for (const li of lines) {
       const update = await computeAutoPricedLineUpdate(ctx, li, chargeableDays);
-      if (update?.stale) staleLineCount++;
+      if (!update?.stale) continue;
+      staleLineCount++;
+      priced.add(`${update.stored.weeks}:${update.stored.days}`);
+      jobLength = { weeks: update.breakdown.weeks, days: update.breakdown.days };
     }
-    return { staleLineCount };
+    const [weeks, days] = priced.size === 1 ? [...priced][0].split(":").map(Number) : [];
+    return { staleLineCount, jobLength, pricedLength: priced.size === 1 ? { weeks, days } : undefined };
   },
 });
 

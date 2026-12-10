@@ -31730,7 +31730,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     ],
     "privilegedArgs": [],
     "argsSha": "fefad8ad30daf59f",
-    "returnsSha": "5b8d223b21b9e6b5",
+    "returnsSha": "fae2ae7f365eea53",
     "stability": "tracks-app",
     "summary": null,
     "danger": null,

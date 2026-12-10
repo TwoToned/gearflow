@@ -57,15 +57,21 @@ export function useBillingOverride(orgId: string | undefined) {
  * dates — recalculate" banner. `undefined` while loading/unauthenticated;
  * treat as "not stale" (no banner flash) until the real count lands.
  */
+export interface PricingStaleness {
+  staleLineCount: number;
+  jobLength?: { weeks: number; days: number };
+  pricedLength?: { weeks: number; days: number };
+}
+
 export function useProjectPricingStaleness(
   projectId: string | undefined,
   orgId: string | undefined,
-): number {
+): PricingStaleness {
   const result = useAuthedQuery(
     api.lineItemWrites.projectPricingStaleness,
     projectId && orgId ? { projectId, orgId } : "skip",
   );
-  return result?.staleLineCount ?? 0;
+  return result ?? { staleLineCount: 0 };
 }
 
 /** Recalculate (write side) — recomputes every non-overridden auto-priced

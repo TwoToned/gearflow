@@ -12,7 +12,7 @@ beforeAll(() => {
 
 vi.mock("@/hooks/use-billing-summary", () => ({
   useBillingOverride: vi.fn(() => ({ setOverride: vi.fn(), clearOverride: vi.fn() })),
-  useProjectPricingStaleness: vi.fn(() => 0),
+  useProjectPricingStaleness: vi.fn(() => ({ staleLineCount: 0 })),
   useRecalcAutoPricedLines: vi.fn(() => ({ recalc: vi.fn() })),
 }));
 
@@ -100,9 +100,11 @@ describe("StalePricingBanner smoke", () => {
   });
 
   it("renders the banner + Recalculate button when lines are stale", () => {
-    vi.mocked(useBillingSummaryModule.useProjectPricingStaleness).mockReturnValueOnce(2);
+    vi.mocked(useBillingSummaryModule.useProjectPricingStaleness).mockReturnValueOnce({
+      staleLineCount: 2, jobLength: { weeks: 0, days: 2 }, pricedLength: { weeks: 0, days: 1 },
+    });
     render(<StalePricingBanner projectId="p1" orgId="org1" />);
-    expect(screen.getByText(/2 line items need recalculating/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /recalculate/i })).toBeTruthy();
+    expect(screen.getByText("2 lines are priced for 1 day, but this job is 2 days.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reprice for 2 days" })).toBeTruthy();
   });
 });

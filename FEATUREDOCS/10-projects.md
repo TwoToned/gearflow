@@ -485,12 +485,19 @@ Per-group overrides are explicitly out of scope.
 **Stale-price flow.** A rental-date edit NEVER silently reprices anything.
 `lineItemWrites.projectPricingStaleness` (query) compares every auto-priced
 line's STORED `priceBreakdown` against what the CURRENT project dates would
-derive (`isBreakdownStale`); a non-zero count surfaces an amber "Rates
-derived from old dates — recalculate" banner (`StalePricingBanner`).
+derive (`isBreakdownStale`); a non-zero count surfaces a warn banner
+(`StalePricingBanner`) that says what happened in the job's words —
+`2 lines are priced for 1 day, but this job is 2 days.` + `Reprice for 2 days`
+(the query also returns `jobLength` and, when every stale line agrees,
+`pricedLength`). A job priced before it had dates was priced for 1 day, so the
+old "rates derived from old dates" was often untrue.
 `lineItemWrites.recalcAutoPricedLinesNative` (mutation) — the only thing that
 ever recomputes — runs exclusively from that banner's "Recalculate" click,
 recomputing every eligible line (model-backed, has a stored `priceBreakdown`,
-NOT `priceOverridden`) and every affected group's `suggestedPrice`, then
+NOT `priceOverridden`, and still on its derived price: `priceStillDerived`,
+`unitPrice === breakdownCharge(stored)` — a price typed by hand keeps its old
+breakdown, and Recalculate once reset a typed $120 to the model's $0 rate) and
+every affected group's `suggestedPrice`, then
 `recalcProjectTotals`. A manually overridden line's price (`priceOverridden:
 true`) is never touched by the recalc, mirroring how the derived billing
 summary itself is never touched once overridden.

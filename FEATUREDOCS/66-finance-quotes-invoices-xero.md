@@ -938,7 +938,14 @@ actually has).
 to build, because `diffSnapshotEntries` already compares a sent revision's
 frozen snapshot against current live state; this buckets the resulting rows by
 kind (`src/lib/quote-drift.ts`) for a one-line summary. Renders nothing on an
-untouched project (zero-noise). Deliberately distinct from
+untouched project (zero-noise). The diff counts only what the client's document
+can show: Internal rows (through `buildInternalIndex`, so a line in an Internal
+group or category counts too) are skipped when they are Internal on every side
+they exist on (a quoted line that BECAME Internal still counts: it left the
+document), and derived / bookkeeping fields never make a row "changed"
+(`NOT_A_CHANGE`: `sortOrder`, `allocatedRevenue`, `allocationBasis`,
+`suggestedPrice`, timestamps). Adding an Internal stand once read as
+"2 lines changed" — the stand and the re-numbered line above it. Deliberately distinct from
 `StalePricingBanner`, which answers a different question ("stored prices no
 longer match what current dates would derive" → offers Recalculate) — both can
 be true at once and are not merged.

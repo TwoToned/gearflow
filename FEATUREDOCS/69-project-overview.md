@@ -178,7 +178,9 @@ read the same aggregation core.
 Both lines print **exactly what the #1061 cards printed**, to the cent (a sent
 $1,240.50 matches its stored PDF), with "inc GST" on the quote, the outstanding
 figure whatever it is (`$0.00` and `$0.40` included), and the derivation's own
-"Fully invoiced" / "Job total not set" reason when nothing can be raised.
+"Fully invoiced" / "Job total not set" reason when nothing can be raised. "Fully invoiced"
+needs at least one issued invoice: a $0 job with none reads `Nothing invoiced yet` and no
+next line (the Finance tab's Invoiced tile says `nothing to raise`), never both at once.
 
 - **Quote** — `$23,880.00 inc GST · v3 sent 4 Nov · valid until 4 Dec` (day and month only, no
   year; `· expires today` on its last day; or `v3 accepted`,

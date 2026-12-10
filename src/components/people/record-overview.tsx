@@ -84,7 +84,7 @@ export function OverviewRows({
           {rows.map((r) => (
             <li key={r.id}>
               <Link href={r.href} className="flex min-h-11 items-center gap-3 py-1.5 hover:bg-paper-2/60">
-                {r.code ? <span className="t-mono w-16 shrink-0 text-ink-2">{r.code}</span> : null}
+                {r.code ? <span className="t-mono min-w-16 shrink-0 whitespace-nowrap text-ink-2">{r.code}</span> : null}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-table-cell text-ink">{r.title}</span>
                   {r.meta?.some(Boolean) ? <span className="block truncate text-caption text-muted">{r.meta.filter(Boolean).join(" · ")}</span> : null}

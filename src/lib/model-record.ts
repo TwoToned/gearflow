@@ -110,9 +110,22 @@ export type FreeCell = { unknown: true } | { unknown: false; free: number };
 /** A day is low at half the fleet or under (the mockup's rule); an unknown day is never low. */
 export const isLowDay = (c: FreeCell, owned: number): boolean => !c.unknown && c.free * 2 <= owned;
 
-/** `Free units never drop below 3 in the next 14 days` / `drop to 1`; blank when a day could not be read. */
-export function freeStripSummary(cells: FreeCell[]): string | null {
+/**
+ * Does the 14-day strip say anything the stock line doesn't? Not when every day reads the same as today's
+ * free count: fourteen identical numbers only repeat `4 free`. A day that could not be read always shows
+ * (its dash is the news).
+ */
+export function freeStripVaries(cells: FreeCell[], freeToday: number): boolean {
+  return cells.some((c) => c.unknown || c.free !== freeToday);
+}
+
+/**
+ * `Free units never drop below 3 in the next 14 days` / `drop to 1`; blank when a day could not be read,
+ * and blank when nothing changes from today's free count (the stock line already says it).
+ */
+export function freeStripSummary(cells: FreeCell[], freeToday?: number): string | null {
   if (cells.length === 0 || cells.some((c) => c.unknown)) return null;
+  if (freeToday != null && !freeStripVaries(cells, freeToday)) return null;
   const min = Math.min(...cells.map((c) => (c.unknown ? 0 : c.free)));
   const days = `in the next ${cells.length} days`;
   return min >= 3 ? `Free units never drop below ${min} ${days}` : `Free units drop to ${Math.max(min, 0)} ${days}`;

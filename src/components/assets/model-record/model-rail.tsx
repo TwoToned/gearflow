@@ -17,7 +17,7 @@ export function ModelRail({ model, stock, tab, onEdit, onChanged }: { model: Mod
       <ValueBlock model={model} onEdit={onEdit} />
       <ModelBlock model={model} />
       <TechnicalBlock model={model} />
-      <AccessoriesBlock model={model} onChanged={onChanged} compact />
+      <AccessoriesBlock model={model} onChanged={onChanged} />
       <RecentBlock modelId={model.id} limit={3} />
     </aside>
   );

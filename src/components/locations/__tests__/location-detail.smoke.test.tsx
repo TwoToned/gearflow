@@ -37,7 +37,7 @@ const base = {
   bulkAssets: [],
   kits: [{ id: "k1", assetTag: "K-1", name: "Mic case", status: "INCOMPLETE" }],
   projects: [{ id: "p1", projectNumber: "#2341", name: "Hilton", status: "CONFIRMED", client: { name: "Hilton" }, createdAt: "2026-11-01T00:00:00.000Z" }],
-  media: [], _count: { assets: 1, bulkAssets: 0, kits: 1, children: 1, projects: 1 },
+  media: [], _count: { assets: 1, bulkAssets: 0, kits: 1, children: 1, projects: 1 }, stock: { out: 0, contents: 2 },
 };
 
 describe("LocationDetailPage", () => {

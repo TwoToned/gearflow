@@ -107,7 +107,8 @@ function LocationView({ location, orgId, refetch }: { location: LocationDetail; 
   const isMobile = useIsMobile();
   useKeyboardShortcut("e", () => verbs.openEdit?.(), !!verbs.openEdit);
   const truncated = location.assets.length >= 50 || location.bulkAssets.length >= 50 || location.kits.length >= 50;
-  const counts = { contents: contents.length, bins: location.children.length, jobs: location._count.projects, files: location.media.length };
+  // The Contents count is the server's exact total; the list itself is capped at 50 a kind (its footer says so).
+  const counts = { contents: location.stock.contents, bins: location.children.length, jobs: location._count.projects, files: location.media.length };
 
   const body: Record<Exclude<LocationTabKey, "overview">, React.ReactNode> = {
     contents: <ContentsTab items={contents} truncated={truncated} bins={location.children.map((b) => ({ id: b.id, name: b.name }))} menu={verbs.contentsMenu} bulk={verbs.contentsBulk} onStartCount={verbs.startCount} />,

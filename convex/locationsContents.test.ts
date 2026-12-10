@@ -60,6 +60,23 @@ describe("locations.detail Contents", () => {
     expect(d._count.assets).toBe(1); // "directly here" stays the direct count
   });
 
+  test("stock is exact from the full rows: out counts the rows directly here, contents every listed row past the cap", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      // 60 more units directly here, the last one out on a job: beyond the list's 50-a-kind cap.
+      for (let i = 0; i < 60; i++) {
+        const tag = `Z-${String(i).padStart(2, "0")}`;
+        await ctx.db.insert("assets", { id: `z${i}`, organizationId: ORG, modelId: "m", assetTag: tag, status: i === 59 ? "CHECKED_OUT" : "AVAILABLE", isActive: true, locationId: "wh" });
+      }
+      await ctx.db.insert("assets", { id: "a-retired", organizationId: ORG, modelId: "m", assetTag: "R-1", status: "RETIRED", isActive: false, locationId: "wh" });
+    });
+    const d = (await detail(t))!;
+    expect(d.assets).toHaveLength(50); // the list is capped...
+    expect(d.stock.out).toBe(1); // ...but Z-59, the only unit out directly here, is past the cap and still counted
+    expect(d.stock.contents).toBe(1 + 2 + 60 + 1); // A-1, the bin's A-2 + A-3, Z-00..Z-59, the kit K-1 (never the retired R-1)
+  });
+
   test("Jobs carry n assets from here, including a job that is not located here", async () => {
     const t = makeT();
     await seed(t);

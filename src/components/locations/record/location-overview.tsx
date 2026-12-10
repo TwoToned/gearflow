@@ -57,7 +57,8 @@ function Checks({ rows, openTab, onLabels }: { rows: LocationHealthRow[]; openTa
 function LocationFacts({ location, className }: { location: LocationDetail; className?: string }) {
   const { formatDate } = useFormatters();
   const stored = location._count.assets + location._count.bulkAssets + location._count.kits;
-  const out = [...location.assets, ...location.bulkAssets, ...location.kits].filter((r) => r.status === "CHECKED_OUT").length;
+  // Exact, from the server (never counted from the capped lists, which once read "1 in the building · 50 out").
+  const out = location.stock.out;
   const maps = mapsHref(location);
   return (
     <div className={cn("grid gap-6 sm:grid-cols-3", className)}>

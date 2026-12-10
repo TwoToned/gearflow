@@ -349,7 +349,8 @@ the job-cost line). Order record: ⋯ gains Attach / Replace supplier invoice…
   orgs) · Merge · Clients · Archive client… / Restore client. `Sync now` has no write yet.
 - **Supplier**: headline counts UNITS on hire (`supplierOrders.listBySupplier` now returns `units` and `expectedDate`,
   derived from the items it already reads), health adds the next delivery and `No contact on file`, Overview lists Open
-  orders, Tags, Spend (job-cost line). Sub-hires rows lead with the job, charge on the right, ⋯ Open order / Open job.
+  orders, Tags, Spend (job-cost line); the hero's lead is `Used on n jobs` only (the tags are the Tags block's, never
+  repeated as a lead). Sub-hires rows lead with the job, charge on the right, ⋯ Open order / Open job.
   Contacts / Documents use the shared row builders (`Email`, `Download`, `Change expiry…`, `Upload`, bulk `Download n`,
   expiring-within-30-days footer); ⋯ gains Add contact… / Upload document… (they land on the tab with `?add=1`).
   A supplier contact has no primary, so `Make primary` stays absent.

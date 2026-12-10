@@ -151,7 +151,10 @@ is no archived state; no Undo). Bulk: `Move contents n` and `Print bin labels n`
   Overview · Contents · History · Files), a context rail on every tab but Overview. Overview is `Needs
   attention / Nearly tidy / All tidy` over `n of m checks clear` rows (bins with no printed label, kits
   incomplete from the server's derived kit key, bins at 85%+, `Stocktake not checked` always `unknown`: Flow
-  has no count record). Contents / Bins are `LineRowList` with checkboxes, a row ⋯ and `BulkBar`; every verb
+  has no count record). The location and kit Overviews share ONE checks list,
+  `assets/model-record/record-checks.tsx` (`RecordChecks`): failing rows with their one fix, then the clear ones as a
+  muted line of NAMES only (the lead already says `n of m checks clear`, so the line never repeats the count, like the
+  asset's `ChecklistSection`). Contents / Bins are `LineRowList` with checkboxes, a row ⋯ and `BulkBar`; every verb
   is an existing write (`moveContents`, a unit's audited Move, `setLabelsPrinted`, Set as default, Delete).
   **BK-A:** Contents include the BINS' own gear (`locations.detail` arrays carry `binId` / `binName`; a unit also `inCase`
   = its kit and `job` = the job it is out on, `jobFor`, project read only), with Bin / In case / Job columns, a `No bin`

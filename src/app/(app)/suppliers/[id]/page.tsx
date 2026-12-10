@@ -162,7 +162,8 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
       <OverviewHero
         overline="On hire now"
         headline={`${unitsOnHire > 0 ? plural(unitsOnHire, "unit") + " on hire" : "Nothing on hire"} · ${plural(openOrders.length, "open order")}`}
-        lead={[jobsUsed > 0 ? `Used on ${plural(jobsUsed, "job")}` : null, tagLine ?? "no tags"].filter(Boolean).join(" · ")}
+        // The tags live in the Tags block below; the lead never repeats them (it once said "no tags" over "Tags · None").
+        lead={jobsUsed > 0 ? `Used on ${plural(jobsUsed, "job")}` : undefined}
         items={health}
         allClear="Nothing needs a look."
       />

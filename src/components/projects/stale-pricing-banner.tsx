@@ -27,7 +27,7 @@ interface StalePricingBannerProps {
  * Says what happened in the job's own words: `2 lines are priced for 1 day, but this job is 2 days.` A job priced
  * before it had dates was priced for 1 day, so "old dates" was often untrue; a hand-typed price is never counted.
  */
-export function stalePricingSentence(s: PricingStaleness): string {
+function stalePricingSentence(s: PricingStaleness): string {
   const lines = `${s.staleLineCount} line${s.staleLineCount === 1 ? " is" : "s are"}`;
   const job = s.jobLength ? billingSummaryLabel(s.jobLength) : null;
   if (s.pricedLength && job) return `${lines} priced for ${billingSummaryLabel(s.pricedLength)}, but this job is ${job}.`;

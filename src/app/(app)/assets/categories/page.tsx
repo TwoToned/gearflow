@@ -125,10 +125,8 @@ function CategoriesContent() {
   }
 
   /** The row's ⋯: the record page's own verbs (`buildCategoryListRowActions`). */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  function rowMenu(cat: any, depth: number): ActionMenuSpec {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const parentName = depth === 0 ? null : ((categories as any[]).find((c) => c.id === cat.parentId)?.name ?? null);
+  function rowMenu(cat: (typeof categories)[number], depth: number): ActionMenuSpec {
+    const parentName = depth === 0 ? null : (categories.find((c) => c.id === cat.parentId)?.name ?? null);
     return buildCategoryListRowActions({
       name: cat.name,
       counts: cat._count,

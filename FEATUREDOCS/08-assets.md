@@ -373,6 +373,9 @@ UX Phase 12 (§9d, D30-D34): a record page in the calm language of the job page.
   check records; the page's own tag scan now writes one, see BK-A2 above). Cost is printed only when the server sent
   it (absent for a `noFinancials` key). The third column is `Value & owner` (an owner, or `Owned`). Its Warranty line is
   `warrantyText` (`src/lib/asset-warranty.ts`): `to <date>` while it runs, `expired <date>` once ended, never `to` a past date.
+  Each fact once: Identity (`src/lib/asset-identity.ts`) drops a barcode equal to the tag, the category (in the header)
+  and the test & tag state (its own health row with View); Now has no `Home:` line (the header's place path); with no
+  accessories the block is one line, `None attached. They travel with this asset.` + Attach, not a dashed panel.
 - **Where is it now** (`src/lib/asset-whereabouts.ts`): deployed (job link) /
   maintenance / available / **sold on job** (WS11) / status + home. ONE function.
 - **Bookings** feed the double-booked row: `availability.assetBookings` over the next

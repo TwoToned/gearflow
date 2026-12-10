@@ -305,7 +305,9 @@ export const MCP_CURATED_TOOLS: readonly McpToolManifestEntry[] = [
         "total": {
           "type": "number"
         },
-        "type": {},
+        "type": {
+          "type": "string"
+        },
         "updatedAt": {
           "type": "number"
         },

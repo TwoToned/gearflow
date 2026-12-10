@@ -25098,11 +25098,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       {
         "name": "projectType",
         "optional": false,
-        "type": "union"
+        "type": "string"
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "17eb1a0836415d20",
+    "argsSha": "2bc63f477db72a77",
     "returnsSha": "ae89cc02a403f0b7",
     "stability": "tracks-app",
     "summary": "Set the file categories one job type requires on file (replaces that type's list). Exactly undoable by its audit id.",
@@ -25150,15 +25150,270 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       {
         "name": "projectType",
         "optional": false,
-        "type": "union"
+        "type": "string"
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "f0d259cff5be2042",
+    "argsSha": "bb023afffda18031",
     "returnsSha": "2b7a1612c9b5a7f9",
     "stability": "tracks-app",
     "summary": "Exactly undo a recent job-paperwork change by its audit id (refuses if the list changed since).",
     "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "jobTypes.createNative",
+    "module": "jobTypes",
+    "fn": "createNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "orgSettings",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "orgSettings",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "key",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "label",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "02a5ffeaaaaabbc2",
+    "returnsSha": "e00eac8d754dbc28",
+    "stability": "tracks-app",
+    "summary": "Add a job type (key `custom_<cuid>`). Exactly undoable by its audit id while nothing uses it.",
+    "danger": "low",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "jobTypes.list",
+    "module": "jobTypes",
+    "fn": "list",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "project",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "549a746c6908f6ab",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "List the organization's job types (key, label, removed flag). A job stores the key in `type`.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "jobTypes.undoCreateNative",
+    "module": "jobTypes",
+    "fn": "undoCreateNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "orgSettings",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "orgSettings",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "key",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "11573751a07d9049",
+    "returnsSha": "e00eac8d754dbc28",
+    "stability": "tracks-app",
+    "summary": "Exactly undo a recent job type add by its audit id (refuses if it changed or anything uses it).",
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "jobTypes.undoUpdateNative",
+    "module": "jobTypes",
+    "fn": "undoUpdateNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "orgSettings",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "orgSettings",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "key",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "11573751a07d9049",
+    "returnsSha": "e00eac8d754dbc28",
+    "stability": "tracks-app",
+    "summary": "Exactly undo a recent job type rename / remove / restore by its audit id (refuses if it changed since).",
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "jobTypes.updateNative",
+    "module": "jobTypes",
+    "fn": "updateNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "orgSettings",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "orgSettings",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "archived",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "key",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "label",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "8b125b751099808c",
+    "returnsSha": "4d707b284a6f0532",
+    "stability": "tracks-app",
+    "summary": "Rename, remove (archive) or restore a job type. Jobs that have a removed type keep it. Exactly undoable by its audit id.",
+    "danger": "medium",
     "mcpTier": null,
     "agentAccess": null,
     "deniedReason": null
@@ -50448,7 +50703,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       {
         "name": "type",
         "optional": true,
-        "type": "union"
+        "type": "string"
       },
       {
         "name": "updatedAt",
@@ -50457,7 +50712,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "9f5af38f52505cee",
+    "argsSha": "d1404e07cec47252",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -50725,7 +50980,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       {
         "name": "type",
         "optional": true,
-        "type": "union"
+        "type": "string"
       },
       {
         "name": "updatedAt",
@@ -50734,7 +50989,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "9f5af38f52505cee",
+    "argsSha": "d1404e07cec47252",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -51002,7 +51257,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       {
         "name": "type",
         "optional": true,
-        "type": "union"
+        "type": "string"
       },
       {
         "name": "updatedAt",
@@ -51011,7 +51266,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "9f5af38f52505cee",
+    "argsSha": "d1404e07cec47252",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -51409,7 +51664,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "d3567dd65f076202",
+    "argsSha": "250ac41e3debd74e",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -51505,7 +51760,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "fd34fa1498e5f38d",
+    "argsSha": "79dfb7b55736a0c8",
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": null,
@@ -55346,7 +55601,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       {
         "name": "type",
         "optional": true,
-        "type": "union"
+        "type": "string"
       },
       {
         "name": "updatedAt",
@@ -55355,7 +55610,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "89e99d379baef4c3",
+    "argsSha": "223acd26887e7b2a",
     "returnsSha": "556df84788ed578c",
     "stability": "stable",
     "summary": null,
@@ -78199,10 +78454,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1499,
-  agentReachable: 851,
-  queries: 513,
-  mutations: 986,
-  agentReachableQueries: 374,
-  agentReachableMutations: 477,
+  total: 1504,
+  agentReachable: 856,
+  queries: 514,
+  mutations: 990,
+  agentReachableQueries: 375,
+  agentReachableMutations: 481,
 } as const;

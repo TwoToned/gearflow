@@ -44,7 +44,10 @@ function nextLine(state: InvoicingState, money: (n: number) => string): string |
   if (drafts.length > 0) return `Draft ${drafts.map((d) => `${d.kind.toLowerCase()} ${money(d.total)}`).join(", ")} waiting to be issued`;
   const toRaise = state.notYetInvoiced;
   if (toRaise != null && toRaise > 0.005) return `Balance ${money(toRaise)} to raise`;
-  return state.outstanding > 0.005 || toRaise == null ? null : "Fully invoiced";
+  // "Fully invoiced" needs an issued invoice: a $0 job with none has nothing left to raise, but it was never invoiced
+  // (it once printed "Nothing invoiced yet" over "Fully invoiced").
+  if (state.outstanding > 0.005 || toRaise == null || state.issuedInvoices.length === 0) return null;
+  return "Fully invoiced";
 }
 
 export function invoicingMoneyWords(input: InvoicingWordsInput): InvoicingWords {

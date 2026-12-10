@@ -43,6 +43,10 @@ describe("invoicingMoneyWords", () => {
     expect(w).toMatchObject({ line: "Paid in full", detail: "$400 of $400", next: "Fully invoiced" });
   });
 
+  it("a $0 job with no invoice is not fully invoiced: nothing invoiced yet, and no next line", () => {
+    expect(words([], 0)).toEqual({ line: "Nothing invoiced yet", detail: "Hilton pays 25% up front", next: null });
+  });
+
   it("an unknown job total prints no next line and falls back to the invoiced total", () => {
     const w = words([inv({ kind: "FULL", total: 400, amountPaid: 400 })], null);
     expect(w.detail).toBe("$400 of $400");

@@ -125,7 +125,8 @@ function invoicedTile(inv: InvoicingState, total: number | null, draftCount: num
     label: "Invoiced",
     headline: total != null ? `${f.money(inv.invoicedTotal)} of ${f.money(total)}` : f.money(inv.invoicedTotal),
     pill: { label: INVOICING_HEADLINE_LABEL[inv.headline], intent: INVOICING_INTENT[inv.headline] },
-    detail: parts.length ? parts.join(" · ") : "fully invoiced",
+    // "fully invoiced" needs an issued invoice; a $0 job with none simply has nothing to raise.
+    detail: parts.length ? parts.join(" · ") : inv.issuedInvoices.length > 0 ? "fully invoiced" : "nothing to raise",
     tone: inv.headline === "OVERDUE" ? "error" : undefined,
     action: canRaise ? { key: "invoice", label: "Invoice" } : null,
   };

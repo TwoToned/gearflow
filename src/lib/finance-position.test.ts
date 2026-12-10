@@ -86,4 +86,11 @@ describe("financePositionTiles", () => {
     expect(marginIntent(20)).toBe("warning");
     expect(marginIntent(40)).toBe("success");
   });
+
+  test("a $0 job with no invoice is not fully invoiced: its Invoiced tile says nothing to raise", () => {
+    const t = tiles([], { total: 0, invoicing: deriveInvoicingState([], 25, 0, NOW) });
+    expect(by(t, "invoiced").detail).toBe("nothing to raise");
+    const paid = tiles([inv({ total: 4000, amountPaid: 4000, paymentStatus: "PAID" })]);
+    expect(by(paid, "invoiced").detail).toBe("fully invoiced");
+  });
 });

@@ -138,31 +138,41 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const email = primary?.email ?? client.contactEmail;
   const xeroWord = xeroMapped ? <StatusWord status={{ label: "Mapped", intent: "success" }} /> : <StatusWord status={{ label: "Not mapped", intent: "warning" }} />;
-  const profile = client.paymentProfile === "DEPOSIT_BALANCE" ? `Deposit and balance${client.profileDepositPercent != null ? ` · ${client.profileDepositPercent}%` : ""}` : client.paymentProfile === "FULL_UPFRONT" ? "Full upfront" : "Org default";
+  // A default is absent (the org's own terms apply): only what this client overrides is a fact worth a line.
+  const profile = client.paymentProfile === "DEPOSIT_BALANCE" ? `Deposit and balance${client.profileDepositPercent != null ? ` · ${client.profileDepositPercent}%` : ""}` : client.paymentProfile === "FULL_UPFRONT" ? "Full upfront" : null;
+  const billingDefault = !client.taxId && !client.paymentTerms && !profile && !client.defaultDiscount && !client.taxExempt;
+  // Each figure once: `1 open job` when every job is open, and `quoted` only when it differs from lifetime.
+  const accountLead = [
+    jobsTotal === openJobs.length ? plural(openJobs.length, "open job") : `${plural(jobsTotal, "job")} · ${openJobs.length} open`,
+    account ? `${formatCurrency(lifetime)} lifetime` : null,
+    account && quoted > 0 && quoted !== lifetime ? `${formatCurrency(quoted)} quoted` : null,
+  ].filter(Boolean).join(" · ");
 
   const overview = (
     <div className="flex flex-col gap-8">
       <OverviewHero
         overline="Account"
         headline={account && unpaid > 0 ? `${formatCurrency(unpaid)} outstanding` : account ? "Nothing outstanding" : plural(openJobs.length, "open job")}
-        lead={[plural(jobsTotal, "job"), `${openJobs.length} open`, account ? `${formatCurrency(lifetime)} lifetime` : null, account && quoted > 0 ? `${formatCurrency(quoted)} quoted` : null].filter(Boolean).join(" · ")}
+        lead={accountLead}
         items={health}
         allClear={account ? "Nothing needs a look." : "Nothing to show."}
       />
       <FactsBand>
         <Column title="Billing">
           <Line label="ABN">{client.taxId}</Line>
-          <Line label="Payment terms">{client.paymentTerms || "Org default"}</Line>
+          <Line label="Payment terms">{client.paymentTerms}</Line>
           <Line label="Payment profile">{profile}</Line>
           <Line label="Default discount">{client.defaultDiscount ? `${Number(client.defaultDiscount)}%` : null}</Line>
-          <Line label="Tax exempt">{client.taxExempt ? `Yes${client.taxExemptReason ? ` · ${client.taxExemptReason}` : ""}` : "No"}</Line>
+          <Line label="Tax exempt">{client.taxExempt ? `Yes${client.taxExemptReason ? ` · ${client.taxExemptReason}` : ""}` : null}</Line>
+          {billingDefault ? <Line><span className="text-muted">Org defaults</span></Line> : null}
         </Column>
         <Column title="Addresses" links={canUpdate ? <LinkButton href={`/clients/${id}?edit=1`}>Edit addresses</LinkButton> : undefined}>
           <Line label="Billing">{client.billingAddress ? <AddressDisplay address={client.billingAddress} latitude={client.billingLatitude} longitude={client.billingLongitude} label={`${client.name} — Billing`} compact /> : null}</Line>
           <Line label="Shipping">{client.shippingAddress ? <AddressDisplay address={client.shippingAddress} latitude={client.shippingLatitude} longitude={client.shippingLongitude} label={`${client.name} — Shipping`} compact /> : null}</Line>
           {!client.billingAddress && !client.shippingAddress ? <Line><span className="text-muted">No address</span></Line> : null}
         </Column>
-        {xeroLinked ? (
+        {/* Unmapped is the health row's job (with its Map ›): the column only names the contact once mapped. */}
+        {xeroLinked && xeroMapped ? (
           <Column title="Xero" links={canUpdate ? <LinkButton onClick={() => setXeroOpen(true)}>{xeroMapped ? "Change mapping" : "Map to Xero"}</LinkButton> : undefined}>
             <Line label="Contact">{xeroWord}</Line>
             <Line label="Xero name">{client.xeroContactName}</Line>
@@ -173,7 +183,7 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
         title="Open jobs"
         count={openJobs.length}
         empty={<>No open jobs.{canCreateJob && active ? <> <LinkButton href={newJobForClientHref(id)}>New job</LinkButton></> : null}</>}
-        action={<LinkButton onClick={() => open("jobs")}>All {jobsTotal} jobs ›</LinkButton>}
+        action={jobsTotal > Math.min(openJobs.length, 5) ? <LinkButton onClick={() => open("jobs")}>All {jobsTotal} jobs ›</LinkButton> : undefined}
         rows={openJobs.slice(0, 5).map((j) => ({
           id: j.id, code: j.projectNumber, title: j.name, meta: [jobDates(j as ClientJob)], href: `/projects/${j.id}`,
           status: { label: projectStatusLabels[j.status ?? ""] ?? j.status ?? "", intent: getStatusIntent("project", j.status ?? "") },
@@ -237,12 +247,12 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
               <RailBlock title="Account">
                 <Line><b className="t-mono">{formatCurrency(unpaid)}</b> <span className="text-muted">outstanding</span></Line>
                 <Line><span className="text-muted">{formatCurrency(lifetime)} lifetime · {plural(jobsTotal, "job")}</span></Line>
-                {quoted > 0 ? <Line><span className="text-muted">{formatCurrency(quoted)} quoted</span></Line> : null}
+                {quoted > 0 && quoted !== lifetime ? <Line><span className="text-muted">{formatCurrency(quoted)} quoted</span></Line> : null}
               </RailBlock>
             ) : null}
             <RailBlock title="Billing">
               <Line label="ABN">{client.taxId}</Line>
-              <Line label="Terms">{client.paymentTerms || "Org default"}</Line>
+              <Line label="Terms">{client.paymentTerms}</Line>
               <Line label="Discount">{client.defaultDiscount ? `${Number(client.defaultDiscount)}%` : null}</Line>
               {xeroLinked ? <Line label="Xero">{xeroWord}</Line> : null}
               {canUpdate ? <LinkButton href={`/clients/${id}?edit=1`}>Edit client</LinkButton> : null}

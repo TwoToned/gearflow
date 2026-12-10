@@ -151,6 +151,20 @@ export function deriveBillingSummary(params: {
   };
 }
 
+/** The per-unit charge a stored breakdown works out to (a capped breakdown already counts the extra week). */
+export function breakdownCharge(b: PriceBreakdown): number {
+  return roundMoney(b.weeks * (b.weeklyRate ?? 0) + b.days * (b.dailyRate ?? 0));
+}
+
+/**
+ * Is the line's price still the one its breakdown derived? A price typed by hand keeps the old breakdown (no write clears
+ * it), so a line whose unit price no longer equals `breakdownCharge` was set by hand: Recalculate must never touch it
+ * (it once reset a typed $120 to the model's $0 rate).
+ */
+export function priceStillDerived(unitPrice: number | null | undefined, stored: PriceBreakdown): boolean {
+  return unitPrice != null && roundMoney(Number(unitPrice)) === breakdownCharge(stored);
+}
+
 /** True when a line's stored breakdown no longer matches what the current
  *  project dates would produce (the "stale price" recalc-banner signal). */
 export function isBreakdownStale(stored: PriceBreakdown, fresh: PriceBreakdown): boolean {

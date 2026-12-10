@@ -12,10 +12,10 @@
  */
 
 import { useState } from "react";
-import { AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { useProjectPricingStaleness, useRecalcAutoPricedLines } from "@/hooks/use-billing-summary";
+import { useProjectPricingStaleness, useRecalcAutoPricedLines, type PricingStaleness } from "@/hooks/use-billing-summary";
+import { billingSummaryLabel } from "@/lib/billing-derivation";
 import { showError } from "@/lib/show-error";
 
 interface StalePricingBannerProps {
@@ -23,20 +23,30 @@ interface StalePricingBannerProps {
   orgId: string | undefined;
 }
 
+/**
+ * Says what happened in the job's own words: `2 lines are priced for 1 day, but this job is 2 days.` A job priced
+ * before it had dates was priced for 1 day, so "old dates" was often untrue; a hand-typed price is never counted.
+ */
+function stalePricingSentence(s: PricingStaleness): string {
+  const lines = `${s.staleLineCount} line${s.staleLineCount === 1 ? " is" : "s are"}`;
+  const job = s.jobLength ? billingSummaryLabel(s.jobLength) : null;
+  if (s.pricedLength && job) return `${lines} priced for ${billingSummaryLabel(s.pricedLength)}, but this job is ${job}.`;
+  return job ? `${lines} priced for a different length than this job's ${job}.` : `${lines} priced for different dates.`;
+}
+
 export function StalePricingBanner({ projectId, orgId }: StalePricingBannerProps) {
   const [recalculating, setRecalculating] = useState(false);
-  const staleLineCount = useProjectPricingStaleness(projectId, orgId);
+  const staleness = useProjectPricingStaleness(projectId, orgId);
   const { recalc } = useRecalcAutoPricedLines(orgId);
 
-  if (staleLineCount === 0) return null;
+  if (staleness.staleLineCount === 0) return null;
+  const job = staleness.jobLength ? billingSummaryLabel(staleness.jobLength) : null;
 
   const handleRecalculate = async () => {
     setRecalculating(true);
     try {
       const { linesUpdated } = await recalc(projectId);
-      toast.success("Pricing recalculated", {
-        description: `Updated ${linesUpdated} line item${linesUpdated === 1 ? "" : "s"} for the current rental dates.`,
-      });
+      toast.success(`Repriced ${linesUpdated} line${linesUpdated === 1 ? "" : "s"}${job ? ` for ${job}` : ""}`);
     } catch (e) {
       showError(e);
     } finally {
@@ -44,25 +54,13 @@ export function StalePricingBanner({ projectId, orgId }: StalePricingBannerProps
     }
   };
 
+  // One look with the quote-drift notice: a warn left rule, the sentence, one quiet verb.
   return (
-    <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
-      <div className="flex items-center gap-2">
-        <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-        <span className="min-w-0 flex-1 text-sm text-amber-700 dark:text-amber-300">
-          Rates derived from old dates — {staleLineCount} line item{staleLineCount === 1 ? "" : "s"} need
-          recalculating.
-        </span>
-        <Button
-          variant="line"
-          size="sm"
-          className="h-7 shrink-0"
-          disabled={recalculating}
-          onClick={handleRecalculate}
-        >
-          {recalculating && <Loader2 className="mr-1 size-3 animate-spin" />}
-          Recalculate
-        </Button>
-      </div>
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border-l-[3px] border-l-warn bg-warn-soft px-3 py-2 text-sm text-warn">
+      <span className="min-w-0">{stalePricingSentence(staleness)}</span>
+      <Button variant="line" size="sm" className="shrink-0" loading={recalculating} onClick={handleRecalculate}>
+        {job ? `Reprice for ${job}` : "Reprice"}
+      </Button>
     </div>
   );
 }

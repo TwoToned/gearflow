@@ -159,6 +159,8 @@ export const quoteArtifactContext = query({
       // `sentAt || publishedAt` — a pre-#986 row the backfill hasn't reached
       // still counts as sent (convex/lib/quoteState.ts normalises the same way).
       sentAt: quote.sentAt ?? quote.publishedAt ?? null,
+      // A recalled revision is a draft again: it takes no stored document until it is re-sent.
+      recalled: quote.recalledAt != null,
       quoteDate: quote.quoteDate ?? null,
       validUntil: quote.validUntil ?? null,
       ...money,
@@ -283,6 +285,14 @@ export const attachQuoteArtifact = mutation({
       throw new ConvexError({
         code: "QUOTE_NOT_SENT",
         message: "Only a sent quote revision has a stored document.",
+      });
+    }
+    // A recall unlinked this revision's document on purpose (#1027) so the re-send is rendered fresh. Attaching one
+    // now would freeze a draft's figures, and the re-send's own render would then lose to it ("already attached").
+    if (quote.recalledAt != null) {
+      throw new ConvexError({
+        code: "QUOTE_RECALLED",
+        message: "This revision was recalled. It gets its document again when it is re-sent.",
       });
     }
 

@@ -426,7 +426,7 @@ standing precedent).
 | Verb | Behaviour |
 |---|---|
 | **Send** (`sendNative`) | Freezes the revision: `buildFinanceLines` money snapshot + a `QUOTE_SENT` `captureProjectSnapshot` at the same revision, stamps `quoteDate`/`validUntil`/recipient, sets `SENT`, supersedes the previous live row, offers `ENQUIRY/QUOTING → QUOTED`. Creates the `DRAFT` row when the revision has none yet. |
-| **Recall** (`recallNative`) | `SENT`/`EXPIRED` → `DRAFT` on the same revision, with a bounded reason. Restores the row this send superseded. The attached artifact is **retained, never deleted** — moved to `recalledPdfFileIds` and unlinked from `pdfFileId`, so a resend of the same revision is forced through a real render instead of `attachQuoteArtifact`'s "already attached" guard silently keeping the pre-recall bytes (#1027). |
+| **Recall** (`recallNative`) | `SENT`/`EXPIRED` → `DRAFT` on the same revision, with a bounded reason. Restores the row this send superseded. The attached artifact is **retained, never deleted** — moved to `recalledPdfFileIds` and unlinked from `pdfFileId`, so a resend of the same revision is forced through a real render instead of `attachQuoteArtifact`'s "already attached" guard silently keeping the pre-recall bytes (#1027). Until the re-send, the recalled revision takes **no** new artifact (`QUOTE_RECALLED` in `attachQuoteArtifact`, refused before rendering in `generateQuoteArtifact`): it is a draft again, so its row offers `Preview draft`, prints no frozen total, and its facts read `sent <date> · recalled <date>`. |
 | **New version** (`newVersionNative`) | Increments `projects.revision` (and `liveRevision`, #1085) and inserts a `DRAFT` at the new number, after capturing the outgoing revision as a `VERSION_SAVED` snapshot. The previous live row is untouched until the new one sends. A draft carries `snapshot: null` — its figures are the project's live totals until it is sent. |
 | **Save version** (`projectVersionsWrites.saveVersionNative`, #1085) | The same "freeze and move `liveRevision` forward" shape as New version, but reachable from ANY live-revision state, including a never-sent draft. See the `liveRevision` section above. |
 | **Accept** (`markAcceptedNative`) | `SENT`/`EXPIRED` → `ACCEPTED` + acceptance date + optional reference (PO number, email subject). Expiry is advisory (2026-09) — an `EXPIRED` revision can still be accepted as-is; re-sending is only needed to offer a NEW price. Unblocks `CONFIRMED`. |
@@ -938,7 +938,14 @@ actually has).
 to build, because `diffSnapshotEntries` already compares a sent revision's
 frozen snapshot against current live state; this buckets the resulting rows by
 kind (`src/lib/quote-drift.ts`) for a one-line summary. Renders nothing on an
-untouched project (zero-noise). Deliberately distinct from
+untouched project (zero-noise). The diff counts only what the client's document
+can show: Internal rows (through `buildInternalIndex`, so a line in an Internal
+group or category counts too) are skipped when they are Internal on every side
+they exist on (a quoted line that BECAME Internal still counts: it left the
+document), and derived / bookkeeping fields never make a row "changed"
+(`NOT_A_CHANGE`: `sortOrder`, `allocatedRevenue`, `allocationBasis`,
+`suggestedPrice`, timestamps). Adding an Internal stand once read as
+"2 lines changed" — the stand and the re-numbered line above it. Deliberately distinct from
 `StalePricingBanner`, which answers a different question ("stored prices no
 longer match what current dates would derive" → offers Recalculate) — both can
 be true at once and are not merged.

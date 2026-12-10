@@ -241,6 +241,34 @@ export interface InlineEditablePercentProps {
   onSave: (next: number) => Promise<unknown>;
 }
 
+/**
+ * The empty discount's `+ Discount`, revealed on row hover. It hangs under the price OUT of the flow (a zero-height
+ * slot): an invisible affordance that took a line pushed every single-line price above its row's centre, out of line
+ * with Qty and Total.
+ */
+function AddDiscountAffordance({ disabled, className, onOpen }: { disabled?: boolean; className?: string; onOpen: () => void }) {
+  return (
+    <span className="relative block h-0 w-full">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpen();
+        }}
+        className={cn(
+          "absolute right-0 top-0 whitespace-nowrap rounded-sm px-1 -mx-1 text-micro text-muted opacity-0 pointer-coarse:opacity-100 transition-opacity md:group-hover/row:opacity-100 md:group-focus-within/row:opacity-100",
+          !disabled && "cursor-text hover:bg-elev hover:text-muted",
+          focusRing,
+          className,
+        )}
+      >
+        + Discount
+      </button>
+    </span>
+  );
+}
+
 /** Click-to-edit plain percentage (0-100, no `$`/`%` mode toggle) — sub-hire
  *  items store discount this way, unlike regular line items' resolved-dollar
  *  + entry-mode pair (see `InlineEditableDiscount`). Empty/zero renders the
@@ -304,22 +332,7 @@ export function InlineEditablePercent({ value, disabled, className, onSave }: In
 
   if (!value || value <= 0) {
     return (
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={(e) => {
-          e.stopPropagation();
-          startEditing();
-        }}
-        className={cn(
-          "rounded-sm px-1 -mx-1 text-micro text-muted opacity-0 pointer-coarse:opacity-100 transition-opacity md:group-hover/row:opacity-100 md:group-focus-within/row:opacity-100",
-          !disabled && "cursor-text hover:bg-elev hover:text-muted",
-          focusRing,
-          className,
-        )}
-      >
-        + Discount
-      </button>
+      <AddDiscountAffordance disabled={disabled} className={className} onOpen={startEditing} />
     );
   }
 
@@ -439,22 +452,7 @@ export function InlineEditableDiscount({
 
   if (discount == null || Number(discount) <= 0) {
     return (
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={(e) => {
-          e.stopPropagation();
-          startEditing();
-        }}
-        className={cn(
-          "rounded-sm px-1 -mx-1 text-micro text-muted opacity-0 pointer-coarse:opacity-100 transition-opacity md:group-hover/row:opacity-100 md:group-focus-within/row:opacity-100",
-          !disabled && "cursor-text hover:bg-elev hover:text-muted",
-          focusRing,
-          className,
-        )}
-      >
-        + Discount
-      </button>
+      <AddDiscountAffordance disabled={disabled} className={className} onOpen={startEditing} />
     );
   }
 

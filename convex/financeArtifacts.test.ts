@@ -98,6 +98,26 @@ describe("attachQuoteArtifact", () => {
     ).rejects.toThrow(/sent quote revision/i);
   });
 
+  test("refuses a recalled revision: its document comes back only with the re-send", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("quotes", {
+        id: "q_recalled", organizationId: ORG, projectId: "p1", version: 1, status: "DRAFT",
+        snapshot: { total: 90 }, sentAt: NOW - 1000, recalledAt: NOW - 500, createdAt: NOW, updatedAt: NOW,
+      });
+    });
+
+    await expect(
+      svc(t).mutation(api.financeArtifacts.attachQuoteArtifact, {
+        quoteId: "q_recalled", orgId: ORG, storageId: "storage_1", now: NOW,
+      }),
+    ).rejects.toThrow(/recalled/i);
+    const quote = await t.run(async (ctx) =>
+      ctx.db.query("quotes").withIndex("by_cuid", (q) => q.eq("id", "q_recalled")).first());
+    expect(quote?.pdfFileId).toBeUndefined();
+  });
+
   test("cross-org attach is NOT_FOUND, not a silent write (R-8.4.3)", async () => {
     const t = makeT();
     await seed(t);

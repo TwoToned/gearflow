@@ -94,6 +94,13 @@ describe("InlineEditablePrice", () => {
 });
 
 describe("InlineEditableDiscount", () => {
+  it("the empty '+ Discount' hangs in a zero-height slot, so it never pushes a single-line price off centre", () => {
+    render(<InlineEditableDiscount discount={null} discountMode={null} gross={1000} onSave={vi.fn()} />);
+    const btn = screen.getByText("+ Discount");
+    expect(btn.className).toContain("absolute");
+    expect(btn.parentElement!.className).toContain("h-0");
+  });
+
   it("shows a hover '+ Discount' affordance when there's no discount, and saves a $ amount", () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<InlineEditableDiscount discount={null} discountMode={null} gross={1000} onSave={onSave} />);

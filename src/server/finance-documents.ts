@@ -66,6 +66,10 @@ export async function generateQuoteArtifact(quoteId: string): Promise<ArtifactRe
   if (quote.sentAt == null) {
     throw new Error("Only a sent quote revision has a stored document. Send it first.");
   }
+  // Refused before rendering: the attach would refuse it anyway (QUOTE_RECALLED), leaving an orphaned upload.
+  if (quote.recalled) {
+    throw new Error("This revision was recalled. It gets its document again when it is re-sent.");
+  }
 
   const pdf = await generatePdf(quote.projectId, organizationId, "quote", {
     // From the ROW, never `now` — re-rendering must not move the client's dates.

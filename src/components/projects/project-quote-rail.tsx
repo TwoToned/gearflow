@@ -85,6 +85,8 @@ interface QuoteRevisionDoc {
   recipientContactId?: string;
   acceptedAt?: number;
   acceptanceRef?: string;
+  /** Set while a sent revision is recalled (status DRAFT again; cleared by the re-send). */
+  recalledAt?: number;
   /** #1233 (Phase 6) — the REAL `projectVersions` row this revision's snapshot
    *  was built from. Absent on every pre-#1233 row (treated as targeting the
    *  live version, same fallback `convex/lib/quoteState.ts` uses server-side).
@@ -886,8 +888,9 @@ function InvoiceLineageNote({ invoicesForVersion, version }: { invoicesForVersio
  * 2. **Sent, but no artifact** → the render failed after the send committed.
  *    Retry (only ever callable while `pdfFileId` is null — the server refuses to
  *    overwrite, so this can't rewrite history).
- * 3. **Never sent** → a watermarked DRAFT PREVIEW, which is deliberately not
- *    stored anywhere and says "NOT SENT" on every page.
+ * 3. **Never sent, or recalled** → a watermarked DRAFT PREVIEW, which is deliberately not
+ *    stored anywhere and says "NOT SENT" on every page. A recalled revision is a draft
+ *    again: its document comes back with the re-send (`QUOTE_RECALLED` refuses an attach).
  */
 function QuoteDocumentAction({ quote, projectId }: { quote: QuoteRevisionDoc; projectId: string }) {
   const retry = useServerMutation({
@@ -906,7 +909,9 @@ function QuoteDocumentAction({ quote, projectId }: { quote: QuoteRevisionDoc; pr
     );
   }
 
-  if (quote.sentAt != null) {
+  // A recalled revision is a draft again: its document was unlinked on purpose and comes back with the re-send, so it
+  // previews like any draft (generating here would freeze a stale document the re-send could not replace).
+  if (quote.sentAt != null && quote.recalledAt == null) {
     return (
       <CanDo resource="invoice" action="publish">
         <Button
@@ -967,7 +972,8 @@ function RevisionMeta({
 }) {
   // A DRAFT carries no frozen money — its figures are the project's live totals
   // until it is sent, so the row deliberately shows no amount.
-  const total = (quote.snapshot as { total?: number } | null)?.total;
+  // A recalled revision keeps its old snapshot, but it is a DRAFT again: no frozen figure either.
+  const total = quote.effectiveStatus === "DRAFT" ? undefined : (quote.snapshot as { total?: number } | null)?.total;
   const isSuperseded = quote.effectiveStatus === "SUPERSEDED";
   const projectVersionNumber = projectVersionNumberFor(quote, allProjectVersions);
   return (

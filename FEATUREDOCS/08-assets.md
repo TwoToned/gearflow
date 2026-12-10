@@ -151,7 +151,10 @@ is no archived state; no Undo). Bulk: `Move contents n` and `Print bin labels n`
   Overview · Contents · History · Files), a context rail on every tab but Overview. Overview is `Needs
   attention / Nearly tidy / All tidy` over `n of m checks clear` rows (bins with no printed label, kits
   incomplete from the server's derived kit key, bins at 85%+, `Stocktake not checked` always `unknown`: Flow
-  has no count record). `locations.detail` lists at most 50 rows a kind, so nothing on the page counts those lists:
+  has no count record; it and `No bin over capacity` appear only when there is something to count or bins to fill,
+  so an empty venue reads `All tidy`). Each fact once: the header carries type, address and a non-zero bin count; Now
+  is absent for an empty place with no capacity, Place is only the Maps link, and Identity drops Type and a
+  top-level `Inside`. `locations.detail` lists at most 50 rows a kind, so nothing on the page counts those lists:
   the Contents tab's count and the Overview's `n in the building · n out` come from the read's exact `stock`
   (`contents`: every active row here and in the bins; `out`: rows directly here that are out on a job, the `_count`
   base). The location and kit Overviews share ONE checks list,

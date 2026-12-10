@@ -380,7 +380,10 @@ the job-cost line). Order record: ⋯ gains Attach / Replace supplier invoice…
   once another contact became primary.
 - **Client totals** (`clientRecord.clientAccount`, behind `canSeeJobCost`, so the whole read is `null` for a noFinancials
   key): `jobTotals` (a job's stored `total`; no entry when it has none), each quote's frozen `snapshot.total`, and `facts`
-  `{ quoted, lifetime }` from the Clients list's own `clientFacts` (never a second formula).
+  `{ quoted, lifetime }` from the Clients list's own `clientFacts` (never a second formula). The Overview says each
+  figure once: `1 open job` when every job is open, `quoted` only when it differs from lifetime, Billing lists only
+  what the client overrides (else one muted `Org defaults`), the Xero column only names a mapped contact (unmapped is
+  the health row with its Map ›), and `All n jobs ›` only when Open jobs doesn't already show them all.
 - **History type words** (`activityLog.recordHistory`, `convex/lib/historyType.ts`): a client / crew / supplier / order's own
   audit rows plus its jobs' and invoices' / calls' and time entries' / orders' rows, bounded and newest first, each with a
   type DERIVED from its own entity / details (Jobs · Money, Calls · Time, Orders, Status · Files). Never a stored word. A

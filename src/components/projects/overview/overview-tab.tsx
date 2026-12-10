@@ -12,6 +12,8 @@ import { OverviewSection } from "./overview-parts";
 
 export interface OverviewTabProject extends ProjectContextProject {
   projectNumber: string;
+  /** The job's name, so its Recent says `the job` rather than naming itself. */
+  name?: string | null;
   status: string;
   clientId?: string | null;
   subtotal?: number | null;
@@ -81,7 +83,7 @@ export function OverviewTab({
       </OverviewSection>
       {!isTemplate && (
         <OverviewSection aria-label="Recent activity">
-          <OverviewRecent projectId={projectId} orgId={orgId} onOpenDiscussion={onOpenDiscussion} />
+          <OverviewRecent projectId={projectId} orgId={orgId} self={{ number: project.projectNumber, name: project.name }} onOpenDiscussion={onOpenDiscussion} />
         </OverviewSection>
       )}
     </div>

@@ -324,6 +324,9 @@ function Cell({ row, id }: { row: LineRowData; id: string }) {
 
 function FactBody({ fact }: { fact?: Fact }) {
   if (!fact) return null;
+  // A blank cell is ONE dash in every column: a blank money cell in mono read narrower than a text one beside it
+  // (Suppliers: `—  —  —  –`).
+  if (isBlankFact(fact)) return <span className="text-table-cell text-ink-2">—</span>;
   const right = fact.kind === "qty" || fact.kind === "money";
   const short = fact.kind === "availability" && fact.state === "short";
   const warn = short ? (fact.soft ? intentStyles.warning.text : "text-t-out") : undefined;

@@ -55,6 +55,13 @@ describe("LineRow", () => {
     expect(screen.getByText("Short 2")).toBeTruthy();
   });
 
+  it("desktop: a blank money cell is the same plain dash as a blank text cell (never a narrower mono one)", () => {
+    render(<Harness />);
+    const dash = screen.getByText("—");
+    expect(dash.className).not.toMatch(/font-mono/);
+    expect(dash.className).toContain("text-ink-2");
+  });
+
   it("desktop: a start-aligned column after an end-aligned one keeps its distance (no `— —` running together)", () => {
     const cols: FactColumn[] = [
       { id: "qty", header: "Assets", align: "end" },

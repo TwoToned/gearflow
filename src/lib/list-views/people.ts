@@ -142,7 +142,9 @@ const CREW_STATUS: Record<CrewSource["listStatus"], StatusValue> = {
 
 // ─── Fact helpers: a blank fact is ABSENT (never "" or $0); each is one small branch ─
 
-const textFact = (label: string | null | undefined): Fact | undefined => (label ? { kind: "text", label } : undefined);
+// An empty cell is a blank fact (`—` on desktop, skipped on the phone's sub-line: `isBlankFact`), never an empty cell
+// beside a dashed money one (Suppliers once read `[blank] [blank] [blank] –` along a row).
+const textFact = (label: string | null | undefined): Fact => ({ kind: "text", label: label || "—" });
 const moneyFact = (amount: number | null | undefined): Fact | undefined => (amount == null ? undefined : { kind: "money", amount: amount > 0 ? amount : null });
 const tagsLabel = (tags: string[] | null | undefined): string | undefined => (tags?.length ? tags.join(", ") : undefined);
 const tagsOrUndefined = (tags: string[] | null | undefined): string[] | undefined => (tags?.length ? tags : undefined);
@@ -162,8 +164,9 @@ export function crewRowOf(m: CrewSource, menu?: ActionMenuSpec): LineRowData {
     status: textFact(CREW_STATUS[m.listStatus].label),
     next: textFact(crewNextLabel(m)),
     week: textFact(crewWeekLabel(m.daysThisWeek)),
-    // A rate the server did not send stays absent: never a zero, never a dash.
-    rate: m.defaultDayRate == null ? undefined : { kind: "money", amount: m.defaultDayRate },
+    // A rate the server did not send (below the pay line) stays absent, never a zero; the column is not drawn then.
+    // A member with no rate on file is a blank `—` like any empty cell.
+    rate: m.defaultDayRate === undefined ? undefined : { kind: "money", amount: m.defaultDayRate },
     phone: textFact(m.phone),
     email: textFact(m.email),
     type: textFact(crewTypeLabel(m.type)),

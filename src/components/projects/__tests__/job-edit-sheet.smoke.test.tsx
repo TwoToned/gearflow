@@ -21,6 +21,11 @@ const toastSuccess = vi.fn();
 let project: Record<string, unknown>;
 let impactRows: unknown[] = [];
 
+vi.mock("@/hooks/use-job-types", async () => {
+  const { resolveJobTypes } = await import("@/lib/project-type-labels");
+  const types = resolveJobTypes([]);
+  return { useJobTypes: () => types, useJobTypeWrites: () => ({}) };
+});
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace, back: vi.fn() }),
   usePathname: () => "/projects/p1",

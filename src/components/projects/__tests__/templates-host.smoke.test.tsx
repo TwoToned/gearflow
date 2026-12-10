@@ -18,6 +18,11 @@ const replace = vi.fn();
 const create = vi.fn(async () => ({ id: "tpl9" }));
 let query = "templates=new&tab=equipment";
 
+vi.mock("@/hooks/use-job-types", async () => {
+  const { resolveJobTypes } = await import("@/lib/project-type-labels");
+  const types = resolveJobTypes([]);
+  return { useJobTypes: () => types, useJobTypeWrites: () => ({}) };
+});
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace }),
   usePathname: () => "/projects",

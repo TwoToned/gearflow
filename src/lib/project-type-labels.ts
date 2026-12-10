@@ -1,19 +1,21 @@
 /**
- * The job TYPE words — ONE map for the Jobs list (filter + column) and the job
- * header's meta line (UX Phase 7). An unknown value falls back to the caller's
- * own formatting.
+ * The job TYPE words. The list is org-managed (Settings → Job types): the one definition, the built-in
+ * defaults and the label resolver live in `convex/lib/jobTypes.ts`; read an org's list with `useJobTypes`
+ * (`src/hooks/use-job-types.ts`). Never keep a second map of type labels.
  */
-export const PROJECT_TYPE_LABELS: Record<string, string> = {
-  DRY_HIRE: "Dry hire",
-  WET_HIRE: "Wet hire",
-  INSTALLATION: "Installation",
-  TOUR: "Tour",
-  CORPORATE: "Corporate",
-  THEATRE: "Theatre",
-  FESTIVAL: "Festival",
-  CONFERENCE: "Conference",
-  OTHER: "Other",
-};
+export {
+  DEFAULT_JOB_TYPE, JOB_TYPE_LABEL_MAX, defaultJobTypeKey, jobTypeLabel, jobTypeLabelProblem,
+  normaliseJobTypeLabel, resolveJobTypes, type JobType,
+} from "../../convex/lib/jobTypes";
 
-/** The same words as `{ value, label }` for a Select (the job form's Type). */
-export const PROJECT_TYPE_OPTIONS = Object.entries(PROJECT_TYPE_LABELS).map(([value, label]) => ({ value, label }));
+import type { JobType } from "../../convex/lib/jobTypes";
+
+/**
+ * A Select's options: the types still in the list, plus `keep` (the job's own type) when it was removed, so an
+ * edit never silently changes it. A removed type reads `Name (removed)`.
+ */
+export function jobTypeOptions(types: readonly JobType[], keep?: string | null): { value: string; label: string }[] {
+  return types
+    .filter((t) => !t.archived || t.key === keep)
+    .map((t) => ({ value: t.key, label: t.archived ? `${t.label} (removed)` : t.label }));
+}

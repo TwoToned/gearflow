@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultListState, parseListState } from "@/lib/list-url-state";
+import { resolveJobTypes } from "@/lib/project-type-labels";
 import {
   JOBS_SPEC,
   jobFilters,
@@ -167,12 +168,19 @@ describe("saved-view adapter and export", () => {
     expect(jobsBuiltInViews(undefined).map((b) => b.name)).toEqual(["Out this week", "Unquoted enquiries"]);
   });
 
-  it("drops unknown status/type values from the URL args", () => {
-    const args = jobsQueryArgs(parse("status=NOPE&type=BOGUS&date=bogus"), NOW);
+  it("drops unknown status values from the URL args; a type is any org key (the read matches exactly)", () => {
+    const args = jobsQueryArgs(parse("status=NOPE&type=custom_abc12345678&date=bogus"), NOW);
     expect(args.statusIn).toBeUndefined();
-    expect(args.typeIn).toBeUndefined();
+    expect(args.typeIn).toEqual(["custom_abc12345678"]);
     expect(args.dateFrom).toBeUndefined();
     expect(jobsQueryArgs(parse("status=QUOTED,NOPE"), NOW).statusIn).toEqual(["QUOTED"]);
+  });
+
+  it("prints the org's type label (a renamed built-in, a custom type) in the row and the export", () => {
+    const types = resolveJobTypes([{ key: "TOUR", label: "Touring" }, { key: "custom_abc12345678", label: "Wedding" }]);
+    expect(jobRowOf({ id: "a", projectNumber: "P-1", name: "J", type: "TOUR" }, { types }).facts.type).toEqual({ kind: "text", label: "Touring" });
+    expect(jobsCsv([{ id: "a", projectNumber: "P-1", name: "J", type: "custom_abc12345678" }], types)).toContain("Wedding");
+    expect(jobRowOf({ id: "a", projectNumber: "P-1", name: "J", type: "DRY_HIRE" }, {}).facts.type).toEqual({ kind: "text", label: "Dry hire" });
   });
 
   it("maps the PM filter to pmIn and shows the resolved name as the PM fact", () => {

@@ -29,7 +29,8 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { InlineNewClient, InlineNewLocation } from "./inline-create";
-import { PROJECT_TYPE_OPTIONS } from "@/lib/project-type-labels";
+import { DEFAULT_JOB_TYPE, defaultJobTypeKey, jobTypeOptions, type JobType } from "@/lib/project-type-labels";
+import { useJobTypes } from "@/hooks/use-job-types";
 import { fromDateStr, normalizeDate, shiftWindowWithRental, toDateStr } from "@/lib/project-form-dates";
 
 /**
@@ -169,13 +170,15 @@ export function useProjectFieldsState({
   const discountTouchedRef = useDiscountPrefill(form, clientId, selectedClient, project?.clientId);
   const { clientContacts, contactOptions } = useClientContactState(form, clientId, orgId, project?.clientId);
   useProjectCodePrefill(form, nextProjectNumber, prefillCode);
+  const jobTypes = useJobTypes(orgId);
+  useNewJobTypeDefault(form, jobTypes, isEditing);
 
   return {
     isEditing, isTemplate, initialManagerIds, managerIds, setManagerIds,
     discountLocked, discountLockReason, markDiscountTouched: () => { discountTouchedRef.current = true; },
     nextProjectNumber, setClientQuery, clients, clientOptions, locationOptions, orgTags,
     memberOptions, membersError, selectedClient, selectedClientName: selectedClient?.name,
-    clientContacts, contactOptions,
+    clientContacts, contactOptions, jobTypes,
   };
 }
 
@@ -259,6 +262,20 @@ function useProjectCodePrefill(form: FormApi, nextProjectNumber: string | null |
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nextProjectNumber]);
+}
+
+/**
+ * A NEW job starts on `Other`; when the org removed it (Settings → Job types), on the first type still in the
+ * list instead, so the create is never refused for a type nobody chose. An edit keeps the job's own type.
+ */
+function useNewJobTypeDefault(form: FormApi, types: readonly JobType[] | undefined, isEditing: boolean) {
+  const value = form.watch("type");
+  useEffect(() => {
+    if (isEditing || !types || value !== DEFAULT_JOB_TYPE) return;
+    if (types.some((t) => t.key === value && !t.archived)) return;
+    const next = defaultJobTypeKey(types);
+    if (next) form.setValue("type", next, { shouldDirty: false });
+  }, [form, types, value, isEditing]);
 }
 
 /** The wizard's availability extras around the rental calendar: dots, the line under it, and the visible month. */
@@ -346,7 +363,9 @@ function JobFields({ form, state }: { form: UseFormReturn<ProjectFormValues>; st
 /** Type · Job manager(s), then Tags: the rows under the dates (prototype §7c). */
 function TypeManagerFields({ form, state }: { form: UseFormReturn<ProjectFormValues>; state: ProjectFieldsState }) {
   const typeValue = form.watch("type");
-  const typeName = PROJECT_TYPE_OPTIONS.find((t) => t.value === typeValue)?.label;
+  // The types still in the list, plus the job's own type if it was removed since (an edit never changes it silently).
+  const typeOptions = jobTypeOptions(state.jobTypes ?? [], form.formState.defaultValues?.type);
+  const typeName = typeOptions.find((t) => t.value === typeValue)?.label;
   const { managerIds, setManagerIds, memberOptions } = state;
   return (
     <div className="mt-5 space-y-5">
@@ -354,8 +373,8 @@ function TypeManagerFields({ form, state }: { form: UseFormReturn<ProjectFormVal
       <Field label="Type">
         <Controller control={form.control} name="type" render={({ field }) => (
           <Select value={field.value} onValueChange={field.onChange}>
-            <SelectTrigger><SelectValue>{typeName ?? "Other"}</SelectValue></SelectTrigger>
-            <SelectContent>{PROJECT_TYPE_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+            <SelectTrigger><SelectValue>{typeName ?? "Choose a type"}</SelectValue></SelectTrigger>
+            <SelectContent>{typeOptions.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
           </Select>
         )} />
       </Field>

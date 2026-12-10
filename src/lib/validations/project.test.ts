@@ -108,9 +108,10 @@ describe("projectSchema", () => {
   });
 
   describe("type enum", () => {
-    it("rejects invalid type", () => {
-      const result = projectSchema.safeParse({ ...validMinimal, type: "WEDDING" });
-      expect(result.success).toBe(false);
+    it("accepts an org's own type key (the server checks it is in the org's list) but not an empty or oversized one", () => {
+      expect(projectSchema.safeParse({ ...validMinimal, type: "custom_abcdefghij1234567890" }).success).toBe(true);
+      expect(projectSchema.safeParse({ ...validMinimal, type: "" }).success).toBe(false);
+      expect(projectSchema.safeParse({ ...validMinimal, type: "x".repeat(65) }).success).toBe(false);
     });
 
     it("accepts all valid type values", () => {

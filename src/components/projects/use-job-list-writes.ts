@@ -11,6 +11,7 @@ import { useConfirmStatusGate } from "@/hooks/use-confirm-status-gate";
 import { useNativeProjectStatus, useProjectWrites } from "@/hooks/use-native-project-writes";
 import { runBulk, type BulkOutcome } from "@/lib/bulk-run";
 import { jobStatusLabel, jobsCsv, type JobSource } from "@/lib/list-views/jobs";
+import type { JobType } from "@/lib/project-type-labels";
 import { announceListWrite, listWriteTitle, plural } from "@/lib/list-write-toast";
 import { showError } from "@/lib/show-error";
 
@@ -42,7 +43,7 @@ function downloadCsv(csv: string, filename: string) {
  * `deleteNative`); nothing here is a new write. A reversible one toasts with
  * Undo from a single guarded closure (`announceListWrite`).
  */
-export function useJobListWrites(orgId: string | undefined, seen: Seen) {
+export function useJobListWrites(orgId: string | undefined, seen: Seen, types?: readonly JobType[]) {
   const statusWrites = useNativeProjectStatus(orgId);
   const projectWrites = useProjectWrites(orgId);
   const assignPm = useAssignPm(orgId);
@@ -157,7 +158,7 @@ export function useJobListWrites(orgId: string | undefined, seen: Seen) {
 
   function bulkExport(ids: string[]) {
     const rows = pick(ids);
-    downloadCsv(jobsCsv(rows), "jobs.csv");
+    downloadCsv(jobsCsv(rows, types), "jobs.csv");
     toast.success(`Exported ${plural(rows.length, "job")}`);
   }
 

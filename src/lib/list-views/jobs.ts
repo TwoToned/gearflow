@@ -13,7 +13,7 @@ import type { ActionMenuSpec, Fact, FactColumn, LineRowData, RowFlag } from "@/l
 import { projectStatusLabels } from "@/lib/status-labels";
 import { getStatusIntent } from "@/lib/status-colors";
 import { OUT_LABEL } from "@/lib/vocabulary";
-import { PROJECT_TYPE_LABELS } from "@/lib/project-type-labels";
+import { jobTypeLabel, type JobType } from "@/lib/project-type-labels";
 import { clientUnderJob } from "@/lib/row-names";
 
 // ─── Segments ────────────────────────────────────────────────────────────
@@ -63,7 +63,6 @@ export const JOBS_SPEC: ListUrlSpec = {
 
 // ─── Filter words ────────────────────────────────────────────────────────
 
-const TYPE_LABELS = PROJECT_TYPE_LABELS;
 
 export const JOB_STATUS_ORDER = [
   "ENQUIRY",
@@ -139,12 +138,14 @@ export function jobFilters(
   clientSearch: { value: string; onChange: (v: string) => void },
   /** Org members (user id + name): the PM filter's options. */
   pms: ClientOption[] = [],
+  /** The org's job types (`jobTypes.list`); a removed one stays filterable, marked. */
+  types: readonly JobType[] = [],
 ): ListFilterDef[] {
   const needle = clientSearch.value.trim().toLowerCase();
   const shown = needle ? clients.filter((c) => c.name.toLowerCase().includes(needle)) : clients;
   return [
     { key: "status", label: "Status", options: JOB_STATUS_ORDER.map((s) => ({ value: s, label: jobStatusLabel(s) })) },
-    { key: "type", label: "Type", options: Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label })) },
+    { key: "type", label: "Type", options: types.map((t) => ({ value: t.key, label: t.archived ? `${t.label} (removed)` : t.label })) },
     {
       key: "client",
       label: "Client",
@@ -187,6 +188,12 @@ function known(values: string[] | undefined, allowed: readonly string[]): string
   return kept && kept.length > 0 ? kept : undefined;
 }
 
+/** Type filter values a stored key could be (bounded); none left = no filter. */
+function typeKeys(values: string[] | undefined): string[] | undefined {
+  const kept = values?.filter((v) => v.length > 0 && v.length <= 64).slice(0, 50);
+  return kept && kept.length > 0 ? kept : undefined;
+}
+
 /** What `projects.listPage` is called with for a URL state. `now` is a mount-time snapshot. */
 export function jobsQueryArgs(state: ListUrlState, now: number) {
   const f = state.filters;
@@ -195,7 +202,8 @@ export function jobsQueryArgs(state: ListUrlState, now: number) {
     search: state.q.trim() || undefined,
     segment: state.seg,
     statusIn: known(f.status, JOB_STATUS_ORDER),
-    typeIn: known(f.type, Object.keys(TYPE_LABELS)),
+    // The org's own type keys: the list is per org, so only the shape is checked here (the read matches exactly).
+    typeIn: typeKeys(f.type),
     clientIn: f.client,
     pmIn: f.pm,
     includeCancelled: f.show?.includes("cancelled") ? true : undefined,
@@ -241,6 +249,8 @@ export interface JobExtras {
   phone?: boolean;
   /** The current year (from the page's stable clock): a date in any other year prints its year. */
   thisYear?: number;
+  /** The org's job types: the Type column's words. */
+  types?: readonly JobType[];
 }
 
 /**
@@ -290,7 +300,8 @@ function jobFacts(p: JobSource, extras: JobExtras, config: FormatConfig): Record
   const facts: Record<string, Fact> = { total: { kind: "money", amount: p.total ?? null } };
   const dates = dateFact(p, config, extras.thisYear);
   if (dates) facts.dates = dates;
-  if (p.type) facts.type = { kind: "text", label: TYPE_LABELS[p.type] ?? p.type };
+  const type = jobTypeLabel(p.type, extras.types);
+  if (type) facts.type = { kind: "text", label: type };
   if (extras.pmName) facts.pm = { kind: "text", label: extras.pmName };
   if (p.tags?.length) facts.tags = { kind: "text", label: p.tags.join(", ") };
   return facts;
@@ -327,7 +338,7 @@ export function jobsBuiltInViews(userId: string | undefined): UrlBuiltInView[] {
 // ─── Export ──────────────────────────────────────────────────────────────
 
 /** CSV of the selected jobs (read-only download; money is whole dollars as stored, blank stays blank). */
-export function jobsCsv(rows: JobSource[]): string {
+export function jobsCsv(rows: JobSource[], types?: readonly JobType[]): string {
   const head = ["Job #", "Name", "Client", "Status", "Type", "Start", "End", "Total", "Tags"];
   const iso = (ms?: number | null) => (ms ? new Date(ms).toISOString().slice(0, 10) : "");
   return toCsv(
@@ -337,7 +348,7 @@ export function jobsCsv(rows: JobSource[]): string {
       p.name,
       p.client?.name ?? "",
       jobStatusLabel(p.status ?? "ENQUIRY"),
-      p.type ? (TYPE_LABELS[p.type] ?? p.type) : "",
+      jobTypeLabel(p.type, types) ?? "",
       iso(p.rentalStartDate),
       iso(p.rentalEndDate),
       p.total == null ? "" : String(p.total),

@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 import { useFormatters } from "@/components/providers/format-provider";
 import { cn } from "@/lib/utils";
-import { PROJECT_TYPE_LABELS } from "@/lib/project-type-labels";
+import { jobTypeLabel } from "@/lib/project-type-labels";
+import { useJobTypes } from "@/hooks/use-job-types";
 import { rentalDayCount, rentalRangeLabel, rentalDatesLabel } from "@/lib/job-header";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { StatusWord } from "@/components/ui/status-word";
@@ -45,6 +46,7 @@ export function StepReview({
   onStartsAs: (s: StartStatus) => void;
   onEdit: (step: "who" | "what") => void;
 }) {
+  const jobTypes = useJobTypes();
   const rental = rentalDatesLabel(values.rentalStartDate as string | undefined, values.rentalEndDate as string | undefined);
   const hasDates = !!values.rentalStartDate;
   const short = data.lines.filter((l) => (data.overbooked[l.id]?.overBy ?? 0) > 0).length;
@@ -54,7 +56,7 @@ export function StepReview({
         <Row label="Name" value={values.name} />
         <Row label="Code" value={number ?? values.projectNumber} mono />
         <Row label="Client" value={[clientName, contactName].filter(Boolean).join(" · ") || undefined} />
-        <Row label="Type" value={values.type ? PROJECT_TYPE_LABELS[values.type] : undefined} />
+        <Row label="Type" value={jobTypeLabel(values.type, jobTypes)} />
         <Row label="Managers" value={managerNames?.length ? managerNames.join(", ") : managerCount ? `${managerCount} assigned` : undefined} />
         <Row label="Tags" value={values.tags?.length ? values.tags.join(", ") : undefined} />
       </Section>

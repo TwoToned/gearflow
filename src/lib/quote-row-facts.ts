@@ -12,6 +12,7 @@ export function quoteFactsLine(
     publishedAt?: number | null;
     acceptedAt?: number | null;
     acceptanceRef?: string | null;
+    recalledAt?: number | null;
   },
   recipientName: string | undefined,
   fmt: (ms: number) => string,
@@ -19,6 +20,8 @@ export function quoteFactsLine(
   const sentAt = quote.sentAt ?? quote.publishedAt ?? null;
   if (sentAt == null) return quote.effectiveStatus === "DRAFT" ? "never sent" : "";
   const parts = [`sent ${fmt(sentAt)}${recipientName ? ` to ${recipientName}` : ""}`];
+  // A recalled revision reads `Draft` beside its sent date: say why (`sent 10 Dec · recalled 10 Dec`).
+  if (quote.recalledAt != null) parts.push(`recalled ${fmt(quote.recalledAt)}`);
   if (quote.acceptedAt != null) parts.push(`accepted ${fmt(quote.acceptedAt)}`);
   if (quote.acceptanceRef) parts.push(`ref ${quote.acceptanceRef}`);
   return parts.join(" · ");

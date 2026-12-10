@@ -17,4 +17,7 @@ describe("quoteFactsLine", () => {
   test("a recalled draft keeps its sent date, and a sent quote with no known recipient omits `to`", () => {
     expect(quoteFactsLine({ effectiveStatus: "DRAFT", sentAt: 1 }, undefined, fmt)).toBe("sent d1");
   });
+  test("a recalled draft says when it was recalled, so `Draft` beside a sent date reads as one story", () => {
+    expect(quoteFactsLine({ effectiveStatus: "DRAFT", sentAt: 1, recalledAt: 2 }, "Priya Shah", fmt)).toBe("sent d1 to Priya Shah · recalled d2");
+  });
 });

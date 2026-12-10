@@ -857,11 +857,12 @@ export function DataTable<TData>({
 
   return (
     <FadeIn className="space-y-3">
-      {/* Toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:flex-wrap">
+      {/* Toolbar. One wrapping row on every width: search takes the phone's first line, the filter buttons
+          sit side by side under it. A column here stretched each filter into its own full-width pill. */}
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         {toolbarPrefix}
         {enableSearch && onSearchChange && (
-          <div className="relative flex-1 min-w-[200px]">
+          <div className="relative min-w-[200px] flex-1 basis-full sm:basis-auto">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted" />
             <Input
               placeholder={searchPlaceholder}

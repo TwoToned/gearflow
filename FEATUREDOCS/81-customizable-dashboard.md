@@ -122,6 +122,8 @@ The same eleven kinds, grid and per-user save, in a calmer skin:
   Q2): one progress line, and rows with a destination word (`Branding ›`).
   - The rows come from `useFinishSetupState` / `useActivationState`, with every row still
     derived from real org state.
+  - A done row's step words keep their width; the name after them (the first model, the first
+    job) takes what is left, right-aligned, and ellipsises first (`SetupRow`).
   - **Dismiss with Undo.** Dismiss acts on each visible half (`Promise.allSettled`). Its
     Undo calls `undismissNative` with exactly the ids that click created, even when the
     other half failed. A half that was already dismissed creates nothing, so Undo doesn't

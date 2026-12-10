@@ -70,7 +70,7 @@ async function dismissPanel(halves: SetupPanelHalf[], activation: SetupPanelHalf
   if (failed) throw failed.reason;
 }
 
-function SetupRow({ item }: { item: SetupPanelItem }) {
+export function SetupRow({ item }: { item: SetupPanelItem }) {
   return (
     <li className="break-inside-avoid">
       <Link
@@ -78,9 +78,11 @@ function SetupRow({ item }: { item: SetupPanelItem }) {
         className={cn("flex min-h-11 items-center gap-3 border-t border-line py-2 text-[13.5px]", focusRing, item.done ? "text-muted" : "text-ink")}
       >
         <span aria-hidden className={cn("size-2 shrink-0 rounded-full", item.done ? "bg-ok" : "bg-warn")} />
-        <span className={cn("min-w-0 flex-1 truncate", item.done && "line-through")}>{item.label}</span>
+        {/* The step's own words win the row: they keep their width and the name after them takes what is left (a long
+            model name once cut the step to `Add a piece of gear you…`). Without a name the step fills the row. */}
+        <span className={cn("min-w-0 truncate", item.done && item.meta ? "flex-initial" : "flex-1", item.done && "line-through")}>{item.label}</span>
         {/* A name (the first model, the first job), so the sans face: mono is for ids and tags. */}
-        {item.done && item.meta && <span className="truncate text-[12.5px] text-muted">{item.meta}</span>}
+        {item.done && item.meta && <span className="min-w-0 flex-1 basis-0 truncate text-right text-[12.5px] text-muted" title={item.meta}>{item.meta}</span>}
         <span className="shrink-0 whitespace-nowrap text-[12.5px] text-muted">{item.done ? "done" : `${item.where} ›`}</span>
       </Link>
     </li>

@@ -18,6 +18,7 @@
  * money). The stamped `internal` on each row is the DERIVED verdict, inherited ones included.
  */
 import { isUnpricedLine, softShort } from "@/lib/equipment-row-model";
+import { isUnpricedGroup } from "../../../convex/lib/unpricedLine";
 import { billsAsGroupExtra } from "../../../convex/lib/groupExtra";
 import { isTextLine } from "../../../convex/lib/textLine";
 import type { OverbookedInfo } from "@/lib/overbooking-core";
@@ -102,7 +103,7 @@ export function summarizeBucket(
     shortLines: shorts.filter((s) => s > 0).length,
     shortHard,
     // Members of a group are priced by its bundle, so only loose lines and the groups themselves count.
-    unpriced: lines.filter(isUnpricedLine).length + groups.filter((g) => !g.internal && num(g.price) == null).length,
+    unpriced: lines.filter(isUnpricedLine).length + groups.filter(isUnpricedGroup).length,
     internal: all.filter((i) => i.internal).length,
     amount,
     subHireCharge: hire.charge,

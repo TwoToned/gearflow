@@ -57,6 +57,8 @@ export function locationStatusWord(fill: number | null, stored: number): { label
 export interface LocationHealthInput {
   address: string | null;
   isBin: boolean;
+  /** Units stored here (assets + bulk + kits): an empty place has nothing to count. */
+  stored: number;
   labelState: "printed" | "not-printed";
   fill: number | null;
   children: { id: string; name: string; fill: number | null; labelState: "printed" | "not-printed" }[];
@@ -81,9 +83,10 @@ export function locationHealth(i: LocationHealthInput): LocationHealthRow[] {
     labelRow(i),
     kitRow(i),
     ...full.map((b): LocationHealthRow => ({ key: `full-${b.name}`, tone: "warn", title: `${b.name} is ${b.fill}% full`, fix: i.isBin ? undefined : { label: "Open bins", tab: "bins" } })),
-    // Flow has no stocktake record, so this can only ever say "not checked".
-    { key: "count", tone: "unknown", title: "Stocktake not checked", detail: "No count on record for this location." },
-    full.some((b) => b.fill > 100) ? null : { key: "capacity", tone: "pass", title: "No bin over capacity" },
+    // Flow has no stocktake record, so this can only ever say "not checked"; an empty place has nothing to count.
+    i.stored > 0 ? { key: "count", tone: "unknown", title: "Stocktake not checked", detail: "No count on record for this location." } : null,
+    // Only a place with bins (or a bin with a capacity) has a capacity to be over.
+    full.some((b) => b.fill > 100) || (i.isBin ? i.fill == null : i.children.length === 0) ? null : { key: "capacity", tone: "pass", title: "No bin over capacity" },
     i.address ? { key: "address", tone: "pass", title: "Address set" } : null,
   ];
   return rows.filter((r): r is LocationHealthRow => r != null).sort((a, b) => ORDER[a.tone] - ORDER[b.tone]);

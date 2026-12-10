@@ -92,7 +92,7 @@ function FilesTab({ location, onChanged }: { location: LocationDetail; onChanged
 
 function headerMeta(l: LocationDetail): string[] {
   const place = l.address ?? l.parent?.address;
-  return [locationTypeLabels[l.type] ?? l.type, place ?? (l.parent ? `Inside ${l.parent.name}` : null), l.parent ? null : plural(l.children.length, "bin")].filter((w): w is string => !!w);
+  return [locationTypeLabels[l.type] ?? l.type, place ?? (l.parent ? `Inside ${l.parent.name}` : null), l.parent || l.children.length === 0 ? null : plural(l.children.length, "bin")].filter((w): w is string => !!w);
 }
 
 function LocationView({ location, orgId, refetch }: { location: LocationDetail; orgId: string | undefined; refetch: () => void }) {

@@ -160,9 +160,10 @@ describe("wooCommerceIntegrationSchema", () => {
     }
   });
 
-  it("rejects invalid defaultProjectType", () => {
-    const result = wooCommerceIntegrationSchema.safeParse({ defaultProjectType: "WEDDING" });
-    expect(result.success).toBe(false);
+  it("accepts an org's own type key but not an empty or oversized one (the save action checks the org's list)", () => {
+    expect(wooCommerceIntegrationSchema.safeParse({ defaultProjectType: "custom_abcdefghij1234567890" }).success).toBe(true);
+    expect(wooCommerceIntegrationSchema.safeParse({ defaultProjectType: "" }).success).toBe(false);
+    expect(wooCommerceIntegrationSchema.safeParse({ defaultProjectType: "x".repeat(65) }).success).toBe(false);
   });
 
   // ---------------------------------------------------------------------------

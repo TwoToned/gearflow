@@ -33,11 +33,11 @@ export function useJobPaperworkWrites(orgId: string | undefined) {
     set: async (input: JobPaperworkInput): Promise<{ projectType: string; changed: boolean; auditId: string }> => {
       const parsed = jobPaperworkSchema.parse(input);
       const auditId = createId();
-      const r = await setM({ orgId: requireOrg(), projectType: parsed.projectType as never, categories: parsed.categories, actor: actor(), auditId, now: Date.now() });
+      const r = await setM({ orgId: requireOrg(), projectType: parsed.projectType, categories: parsed.categories, actor: actor(), auditId, now: Date.now() });
       return { ...r, auditId };
     },
     undo: async (projectType: string, auditId: string): Promise<void> => {
-      await undoM({ orgId: requireOrg(), projectType: projectType as never, auditId, now: Date.now(), actor: actor() });
+      await undoM({ orgId: requireOrg(), projectType, auditId, now: Date.now(), actor: actor() });
     },
   };
 }

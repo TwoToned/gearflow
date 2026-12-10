@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { PROJECT_TYPE_LABELS } from "@/lib/project-type-labels";
+import { JOB_TYPE_KEY_MAX } from "../../../convex/lib/jobTypes";
 import { PAPERWORK_CATEGORIES } from "../../../convex/lib/jobPaperwork";
 
 /**
@@ -9,7 +9,8 @@ import { PAPERWORK_CATEGORIES } from "../../../convex/lib/jobPaperwork";
  * `setNative` mirrors these bounds (R-8.6.2).
  */
 export const jobPaperworkSchema = z.object({
-  projectType: z.enum(Object.keys(PROJECT_TYPE_LABELS) as [string, ...string[]]),
+  // A key from the org's job type list (the server checks it is in that list).
+  projectType: z.string().min(1).max(JOB_TYPE_KEY_MAX),
   categories: z.array(z.enum(PAPERWORK_CATEGORIES)).max(PAPERWORK_CATEGORIES.length),
 });
 

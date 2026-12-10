@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JOB_TYPE_KEY_MAX } from "../../../convex/lib/jobTypes";
 
 /**
  * WooCommerce order-webhook payload (R-8.2.3): the trust-boundary schema for
@@ -66,10 +67,8 @@ export const wooCommerceIntegrationSchema = z.object({
   locationMetaKey: z.string().max(100).optional(),
   defaultLocationId: z.string().optional().or(z.literal("")),
   dateFormat: z.enum(["auto", "DD/MM/YYYY", "MM/DD/YYYY", "ISO"]).default("auto"),
-  defaultProjectType: z.enum([
-    "DRY_HIRE", "WET_HIRE", "INSTALLATION", "TOUR",
-    "CORPORATE", "THEATRE", "FESTIVAL", "CONFERENCE", "OTHER",
-  ]).default("DRY_HIRE"),
+  // A key from the org's job type list (Settings → Job types); the save action checks it is in that list.
+  defaultProjectType: z.string().min(1).max(JOB_TYPE_KEY_MAX).default("DRY_HIRE"),
   autoConfirmEnquiry: z.boolean().default(false),
   notifyUserIds: z.array(z.string()).default([]),
 });

@@ -123,17 +123,12 @@ export const ProjectStatus = v.union(
   v.literal("INVOICED"),
   v.literal("CANCELLED"),
 );
-export const ProjectType = v.union(
-  v.literal("DRY_HIRE"),
-  v.literal("WET_HIRE"),
-  v.literal("INSTALLATION"),
-  v.literal("TOUR"),
-  v.literal("CORPORATE"),
-  v.literal("THEATRE"),
-  v.literal("FESTIVAL"),
-  v.literal("CONFERENCE"),
-  v.literal("OTHER"),
-);
+/**
+ * A job's TYPE key. Org-managed (Settings → Job types, `convex/lib/jobTypes.ts`): a built-in key
+ * (`DRY_HIRE` …) or an org's own `custom_<cuid>`. The value is checked against the org's list on write
+ * (`assertJobTypeAssignable`), not by this validator, because the list is per org.
+ */
+export const ProjectType = v.string();
 export const LineItemType = v.union(
   v.literal("EQUIPMENT"),
   v.literal("SERVICE"),

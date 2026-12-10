@@ -1629,7 +1629,9 @@ export default defineSchema({
     // fallback for projects where it's still unset (getProjectWindow's coalesce).
     .index("by_organizationId_projectStartDate", ["organizationId", "projectStartDate"])
     .index("by_isTemplate", ["isTemplate"])
-    .index("by_organizationId_status", ["organizationId", "status"]),
+    .index("by_organizationId_status", ["organizationId", "status"])
+    // Job types (Settings → Job types): "does any job still use this type" for the Undo of an add.
+    .index("by_organizationId_type", ["organizationId", "type"]),
   // (No project search index: the app never picks a project in a combobox — projects
   // are created/edited, never selected — so its `convex/search.ts` query was removed
   // 2026-07-07. Re-add both alongside a real single-select project picker.)
@@ -2403,6 +2405,22 @@ export default defineSchema({
     .index("by_projectId", ["projectId"])
     .index("by_fileId", ["fileId"])
     .index("by_projectId_fileId", ["projectId", "fileId"]),
+
+  // JobTypes — an org's job type list (Settings → Job types). Holds ONLY what differs from the
+  // built-in defaults in `convex/lib/jobTypes.ts`: a built-in key = that type renamed and/or removed,
+  // any other key = a type the org added. Absent = the built-in default (no seeding, no backfill).
+  // A job stores the KEY; "remove" is `archived: true` (jobs that have it keep it). One writer:
+  // `convex/jobTypes.ts`, each write with an exact ids-only Undo.
+  jobTypes: defineTable({
+    organizationId: v.string(),
+    key: v.string(),
+    label: v.optional(v.string()),
+    archived: v.optional(v.boolean()),
+    createdAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_organizationId", ["organizationId"])
+    .index("by_organizationId_key", ["organizationId", "key"]),
 
   // JobTypePaperwork — the file categories a job TYPE requires before it is
   // paperwork-ready (owner decision 2026-12-02). One row per (org, type) that

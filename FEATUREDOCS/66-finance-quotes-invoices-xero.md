@@ -1805,7 +1805,7 @@ the total four times and the same "nothing invoiced yet" fact three ways.
   disabled): quote ⋯ = View, Send… (the open live draft only), Rename, Mark accepted, Chase,
   Declined, Recall, Delete permanently (owner, recalled drafts); invoice ⋯ = **Issue…** (draft),
   **Credit note…** (issued, not already credited, `invoice:create`), Delete draft, Void,
-  Delete permanently. `Record payment` and `Push to Xero` deliberately stay on the invoice row.
+  Delete permanently. `Record payment` and `Push to Xero` deliberately stay on the invoice row. A paid invoice offers no `Record payment`. On a phone each quote and invoice row stacks: the word, the number and the total on the first line, the tags and dates under it, the verbs wrapping below. In the Ledger, `Create quote vN+1` is a quiet text button under the quote revisions, not an outline button above them.
   The page-level `Create quote vN+1` stays in the quote list's head; `Send quote vN` is the money line's next step.
 - **One status word per invoice** (`invoicePillState`, `convex/lib/invoiceOverdue.ts`; D56:
   Void · Credit · Draft · Paid · **Overdue** · Part paid · Issued) as a dot and a word, with a

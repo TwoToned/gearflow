@@ -129,13 +129,15 @@ export function InvoiceRow({
 
   return (
     <li className="border-t border-line py-2.5 text-table-cell first:border-t-0">
-      <div className="flex items-center justify-between gap-2">
+      {/* Phone: the facts take the full width and the verbs wrap under them; side by side they crushed the facts. */}
+      <div className="flex items-center justify-between gap-2 max-md:flex-col max-md:items-stretch">
         <InvoiceRowFacts inv={inv} now={now} datesLine={datesLine} xeroLinked={xeroLinked} />
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 max-md:flex-wrap">
           <InvoiceDocumentAction invoice={inv} projectId={projectId} />
           <InvoiceRowLinks
             status={inv.status}
+            owing={balanceRemaining > 0.005}
             invoiceId={inv.id}
             xeroLinked={xeroLinked}
             xeroSyncStatus={inv.xeroSyncStatus}
@@ -155,14 +157,18 @@ function InvoiceRowFacts({ inv, now, datesLine, xeroLinked }: { inv: InvoiceRowD
   // A draft has no number yet: it is titled by its kind (`Deposit (draft)`), never the raw enum.
   const title = inv.invoiceNumber ?? `${kindTag.split(" ")[0]} (draft)`;
   return (
+    // Phone: the word, the number and the total share the first line (`order-first` on those three);
+    // the tags and dates wrap under them rather than leaving the total alone on a line of its own.
     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-      <StatusWord status={invoiceStatusWord(inv, now)} />
-      <span className="font-medium text-ink">{title}</span>
+      <StatusWord status={invoiceStatusWord(inv, now)} className="max-md:order-first" />
+      <span className="font-medium text-ink max-md:order-first">{title}</span>
       <Badge status="neutral">{kindTag}</Badge>
       <InvoiceXeroSyncBadge status={inv.xeroSyncStatus} error={inv.lastSyncError} issued={inv.status === "ISSUED" || inv.status === "VOID"} xeroLinked={xeroLinked} />
       {datesLine && <span className="text-caption text-muted">{datesLine}</span>}
       {/* The total is mono and right-aligned (a credit note reads negative on its own). */}
-      <span className="ml-auto tabular-nums text-faint">{formatCurrency(inv.total)}</span>
+      <span className="ml-auto tabular-nums text-faint max-md:order-first">{formatCurrency(inv.total)}</span>
+      {/* Phone: end the first line after the total, so nothing squeezes in beside it. */}
+      <span aria-hidden="true" className="hidden h-0 basis-full max-md:order-first max-md:block" />
     </div>
   );
 }
@@ -187,12 +193,15 @@ function InvoiceXeroSyncBadge({ status, error, issued, xeroLinked }: { status?: 
 /** `Record payment` and `Push to Xero` stay on the row (owner ruling Q7); `Issue` moved to ⋯. */
 function InvoiceRowLinks({
   status,
+  owing,
   invoiceId,
   xeroLinked,
   xeroSyncStatus,
   onRecordPaymentRequest,
 }: {
   status: string;
+  /** Anything left to pay: a paid invoice offers no `Record payment` (it would only overpay). */
+  owing: boolean;
   invoiceId: string;
   xeroLinked: boolean;
   xeroSyncStatus?: string;
@@ -201,11 +210,13 @@ function InvoiceRowLinks({
   if (status !== "ISSUED") return null;
   return (
     <>
-      <CanDo resource="invoice" action="record_payment">
-        <Button type="button" variant="line" size="sm" onClick={onRecordPaymentRequest}>
-          <Wallet className="h-3.5 w-3.5" /> Record payment
-        </Button>
-      </CanDo>
+      {owing && (
+        <CanDo resource="invoice" action="record_payment">
+          <Button type="button" variant="line" size="sm" onClick={onRecordPaymentRequest}>
+            <Wallet className="h-3.5 w-3.5" /> Record payment
+          </Button>
+        </CanDo>
+      )}
       {xeroLinked && (
         <CanDo resource="invoice" action="xero_push">
           <PushToXeroButton invoiceId={invoiceId} alreadySynced={xeroSyncStatus === "SYNCED"} />

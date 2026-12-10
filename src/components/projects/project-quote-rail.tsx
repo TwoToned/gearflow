@@ -312,18 +312,21 @@ export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, pr
   } = resolveQuoteRailVersionState(quotes, versionContext, liveQuoteForPromote);
 
   return (
-    <div className="space-y-2">
-      <QuoteRailHeader
-        revision={revision}
-        liveRevision={liveRevision}
-        hasOpenDraft={hasOpenDraft}
-        onSend={() => setSendOpen(true)}
-        onCreateNextVersion={() => newVersionMutation.mutate(undefined)}
-        creatingNextVersion={newVersionMutation.isPending}
-        viewingVersion={viewingVersion}
-        viewedVersionQuoteWritable={viewedVersionQuoteWritable}
-        inLedger={!!inLedger}
-      />
+    <div className={inLedger ? "flex flex-col gap-2" : "space-y-2"}>
+      {/* In the Ledger the header's verb sits UNDER the revisions (`order-last`), not floating above them. */}
+      <div className={inLedger ? "order-last" : undefined}>
+        <QuoteRailHeader
+          revision={revision}
+          liveRevision={liveRevision}
+          hasOpenDraft={hasOpenDraft}
+          onSend={() => setSendOpen(true)}
+          onCreateNextVersion={() => newVersionMutation.mutate(undefined)}
+          creatingNextVersion={newVersionMutation.isPending}
+          viewingVersion={viewingVersion}
+          viewedVersionQuoteWritable={viewedVersionQuoteWritable}
+          inLedger={!!inLedger}
+        />
+      </div>
 
       <MultipleVersionsQuotedNotice count={outWithClientCount} />
 
@@ -460,17 +463,22 @@ function QuoteRailHeader({
 }) {
   // In the Ledger the next step already offers `Send quote vN`: the header would only repeat it.
   if (inLedger && !viewingVersion && hasOpenDraft) return null;
+  // In the Ledger the verb is a quiet text button under the revisions (it is not the next step), never
+  // a lone outline button floating on its own line above them.
+  const variant = inLedger ? "ghost" : "line";
   return (
     // Phone: the verb goes under the explainer, right-aligned, instead of pushing off the screen edge.
-    <div className="flex items-center justify-between max-md:flex-col max-md:items-end max-md:gap-2">
+    <div className={inLedger ? "flex" : "flex items-center justify-between max-md:flex-col max-md:items-end max-md:gap-2"}>
       {/* No `Quotes` heading: the Finance tab's Quotes word and the dialog's title already name it. */}
-      <div className="min-w-0 max-md:self-stretch">
-        {!inLedger && <p className="t-micro text-faint">Sending freezes pricing at that revision. Flow generates the PDF; it does not email the client.</p>}
-      </div>
+      {!inLedger && (
+        <div className="min-w-0 max-md:self-stretch">
+          <p className="t-micro text-faint">Sending freezes pricing at that revision. Flow generates the PDF; it does not email the client.</p>
+        </div>
+      )}
       <CanDo resource="invoice" action="publish">
         {viewingVersion ? (
           viewedVersionQuoteWritable && (
-            <Button type="button" variant="line" size="sm" onClick={onSend}>
+            <Button type="button" variant={variant} size="sm" onClick={onSend}>
               <Send className="h-3.5 w-3.5" /> Send v{viewingVersion.number}&rsquo;s quote
             </Button>
           )
@@ -481,7 +489,7 @@ function QuoteRailHeader({
             <Send className="h-3.5 w-3.5" /> Send quote v{liveRevision}
           </Button>
         ) : (
-          <Button type="button" variant="line" size="sm" loading={creatingNextVersion} onClick={onCreateNextVersion}>
+          <Button type="button" variant={variant} size="sm" loading={creatingNextVersion} onClick={onCreateNextVersion}>
             <FileText className="h-3.5 w-3.5" /> Create quote v{revision + 1}
           </Button>
         )}
@@ -847,11 +855,12 @@ function QuoteRevisionRow({
 
   return (
     <li className="flex flex-col gap-1.5 border-t border-line py-2.5 text-table-cell first:border-t-0">
-      <div className="flex items-center justify-between gap-2">
+      {/* Phone: the facts take the full width and the verbs go under them; side by side they crushed the facts. */}
+      <div className="flex items-center justify-between gap-2 max-md:flex-col max-md:items-stretch">
         <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={onView}>
           <RevisionMeta quote={quote} isLive={isLive} now={now} allProjectVersions={allProjectVersions} recipientName={recipientName} />
         </button>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 max-md:flex-wrap">
           <QuoteDocumentAction quote={quote} projectId={projectId} />
           <QuoteRowActions
             quote={quote}
@@ -996,15 +1005,17 @@ function RevisionMeta({
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       {/* A dot and a human word (D91), never the raw enum. A SUPERSEDED revision is
           an outline dot: a dead revision doesn't earn a filled shape. */}
+      {/* Phone: the word, the version, Live and the total share the first line (`order-first`); the facts wrap under. */}
       <StatusWord
         status={{ label: quoteStatusLabel(quote.effectiveStatus), intent: quoteStatusIntent(quote.effectiveStatus), outline: isSuperseded }}
+        className="max-md:order-first"
       />
-      <span className="font-medium text-ink">v{quote.version}</span>
+      <span className="font-medium text-ink max-md:order-first">v{quote.version}</span>
       {/* "Live" (decision 13, design doc) — never "Latest": a promoted older
           version can sit above a newer one, so a recency word would fight
           what's on screen. */}
       {/* A dot-word, as the Versions tab draws `Live`: never a filled chip (D91). */}
-      {isLive && <StatusWord status={{ label: "Live", intent: "success" }} className="text-caption" />}
+      {isLive && <StatusWord status={{ label: "Live", intent: "success" }} className="text-caption max-md:order-first" />}
       <ProjectVersionTag show={allProjectVersions.length > 1} number={projectVersionNumber} />
       {quote.label && <span className="truncate text-faint">&ldquo;{quote.label}&rdquo;</span>}
       {(() => {
@@ -1013,7 +1024,9 @@ function RevisionMeta({
       })()}
       {quote.effectiveStatus === "SENT" && quote.validUntil != null && <ValidityLabel validUntil={quote.validUntil} now={now} />}
       {/* The frozen total sits at the right edge, in mono. */}
-      {total != null && <span className="ml-auto tabular-nums text-faint">{formatCurrency(total)}</span>}
+      {total != null && <span className="ml-auto tabular-nums text-faint max-md:order-first">{formatCurrency(total)}</span>}
+      {/* Phone: end the first line after the total, so nothing squeezes in beside it. */}
+      <span aria-hidden="true" className="hidden h-0 basis-full max-md:order-first max-md:block" />
     </div>
   );
 }

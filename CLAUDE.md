@@ -1015,7 +1015,9 @@ trailing count is a `count` source ON its NAV row (`src/lib/nav-counts.ts`), rea
 every `navCounts.get` source is role-checked on the server (`callerMayRead`). The org switcher
 is the sidebar head (`useOrgSwitch` — ONE `setActive` closure, the Undo toast reuses
 it); the user menu is personal. Top-bar titles come from `buildTrail`: a detail page
-names its record via `<PageMeta title>`/`useBreadcrumbs`, never a raw id.
+names its record via `<PageMeta title>`/`useBreadcrumbs`, never a raw id. The browser tab
+title is that same last segment, written ONLY by `TopBar` (it re-applies it when Next's streamed root
+metadata rewrites `<title>`): never set `document.title` anywhere else.
 
 **The phone header's identity line and ⋯ are ONE mechanism** (`src/components/layout/shell-header.tsx`): a page publishes
 them with `usePhoneHeader({ identity, menu })` or the same two props on `<PageMeta>`; the top bar renders them

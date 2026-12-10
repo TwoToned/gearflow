@@ -1521,8 +1521,8 @@ once per click and adds no guard of its own; never derive a second reverse mutat
   `excludedReasons` written by `setAccessoryExcludedNative` (the Equipment tab's own plan field, no new storage), its
   Undo reads its own audit row (`accessorySkip` marker) and re-runs the packed gate. A Move-to-case / drag Undo
   (`undoMoveUnitsNative`) reads `metadata.moves` of the forward row: never accept a "restore to" from the client.
-- **`StageActionBar` is the persistent verbs row (above the table, always present):** `Deploy all · n` /
-  `Receive all · n` / `De-prep all · n` run the existing handlers over every line, `Prep ▾` is disabled with
+- **`StageActionBar` is the persistent verbs row (above the table, always present):** `Deploy all` /
+  `Receive all` / `De-prep all` (no count: the stage strip's line count is the one number) run the existing handlers over every line, `Prep ▾` is disabled with
   nothing ticked. The Out verb is `Receive`. The active case is chosen by `CaseChips` (never a dropdown in
   the scan input); a Prepped drop onto a case head is `useMoveToCase().dropOnCase`, the dialog's own write.
 

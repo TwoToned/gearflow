@@ -1,12 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 
 import { ActivityTimeline } from "@/components/activity/activity-timeline";
 import { Block, Overline, linkBtn } from "@/components/assets/model-record/model-facts";
+import { RecordChecks, type RecordCheckRow } from "@/components/assets/model-record/record-checks";
 import { useFormatters } from "@/components/providers/format-provider";
-import { Button } from "@/components/ui/button";
 import { locationHeadline, locationHealth, type LocationHealthRow, type LocationTabKey } from "@/lib/location-record";
 import { locationTypeLabels } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
@@ -27,30 +26,13 @@ function healthOf(l: LocationDetail): LocationHealthRow[] {
   });
 }
 
-function Checks({ rows, openTab, onLabels }: { rows: LocationHealthRow[]; openTab: (t: LocationTabKey) => void; onLabels?: () => void }) {
-  const [all, setAll] = useState(false);
-  const todo = rows.filter((r) => r.tone !== "pass");
-  const clear = rows.filter((r) => r.tone === "pass");
-  const shown = all ? todo : todo.slice(0, 4);
-  return (
-    <>
-      {shown.length > 0 ? (
-        <ul className="mt-3 divide-y divide-line border-y border-line">
-          {shown.map((r) => (
-            <li key={r.key} className="flex min-h-11 items-center gap-3 py-1.5">
-              <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", r.tone === "error" ? "bg-t-out" : r.tone === "unknown" ? "bg-muted" : "bg-warn")} />
-              <span className="min-w-0 flex-1 text-table-cell text-ink">{r.title}{r.detail ? <span className="text-muted"> · {r.detail}</span> : null}</span>
-              {r.fix && (r.fix.tab || (r.fix.verb === "labels" && onLabels)) ? (
-                <Button variant="ghost" size="sm" className="text-muted" onClick={() => (r.fix?.tab ? openTab(r.fix.tab) : onLabels?.())}>{r.fix.label} ›</Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {todo.length > 4 ? <button type="button" className={cn(linkBtn, "mt-2 text-muted")} onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `and ${todo.length - 4} more`} ›</button> : null}
-      {clear.length > 0 ? <p className="mt-2 text-caption text-muted">{clear.length} {todo.length ? "checks clear" : "checks"} · {clear.map((c) => c.title).join(" · ")}</p> : null}
-    </>
-  );
+/** The location's checks with each fix wired to the tab that owns it (or the labels verb). */
+function locationCheckRows(rows: LocationHealthRow[], openTab: (t: LocationTabKey) => void, onLabels?: () => void): RecordCheckRow[] {
+  return rows.map((r) => {
+    const fix = r.fix;
+    const run = fix?.tab ? () => openTab(fix.tab!) : fix?.verb === "labels" ? onLabels : undefined;
+    return { ...r, action: fix && run ? { label: fix.label, onSelect: run } : null };
+  });
 }
 
 /** `Now`, `Last movement`, `Place`: the same three facts the rail prints on every other tab. */
@@ -105,7 +87,7 @@ export function LocationOverview({ location, openTab, onLabels }: { location: Lo
       <section>
         <h2 className={cn("font-display text-page-title font-extrabold leading-tight text-ink", blocked && "text-t-out")}>{head}</h2>
         <p className="mt-0.5 text-table-cell text-muted">{lead}</p>
-        <Checks rows={rows} openTab={openTab} onLabels={onLabels} />
+        <RecordChecks rows={locationCheckRows(rows, openTab, onLabels)} />
       </section>
       <LocationFacts location={location} />
       <Identity location={location} />

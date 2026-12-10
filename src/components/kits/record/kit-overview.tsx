@@ -1,13 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 
 import { ActivityTimeline } from "@/components/activity/activity-timeline";
-import { Block, Overline, linkBtn } from "@/components/assets/model-record/model-facts";
+import { Block, Overline } from "@/components/assets/model-record/model-facts";
+import { RecordChecks, type RecordCheckRow } from "@/components/assets/model-record/record-checks";
 import { KitAllocationPanel } from "@/components/kits/kit-allocation-panel";
 import { useFormatters } from "@/components/providers/format-provider";
-import { Button } from "@/components/ui/button";
 import type { NativeKitDetail } from "@/lib/kit-detail-reconstruct";
 import { kitHeadline, kitHealth, type KitHealthRow } from "@/lib/kit-record";
 import { conditionLabels, formatLabel } from "@/lib/status-labels";
@@ -18,30 +17,13 @@ function healthOf(kit: NativeKitDetail): KitHealthRow[] {
   return kitHealth({ state: kit.state, condition: kit.condition });
 }
 
-function Checks({ rows, openTab, onMarkComplete }: { rows: KitHealthRow[]; openTab: (t: "contents" | "checks") => void; onMarkComplete?: () => void }) {
-  const [all, setAll] = useState(false);
-  const todo = rows.filter((r) => r.tone !== "pass");
-  const clear = rows.filter((r) => r.tone === "pass");
-  const shown = all ? todo : todo.slice(0, 4);
-  return (
-    <>
-      {shown.length > 0 ? (
-        <ul className="mt-3 divide-y divide-line border-y border-line">
-          {shown.map((r) => (
-            <li key={r.key} className="flex min-h-11 items-center gap-3 py-1.5">
-              <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", r.tone === "error" ? "bg-t-out" : r.tone === "unknown" ? "bg-muted" : "bg-warn")} />
-              <span className="min-w-0 flex-1 text-table-cell text-ink">{r.title}{r.detail ? <span className="text-muted"> · {r.detail}</span> : null}</span>
-              {r.fix && (r.fix.tab || onMarkComplete) ? (
-                <Button variant="ghost" size="sm" className="text-muted" onClick={() => (r.fix?.tab ? openTab(r.fix.tab) : onMarkComplete?.())}>{r.fix.label} ›</Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {todo.length > 4 ? <button type="button" className={cn(linkBtn, "mt-2 text-muted")} onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `and ${todo.length - 4} more`} ›</button> : null}
-      {clear.length > 0 ? <p className="mt-2 text-caption text-muted">{clear.length} {todo.length ? "checks clear" : "checks"} · {clear.map((c) => c.title).join(" · ")}</p> : null}
-    </>
-  );
+/** The kit's checks with each fix wired to the tab that owns it (or Mark complete). */
+function kitCheckRows(rows: KitHealthRow[], openTab: (t: "contents" | "checks") => void, onMarkComplete?: () => void): RecordCheckRow[] {
+  return rows.map((r) => {
+    const fix = r.fix;
+    const run = fix?.tab ? () => openTab(fix.tab!) : onMarkComplete;
+    return { ...r, action: fix && run ? { label: fix.label, onSelect: run } : null };
+  });
 }
 
 /** `Now`, `Condition`, `Value`: the same facts the rail prints on every other tab. Cost is absent for a `noFinancials` caller. */
@@ -91,7 +73,7 @@ export function KitOverview({ kit, retired, openTab, onMarkComplete }: { kit: Na
       <section>
         <h2 className={cn("font-display text-page-title font-extrabold leading-tight text-ink", blocked && "text-t-out")}>{head}</h2>
         <p className="mt-0.5 text-table-cell text-muted">{lead}</p>
-        {retired ? null : <Checks rows={rows} openTab={openTab} onMarkComplete={onMarkComplete} />}
+        {retired ? null : <RecordChecks rows={kitCheckRows(rows, openTab, onMarkComplete)} />}
       </section>
       <KitFacts kit={kit} />
       <Identity kit={kit} />

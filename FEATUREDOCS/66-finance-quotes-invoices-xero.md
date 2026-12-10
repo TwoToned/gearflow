@@ -1269,12 +1269,11 @@ the correct net figure.
 
 Every level of the cascade above has a write path + form field:
 
-- **Category default** — `categories.xeroAccountCode`, a labelled "Xero
-  coding" section (border-separated, not just a bare field) on the category
-  create/edit dialog (`src/components/assets/category-manager.tsx`) — this
-  dialog has no `SmartFormSection`-style layout the way model/kit forms do,
-  so the field needs its own visual heading to not blend into the plain
-  field list around it.
+- **Category default** — `categories.xeroAccountCode`, the `Xero account`
+  field on the category edit sheet (`src/components/assets/category/category-sheet.tsx`,
+  `categoriesEditWrites.editNative`, which sends only what changed). The old
+  `category-manager.tsx` dialog (unused, and a full-replace save that cleared
+  the code) was deleted in UX sweep 23.
 - **Model defaults** — `models.xeroRentalAccountCode`/`xeroSaleAccountCode`,
   a "Xero coding" `SmartFormSection` on `src/components/assets/model-form.tsx`
   (rental and sale are independent — a kit-parent line reads `kits.xeroAccountCode`

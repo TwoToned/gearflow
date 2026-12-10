@@ -25,6 +25,7 @@ vi.mock("@/hooks/use-locations", () => ({ useLocations: () => [] }));
 vi.mock("@/components/layout/page-meta", () => ({ PageMeta: () => null }));
 vi.mock("@/components/locations/location-sheet-host", () => ({ LocationSheetHost: () => null }));
 vi.mock("@/components/activity/activity-timeline", () => ({ ActivityTimeline: () => <div>activity timeline</div> }));
+vi.mock("@/hooks/use-activity-log", () => ({ useEntityActivityLog: () => ({ data: { items: [] }, isLoading: false }) }));
 vi.mock("@/components/media/media-uploader", () => ({ MediaUploader: () => <div>uploader</div> }));
 
 import { LocationDetailPage } from "@/components/locations/record/location-detail";

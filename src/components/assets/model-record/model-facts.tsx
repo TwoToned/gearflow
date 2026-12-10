@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { ActivityTimeline } from "@/components/activity/activity-timeline";
+import { RecentBlock as RecordRecent } from "@/components/people/record-overview";
 import { CanDo } from "@/components/auth/permission-gate";
 import { ModelAccessoriesManager } from "@/components/assets/model-accessories-manager";
 import { ModelCustomAccessoriesManager } from "@/components/assets/model-custom-accessories-manager";
@@ -143,10 +143,7 @@ export function AccessoriesBlock({ model, onChanged, compact }: { model: ModelDe
   );
 }
 
+/** The model's Recent: the one record `RecentBlock` (muted lines). A model has no History tab, so no link. */
 export function RecentBlock({ modelId, limit = 4 }: { modelId: string; limit?: number }) {
-  return (
-    <Block title="Recent">
-      <ActivityTimeline entityType="model" entityId={modelId} limit={limit} />
-    </Block>
-  );
+  return <RecordRecent entityType="model" entityId={modelId} limit={limit} />;
 }

@@ -814,7 +814,7 @@ quoted / per-job totals come from `clientAccount` (`canSeeJobCost`, the Clients 
 gear…` is the header edit to RECEIVED (`orderStatusMachine`), not a second write.
 
 **Record Overview and History are ONE kit** (`src/components/people/record-overview.tsx`, `record-history.tsx`): every
-record composes `OverviewHero` / `FactsBand` / `OverviewRows` / `NotesBlock` / `RecentBlock` and a per-record `RailBlock`
+record composes `OverviewHero` / `FactsBand` / `OverviewRows` / `NotesBlock` / `RecentBlock` (also the model, kit and location Recent) and a per-record `RailBlock`
 rail; never hand-build a second Overview. A note is an entity comment thread (`collaboration.createThread`); the crew
 calendar feed is a dialog from ⋯, not a tab. FEATUREDOCS/22 "Record Overview, rail, History…".
 

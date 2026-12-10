@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { ActivityTimeline } from "@/components/activity/activity-timeline";
+import { RecentBlock } from "@/components/people/record-overview";
 import { Block, Overline, linkBtn } from "@/components/assets/model-record/model-facts";
 import { RecordChecks, type RecordCheckRow } from "@/components/assets/model-record/record-checks";
 import { useFormatters } from "@/components/providers/format-provider";
@@ -92,7 +92,7 @@ export function LocationOverview({ location, openTab, onLabels }: { location: Lo
       </section>
       <LocationFacts location={location} />
       <Identity location={location} />
-      <Block title="Recent"><ActivityTimeline entityType="location" entityId={location.id} limit={4} /></Block>
+      <RecentBlock entityType="location" entityId={location.id} onHistory={() => openTab("history")} />
     </div>
   );
 }

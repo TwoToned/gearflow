@@ -588,6 +588,9 @@ line-item design.
 ## Categories
 - **Routes**: `/assets/categories` (list table), `/assets/categories/[id]` (detail page)
 - **Hierarchy**: Self-referential `parentId` on Category model. Table view indents children under parents.
+- **Record Overview** says each fact once: the header carries the parent (absent at top level, never `Top level`),
+  the model count and a non-zero kit count; the columns add only subcategories, the parent as a link, tags and the T&T
+  default for its models, each absent when unset (never `None set`); the rail keeps only the T&T default.
 - **List row ⋯** (`buildCategoryListRowActions`, `src/lib/row-actions/category-record.ts`): the record page's OWN verbs, so
   the two cannot disagree. `Add subcategory…` (top level only; the list's dialog is create-only), `Edit…` (opens the
   record's edit sheet, `?edit=1`), and the record's `Delete…` with the same confirm, through the ONE

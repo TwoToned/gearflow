@@ -93,13 +93,13 @@ describe("CategoryRecord", () => {
     render(<CategoryRecord id="c1" orgId="org1" />);
     expect(screen.getAllByText("1 model without rates").length).toBeGreaterThan(0);
     expect(screen.getByText("Class II · every 6 months")).toBeTruthy();
-    expect(screen.getByText("Its own models, unless a model sets its own")).toBeTruthy();
   });
 
-  it("a category with no default says so", () => {
+  it("a category with no default has no T&T column (absent, never `None set`)", () => {
     data.detail = detail({ defaultEquipmentClass: null, defaultTestIntervalMonths: null });
     render(<CategoryRecord id="c1" orgId="org1" />);
-    expect(screen.getByText("None set")).toBeTruthy();
+    expect(screen.queryByText("None set")).toBeNull();
+    expect(screen.queryByText("Test & tag default")).toBeNull();
   });
 
   it("Models lists each model (No rate flagged); `Including subcategories` re-asks the read with it", async () => {

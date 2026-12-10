@@ -21,21 +21,17 @@ function specRows(asset: Asset): IdentityRow[] {
   return pairs.map(([label, value]) => ({ label, value }));
 }
 
-function testTagRow(asset: Asset): IdentityRow[] {
-  const t = asset.testTagAsset;
-  if (!t || t.isActive === false) return [];
-  const next = t.nextDueDate ? ` · next ${formatDate(t.nextDueDate)}` : "";
-  return [{ label: "Test & tag", value: `${formatLabel(t.status ?? "—")}${next}`, href: `/test-and-tag/${t.id}` }];
-}
-
-/** Serial, barcode, condition, category, purchase date, the T&T record, then the model's specifications. Unset rows are absent. */
+/**
+ * Serial, barcode, condition, purchase date, then the model's specifications. Unset rows are absent, and so is
+ * anything another part of the page already says (DESIGN.md, each fact once): a barcode equal to the tag (the
+ * page title), the category (the header) and the test & tag state (its own health row, with View).
+ */
 export function identityRows(asset: Asset): IdentityRow[] {
   const rows: (IdentityRow | false | null)[] = [
     !!asset.serialNumber && { label: "Serial", value: asset.serialNumber, mono: true },
-    !!asset.barcode && { label: "Barcode", value: asset.barcode, mono: true },
+    !!asset.barcode && asset.barcode !== asset.assetTag && { label: "Barcode", value: asset.barcode, mono: true },
     { label: "Condition", value: conditionLabels[asset.condition] ?? formatLabel(asset.condition) },
-    asset.model?.category ? { label: "Category", value: asset.model.category.name } : null,
     asset.purchaseDate ? { label: "Purchased", value: formatDate(asset.purchaseDate) } : null,
   ];
-  return [...rows.filter((r): r is IdentityRow => !!r), ...testTagRow(asset), ...specRows(asset)];
+  return [...rows.filter((r): r is IdentityRow => !!r), ...specRows(asset)];
 }

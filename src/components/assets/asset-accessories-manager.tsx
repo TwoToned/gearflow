@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { useServerMutation } from "@/hooks/use-server-mutation";
 import { toast } from "sonner";
-import { Plus, X, Cable } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -134,20 +134,16 @@ export function AssetAccessoriesManager({
 
   return (
     <div className="space-y-3">
-      {/* The Overview already heads this block `Accessories`: no second label here. */}
-      <div className="flex items-center justify-end">
+      {/* The Overview already heads this block `Accessories`: no second label here. With none, ONE quiet line
+          (none yet + the verb), not a dashed panel explaining what accessories are. */}
+      <div className="flex items-center justify-between gap-3">
+        {!hasAny ? <span className="text-ui-text text-muted">None attached. They travel with this asset.</span> : <span />}
         <Button size="sm" variant="line" onClick={() => setOpen(true)}>
           <Plus className="mr-1 h-3.5 w-3.5" /> Attach
         </Button>
       </div>
 
-      {!hasAny ? (
-        <div className="rounded-[var(--r)] border-2 border-dashed border-line-2 p-4 text-center text-ui-text text-muted">
-          <Cable className="mx-auto mb-1 h-5 w-5 opacity-60" />
-          No accessories attached. Cables, clamps and adaptors attached here travel
-          with this asset onto jobs and through the warehouse.
-        </div>
-      ) : (
+      {!hasAny ? null : (
         <ul className="space-y-1.5">
           {childAssets.map((c) => (
             <li key={c.id} className="flex items-center gap-2 text-ui-text">

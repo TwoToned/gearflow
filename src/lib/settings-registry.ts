@@ -137,6 +137,11 @@ export const SETTINGS: readonly SettingsEntry[] = [
     parts: ["service templates", "default price", "pricing type", "crew count", "vehicle", "show on documents", "auto-add"],
   },
   {
+    key: "job-types", title: "Job types", href: "/settings/job-types", group: "operations", gate: "orgSettings",
+    description: "The types a job can be (Dry hire, Wet hire, Tour…): add your own, rename or remove one.",
+    parts: ["job type", "project type", "dry hire", "wet hire", "installation", "tour", "corporate", "theatre", "festival", "conference", "rename", "categories"],
+  },
+  {
     key: "job-paperwork", title: "Job paperwork", href: "/settings/job-paperwork", group: "operations", gate: "orgSettings",
     description: "The files each job type needs on file (risk assessment, contract, site map…) before a job reads as ready.",
     parts: ["paperwork", "required files", "documents", "risk assessment", "contract", "purchase order", "readiness", "checklist", "job type"],

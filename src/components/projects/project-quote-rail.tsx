@@ -466,6 +466,8 @@ function QuoteRailHeader({
   // In the Ledger the verb is a quiet text button under the revisions (it is not the next step), never
   // a lone outline button floating on its own line above them.
   const variant = inLedger ? "ghost" : "line";
+  // No side padding on the text button, so its icon lines up with the list's left edge.
+  const verbClass = inLedger ? "px-0" : undefined;
   return (
     // Phone: the verb goes under the explainer, right-aligned, instead of pushing off the screen edge.
     <div className={inLedger ? "flex" : "flex items-center justify-between max-md:flex-col max-md:items-end max-md:gap-2"}>
@@ -478,7 +480,7 @@ function QuoteRailHeader({
       <CanDo resource="invoice" action="publish">
         {viewingVersion ? (
           viewedVersionQuoteWritable && (
-            <Button type="button" variant={variant} size="sm" onClick={onSend}>
+            <Button type="button" variant={variant} size="sm" className={verbClass} onClick={onSend}>
               <Send className="h-3.5 w-3.5" /> Send v{viewingVersion.number}&rsquo;s quote
             </Button>
           )
@@ -489,7 +491,7 @@ function QuoteRailHeader({
             <Send className="h-3.5 w-3.5" /> Send quote v{liveRevision}
           </Button>
         ) : (
-          <Button type="button" variant={variant} size="sm" loading={creatingNextVersion} onClick={onCreateNextVersion}>
+          <Button type="button" variant={variant} size="sm" className={verbClass} loading={creatingNextVersion} onClick={onCreateNextVersion}>
             <FileText className="h-3.5 w-3.5" /> Create quote v{revision + 1}
           </Button>
         )}
@@ -1002,7 +1004,9 @@ function RevisionMeta({
   const isSuperseded = quote.effectiveStatus === "SUPERSEDED";
   const projectVersionNumber = projectVersionNumberFor(quote, allProjectVersions);
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    // Phone: the line break after the total is a flex line of its own, so it adds a second row gap;
+    // `gap-y-1` keeps the space under the first line at 8px, the invoice row's.
+    <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:gap-y-1">
       {/* A dot and a human word (D91), never the raw enum. A SUPERSEDED revision is
           an outline dot: a dead revision doesn't earn a filled shape. */}
       {/* Phone: the word, the version, Live and the total share the first line (`order-first`); the facts wrap under. */}

@@ -46,7 +46,7 @@ function Event({ e, time }: { e: HistoryEvent; time: (at: number) => string }) {
   if (e.type === "job") {
     return (
       <li className="flex min-h-12 items-center gap-3 border-t border-line py-1.5 text-table-cell">
-        <span className="t-mono w-14 shrink-0 text-muted">{e.projectNumber}</span>
+        <span className="t-mono min-w-14 shrink-0 whitespace-nowrap text-muted">{e.projectNumber}</span>
         <span className="min-w-0 flex-1">
           <Link href={`/projects/${e.projectId}`} className="block truncate font-medium text-ink hover:text-link hover:underline">{e.projectName}</Link>
           <span className="block truncate text-caption text-muted">{e.span}</span>

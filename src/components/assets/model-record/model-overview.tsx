@@ -132,7 +132,7 @@ function Booked({ model, orgId, free }: { model: ModelDetail; orgId: string | un
           {rows.slice(0, 6).map((b) => (
             <li key={b.id}>
               <Link href={`/projects/${b.projectId}`} className="flex min-h-12 items-center gap-3 py-1.5 hover:bg-elev">
-                <span className="t-mono w-14 shrink-0 text-muted">{b.projectNumber}</span>
+                <span className="t-mono min-w-14 shrink-0 whitespace-nowrap text-muted">{b.projectNumber}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-ink">{b.projectName}</span>
                   <span className="block truncate text-caption text-muted">{b.rentalStartDate ? formatDateDayMonth(b.rentalStartDate) : "—"}{b.rentalEndDate && b.rentalEndDate !== b.rentalStartDate ? ` – ${formatDateDayMonth(b.rentalEndDate)}` : ""}</span>

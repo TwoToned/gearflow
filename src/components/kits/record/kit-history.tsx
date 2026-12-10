@@ -26,7 +26,7 @@ export function KitHistoryTab({ kit }: { kit: NativeKitDetail }) {
           <ul className="divide-y divide-line">
             {kit.lineItems.map((li) => (
               <li key={li.id} className="flex min-h-12 items-center gap-3 py-1.5">
-                <span className="t-mono w-14 shrink-0 text-muted">{li.project.projectNumber}</span>
+                <span className="t-mono min-w-14 shrink-0 whitespace-nowrap text-muted">{li.project.projectNumber}</span>
                 <span className="min-w-0 flex-1">
                   <Link href={`/projects/${li.projectId}`} className="block truncate font-medium text-ink hover:underline">{li.project.name}</Link>
                   <span className="block truncate text-caption text-muted">{OUT_LABEL} {li.checkedOutAt ? formatDate(li.checkedOutAt) : "—"}{li.returnedAt ? ` · returned ${formatDate(li.returnedAt)}` : ""}</span>

@@ -120,7 +120,7 @@ function EarnedRow({ p }: { p: ModelRoiData["projects"][number] }) {
   return (
     <li>
       <Link href={`/projects/${p.projectId}`} className="flex min-h-12 items-center gap-3 py-1.5 hover:bg-elev">
-        <span className="t-mono w-14 shrink-0 text-muted">{p.projectNumber}</span>
+        <span className="t-mono min-w-14 shrink-0 whitespace-nowrap text-muted">{p.projectNumber}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium text-ink">{p.name}</span>
           <span className="block truncate text-caption text-muted">{p.date ? formatDate(new Date(p.date)) : "—"}</span>

@@ -69,7 +69,7 @@ function BookingRow({ b, picked }: { b: Booking; picked: boolean }) {
   const range = `${formatDateDayMonth(b.rentalStartDate)}${b.rentalEndDate !== b.rentalStartDate ? ` – ${formatDateDayMonth(b.rentalEndDate)}` : ""}`;
   return (
     <li className={cn("flex min-h-12 items-center gap-3 border-t border-line py-1.5", picked && "bg-elev")}>
-      <span className="t-mono w-14 shrink-0 text-muted">{b.projectNumber}</span>
+      <span className="t-mono min-w-14 shrink-0 whitespace-nowrap text-muted">{b.projectNumber}</span>
       <span className="min-w-0 flex-1">
         <Link href={`/projects/${b.projectId}`} className="block truncate font-medium text-ink hover:text-link hover:underline">{b.projectName}</Link>
         <span className="block truncate text-caption text-muted">{range}{b.clientName ? ` · ${b.clientName}` : ""}</span>

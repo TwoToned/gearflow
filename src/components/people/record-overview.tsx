@@ -3,11 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 
-import { HealthRows, Overline, type HealthItem } from "@/components/people/record-shell";
+import { Overline, type HealthItem } from "@/components/people/record-shell";
 import { useFormatters } from "@/components/providers/format-provider";
 import { collapseRecent } from "@/lib/recent-activity";
 import { StatusWord } from "@/components/ui/status-word";
-import { CardTextButton, CardTitle, RecordCard } from "@/components/ui/record-cards/card";
+import { CARD_PAD_X, CardDetail, CardHeadline, CardLabel, CardTextButton, CardTitle, RecordCard } from "@/components/ui/record-cards/card";
+import { ChecksCard, type CheckRowData } from "@/components/ui/record-cards/checks";
 import { useEntityActivityLog } from "@/hooks/use-activity-log";
 import type { StatusValue } from "@/lib/primitives/types";
 import { cn } from "@/lib/utils";
@@ -26,34 +27,52 @@ export function LinkButton({ children, onClick, href, className }: { children: R
   return <button type="button" onClick={onClick} className={cls}>{children}</button>;
 }
 
+const SEVERITY = { error: "blocking", warning: "warning", neutral: "unknown" } as const;
+
+/**
+ * The Overview's top on the record-card kit (record cards, 2026-12-11): the lead card says where the record is
+ * (overline, headline, lead; `media` puts a crew member's photo beside it), and what needs a look is a checks card
+ * under it, each row the button to its fix. Nothing to sort = no checks card, and the lead says `allClear`.
+ */
 export function OverviewHero({
-  overline, headline, lead, items, allClear,
-}: { overline: string; headline: React.ReactNode; lead?: React.ReactNode; items: HealthItem[]; allClear: string }) {
+  overline, headline, lead, items, allClear, media,
+}: { overline: string; headline: React.ReactNode; lead?: React.ReactNode; items: HealthItem[]; allClear: string; media?: React.ReactNode }) {
+  const rows: CheckRowData[] = items.map((i) => ({
+    id: i.key,
+    severity: SEVERITY[i.tone ?? "neutral"],
+    title: i.text,
+    actionLabel: i.action?.label,
+    onAction: i.action?.onSelect,
+  }));
   return (
-    <section aria-label="Summary" className="flex flex-col gap-3">
-      <div>
-        <Overline>{overline}</Overline>
-        <p className="font-display text-page-title font-extrabold leading-tight text-ink">{headline}</p>
-        {lead ? <p className="mt-0.5 text-table-cell text-muted">{lead}</p> : null}
-      </div>
-      <HealthRows items={items} allClear={allClear} />
-    </section>
+    <>
+      <RecordCard tone="lead" aria-label="Summary" className="flex items-start gap-4">
+        {media ? <div className="shrink-0">{media}</div> : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <CardLabel>{overline}</CardLabel>
+          <CardHeadline>{headline}</CardHeadline>
+          {lead ? <CardDetail>{lead}</CardDetail> : null}
+          {rows.length === 0 ? <p className="text-table-cell text-muted">{allClear}</p> : null}
+        </div>
+      </RecordCard>
+      {rows.length ? <ChecksCard label="Health" title="Needs a look" rows={rows} /> : null}
+    </>
   );
 }
 
-/** The three-column facts band under the hero. */
+/** The facts band under the hero: small cards side by side, stacked on a phone. */
 export function FactsBand({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <section className={cn("grid gap-8 md:grid-cols-3", className)}>{children}</section>;
+  return <section className={cn("grid gap-3 md:grid-cols-[repeat(auto-fit,minmax(220px,1fr))] md:gap-4", className)}>{children}</section>;
 }
 
-/** A column in the facts band: an overline, free content, then quiet links. */
+/** A card in the facts band: its title, free content, then quiet links at the foot. */
 export function Column({ title, children, links }: { title: string; children: React.ReactNode; links?: React.ReactNode }) {
   return (
-    <section aria-label={title}>
-      <Overline>{title}</Overline>
+    <RecordCard aria-label={title} className="flex flex-col gap-1.5">
+      <CardTitle>{title}</CardTitle>
       <div className="space-y-1 text-table-cell">{children}</div>
-      {links ? <div className="mt-1 flex flex-wrap gap-x-4">{links}</div> : null}
-    </section>
+      {links ? <div className="mt-auto flex flex-wrap gap-x-4">{links}</div> : null}
+    </RecordCard>
   );
 }
 
@@ -68,27 +87,27 @@ interface OverviewRow {
   href: string;
 }
 
-/** `Open jobs 3 · All 14 jobs ›` and its linked rows (the Overview's one list section). */
+/** `Open jobs 3 · All 14 jobs ›` and its linked rows (the Overview's one list section), as one flush card. */
 export function OverviewRows({
   title, count, rows, empty, action,
 }: { title: string; count: number; rows: OverviewRow[]; empty: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <section aria-label={title}>
-      <div className="mb-1 flex items-baseline gap-2">
-        <h3 className="text-ui-text font-semibold text-ink">{title}</h3>
+    <RecordCard flush aria-label={title}>
+      <div className={cn("flex items-baseline gap-2 py-3", CARD_PAD_X)}>
+        <CardTitle as="h3">{title}</CardTitle>
         <span className="t-mono text-muted">{count}</span>
         <span className="ml-auto">{action}</span>
       </div>
       {rows.length === 0 ? (
-        <p className="border-t border-line py-3 text-table-cell text-muted">{empty}</p>
+        <p className={cn("border-t border-line py-2.5 text-table-cell text-muted", CARD_PAD_X)}>{empty}</p>
       ) : (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul className="divide-y divide-line border-t border-line">
           {rows.map((r) => (
             <li key={r.id}>
-              <Link href={r.href} className="flex min-h-11 items-center gap-3 py-1.5 hover:bg-paper-2/60">
+              <Link href={r.href} className={cn("flex min-h-11 items-center gap-3 py-1.5 hover:bg-paper-2/60", CARD_PAD_X)}>
                 {r.code ? <span className="t-mono min-w-16 shrink-0 whitespace-nowrap text-ink-2">{r.code}</span> : null}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-table-cell text-ink">{r.title}</span>
+                  <span className="block truncate text-ui-text text-ink">{r.title}</span>
                   {r.meta?.some(Boolean) ? <span className="block truncate text-caption text-muted">{r.meta.filter(Boolean).join(" · ")}</span> : null}
                 </span>
                 {r.status ? <StatusWord status={r.status} /> : null}
@@ -98,7 +117,7 @@ export function OverviewRows({
           ))}
         </ul>
       )}
-    </section>
+    </RecordCard>
   );
 }
 
@@ -107,15 +126,15 @@ export function NotesBlock({
   notes, canEdit, onEdit, editor,
 }: { notes?: string | null; canEdit: boolean; onEdit: () => void; editor?: React.ReactNode }) {
   return (
-    <section aria-label="Notes">
-      <Overline>Notes</Overline>
+    <RecordCard aria-label="Notes" className="flex flex-col gap-1.5">
+      <CardTitle>Notes</CardTitle>
       {editor ?? (
         <>
           {notes ? <p className="max-w-prose whitespace-pre-wrap text-table-cell text-ink-2">{notes}</p> : <p className="text-table-cell text-muted">No notes yet.</p>}
-          {canEdit ? <LinkButton onClick={onEdit}>{notes ? "Edit notes" : "Add a note"}</LinkButton> : null}
+          {canEdit ? <LinkButton className="self-start" onClick={onEdit}>{notes ? "Edit notes" : "Add a note"}</LinkButton> : null}
         </>
       )}
-    </section>
+    </RecordCard>
   );
 }
 
@@ -169,7 +188,7 @@ export function RecentBlock({ entityType, entityId, onHistory, limit = 4, card =
 
 /** The two-up lower band (Notes 2/3, a side column 1/3). */
 export function LowerBand({ children }: { children: React.ReactNode }) {
-  return <section className="grid gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">{children}</section>;
+  return <section className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:gap-4">{children}</section>;
 }
 
 /** A quiet right-rail block: an overline, lines, optional links. Every record's rail is built from these. */

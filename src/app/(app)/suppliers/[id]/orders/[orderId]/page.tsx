@@ -18,6 +18,7 @@ import { RequirePermission } from "@/components/auth/require-permission";
 import { DetailPageSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Column, FactsBand, Line, LinkButton, LowerBand, NotesBlock, OverviewHero, RailBlock, RecentBlock } from "@/components/people/record-overview";
+import { CardStack, CardTitle, RecordCard } from "@/components/ui/record-cards/card";
 import { RecordHistory } from "@/components/people/record-history";
 import { RecordRows, RecordShell, type HealthItem, type RecordRow, type RecordTab } from "@/components/people/record-shell";
 import { HireDateDialog, type HireMode } from "@/components/suppliers/orders/hire-dialogs";
@@ -189,7 +190,7 @@ function OrderRecord({
   const jobLabel = order.project ? `${order.project.projectNumber} ${order.project.name}` : null;
 
   const overview = (
-    <div className="flex flex-col gap-8">
+    <CardStack className="max-w-[1080px]">
       <OverviewHero overline={isSubhire ? "Hire" : "Order"} headline={headline} items={health} allClear="Nothing needs a look." />
       <FactsBand>
         <Column title="Dates">
@@ -209,9 +210,9 @@ function OrderRecord({
         </Column>
         {/* No "Order" column: its number, type, supplier and job are the header's title and meta. */}
       </FactsBand>
-      <section aria-label="Lines">
-        <div className="mb-1 flex items-baseline gap-2">
-          <h3 className="text-ui-text font-semibold text-ink">Lines</h3>
+      <RecordCard aria-label="Lines" className="flex flex-col gap-1">
+        <div className="flex items-baseline gap-2">
+          <CardTitle as="h3">Lines</CardTitle>
           <span className="t-mono text-muted">{order.items.length}</span>
           <span className="ml-auto flex gap-4">
             {order.project ? <LinkButton href={`/projects/${order.project.id}?tab=equipment`}>{order.project.projectNumber} Equipment ›</LinkButton> : null}
@@ -219,7 +220,7 @@ function OrderRecord({
           </span>
         </div>
         <p className="text-table-cell text-muted">{lineNames ? `${lineNames}${order.items.length > 3 ? "…" : ""}` : "No lines yet."}</p>
-      </section>
+      </RecordCard>
       <LowerBand>
         <NotesBlock notes={order.notes} canEdit={canUpdate} onEdit={onEdit} />
         <Column title="Files" links={<LinkButton onClick={() => tab("files")}>Files ›</LinkButton>}>
@@ -231,8 +232,8 @@ function OrderRecord({
           ) : <p className="text-muted">None yet</p>}
         </Column>
       </LowerBand>
-      <RecentBlock entityType="supplierOrder" entityId={orderId} onHistory={() => tab("history")} />
-    </div>
+      <RecentBlock card entityType="supplierOrder" entityId={orderId} onHistory={() => tab("history")} />
+    </CardStack>
   );
 
   // Files (O2): ONE list, the supplier invoice as a row of its own kind beside the PO / docket rows.

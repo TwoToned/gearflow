@@ -13,6 +13,7 @@ import { isOnHire, orderHireState, returnLateDays } from "../../../../../convex/
 
 import { RequirePermission } from "@/components/auth/require-permission";
 import { Column, FactsBand, Line, LinkButton, LowerBand, NotesBlock, OverviewHero, OverviewRows, RailBlock, RecentBlock } from "@/components/people/record-overview";
+import { CardStack } from "@/components/ui/record-cards/card";
 import { RecordHistory } from "@/components/people/record-history";
 import { RecordRows, RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
 import { StatusWord } from "@/components/ui/status-word";
@@ -158,7 +159,7 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
   const spendOrders = supplier._count?.orders ?? orders.length;
 
   const overview = (
-    <div className="flex flex-col gap-8">
+    <CardStack className="max-w-[1080px]">
       <OverviewHero
         overline="On hire now"
         headline={`${unitsOnHire > 0 ? plural(unitsOnHire, "unit") + " on hire" : "Nothing on hire"} · ${plural(openOrders.length, "open order")}`}
@@ -205,8 +206,8 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
         <NotesBlock notes={supplier.notes} canEdit={canUpdate} onEdit={() => router.push(`/suppliers/${id}?edit=1`)} />
         {tagLine ? <Column title="Tags"><Line>{tagLine}</Line></Column> : null}
       </LowerBand>
-      <RecentBlock entityType="supplier" entityId={id} onHistory={goHistory} />
-    </div>
+      <RecentBlock card entityType="supplier" entityId={id} onHistory={goHistory} />
+    </CardStack>
   );
 
   const tabs: RecordTab[] = [

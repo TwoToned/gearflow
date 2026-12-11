@@ -1135,7 +1135,7 @@ Availability · Documents · History`. The calendar feed is a DIALOG opened from
 slash command `switch-tab:calendar` opens it too), not a tab. Overview (run 2): overline `This week`, `2 calls · 18 h`,
 lead `Next: role · #job · Tue 11 Nov 06:30`; health = each unconfirmed call (`Calls ›`, the offer itself is re-sent from
 Calls because it emails), the worst document, `n timesheets awaiting approval · h` (`Review ›`); Rates · Role ·
-Availability columns, Upcoming calls rows, Notes + Emergency contact, Recent; the rail is This week / Rates / Role.
+Availability columns, Upcoming calls rows, Notes + Emergency contact, Recent; the rail is This week / Rates / Role. On the record-card kit (2026-12-11): the photo sits in the lead card, the health rows are a `Needs a look` checks card, each column a small card.
 The Calls `Upcoming` word is the prototype's: the call has not ended before today, whatever its state. `?tab=` is the URL (an unknown or absent tab falls back to Overview; the old
 slash-command tab names `assignments` / `time-entries` map to `calls` / `timesheets`). Overview is a headline
 (`Next call 12 Dec`), health rows (the worst document expiry, calls awaiting an answer, unavailable now), and

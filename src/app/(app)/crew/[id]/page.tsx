@@ -76,6 +76,7 @@ import { DetailPageSkeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { PersonAvatar } from "@/components/ui/avatar";
 import { Column, FactsBand, Line, LinkButton, LowerBand, NotesBlock, OverviewHero, OverviewRows, RailBlock, RecentBlock } from "@/components/people/record-overview";
+import { CardStack } from "@/components/ui/record-cards/card";
 import { RecordHistory } from "@/components/people/record-history";
 import { StatusWord } from "@/components/ui/status-word";
 import { callIsUpcoming, callState, entryWords, hoursText, utcDay, utcRange } from "@/lib/crew-record-rows";
@@ -358,58 +359,58 @@ export default function CrewMemberDetailPage({
     ],
   };
 
-  const overview = (
-    <div className="flex flex-col gap-8">
-      <div className="flex items-start gap-4">
-        <div className="relative group shrink-0">
-          <PersonAvatar name={fullName} src={displayImage || undefined} className="size-16 text-lg" />
-          {/* Only crew without a linked user: linked users sync their photo from the account. */}
-          {!member.user && canUpdate && (
-            <>
-              <button
-                type="button"
-                aria-label="Change profile picture"
-                className={`absolute inset-0 flex items-center justify-center rounded-full bg-paper/70 opacity-0 transition-opacity cursor-pointer group-hover:opacity-100 pointer-coarse:inset-auto pointer-coarse:-bottom-1 pointer-coarse:-right-1 pointer-coarse:size-7 pointer-coarse:border-2 pointer-coarse:border-border pointer-coarse:bg-paper pointer-coarse:opacity-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-[''] ${focusRing}`}
-                onClick={() => avatarInputRef.current?.click()}
-              >
-                {/* Touch: a 28px badge on the avatar's corner (a 44px one hid half the initials) with a 44px hit area. */}
-                <Camera className="size-5 text-ink pointer-coarse:size-3.5" />
-              </button>
-              <input
-                ref={avatarInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) uploadAvatarMutation.mutate(file);
-                  e.target.value = "";
-                }}
-              />
-              {member.image && (
-                <button
-                  type="button"
-                  aria-label="Remove profile picture"
-                  className={`absolute -top-1 -right-1 rounded-full bg-primary text-white p-0.5 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:p-2.5 pointer-coarse:opacity-100 ${focusRing}`}
-                  onClick={() => removeAvatarMutation.mutate()}
-                  title="Remove photo"
-                >
-                  <X className="size-3" />
-                </button>
-              )}
-            </>
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <OverviewHero
-            overline="This week"
-            headline={weekCalls.length > 0 ? `${weekCalls.length === 1 ? "1 call" : `${weekCalls.length} calls`}${weekHours > 0 ? ` · ${hoursText(weekHours)}` : ""}` : "No calls this week"}
-            lead={nextAssignment ? `Next: ${[nextAssignment.crewRole?.name, nextAssignment.project?.projectNumber, utcDay(nextAssignment.startDate), nextAssignment.startTime].filter(Boolean).join(" · ")}` : "Nothing booked"}
-            items={health}
-            allClear="Nothing needs a look."
+  const avatar = (
+    <div className="relative group shrink-0">
+      <PersonAvatar name={fullName} src={displayImage || undefined} className="size-16 text-lg" />
+      {/* Only crew without a linked user: linked users sync their photo from the account. */}
+      {!member.user && canUpdate && (
+        <>
+          <button
+            type="button"
+            aria-label="Change profile picture"
+            className={`absolute inset-0 flex items-center justify-center rounded-full bg-paper/70 opacity-0 transition-opacity cursor-pointer group-hover:opacity-100 pointer-coarse:inset-auto pointer-coarse:-bottom-1 pointer-coarse:-right-1 pointer-coarse:size-7 pointer-coarse:border-2 pointer-coarse:border-border pointer-coarse:bg-paper pointer-coarse:opacity-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-[''] ${focusRing}`}
+            onClick={() => avatarInputRef.current?.click()}
+          >
+            {/* Touch: a 28px badge on the avatar's corner (a 44px one hid half the initials) with a 44px hit area. */}
+            <Camera className="size-5 text-ink pointer-coarse:size-3.5" />
+          </button>
+          <input
+            ref={avatarInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) uploadAvatarMutation.mutate(file);
+              e.target.value = "";
+            }}
           />
-        </div>
-      </div>
+          {member.image && (
+            <button
+              type="button"
+              aria-label="Remove profile picture"
+              className={`absolute -top-1 -right-1 rounded-full bg-primary text-white p-0.5 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:p-2.5 pointer-coarse:opacity-100 ${focusRing}`}
+              onClick={() => removeAvatarMutation.mutate()}
+              title="Remove photo"
+            >
+              <X className="size-3" />
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+
+  const overview = (
+    <CardStack className="max-w-[1080px]">
+      <OverviewHero
+        media={avatar}
+        overline="This week"
+        headline={weekCalls.length > 0 ? `${weekCalls.length === 1 ? "1 call" : `${weekCalls.length} calls`}${weekHours > 0 ? ` · ${hoursText(weekHours)}` : ""}` : "No calls this week"}
+        lead={nextAssignment ? `Next: ${[nextAssignment.crewRole?.name, nextAssignment.project?.projectNumber, utcDay(nextAssignment.startDate), nextAssignment.startTime].filter(Boolean).join(" · ")}` : "Nothing booked"}
+        items={health}
+        allClear="Nothing needs a look."
+      />
       <FactsBand>
         {/* Rates are ABSENT (never zeroed) for a caller without the pay line, so the column only exists when the server sent them. */}
         {member.defaultDayRate != null || member.defaultHourlyRate != null || member.overtimeMultiplier != null ? (
@@ -450,8 +451,8 @@ export default function CrewMemberDetailPage({
           <Line><span className="text-muted">{member.emergencyContactPhone}</span></Line>
         </Column>
       </LowerBand>
-      <RecentBlock entityType="crew" entityId={id} onHistory={() => goTab("history")} />
-    </div>
+      <RecentBlock card entityType="crew" entityId={id} onHistory={() => goTab("history")} />
+    </CardStack>
   );
 
   const tabs: RecordTab[] = [

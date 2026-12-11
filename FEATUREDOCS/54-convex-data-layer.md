@@ -56,6 +56,12 @@ domain entity means adding a Convex table + `*Writes.ts` mutations, not a Prisma
   set only ever changes at bootstrap; no rotation is configured) and serves it
   with `Cache-Control: public, max-age=300, s-maxage=300, stale-while-revalidate=86400`
   from the `[...all]` auth route. All other auth routes pass through untouched.
+- **The signing keyring is cached too (2026-12).** The jwt plugin read the whole
+  `jwks` table on every signature (every `/api/auth/token`, service and agent
+  token). Both signer instances (`auth.ts`, `convex-service-signer.ts`) pass
+  `adapter: cachedJwtKeyring` (`src/lib/jwt-keyring-cache.ts`): one shared 5-min
+  in-memory keyring over the same `jwks` table, whose `createJwk` writes through
+  Prisma and invalidates, so the public JWKS Convex verifies against is unchanged.
 - **Cross-domain joins that need two `*-read.ts` modules both ways** (e.g. a model
   needs its category, AND a category's counts need the org's models) live in a
   dedicated `*-join.ts` module (`model-category-join.ts`), not in either domain's

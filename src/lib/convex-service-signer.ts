@@ -4,6 +4,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/env";
 import { CONVEX_JWT_AUDIENCE, USER_TOKEN_TTL, JWKS_ALG } from "./convex-auth-constants";
+import { cachedJwtKeyring } from "./jwt-keyring-cache";
 
 /**
  * Minimal Better Auth instance dedicated to minting the Convex SERVICE token
@@ -18,7 +19,8 @@ import { CONVEX_JWT_AUDIENCE, USER_TOKEN_TTL, JWKS_ALG } from "./convex-auth-con
  * instead of standing alone.
  *
  * Signs against the SAME JWKS keys as `auth` — both read/write the shared
- * Postgres `jwks` table via `getJwksAdapter`, and both resolve `secret` from
+ * Postgres `jwks` table through the ONE in-process keyring cache
+ * (`cachedJwtKeyring`, `jwt-keyring-cache.ts`), and both resolve `secret` from
  * `BETTER_AUTH_SECRET` identically (better-auth falls back to
  * `env.BETTER_AUTH_SECRET` when `secret` isn't passed explicitly — see
  * better-auth's `create-context.mjs`), so the private-key decryption matches.
@@ -41,6 +43,7 @@ export const convexServiceSigner = betterAuth({
       jwks: {
         keyPairConfig: { alg: JWKS_ALG },
       },
+      adapter: cachedJwtKeyring,
       disableSettingJwtHeader: true,
       jwt: {
         issuer: env.BETTER_AUTH_URL,

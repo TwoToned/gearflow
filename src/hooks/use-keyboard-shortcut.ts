@@ -1,4 +1,5 @@
 import { useEffect, useCallback } from "react";
+import { eventKey } from "@/lib/keyboard-event-key";
 
 type KeyCombo = {
   key: string;
@@ -60,7 +61,7 @@ export function useKeyboardShortcut(
       }
 
       // Match the key
-      if (e.key.toLowerCase() !== parsed.key.toLowerCase()) return;
+      if (eventKey(e) !== parsed.key.toLowerCase()) return;
       if (parsed.ctrl && !e.ctrlKey) return;
       if (parsed.meta && !e.metaKey) return;
       if (parsed.shift && !e.shiftKey) return;

@@ -64,11 +64,17 @@ describe("TasksNotesTab", () => {
     expect(scrolled).toEqual(["Files"]);
   });
 
-  it("every section after the first in its column gets the gap above it (the heading's own first: rule never could)", () => {
+  it("each section is a record card named by its title, two columns of cards", () => {
     const { container } = render(tab(null));
-    const headings = ["tn-tasks", "tn-files", "tn-notes", "tn-discussion"].map((id) => container.querySelector(`#${id}`)!);
-    for (const h of headings) expect(h.closest("section")!.className).toContain("pt-8");
-    expect(headings[0].parentElement!.className).not.toMatch(/\bpt-/);
+    for (const title of ["Tasks", "Files", "Notes", "Discussion"]) {
+      const region = screen.getByRole("region", { name: title });
+      expect(region.querySelector(".rounded-\\[var\\(--r\\)\\].border")).toBeTruthy();
+    }
+    const columns = container.querySelectorAll(".xl\\:grid-cols-2 > div");
+    expect([...columns].map((c) => [...c.querySelectorAll("h2")].map((h) => h.textContent))).toEqual([
+      ["Tasks", "Files"],
+      ["Notes", "Discussion"],
+    ]);
   });
 
   it("the section heading carries its counts beside the label, and the chip row marks the section you jumped to", async () => {

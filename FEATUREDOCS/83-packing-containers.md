@@ -102,7 +102,9 @@ missing operation behind defect 1), `unpackNative` (empty to Loose),
 
 ### Versions tab, Compare sheet, Make live (slice 3, UX Phase 8)
 
-Versions is a job tab (D19): `versions/versions-tab.tsx` (dated list in the Discussion rendering, row ⋯
+Versions is a job tab (D19): `versions/versions-tab.tsx` (on the record-card kit since 2026-12-11: a `Live version`
+lead card that names the live version and what following it means, then ONE flush `Versions n` card holding the
+dated list; a row's facts print on the row only, never again in the lead card; row ⋯
 from `src/lib/row-actions/version-row.ts`, phone: 64 px rows + a red sticky `Save as new version`),
 `versions/version-dialogs.tsx` (Rename, Save as new version), `versions/use-save-version.ts` (one write,
 one GUARDED Undo `versions.undoCreateNative`, shared with the header ⋯; the server keeps an edited, quoted or live copy). Compare is a read-only sheet

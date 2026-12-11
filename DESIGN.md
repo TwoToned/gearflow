@@ -109,6 +109,11 @@ step under the first cards, and no page sets a card's padding, border, headline 
 | `RailFact` | `facts.tsx` | One fact in a record's context rail (every tab but Overview): a 12px sentence-case label over 13.5px lines. The rail prints the SAME derived facts the Overview's cards do. |
 | `StageStrip` | `stage-strip.tsx` | A record's stages as short 4px bars with word and value under each; the current one ringed (red when it is the problem). Two per row on a phone. |
 
+The job's Tasks & notes and Versions tabs joined the kit later the same day (owner: "the same treatment"): each Tasks &
+notes section is a card titled `Tasks` · `Files` · `Notes` · `Discussion` with its counts as a muted caption beside the
+title; Versions leads with a `Live version` card (the live version's name and what following it means) above ONE flush
+card holding the dated list, and a row's facts print only on the row.
+
 Body text in a card is 14px (`text-ui-text`), captions 12–13.5px (`text-caption`, `text-table-cell`). The two type
 tokens are the only additions (`globals.css`); everything else is the existing ramp. The page `h1` rule
 (`t-page-title`) is unchanged: a card headline is never the page's `h1`.

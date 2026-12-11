@@ -281,7 +281,7 @@ aren't killed). Anything you put in the URL itself wins.
 ## Critical Conventions
 
 ### Card surfaces are ONE kit — `src/components/ui/record-cards/`
-Home, the job Overview / Finance / Logistics tabs and every record page are built from the record-card kit
+Home, the job Overview / Finance / Logistics / Tasks & notes / Versions tabs and every record page are built from the record-card kit
 (`RecordCard`, `CardHeadline`, `CardFigure`, `ChecksCard`, `FactGrid`, `DetailCard`, `RailFact`, `NoticeCard`, `StageStrip`, …), at the owner's
 "one size smaller" scale (DESIGN.md "Record cards, one size smaller"; 22px headline, 28px figure, 1px border, 16–20px
 padding). Never hand-set a card's padding, border, headline or figure size on a page, and never fork a second card
@@ -1485,7 +1485,8 @@ prepped (`convex/lib/saleSource.ts`, the one predicate), pool + disposal through
 
 ### Versions tab (Phase 8) — a tab, a sheet, one dialog, all driven from the version context
 Versions is a job tab (`?tab=versions`; `V` and ⋯ › Version › Manage versions… open it), not a sheet.
-- **The tab** (`versions/versions-tab.tsx`) is a dated list; its row ⋯ is `buildVersionRowActions`
+- **The tab** (`versions/versions-tab.tsx`) is a `Live version` lead card plus ONE flush card holding the dated list
+  (record-card kit; a row's facts print once, on the row); its row ⋯ is `buildVersionRowActions`
   (`src/lib/row-actions/version-row.ts`: Open · Make vN live… · Compare with vN… · Rename… · Save a copy… ·
   Delete… red last, never on the live row). Facts come from ONE bounded read
   (`versionsPreview.versionRowFacts`: the newest 6 versions, `plannedCount` only for the newest 3, budgeted

@@ -59,16 +59,18 @@ export async function GET(
   const TENTATIVE_STATUSES = new Set(["PENDING", "OFFERED"]);
 
   // The member's CONFIRMED/ACCEPTED assignments (plus PENDING/OFFERED when
-  // opted in) come from Convex (org list filtered to this member). crewRole +
+  // opted in) come from Convex (this member's rows only, `listByCrewMember`). crewRole +
   // project resolve from Convex maps; shifts (non-CANCELLED, date asc) come
   // from the by-assignment Convex query.
-  const [orgAssignments, roleMap] = await Promise.all([
-    convex.query(api.crewAssignments.list, { orgId: organizationId }),
+  const [memberAssignments, roleMap] = await Promise.all([
+    convex.query(api.crewAssignments.listByCrewMember, {
+      crewMemberId: memberDoc.id,
+      orgId: organizationId,
+    }),
     getCrewRoleMap(organizationId),
   ]);
-  const myRawAssignments = orgAssignments.filter(
+  const myRawAssignments = memberAssignments.filter(
     (a) =>
-      a.crewMemberId === memberDoc.id &&
       a.status != null &&
       (CONFIRMED_STATUSES.has(a.status) ||
         (includeTentative && TENTATIVE_STATUSES.has(a.status))),

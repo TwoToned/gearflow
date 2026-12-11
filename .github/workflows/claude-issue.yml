@@ -1,0 +1,66 @@
+name: Claude (approved issues)
+
+# Runs Claude Code on an issue once Jayden approves it by adding the `claude`
+# label. Issues arrive from Peter (and Jayden) via Gerry, labelled
+# `from-peter` / `from-jayden` + `bug` / `feature`; Gerry can never add `claude`.
+#
+# The approval gate is the `if:` below: only the `claude` label, and only when
+# @qubered applied it. Anyone else adding the label (including Gerry's token)
+# does nothing. Mentions (@claude) don't trigger this workflow at all; it only
+# listens for `issues: labeled`.
+#
+# Needs repo secret CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`) and the
+# Claude GitHub App installed on the repo. Claude works on a `claude/...`
+# branch and posts a link to open the PR; main stays protected.
+
+on:
+  issues:
+    types: [labeled]
+
+concurrency:
+  group: claude-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+# Least-privilege default (OSSF Scorecard Token-Permissions); the job declares
+# the scopes it needs.
+permissions:
+  contents: read
+
+jobs:
+  claude:
+    if: github.event.label.name == 'claude' && github.event.sender.login == 'qubered'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      # Same toolchain as ci.yml so Claude can lint, type-check and test.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm exec prisma generate
+        env:
+          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+
+      - name: Run Claude Code
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          label_trigger: claude
+          claude_args: |
+            --allowedTools "Bash(pnpm run lint:*),Bash(pnpm lint:*),Bash(pnpm test:*),Bash(pnpm run test:*),Bash(pnpm exec vitest:*),Bash(pnpm exec tsc:*),Bash(pnpm exec eslint:*),Bash(./scripts/check-no-gearflow.sh)"

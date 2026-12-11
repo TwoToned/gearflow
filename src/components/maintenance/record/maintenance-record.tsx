@@ -11,7 +11,10 @@ import { MaintenanceSheetHost } from "@/components/maintenance/maintenance-sheet
 import { CompleteRecordDialog } from "@/components/maintenance/record/complete-record-dialog";
 import { PartsTab } from "@/components/maintenance/record/parts-tab";
 import { useMaintenanceRecordWrites } from "@/components/maintenance/record/use-maintenance-record-writes";
-import { Facts, HealthRows, Headline, RecordRows, RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
+import { Facts, RecordRows, RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
+import { HealthChecks } from "@/components/people/record-overview";
+import { CardDetail, CardHeadline, CardLabel, CardStack, CardTitle, RecordCard } from "@/components/ui/record-cards/card";
+import { DetailCard } from "@/components/ui/record-cards/facts";
 import { AppImage } from "@/components/ui/app-image";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useMaintenanceWrites } from "@/hooks/use-maintenance-writes";
@@ -57,32 +60,39 @@ const ms = (iso: string | null): number | null => (iso ? Date.parse(iso) : null)
 const resultLabel = (r: string | null): string | null => (r ? maintenanceResultLabels[r] ?? formatLabel(r) : null);
 const dateOf = (iso: string | null): string | null => (iso ? formatDate(iso) : null);
 
-/** The Overview: one headline word, `n of m checks clear` with each failing check's action, then three fact columns. */
+/**
+ * Overview on the record-card kit (record cards, 2026-12-11): the lead card (the state word, parts on order, the
+ * result and cost so far), the checks card (`n of m checks clear`, each failing check with its fix), then Dates · Job ·
+ * Cost as small cards, the description and tags.
+ */
 function Overview({ record, word, checks, health, parts }: { record: RecordDetail; word: StateWord; checks: MaintenanceChecks; health: HealthItem[]; parts: PartsRead | undefined }) {
   // A job with no parts has no parts cost: never a `$0.00` row (blank, not zero).
   const cost = parts?.cost ?? null;
   const sub = [record.status === "COMPLETED" ? resultLabel(record.result) && `Result: ${resultLabel(record.result)}` : null, cost?.total != null ? `${formatCurrency(cost.total)} so far` : null].filter(Boolean).join(" · ");
   const onOrder = parts && parts.summary.onOrder > 0 ? ` · ${parts.summary.onOrder} on order` : "";
   return (
-    <div className="flex flex-col gap-8">
-      <Headline sub={sub || undefined}>{word.label}{onOrder}</Headline>
-      {checks.closed ? (
-        <p className="text-table-cell text-muted">{record.status === "COMPLETED" ? "Completed. Reopen it if more work is needed." : "Cancelled."}</p>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <p className="text-caption text-muted">{checks.clear} of {checks.total} checks clear</p>
-          <HealthRows items={health} allClear="Nothing needs a look." />
-        </div>
-      )}
-      <div className="grid gap-8 md:grid-cols-3">
-        <Facts title="Dates" facts={[{ label: "Scheduled", value: dateOf(record.scheduledDate) }, { label: "Completed", value: dateOf(record.completedDate) }, { label: "Next due", value: dateOf(record.nextDueDate) }]} />
+    <CardStack className="max-w-[1080px]">
+      <RecordCard tone="lead" aria-label="Summary">
+        <CardLabel>Now</CardLabel>
+        <CardHeadline>{word.label}{onOrder}</CardHeadline>
+        {sub ? <CardDetail>{sub}</CardDetail> : null}
+        {checks.closed ? <CardDetail>{record.status === "COMPLETED" ? "Completed. Reopen it if more work is needed." : "Cancelled."}</CardDetail> : null}
+      </RecordCard>
+      {checks.closed ? null : <HealthChecks title="Checks" items={health} summary={`${checks.clear} of ${checks.total} checks clear`} />}
+      <div className="grid gap-3 md:grid-cols-3 md:gap-4">
+        <DetailCard title="Dates" rows={[{ label: "Scheduled", value: dateOf(record.scheduledDate) }, { label: "Completed", value: dateOf(record.completedDate) }, { label: "Next due", value: dateOf(record.nextDueDate) }]} />
         {/* The type is in the header. */}
-        <Facts title="Job" facts={[{ label: "Assigned to", value: record.assignedTo?.name }, { label: "Reported by", value: record.reportedBy?.name }, { label: "Result", value: resultLabel(record.result) }]} />
-        {cost ? <Facts title="Cost" facts={[{ label: "Parts", value: parts?.summary.count ? formatCurrency(cost.parts) : null }, { label: "Labour", value: cost.labour == null ? null : formatCurrency(cost.labour) }, { label: "Total", value: cost.total == null ? null : formatCurrency(cost.total) }]} /> : <div />}
+        <DetailCard title="Job" rows={[{ label: "Assigned to", value: record.assignedTo?.name }, { label: "Reported by", value: record.reportedBy?.name }, { label: "Result", value: resultLabel(record.result) }]} />
+        {cost ? <DetailCard title="Cost" rows={[{ label: "Parts", value: parts?.summary.count ? formatCurrency(cost.parts) : null, mono: true }, { label: "Labour", value: cost.labour == null ? null : formatCurrency(cost.labour), mono: true }, { label: "Total", value: cost.total == null ? null : formatCurrency(cost.total), mono: true }]} /> : null}
       </div>
-      {record.description ? <p className="max-w-prose whitespace-pre-wrap text-table-cell text-ink-2">{record.description}</p> : null}
-      {record.tags.length > 0 ? <p className="text-caption text-muted">{record.tags.join(" · ")}</p> : null}
-    </div>
+      {record.description || record.tags.length > 0 ? (
+        <RecordCard aria-label="Description" className="flex flex-col gap-1.5">
+          <CardTitle>Description</CardTitle>
+          {record.description ? <p className="max-w-prose whitespace-pre-wrap text-table-cell text-ink-2">{record.description}</p> : null}
+          {record.tags.length > 0 ? <p className="text-caption text-muted">{record.tags.join(" · ")}</p> : null}
+        </RecordCard>
+      ) : null}
+    </CardStack>
   );
 }
 

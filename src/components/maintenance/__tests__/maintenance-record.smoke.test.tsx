@@ -99,7 +99,8 @@ describe("MaintenanceRecord", () => {
     render(<MaintenanceRecord id="r1" orgId="org1" />);
     expect(screen.getAllByText("In progress").length).toBeGreaterThan(0);
     expect(screen.getByText("4 of 4 checks clear")).toBeTruthy();
-    expect(screen.getByText("Nothing needs a look.")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Health" })).getByRole("heading", { name: /Checks · all clear/ })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Summary" })).toBeTruthy();
     expect(screen.getByText("$50.00 so far")).toBeTruthy();
     // No parts on the job: the Cost column has no `Parts $0.00` row.
     const cost = screen.getByRole("region", { name: "Cost" });

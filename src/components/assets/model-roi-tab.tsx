@@ -10,6 +10,7 @@ import { useFormatters } from "@/components/providers/format-provider";
 import { useModelRoi, type ModelRoiData } from "@/hooks/use-roi";
 import { formatPayback, defaultRoiWindow, type RoiScope } from "@/lib/roi";
 import { cn } from "@/lib/utils";
+import { CardDetail, CardFigure, CardLabel, NoticeCard, RecordCard } from "@/components/ui/record-cards/card";
 
 /**
  * What this model has earned, against what it cost to own (§9e). Words, not dropdowns:
@@ -69,16 +70,6 @@ function RoiControls({ value, onChange, costAvailable }: { value: Controls; onCh
   );
 }
 
-function Figure({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div>
-      <div className="mb-1 text-badge font-semibold uppercase tracking-wide text-muted">{label}</div>
-      <div className="font-display text-page-title font-extrabold tabular-nums text-ink">{value}</div>
-      {sub ? <div className="text-caption text-muted">{sub}</div> : null}
-    </div>
-  );
-}
-
 function CostNote({ data }: { data: ModelRoiData }) {
   const { formatCurrency } = useFormatters();
   if (data.fleetCost == null) {
@@ -102,16 +93,24 @@ function CostNote({ data }: { data: ModelRoiData }) {
   );
 }
 
-function RoiFigures({ data, costShown }: { data: ModelRoiData; costShown: boolean }) {
+/**
+ * The lead card (record-card kit): ONE figure, what the model earned in the window, with the per-unit share and the
+ * fleet on the quiet line; payback joins it only once `Show cost & payback` is on. Never a grid of equal figures.
+ */
+function RoiLead({ data, costShown, window }: { data: ModelRoiData; costShown: boolean; window: string }) {
   const { formatCurrency } = useFormatters();
   const money = (n: number | null | undefined) => formatCurrency(n, { cents: false });
+  const units = `${data.unitsOwned} ${data.unitsOwned === 1 ? "unit" : "units"} owned`;
   return (
-    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-      <Figure label="Revenue attributed" value={money(data.revenue)} />
-      <Figure label="Revenue per unit" value={data.revenuePerUnit != null ? money(data.revenuePerUnit) : "—"} sub={`${data.unitsOwned} ${data.unitsOwned === 1 ? "unit" : "units"} owned`} />
-      {costShown ? <Figure label="Fleet cost" value={data.fleetCost != null ? money(data.fleetCost) : "—"} /> : null}
-      {costShown ? <Figure label="Paid for itself" value={formatPayback(data.payback)} /> : null}
-    </div>
+    <RecordCard tone="lead">
+      <CardLabel>Earned · {window}</CardLabel>
+      <CardFigure>{money(data.revenue)}</CardFigure>
+      <CardDetail className="mt-1">
+        {data.revenuePerUnit != null ? `${money(data.revenuePerUnit)} per unit · ` : ""}{units}
+        {costShown && data.fleetCost != null ? ` · ${money(data.fleetCost)} fleet cost · paid for itself ${formatPayback(data.payback)}` : ""}
+      </CardDetail>
+      {costShown ? <div className="mt-4"><CostNote data={data} /></div> : null}
+    </RecordCard>
   );
 }
 
@@ -133,10 +132,8 @@ function EarnedRow({ p }: { p: ModelRoiData["projects"][number] }) {
 }
 
 function WhereItEarned({ data }: { data: ModelRoiData }) {
-  const { formatCurrency } = useFormatters();
   const [shown, setShown] = useState(PAGE);
   const left = data.projects.length - shown;
-  const jobs = `${data.projects.length} ${data.projects.length === 1 ? "job" : "jobs"}`;
   return (
     <section aria-label="Where it earned">
       <div className="mb-1 flex items-baseline gap-2 border-b border-line pb-1">
@@ -148,14 +145,13 @@ function WhereItEarned({ data }: { data: ModelRoiData }) {
       ) : (
         <ul className="divide-y divide-line">{data.projects.slice(0, shown).map((p) => <EarnedRow key={p.projectId} p={p} />)}</ul>
       )}
-      <div className="flex items-center gap-3 border-t border-line pt-2 text-caption text-muted">
-        <span>Totals · <span className="t-mono text-ink">{formatCurrency(data.revenue, { cents: false })}</span> · {jobs}</span>
-        {left > 0 ? (
+      {left > 0 ? (
+        <div className="flex items-center border-t border-line pt-2 text-caption">
           <button type="button" className="ml-auto min-h-11 text-link hover:underline md:min-h-0" onClick={() => setShown((n) => n + PAGE)}>
             Show {Math.min(PAGE, left)} more · {left} left
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -171,12 +167,11 @@ export function ModelRoiTab({ modelId }: { modelId: string }) {
     <div className="space-y-6">
       <RoiControls value={c} onChange={setC} costAvailable={costAvailable} />
       {data.truncated ? (
-        <p className="border-l-2 border-warn pl-3 text-caption text-ink-2">
+        <NoticeCard>
           Partial picture: this model hit a scan limit. Revenue may be understated{costShown ? " and payback overstated" : ""}. Narrow the date range for exact figures.
-        </p>
+        </NoticeCard>
       ) : null}
-      <RoiFigures data={data} costShown={costShown} />
-      {costShown ? <CostNote data={data} /> : null}
+      <RoiLead data={data} costShown={costShown} window={`${c.allTime ? "all time" : "last 12 months"}${c.scope === "booked" ? ", booked work included" : ""}`} />
       <WhereItEarned data={data} />
     </div>
   );

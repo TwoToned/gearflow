@@ -45,8 +45,8 @@ jobs:
             echo "::error::CLAUDE_ROUTINE_FIRE_URL / CLAUDE_ROUTINE_FIRE_TOKEN secrets are not set"
             exit 1
           fi
-          body=$(jq -n --arg n "$ISSUE_NUMBER" --arg u "$ISSUE_URL" \
-            '{text: ("Approved issue: \($env.GITHUB_REPOSITORY)#\($n) \($u)")}')
+          body=$(jq -n --arg r "$GITHUB_REPOSITORY" --arg n "$ISSUE_NUMBER" --arg u "$ISSUE_URL" \
+            '{text: ("Approved issue: \($r)#\($n) \($u)")}')
           resp=$(curl -sS --fail-with-body -X POST "$FIRE_URL" \
             -H "Authorization: Bearer $FIRE_TOKEN" \
             -H "anthropic-version: 2026-10-21" \
@@ -54,4 +54,4 @@ jobs:
             -d "$body")
           session=$(echo "$resp" | jq -r '.claude_code_session_url // empty')
           echo "Started Claude Code session for #$ISSUE_NUMBER" >> "$GITHUB_STEP_SUMMARY"
-          [ -n "$session" ] && echo "Session: $session" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$session" ]; then echo "Session: $session" >> "$GITHUB_STEP_SUMMARY"; fi

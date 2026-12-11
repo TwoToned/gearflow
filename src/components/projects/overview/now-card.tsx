@@ -101,7 +101,19 @@ function Gated({ verb, children }: { verb: NowVerb; children: React.ReactNode })
   return gate ? <CanDo resource={gate.resource} action={gate.action}>{children}</CanDo> : <>{children}</>;
 }
 
-function NowVerbs({ now, run }: { now: JobNow; run: (v: NowVerb) => void }) {
+/**
+ * Mounted only beside a primary the caller can actually see (inside its `CanDo`), so the page knows the screen's one
+ * red verb is here and quiets the header's `Advance to …`. Unmounting (no primary, a refused gate, another tab) says so.
+ */
+function PrimaryShown({ onShown }: { onShown?: (shown: boolean) => void }) {
+  React.useEffect(() => {
+    onShown?.(true);
+    return () => onShown?.(false);
+  }, [onShown]);
+  return null;
+}
+
+function NowVerbs({ now, run, onPrimaryShown }: { now: JobNow; run: (v: NowVerb) => void; onPrimaryShown?: (shown: boolean) => void }) {
   const { primary, secondary } = now;
   if (!primary && !secondary) return null;
   return (
@@ -123,6 +135,7 @@ function NowVerbs({ now, run }: { now: JobNow; run: (v: NowVerb) => void }) {
           <Button onClick={() => run(primary)} className="max-md:w-full">
             {primary.label}
           </Button>
+          <PrimaryShown onShown={onPrimaryShown} />
         </Gated>
       ) : null}
     </div>
@@ -137,7 +150,10 @@ export function NowCard({
   clock,
   onFix,
   onOpenFinance,
+  onPrimaryShown,
 }: {
+  /** Told whether this card is showing a red primary verb (the header's Advance goes quiet while it is). */
+  onPrimaryShown?: (shown: boolean) => void;
   job: NowCardJob;
   /** `jobNow(...)`, or null while an input its phase needs is loading. */
   now: JobNow | null;
@@ -172,7 +188,7 @@ export function NowCard({
           <p className="text-ui-text text-muted">Working out where this job is…</p>
         )}
       </div>
-      {jobNowState ? <NowVerbs now={jobNowState} run={verbs.run} /> : null}
+      {jobNowState ? <NowVerbs now={jobNowState} run={verbs.run} onPrimaryShown={onPrimaryShown} /> : null}
       <NowDialogs job={job} quote={quote} verbs={verbs} />
     </section>
   );

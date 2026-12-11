@@ -117,12 +117,22 @@ const PROJECT: JobHeaderProject = {
   rentalEndDate: "2026-11-14T00:00:00",
 };
 
-function setup(over: Partial<JobHeaderProject> = {}) {
+function setup(over: Partial<JobHeaderProject> = {}, advanceQuiet?: boolean) {
   const onOpenTab = vi.fn();
   const onOpenVersions = vi.fn();
   const onMakeLive = vi.fn();
   const onOpenDiscussion = vi.fn();
-  render(<JobHeader project={{ ...PROJECT, ...over }} orgId="org1" onOpenTab={onOpenTab} onOpenVersions={onOpenVersions} onMakeLive={onMakeLive} onOpenDiscussion={onOpenDiscussion} />);
+  render(
+    <JobHeader
+      project={{ ...PROJECT, ...over }}
+      orgId="org1"
+      onOpenTab={onOpenTab}
+      onOpenVersions={onOpenVersions}
+      onMakeLive={onMakeLive}
+      onOpenDiscussion={onOpenDiscussion}
+      advanceQuiet={advanceQuiet}
+    />,
+  );
   return { onOpenTab, onOpenVersions, onMakeLive, onOpenDiscussion };
 }
 
@@ -158,6 +168,18 @@ describe("JobHeader", () => {
     expect(screen.getByRole("list", { name: "Progress" })).toBeTruthy();
     // No chips: the version is not in the header row.
     expect(screen.queryByText(/v3 · Live/)).toBeNull();
+  });
+
+  it("Advance is the red primary by default; advanceQuiet renders it as the quiet line button, still working", async () => {
+    setup();
+    expect(screen.getByRole("button", { name: "Advance to Prep" }).className).toContain("bg-primary");
+    cleanup();
+    setup({}, true);
+    const advance = screen.getByRole("button", { name: "Advance to Prep" });
+    expect(advance.className).not.toContain("bg-primary");
+    expect(advance.className).toContain("border-2");
+    await userEvent.click(advance);
+    await waitFor(() => expect(updateStatus).toHaveBeenCalledWith("p1", "PREPPING"));
   });
 
   it("Advance runs the status gate and toasts the move", async () => {

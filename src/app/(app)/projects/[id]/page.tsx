@@ -63,6 +63,9 @@ export default function ProjectDetailPage({
   // shows on every render, so a template (no Packing/Finance/Versions) lands on
   // Overview instead of an empty tab.
   const [requestedTab, setRequestedTab] = useState<string | null>(() => searchParams.get("tab"));
+  // The Overview's Now card reports its red primary (the same `jobNow` result it renders); while it shows one, the
+  // header's `Advance to …` goes quiet so the screen has one red verb. Other tabs keep the red Advance.
+  const [nowPrimaryShown, setNowPrimaryShown] = useState(false);
   // D3 (#1107) — the "Add <model> to it" chained hand-off deep-links here as
   // `?tab=equipment&modelId=<id>`; EquipmentTab auto-opens its add dialog
   // with that model pre-selected the one time this is set. Captured ONCE via
@@ -195,6 +198,7 @@ export default function ProjectDetailPage({
         isTemplate={isTemplate}
         onOpenTab={setRequestedTab}
         onOpenDiscussion={openDiscussion}
+        onNowPrimaryShown={setNowPrimaryShown}
       />
     ),
     equipment: (
@@ -297,6 +301,7 @@ export default function ProjectDetailPage({
             onMakeLive={versionState.openMakeLive}
             onOpenDiscussion={openDiscussion}
             phoneTabs={tabRow}
+            advanceQuiet={activeTab === "overview" && nowPrimaryShown}
           />
 
           {/* ── Tabs + context rail ──────────────────────────────────────────

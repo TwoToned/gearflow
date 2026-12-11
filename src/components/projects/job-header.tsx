@@ -302,8 +302,14 @@ export function JobHeader({
   onOpenDiscussion,
   phoneTabs,
   activeTab,
+  advanceQuiet = false,
 }: {
   project: JobHeaderProject;
+  /**
+   * The Overview's Now card is showing its own red primary verb, so `Advance to …` renders as the quiet line button
+   * (one red verb per screen). The page decides it on the Overview tab only; every other tab keeps the red Advance.
+   */
+  advanceQuiet?: boolean;
   /** Phone only: the tab pills, rendered under the compact head. */
   phoneTabs?: React.ReactNode;
   /** Progress, Advance and Set status show on a phone only under the Overview pills. */
@@ -340,7 +346,7 @@ export function JobHeader({
   const requestStatus = (next: string) => writes.requestStatus(status, next);
   const openEdit = useOpenJobEdit();
 
-  const props = jobHeaderProps({
+  const baseProps = jobHeaderProps({
     name: project.name,
     status,
     isTemplate,
@@ -369,6 +375,8 @@ export function JobHeader({
       unlock: writes.unlock,
     },
   });
+
+  const props = advanceQuiet && baseProps.primary ? { ...baseProps, primary: { ...baseProps.primary, quiet: true } } : baseProps;
 
   const isMobile = useIsMobile();
   const live = !isTemplate;

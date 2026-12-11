@@ -30,7 +30,11 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-vi.mock("@/components/auth/permission-gate", () => ({ CanDo: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+const denied = new Set<string>();
+vi.mock("@/components/auth/permission-gate", () => ({
+  CanDo: ({ resource, action, children }: { resource: string; action: string; children: React.ReactNode }) =>
+    denied.has(`${resource}:${action}`) ? null : <>{children}</>,
+}));
 
 const NOW = Date.UTC(2026, 10, 9);
 let reads: Record<string, unknown> = {};
@@ -133,10 +137,19 @@ const PROJECT: OverviewTabProject = {
 function setup(over: Partial<OverviewTabProject> = {}, isTemplate = false) {
   const onOpenTab = vi.fn();
   const onOpenDiscussion = vi.fn();
-  render(
-    <OverviewTab projectId="p1" orgId="org1" project={{ ...PROJECT, ...over }} isTemplate={isTemplate} onOpenTab={onOpenTab} onOpenDiscussion={onOpenDiscussion} />,
+  const onNowPrimaryShown = vi.fn();
+  const view = render(
+    <OverviewTab
+      projectId="p1"
+      orgId="org1"
+      project={{ ...PROJECT, ...over }}
+      isTemplate={isTemplate}
+      onOpenTab={onOpenTab}
+      onOpenDiscussion={onOpenDiscussion}
+      onNowPrimaryShown={onNowPrimaryShown}
+    />,
   );
-  return { onOpenTab, onOpenDiscussion };
+  return { onOpenTab, onOpenDiscussion, onNowPrimaryShown, unmount: view.unmount };
 }
 
 const nowCard = () => screen.getByRole("region", { name: "Where this job is" });
@@ -150,6 +163,7 @@ beforeEach(() => {
   queryCalls.length = 0;
   conflictsQuery.mockClear();
   canSeeActivity = true;
+  denied.clear();
   setReads();
 });
 
@@ -225,6 +239,29 @@ describe("Overview › Now", () => {
     await waitFor(() => expect(within(nowCard()).getByRole("heading", { name: "Ready for prep" })).toBeTruthy());
     await user.click(within(nowCard()).getByRole("button", { name: "Open in warehouse" }));
     expect(push).toHaveBeenCalledWith("/warehouse/p1");
+  });
+});
+
+describe("Overview › the header's Advance goes quiet beside the Now primary", () => {
+  it("reports a shown primary, and takes it back on unmount", () => {
+    const { onNowPrimaryShown, unmount } = setup({ status: "QUOTED" });
+    expect(within(nowCard()).getByRole("button", { name: "Mark accepted" })).toBeTruthy();
+    expect(onNowPrimaryShown).toHaveBeenLastCalledWith(true);
+    unmount();
+    expect(onNowPrimaryShown).toHaveBeenLastCalledWith(false);
+  });
+
+  it("no primary verb (a cancelled job): never reports one, so the header keeps its red Advance", () => {
+    const { onNowPrimaryShown } = setup({ status: "CANCELLED" });
+    expect(within(nowCard()).queryAllByRole("button")).toEqual([]);
+    expect(onNowPrimaryShown).not.toHaveBeenCalledWith(true);
+  });
+
+  it("a primary the caller can't use is absent, and is not reported", () => {
+    denied.add("invoice:update");
+    const { onNowPrimaryShown } = setup({ status: "QUOTED" });
+    expect(within(nowCard()).queryByRole("button", { name: "Mark accepted" })).toBeNull();
+    expect(onNowPrimaryShown).not.toHaveBeenCalledWith(true);
   });
 });
 

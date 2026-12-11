@@ -83,6 +83,7 @@ export function OverviewTab({
   isTemplate,
   onOpenTab,
   onOpenDiscussion,
+  onNowPrimaryShown,
 }: {
   projectId: string;
   orgId: string | undefined;
@@ -90,6 +91,8 @@ export function OverviewTab({
   isTemplate: boolean;
   onOpenTab: (tab: JobTabTarget) => void;
   onOpenDiscussion: () => void;
+  /** Told whether the Now card is showing its red primary verb, so the page can quiet the header's `Advance to …`. */
+  onNowPrimaryShown?: (shown: boolean) => void;
 }) {
   const live = !isTemplate;
   const onFix = useReadinessFix(projectId, onOpenTab, onOpenDiscussion);
@@ -109,7 +112,7 @@ export function OverviewTab({
   return (
     <div className="flex w-full min-w-0 max-w-[1080px] flex-col gap-5 md:gap-6">
       {live && orgId ? (
-        <NowCard job={nowCardJob(projectId, orgId, project)} now={now} quote={quote} money={money} clock={clock} onFix={onFix} onOpenFinance={openFinance} />
+        <NowCard job={nowCardJob(projectId, orgId, project)} now={now} quote={quote} money={money} clock={clock} onFix={onFix} onOpenFinance={openFinance} onPrimaryShown={onNowPrimaryShown} />
       ) : null}
       {live && <ReadinessSection verdict={verdict} onFix={onFix} />}
       <OverviewFacts

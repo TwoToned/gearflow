@@ -40,9 +40,10 @@
 live (a subscription, not a one-shot).
 - **Header word is derived** by the list's own rule (`deriveTestTagState`, `src/lib/test-tag-record-facts.ts`):
   `18d overdue`, `Due in 5d`, `Not yet tested`, `Passed`, `Failed`, `Retired`, with the org's due-soon horizon.
-- **Overview**: `n of m checks clear` (tested inside its interval, the last test passed, a test profile is set; a check
-  with no input is `not checked`, never a pass), each failing row with its one action (`Record test ›` / `Edit ›`), then
-  three fact columns (Dates, Item, Place). Next due is last test + interval, never typed (a failed item says `After repair`).
+- **Overview** (record-card kit, 2026-12-11): a lead card (the state word and the last test), then the checks card
+  `Checks` with `n of m checks clear` as its tally (tested inside its interval, the last test passed, a test profile is
+  set; a check with no input is `not checked`, never a pass), each failing row the button to its one fix (`Record
+  test` / `Edit`), then Dates · Item · Place as small label / value cards (`DetailCard`) and the notes. Next due is last test + interval, never typed (a failed item says `After repair`).
   Each fact once: a never-tested item has ONE `Never tested` row (no second `Last test: not checked` row with the same
   `Record test ›`) and no `Never tested` sub-line under `Not yet tested`; Item leaves Class and Type to the header; the
   header's meta drops a tag the title already carries or a linked asset tag equal to the T&T id; the rail drops Status.

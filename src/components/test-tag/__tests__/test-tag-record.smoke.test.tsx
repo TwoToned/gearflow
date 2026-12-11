@@ -6,7 +6,7 @@
 import React from "react";
 import type { FunctionReference } from "convex/server";
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 beforeAll(() => {
@@ -99,7 +99,7 @@ describe("TestTagRecord", () => {
     render(<TestTagRecord id="t1" orgId="org1" />);
     expect(screen.getAllByText("Passed").length).toBeGreaterThan(0);
     expect(screen.getByText("3 of 3 checks clear")).toBeTruthy();
-    expect(screen.getByText("Nothing needs a look.")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Health" })).getByRole("heading", { name: /Checks · all clear/ })).toBeTruthy();
   });
 
   it("an overdue item with no profile names each failing check with its one action", async () => {
@@ -108,9 +108,11 @@ describe("TestTagRecord", () => {
     render(<TestTagRecord id="t1" orgId="org1" />);
     expect(screen.getAllByText("5d overdue").length).toBeGreaterThan(0);
     expect(screen.getByText("No test profile")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /Record test ›/ }));
+    // On the record-card kit each failing check is a row whose whole width opens its fix.
+    const health = within(screen.getByRole("region", { name: "Health" }));
+    await user.click(health.getByRole("button", { name: /Record test$/ }));
     expect(nav.push).toHaveBeenCalledWith("/test-and-tag/quick-test?id=TT0001");
-    await user.click(screen.getByRole("button", { name: /Edit ›/ }));
+    await user.click(health.getByRole("button", { name: /No test profile.*Edit$/ }));
     expect(nav.push).toHaveBeenCalledWith("/test-and-tag/t1?edit=1");
   });
 

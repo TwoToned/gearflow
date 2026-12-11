@@ -133,42 +133,12 @@ export function Overline({ children }: { children: React.ReactNode }) {
   return <div className="mb-1 text-badge font-semibold uppercase tracking-wide text-muted">{children}</div>;
 }
 
-/** The Overview's one headline: `$11,940 outstanding`, `On hire · 14 units`. */
-export function Headline({ children, sub }: { children: React.ReactNode; sub?: React.ReactNode }) {
-  return (
-    <div>
-      <p className="font-display text-page-title font-extrabold leading-tight text-ink">{children}</p>
-      {sub ? <p className="mt-0.5 text-table-cell text-muted">{sub}</p> : null}
-    </div>
-  );
-}
-
 export interface HealthItem {
   key: string;
   text: React.ReactNode;
   tone?: "error" | "warning" | "neutral";
   /** The muted `Action ›` that opens the thing that fixes it. */
   action?: { label: string; onSelect: () => void };
-}
-
-/** Health rows: only what needs a look, each with its one muted action. Nothing to show = one calm line. */
-export function HealthRows({ items, allClear }: { items: HealthItem[]; allClear: string }) {
-  if (items.length === 0) return <p className="text-table-cell text-muted">{allClear}</p>;
-  return (
-    <ul className="divide-y divide-line border-y border-line">
-      {items.map((i) => (
-        <li key={i.key} className="flex min-h-11 items-center gap-3 py-1.5">
-          <span className={cn("size-1.5 shrink-0 rounded-full", i.tone === "error" ? "bg-t-out" : i.tone === "warning" ? "bg-warn" : "bg-faint")} aria-hidden="true" />
-          <span className="min-w-0 flex-1 text-table-cell text-ink">{i.text}</span>
-          {i.action ? (
-            <Button variant="ghost" size="sm" className="text-muted" onClick={i.action.onSelect}>
-              {i.action.label} ›
-            </Button>
-          ) : null}
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 /**

@@ -6,7 +6,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
 import { ActivityTimeline } from "@/components/activity/activity-timeline";
-import { Facts, HealthRows, Headline, RecordRows, RecordShell, type HealthItem, type RecordRow, type RecordTab } from "@/components/people/record-shell";
+import { Facts, RecordRows, RecordShell, type HealthItem, type RecordRow, type RecordTab } from "@/components/people/record-shell";
+import { HealthChecks } from "@/components/people/record-overview";
+import { CardDetail, CardHeadline, CardLabel, CardStack, CardTitle, RecordCard } from "@/components/ui/record-cards/card";
+import { DetailCard } from "@/components/ui/record-cards/facts";
 import { LabelTemplate } from "@/components/test-tag/label-template";
 import { ScheduleTestDialog } from "@/components/test-tag/schedule-test-dialog";
 import { TestTagSheetHost } from "@/components/test-tag/test-tag-sheet-host";
@@ -130,25 +133,34 @@ const placeFacts = (item: ItemDetail) => [
   { label: "Profile", value: item.testProfile?.name },
 ];
 
+/**
+ * Overview on the record-card kit (record cards, 2026-12-11): the lead card (the state word and the last test), the
+ * checks card (`n of m checks clear`, each failing check with its fix), then Dates · Item · Place as small cards and
+ * the notes.
+ */
 function Overview({ item, word, checks, health }: { item: ItemDetail; word: TestTagWord; checks: TestTagChecks; health: HealthItem[] }) {
+  const last = lastTestLine(item);
   return (
-    <div className="flex flex-col gap-8">
-      <Headline sub={lastTestLine(item)}>{word.label}</Headline>
-      {checks.closed ? (
-        <p className="text-table-cell text-muted">Retired. Reactivate it to test it again.</p>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <p className="text-caption text-muted">{checks.clear} of {checks.total} checks clear</p>
-          <HealthRows items={health} allClear="Nothing needs a look." />
-        </div>
-      )}
-      <div className="grid gap-8 md:grid-cols-3">
-        <Facts title="Dates" facts={dateFacts(item, word)} />
-        <Facts title="Item" facts={itemFacts(item)} />
-        <Facts title="Place" facts={placeFacts(item)} />
+    <CardStack className="max-w-[1080px]">
+      <RecordCard tone="lead" aria-label="Summary">
+        <CardLabel>Now</CardLabel>
+        <CardHeadline>{word.label}</CardHeadline>
+        {last ? <CardDetail>{last}</CardDetail> : null}
+        {checks.closed ? <CardDetail>Retired. Reactivate it to test it again.</CardDetail> : null}
+      </RecordCard>
+      {checks.closed ? null : <HealthChecks title="Checks" items={health} summary={`${checks.clear} of ${checks.total} checks clear`} />}
+      <div className="grid gap-3 md:grid-cols-3 md:gap-4">
+        <DetailCard title="Dates" rows={dateFacts(item, word)} />
+        <DetailCard title="Item" rows={itemFacts(item)} />
+        <DetailCard title="Place" rows={placeFacts(item)} />
       </div>
-      {item.notes ? <p className="max-w-prose whitespace-pre-wrap text-table-cell text-ink-2">{item.notes}</p> : null}
-    </div>
+      {item.notes ? (
+        <RecordCard aria-label="Notes" className="flex flex-col gap-1.5">
+          <CardTitle>Notes</CardTitle>
+          <p className="max-w-prose whitespace-pre-wrap text-table-cell text-ink-2">{item.notes}</p>
+        </RecordCard>
+      ) : null}
+    </CardStack>
   );
 }
 

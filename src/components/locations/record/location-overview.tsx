@@ -1,13 +1,14 @@
 "use client";
 
+import type * as React from "react";
 import Link from "next/link";
 
 import { RecentBlock } from "@/components/people/record-overview";
-import { Block, Overline, linkBtn } from "@/components/assets/model-record/model-facts";
-import { RecordChecks, type RecordCheckRow } from "@/components/assets/model-record/record-checks";
+import { RecordChecksCard, type RecordCheckRow } from "@/components/assets/model-record/record-checks";
+import { CardDetail, CardHeadline, CardLabel, CardStack, RecordCard } from "@/components/ui/record-cards/card";
+import { DetailCard, FactCard, FactGrid, RailFact, type DetailRow } from "@/components/ui/record-cards/facts";
 import { useFormatters } from "@/components/providers/format-provider";
 import { locationHeadline, locationHealth, type LocationHealthRow, type LocationTabKey } from "@/lib/location-record";
-import { cn } from "@/lib/utils";
 import type { LocationDetail } from "./use-location-record";
 
 const mapsHref = (l: LocationDetail) =>
@@ -35,81 +36,83 @@ function locationCheckRows(rows: LocationHealthRow[], openTab: (t: LocationTabKe
   });
 }
 
+interface LocationNow { headline: React.ReactNode; detail: string }
+
 /**
- * `Now`, `Last movement`, `Place`: the same three facts the rail prints on every other tab. Each says only what the
- * header can't: an empty place with no capacity has no Now (the header's `0 assets` says it), and Place is only
- * the Maps link (the header prints the address, Identity the parent).
+ * Where the place stands: `12 of 40 · 30% full` (or `12 stored here`) and `n in the building · n out`. Absent for an
+ * empty place with no capacity (the header's `0 assets` says it). `out` is exact, from the server (never counted
+ * from the capped lists, which once read "1 in the building · 50 out").
  */
-function LocationFacts({ location, className }: { location: LocationDetail; className?: string }) {
-  const { formatDate } = useFormatters();
+function locationNow(location: LocationDetail): LocationNow | null {
   const stored = location._count.assets + location._count.bulkAssets + location._count.kits;
-  // Exact, from the server (never counted from the capped lists, which once read "1 in the building · 50 out").
+  if (stored === 0 && location.capacity == null) return null;
   const out = location.stock.out;
-  const maps = mapsHref(location);
-  return (
-    <div className={cn("grid gap-6 sm:grid-cols-3", className)}>
-      {stored === 0 && location.capacity == null ? null : <Block title="Now">
-        <p><b className="t-mono">{stored}</b> {location.capacity != null ? <><span className="text-muted">of</span> <b className="t-mono">{location.capacity}</b>{location.fill != null ? <span className="text-muted"> · {location.fill}% full</span> : null}</> : <span className="text-muted">stored here</span>}</p>
-        <p className="text-muted">{stored - out} in the building · {out > 0 ? `${out} out` : "none out"}</p>
-      </Block>}
-      <Block title="Last movement">
-        {location.lastMovement != null ? <p className="t-mono">{formatDate(new Date(location.lastMovement))}</p> : <p className="text-muted">No movement on record</p>}
-      </Block>
-      {maps ? (
-        <Block title="Place">
-          <a className={linkBtn} href={maps} target="_blank" rel="noopener noreferrer">Open in Maps ↗</a>
-        </Block>
-      ) : null}
-    </div>
-  );
+  const headline = location.capacity != null
+    ? <><span className="t-mono">{stored}</span> of <span className="t-mono">{location.capacity}</span>{location.fill != null ? <span className="text-muted"> · {location.fill}% full</span> : null}</>
+    : <><span className="t-mono">{stored}</span> stored here</>;
+  return { headline, detail: `${stored - out} in the building · ${out > 0 ? `${out} out` : "none out"}` };
 }
 
-function Identity({ location }: { location: LocationDetail }) {
-  // The type is in the header; a top-level place has no "Inside" (absent, never "Top level").
-  const rows: [string, React.ReactNode][] = [
-    ...(location.parent ? ([["Inside", <Link key="p" className="text-link hover:underline" href={`/locations/${location.parent.id}`}>{location.parent.name}</Link>]] as [string, React.ReactNode][]) : []),
-    ...(location.isDefault ? ([["Default", "New assets start here"]] as [string, React.ReactNode][]) : []),
-    ...(location.tags.length ? ([["Tags", <span key="t" className="text-muted">{location.tags.join(", ")}</span>]] as [string, React.ReactNode][]) : []),
-    ...(location.notes ? ([["Notes", <span key="n" className="whitespace-pre-wrap">{location.notes}</span>]] as [string, React.ReactNode][]) : []),
+/** `Last movement` and `Place` (only the Maps link: the header prints the address, Identity the parent). */
+function useLocationFacts(location: LocationDetail): { label: string; value: React.ReactNode; missing?: boolean }[] {
+  const { formatDate } = useFormatters();
+  const maps = mapsHref(location);
+  return [
+    location.lastMovement != null
+      ? { label: "Last movement", value: <span className="t-mono">{formatDate(new Date(location.lastMovement))}</span> }
+      : { label: "Last movement", value: "No movement on record", missing: true },
+    ...(maps ? [{ label: "Place", value: <a className="text-link hover:underline" href={maps} target="_blank" rel="noopener noreferrer">Open in Maps ↗</a> }] : []),
   ];
-  if (rows.length === 0) return null;
-  return (
-    <section aria-label="Identity">
-      <Overline>Identity</Overline>
-      <dl className="space-y-0.5 text-table-cell">
-        {rows.map(([k, v]) => <div key={k} className="flex gap-3"><dt className="w-24 shrink-0 text-muted">{k}</dt><dd className="min-w-0 text-ink">{v}</dd></div>)}
-      </dl>
-    </section>
-  );
+}
+
+/** Parent, default, tags and notes. The type is in the header; a top-level place has no "Inside" (absent, never "Top level"). */
+function identityOf(location: LocationDetail): DetailRow[] {
+  return [
+    { label: "Inside", value: location.parent ? <Link className="text-link hover:underline" href={`/locations/${location.parent.id}`}>{location.parent.name}</Link> : null },
+    { label: "Default", value: location.isDefault ? "New assets start here" : null },
+    { label: "Tags", value: location.tags.length ? location.tags.join(", ") : null },
+    { label: "Notes", value: location.notes ? <span className="whitespace-pre-wrap">{location.notes}</span> : null },
+  ];
 }
 
 /**
- * Overview (§9n): the verdict and what needs a look first, then Now · Last movement · Place and Identity,
- * then Recent. No table and no rail: nothing here shows twice.
+ * Overview on the record-card kit (record cards, 2026-12-11): the Now card (how full the place is, what is out),
+ * the checks card (`Needs attention` / `Nearly tidy` / `All tidy` from `locationHealth`, failing rows linking to
+ * their fix, the clear ones folded), Last movement · Place as fact cards, Identity and Recent. No rail: nothing
+ * here shows twice.
  */
 export function LocationOverview({ location, openTab, onLabels }: { location: LocationDetail; openTab: (t: LocationTabKey) => void; onLabels?: () => void }) {
   const rows = healthOf(location);
-  const { head, lead, blocked } = locationHeadline(rows);
+  const now = locationNow(location);
+  const facts = useLocationFacts(location);
   return (
-    <div className="space-y-8">
-      <section>
-        <h2 className={cn("font-display text-page-title font-extrabold leading-tight text-ink", blocked && "text-t-out")}>{head}</h2>
-        <p className="mt-0.5 text-table-cell text-muted">{lead}</p>
-        <RecordChecks rows={locationCheckRows(rows, openTab, onLabels)} />
-      </section>
-      <LocationFacts location={location} />
-      <Identity location={location} />
-      <RecentBlock entityType="location" entityId={location.id} onHistory={() => openTab("history")} />
-    </div>
+    <CardStack className="max-w-[1080px]">
+      {now ? (
+        <RecordCard tone="lead" aria-label="How full this place is">
+          <CardLabel>Now</CardLabel>
+          <CardHeadline>{now.headline}</CardHeadline>
+          <CardDetail>{now.detail}</CardDetail>
+        </RecordCard>
+      ) : null}
+      <RecordChecksCard {...locationHeadline(rows)} rows={locationCheckRows(rows, openTab, onLabels)} />
+      <FactGrid columns={facts.length as 1 | 2} label="Facts">
+        {facts.map((f) => <FactCard key={f.label} label={f.label} value={f.value} missing={f.missing} />)}
+      </FactGrid>
+      <DetailCard title="Identity" rows={identityOf(location)} />
+      <RecentBlock card entityType="location" entityId={location.id} onHistory={() => openTab("history")} />
+    </CardStack>
   );
 }
 
-/** The context rail on every tab but Overview: the same three facts and Identity, hidden on a phone. */
+/** The context rail on every tab but Overview: Now, the same facts and Identity, hidden on a phone. */
 export function LocationRail({ location }: { location: LocationDetail }) {
+  const now = locationNow(location);
+  const facts = useLocationFacts(location);
   return (
-    <aside aria-label="Location facts" className="hidden w-64 shrink-0 space-y-5 lg:block">
-      <LocationFacts location={location} className="grid-cols-1 sm:grid-cols-1" />
-      <Identity location={location} />
+    <aside aria-label="Location facts" className="hidden w-64 shrink-0 space-y-4 lg:block">
+      {now ? <RailFact label="Now"><p>{now.headline}</p><p className="text-muted">{now.detail}</p></RailFact> : null}
+      {facts.map((f) => <RailFact key={f.label} label={f.label}><p className={f.missing ? "text-muted" : undefined}>{f.value}</p></RailFact>)}
+      {identityOf(location).filter((r) => r.value).map((r) => <RailFact key={r.label} label={r.label}><p>{r.value}</p></RailFact>)}
     </aside>
   );
 }

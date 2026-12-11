@@ -12,8 +12,8 @@ import { isTaskOverdue } from "../../../../convex/lib/taskDue";
 import { api } from "../../../../convex/_generated/api";
 
 /**
- * The counts that sit after a section heading (spec §8c): `TASKS · 5 open · 1
- * overdue`, `FILES · 6 · 1 without a category`, `DISCUSSION · 2 open · 1 blocking`.
+ * The counts that sit after a section card's title (spec §8c): `Tasks · 5 open · 1
+ * overdue`, `Files · 6 · 1 without a category`, `Discussion · 2 open · 1 blocking`.
  * Each reads what its section already reads (the same subscriptions, deduped by
  * Convex), so a count and its list can never disagree. A part that is zero is
  * absent, and until a read has arrived nothing prints (never a guess). Red is the
@@ -30,7 +30,7 @@ function Meta({ parts }: { parts: { text: string; alert?: boolean; warn?: boolea
       </span>,
     );
   });
-  return <span className="text-overline uppercase tracking-wide text-faint">{out}</span>;
+  return <span className="text-caption text-muted">{out}</span>;
 }
 
 export function TasksHeadingMeta({ projectId }: { projectId: string }) {

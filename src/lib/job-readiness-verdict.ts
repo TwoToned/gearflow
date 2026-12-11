@@ -26,7 +26,14 @@ export interface ReadinessVerdict {
   leadCheck: ReadinessCheck | null;
   /** Failing checks after the lead's, worst first. */
   rows: ReadinessCheck[];
+  /**
+   * EVERY failing check worst first, the blockers included: the Overview's `Before the gear leaves` list (one row
+   * per check, each with its own fix). From Out onward it is `rows` (only what still matters once the gear left).
+   */
+  failing: ReadinessCheck[];
   clear: ReadinessCheck[];
+  /** How many checks ran, for `6 of 7 ready` (`unknown` counts as not ready, never as clear). */
+  total: number;
 }
 
 const SEVERITY_ORDER = { blocking: 0, unknown: 1, warning: 2, pass: 3 } as const;
@@ -56,16 +63,19 @@ const STATE_SENTENCE_GEAR_OUT: Record<string, string> = {
   INVOICED: "Invoiced — but some gear is still out.",
 };
 
-function stateVerdict(status: string, failing: ReadinessCheck[]): ReadinessVerdict {
+function stateVerdict(status: string, failing: ReadinessCheck[], total: number): ReadinessVerdict {
   const gearOut = failing.some((c) => c.id === "gearOut");
+  const rows = failing.filter((c) => STILL_MATTERS_WHEN_OUT.has(c.id));
   return {
     mode: "state",
     tone: "state",
     headline: (gearOut ? STATE_SENTENCE_GEAR_OUT[status] : undefined) ?? STATE_SENTENCE[status] ?? status,
     lead: null,
     leadCheck: null,
-    rows: failing.filter((c) => STILL_MATTERS_WHEN_OUT.has(c.id)),
+    rows,
+    failing: rows,
     clear: [],
+    total,
   };
 }
 
@@ -75,7 +85,8 @@ function leadSentence(c: ReadinessCheck): string {
 
 export function readinessVerdict(checks: ReadinessCheck[], status: string): ReadinessVerdict {
   const failing = failingWorstFirst(checks);
-  if (isPastPrep(status)) return stateVerdict(status, failing);
+  const total = checks.length;
+  if (isPastPrep(status)) return stateVerdict(status, failing, total);
 
   const clear = checks.filter((c) => c.severity === "pass");
   const first = failing[0];
@@ -89,7 +100,9 @@ export function readinessVerdict(checks: ReadinessCheck[], status: string): Read
       lead: blockers.map(leadSentence).join(" "),
       leadCheck: first,
       rows: failing.filter((c) => c.severity !== "blocking"),
+      failing,
       clear,
+      total,
     };
   }
   if (failing.length > 0) {
@@ -101,8 +114,10 @@ export function readinessVerdict(checks: ReadinessCheck[], status: string): Read
       lead: `${n} ${n === 1 ? "thing" : "things"} to sort before the gear leaves.`,
       leadCheck: null,
       rows: failing,
+      failing,
       clear,
+      total,
     };
   }
-  return { mode: "checklist", tone: "clear", headline: "Ready for prep", lead: "Every check is clear.", leadCheck: null, rows: [], clear };
+  return { mode: "checklist", tone: "clear", headline: "Ready for prep", lead: "Every check is clear.", leadCheck: null, rows: [], failing: [], clear, total };
 }

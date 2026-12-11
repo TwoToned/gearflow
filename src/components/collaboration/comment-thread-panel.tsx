@@ -418,7 +418,7 @@ export function CommentThreadBody({
         </div>
         <MentionChips ids={mentions} members={memberList} />
         {allowBlocking && blocking && <p className="text-badge text-red-600">Blocks prepping &amp; sending out until resolved.</p>}
-        <Button className="w-full gap-1" disabled={!newComment.trim() || createMut.isPending} onClick={() => createMut.mutate({ body: newComment.trim() })}>
+        <Button variant="line" className="w-full gap-1" disabled={!newComment.trim() || createMut.isPending} onClick={() => createMut.mutate({ body: newComment.trim() })}>
           <Send className="h-4 w-4" />
           Post comment
         </Button>

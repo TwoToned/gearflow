@@ -1,4 +1,4 @@
-import { CalendarClock, Filter, Search, ChevronsDownUp, ChevronsUpDown, ClipboardList, Copy, FileText, GanttChart, MessageSquare, Printer, Send, Sparkles, Eye, EyeOff } from "lucide-react";
+import { CalendarClock, Contact, Filter, Search, ChevronsDownUp, ChevronsUpDown, ClipboardList, Copy, FileText, GanttChart, MessageSquare, Printer, Send, Sparkles, Eye, EyeOff } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec } from "@/lib/primitives/types";
 import { LANES, LANE_LABELS, type Lane } from "@/lib/logistics-model";
@@ -15,6 +15,8 @@ export interface LogisticsPageCtx {
   /** Manager and above: cost and margin are hidden by default for everyone (playbook 3.7). */
   canSeeCost: boolean;
   onEditDates: () => void;
+  /** `Site contact`: who the crew call on the day (it left the facts strip, Logistics A 2026-12). */
+  onSiteContact?: () => void;
   onGenerate: () => void;
   onImport: () => void;
   onToggleCost: () => void;
@@ -53,6 +55,7 @@ function offerItem(c: LogisticsPageCtx): Entry {
 function editEntries(c: LogisticsPageCtx): Entry[] {
   return [
     c.canEditProject && { key: "dates", label: "Edit dates", group: "edit", icon: CalendarClock, onSelect: c.onEditDates },
+    c.canEditProject && !!c.onSiteContact && { key: "site-contact", label: "Site contact", group: "edit", icon: Contact, onSelect: c.onSiteContact },
     offerItem(c),
     c.canEditCrew && c.crewCount > 0 && { key: "message", label: "Message crew", group: "edit", icon: MessageSquare, onSelect: c.onMessage },
     c.canEditCrew && { key: "availability", label: "Request availability", group: "edit", icon: ClipboardList, onSelect: c.onRequestAvailability },
@@ -101,10 +104,10 @@ export function logisticsPageMenu(c: LogisticsPageCtx): ActionMenuSpec {
 }
 
 /**
- * Phone: the toolbar's search and `Filter ▾` live in ⋯ (a phone has no room for them on the
- * bar). `Find…` reveals the search field; `Filter ▸` picks a lane, ticking the current one.
+ * Search and the lanes live in ⋯ on every width (Logistics A, 2026-12: the tab's top is one headline and
+ * its verbs, never a toolbar). `Find…` reveals the search field; `Filter ▸` picks a lane, ticking the current one.
  */
-export function withPhoneFindAndFilter(
+export function withFindAndFilter(
   spec: ActionMenuSpec,
   c: { lane: Lane; onLane: (l: Lane) => void; onFind: () => void; showFilter: boolean },
 ): ActionMenuSpec {

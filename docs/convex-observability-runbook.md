@@ -173,6 +173,21 @@ Where the remaining time goes:
 Then keep cutting serial round trips per request (batch reads into one query, as
 `apiKeys.authLookupByTokenHash` now does for API-key auth).
 
+**LCP (T-7), 2026-12-11.** `$web_vitals` over 30 days (363 LCP samples): p75 is about 2 s on
+nearly EVERY signed-in page, not just `/crew`, `/dashboard` and `/warehouse` (`/projects/:id`
+2.1 s, `/projects` 2.0 s, `/dashboard` 2.3 s, `/clients` 1.9 s). The web-vitals attribution
+splits it: `timeToFirstByte` p75 437 ms, `resourceLoadDuration` 0 (the LCP element is text),
+`elementRenderDelay` p75 1.44 s (p50 1.0 s). So the time is spent in the browser after the HTML
+arrives, and it is shared by every page: the Convex auth boot ran three serial steps before
+any query could go out. First `useSession()`, then `GET /api/auth/token` (a DB read), then a
+second forced re-auth (socket pause + another token) because the token callback was keyed on
+the org id, which goes undefined → X on every cold load. Fixed in
+`convex-provider.tsx` / `convex-token-prime.ts` (FEATUREDOCS/04): the `(app)` layout mints
+the first token during its server render, and the bridge re-auths only when the active org
+differs from the token's own `orgId` claim. Re-check `elementRenderDelay` p75 after a few days
+of traffic; what is left after that is page-specific data, not boot.
+
+
 ## Remaining ops steps (not code)
 
 Optionally wire the Convex dashboard **log stream → PostHog/Slack** for full

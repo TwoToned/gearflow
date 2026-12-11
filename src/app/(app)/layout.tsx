@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
@@ -12,6 +12,8 @@ import { FormatProvider } from "@/components/providers/format-provider";
 import MiraContextProvider from "@/components/providers/mira-context-provider";
 import { MiraPanelHost } from "@/components/mira/mira-launcher";
 import { getSession } from "@/lib/auth-server";
+import { auth } from "@/lib/auth";
+import { ConvexTokenPrimer } from "@/components/providers/convex-token-primer";
 import { getMyOrganizations, hasOnlyArchivedMemberships } from "@/server/public-org";
 import { OrgActivator } from "@/components/providers/org-activator";
 import { PostHogIdentify } from "@/components/providers/posthog-identify";
@@ -31,7 +33,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // preference survives a reload with no client-side flash.
   const sidebarOpen = (await cookies()).get("sidebar_state")?.value !== "false";
 
-  const myOrgs = await getMyOrganizations();
+  // The Convex user token, minted beside the org list so the browser's first
+  // query needs no token round trip (convex-token-prime.ts). Fails open: no
+  // token here just means the client fetches one as before.
+  const [myOrgs, convexToken] = await Promise.all([getMyOrganizations(), mintConvexToken()]);
   if (myOrgs.length === 0) {
     if (await hasOnlyArchivedMemberships()) {
       redirect("/organization-archived");
@@ -52,6 +57,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <FormatProvider>
             <MiraContextProvider>
               <MiraPanelHost />
+              <ConvexTokenPrimer token={convexToken} />
               <OrgActivator />
               <PostHogIdentify />
               <DynamicFavicon />
@@ -73,4 +79,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
      </ScanTargetProvider>
     </div>
   );
+}
+
+async function mintConvexToken(): Promise<string | null> {
+  try {
+    const { token } = await auth.api.getToken({ headers: await headers() });
+    return token ?? null;
+  } catch {
+    return null;
+  }
 }

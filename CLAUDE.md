@@ -1731,6 +1731,7 @@ This applies everywhere a Prisma row is first written to Convex: `src/lib/*-mirr
 - Project queries must add `isTemplate: false` to exclude templates
 - Read a keyboard event's key through `eventKey(e)` (`src/lib/keyboard-event-key.ts`), never `e.key.toLowerCase()`: Chrome autofill fires keyless `keydown`s and the bare call crashed `/projects/:id`
 - better-auth evaluates function-valued options (`trustedProviders`) on EVERY `/api/auth/*` request: never put a DB read in one uncached (`sso-trusted-providers.ts`, on `ttl-value-cache.ts`); the jwt keyring is likewise `cachedJwtKeyring` on both signer instances
+- The browser's Convex auth (`useBetterAuthForConvex`, `convex-provider.tsx`) re-auths ONLY when the active org differs from the current token's `orgId` claim, and its first token is minted by the `(app)` layout's server render (`convex-token-prime.ts`, browser-only, first fetch only). Never key `fetchAccessToken` on the org id again: that re-authed every cold load before its first query (LCP) — FEATUREDOCS/04
 - API-key auth is ONE Convex round trip (`apiKeys.authLookupByTokenHash`: key + kill switch, read live); don't add a second serial Convex read to `getApiKeyActorContext` — every serial round trip adds to the request, and API/MCP calls are the hot path — `docs/convex-observability-runbook.md`
 
 ## Business-operations skill (`/rvlt-flow`)

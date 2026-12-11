@@ -141,17 +141,35 @@ subscription would keep serving the **previous** org's data until the token
 happened to expire — a cross-tenant read produced by the switcher itself.
 
 Fixed centrally in `src/components/providers/convex-provider.tsx`, not in the
-switcher: `useBetterAuthForConvex`'s `fetchAccessToken` callback includes the
-active org id in its dependency array. Convex's own `ConvexAuthStateFirstEffect`
-calls `client.setAuth(fetchAccessToken, ...)` inside a `useEffect` keyed on that
-callback's identity — and `client.setAuth` (`AuthenticationManager.setConfig`,
-verified against the installed `convex` package source, not assumed from docs)
-unconditionally pauses the socket, force-fetches a fresh token, and
-re-authenticates. So switching org changes `orgId` → `fetchAccessToken` gets a new
-identity → the effect reruns → the client force-reauthenticates and every
-subscription re-evaluates under the new claim. No caller (switcher, picker,
-`OrgActivator`) has to orchestrate this itself — there's exactly one place a
-Convex identity is minted, and the reactivity lives there.
+switcher. Convex's own `ConvexAuthStateFirstEffect` calls
+`client.setAuth(fetchAccessToken, ...)` inside a `useEffect` keyed on that
+callback's identity (and on `isLoading`) — and `client.setAuth`
+(`AuthenticationManager.setConfig`, verified against the installed `convex`
+package source, not assumed from docs) unconditionally pauses the socket,
+force-fetches a fresh token, and re-authenticates. `useBetterAuthForConvex` gives
+`fetchAccessToken` a new identity exactly when the active org differs from the
+`orgId` claim of the token Convex holds (read from each token the callback
+returns): a real switch, or `OrgActivator` choosing an org after a token minted
+without one. Every subscription then re-evaluates under the new claim. It does
+NOT re-key when the org merely resolves to the token's own org on a cold load
+(undefined → X): keying on the org id itself did that on every page load, a
+second socket pause + token mint before the first query (LCP). At most one
+re-auth per target org, so a token the server will not mint for that org can't
+loop. No caller (switcher, picker, `OrgActivator`) has to orchestrate this itself
+— there's exactly one place a Convex identity is minted, and the reactivity lives
+there. Tests: `src/components/providers/__tests__/convex-auth-bridge.test.tsx`.
+
+**The first token is minted by the server render.** The `(app)` layout already
+has the session, so it calls `auth.api.getToken` beside `getMyOrganizations()`
+and `ConvexTokenPrimer` stores the result in `src/lib/convex-token-prime.ts`. The
+bridge reports auth settled from the first render and hands that token to Convex
+on its FIRST fetch with no request, so the first query no longer waits on
+`useSession()` and then `GET /api/auth/token`. The store is browser-only (a no-op
+on the server, whose module state every request shares), first-fetch-only (a later
+prime, e.g. `router.refresh()`, is ignored, so an old org's token can't be handed
+out after a switch), and drops a token within a minute of `exp`. A session that
+resolves to none still de-auths. Minting fails open: no token means the old
+client fetch.
 
 `useServerQuery` reads (server-action-backed, not Convex subscriptions) invalidate
 correctly only when their `queryKey` includes `orgId` — `UserNav`'s own

@@ -196,6 +196,28 @@ export function formatWeekdayDayMonth(
   });
 }
 
+/** Long weekday + day + long month, no year (AU "Friday 11 December"): a page header's "today" (Home). */
+export function formatWeekdayLongDayMonth(
+  date: string | Date | number | null | undefined,
+  config: FormatConfig = DEFAULT_FORMAT_CONFIG,
+): string {
+  return formatDateWithOptions(date == null ? date : new Date(date), config, { weekday: "long", day: "numeric", month: "long" });
+}
+
+/**
+ * The day number and the short month as two strings (AU `{ day: "31", month: "Dec" }`), for a stacked date block
+ * (Home's Next rows). Cut from the SAME locale parts `formatDateDayMonth` prints, so the block and a range agree.
+ */
+export function formatDayMonthParts(
+  date: string | Date | number,
+  config: FormatConfig = DEFAULT_FORMAT_CONFIG,
+): { day: string; month: string } {
+  const parts = new Intl.DateTimeFormat(config.locale, { day: "numeric", month: "short" }).formatToParts(new Date(date));
+  const day = parts.find((p) => p.type === "day")?.value ?? "";
+  const month = parts.find((p) => p.type === "month")?.value ?? "";
+  return { day, month: /^en\b/i.test(config.locale) ? threeLetterMonth(month) : month };
+}
+
 /**
  * Short weekday + day with the month dropped (AU "Fri, 4"): the start of a same-month range that ends in
  * `formatWeekdayDayMonth` ("Fri, 4 – Sat, 5 Dec"). Cut from the SAME locale pattern, so both ends punctuate alike

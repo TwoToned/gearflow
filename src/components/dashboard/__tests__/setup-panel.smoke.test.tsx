@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 //
 // Home's ONE setup panel (UX Phase 11, §6c.2): "Finish setup" (C6, #1104) and
-// "Get started" (D1, #1105) as one progress line and one list. Every row is
+// "Get started" (D1, #1105) as one progress figure and one list. Every row is
 // derived from real org state, the panel is gone once both halves are dismissed
-// or complete, and Dismiss now has an Undo that removes exactly the rows it
-// created. Rendered inside a real DashboardCard, since the count and Dismiss
-// portal into the card's header.
+// or complete, and Dismiss has an Undo that removes exactly the rows it created.
+// Home B folds it into the footer (`Finish setup · 1 of 4 ›`), so it is rendered
+// through the real HomeFooter and unfolded by clicking that line.
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -62,11 +62,19 @@ vi.mock("@/lib/analytics", () => ({
 }));
 vi.mock("sonner", () => ({ toast: Object.assign(mocks.toast, { success: mocks.toast, error: vi.fn() }) }));
 
-import { SetupPanel } from "../setup-panel";
-import { DashboardCard } from "../dashboard-card";
+import { HomeFooter } from "../home-footer";
+import type { HomeData } from "../use-home-data";
+
+// Nothing else in the footer has anything to say, so only the setup item can show.
+const DATA = { stats: undefined, returns: undefined, permissions: null } as unknown as HomeData;
 
 function renderPanel() {
-  return render(<DashboardCard title="Finish setup" editMode={false} widget={<SetupPanel orgId="org1" />} />);
+  return render(<HomeFooter data={DATA} orgId="org1" compact={false} />);
+}
+
+/** Unfold the panel from its footer line (`Finish setup · 1 of 4 ›`). */
+async function openPanel(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: /· \d+ of \d+/ }));
 }
 
 /** The Undo onClick the last toast offered. */
@@ -92,12 +100,24 @@ beforeEach(() => {
 });
 
 describe("SetupPanel (smoke)", () => {
-  it("renders no rows while a read is loading (pending invites included, so Team never flashes unfinished), but holds its place", () => {
+  it("shows no setup line while a read is loading (pending invites included, so Team never flashes unfinished)", () => {
     mocks.invites = { data: undefined, isLoading: true };
     renderPanel();
+    expect(screen.queryByRole("button", { name: /Finish setup/ })).toBeNull();
     expect(screen.queryByText("Invite your team")).toBeNull();
-    // The slot's height is reserved while it loads (no layout shift when it lands).
-    expect(screen.getByLabelText("Loading the setup panel")).toBeDefined();
+  });
+
+  it("is folded until its footer line is clicked, and folds again on a second click", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    const line = await screen.findByRole("button", { name: "Finish setup · 0 of 4 ›" });
+    expect(line.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Add your logo")).toBeNull();
+    await user.click(line);
+    expect(line.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("Add your logo")).toBeDefined();
+    await user.click(line);
+    expect(screen.queryByText("Add your logo")).toBeNull();
   });
 
   it("one half failing to dismiss still offers Undo for the half that DID, and analytics fire only for a real dismissal", async () => {
@@ -105,6 +125,7 @@ describe("SetupPanel (smoke)", () => {
     mocks.activationDismiss.mockRejectedValue(new Error("offline"));
     const user = userEvent.setup();
     renderPanel();
+    await openPanel(user);
     await user.click(await screen.findByRole("button", { name: "Dismiss" }));
     await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
     expect(mocks.toast.mock.calls.at(-1)?.[0]).toBe("Setup panel partly dismissed");
@@ -115,17 +136,20 @@ describe("SetupPanel (smoke)", () => {
     expect(mocks.activationUndismiss).not.toHaveBeenCalled();
   });
 
-  it("renders nothing once both halves are dismissed or complete", () => {
+  it("renders nothing once both halves are dismissed or complete (the footer itself is then absent)", () => {
     mocks.setupDismissedAt = Date.now();
-    renderPanel();
-    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
-    expect(screen.queryByText("Add your logo")).toBeNull();
+    const { container } = renderPanel();
+    expect(screen.queryByRole("button", { name: /Finish setup|Get started/ })).toBeNull();
+    expect(container.querySelector("footer")).toBeNull();
   });
 
-  it("shows the setup half with destination words and the count in the card header", async () => {
+  it("shows the setup half with destination words and the count on its footer line", async () => {
     mocks.org = { data: { settings: { currency: "AUD" } }, isLoading: false };
+    const user = userEvent.setup();
     renderPanel();
-    expect(await screen.findByText("1 of 4")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Finish setup · 1 of 4 ›" })).toBeTruthy();
+    await openPanel(user);
+    expect(screen.getByRole("img", { name: "1 of 4 done" })).toBeTruthy();
     expect(screen.getByText("Set your currency and tax details").className).toContain("line-through");
     const logo = screen.getByText("Add your logo").closest("a");
     expect(logo?.getAttribute("href")).toBe("/settings/branding");
@@ -137,23 +161,35 @@ describe("SetupPanel (smoke)", () => {
   it("counts pending invites toward the team row", async () => {
     mocks.members = { data: [{ id: "owner" }], isLoading: false };
     mocks.invites = { data: [{ id: "inv1" }], isLoading: false };
+    const user = userEvent.setup();
     renderPanel();
+    await openPanel(user);
     expect((await screen.findByText("Invite your team")).className).toContain("line-through");
   });
 
   it("merges the Get started half into the same panel while it is incomplete", async () => {
     mocks.activation = { ...DONE_ACTIVATION, hasModelLineItemOnFirstProject: false };
+    const user = userEvent.setup();
     renderPanel();
+    expect(await screen.findByRole("button", { name: "Finish setup · 3 of 8 ›" })).toBeTruthy();
+    await openPanel(user);
     expect(await screen.findByText("Put that gear on the job")).toBeTruthy();
     expect(screen.getByText("Put that gear on the job").closest("a")?.getAttribute("href")).toBe("/projects/p1?tab=equipment");
     expect(screen.getByText("Aura PXL")).toBeTruthy();
-    expect(screen.getByText("3 of 8")).toBeTruthy();
+  });
+
+  it("is titled Get started once only that half has work left", async () => {
+    mocks.setupDismissedAt = Date.now();
+    mocks.activation = { ...DONE_ACTIVATION, hasModelLineItemOnFirstProject: false };
+    renderPanel();
+    expect(await screen.findByRole("button", { name: "Get started · 3 of 4 ›" })).toBeTruthy();
   });
 
   it("Dismiss → toast with Undo, and Undo removes exactly the rows that Dismiss created", async () => {
     mocks.activation = { ...DONE_ACTIVATION, hasProject: false, hasModelLineItemOnFirstProject: false };
     const user = userEvent.setup();
     renderPanel();
+    await openPanel(user);
     await user.click(await screen.findByRole("button", { name: "Dismiss" }));
 
     await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
@@ -171,6 +207,7 @@ describe("SetupPanel (smoke)", () => {
     mocks.setupDismiss.mockResolvedValue(null);
     const user = userEvent.setup();
     renderPanel();
+    await openPanel(user);
     await user.click(await screen.findByRole("button", { name: "Dismiss" }));
     await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
     expect(lastUndo()).toBeUndefined();

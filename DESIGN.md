@@ -289,7 +289,7 @@ Use the registry token names — do not hardcode shadow values:
 | Surface lift | 200ms | translateY(-1px) + shadow escalation |
 | Danger escalate | 200ms | Muted → filled red on hover |
 
-Motion utilities live in `@/components/ui/motion`: `FadeIn`, `StaggerList`/`StaggerItem`, `AnimatedNumber`, `SurfaceLift`.
+Motion utilities live in `@/components/ui/motion`: `FadeIn`, `StaggerList`/`StaggerItem`, `SurfaceLift`.
 
 ## Component Patterns
 
@@ -427,6 +427,25 @@ All detail pages (project, asset, model, kit, client, crew, supplier, maintenanc
 - Responsive: sidebar stacks below on mobile (see §15)
 
 ### Dashboard Layout
+
+**2026-12-11 — Home B, "Out, next, waiting on" (owner-approved; FEATUREDOCS/81). This supersedes everything
+below, which is kept as history.** Home is one fixed page, the same for every member; the customizable
+widget board, Customise mode and the page ⋯ are gone.
+- **Header.** The viewer's date (`Friday 11 December`, muted 14px), ONE headline in the app's `t-page-title`
+  (24px/800, the page-h1 rule) naming the state of the floor (`A quiet floor, 57 items late back`), and `+ New job` as the
+  only primary (a sticky 44px bar above the bottom nav on a phone).
+- **Three cards**, `auto-fit` columns of at least 300px, max width 1120px: hairline border, `bg-card`, `--r`
+  radius, a 20px/800 display title. **Out now**: a 44px display figure (`0 jobs`) and its line, then the
+  late-returns row (16px/600 `text-t-out`, a muted reason, `Chase returns ›`) only while something is late,
+  then one muted gear line with a mono figure. **Next**: dated rows (a 56×60 `bg-elev` date block, the name
+  16px/600, `range · status` muted), a muted tail sentence, `Schedule ›`. **Waiting on**: a 64px muted label
+  column (Clients · Money · Crew), `count noun · fact` (Money in `text-warn`), a `›` when the row opens a
+  list; an idle row is absent.
+- **Footer.** Quiet 14px muted words on a hairline: `Finish setup · 6 of 8 ›` (unfolds the setup rows in
+  place), `6 crew booked`, `9 returns in the last 3 days ›`. Each is absent with nothing to say.
+- **Phone.** The same blocks in the same order, one column; Out now and Waiting on rows become compact rows
+  (a 24px display figure in a 48px column, the words and their fact stacked, `›`), each row a 44px link.
+- Quiet links are `text-link` 14px with `tap-area`. No tiles, no stat grids, no badges, no per-row buttons.
 
 **2026-09-18 decision — "no widget boards" is SUPERSEDED.** This section
 used to read "no widget boards — the zones are the layout, not a

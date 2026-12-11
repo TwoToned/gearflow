@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (857 agent-reachable)
+## Operations (858 agent-reachable)
 
 ### (uncategorised)
 - `assetsMixed.listPage` (query, scope: asset:read,bulkAsset:read)
@@ -514,6 +514,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `collaboration.setReviewMarker` (mutation, scope: project:read)
 - `collaboration.setThreadBlocking` (mutation, scope: project:manage_line_items)
 - `dashboardActivity.bundle` (query, scope: project:read)
+- `dashboardActivity.recentReturns` (query, scope: project:read)
 - `dashboardCounters.getByOrg` (query, scope: project:read)
 - `dashboardCounters.reconcileIfStale` (mutation, scope: project:read)
 - `dashboardLists.blocking` (query, scope: project:read)

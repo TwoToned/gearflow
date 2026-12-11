@@ -1,302 +1,255 @@
 // @vitest-environment jsdom
 //
-// Home v2 (UX Phase 11, §6c) page smoke. Overlays are OPENED, not just mounted:
-// the page ⋯ (Warehouse, Add gear, Customise…), Customise mode (Done, Add
-// widget, Reset layout + Undo), the phone ⋯ sheet (no Customise, D89), the
-// My tasks tick + Undo, and the role gating of Needs attention reads.
+// Home B, "Out, next, waiting on" (FEATUREDOCS/81) page smoke: the real page and
+// sections over stubbed reads. Checks the header (date, one headline, ONE
+// primary), Out now (count, the red late-returns row only while something is
+// late, the gear line), Next (dated rows, the three-week tail, Schedule ›),
+// Waiting on (Clients / Money / Crew, absent when idle, money absent below the
+// job-cost line, the finance read never runs without invoice read), the quiet
+// footer, and the phone's compact rows + sticky `+ New job`.
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { DEFAULT_DASHBOARD_LAYOUT } from "@/lib/dashboard-widgets";
-import { rolePermissions } from "@/lib/permissions";
+import { getFunctionName } from "convex/server";
+
+const DAY = 86_400_000;
 
 const m = vi.hoisted(() => ({
   isMobile: false,
   permissions: null as Record<string, string[]> | null,
-  push: vi.fn(),
-  toast: vi.fn(),
-  save: vi.fn(async () => undefined),
-  updateTask: vi.fn(async () => ({ changed: true, auditId: "audit-1" })),
-  undoTaskUpdate: vi.fn(async () => ({ restoredIds: ["k1"], skippedIds: [] })),
-  financeArg: [] as (string | undefined)[],
+  stats: undefined as Record<string, unknown> | undefined,
+  jobsOut: 0,
   upcoming: [] as unknown[],
+  hub: undefined as Record<string, unknown> | null | undefined,
+  crewOffers: 0 as number | undefined,
+  returns: { count: 9, truncated: false } as { count: number; truncated: boolean } | undefined,
+  reads: [] as string[],
+  setupDismissedAt: null as number | null,
 }));
 
 const ALL = ["read", "create", "update"];
-const FULL = { project: ALL, asset: ALL, warehouse: ALL, invoice: ALL, crew: ALL, subHire: ALL, maintenance: ALL, reports: ALL };
-
-vi.mock("@/lib/auth-client", () => ({
-  useActiveOrganization: () => ({ data: { id: "org1", name: "Two Toned" } }),
-  useSession: () => ({ data: { user: { id: "u1", name: "Jayden Cole" } } }),
-}));
-vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => m.isMobile }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: m.push }) }));
-vi.mock("@/lib/use-permissions", () => ({
-  useCurrentRole: () => ({ permissions: m.permissions, isLoading: false }),
-  useCanDo: (r: string, a: string) => m.permissions?.[r]?.includes(a) ?? false,
-}));
-// The real layout hook, over a stubbed Convex: no saved row ⇒ the D87 default.
-vi.mock("@/hooks/use-authed-query", () => ({ useAuthedQuery: () => null }));
-vi.mock("convex/react", () => ({ useMutation: () => m.save }));
-vi.mock("@/hooks/use-project-tasks-writes", () => ({ useProjectTaskWrites: () => ({ update: m.updateTask, undoUpdate: m.undoTaskUpdate }) }));
-vi.mock("@/components/dashboard/setup-panel", () => ({ SetupPanel: () => null, useSetupPanelState: () => ({ visible: false, title: "Finish setup" }) }));
-vi.mock("sonner", () => ({ toast: Object.assign(m.toast, { success: m.toast, error: vi.fn() }) }));
+const FULL = { project: ALL, asset: ALL, warehouse: ALL, invoice: ALL, crew: ALL, reports: ["view"] };
 
 const STATS = {
-  totalAssets: 40,
-  assetRows: 40,
-  checkedOutAssets: 10,
-  activeProjects: 18,
-  activeCrew: 2,
-  pendingCrewOffers: 0,
-  maintenanceDue: 2,
+  totalAssets: 160,
+  assetRows: 148,
+  checkedOutAssets: 52,
+  activeProjects: 3,
+  activeCrew: 6,
+  pendingCrewOffers: 2,
+  maintenanceDue: 0,
   modelsDueForService: 0,
-  overdueReturns: 67,
-  overdueReturnJobs: 2,
+  overdueReturns: 57,
+  overdueReturnJobs: 4,
+  overdueClosedJobs: 1,
   overdueTruncated: false,
   countersReady: true,
 };
-const TASK = {
-  id: "k1", title: "Send revised quote", status: "IN_PROGRESS", priority: "HIGH", dueDate: Date.now() - 3 * 86_400_000,
-  overdue: true, projectId: "p1", projectName: "Qantas awards", projectNumber: "2350", assigneeUserId: "u1", assigneeCrewId: null,
+
+const HUB = {
+  quotes: { sent: 1 },
+  invoices: { overdue: 1 },
+  approx: { quotes: false, invoices: false, words: {} },
+  money: { quoted: 337.15, awaitingPayment: 0, invoicedThisMonth: 0, overdue: 1054 },
 };
 
-vi.mock("@/hooks/use-native-dashboard", () => ({
-  useNativeDashboardStats: (orgId?: string) => ({ data: orgId ? STATS : undefined, isLoading: false }),
-  useNativeSubHireStats: (orgId?: string) => (orgId ? { activeSubHires: 0, monthlySubHireCost: 0, overdueReturns: 1 } : undefined),
-  useNativeUpcoming: () => m.upcoming,
-  // Org-wide: 6 live jobs, the first page of 4 (the header counts all 6, never the slice).
-  useNativeFloorJobs: (orgId?: string) =>
-    orgId
-      ? { items: [{ id: "p9", name: "Canva kickoff", projectNumber: "2336", status: "CHECKED_OUT", rentalEndDate: Date.now() + 86_400_000 * 3, client: null }], total: 6, page: 1, pageSize: 4, totalPages: 2 }
-      : undefined,
-  useNativeHome: () => ({
-    userName: "Jayden Cole",
-    myProjects: [{ id: "p9", name: "Canva kickoff", projectNumber: "2336", status: "CHECKED_OUT", rentalEndDate: Date.now() + 86_400_000 * 3 }],
-  }),
-  useNativeBlocking: () => [{ projectId: "p1" }],
-  useNativePendingCrewOffers: () => 0,
-  useNativeActivity: () => ({ logs: [], testRecords: [], maintenanceRecords: [] }),
-  useNativeOverbookingCounts: () => ({ hardCount: 2, pencilledCount: 0, saleStockCount: 0 }),
-  useNativeOrgFinanceCounts: (orgId?: string) => {
-    m.financeArg.push(orgId);
-    return orgId
-      ? { quotesOutCount: 0, expiringCount: 0, neverSentCount: 0, outstandingCount: 2, overdueCount: 2, overdueOutstanding: 16975, overdueTruncated: false }
-      : undefined;
+vi.mock("@/lib/auth-client", () => ({ useActiveOrganization: () => ({ data: { id: "org1", name: "Two Toned" } }) }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => m.isMobile }));
+vi.mock("@/lib/use-permissions", () => ({ useCurrentRole: () => ({ permissions: m.permissions, isLoading: false }) }));
+vi.mock("@/hooks/use-authed-query", () => ({
+  useAuthedQuery: (q: Parameters<typeof getFunctionName>[0], args: unknown) => {
+    if (args === "skip") return undefined;
+    const name = getFunctionName(q);
+    m.reads.push(name);
+    if (name === "financeHub:hubCounts") return m.hub;
+    if (name === "dashboardActivity:recentReturns") return m.returns;
+    return undefined;
   },
-  useNativeMyOpenTasks: () => [TASK],
 }));
+vi.mock("@/hooks/use-native-dashboard", () => ({
+  useNativeDashboardStats: (orgId?: string) => ({ data: orgId ? m.stats : undefined, isLoading: !m.stats }),
+  useNativeFloorJobs: (orgId?: string) => (orgId ? { items: [], total: m.jobsOut, page: 1, pageSize: 1, totalPages: 1 } : undefined),
+  useNativeUpcoming: (orgId?: string) => (orgId ? m.upcoming : undefined),
+  useNativePendingCrewOffers: (orgId?: string) => (orgId ? m.crewOffers : undefined),
+}));
+// The setup panel's own reads: "Finish setup" has 1 of 4 done, "Get started" is complete.
+vi.mock("@/hooks/use-organization", () => ({ useOrganization: () => ({ data: { settings: { currency: "AUD" } }, isLoading: false }) }));
+vi.mock("@/hooks/use-locations", () => ({ useLocations: () => [] }));
+vi.mock("@/hooks/use-org-members", () => ({ useOrgMembers: () => ({ data: [], isLoading: false }) }));
+vi.mock("@/hooks/use-pending-invitations", () => ({ usePendingInvitations: () => ({ data: [], isLoading: false }) }));
+vi.mock("@/hooks/use-setup-dismissal", () => ({
+  useSetupDismissal: () => ({ dismissedAt: m.setupDismissedAt, dismiss: vi.fn(), undismiss: vi.fn() }),
+}));
+vi.mock("@/hooks/use-activation-dismissal", () => ({
+  useActivationDismissal: () => ({ dismissedAt: null, dismiss: vi.fn(), undismiss: vi.fn() }),
+}));
+vi.mock("@/hooks/use-activation-milestones", () => ({
+  useActivationMilestones: () => ({
+    firstModelId: "m1", firstModelName: "Aura", hasModel: true, hasAssetOnFirstModel: true,
+    firstProjectId: "p1", firstProjectName: "Gala", hasProject: true, hasModelLineItemOnFirstProject: true,
+  }),
+  useActivationMilestoneAnalytics: () => undefined,
+}));
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 import DashboardPage from "../page";
 
-const lastToast = () => m.toast.mock.calls.at(-1) as [string, { action?: { onClick: () => Promise<void> } }?] | undefined;
+const section = (name: string) => screen.getByRole("region", { name });
+const hrefOf = (el: HTMLElement | null) => el?.closest("a")?.getAttribute("href");
 
 beforeEach(() => {
   m.isMobile = false;
   m.permissions = FULL;
-  m.push.mockClear();
-  m.toast.mockClear();
-  m.updateTask.mockClear();
-  m.undoTaskUpdate.mockClear();
-  m.financeArg = [];
+  m.stats = STATS;
+  m.jobsOut = 0;
+  m.upcoming = [
+    { id: "p1", name: "Brag NYE Console Hire", projectNumber: "2360", status: "QUOTED", rentalStartDate: Date.now() + 20 * DAY - 3_600_000, rentalEndDate: Date.now() + 21 * DAY },
+    { id: "p2", name: "Too far out", projectNumber: "2361", status: "CONFIRMED", rentalStartDate: Date.now() + 40 * DAY, rentalEndDate: Date.now() + 41 * DAY },
+  ];
+  m.hub = HUB;
+  m.crewOffers = 2;
+  m.returns = { count: 9, truncated: false };
+  m.reads = [];
+  m.setupDismissedAt = null;
 });
 
-describe("Home (smoke)", () => {
-  it("D87: stats first, then My tasks and Needs attention, then On the floor now", () => {
+describe("Home B (smoke)", () => {
+  it("the header: the date, ONE headline naming the floor, and + New job as the only primary", () => {
+    render(<DashboardPage />);
+    expect(screen.getByRole("heading", { level: 1, name: "A quiet floor, 57 items late back" })).toBeDefined();
+    expect(screen.getByRole("link", { name: /New job/ }).getAttribute("href")).toBe("/projects/new");
+    // The widget board is gone: no Customise, no page ⋯.
+    expect(screen.queryByRole("button", { name: /Home actions|Customise/ })).toBeNull();
+  });
+
+  it("the sections read in order: Out now, Next, Waiting on, then the footer", () => {
     const text = render(<DashboardPage />).container.textContent ?? "";
     const at = (s: string) => text.indexOf(s);
-    expect(at("Active jobs")).toBeGreaterThan(-1);
-    expect(at("Active jobs")).toBeLessThan(at("My tasks"));
-    expect(at("My tasks")).toBeLessThan(at("Needs attention"));
-    expect(at("Needs attention")).toBeLessThan(at("On the floor now"));
-    expect(DEFAULT_DASHBOARD_LAYOUT[0].kind).toBe("finishSetupChecklist");
+    expect(at("Out now")).toBeGreaterThan(-1);
+    expect(at("Out now")).toBeLessThan(at("Next"));
+    expect(at("Next")).toBeLessThan(at("Waiting on"));
+    expect(at("Waiting on")).toBeLessThan(at("6 crew booked"));
   });
 
-  it("the header greets by first name with the date and org; the aside line is gone", () => {
+  it("Out now: the jobs out, the red late-returns row with its reason and Chase returns ›, and the gear line", () => {
     render(<DashboardPage />);
-    expect(screen.getByRole("heading", { name: /, Jayden$/ })).toBeDefined();
-    expect(screen.getByText(/· Two Toned$/)).toBeDefined();
-    expect(screen.queryByText(/overdue returns? need review/)).toBeNull();
+    const out = section("Out now");
+    expect(within(out).getByText("0 jobs")).toBeDefined();
+    expect(within(out).getByText("Nothing is on a live job today")).toBeDefined();
+    expect(within(out).getByText("57 items late back").className).toContain("text-t-out");
+    expect(within(out).getByText("Their jobs have ended · 1 closed job still has gear out")).toBeDefined();
+    expect(within(out).getByRole("link", { name: "Chase returns ›" }).getAttribute("href")).toBe("/projects?overdue=1");
+    expect(out.textContent).toContain("52 of 148 gear items are out of the building");
   });
 
-  it("D85: the Overdue returns tile counts jobs, lines as its sub-line, and opens ?overdue=1", () => {
+  it("Out now: with nothing late the late row is absent, and live jobs link to Jobs · Out", () => {
+    m.stats = { ...STATS, overdueReturns: 0, overdueReturnJobs: 0, overdueClosedJobs: 0 };
+    m.jobsOut = 3;
     render(<DashboardPage />);
-    const tile = screen.getByRole("link", { name: /^Overdue returns: 2, 67 items to chase/ });
-    expect(tile.getAttribute("href")).toBe("/projects?overdue=1");
-    expect(screen.getByRole("link", { name: /^Active jobs:/ }).getAttribute("href")).toBe("/projects?seg=active");
+    expect(screen.getByRole("heading", { level: 1, name: "3 jobs out" })).toBeDefined();
+    const out = section("Out now");
+    expect(within(out).queryByText(/late back/)).toBeNull();
+    expect(within(out).queryByRole("link", { name: "Chase returns ›" })).toBeNull();
+    expect(hrefOf(within(out).getByText("3 jobs"))).toBe("/projects?seg=out");
+    expect(within(out).getByText("On live jobs today")).toBeDefined();
   });
 
-  it("Needs attention: deep-linked lines, the overdue line suppressed while its tile is on the board, D88 invoices", () => {
+  it("Next: the jobs going out in the coming three weeks as dated rows, then the tail and Schedule ›", () => {
     render(<DashboardPage />);
-    expect(screen.getByText("blocker needs you").closest("a")?.getAttribute("href")).toBe("/projects/p1");
-    expect(screen.getByText("hard overbookings").closest("a")?.getAttribute("href")).toBe("/overbookings");
-    expect(screen.getByText("invoices overdue").closest("a")?.textContent).toContain("$16,975 outstanding");
-    expect(screen.queryByText("overdue returns")).toBeNull();
+    const next = section("Next");
+    expect(hrefOf(within(next).getByText("Brag NYE Console Hire"))).toBe("/projects/p1");
+    expect(next.textContent).toMatch(/ · Quoted/);
+    // Past the three weeks: not listed, and not counted as "else".
+    expect(within(next).queryByText("Too far out")).toBeNull();
+    expect(within(next).getByText("Nothing else in the next 3 weeks.")).toBeDefined();
+    expect(within(next).getByRole("link", { name: "Schedule ›" }).getAttribute("href")).toBe("/availability");
   });
 
-  it("a role without invoice read never runs the finance read, and has no invoices line", () => {
+  it("Next: nothing in the window says so", () => {
+    m.upcoming = [];
+    render(<DashboardPage />);
+    expect(within(section("Next")).getByText("Nothing goes out in the next 3 weeks.")).toBeDefined();
+  });
+
+  it("Waiting on: Clients, Money and Crew, each its count plus one fact, each opening its own list", () => {
+    render(<DashboardPage />);
+    const w = section("Waiting on");
+    const clients = within(w).getByText("1 quote with a client").closest("a")!;
+    expect(clients.getAttribute("href")).toBe("/finance?tab=quotes&seg=sent");
+    // The hub's own money words (`moneyWords`): whole dollars.
+    expect(clients.textContent).toMatch(/\$337 quoted/);
+    const money = within(w).getByText("1 invoice overdue").closest("a")!;
+    expect(money.getAttribute("href")).toBe("/finance?tab=invoices&seg=overdue");
+    expect(money.textContent).toMatch(/\$1,054(\.00)? still owed/);
+    expect(hrefOf(within(w).getByText("2 offers with no answer"))).toBe("/crew");
+  });
+
+  it("Waiting on: below the job-cost line the money facts are ABSENT (never $0); the rows stay", () => {
+    m.hub = { ...HUB, money: undefined };
+    render(<DashboardPage />);
+    const w = section("Waiting on");
+    expect(within(w).getByText("1 quote with a client")).toBeDefined();
+    expect(w.textContent).not.toMatch(/quoted|still owed|\$/);
+  });
+
+  it("Waiting on: a role without invoice read never runs the finance read and has no Clients / Money rows", () => {
     m.permissions = { ...FULL, invoice: [] };
     render(<DashboardPage />);
-    expect(m.financeArg.length).toBeGreaterThan(0);
-    expect(m.financeArg.every((a) => a === undefined)).toBe(true);
-    expect(screen.queryByText("invoices overdue")).toBeNull();
-    expect(screen.getByText("blocker needs you")).toBeDefined();
+    expect(m.reads).not.toContain("financeHub:hubCounts");
+    const w = section("Waiting on");
+    expect(within(w).queryByText(/quote/)).toBeNull();
+    expect(within(w).queryByText(/invoice/)).toBeNull();
+    expect(within(w).getByText("2 offers with no answer")).toBeDefined();
   });
 
-  it("On the floor now shows the real status word (Out for CHECKED_OUT)", () => {
+  it("Waiting on: a row with nothing waiting is absent; with nothing at all it says so", () => {
+    m.hub = { ...HUB, quotes: { sent: 0 }, invoices: { overdue: 0 } };
+    m.crewOffers = 0;
     render(<DashboardPage />);
-    const row = screen.getByText("Canva kickoff").closest("a")!;
-    expect(within(row).getByText("Out")).toBeDefined();
-    expect(within(row).getByText("back in 3d")).toBeDefined();
+    const w = section("Waiting on");
+    expect(within(w).queryByText(/quote|invoice|offer/)).toBeNull();
+    expect(within(w).getByText("Nothing is waiting on anyone.")).toBeDefined();
   });
 
-  it("a data read is gated on `read`, not any action: invoice ['create'] never runs the finance read", () => {
-    m.permissions = { ...FULL, invoice: ["create"] };
+  it("the footer: Finish setup · n of m › unfolds the setup rows; crew booked; returns › opens Activity", async () => {
+    const user = userEvent.setup();
     render(<DashboardPage />);
-    expect(m.financeArg.length).toBeGreaterThan(0);
-    expect(m.financeArg.every((a) => a === undefined)).toBe(true);
-    expect(screen.queryByText("invoices overdue")).toBeNull();
-    expect(screen.getByText("blocker needs you")).toBeDefined();
+    const footer = screen.getByRole("contentinfo");
+    expect(within(footer).getByText("6 crew booked")).toBeDefined();
+    expect(within(footer).getByRole("link", { name: "9 returns in the last 3 days ›" }).getAttribute("href")).toBe("/activity");
+    expect(within(footer).queryByText("Add your logo")).toBeNull();
+    await user.click(within(footer).getByRole("button", { name: "Finish setup · 1 of 4 ›" }));
+    expect(within(footer).getByText("Add your logo")).toBeDefined();
   });
 
-  it("On the floor now counts the ORG's live jobs (the total, not the page it shows)", () => {
+  it("the footer: finished setup and no recent returns leave only what has something to say", () => {
+    m.setupDismissedAt = Date.now();
+    m.returns = { count: 0, truncated: false };
     render(<DashboardPage />);
-    const card = screen.getByRole("heading", { name: "On the floor now" }).parentElement!;
-    expect(card.textContent).toContain("6 live");
+    const footer = screen.getByRole("contentinfo");
+    expect(footer.textContent).toBe("6 crew booked");
   });
 
-  it("Upcoming: View all opens a list holding quoted AND booked jobs; `8+` only when there are more than 8", () => {
-    const job = (i: number) => ({ id: `u${i}`, name: `Job ${i}`, projectNumber: `${2400 + i}`, status: i === 0 ? "QUOTED" : "CONFIRMED", rentalStartDate: Date.now() + 86_400_000 });
-    const header = () => screen.getByRole("heading", { name: "Upcoming" }).parentElement!;
-    // Exactly 8: the read (limit + 1) came back with 8, so there is no 9th.
-    m.upcoming = Array.from({ length: 8 }, (_, i) => job(i));
-    const { unmount } = render(<DashboardPage />);
-    expect(header().textContent).toMatch(/Upcoming\s*8(?!\+)/);
-    unmount();
-    // 9 back from the read: more than 8.
-    m.upcoming = Array.from({ length: 9 }, (_, i) => job(i));
+  it("a role that can't read jobs has no Out now or Next, and a plain headline", () => {
+    m.permissions = { ...FULL, project: [] };
     render(<DashboardPage />);
-    expect(header().textContent).toContain("8+");
-    const viewAll = within(header()).getByRole("link", { name: "View all ›" });
-    expect(viewAll.getAttribute("href")).toBe("/projects?status=QUOTED,AWAITING_PAYMENT,CONFIRMED,PREPPING");
-    m.upcoming = [];
+    expect(screen.queryByRole("region", { name: "Out now" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Next" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeDefined();
+    expect(m.reads).not.toContain("dashboardActivity:recentReturns");
   });
 
-  it("opens the page ⋯: Warehouse, Add gear and Customise… (desktop)", async () => {
-    // `delay: null` drops user-event's per-action macrotask yield: each step of this heavy page
-    // otherwise waits a timer turn, which is what stretched the Customise test past 5 s under load.
-    const user = userEvent.setup({ delay: null });
-    render(<DashboardPage />);
-    await user.click(screen.getByRole("button", { name: "Home actions" }));
-    const menu = await screen.findByRole("menu");
-    expect(within(menu).getByRole("menuitem", { name: "Warehouse" })).toBeDefined();
-    expect(within(menu).getByRole("menuitem", { name: "Add gear" })).toBeDefined();
-    await user.click(within(menu).getByRole("menuitem", { name: "Warehouse" }));
-    expect(m.push).toHaveBeenCalledWith("/warehouse");
-  });
-
-  it("Customise… swaps + New job for Done, Add widget and Reset layout; Reset toasts an Undo", async () => {
-    // `delay: null` drops user-event's per-action macrotask yield: each step of this heavy page
-    // otherwise waits a timer turn, which is what stretched the Customise test past 5 s under load.
-    const user = userEvent.setup({ delay: null });
-    render(<DashboardPage />);
-    await user.click(screen.getByRole("button", { name: "Home actions" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Customise…" }));
-
-    expect(await screen.findByRole("button", { name: /Done/ })).toBeDefined();
-    expect(screen.queryByRole("link", { name: /New job/ })).toBeNull();
-    expect(screen.getByLabelText("My tasks options")).toBeDefined();
-
-    // Hide a widget (its ⋯ › Hide from Home) → toast with Undo → Undo brings it back.
-    await user.click(screen.getByLabelText("My tasks options"));
-    await user.click(await screen.findByRole("menuitem", { name: "Hide from Home" }));
-    expect(lastToast()?.[0]).toBe("My tasks hidden · Add widget brings it back");
-    expect(screen.queryByLabelText("My tasks options")).toBeNull();
-    await act(async () => {
-      await lastToast()?.[1]?.action?.onClick();
-    });
-    await waitFor(() => expect(screen.getByLabelText("My tasks options")).toBeDefined());
-
-    // A stat tile is being arranged, not opened: no link while customising.
-    expect(screen.queryByRole("link", { name: /^Active jobs:/ })).toBeNull();
-    expect(screen.getAllByText("Active jobs").length).toBeGreaterThan(0);
-  });
-
-  // Split from the test above: each one renders the whole board once, so each gets its own
-  // time budget instead of one test doing two full customise round trips (CI load stretched it).
-  it("Customise…: Add widget lists only what is off the board; Reset on an unchanged board is a no-op; Done restores + New job", async () => {
-    const user = userEvent.setup({ delay: null });
-    render(<DashboardPage />);
-    await user.click(screen.getByRole("button", { name: "Home actions" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Customise…" }));
-
-    // Add widget lists only what is off the board.
-    await user.click(screen.getByRole("button", { name: /Add widget/ }));
-    expect(await screen.findByText("Every widget is already on your board.")).toBeDefined();
-
-    // Reset on an unchanged board is a no-op: no toast.
-    m.toast.mockClear();
-    await user.click(screen.getByRole("button", { name: /Reset layout/ }));
-    expect(m.toast).not.toHaveBeenCalled();
-
-    await user.click(screen.getByRole("button", { name: /Done/ }));
-    expect(screen.getByRole("link", { name: /New job/ })).toBeDefined();
-  });
-
-  it("phone: the ⋯ sheet has no Customise and says so; + New job is a sticky bar", async () => {
+  it("phone: the same blocks in the same order as compact rows (figure, words, ›) and a sticky + New job", () => {
     m.isMobile = true;
-    // `delay: null` drops user-event's per-action macrotask yield: each step of this heavy page
-    // otherwise waits a timer turn, which is what stretched the Customise test past 5 s under load.
-    const user = userEvent.setup({ delay: null });
     render(<DashboardPage />);
-    // One + New job: the sticky bar (portaled above the bottom nav), not the header button.
-    const sticky = screen.getAllByRole("link", { name: /New job/ });
-    expect(sticky).toHaveLength(1);
-    expect(sticky[0].closest(".fixed")).not.toBeNull();
-    await user.click(screen.getByRole("button", { name: "Home actions" }));
-    expect(await screen.findByText(/Customise Home on a desktop/)).toBeDefined();
-    expect(screen.getByRole("button", { name: "Warehouse" })).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Customise…" })).toBeNull();
-  });
-
-  it("My tasks: the row ⋯ opens with Open and Mark done; Mark done is the same write as the tick", async () => {
-    // `delay: null` drops user-event's per-action macrotask yield: each step of this heavy page
-    // otherwise waits a timer turn, which is what stretched the Customise test past 5 s under load.
-    const user = userEvent.setup({ delay: null });
-    render(<DashboardPage />);
-    await user.click(screen.getByRole("button", { name: "Send revised quote actions" }));
-    const menu = await screen.findByRole("menu");
-    expect(within(menu).getByRole("menuitem", { name: "Open on the job" })).toBeDefined();
-    await user.click(within(menu).getByRole("menuitem", { name: "Mark done" }));
-    expect(m.updateTask).toHaveBeenCalledWith("k1", { status: "DONE" });
-  });
-
-  it("My tasks: a role without work/project update has NO tick and NO Mark done (absent, not disabled)", async () => {
-    m.permissions = rolePermissions.viewer as Record<string, string[]>;
-    // `delay: null` drops user-event's per-action macrotask yield: each step of this heavy page
-    // otherwise waits a timer turn, which is what stretched the Customise test past 5 s under load.
-    const user = userEvent.setup({ delay: null });
-    render(<DashboardPage />);
-    expect(screen.getByText("Send revised quote")).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Complete Send revised quote" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Send revised quote actions" }));
-    const menu = await screen.findByRole("menu");
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Open on the job"]);
-  });
-
-  it("My tasks: the tick completes with the /my-tasks write and Undo is the EXACT ids-only undo of that write", async () => {
-    // `delay: null` drops user-event's per-action macrotask yield: each step of this heavy page
-    // otherwise waits a timer turn, which is what stretched the Customise test past 5 s under load.
-    const user = userEvent.setup({ delay: null });
-    render(<DashboardPage />);
-    expect(screen.getByText("3d overdue")).toBeDefined();
-    await user.click(screen.getByRole("button", { name: "Complete Send revised quote" }));
-    expect(m.updateTask).toHaveBeenCalledWith("k1", { status: "DONE" });
-    await waitFor(() => expect(lastToast()?.[0]).toBe("Done · “Send revised quote”"));
-    await lastToast()?.[1]?.action?.onClick();
-    // No prior status is sent from the client: the server reads it from the forward write's own audit row.
-    expect(m.undoTaskUpdate).toHaveBeenCalledWith("audit-1", ["k1"]);
-    expect(m.updateTask).toHaveBeenCalledTimes(1);
+    const out = section("Out now");
+    const late = within(out).getByText("items late back").closest("a")!;
+    expect(late.getAttribute("href")).toBe("/projects?overdue=1");
+    expect(late.textContent).toMatch(/^57items late back/);
+    const w = section("Waiting on");
+    expect(within(w).getByText("quote with a client").closest("a")?.getAttribute("href")).toBe("/finance?tab=quotes&seg=sent");
+    // One + New job (the sticky bar), not a second in the header.
+    expect(screen.getAllByRole("link", { name: /New job/ })).toHaveLength(1);
   });
 });

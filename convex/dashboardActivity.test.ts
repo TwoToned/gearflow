@@ -62,3 +62,30 @@ describe("dashboardActivity.bundle", () => {
     ).rejects.toThrow();
   });
 });
+
+describe("dashboardActivity.recentReturns", () => {
+  const log = (id: string, organizationId: string, action: string, createdAt: number) => ({
+    id, organizationId, action, entityType: "asset", entityId: id, entityName: id, userName: "Alice", summary: action, createdAt,
+  });
+
+  test("counts only this org's CHECK_IN rows inside the window", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("members", { id: "m1", organizationId: ORG, userId: USER, role: "viewer" });
+      await ctx.db.insert("activityLogs", log("a1", ORG, "CHECK_IN", NOW - 1000));
+      await ctx.db.insert("activityLogs", log("a2", ORG, "CHECK_IN", NOW - 2000));
+      await ctx.db.insert("activityLogs", log("a3", ORG, "CHECK_OUT", NOW - 1000)); // not a return
+      await ctx.db.insert("activityLogs", log("a4", ORG, "CHECK_IN", NOW - 10 * 86_400_000)); // before the window
+      await ctx.db.insert("activityLogs", log("a5", "org_other", "CHECK_IN", NOW - 1000)); // another org
+    });
+    const res = await t.withIdentity(asUser(ORG)).query(api.dashboardActivity.recentReturns, { orgId: ORG, since: NOW - 3 * 86_400_000 });
+    expect(res).toEqual({ count: 2, truncated: false });
+  });
+
+  test("denies a caller from another org", async () => {
+    const t = convexTest(schema, modules);
+    await expect(
+      t.withIdentity(asUser("other")).query(api.dashboardActivity.recentReturns, { orgId: ORG, since: NOW }),
+    ).rejects.toThrow();
+  });
+});

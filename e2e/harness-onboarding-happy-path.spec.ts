@@ -94,8 +94,13 @@ test.describe("harness: onboarding happy path (all five wizard screens, four mil
       // also the post-onboarding landing page itself now (D10C). UX Phase 11
       // merged it into ONE setup panel with Finish setup; this flow uploads no
       // logo and invites nobody, so the setup half (and its title) stays.
+      // Home B (FEATUREDOCS/81) folds the panel behind the footer line
+      // `Finish setup · n of 8 ›` (both halves still open): unfold it first.
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading", { name: "Finish setup" })).toBeVisible({ timeout: 20000 });
+      const setupLine = page.getByRole("button", { name: /^Finish setup · \d+ of 8\b/ });
+      await expect(setupLine).toBeVisible({ timeout: 20000 });
+      await setupLine.click();
+      await expect(setupLine).toHaveAttribute("aria-expanded", "true");
       await expect(page.getByText("Add a piece of gear you own", { exact: true })).toHaveClass(/line-through/);
       await expect(page.getByText("Add a real unit of it", { exact: true })).not.toHaveClass(/line-through/);
     });
@@ -113,8 +118,14 @@ test.describe("harness: onboarding happy path (all five wizard screens, four mil
     });
 
     await test.step("all four milestones done -> the Get started rows leave the panel", async () => {
+      // Only the setup half is left, so the footer line counts its 4 rows.
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading", { name: "Finish setup" })).toBeVisible({ timeout: 20000 });
+      const setupLine = page.getByRole("button", { name: /^Finish setup · \d+ of 4\b/ });
+      await expect(setupLine).toBeVisible({ timeout: 20000 });
+      await setupLine.click();
+      await expect(setupLine).toHaveAttribute("aria-expanded", "true");
+      // The panel really is open (its setup rows render), so the absences below are not vacuous.
+      await expect(page.getByText("Add your logo", { exact: true })).toBeVisible();
       await expect(page.getByText("Put that gear on the job", { exact: true })).toHaveCount(0);
       await expect(page.getByText("Add a piece of gear you own", { exact: true })).toHaveCount(0);
     });

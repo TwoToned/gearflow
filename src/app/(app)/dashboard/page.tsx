@@ -1,148 +1,88 @@
 "use client";
-// use-client: interactive client route (below-the-fold interactivity) (R-8.1.1)
+// use-client: live Convex subscriptions and the viewer's own clock (R-8.1.1)
 
-import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Check, Plus } from "lucide-react";
-import { useNativeHome } from "@/hooks/use-native-dashboard";
+import { Plus } from "lucide-react";
 import { useActiveOrganization } from "@/lib/auth-client";
-import { useCanDo } from "@/lib/use-permissions";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useClientNow } from "@/hooks/use-client-now";
-import { FadeIn } from "@/components/ui/motion";
+import { useFormatters } from "@/components/providers/format-provider";
 import { Button } from "@/components/ui/button";
-import { ActionMenu } from "@/components/ui/action-menu";
 import { PinnedAboveBottomNav } from "@/components/ui/bulk-bar";
-import { PageHeader } from "@/components/layout/page-header";
-import { formatDateLong } from "@/lib/formatters";
-import { useDashboardLayout, type LayoutRestore } from "@/hooks/use-dashboard-layout";
-import { DashboardGrid, type LayoutChange } from "@/components/dashboard/dashboard-grid";
-import { DashboardCustomizeBar } from "@/components/dashboard/dashboard-customize-bar";
-import { DASHBOARD_WIDGET_REGISTRY, type DashboardLayoutWidget, type DashboardWidgetKind } from "@/lib/dashboard-widgets";
-import { buildHomePageActions } from "@/lib/row-actions/home-page";
-import { announceListWrite } from "@/lib/list-write-toast";
+import { HomeFooter } from "@/components/dashboard/home-footer";
+import { HomeNext } from "@/components/dashboard/home-next";
+import { HomeOutNow } from "@/components/dashboard/home-out-now";
+import { HomeWaitingOn } from "@/components/dashboard/home-waiting-on";
+import { useHomeData, type HomeData } from "@/components/dashboard/use-home-data";
+import { formatWeekdayLongDayMonth } from "@/lib/formatters";
+import { homeHeadline } from "@/lib/home-words";
+import { cn } from "@/lib/utils";
 
-function homeTitle(now: Date | null, userName: string | undefined): string {
-  // The server's clock is UTC: until the browser's own clock is in, hold the line's place (no wrong greeting).
-  if (!now) return "\u00a0";
-  const hour = now.getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const firstName = userName ? userName.split(" ")[0] : "";
-  return firstName ? `${greeting}, ${firstName}` : greeting;
+/** Holds a line's height while its words load. */
+const BLANK = " ";
+
+/** The ONE headline, once the floor's reads are in (a blank line holds its place until then). */
+function headlineOf(data: HomeData): string {
+  if (!data.roleLoading && !data.canReadJobs) return "Home";
+  if (!data.stats || data.jobsOut === undefined) return BLANK;
+  return homeHeadline({ jobsOut: data.jobsOut, lateItems: data.stats.overdueReturns, lateTruncated: data.stats.overdueTruncated });
 }
 
-/** `Monday 7 December 2026 · Org`: the date only once the viewer's clock is in. */
-function homeDescription(now: Date | null, orgName: string | undefined): string {
-  return [now ? formatDateLong(now) : null, orgName].filter(Boolean).join(" · ");
+function NewJobButton({ className }: { className?: string }) {
+  return (
+    <Button asChild variant="halo" className={className}>
+      <Link href="/projects/new">
+        <Plus className="h-4 w-4" /> New job
+      </Link>
+    </Button>
+  );
 }
 
-/** The page ⋯, gated once here: an action the viewer can't take is absent. */
-function useHomePageMenu(isMobile: boolean, onCustomise: () => void) {
-  const router = useRouter();
-  const canWarehouse = useCanDo("warehouse", "read");
-  const canAddGear = useCanDo("asset", "create");
-  return buildHomePageActions({
-    onWarehouse: canWarehouse ? () => router.push("/warehouse") : undefined,
-    onAddGear: canAddGear ? () => router.push("/assets/registry/new") : undefined,
-    onCustomise: isMobile ? undefined : onCustomise,
-  });
-}
-
-/** Every layout change toasts with ONE Undo closure: the restore the layout hook returned (Q6). */
-function announceLayout(title: string, restore: LayoutRestore | null) {
-  if (!restore) return;
-  announceListWrite({ title, undoneTitle: "Home layout put back", performUndo: async () => restore() });
-}
-
-/**
- * Customise mode's layout writes, each toasted with its own Undo. Kept out of
- * the page body so the page stays a thin composition.
- */
-function useLayoutActions(orgId: string | undefined) {
-  const layout = useDashboardLayout(orgId);
-  // The two setup kinds are one panel: it is named as the panel, hidden and added as one.
-  const titleOf = (kind: DashboardWidgetKind) =>
-    DASHBOARD_WIDGET_REGISTRY[kind]?.setupSlot ? "Setup panel" : (DASHBOARD_WIDGET_REGISTRY[kind]?.title ?? "Widget");
-  return {
-    ...layout,
-    change: (next: DashboardLayoutWidget[], c: LayoutChange) => announceLayout(`${c.verb} ${titleOf(c.kind)}`, layout.setLayout(next)),
-    hide: (id: string) => {
-      const kind = layout.widgets.find((w) => w.id === id)?.kind;
-      announceLayout(`${kind ? titleOf(kind) : "Widget"} hidden · Add widget brings it back`, layout.removeWidget(id));
-    },
-    add: (kind: DashboardWidgetKind) => announceLayout(`${titleOf(kind)} added at the bottom`, layout.addWidget(kind)),
-    reset: () => announceLayout("Home is back to the standard layout", layout.resetToDefault()),
-  };
+/** The date, the ONE headline and (desktop) `+ New job`. */
+function HomeHeader({ data, compact }: { data: HomeData; compact: boolean }) {
+  const { config } = useFormatters();
+  // The server's clock is UTC: the date waits for the viewer's own clock (no wrong day after midnight).
+  const today = useClientNow();
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <p className="text-[14px] text-muted">{today ? formatWeekdayLongDayMonth(today, config) : BLANK}</p>
+        {/* The app's one page-title style (24px/800, DESIGN.md 2026-10-19), not the mockup's 34px. */}
+        <h1 className="t-page-title text-ink">{headlineOf(data)}</h1>
+      </div>
+      {!compact && <NewJobButton />}
+    </header>
+  );
 }
 
 /**
- * `/dashboard`, Home (UX Phase 11, §6c, FEATUREDOCS/81). A fixed header (the
- * greeting, the date and org, one red `+ New job`, and a page ⋯ holding
- * Warehouse, Add gear and Customise…), then the per-user widget board.
- * Customise is desktop only (D89): on a phone the board is read-only and
- * `+ New job` is a sticky bar above the bottom nav.
+ * `/dashboard`, Home B "Out, next, waiting on" (FEATUREDOCS/81). The date, one headline naming the state of the
+ * floor and `+ New job` (the only primary); then Out now, Next and Waiting on as three cards (one column on a
+ * phone, in the same order, with compact rows); then a quiet footer. Every figure comes from an existing read.
  */
 export default function DashboardPage() {
-  const isMobile = useIsMobile();
+  const compact = useIsMobile();
   const { data: activeOrg } = useActiveOrganization();
   const orgId = activeOrg?.id;
-  const myHome = useNativeHome(orgId) as { userName?: string } | undefined;
-  const layout = useLayoutActions(orgId);
-  // Customise belongs to the org it was opened in: an org switch ends it (no effect needed).
-  const [editOrg, setEditOrg] = useState<string | undefined>(undefined);
-  const setEditMode = (on: boolean) => setEditOrg(on ? orgId : undefined);
-  const editing = !!orgId && editOrg === orgId && !isMobile;
-  const pageMenu = useHomePageMenu(isMobile, () => setEditMode(true));
-  const now = useClientNow();
+  const data = useHomeData(orgId);
+  // While the role loads the two job cards hold their place (skeletons); a role that can't read jobs has neither.
+  const showJobs = data.roleLoading || data.canReadJobs;
 
   return (
-    <div className="space-y-6 max-md:pb-20">
-      <FadeIn>
-        <PageHeader
-          // One row at every width: on a phone the only action is the ⋯, so it sits right of the greeting
-          // (prototype phone head) instead of stacking under the date as a row of its own.
-          className="flex-row items-start justify-between"
-          title={homeTitle(now, myHome?.userName)}
-          description={homeDescription(now, (activeOrg as { name?: string } | undefined)?.name)}
-          actions={
-            editing ? (
-              <Button variant="halo" onClick={() => setEditMode(false)}>
-                <Check className="h-4 w-4" /> Done
-              </Button>
-            ) : (
-              <>
-                {!isMobile && (
-                  <Button asChild variant="halo">
-                    <Link href="/projects/new">
-                      <Plus className="h-4 w-4" /> New job
-                    </Link>
-                  </Button>
-                )}
-                <ActionMenu
-                  spec={pageMenu}
-                  label="Home actions"
-                  header={isMobile ? <p className="px-2 py-1.5 text-[12.5px] text-muted">Customise Home on a desktop. Your arrangement shows here in the same order.</p> : undefined}
-                />
-              </>
-            )
-          }
-        />
-      </FadeIn>
+    <div className={cn("mx-auto flex max-w-[1120px] flex-col", compact ? "gap-6 pb-20" : "gap-7")}>
+      <HomeHeader data={data} compact={compact} />
 
-      <DashboardCustomizeBar editing={editing} availableToAdd={layout.availableToAdd} onAddWidget={layout.add} onReset={layout.reset} />
+      <div className={cn("grid items-start gap-5", compact ? "grid-cols-1" : "grid-cols-[repeat(auto-fit,minmax(300px,1fr))]")}>
+        {showJobs && <HomeOutNow data={data} compact={compact} />}
+        {showJobs && <HomeNext data={data} compact={compact} />}
+        <HomeWaitingOn data={data} compact={compact} />
+      </div>
 
-      <FadeIn delay={0.04}>
-        <DashboardGrid widgets={layout.widgets} editMode={editing} orgId={orgId} onLayoutChange={layout.change} onRemove={layout.hide} />
-      </FadeIn>
+      <HomeFooter data={data} orgId={orgId} compact={compact} />
 
-      {isMobile && (
+      {compact && (
         <PinnedAboveBottomNav>
-          <Button asChild variant="halo" className="h-11 w-full text-[15px]">
-            <Link href="/projects/new">
-              <Plus className="h-4 w-4" /> New job
-            </Link>
-          </Button>
+          <NewJobButton className="h-11 w-full text-[15px]" />
         </PinnedAboveBottomNav>
       )}
     </div>

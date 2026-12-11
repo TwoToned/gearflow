@@ -132,10 +132,16 @@ test.describe("harness: register / onboarding", () => {
       // post-onboarding landing page itself now (D10C) — this goto is
       // actually a no-op re-navigation, kept for clarity at the call site.
       // UX Phase 11 merged Finish setup (4 rows) and Get started (4 first-run
-      // milestones, none done in a fresh org) into ONE panel: 2 of 8.
+      // milestones, none done in a fresh org) into ONE panel: 2 of 8. Home B
+      // (FEATUREDOCS/81) folds it behind the footer line `Finish setup · 2 of 8 ›`,
+      // which carries the count; clicking it unfolds the rows.
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading", { name: "Finish setup" })).toBeVisible({ timeout: 20000 });
-      await expect(page.getByText("2 of 8", { exact: true })).toBeVisible();
+      const setupLine = page.getByRole("button", { name: /^Finish setup · 2 of 8\b/ });
+      await expect(setupLine).toBeVisible({ timeout: 20000 });
+      await setupLine.click();
+      await expect(setupLine).toHaveAttribute("aria-expanded", "true");
+      // The unfolded panel's own progress strip says the same count.
+      await expect(page.getByRole("img", { name: "2 of 8 done" })).toBeVisible();
 
       const doneRow = (label: string) => page.getByText(label, { exact: true });
       // Done despite skipping every wizard screen (seeded at org creation /

@@ -98,10 +98,8 @@ export function useNativeDashboardStats(
 }
 
 /**
- * The remaining bounded dashboard reads, native (Phase 3): upcoming projects, my
- * home, my blocking comments, recent activity. Each is a reactive useQuery over a
- * Convex composite; the consumers parse dates with `new Date()`, so the queries
- * return epoch-ms.
+ * Home's Next: the org's upcoming quoted and booked jobs (`dashboardLists.upcoming`,
+ * soonest first, one past `HOME_UPCOMING_LIMIT`). Epoch-ms dates.
  */
 export function useNativeUpcoming(orgId: string | undefined) {
   const enabled = !!orgId;
@@ -109,36 +107,21 @@ export function useNativeUpcoming(orgId: string | undefined) {
   return useAuthedQuery(api.dashboardLists.upcoming, enabled ? { orgId: orgId!, now: nowBucket } : "skip");
 }
 
-/** How many live jobs On the floor now shows; the header counts the org-wide total. */
-const FLOOR_ROWS = 4;
-
 /**
- * On the floor now: the ORG's live jobs (the Jobs `out` segment, soonest due back
- * first), through the existing Jobs list query — the same set the widget's
- * `View all ›` (the org-wide floor) works from. `total` is counted before the page
- * is cut, never after a slice.
+ * Home's Out now: how many jobs are live (the Jobs `out` segment), through the
+ * existing Jobs list query, so the count is exactly what `Jobs · Out` lists. Only
+ * `total` is read (counted before the page is cut), so one row is asked for.
  */
 export function useNativeFloorJobs(orgId: string | undefined) {
   return useAuthedQuery(
     api.projects.listPage,
-    orgId ? { orgId, segment: "out", sortBy: "rentalEndDate", sortOrder: "asc", page: 1, pageSize: FLOOR_ROWS } : "skip",
+    orgId ? { orgId, segment: "out", sortBy: "rentalEndDate", sortOrder: "asc", page: 1, pageSize: 1 } : "skip",
   );
-}
-
-export function useNativeHome(orgId: string | undefined) {
-  const enabled = !!orgId;
-  return useAuthedQuery(api.dashboardLists.home, enabled ? { orgId: orgId! } : "skip");
-}
-
-export function useNativeBlocking(orgId: string | undefined) {
-  const enabled = !!orgId;
-  const nowBucket = enabled ? Math.floor(Date.now() / MINUTE) * MINUTE : 0;
-  return useAuthedQuery(api.dashboardLists.blocking, enabled ? { orgId: orgId!, now: nowBucket } : "skip");
 }
 
 /**
  * dashboardLists.pendingCrewOffers: pending crew offers scoped to current/future
- * gigs only — the "needs attention" chip's count. Distinct from
+ * gigs only — Home's Waiting on › Crew count. Distinct from
  * `stats.pendingCrewOffers` (the raw org-wide counter, still used elsewhere as a
  * general activity stat): a job that's closed out, cancelled, or already past
  * shouldn't keep nagging the dashboard for an offer nobody will act on.
@@ -150,11 +133,6 @@ export function useNativePendingCrewOffers(orgId: string | undefined): number | 
     api.dashboardLists.pendingCrewOffers,
     enabled ? { orgId: orgId!, now: nowBucket } : "skip",
   ) as number | undefined;
-}
-
-export function useNativeActivity(orgId: string | undefined) {
-  const enabled = !!orgId;
-  return useAuthedQuery(api.dashboardActivity.bundle, enabled ? { orgId: orgId! } : "skip");
 }
 
 interface NativeMyOpenTask {
@@ -176,7 +154,7 @@ interface NativeMyOpenTask {
 /**
  * projectTasks.myOpenTasks: this user's open tasks across every project (direct +
  * crew assignment) plus personal tasks with no project, sorted overdue → due asc →
- * undated last → priority, bounded to 100. Backs `MyTasksWidget` and `/my-tasks`.
+ * undated last → priority, bounded to 100. Backs `/my-tasks`.
  * Minute-bucketed `now`, same convention as the rest of this file (queries
  * can't read the clock).
  */
@@ -243,28 +221,4 @@ export function useNativeOrgFinanceCounts(orgId: string | undefined): NativeOrgF
     api.financeOrg.counts,
     enabled ? { orgId: orgId!, now: nowBucket } : "skip",
   ) as NativeOrgFinanceCounts | null | undefined;
-}
-
-export interface NativeSubHireStats {
-  activeSubHires: number;
-  monthlySubHireCost: number;
-  overdueReturns: number;
-  firstOverdue?: { orderNumber: string; supplierName: string | null } | null;
-}
-
-/**
- * Native getSubHireDashboardStats: the org's (bounded) sub-hire heads aggregated
- * reactively — no counter needed. `now` is minute-bucketed and `monthStart` is the
- * first of the current month (both client-computed; queries can't read the clock).
- */
-export function useNativeSubHireStats(
-  orgId: string | undefined,
-): NativeSubHireStats | undefined {
-  const enabled = !!orgId;
-  const nowBucket = enabled ? Math.floor(Date.now() / MINUTE) * MINUTE : 0;
-  const monthStart = enabled ? new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime() : 0;
-  return useAuthedQuery(
-    api.dashboardSubHire.bundle,
-    enabled ? { orgId: orgId!, now: nowBucket, monthStart } : "skip",
-  ) as NativeSubHireStats | undefined;
 }

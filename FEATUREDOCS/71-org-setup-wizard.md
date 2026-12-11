@@ -173,7 +173,8 @@ calls for (§6.1) — the one place these five role descriptions are written (R-
 
 Not another wizard step — a dashboard checklist (`src/components/dashboard/finish-setup-checklist.tsx`,
 `useFinishSetupState`; since UX Phase 11 it is the "Finish setup" half of Home's ONE setup panel,
-`setup-panel.tsx`, FEATUREDOCS/81) that closes out Phase C. What makes D3's "skip everything" in the
+`setup-panel.tsx`, which Home B folds into the footer line `Finish setup · 1 of 4 ›`, FEATUREDOCS/81)
+that closes out Phase C. What makes D3's "skip everything" in the
 wizard actually safe: a dismissible, always-accurate checklist that deep-links back into the
 real settings pages for whatever's still unset, rather than back into a wizard step (there is
 ONE place each setting is edited).

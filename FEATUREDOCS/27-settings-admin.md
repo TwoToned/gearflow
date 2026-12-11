@@ -355,18 +355,11 @@ project document types now uses one fixed pipeline (`document-layouts.ts` →
 see FEATUREDOCS/13.
 
 ## Dashboard & Reporting
-- **Home** (`/dashboard`; labelled "Dashboard" before UX Phase 0, D66): the user's home screen. Leads with a personalised greeting
-  (time-of-day + first name) and a **"Your projects"** section — projects the signed-in user
-  manages, found via BOTH `Project.projectManagerId` AND the `ProjectManager` join
-  (`home` query in `convex/dashboardLists.ts`, active projects only). Each card shows status,
-  client, equipment count, and a status-aware date line ("Returns in 2d", "Overdue 3d",
-  "Starts today"), colour-coded by status intent. A "Needs attention" row chips overdue
-  returns / maintenance due / pending crew offers from the org stats (or "You're all caught
-  up"). Component: `components/dashboard/my-work-section.tsx`. Below that: the org metrics
-  strip (Total Assets, Deployed, Active Projects, Crew), upcoming projects, and the recent
-  activity feed. (Future: a "My tasks" section surfacing cross-project task assignments —
-  Project Tasks (see [50-project-tasks](./50-project-tasks.md)) has shipped per-project, but
-  no cross-project "my open tasks" query exists yet.)
+- **Home** (`/dashboard`; labelled "Dashboard" before UX Phase 0, D66): since 2026-12-11 Home B,
+  "Out, next, waiting on": the date, one headline naming the state of the floor, `+ New job`, then
+  Out now, Next and Waiting on as three cards and a quiet footer (setup progress, crew booked,
+  recent returns). One layout for every member; the old customizable widget board is gone. See
+  [81-customizable-dashboard](./81-customizable-dashboard.md).
 - **Reports**: The general-purpose custom report builder (`/reports` — quick stats, ~30-report library, saved reports with pin/share) was removed entirely (`chore: remove Reports tab`). What remains: Test & Tag compliance reports at `/test-and-tag/reports` (see [14-test-and-tag](./14-test-and-tag.md)), and the `reports` permission resource, which also gates the Activity Log nav item.
 - Notification-driven alerts surface the same data as the notification system
 

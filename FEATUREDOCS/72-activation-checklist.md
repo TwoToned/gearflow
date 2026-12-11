@@ -60,7 +60,8 @@ one satisfies the milestone.
 `src/components/dashboard/activation-checklist.tsx`'s `useActivationState`. Since UX Phase 11
 (§6c.2) it is the "Get started" half of Home's ONE setup panel (`setup-panel.tsx`, FEATUREDOCS/81),
 not a card of its own: four rows, each with a destination word, sharing the panel's progress
-line and its Dismiss. Renders
+line and its Dismiss. Home B folds the panel into the footer (`Get started · 3 of 4 ›` when only
+this half has work left; clicking it unfolds the rows). Renders
 nothing while loading, once dismissed, or once all four milestones are complete (same
 disappears-for-good rule as C6's card). The dismiss is reversible by exactly one Undo (UX Phase
 11): `orgActivationDismissalsWrites.undismissNative` deletes only the row that dismiss created,

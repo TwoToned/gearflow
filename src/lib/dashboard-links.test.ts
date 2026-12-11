@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DASHBOARD_LINKS, blockerLink, canOpenLink } from "@/lib/dashboard-links";
+import { DASHBOARD_LINKS, canOpenLink } from "@/lib/dashboard-links";
 import { parseListState } from "@/lib/list-url-state";
 import { JOBS_SPEC, jobsQueryArgs } from "@/lib/list-views/jobs";
-import { ASSETS_SPEC } from "@/lib/list-views/assets";
+import { INVOICES_SPEC, QUOTES_SPEC } from "@/lib/list-views/finance";
 import { ORG_ROLES, rolePermissions } from "@/lib/permissions";
 import { visibleNav } from "@/lib/nav";
 
@@ -37,30 +37,24 @@ describe("DASHBOARD_LINKS", () => {
     }
   });
 
-  it("Upcoming's View all opens exactly the statuses the widget lists (quoted + booked), all known to the Jobs list", () => {
-    const args = jobsQueryArgs(parseListState(split(DASHBOARD_LINKS.upcoming.href).params, JOBS_SPEC), 0);
-    expect(args.statusIn).toEqual(["QUOTED", "AWAITING_PAYMENT", "CONFIRMED", "PREPPING"]);
+  it("Out now's count opens the Jobs Out segment", () => {
+    expect(parseListState(split(DASHBOARD_LINKS.jobsOut.href).params, JOBS_SPEC).seg).toBe("out");
   });
 
-  it("the Overdue returns tile opens the overdue filter on segment All (D85, Q1)", () => {
+  it("Chase returns opens the overdue filter on segment All (D85, Q1)", () => {
     const { params } = split(DASHBOARD_LINKS.overdueReturns.href);
     const state = parseListState(params, JOBS_SPEC);
     expect(state.seg).toBe("all");
     expect(jobsQueryArgs(state, 0).overdue).toBe(true);
   });
 
-  it("the Active jobs tile opens the Active segment (D86)", () => {
-    const state = parseListState(split(DASHBOARD_LINKS.activeJobs.href).params, JOBS_SPEC);
-    expect(state.seg).toBe("active");
-  });
-
-  it("the Gear deployed tile's status filter survives the Assets URL parser", () => {
-    const { params } = split(DASHBOARD_LINKS.gearDeployed.href);
-    expect(parseListState(params, ASSETS_SPEC).filters.status).toEqual(["CHECKED_OUT"]);
-  });
-
-  it("a blocker opens its job", () => {
-    expect(blockerLink("p1").href).toBe("/projects/p1");
+  it("Waiting on's Clients and Money rows open exactly the Finance hub segment they count", () => {
+    const quotes = split(DASHBOARD_LINKS.quotesSent.href).params;
+    expect(quotes.get("tab")).toBe("quotes");
+    expect(parseListState(quotes, QUOTES_SPEC).seg).toBe("sent");
+    const invoices = split(DASHBOARD_LINKS.invoicesOverdue.href).params;
+    expect(invoices.get("tab")).toBe("invoices");
+    expect(parseListState(invoices, INVOICES_SPEC).seg).toBe("overdue");
   });
 });
 
@@ -83,7 +77,5 @@ describe("canOpenLink", () => {
         if (shown) expect(canOpenLink(link, perms), `${role} ${link.href}`).toBe(true);
       }
     }
-    // The viewer has no warehouse access: the floor's View all is absent for it.
-    expect(canOpenLink(DASHBOARD_LINKS.floor, rolePermissions.viewer)).toBe(false);
   });
 });

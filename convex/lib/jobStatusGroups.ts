@@ -9,15 +9,14 @@
 export const BOOKED_STATUSES = ["AWAITING_PAYMENT", "CONFIRMED", "PREPPING"] as const;
 
 /**
- * What Home's Upcoming lists (`dashboardLists.upcoming`): quoted plus booked,
- * starting from now. Its `View all ›` opens the Jobs list filtered to exactly
- * these statuses (`src/lib/dashboard-links.ts`), so the list always contains
- * every row the widget showed — `?seg=booked` dropped the quoted ones.
+ * What Home's Next lists (`dashboardLists.upcoming`): quoted plus booked,
+ * starting from now (FEATUREDOCS/81). Its `Schedule ›` opens the Schedule,
+ * which shows these jobs on their dates.
  */
 export const HOME_UPCOMING_STATUSES = ["QUOTED", ...BOOKED_STATUSES] as const;
 
 /**
- * Home's Upcoming counts up to this many; `dashboardLists.upcoming` reads ONE more,
- * so the header prints `8+` only when there really are more than 8.
+ * `dashboardLists.upcoming` reads up to this many, plus ONE more, so Home's Next
+ * knows whether its three-week tail is exact or a floor (`n+ more`).
  */
 export const HOME_UPCOMING_LIMIT = 8;

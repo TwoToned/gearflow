@@ -3,7 +3,8 @@
 > _Owner: Jayden Nawotka · Last reviewed: 2026-10-17 (review quarterly — POLICY.md R-5.5)_
 
 A deliberately **basic** task list. Each project has a **Tasks** tab; every user has `/my-tasks`
-(their open tasks across every job) and a "My tasks" dashboard widget. Nothing is automated: no
+(their open tasks across every job; Home's "My tasks" widget went with the widget board in Home B,
+2026-12-11, FEATUREDOCS/81). Nothing is automated: no
 recurrence, stages, subtasks, links, snoozing, templates or follow-up engine. (An earlier "work
 layer" — Today, Triage, follow-up automation, client timeline/next step/pipeline — was built and
 then removed in 2026-10; `docs/designs/work-layer*.md` are historical only.)
@@ -142,8 +143,8 @@ Reads in [`convex/projectTasks.ts`](../convex/projectTasks.ts); browser-direct w
   job's open tasks, never one already linked); a file row prints `Task: …` for the tasks that link
   to it. Deleting a task keeps its link rows (so a restored task regains them); the read joins
   through the task, so an orphan is never shown.
-- **`/my-tasks`** (`src/app/(app)/my-tasks/page.tsx`) and the **My tasks** dashboard widget
-  (`MyTasksWidget`).
+- **`/my-tasks`** (`src/app/(app)/my-tasks/page.tsx`), linked from a job's Tasks section (not in the
+  nav; Home no longer has a My tasks widget).
 
 ### Web push (subscription only, #1244, design §13)
 

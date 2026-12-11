@@ -425,7 +425,7 @@ export default function CrewMemberDetailPage({
           <Line label="Department">{member.department}</Line>
           <Line label="Skills">{[...skills.map((sk: { name: string }) => sk.name), ...(member.tags ?? [])].join(" · ") || null}</Line>
           {/* The header names the person; a linked account with the same name only says it is linked. */}
-          <Line label="Platform account">{member.user ? (member.user.name && member.user.name !== fullName ? member.user.name : "Linked") : <span className="text-muted">Not linked</span>}</Line>
+          <Line label="Login">{member.user ? (member.user.name && member.user.name !== fullName ? member.user.name : "Linked") : <span className="text-muted">Not linked</span>}</Line>
           <Line label="Address">{member.address}</Line>
         </Column>
         <Column title="Availability" links={<LinkButton onClick={() => goTab("availability")}>Availability ›</LinkButton>}>

@@ -1,10 +1,6 @@
 "use client";
 
-import { useState } from "react";
-
-import { linkBtn } from "./model-facts";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { ChecksCard, type CheckRowData } from "@/components/ui/record-cards/checks";
 
 /** One health check on a record's Overview (kit, location). `action` is present only when the fix can run here. */
 export interface RecordCheckRow {
@@ -15,34 +11,28 @@ export interface RecordCheckRow {
   action?: { label: string; onSelect: () => void } | null;
 }
 
+const SEVERITY = { error: "blocking", warn: "warning", unknown: "unknown", pass: "pass" } as const;
+
 /**
- * The checks under a record's verdict (`Ready to go` · `2 of 4 checks clear`): the failing ones first as rows (four,
- * then `and n more ›`), each with its one fix, then the clear ones as one muted line of names. The lead above already
- * counts them, so the clear line never repeats the count (it once read `2 of 2 checks clear` over `2 checks · …`).
- * One component for every record that has these checks.
+ * The kit and location checks on the record-card kit's `ChecksCard`: the verdict (`Can't go out`, `Nearly tidy`) is
+ * the title, red when it blocks; `n of m checks clear` is the quiet tally; failing rows link to their fix and the
+ * clear ones fold. The rows and the verdict are the record's own derivation (`kitHealth`, `locationHealth`).
  */
-export function RecordChecks({ rows }: { rows: RecordCheckRow[] }) {
-  const [all, setAll] = useState(false);
-  const todo = rows.filter((r) => r.tone !== "pass");
-  const clear = rows.filter((r) => r.tone === "pass");
-  const shown = all ? todo : todo.slice(0, 4);
+export function RecordChecksCard({ head, lead, blocked, rows }: { head: string; lead: string; blocked: boolean; rows: RecordCheckRow[] }) {
+  const data: CheckRowData[] = rows.map((r) => ({
+    id: r.key,
+    severity: SEVERITY[r.tone],
+    title: r.title,
+    detail: r.detail,
+    actionLabel: r.action?.label,
+    onAction: r.action?.onSelect,
+  }));
   return (
-    <>
-      {shown.length > 0 ? (
-        <ul className="mt-3 divide-y divide-line border-y border-line">
-          {shown.map((r) => (
-            <li key={r.key} className="flex min-h-11 items-center gap-3 py-1.5">
-              <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", r.tone === "error" ? "bg-t-out" : r.tone === "unknown" ? "bg-muted" : "bg-warn")} />
-              <span className="min-w-0 flex-1 text-table-cell text-ink">{r.title}{r.detail ? <span className="text-muted"> · {r.detail}</span> : null}</span>
-              {r.action ? (
-                <Button variant="ghost" size="sm" className="text-muted" onClick={r.action.onSelect}>{r.action.label} ›</Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {todo.length > 4 ? <button type="button" className={cn(linkBtn, "mt-2 text-muted")} onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `and ${todo.length - 4} more`} ›</button> : null}
-      {clear.length > 0 ? <p className="mt-2 text-caption text-muted">{clear.map((c) => c.title).join(" · ")}</p> : null}
-    </>
+    <ChecksCard
+      label="Health"
+      title={<span className={blocked ? "text-t-out" : head === "Ready to go" || head === "All tidy" ? "text-ok" : "text-ink"}>{head}</span>}
+      summary={lead}
+      rows={data}
+    />
   );
 }

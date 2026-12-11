@@ -2,13 +2,16 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { RecordChecks } from "@/components/assets/model-record/record-checks";
+import { RecordChecksCard } from "@/components/assets/model-record/record-checks";
 
-describe("RecordChecks (kit and location Overview)", () => {
-  it("lists failing checks with their fix, and the clear ones by name only (the lead already counts them)", () => {
+describe("RecordChecksCard (kit and location Overview)", () => {
+  it("lists failing checks with their fix and folds the clear ones", () => {
     const open = vi.fn();
-    const { container } = render(
-      <RecordChecks
+    render(
+      <RecordChecksCard
+        head="Nearly tidy"
+        lead="2 of 4 checks clear"
+        blocked={false}
         rows={[
           { key: "a", tone: "warn", title: "1 kit incomplete", detail: "TTP00077", action: { label: "Open", onSelect: open } },
           { key: "b", tone: "unknown", title: "Stocktake not checked" },
@@ -17,15 +20,15 @@ describe("RecordChecks (kit and location Overview)", () => {
         ]}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Open/ }));
+    fireEvent.click(screen.getByRole("button", { name: /1 kit incomplete/ }));
     expect(open).toHaveBeenCalledOnce();
-    expect(screen.getByText("Condition new · Every item present")).toBeTruthy();
-    expect(container.textContent).not.toMatch(/\d+ checks/);
+    expect(screen.getByRole("heading", { name: /Nearly tidy · 2 to sort/ })).toBeTruthy();
+    expect(screen.getByText("2 checks clear")).toBeTruthy();
   });
 
-  it("an all-clear record prints only the names", () => {
-    const { container } = render(<RecordChecks rows={[{ key: "c", tone: "pass", title: "Condition new" }]} />);
-    expect(container.querySelector("ul")).toBeNull();
-    expect(container.textContent).toBe("Condition new");
+  it("an all-clear record says so, with nothing to sort", () => {
+    render(<RecordChecksCard head="All tidy" lead="1 of 1 checks clear" blocked={false} rows={[{ key: "c", tone: "pass", title: "Condition new" }]} />);
+    expect(screen.getByRole("heading", { name: /All tidy · all clear/ })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Things to sort" })).toBeNull();
   });
 });

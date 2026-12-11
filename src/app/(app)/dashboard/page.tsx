@@ -46,7 +46,7 @@ function HomeHeader({ data, compact }: { data: HomeData; compact: boolean }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-1.5">
-        <p className="text-[14px] text-muted">{today ? formatWeekdayLongDayMonth(today, config) : BLANK}</p>
+        <p className="text-table-cell text-muted">{today ? formatWeekdayLongDayMonth(today, config) : BLANK}</p>
         {/* The app's one page-title style (24px/800, DESIGN.md 2026-10-19), not the mockup's 34px. */}
         <h1 className="t-page-title text-ink">{headlineOf(data)}</h1>
       </div>
@@ -69,10 +69,10 @@ export default function DashboardPage() {
   const showJobs = data.roleLoading || data.canReadJobs;
 
   return (
-    <div className={cn("mx-auto flex max-w-[1120px] flex-col", compact ? "gap-6 pb-20" : "gap-7")}>
+    <div className={cn("mx-auto flex max-w-[1120px] flex-col", compact ? "gap-4 pb-20" : "gap-5")}>
       <HomeHeader data={data} compact={compact} />
 
-      <div className={cn("grid items-start gap-5", compact ? "grid-cols-1" : "grid-cols-[repeat(auto-fit,minmax(300px,1fr))]")}>
+      <div className={cn("grid items-start gap-3 md:gap-4", compact ? "grid-cols-1" : "grid-cols-[repeat(auto-fit,minmax(300px,1fr))]")}>
         {showJobs && <HomeOutNow data={data} compact={compact} />}
         {showJobs && <HomeNext data={data} compact={compact} />}
         <HomeWaitingOn data={data} compact={compact} />

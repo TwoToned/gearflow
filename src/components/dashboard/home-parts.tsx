@@ -3,34 +3,21 @@
 import { useId } from "react";
 import Link from "next/link";
 import { cn, focusRing } from "@/lib/utils";
+import { CardTitle, RecordCard } from "@/components/ui/record-cards/card";
 
 /**
- * Home B's furniture (FEATUREDOCS/81): three hairline cards, quiet text links,
- * and the phone's compact row (a big figure, one line of words, ›). Shared by
- * every Home section so the cards line up and read as one page.
+ * Home B's furniture (FEATUREDOCS/81) on the record-card kit: three hairline cards and the phone's compact row (a
+ * figure, one line of words, ›). Shared by every Home section so the cards line up and read as one page; quiet
+ * links are the kit's `CardTextLink`.
  */
 
 export function HomeCard({ title, compact, children }: { title: string; compact: boolean; children: React.ReactNode }) {
   const id = useId();
   return (
-    <section
-      aria-labelledby={id}
-      className={cn("flex min-w-0 flex-col rounded-[var(--r)] border border-line bg-card", compact ? "gap-2 px-4 pb-2 pt-4" : "gap-4 p-5")}
-    >
-      <h2 id={id} className={cn("font-display font-extrabold leading-tight text-ink", compact ? "text-[17px]" : "text-[20px]")}>
-        {title}
-      </h2>
+    <RecordCard aria-labelledby={id} className={cn("flex flex-col", compact ? "gap-2 pb-2" : "gap-3")}>
+      <CardTitle id={id}>{title}</CardTitle>
       {children}
-    </section>
-  );
-}
-
-/** A quiet text link (`Chase returns ›`, `Schedule ›`): 44px tall on a phone through `tap-area`. */
-export function QuietLink({ href, title, className, children }: { href: string; title?: string; className?: string; children: React.ReactNode }) {
-  return (
-    <Link href={href} title={title} className={cn("tap-area self-start rounded-sm text-[14px] text-link hover:underline", focusRing, className)}>
-      {children}
-    </Link>
+    </RecordCard>
   );
 }
 
@@ -60,17 +47,17 @@ export function CompactRow({
 }) {
   const body = (
     <>
-      <span className={cn("text-right font-display text-[24px] font-extrabold leading-none tabular-nums", FIGURE_TONE[tone])}>{count}</span>
+      <span className={cn("text-right font-display text-section-header font-extrabold leading-none tabular-nums", FIGURE_TONE[tone])}>{count}</span>
       <span className="min-w-0">
-        <span className="block text-[15px] font-semibold text-ink">{noun}</span>
-        {sub && <span className="block text-[13px] text-muted">{sub}</span>}
+        <span className="block text-ui-text font-semibold text-ink">{noun}</span>
+        {sub && <span className="block text-caption text-muted">{sub}</span>}
       </span>
       <span aria-hidden className="text-muted">
         {href ? "›" : ""}
       </span>
     </>
   );
-  const cls = "-mx-4 grid min-h-11 grid-cols-[48px_minmax(0,1fr)_12px] items-center gap-3 border-t border-line px-4 py-3";
+  const cls = "-mx-4 grid min-h-11 grid-cols-[40px_minmax(0,1fr)_12px] items-center gap-3 border-t border-line px-4 py-2.5";
   if (!href) return <div className={cls}>{body}</div>;
   return (
     <Link href={href} title={title} className={cn(cls, "text-ink", focusRing)}>

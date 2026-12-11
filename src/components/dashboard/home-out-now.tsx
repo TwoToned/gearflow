@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CompactRow, HomeCard, QuietLink } from "@/components/dashboard/home-parts";
+import { CompactRow, HomeCard } from "@/components/dashboard/home-parts";
+import { CardFigure, CardTextLink } from "@/components/ui/record-cards/card";
 import type { HomeData } from "@/components/dashboard/use-home-data";
 import { DASHBOARD_LINKS, canOpenLink } from "@/lib/dashboard-links";
 import { gearOutWords, joinWords, lateReason, lateWords, outNowWords } from "@/lib/home-words";
@@ -27,14 +28,14 @@ type OutNowFacts = NonNullable<ReturnType<typeof outNowFacts>>;
 function GearLine({ gear }: { gear: OutNowFacts["gear"] }) {
   if (!gear) return null;
   return (
-    <p className="text-[14px] text-muted">
+    <p className="text-table-cell text-muted">
       <span className="font-mono tabular-nums text-ink-2">{gear.figure}</span> {gear.text}
     </p>
   );
 }
 
 function OutNowDesktop({ f }: { f: OutNowFacts }) {
-  const figure = <span className="block font-display text-[44px] font-extrabold leading-none text-ink">{joinWords(f.out)}</span>;
+  const figure = <CardFigure>{joinWords(f.out)}</CardFigure>;
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -45,16 +46,16 @@ function OutNowDesktop({ f }: { f: OutNowFacts }) {
         ) : (
           figure
         )}
-        <p className="text-[15px] text-muted">{f.out.sub}</p>
+        <p className="text-ui-text text-muted">{f.out.sub}</p>
       </div>
       {f.late && (
-        <div className="flex flex-col gap-1.5 border-t border-line pt-3.5">
-          <p className="text-[16px] font-semibold text-t-out">{joinWords(f.late)}</p>
-          <p className="text-[14px] text-muted">{f.late.reason}</p>
+        <div className="flex flex-col gap-1 border-t border-line pt-3">
+          <p className="text-ui-text font-semibold text-t-out">{joinWords(f.late)}</p>
+          <p className="text-table-cell text-muted">{f.late.reason}</p>
           {f.chaseHref && (
-            <QuietLink href={f.chaseHref} title={DASHBOARD_LINKS.overdueReturns.tip}>
+            <CardTextLink href={f.chaseHref} title={DASHBOARD_LINKS.overdueReturns.tip} className="self-start">
               Chase returns ›
-            </QuietLink>
+            </CardTextLink>
           )}
         </div>
       )}
@@ -69,7 +70,7 @@ function OutNowCompact({ f }: { f: OutNowFacts }) {
       <CompactRow href={f.outHref} title={DASHBOARD_LINKS.jobsOut.tip} count={f.out.count} noun={`${f.out.noun} out`} sub={f.out.sub} />
       {f.late && <CompactRow href={f.chaseHref} title="Chase returns" count={f.late.count} noun={f.late.noun} sub={f.late.reason} tone="error" />}
       {f.gear && (
-        <div className="-mx-4 border-t border-line px-4 py-3">
+        <div className="-mx-4 border-t border-line px-4 py-2.5">
           <GearLine gear={f.gear} />
         </div>
       )}

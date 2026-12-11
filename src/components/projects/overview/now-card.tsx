@@ -17,7 +17,7 @@ import { useOpenJobEdit } from "@/hooks/use-open-job-edit";
 import { chaseSummary } from "@/lib/finance-chase";
 import type { JobNow, NowVerb, NowVerbKey } from "@/lib/job-now";
 import type { ReadinessFix } from "@/lib/project-readiness-checks";
-import { cn } from "@/lib/utils";
+import { CardDetail, CardHeadline, CardLabel, CardWithVerbs, RecordCard } from "@/components/ui/record-cards/card";
 import { QuoteDriftLine, type QuoteView } from "./quote-card";
 import { createInvoiceDraft, payTargetFor, type InvoicingView, type PayTarget } from "./invoicing-card";
 
@@ -123,6 +123,7 @@ function NowVerbs({ now, run, onPrimaryShown }: { now: JobNow; run: (v: NowVerb)
         <Gated verb={secondary}>
           <Button
             variant="line"
+            size="sm"
             onClick={() => run(secondary)}
             className="max-md:order-last max-md:border-0 max-md:text-link max-md:hover:bg-transparent max-md:hover:text-link"
           >
@@ -132,7 +133,7 @@ function NowVerbs({ now, run, onPrimaryShown }: { now: JobNow; run: (v: NowVerb)
       ) : null}
       {primary ? (
         <Gated verb={primary}>
-          <Button onClick={() => run(primary)} className="max-md:w-full">
+          <Button size="sm" onClick={() => run(primary)} className="max-md:w-full">
             {primary.label}
           </Button>
           <PrimaryShown onShown={onPrimaryShown} />
@@ -167,19 +168,13 @@ export function NowCard({
   const verbs = useNowVerbs(job, quote, money, clock, { fix: onFix, openFinance: onOpenFinance });
   const live = quote?.live ?? null;
   return (
-    <section
-      aria-label="Where this job is"
-      className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3.5 rounded-[var(--r)] border-2 border-line-2 bg-card p-[18px] shadow-[var(--sh-card)] md:px-7 md:py-[26px]"
-    >
-      <div className="flex min-w-0 flex-[1_1_460px] flex-col gap-1.5 md:gap-2">
-        <p className="text-caption text-muted">Now</p>
+    <RecordCard tone="lead" aria-label="Where this job is">
+      <CardWithVerbs verbs={jobNowState ? <NowVerbs now={jobNowState} run={verbs.run} onPrimaryShown={onPrimaryShown} /> : null}>
+        <CardLabel>Now</CardLabel>
         {jobNowState ? (
           <>
-            {/* Size and tone on separate elements: `cn` would merge two `text-*` classes into one. */}
-            <h2 className="t-display text-balance max-md:text-page-title">
-              <span className={cn(jobNowState.held ? "text-t-out" : "text-ink")}>{jobNowState.headline}</span>
-            </h2>
-            {jobNowState.detail ? <p className="text-reading-body tabular-nums text-ink-2 max-md:text-ui-text">{jobNowState.detail}</p> : null}
+            <CardHeadline tone={jobNowState.held ? "text-t-out" : "text-ink"}>{jobNowState.headline}</CardHeadline>
+            {jobNowState.detail ? <CardDetail>{jobNowState.detail}</CardDetail> : null}
             {jobNowState.aboutQuote && live?.snapshotId ? (
               <QuoteDriftLine projectId={job.projectId} orgId={job.orgId} snapshotId={live.snapshotId} version={live.version} onSeeWhatChanged={onOpenFinance} />
             ) : null}
@@ -187,10 +182,9 @@ export function NowCard({
         ) : (
           <p className="text-ui-text text-muted">Working out where this job is…</p>
         )}
-      </div>
-      {jobNowState ? <NowVerbs now={jobNowState} run={verbs.run} onPrimaryShown={onPrimaryShown} /> : null}
+      </CardWithVerbs>
       <NowDialogs job={job} quote={quote} verbs={verbs} />
-    </section>
+    </RecordCard>
   );
 }
 

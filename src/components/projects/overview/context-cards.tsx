@@ -1,7 +1,6 @@
 "use client";
 // use-client: interactive — Convex subscriptions + the job edit sheet (R-8.1.1)
 
-import * as React from "react";
 import Link from "next/link";
 
 import { useAuthedQuery } from "@/hooks/use-authed-query";
@@ -15,7 +14,8 @@ import { timeAgo } from "@/lib/collaboration-colors";
 import { rentalDatesLabel } from "@/lib/job-header";
 import { projectScheduleRows, directionsHref, type ProjectContextProject } from "@/lib/project-context";
 import { cn, focusRing } from "@/lib/utils";
-import { OverviewTextButton, OverviewTextLink } from "./overview-parts";
+import { CardTextButton, CardTextLink } from "@/components/ui/record-cards/card";
+import { FactCard as Fact, FactGrid } from "@/components/ui/record-cards/facts";
 import type { QuoteView } from "./quote-card";
 import type { InvoicingView } from "./invoicing-card";
 
@@ -29,32 +29,6 @@ import type { InvoicingView } from "./invoicing-card";
  * disagree about the facts (R-3.1). `Edit dates` and `Add venue` open the job edit sheet in place (`?edit=1`).
  */
 
-interface FactProps {
-  label: string;
-  /** The one bold value (desktop), or what the phone row prints on the right when `phoneValue` is absent. */
-  value: React.ReactNode;
-  /** The value is a "not set yet" sentence: muted, not bold ink. */
-  missing?: boolean;
-  /** The phone row's right side, when it differs from the desktop value. */
-  phoneValue?: React.ReactNode;
-  sub?: React.ReactNode;
-  link?: React.ReactNode;
-}
-
-function Fact({ label, value, missing, phoneValue, sub, link }: FactProps) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 px-4 py-3.5 max-md:border-t max-md:border-line max-md:first:border-t-0 md:flex-col md:items-stretch md:justify-start md:gap-1.5 md:rounded-[var(--r)] md:border md:border-line md:px-5 md:py-[18px]">
-      <dt className="shrink-0 text-ui-text text-muted md:text-caption">{label}</dt>
-      <dd className="m-0 flex min-w-0 flex-col gap-1.5">
-        <span className={cn("hidden text-section-header md:block", missing ? "font-semibold text-ink-2" : "font-bold text-ink")}>{value}</span>
-        <span className={cn("text-right text-card-title md:hidden", missing ? "text-ink-2" : "font-semibold text-ink")}>{phoneValue ?? value}</span>
-        {sub ? <span className="hidden text-ui-text text-muted md:block">{sub}</span> : null}
-        {link ? <span className="mt-1 hidden md:block">{link}</span> : null}
-      </dd>
-    </div>
-  );
-}
-
 function scheduleLine(project: ProjectContextProject): string | null {
   const rows = projectScheduleRows(project);
   if (rows.length === 0) return null;
@@ -65,7 +39,7 @@ function WhenFact({ project }: { project: ProjectContextProject }) {
   const openEdit = useOpenJobEdit();
   const rental = rentalDatesLabel(project.rentalStartDate, project.rentalEndDate);
   if (!rental) {
-    const set = <OverviewTextButton onClick={openEdit}>Set dates</OverviewTextButton>;
+    const set = <CardTextButton onClick={openEdit}>Set dates</CardTextButton>;
     return <Fact label="When" value="No dates yet" missing phoneValue={set} sub="Gear can't be checked without them" link={set} />;
   }
   const [range, days] = rental.split(" · ");
@@ -75,7 +49,7 @@ function WhenFact({ project }: { project: ProjectContextProject }) {
       label="When"
       value={range}
       sub={[days, window ?? "no separate job window"].filter(Boolean).join(" · ")}
-      link={<OverviewTextButton onClick={openEdit}>Edit dates</OverviewTextButton>}
+      link={<CardTextButton onClick={openEdit}>Edit dates</CardTextButton>}
     />
   );
 }
@@ -84,7 +58,7 @@ function WhereFact({ project }: { project: ProjectContextProject }) {
   const openEdit = useOpenJobEdit();
   const loc = project.location;
   if (!loc) {
-    const add = <OverviewTextButton onClick={openEdit}>Add venue</OverviewTextButton>;
+    const add = <CardTextButton onClick={openEdit}>Add venue</CardTextButton>;
     return <Fact label="Where" value="No venue yet" missing phoneValue={add} sub="The docket prints it once set" link={add} />;
   }
   const directions = directionsHref(project);
@@ -96,11 +70,11 @@ function WhereFact({ project }: { project: ProjectContextProject }) {
       sub={sub || null}
       link={
         directions ? (
-          <OverviewTextLink href={directions} target="_blank" rel="noopener noreferrer">
+          <CardTextLink href={directions} target="_blank" rel="noopener noreferrer">
             Directions ›
-          </OverviewTextLink>
+          </CardTextLink>
         ) : (
-          <OverviewTextButton onClick={openEdit}>Edit venue</OverviewTextButton>
+          <CardTextButton onClick={openEdit}>Edit venue</CardTextButton>
         )
       }
     />
@@ -139,7 +113,7 @@ function WhoFact({ projectId, orgId, project, onOpenLogistics }: { projectId: st
       missing={!client}
       phoneValue={client ? [client.name, pms.length ? pm : null].filter(Boolean).join(" · ") : "No client yet"}
       sub={[pm, project.isTemplate ? null : crewWords(crew), site].filter(Boolean).join(" · ")}
-      link={project.isTemplate ? null : <OverviewTextButton onClick={onOpenLogistics}>Logistics ›</OverviewTextButton>}
+      link={project.isTemplate ? null : <CardTextButton onClick={onOpenLogistics}>Logistics ›</CardTextButton>}
     />
   );
 }
@@ -165,7 +139,7 @@ function MoneyFact({ quote, money, onOpenFinance }: { quote: QuoteView | null; m
         </>
       }
       sub={words}
-      link={<OverviewTextButton onClick={onOpenFinance}>Finance ›</OverviewTextButton>}
+      link={<CardTextButton onClick={onOpenFinance}>Finance ›</CardTextButton>}
     />
   );
 }
@@ -190,20 +164,14 @@ export function OverviewFacts({
   onOpenFinance: () => void;
 }) {
   return (
-    <dl
-      aria-label="When, where and who"
-      // Even rows, never an orphan: four facts sit 2 × 2 until there is room for 4 across (an auto-fit
-      // grid left Money alone on a second row at mid widths); a template's two facts are one row of 2.
-      className={cn(
-        "m-0 overflow-hidden rounded-[var(--r)] border border-line md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:rounded-none md:border-0",
-        !isTemplate && "xl:grid-cols-4",
-      )}
-    >
+    // Even rows, never an orphan: four facts sit 2 × 2 until there is room for 4 across; a template's two facts
+    // are one row of 2.
+    <FactGrid label="When, where and who" columns={isTemplate ? 2 : 4}>
       {!isTemplate && <WhenFact project={project} />}
       <WhereFact project={project} />
       <WhoFact projectId={projectId} orgId={orgId} project={project} onOpenLogistics={onOpenLogistics} />
       {!isTemplate && <MoneyFact quote={quote} money={money} onOpenFinance={onOpenFinance} />}
-    </dl>
+    </FactGrid>
   );
 }
 
@@ -237,10 +205,10 @@ export function OverviewRecent({
   const latest = items[0].row;
   const ago = timeAgo(new Date(latest.createdAt).getTime());
   return (
-    <section aria-label="Recent activity" className="flex flex-col gap-2 border-t border-line pt-3.5">
+    <section aria-label="Recent activity" className="flex flex-col gap-2 border-t border-line pt-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <details className="group min-w-0 flex-1">
-          <summary className={cn("flex min-h-11 cursor-pointer list-none items-center rounded-sm text-ui-text text-muted hover:text-ink md:min-h-0 [&::-webkit-details-marker]:hidden", focusRing)}>
+          <summary className={cn("flex min-h-11 cursor-pointer list-none items-center rounded-sm text-table-cell text-muted hover:text-ink md:min-h-0 [&::-webkit-details-marker]:hidden", focusRing)}>
             <span className="max-md:hidden">
               Recent · last change {ago}
               {latest.userName ? ` by ${latest.userName}` : ""}
@@ -257,16 +225,16 @@ export function OverviewRecent({
             ))}
             {onOpenDiscussion ? (
               <span>
-                <OverviewTextButton onClick={onOpenDiscussion}>Discussion ›</OverviewTextButton>
+                <CardTextButton onClick={onOpenDiscussion}>Discussion ›</CardTextButton>
               </span>
             ) : null}
           </div>
         </details>
         {canOpenActivity ? (
-          <OverviewTextLink href={allHref} aria-label="All activity" className="self-start md:self-auto">
+          <CardTextLink href={allHref} aria-label="All activity" className="self-start md:self-auto">
             <span className="max-md:hidden">All activity ›</span>
             <span className="md:hidden">Activity ›</span>
-          </OverviewTextLink>
+          </CardTextLink>
         ) : null}
       </div>
     </section>

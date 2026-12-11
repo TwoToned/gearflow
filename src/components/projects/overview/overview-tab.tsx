@@ -14,6 +14,7 @@ import { ReadinessSection } from "./readiness-section";
 import { quoteDetailWords, useQuoteView, type QuoteView } from "./quote-card";
 import { useInvoicingView, type InvoicingView } from "./invoicing-card";
 import { OverviewFacts, OverviewRecent } from "./context-cards";
+import { CardStack } from "@/components/ui/record-cards/card";
 
 export interface OverviewTabProject extends ProjectContextProject {
   projectNumber: string;
@@ -110,7 +111,7 @@ export function OverviewTab({
   const now = live ? jobNow(nowInput(project, quote, money, verdict, clock)) : null;
 
   return (
-    <div className="flex w-full min-w-0 max-w-[1080px] flex-col gap-5 md:gap-6">
+    <CardStack className="max-w-[1080px]">
       {live && orgId ? (
         <NowCard job={nowCardJob(projectId, orgId, project)} now={now} quote={quote} money={money} clock={clock} onFix={onFix} onOpenFinance={openFinance} onPrimaryShown={onNowPrimaryShown} />
       ) : null}
@@ -126,6 +127,6 @@ export function OverviewTab({
         onOpenFinance={openFinance}
       />
       {live && <OverviewRecent projectId={projectId} orgId={orgId} self={{ number: project.projectNumber, name: project.name }} onOpenDiscussion={onOpenDiscussion} />}
-    </div>
+    </CardStack>
   );
 }

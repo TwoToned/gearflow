@@ -4,44 +4,41 @@ import { useState } from "react";
 import Link from "next/link";
 import { useFinishSetupState } from "@/components/dashboard/finish-setup-checklist";
 import { useActivationState } from "@/components/dashboard/activation-checklist";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { SetupPanelHalf, SetupPanelItem } from "@/components/dashboard/setup-panel-types";
-import { HEADER_ACTION_TAP, WidgetAction, WidgetCount } from "@/components/dashboard/widget-chrome";
 import { announceListWrite } from "@/lib/list-write-toast";
 import { capture, AnalyticsEvent } from "@/lib/analytics";
 import { showError } from "@/lib/show-error";
 import { cn, focusRing } from "@/lib/utils";
 
 /**
- * Whether the panel's slot renders (either half still has something to do, or
- * is still loading — the slot keeps its place so nothing shifts when it lands),
- * and its title: "Finish setup" while the setup half shows, else "Get started".
- * `orgId: undefined` (no setup kind on the board) skips every read.
+ * Home's ONE setup panel (UX Phase 11, §6c.2; folded into Home B's footer): "Finish setup" (configure the company)
+ * and "Get started" (do the first work) as one progress figure and one list of rows, each with a destination word.
+ * Every row is derived from real org state; the only stored bits are the two per-(org, user) dismissals.
  */
-export function useSetupPanelState(orgId: string | undefined): { visible: boolean; loading: boolean; title: string } {
+export function useSetupPanel(orgId: string | undefined) {
   const setup = useFinishSetupState(orgId);
   const activation = useActivationState(orgId);
+  const halves = [setup, activation].filter((h) => h.visible);
+  const items = halves.flatMap((h) => h.items);
   return {
-    visible: setup.visible || activation.visible,
+    setup,
+    activation,
+    halves,
+    items,
+    done: items.filter((i) => i.done).length,
     loading: setup.loading || activation.loading,
-    title: setup.visible || setup.loading ? "Finish setup" : "Get started",
+    /** Loaded, and either half is undismissed with something left to do. */
+    visible: halves.length > 0,
+    /** "Finish setup" while the setup half shows, else "Get started". */
+    title: setup.visible ? "Finish setup" : "Get started",
   };
 }
 
-/** The slot's reserved height while its reads land (about one progress line and two rows). */
-function SetupPanelLoading() {
-  return (
-    <div className="space-y-2" aria-busy="true" aria-label="Loading the setup panel">
-      <Skeleton className="h-[3px] w-full max-w-[360px]" />
-      <Skeleton className="h-9 w-full" />
-      <Skeleton className="h-9 w-full" />
-    </div>
-  );
-}
+type SetupPanelModel = ReturnType<typeof useSetupPanel>;
 
 /**
  * Dismiss both visible halves at once, with ONE Undo closure that reverses
- * exactly the rows this click created (§6c.2: Dismiss now has Undo). A half
+ * exactly the rows this click created (§6c.2: Dismiss has Undo). A half
  * that was already dismissed returns null and is not touched by the Undo.
  */
 async function dismissPanel(halves: SetupPanelHalf[], activation: SetupPanelHalf | null, activationDone: number): Promise<void> {
@@ -89,28 +86,16 @@ export function SetupRow({ item }: { item: SetupPanelItem }) {
   );
 }
 
-/**
- * Home's ONE setup panel (UX Phase 11, §6c.2): "Finish setup" (configure the
- * company) and "Get started" (do the first work) as one progress line and one
- * list of rows, each with a destination word. Both widget kinds stay in the
- * registry so saved boards load; the grid renders this in whichever of the two
- * slots comes first and drops the other, so it never shows twice.
- */
-export function SetupPanel({ orgId }: { orgId: string | undefined }) {
-  const setup = useFinishSetupState(orgId);
-  const activation = useActivationState(orgId);
+/** The unfolded panel: a progress strip with Dismiss, then the rows. Renders nothing once neither half has work. */
+export function SetupPanelBody({ panel, id, className }: { panel: SetupPanelModel; id?: string; className?: string }) {
   const [busy, setBusy] = useState(false);
-
-  const halves = [setup, activation].filter((h) => h.visible);
-  if (setup.loading || activation.loading) return <SetupPanelLoading />;
-  if (halves.length === 0) return null;
-  const items = halves.flatMap((h) => h.items);
-  const done = items.filter((i) => i.done).length;
+  if (!panel.visible) return null;
+  const { items, done } = panel;
 
   const onDismiss = async () => {
     setBusy(true);
     try {
-      await dismissPanel(halves, activation.visible ? activation : null, activation.doneCount);
+      await dismissPanel(panel.halves, panel.activation.visible ? panel.activation : null, panel.activation.doneCount);
     } catch (e) {
       showError(e, { fallbackTitle: "Couldn't dismiss the setup panel" });
     } finally {
@@ -119,26 +104,23 @@ export function SetupPanel({ orgId }: { orgId: string | undefined }) {
   };
 
   return (
-    <div>
-      <WidgetCount>
-        {done} of {items.length}
-      </WidgetCount>
-      <WidgetAction>
+    <div id={id} className={className}>
+      <div className="mb-2 flex items-center gap-4">
+        <div className="flex max-w-[360px] flex-1 gap-1" aria-label={`${done} of ${items.length} done`} role="img">
+          {[...items]
+            .sort((a, b) => Number(b.done) - Number(a.done))
+            .map((i) => (
+              <span key={i.key} className={cn("h-[3px] flex-1 rounded-sm", i.done ? "bg-ink-2" : "bg-line-2")} />
+            ))}
+        </div>
         <button
           type="button"
           disabled={busy}
           onClick={() => void onDismiss()}
-          className={cn(HEADER_ACTION_TAP, "rounded-sm text-[12.5px] font-semibold text-muted hover:text-ink disabled:opacity-50", focusRing)}
+          className={cn("tap-area ml-auto rounded-sm text-[12.5px] font-semibold text-muted hover:text-ink disabled:opacity-50", focusRing)}
         >
           Dismiss
         </button>
-      </WidgetAction>
-      <div className="mb-2 flex max-w-[360px] gap-1" aria-label={`${done} of ${items.length} done`} role="img">
-        {[...items]
-          .sort((a, b) => Number(b.done) - Number(a.done))
-          .map((i) => (
-            <span key={i.key} className={cn("h-[3px] flex-1 rounded-sm", i.done ? "bg-ink-2" : "bg-line-2")} />
-          ))}
       </div>
       <ul className="gap-x-8 sm:columns-2">
         {items.map((item) => (

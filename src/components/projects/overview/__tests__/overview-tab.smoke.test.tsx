@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 //
-// UX Phase 7, slice B: the job Overview (§6b). Rendered with real rules and
-// real derivations; only the reads and the heavy dialogs are stubbed. Every
-// overlay is OPENED, not just rendered closed (CLAUDE.md): `+ Invoice ▾`,
-// Send quote / Record accept, Record payment, All revisions, All invoices, the
-// PM editor, and the readiness `and n more ›` expander.
+// The job Overview, approved direction A ("Verdict and one next step"): the Now card, `Before the gear leaves`,
+// When · Where · Who · Money, Recent folded. Rendered with real rules and real derivations (`jobNow`,
+// `readinessVerdict`, `deriveInvoicingState`); only the reads and the heavy dialogs are stubbed. Every verb that
+// opens something is CLICKED, not just rendered (CLAUDE.md).
 import React from "react";
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { render, screen, cleanup, within, waitFor } from "@testing-library/react";
@@ -44,8 +43,7 @@ vi.mock("@/hooks/use-authed-query", () => ({
   },
 }));
 const conflictsQuery = vi.fn(async () => [] as unknown[]);
-// ONE client object, as the real `useConvex()` returns: a fresh object per render would re-run the one-shot effect and
-// let a second call's answer replace the first (this test flaked on exactly that).
+// ONE client object, as the real `useConvex()` returns: a fresh object per render would re-run the one-shot effect.
 const convexClient = { query: conflictsQuery };
 vi.mock("convex/react", async () => {
   const actual = await vi.importActual<typeof import("convex/react")>("convex/react");
@@ -56,7 +54,8 @@ vi.mock("@/hooks/use-nav-items", () => ({
   useNavItems: () => ({ byKey: (k: string) => (k === "activity" && canSeeActivity ? { key: "activity" } : undefined) }),
 }));
 vi.mock("@/hooks/use-stable-now", () => ({ useStableNow: () => NOW }));
-vi.mock("@/hooks/use-invoice-writes", () => ({ useInvoiceWrites: () => ({ create: vi.fn(async () => {}) }) }));
+const createInvoice = vi.fn(async () => {});
+vi.mock("@/hooks/use-invoice-writes", () => ({ useInvoiceWrites: () => ({ create: createInvoice }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const newVersion = vi.fn(async () => ({ id: "q4", version: 4 }));
 vi.mock("@/hooks/use-quote-writes", () => ({ useQuoteWrites: () => ({ newVersion }) }));
@@ -73,13 +72,11 @@ const { stub } = vi.hoisted(() => ({
 }));
 vi.mock("@/components/projects/finance/send-quote-dialog", () => ({ SendQuoteDialog: stub("send-quote") }));
 vi.mock("@/components/projects/finance/accept-quote-dialog", () => ({ AcceptQuoteDialog: stub("accept-quote") }));
-vi.mock("@/components/projects/finance/quote-manager-dialog", () => ({ QuoteManagerDialog: stub("quote-manager") }));
 vi.mock("@/components/projects/finance/create-partial-invoice-dialog", () => ({ CreatePartialInvoiceDialog: stub("partial-invoice") }));
 vi.mock("@/components/projects/finance/record-payment-dialog", () => ({ RecordPaymentDialog: stub("record-payment") }));
-vi.mock("@/components/projects/finance/invoice-manager-dialog", () => ({ InvoiceManagerDialog: stub("invoice-manager") }));
-vi.mock("@/components/projects/project-managers-panel", () => ({ ProjectManagersPanel: () => <div data-testid="pm-panel" /> }));
 
 import { OverviewTab, type OverviewTabProject } from "@/components/projects/overview/overview-tab";
+
 
 const crew = (over: Record<string, unknown> = {}) => ({
   unconfirmedCount: 2, activeCount: 5, servicesMissingCrew: [], crewShortfall: 0, unconfirmedServices: [], activeServiceCount: 0, ...over,
@@ -96,6 +93,10 @@ function readiness(over: Record<string, unknown> = {}) {
     ...over,
   };
 }
+const ALL_CLEAR = {
+  "projectReadiness:forProject": readiness({ crew: crew({ unconfirmedCount: 0 }), pricing: { unpriced: [], unpricedCount: 0 }, packing: { totalCount: 0, notPlannedCount: 0 }, incidents: { openCount: 0, truncated: false } }),
+  "collaboration:getProjectBlockingSummary": { count: 0 },
+};
 
 const SENT_QUOTE = { id: "q3", version: 3, status: "SENT", sentAt: NOW - 86_400_000, validUntil: NOW + 20 * 86_400_000, snapshotId: null };
 const ISSUED = { id: "i1", kind: "DEPOSIT", status: "ISSUED", invoiceNumber: "INV-0041", total: 5000, amountPaid: 0, issuedAt: NOW - 86_400_000 };
@@ -108,7 +109,7 @@ function setReads(over: Record<string, unknown> = {}) {
     "quotes:listForProject": [{ id: "q3", snapshot: { total: 23880 }, pdfFileId: "f1" }],
     "invoices:listForProject": [ISSUED],
     "clients:getById": { name: "Hilton", profileDepositPercent: 25 },
-    "activityLog:recentForProject": { items: [{ id: "a1", userName: "Mel", summary: "recorded a payment", createdAt: NOW - 3_600_000 }] },
+    "activityLog:recentForProject": { items: [{ id: "a1", userName: "Mel", summary: "recorded a payment", createdAt: Date.now() - 3_600_000 }] },
     ...over,
   };
 }
@@ -126,7 +127,6 @@ const PROJECT: OverviewTabProject = {
   location: { name: "Hilton Sydney · Grand Ballroom", address: "488 George St", latitude: -33.8, longitude: 151.2 },
   siteContactName: "Priya Shah",
   siteContactPhone: "0412 555 019",
-  siteContactEmail: "priya@hilton.example",
   projectManagers: [{ userId: "u1", user: { id: "u1", name: "Jayden Cole", email: "j@x", image: null } }],
 };
 
@@ -139,230 +139,213 @@ function setup(over: Partial<OverviewTabProject> = {}, isTemplate = false) {
   return { onOpenTab, onOpenDiscussion };
 }
 
+const nowCard = () => screen.getByRole("region", { name: "Where this job is" });
+const readinessCard = () => screen.getByRole("region", { name: "Readiness" });
+const facts = () => screen.getByLabelText("When, where and who");
+
 beforeEach(() => {
   cleanup();
   push.mockReset();
+  createInvoice.mockClear();
   queryCalls.length = 0;
   conflictsQuery.mockClear();
   canSeeActivity = true;
   setReads();
 });
 
-describe("Overview › readiness", () => {
-  it("leads with the blocking discussion, links to it, and lists the rest worst first", async () => {
+describe("Overview › Now", () => {
+  it("a sent quote: waiting on the client, the frozen amount to the cent, Mark accepted and Copy a chase (the mockup)", async () => {
     const user = userEvent.setup();
-    const { onOpenDiscussion, onOpenTab } = setup();
-    const section = screen.getByRole("region", { name: "Readiness" });
-    expect(within(section).getByRole("heading", { name: "Prep is held" })).toBeTruthy();
-    expect(section.textContent).toContain("1 blocking discussion holds prep. Prep and dispatch are held until it is resolved.");
-    await user.click(within(section).getByRole("button", { name: "Open the discussion ›" }));
-    expect(onOpenDiscussion).toHaveBeenCalled();
+    // userEvent installs its own clipboard; spy on that one.
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    setup({ status: "QUOTED" });
+    const card = nowCard();
+    expect(within(card).getByRole("heading", { name: "Waiting on Hilton to accept the quote" })).toBeTruthy();
+    expect(card.textContent).toMatch(/v3 · \$23,880\.00 incl\. GST · sent \S+ \S+ · valid until \S+ \S+/);
+    await user.click(within(card).getByRole("button", { name: "Mark accepted" }));
+    expect(screen.getByTestId("accept-quote")).toBeTruthy();
+    await user.click(within(card).getByRole("button", { name: "Copy a chase" }));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("Total: $23,880.00"));
+  });
 
-    const rows = within(section).getByRole("list", { name: "Things to sort" });
-    // crew, pricing, packing shown; incidents behind "and 1 more".
-    expect(within(rows).getAllByRole("button").map((b) => b.textContent)).toEqual([
-      expect.stringContaining("2 of 5 crew unconfirmed"),
-      expect.stringContaining("1 line item unpriced"),
-      expect.stringContaining("1 of 4 lines has no case yet"),
-      "and 1 more ›",
-    ]);
+  it("prints a sent $1,240.50 to the cent, never rounded", () => {
+    setReads({ "quotes:listForProject": [{ id: "q3", snapshot: { total: 1240.5 } }] });
+    setup({ status: "QUOTED" });
+    expect(nowCard().textContent).toContain("$1,240.50 incl. GST");
+  });
+
+  it("a never-sent quote offers Send quote; no client says what to fix", async () => {
+    const user = userEvent.setup();
+    setReads({ "quotes:revisionStateForProject": { revision: 1, liveQuote: null, draftQuoteId: "q1" }, "quotes:listForProject": [] });
+    setup({ status: "QUOTING" });
+    expect(nowCard().textContent).toContain("v1 · $23,880.00 incl. GST · not sent yet");
+    await user.click(within(nowCard()).getByRole("button", { name: "Send quote" }));
+    expect(screen.getByTestId("send-quote")).toBeTruthy();
+    cleanup();
+    setup({ status: "QUOTING", clientId: null, client: null });
+    expect(within(nowCard()).getByRole("heading", { name: "Add a client to quote this job" })).toBeTruthy();
+  });
+
+  it("awaiting payment: waiting on the client to pay, in the derivation's words; Record payment opens", async () => {
+    const user = userEvent.setup();
+    setup({ status: "AWAITING_PAYMENT" });
+    const card = nowCard();
+    expect(within(card).getByRole("heading", { name: "Waiting on Hilton to pay" })).toBeTruthy();
+    expect(card.textContent).toContain("$5,000.00 outstanding · INV-0041");
+    await user.click(within(card).getByRole("button", { name: "Record payment" }));
+    expect(screen.getByTestId("record-payment")).toBeTruthy();
+  });
+
+  it("nothing invoiced after a yes: Raise the deposit opens the partial invoice; Invoice in full raises a draft", async () => {
+    const user = userEvent.setup();
+    setReads({ "invoices:listForProject": [], "quotes:revisionStateForProject": { revision: 3, liveQuote: { ...SENT_QUOTE, status: "ACCEPTED" } } });
+    setup({ status: "AWAITING_PAYMENT" });
+    const card = nowCard();
+    expect(card.textContent).toContain("Nothing invoiced yet · Hilton pays 25% up front");
+    await user.click(within(card).getByRole("button", { name: "Raise the deposit" }));
+    expect(screen.getByTestId("partial-invoice")).toBeTruthy();
+    await user.click(within(card).getByRole("button", { name: "Invoice in full" }));
+    expect(createInvoice).toHaveBeenCalledWith("p1", "c1", { kind: "FULL" });
+  });
+
+  it("a blocker holds prep: the verdict in red words, and its fix is the one step", async () => {
+    const user = userEvent.setup();
+    const { onOpenDiscussion } = setup();
+    const card = nowCard();
+    expect(within(card).getByRole("heading", { name: "Prep is held" })).toBeTruthy();
+    expect(card.textContent).toContain("1 blocking discussion holds prep.");
+    await user.click(within(card).getByRole("button", { name: "Open the discussion" }));
+    expect(onOpenDiscussion).toHaveBeenCalled();
+  });
+
+  it("all clear: Ready for prep, Open in warehouse goes to the job's warehouse page", async () => {
+    const user = userEvent.setup();
+    setReads(ALL_CLEAR);
+    setup();
+    await waitFor(() => expect(within(nowCard()).getByRole("heading", { name: "Ready for prep" })).toBeTruthy());
+    await user.click(within(nowCard()).getByRole("button", { name: "Open in warehouse" }));
+    expect(push).toHaveBeenCalledWith("/warehouse/p1");
+  });
+});
+
+describe("Overview › Before the gear leaves", () => {
+  it("counts what is left, lists every failing check worst first with its own fix, folds what is clear", async () => {
+    const user = userEvent.setup();
+    const { onOpenTab, onOpenDiscussion } = setup();
+    const card = readinessCard();
+    // discussion (blocking), conflicts (unknown until the one-shot answers) or not, crew, pricing, packing, incidents.
+    expect(within(card).getByRole("heading").textContent).toMatch(/^Before the gear leaves · \d+ to sort$/);
+    const rows = within(card).getByRole("list", { name: "Things to sort" });
+    const buttons = within(rows).getAllByRole("button");
+    expect(buttons[0].textContent).toContain("1 blocking discussion holds prep");
+    expect(buttons.at(-1)?.textContent).toMatch(/^and \d+ more ›$/);
+    await user.click(buttons[0]);
+    expect(onOpenDiscussion).toHaveBeenCalled();
     await user.click(within(rows).getByRole("button", { name: /2 of 5 crew unconfirmed/ }));
     expect(onOpenTab).toHaveBeenCalledWith("labour");
-
-    await user.click(within(rows).getByRole("button", { name: "and 1 more ›" }));
+    await user.click(within(rows).getByRole("button", { name: /^and \d+ more ›$/ }));
     await user.click(within(rows).getByRole("button", { name: /1 open incident on this job's gear/ }));
     expect(push).toHaveBeenCalledWith("/warehouse/p1");
     expect(within(rows).getByRole("button", { name: "show fewer" })).toBeTruthy();
+    expect(card.textContent).toMatch(/\d+ of \d+ ready/);
   });
 
-  it("double-booking is checked ONCE (one-shot), and a failed check reads as not checked", async () => {
+  it("double-booking is checked ONCE for the whole tab (one-shot), and a failed check is never a pass", async () => {
     conflictsQuery.mockRejectedValueOnce(new Error("boom"));
     setup();
     await waitFor(() => expect(conflictsQuery).toHaveBeenCalledTimes(1));
-    const section = screen.getByRole("region", { name: "Readiness" });
-    await waitFor(() => expect(section.textContent).not.toContain("No assets double-booked"));
+    await waitFor(() => expect(readinessCard().textContent).toContain("Double-booked assets not checked"));
+    expect(readinessCard().textContent).not.toContain("No assets double-booked");
     expect(queryCalls).not.toContain("reservationConflicts:projectConflicts");
     expect(queryCalls).not.toContain("maintenanceRecords:list");
   });
 
-  it("all clear reads Ready for prep with the clear checks named", async () => {
-    setReads({
-      "projectReadiness:forProject": readiness({ crew: crew({ unconfirmedCount: 0 }), pricing: { unpriced: [], unpricedCount: 0 }, packing: { totalCount: 0, notPlannedCount: 0 }, incidents: { openCount: 0, truncated: false } }),
-      "collaboration:getProjectBlockingSummary": { count: 0 },
-    });
+  it("all clear says so, with the clear checks folded under `n checks clear`", async () => {
+    setReads(ALL_CLEAR);
     setup();
-    const section = screen.getByRole("region", { name: "Readiness" });
-    await waitFor(() => expect(within(section).getByRole("heading", { name: "Ready for prep" })).toBeTruthy());
-    expect(section.textContent).toContain("No assets double-booked");
+    const card = readinessCard();
+    await waitFor(() => expect(within(card).getByRole("heading").textContent).toBe("Before the gear leaves · all clear"));
+    expect(within(card).queryByRole("list", { name: "Things to sort" })).toBeNull();
+    expect(card.querySelector("details summary")?.textContent).toMatch(/^\d+ checks clear/);
+    expect(card.textContent).toContain("No assets double-booked");
   });
 
-  it("from Out onward it is one state sentence, with failing incidents and discussions under it", () => {
+  it("from Out onward: the Now card says the state; only incidents and discussions still list, under Still open", () => {
     setup({ status: "CHECKED_OUT" });
-    const section = screen.getByRole("region", { name: "Readiness" });
-    expect(within(section).getByRole("heading").textContent).toBe("Out — the gear has left the warehouse.");
-    const rows = within(section).getAllByRole("button").map((b) => b.textContent);
-    // Past prep the discussion row no longer claims to hold prep.
+    expect(within(nowCard()).getByRole("heading").textContent).toBe("Out — the gear has left the warehouse.");
+    const card = readinessCard();
+    expect(within(card).getByRole("heading").textContent).toBe("Still open · 2 to sort");
+    const rows = within(card).getAllByRole("button").map((b) => b.textContent);
     expect(rows).toEqual([expect.stringContaining("1 blocking discussion open"), expect.stringContaining("1 open incident")]);
-    expect(section.textContent).not.toContain("holds prep");
-    expect(section.textContent).not.toContain("crew unconfirmed");
+    expect(card.textContent).not.toContain("crew unconfirmed");
   });
 
-  it("a template has no readiness, money or recent activity", () => {
+  it("a template has no Now, readiness, money or recent activity: only Where and Who", () => {
     setup({}, true);
+    expect(screen.queryByRole("region", { name: "Where this job is" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Readiness" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Money" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Recent activity" })).toBeNull();
-    expect(screen.getByRole("region", { name: "When, where and who" })).toBeTruthy();
+    expect(facts().querySelectorAll("dt").length).toBe(2);
   });
 });
 
-describe("Overview › money lines", () => {
-  it("the quote line states the frozen amount and where it stands; Record accept, PDF and All revisions open", async () => {
+describe("Overview › When · Where · Who · Money · Recent", () => {
+  it("one fact each, with its one link", async () => {
     const user = userEvent.setup();
     const { onOpenTab } = setup();
-    const money = screen.getByRole("region", { name: "Money" });
-    expect(money.textContent).toContain("$23,880.00 inc GST");
-    expect(money.textContent).toMatch(/v3 sent .* · valid until /);
-    expect(within(money).getByRole("link", { name: "PDF" }).getAttribute("href")).toBe("/api/finance/quote/q3/pdf");
-    await user.click(within(money).getByRole("button", { name: "Record accept" }));
-    expect(screen.getByTestId("accept-quote")).toBeTruthy();
-    await user.click(within(money).getByRole("button", { name: "All revisions" }));
-    expect(screen.getByTestId("quote-manager")).toBeTruthy();
-    await user.click(within(money).getAllByRole("button", { name: "Finance ›" })[0]);
+    const f = facts();
+    expect([...f.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["When", "Where", "Who", "Money"]);
+    expect(f.textContent).toMatch(/Thu,? 12 – Sat,? 14 Nov/);
+    expect(f.textContent).toContain("3 days · no separate job window");
+    expect(f.textContent).toContain("Hilton Sydney · Grand Ballroom");
+    expect(f.textContent).toContain("PM Jayden Cole · crew 5 · 2 unconfirmed · Site Priya Shah 0412 555 019");
+    expect(within(f).getAllByRole("link", { name: "Hilton" })[0].getAttribute("href")).toBe("/clients/c1");
+    expect(within(f).getByRole("link", { name: "Directions ›" }).getAttribute("href")).toContain("google.com/maps");
+    expect(f.textContent).toContain("$5,000.00 outstanding · INV-0041");
+
+    await user.click(within(f).getByRole("button", { name: "Edit dates" }));
+    expect(push).toHaveBeenLastCalledWith("/projects/p1?tab=overview&edit=1");
+    await user.click(within(f).getByRole("button", { name: "Logistics ›" }));
+    expect(onOpenTab).toHaveBeenCalledWith("labour");
+    await user.click(within(f).getByRole("button", { name: "Finance ›" }));
     expect(onOpenTab).toHaveBeenCalledWith("finance");
   });
 
-  it("an accepted quote says when and with which PO; New version starts a revision, and is absent while a draft is open", async () => {
+  it("a missing venue says so with Add venue; no client is not an invoicing line", async () => {
     const user = userEvent.setup();
-    const accepted = { ...SENT_QUOTE, status: "ACCEPTED" };
-    setReads({
-      "quotes:revisionStateForProject": { revision: 3, liveQuote: accepted, draftQuoteId: null },
-      "quotes:listForProject": [{ id: "q3", snapshot: { total: 23880 }, pdfFileId: "f1", acceptedAt: Date.UTC(2026, 10, 6), acceptanceRef: "77812" }],
-    });
-    setup();
-    const money = screen.getByRole("region", { name: "Money" });
-    expect(money.textContent).toMatch(/v3 accepted Fri,? 6 Nov · PO 77812/);
-    await user.click(within(money).getByRole("button", { name: "New version" }));
-    expect(newVersion).toHaveBeenCalledWith("p1");
-    cleanup();
-    setReads({
-      "quotes:revisionStateForProject": { revision: 4, liveQuote: accepted, draftQuoteId: "q4" },
-      "quotes:listForProject": [{ id: "q3", snapshot: { total: 23880 }, pdfFileId: "f1" }],
-    });
-    setup();
-    expect(within(screen.getByRole("region", { name: "Money" })).queryByRole("button", { name: "New version" })).toBeNull();
-  });
-
-  it("prints to the cent, as the stored PDF does: a sent $1,240.50 never rounds", () => {
-    setReads({ "quotes:listForProject": [{ id: "q3", snapshot: { total: 1240.5 }, pdfFileId: "f1" }] });
-    setup();
-    expect(screen.getByRole("region", { name: "Money" }).textContent).toContain("$1,240.50 inc GST");
-  });
-
-  it("a sub-dollar outstanding prints $0.40; a fully paid job prints $0.00 outstanding and why nothing more can be raised", () => {
-    setReads({ "invoices:listForProject": [{ ...ISSUED, total: 23880, amountPaid: 23879.6 }] });
-    setup();
-    expect(screen.getByRole("region", { name: "Money" }).textContent).toContain("$0.40 outstanding");
-    cleanup();
-    setReads({ "invoices:listForProject": [{ ...ISSUED, total: 23880, amountPaid: 23880 }] });
-    setup();
-    const money = screen.getByRole("region", { name: "Money" }).textContent;
-    expect(money).toContain("Paid in full · $23,880.00 of $23,880.00");
-    expect(money).toContain("Fully invoiced");
-  });
-
-  it("nothing raised says so with the client's up-front share and the balance to raise", () => {
-    setReads({ "invoices:listForProject": [] });
-    setup();
-    const text = screen.getByRole("region", { name: "Money" }).textContent;
-    expect(text).toContain("Nothing invoiced yet · Hilton pays 25% up front");
-    expect(text).toContain("Balance $23,880.00 to raise");
-  });
-
-  it("a never-sent quote offers Send quote", async () => {
-    const user = userEvent.setup();
-    setReads({ "quotes:revisionStateForProject": { revision: 1, liveQuote: null }, "quotes:listForProject": [] });
-    setup();
-    const money = screen.getByRole("region", { name: "Money" });
-    expect(money.textContent).toContain("v1 · not sent yet");
-    await user.click(within(money).getByRole("button", { name: "Send quote" }));
-    expect(screen.getByTestId("send-quote")).toBeTruthy();
-  });
-
-  it("the invoicing line says what the derivation says; + Invoice ▾ opens, and so do Record payment and All invoices", async () => {
-    const user = userEvent.setup();
-    setup();
-    const money = screen.getByRole("region", { name: "Money" });
-    expect(money.textContent).toContain("$5,000.00 outstanding · INV-0041");
-    expect(money.textContent).toContain("Balance $18,880.00 to raise");
-
-    await user.click(within(money).getByRole("button", { name: "+ Invoice ▾" }));
-    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual([
-      "Partial balance…25% default",
-      "Remaining balance$18,880.00",
-      "Issue & send on Finance",
-    ]);
-    await user.click(screen.getByRole("menuitem", { name: /Partial balance…/ }));
-    expect(screen.getByTestId("partial-invoice")).toBeTruthy();
-
-    await user.click(within(money).getByRole("button", { name: "Record payment" }));
-    expect(screen.getByTestId("record-payment")).toBeTruthy();
-    await user.click(within(money).getByRole("button", { name: "All invoices" }));
-    expect(screen.getByTestId("invoice-manager")).toBeTruthy();
-  });
-
-  it("no client: says what to fix instead of an invoicing line", () => {
-    setup({ clientId: null, client: null });
-    expect(screen.getByRole("region", { name: "Money" }).textContent).toContain("Assign a client to this job to raise quotes and invoices.");
-  });
-});
-
-describe("Overview › When · Where · Who · Recent", () => {
-  it("shows the facts; Edit goes to the edit page; the PM editor opens; Recent links out", async () => {
-    const user = userEvent.setup();
-    const { onOpenTab, onOpenDiscussion } = setup();
-    const facts = screen.getByRole("region", { name: "When, where and who" });
-    expect(facts.textContent).toMatch(/Thu,? 12 – Sat,? 14 Nov · 3 days/);
-    expect(facts.textContent).toContain("Hilton Sydney · Grand Ballroom");
-    expect(facts.textContent).toContain("Priya Shah");
-    expect(facts.textContent).toContain("PM Jayden Cole · Change");
-    expect(facts.textContent).not.toMatch(/PM none|\+$/);
-    expect(facts.textContent).toContain("2 unconfirmed");
-    // Both open the edit sheet in place (?edit=1), keeping the current tab.
-    await user.click(within(facts).getByRole("button", { name: "Edit dates" }));
+    setup({ location: null, clientId: null, client: null });
+    const f = facts();
+    expect(f.textContent).toContain("No venue yet");
+    await user.click(within(f).getAllByRole("button", { name: "Add venue" })[0]);
     expect(push).toHaveBeenLastCalledWith("/projects/p1?tab=overview&edit=1");
-    // Where has an Edit and so does Who (the mockup's Who column ends with its own `Edit`).
-    await user.click(within(facts).getAllByRole("button", { name: "Edit" })[0]);
-    expect(push).toHaveBeenLastCalledWith("/projects/p1?tab=overview&edit=1");
-    expect(within(facts).getByRole("link", { name: "directions" }).getAttribute("href")).toContain("google.com/maps");
-    expect(within(facts).getByRole("link", { name: "priya@hilton.example" }).getAttribute("href")).toBe("mailto:priya@hilton.example");
-
-    await user.click(within(facts).getByRole("button", { name: "Edit job managers" }));
-    expect(screen.getByTestId("pm-panel")).toBeTruthy();
-    await user.click(within(facts).getAllByRole("button", { name: "Logistics ›" })[0]);
-    expect(onOpenTab).toHaveBeenCalledWith("labour");
-
-    const recent = screen.getByRole("region", { name: "Recent activity" });
-    expect(recent.textContent).toContain("Mel recorded a payment");
-    expect(within(recent).getByRole("link", { name: "All activity ›" }).getAttribute("href")).toBe("/activity?entityType=project&entityId=p1");
-    await user.click(within(recent).getByRole("button", { name: "Discussion ›" }));
-    expect(onOpenDiscussion).toHaveBeenCalled();
+    expect(f.textContent).toContain("No client to invoice yet");
   });
 
-  it("Recent reads the BOUNDED audit-log query; All activity › is absent when the user can't open /activity", () => {
-    canSeeActivity = false;
+  it("Recent is one folded line from the BOUNDED audit read; All activity › only when /activity opens", () => {
     setup();
     expect(queryCalls).toContain("activityLog:recentForProject");
     expect(queryCalls).not.toContain("activityLog:listByEntity");
     const recent = screen.getByRole("region", { name: "Recent activity" });
-    expect(within(recent).queryByRole("link", { name: "All activity ›" })).toBeNull();
-    expect(within(recent).getByRole("button", { name: "Discussion ›" })).toBeTruthy();
+    expect(recent.querySelector("summary")?.textContent).toContain("Recent · last change 1h ago by Mel");
+    expect(recent.textContent).toContain("Mel recorded a payment");
+    expect(within(recent).getByRole("link", { name: "All activity" }).getAttribute("href")).toBe("/activity?entityType=project&entityId=p1");
+    cleanup();
+    canSeeActivity = false;
+    setup();
+    expect(within(screen.getByRole("region", { name: "Recent activity" })).queryByRole("link", { name: "All activity" })).toBeNull();
   });
 
-  it("the old tiles are gone", () => {
+  it("no history yet: Recent is absent, not 'nothing happened'", () => {
+    setReads({ "activityLog:recentForProject": { items: [] } });
     setup();
+    expect(screen.queryByRole("region", { name: "Recent activity" })).toBeNull();
+  });
+
+  it("no tile strip and no margin", () => {
+    setup();
+    expect(screen.queryByText(/margin/i)).toBeNull();
     for (const label of ["Equipment", "Services", "Crew", "Total"]) {
-      expect(screen.queryByText(label, { selector: ".t-overline" })).toBeNull();
+      expect(within(facts()).queryByText(label, { exact: true })).toBeNull();
     }
   });
 });

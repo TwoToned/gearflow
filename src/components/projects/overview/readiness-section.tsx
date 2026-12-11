@@ -1,41 +1,37 @@
 "use client";
-// use-client: interactive — Convex subscriptions + expand state (R-8.1.1)
+// use-client: interactive — expand state (R-8.1.1)
 
 import * as React from "react";
 import { ChevronRight } from "lucide-react";
 
-import { useProjectReadiness } from "@/hooks/use-project-readiness";
-import { readinessVerdict, READINESS_VISIBLE_ROWS, type ReadinessVerdict } from "@/lib/job-readiness-verdict";
+import { READINESS_VISIBLE_ROWS, type ReadinessVerdict } from "@/lib/job-readiness-verdict";
 import type { ReadinessCheck, ReadinessFix } from "@/lib/project-readiness-checks";
 import { cn, focusRing } from "@/lib/utils";
-import { OverviewSection, OverviewTextButton } from "./overview-parts";
 
 /**
- * Readiness, first on the Overview (spec §6b, UX Phase 7): the verdict as a
- * headline, the first blocker in words with one link to fix it, then the
- * other things to sort as text rows (three shown, `and n more ›` expands)
- * and one micro line naming what is clear. From Out onward a one-line state
- * sentence, with only failing incidents and blocking discussions under it.
+ * `Before the gear leaves` (approved direction A): the readiness checklist as ONE card under the Now card. Its
+ * head says how many things are left to sort (red when one holds prep, amber otherwise, green when all clear) and,
+ * on desktop, `6 of 7 ready`; then every failing check as a row with its own fix (three shown, `and n more ›`
+ * expands); then the clear checks folded under `6 checks clear ▸`. From Out onward only what still matters once
+ * the gear has left (incidents, blocking discussions, gear still out) lists, under `Still open`, and the card is
+ * absent when nothing does.
  *
- * Every row links to the surface that OWNS its fix (`ReadinessFix`); this
- * section never fixes anything itself.
+ * Every row links to the surface that OWNS its fix (`ReadinessFix`); this card never fixes anything itself.
+ * `unknown` sits with the things to sort and never counts as ready.
  */
 
-const HEADLINE_TONE: Record<ReadinessVerdict["tone"], string> = {
-  held: "text-t-out",
-  todo: "text-ink",
-  clear: "text-ok",
-  state: "text-ink",
-};
-
-const DOT:Record<ReadinessCheck["severity"], string> = {
+const DOT: Record<ReadinessCheck["severity"], string> = {
   blocking: "bg-action-red",
   warning: "bg-warn",
   unknown: "border-[1.5px] border-dashed border-muted",
   pass: "bg-ok",
 };
 
-export function ReadinessRow({ check, onFix }: { check: ReadinessCheck; onFix: (fix: ReadinessFix) => void }) {
+/**
+ * One failing check: dot, finding, and its fix as a link on the right (the whole row is the button, so a phone
+ * taps anywhere on it). `inset` pads it for a card edge; the job rail's drawer renders it bare.
+ */
+export function ReadinessRow({ check, onFix, inset = false }: { check: ReadinessCheck; onFix: (fix: ReadinessFix) => void; inset?: boolean }) {
   const fix = check.fix;
   return (
     <li className="border-t border-line">
@@ -43,17 +39,21 @@ export function ReadinessRow({ check, onFix }: { check: ReadinessCheck; onFix: (
         type="button"
         disabled={!fix}
         onClick={() => fix && onFix(fix)}
-        className={cn("flex min-h-11 w-full items-center gap-3 py-2 text-left text-table-cell text-ink md:min-h-9", focusRing)}
+        className={cn(
+          "flex min-h-11 w-full items-center gap-3 text-left text-ink",
+          inset ? "px-4 py-3.5 text-ui-text md:px-5 md:text-card-title" : "py-2 text-table-cell md:min-h-9",
+          focusRing,
+        )}
       >
-        <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", DOT[check.severity])} />
+        <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", inset && "size-2.5", DOT[check.severity])} />
         <span className="min-w-0 flex-1">
           {check.title}
           {check.detail ? <span className="text-muted"> · {check.detail}</span> : null}
         </span>
         {check.actionLabel ? (
-          <span className="inline-flex shrink-0 items-center gap-0.5 text-caption text-muted">
-            {check.actionLabel}
-            <ChevronRight className="size-3" aria-hidden="true" />
+          <span className={cn("inline-flex shrink-0 items-center gap-0.5", inset ? "text-muted md:text-ui-text md:text-link" : "text-caption text-muted")}>
+            <span className={cn(inset && "max-md:sr-only")}>{check.actionLabel}</span>
+            <ChevronRight className={inset ? "size-3.5" : "size-3"} aria-hidden="true" />
           </span>
         ) : null}
       </button>
@@ -61,77 +61,96 @@ export function ReadinessRow({ check, onFix }: { check: ReadinessCheck; onFix: (
   );
 }
 
-function ReadinessRows({ rows, onFix }: { rows: ReadinessCheck[]; onFix: (fix: ReadinessFix) => void }) {
+function FailingRows({ rows, onFix }: { rows: ReadinessCheck[]; onFix: (fix: ReadinessFix) => void }) {
   const [expanded, setExpanded] = React.useState(false);
   if (rows.length === 0) return null;
   const shown = expanded ? rows : rows.slice(0, READINESS_VISIBLE_ROWS);
   const more = rows.length - shown.length;
   return (
-    <ul className="mt-3.5" aria-label="Things to sort">
+    <ul aria-label="Things to sort">
       {shown.map((c) => (
-        <ReadinessRow key={c.id} check={c} onFix={onFix} />
+        <ReadinessRow key={c.id} check={c} onFix={onFix} inset />
       ))}
       {more > 0 || (expanded && rows.length > READINESS_VISIBLE_ROWS) ? (
         <li className="border-t border-line">
-          <OverviewTextButton className="text-muted" onClick={() => setExpanded((e) => !e)}>
+          <button
+            type="button"
+            onClick={() => setExpanded((e) => !e)}
+            className={cn("flex min-h-11 w-full items-center px-4 text-left text-ui-text text-muted hover:text-ink md:px-5", focusRing)}
+          >
             {more > 0 ? `and ${more} more ›` : "show fewer"}
-          </OverviewTextButton>
+          </button>
         </li>
       ) : null}
     </ul>
   );
 }
 
-function ReadinessBody({ verdict, onFix }: { verdict: ReadinessVerdict; onFix: (fix: ReadinessFix) => void }) {
-  const lead = verdict.leadCheck;
+/** `6 checks clear ▸`: what passed, folded (detail is folded, not deleted). */
+function ClearChecks({ clear }: { clear: ReadinessCheck[] }) {
+  if (clear.length === 0) return null;
   return (
-    <>
-      {/* Size and tone on separate elements: `cn` would merge two `text-*` classes into one. */}
-      <h2 className="font-display text-page-title font-bold leading-tight tracking-tight">
-        <span className={HEADLINE_TONE[verdict.tone]}>{verdict.headline}</span>
-      </h2>
-      {verdict.lead ? (
-        <p className="mt-1 text-ui-text leading-relaxed text-ink-2">
-          {verdict.lead}
-          {lead?.fix && lead.actionLabel ? (
-            <>
-              {" "}
-              <OverviewTextButton onClick={() => onFix(lead.fix!)}>
-                {lead.actionLabel} ›
-              </OverviewTextButton>
-            </>
-          ) : null}
-        </p>
-      ) : null}
-      <ReadinessRows rows={verdict.rows} onFix={onFix} />
-      {verdict.clear.length > 0 ? (
-        <p className="t-micro mt-2.5 text-muted">
-          {verdict.clear.length} {verdict.clear.length === 1 ? "check" : "checks"} clear · {verdict.clear.map((c) => c.title).join(" · ")}
-        </p>
-      ) : null}
-    </>
+    <details className="group border-t border-line">
+      <summary className={cn("flex min-h-11 cursor-pointer list-none items-center px-4 text-ui-text text-muted hover:text-ink md:px-5 [&::-webkit-details-marker]:hidden", focusRing)}>
+        {clear.length} {clear.length === 1 ? "check" : "checks"} clear{" "}
+        <span aria-hidden="true" className="ml-1 inline-block transition-transform group-open:rotate-90">▸</span>
+      </summary>
+      <ul aria-label="Checks clear" className="px-4 pb-3 md:px-5">
+        {clear.map((c) => (
+          <li key={c.id} className="flex items-center gap-3 py-1 text-ui-text text-muted">
+            <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", DOT.pass)} />
+            {c.title}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
-export function ReadinessSection({
-  projectId,
-  orgId,
-  status,
-  onFix,
-}: {
-  projectId: string;
-  orgId: string | undefined;
-  status: string;
-  onFix: (fix: ReadinessFix) => void;
-}) {
-  const { checks } = useProjectReadiness(projectId, orgId, true, status);
+/** The head's count word: red when a blocker holds prep, amber while anything is left, green when all clear. */
+function countWord(verdict: ReadinessVerdict): { text: string; tone: string } {
+  const n = verdict.failing.length;
+  if (n === 0) return { text: "all clear", tone: "text-ok" };
+  return { text: `${n} to sort`, tone: verdict.tone === "held" ? "text-t-out" : "text-warn" };
+}
+
+/** `Before the gear leaves · 1 to sort` and, on desktop, `6 of 7 ready`; `Still open · n to sort` from Out onward. */
+function ReadinessHead({ verdict }: { verdict: ReadinessVerdict | null }) {
+  const title = verdict?.mode === "state" ? "Still open" : "Before the gear leaves";
+  const word = verdict ? countWord(verdict) : null;
   return (
-    <OverviewSection aria-label="Readiness">
-      {checks ? (
-        <ReadinessBody verdict={readinessVerdict(checks, status)} onFix={onFix} />
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3.5 md:px-5 md:py-4">
+      <h2 className="text-card-title font-bold text-ink md:text-section-header">
+        {title}
+        {word ? (
+          <>
+            {" · "}
+            <span className={word.tone}>{word.text}</span>
+          </>
+        ) : null}
+      </h2>
+      {verdict?.mode === "checklist" ? (
+        <span className="font-mono text-ui-text tabular-nums text-muted max-md:hidden">
+          {verdict.clear.length} of {verdict.total} ready
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+export function ReadinessSection({ verdict, onFix }: { verdict: ReadinessVerdict | null; onFix: (fix: ReadinessFix) => void }) {
+  if (verdict && verdict.mode === "state" && verdict.failing.length === 0) return null;
+  return (
+    <section aria-label="Readiness" className="overflow-hidden rounded-[var(--r)] border border-line bg-paper-2">
+      <ReadinessHead verdict={verdict} />
+      {verdict ? (
+        <>
+          <FailingRows rows={verdict.failing} onFix={onFix} />
+          <ClearChecks clear={verdict.clear} />
+        </>
       ) : (
-        <p className="text-ui-text text-muted">Checking readiness…</p>
+        <p className="border-t border-line px-4 py-3.5 text-ui-text text-muted md:px-5">Checking readiness…</p>
       )}
-    </OverviewSection>
+    </section>
   );
 }

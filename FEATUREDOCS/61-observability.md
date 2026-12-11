@@ -183,7 +183,9 @@ of a keyless autofill `keydown`) is fixed in every global shortcut listener via
 `src/lib/keyboard-event-key.ts`, and the page opens the header's discussion-count
 subscription alongside the project read so that row no longer pops in late (CLS). The
 remaining ~300 ms floor on every server-side Convex call (`convex_op_latency` p5 306 ms) is
-app↔Convex distance (Convex is in Sydney; the app server is not) — see
+network distance: the app runs in Sydney but prod Convex (`useful-cuttlefish-334`, no region
+label, answers a US-east probe in ~50 ms) is most likely still in US-east, and the Postgres
+pool was dropping connections after 10 s idle (fixed: `buildPgPoolConfig`) — see
 `docs/convex-observability-runbook.md`.
 
 ## Vendor cost budget tracking (T-P4, R-9.12/#764, #831)

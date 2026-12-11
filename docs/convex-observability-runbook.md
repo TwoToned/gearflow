@@ -132,23 +132,39 @@ for `/api/auth/jwks` (Cloudflare does not edge-cache extensionless JSON by defau
 hit the us-east edge instead of the origin).
 
 **2026-12-11 update (PostHog alert sweep):** after #803 the residual is confirmed as
-app↔Convex distance, not a query problem. `convex_op_latency` (emitted only past 300 ms)
+network distance, not a query problem. `convex_op_latency` (emitted only past 300 ms)
 sits at p5 306 ms / p25 334 ms / p50 375 ms over 1,049 samples, for functions that run in
-single-digit milliseconds inside Convex (`apiKeys:getByTokenHash` is one indexed read). The
-prod deployment now runs in Sydney (owner, 2026-12-11; the older "us-east" notes above
-predate the move), and the users are in Sydney / Melbourne (PostHog GeoIP on `$pageview`).
-So the far leg is the APP SERVER: every server-side Convex call pays a long-haul round trip,
-and Prisma reads show the same signature (simple primary-key lookups at ~125 ms, so
-Postgres is not beside the app either, or the app is beside neither). PostHog GeoIP is
-disabled on server events, so read the Coolify host's (and the database's) location from
-Coolify. Options, in order of impact:
-1. **Move the Coolify app server, and Postgres, to Sydney** (AWS ap-southeast-2 or any
-   Sydney host), next to Convex and the users. Every leg then becomes ~5–20 ms: server
-   actions and the API make several SERIAL Convex calls each, so this removes most of the
-   ~0.4 s floor per call and the matching Prisma floor, and pulls LCP / `slow_query` /
-   `convex_op_latency` down together.
-2. Until then, keep cutting serial round trips per request (batch reads into one query, as
-   `apiKeys.authLookupByTokenHash` now does for API-key auth).
+single-digit milliseconds inside Convex (`apiKeys:getByTokenHash` is one indexed read).
+
+Where the time goes (re-checked 2026-12-11; the app runs on a DigitalOcean VM in Sydney):
+
+1. **The prod Convex deployment is probably NOT in Sydney.** The app talks to
+   `NEXT_PUBLIC_CONVEX_URL` (a build-time repo variable; the deploy workflow pushes to
+   `useful-cuttlefish-334`). That hostname has no region label (Convex names a non-default-region
+   deployment `<name>.<region>.convex.cloud`), and from a US-east probe a warm `GET /version`
+   through Cloudflare's IAD edge returns in ~50 ms. A Sydney origin cannot answer a US-east client
+   that fast; a US-east one can. A ~300 ms floor from a Sydney app is one Sydney↔US-east round trip
+   plus the function. To check: Convex dashboard → the deployment's settings shows its region,
+   and compare that hostname with the repo variable `NEXT_PUBLIC_CONVEX_URL`. A Convex
+   deployment cannot change region: a Sydney one is a NEW deployment (export / import its data,
+   repoint the variable, `CONVEX_AUTH_*`, the deploy key and the webhook).
+2. **Postgres connections were being dropped after 10 s idle.** Prisma 7 runs through
+   `@prisma/adapter-pg`, so `connection_limit` / `pool_timeout` in the URL were ignored and pg's
+   defaults applied: 10 connections, no wait limit, idle connections closed after 10 s. A quiet
+   app then paid a new TCP + TLS + auth handshake on the first query after each short lull.
+   Fixed: `buildPgPoolConfig` (`src/lib/db-url.ts`) maps the two params to pg's `max` /
+   `connectionTimeoutMillis`, keeps idle connections 5 min and turns on TCP keep-alive. The
+   Convex side has no equivalent cost: the server's `fetch` reaches Cloudflare's Sydney edge,
+   which holds its own warm connection to the origin.
+3. **Postgres may itself be in another region.** `slow_query` only records queries over 100 ms,
+   so the ~125 ms primary-key lookups are the slow tail, not the median. Before the pool fix a
+   cold connection would explain them on its own. If they persist after it, check where
+   `DATABASE_URL` points: a managed database (DigitalOcean / Neon / Supabase) outside SYD1 adds
+   a long-haul round trip per query. It should be on the droplet or a SYD1 managed cluster in the
+   same VPC.
+
+Then keep cutting serial round trips per request (batch reads into one query, as
+`apiKeys.authLookupByTokenHash` now does for API-key auth).
 
 ## Remaining ops steps (not code)
 

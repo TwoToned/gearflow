@@ -273,7 +273,10 @@ aren't killed). Anything you put in the URL itself wins.
   stability guard: stops one slow query from holding a pooled connection and
   stalling the whole app. `0` disables (not advised).
 - `DB_POOL_TIMEOUT_S` — wait for a free pooled connection before erroring (default `10`).
-- `DB_CONNECTION_LIMIT` — max pooled connections (default: Prisma's `cpus * 2 + 1`).
+- `DB_CONNECTION_LIMIT` — max pooled connections (default: pg's `10`).
+- Prisma 7 connects through `@prisma/adapter-pg`, so `connection_limit` / `pool_timeout` URL
+  params mean nothing to it: `buildPgPoolConfig` turns them into pg's `max` /
+  `connectionTimeoutMillis` and keeps idle connections warm (5 min, TCP keep-alive).
 
 ## Critical Conventions
 
@@ -1728,7 +1731,7 @@ This applies everywhere a Prisma row is first written to Convex: `src/lib/*-mirr
 - Project queries must add `isTemplate: false` to exclude templates
 - Read a keyboard event's key through `eventKey(e)` (`src/lib/keyboard-event-key.ts`), never `e.key.toLowerCase()`: Chrome autofill fires keyless `keydown`s and the bare call crashed `/projects/:id`
 - better-auth evaluates function-valued options (`trustedProviders`) on EVERY `/api/auth/*` request: never put a DB read in one uncached (`sso-trusted-providers.ts`, on `ttl-value-cache.ts`); the jwt keyring is likewise `cachedJwtKeyring` on both signer instances
-- API-key auth is ONE Convex round trip (`apiKeys.authLookupByTokenHash`: key + kill switch, read live); don't add a second serial Convex read to `getApiKeyActorContext` — each costs ~300 ms while the app server is not beside Convex (Sydney) — `docs/convex-observability-runbook.md`
+- API-key auth is ONE Convex round trip (`apiKeys.authLookupByTokenHash`: key + kill switch, read live); don't add a second serial Convex read to `getApiKeyActorContext` — each costs ~300 ms while prod Convex is not beside the Sydney app server — `docs/convex-observability-runbook.md`
 
 ## Business-operations skill (`/rvlt-flow`)
 

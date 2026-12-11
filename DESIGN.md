@@ -164,6 +164,7 @@ The `.t-*` classes in `globals.css` (`t-display`, `t-title`, etc.) are app-level
 - Page titles: `t-page-title` (24px/800 Archivo) — `PageHeader`, `ListPage`'s head and every page `h1`; the count after it is `HeadCount` (muted mono, `Jobs 38`, the floor too). Never `text-2xl font-bold` (or `text-page-title font-semibold`) scattered inline: `page-title-h1.test.ts` fails on it. `t-title` (20px/700) is for dialogs, cards and sections.
 - Section overlines: `t-overline` (11px/600, sentence case, `muted` color) — or use the `SectionHeader` component
 - Asset tags, IDs, quantity counts: `t-mono` (Geist Mono, `muted`)
+- A figure inside a card headline or value (`99 stored here`, `$809 to replace`, a supplier's spend) is `t-data` (tabular figures at the card's own size), never `t-mono`: `t-mono` sets 12px and shrinks the number under its own sentence
 - Annotation moments (empty state captions, handwritten callouts): Kalam only
 - Financial/numeric columns: always `tabular-nums`
 

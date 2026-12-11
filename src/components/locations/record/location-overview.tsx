@@ -48,8 +48,8 @@ function locationNow(location: LocationDetail): LocationNow | null {
   if (stored === 0 && location.capacity == null) return null;
   const out = location.stock.out;
   const headline = location.capacity != null
-    ? <><span className="t-mono">{stored}</span> of <span className="t-mono">{location.capacity}</span>{location.fill != null ? <span className="text-muted"> · {location.fill}% full</span> : null}</>
-    : <><span className="t-mono">{stored}</span> stored here</>;
+    ? <><span className="t-data">{stored}</span> of <span className="t-data">{location.capacity}</span>{location.fill != null ? <span className="text-muted"> · {location.fill}% full</span> : null}</>
+    : <><span className="t-data">{stored}</span> stored here</>;
   return { headline, detail: `${stored - out} in the building · ${out > 0 ? `${out} out` : "none out"}` };
 }
 
@@ -59,7 +59,7 @@ function useLocationFacts(location: LocationDetail): { label: string; value: Rea
   const maps = mapsHref(location);
   return [
     location.lastMovement != null
-      ? { label: "Last movement", value: <span className="t-mono">{formatDate(new Date(location.lastMovement))}</span> }
+      ? { label: "Last movement", value: <span className="t-data">{formatDate(new Date(location.lastMovement))}</span> }
       : { label: "Last movement", value: "No movement on record", missing: true },
     ...(maps ? [{ label: "Place", value: <a className="text-link hover:underline" href={maps} target="_blank" rel="noopener noreferrer">Open in Maps ↗</a> }] : []),
   ];

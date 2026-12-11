@@ -43,7 +43,7 @@ function useKitFacts(kit: NativeKitDetail): KitFact[] {
   return [
     { label: "Condition", value: conditionLabels[kit.condition] ?? formatLabel(kit.condition) },
     kit.purchasePrice != null
-      ? { label: "Value", value: <span className="t-mono">{formatCurrency(kit.purchasePrice)}</span>, sub: `paid${kit.purchaseDate ? ` ${formatDate(kit.purchaseDate)}` : ""}` }
+      ? { label: "Value", value: <span className="t-data">{formatCurrency(kit.purchasePrice, { cents: "whenNeeded" })}</span>, sub: `paid${kit.purchaseDate ? ` ${formatDate(kit.purchaseDate)}` : ""}` }
       : { label: "Value", value: "No value yet", missing: true },
   ];
 }

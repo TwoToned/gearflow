@@ -24,7 +24,7 @@ import type { OrgSettings } from "@/lib/org-settings-types";
 import { buildTestTagRecordActions } from "@/lib/row-actions/test-tag";
 import { showError } from "@/lib/show-error";
 import { applianceTypeLabels, equipmentClassLabels, testTagResultLabels } from "@/lib/status-labels";
-import { testReadingWords, testTagChecks, testTagStateWord, type TestTagChecks, type TestTagWord } from "@/lib/test-tag-record-facts";
+import { testReadingWords, testTagChecks, testTagNowHeadline, testTagStateWord, type TestTagChecks, type TestTagWord } from "@/lib/test-tag-record-facts";
 import { itemHistoryReportUrl } from "@/lib/test-tag-reports";
 import type { ScheduleItem } from "@/lib/test-tag-schedule";
 import { testTagSheetInitialOf } from "@/lib/test-tag-sheet";
@@ -111,8 +111,8 @@ function lastTestLine(item: ItemDetail): string | undefined {
 
 /** The asset (or bulk asset) the item is tied to, as a link. */
 function LinkedTo({ item }: { item: ItemDetail }) {
-  if (item.asset) return <Link className="hover:underline" href={`/assets/registry/${item.asset.id}`}>{item.asset.assetTag}</Link>;
-  if (item.bulkAsset) return <Link className="hover:underline" href={`/assets/registry/${item.bulkAsset.id}?type=bulk`}>{item.bulkAsset.assetTag}</Link>;
+  if (item.asset) return <Link className="text-link hover:underline" href={`/assets/registry/${item.asset.id}`}>{item.asset.assetTag}</Link>;
+  if (item.bulkAsset) return <Link className="text-link hover:underline" href={`/assets/registry/${item.bulkAsset.id}?type=bulk`}>{item.bulkAsset.assetTag}</Link>;
   return null;
 }
 
@@ -144,7 +144,7 @@ function Overview({ item, word, checks, health }: { item: ItemDetail; word: Test
     <CardStack className="max-w-[1080px]">
       <RecordCard tone="lead" aria-label="Summary">
         <CardLabel>Now</CardLabel>
-        <CardHeadline>{word.label}</CardHeadline>
+        <CardHeadline>{testTagNowHeadline(factsOf(item), word)}</CardHeadline>
         {last ? <CardDetail>{last}</CardDetail> : null}
         {checks.closed ? <CardDetail>Retired. Reactivate it to test it again.</CardDetail> : null}
       </RecordCard>

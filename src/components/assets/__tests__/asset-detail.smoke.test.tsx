@@ -79,19 +79,46 @@ describe("AssetDetail", () => {
     withAsset();
   });
 
-  it("opens on Overview: a dot-word header, the health verdict with unchecked rows, and Now · Last scan · Value", () => {
+  it("opens on Overview: the Now card, the health checks card, and Last scan · Value · Owner as fact cards", () => {
     render(<AssetDetail id="a1" />);
     expect(screen.getByRole("heading", { level: 1, name: "AURA-01" })).toBeTruthy();
     expect(screen.getByText("Available")).toBeTruthy();
-    // nothing has ever been checked, so it is never "Ready to go"
-    expect(screen.getByRole("heading", { name: "Nearly ready" })).toBeTruthy();
-    expect(screen.getByText(/checks clear/)).toBeTruthy();
-    expect(screen.getByText("Condition not checked")).toBeTruthy();
-    expect(screen.getByText("Now")).toBeTruthy();
-    expect(screen.getByText("No scan on record")).toBeTruthy();
-    expect(screen.getByText("Replacement")).toBeTruthy();
+    // The Now card answers where it is, in one sentence; the header's place is not repeated.
+    const nowCard = screen.getByRole("region", { name: "Where this asset is" });
+    expect(within(nowCard).getByRole("heading", { name: "In the building" })).toBeTruthy();
+    expect(within(nowCard).queryByText(/Warehouse A/)).toBeNull();
+    // nothing has ever been checked, so it is never "Ready to go"; failing rows link to their fix, clear ones fold
+    const checks = screen.getByRole("region", { name: "Health" });
+    expect(within(checks).getByRole("heading", { name: /Nearly ready · \d to sort/ })).toBeTruthy();
+    expect(within(checks).getByText("Condition not checked")).toBeTruthy();
+    expect(within(checks).getByText(/\d+ of \d+ checks clear/)).toBeTruthy();
+    // The whereabouts row is the Now card's, never printed twice.
+    expect(within(checks).queryByText("In the building")).toBeNull();
+    // Facts: each once; a missing last scan is muted with its fix.
+    const facts = screen.getByLabelText("Facts");
+    expect(within(facts).getAllByText("No scan yet").length).toBeGreaterThan(0);
+    expect(within(facts).getAllByRole("button", { name: "Scan it" }).length).toBeGreaterThan(0);
+    expect(within(facts).getAllByText("$3,400.00 to replace").length).toBeGreaterThan(0);
+    expect(within(facts).getByText("Cost $1,200.00")).toBeTruthy();
+    expect(within(facts).getAllByText("Owned").length).toBeGreaterThan(0);
+    expect(screen.getByRole("region", { name: "Identity" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Accessories" })).toBeTruthy();
     // Overview has no rail: the facts are not printed twice
     expect(screen.queryByLabelText("Asset facts")).toBeNull();
+  });
+
+  it("a unit out past its due-back day: the Now card says where and how late, and links the job", () => {
+    const due = Date.UTC(2020, 0, 1);
+    withAsset(
+      { status: "CHECKED_OUT", lineItems: [{ id: "li1", projectId: "p1", type: "EQUIPMENT", status: "CHECKED_OUT", checkedOutAt: null, returnedAt: null, project: { name: "Hilton gala", projectNumber: "260701" } }] },
+      { dueBackAt: due },
+    );
+    render(<AssetDetail id="a1" />);
+    const nowCard = screen.getByRole("region", { name: "Where this asset is" });
+    expect(within(nowCard).getByRole("heading", { name: /^Out on Hilton gala ?· \d+ days overdue$/ })).toBeTruthy();
+    expect(within(nowCard).getByText(/^260701 · was due /)).toBeTruthy();
+    expect(within(nowCard).getByRole("link", { name: "Open the job ›" }).getAttribute("href")).toBe("/projects/p1");
+    expect(within(screen.getByRole("region", { name: "Health" })).queryByText(/overdue/)).toBeNull();
   });
 
   it("a tab is controlled by ?tab=; any other tab shows the rail, and a click writes the URL", async () => {
@@ -127,7 +154,7 @@ describe("AssetDetail", () => {
     await userEvent.click(screen.getByRole("button", { name: "More actions" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: /Force return/ }));
     expect(await screen.findByText("Force return AURA-01?")).toBeTruthy();
-    expect(screen.getByText("Hilton gala")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Out on Hilton gala/, hidden: true })).toBeTruthy();
   });
 
   it("Retire opens a dialog that names what it does; Delete is inside it only for a unit with no history", async () => {
@@ -194,10 +221,11 @@ describe("AssetDetail", () => {
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
-  it("cost is not printed when it was not sent (a noFinancials key)", () => {
+  it("cost is not printed when it was not sent (a noFinancials key): the value fact is a muted No value yet", () => {
     withAsset({ purchasePrice: null, model: { ...base.model, replacementCost: null } });
     render(<AssetDetail id="a1" />);
-    expect(screen.queryByText("Replacement")).toBeNull();
-    expect(screen.queryByText("Cost")).toBeNull();
+    expect(screen.queryByText(/to replace/)).toBeNull();
+    expect(screen.queryByText(/^Cost /)).toBeNull();
+    expect(screen.getAllByText("No value yet").length).toBeGreaterThan(0);
   });
 });

@@ -1226,7 +1226,8 @@ give it a rule of its own. Every read happens ONCE in `OverviewTab` and is hande
 down (readiness, quote, invoicing), so the Now card and the facts can't disagree
 and the one-shot double-booking read runs once. While the Now card shows its red
 primary, the header's `Advance to …` is the quiet `line` button (`onNowPrimaryShown`
-→ the page's `advanceQuiet`, Overview only; one red verb per screen) — never re-derive
+→ the page's `advanceQuiet`; the Finance money line's red next step does the same through
+`MoneyLine`'s `onPrimaryShown`, both via the kit's `PrimaryShown`; one red verb per screen) — never re-derive
 that from `jobNow` in the page. **There is no tile strip
 and no margin on Overview**: Equipment / Services / Crew / Total and margin live
 on the tab that owns each (Equipment's footer + `Show margin`, Logistics'

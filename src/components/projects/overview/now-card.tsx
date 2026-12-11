@@ -18,6 +18,7 @@ import { chaseSummary } from "@/lib/finance-chase";
 import type { JobNow, NowVerb, NowVerbKey } from "@/lib/job-now";
 import type { ReadinessFix } from "@/lib/project-readiness-checks";
 import { CardDetail, CardHeadline, CardLabel, CardWithVerbs, RecordCard } from "@/components/ui/record-cards/card";
+import { PrimaryShown } from "@/components/ui/record-cards/primary-shown";
 import { QuoteDriftLine, type QuoteView } from "./quote-card";
 import { createInvoiceDraft, payTargetFor, type InvoicingView, type PayTarget } from "./invoicing-card";
 
@@ -99,18 +100,6 @@ function useNowVerbs(job: NowCardJob, quote: QuoteView | null, money: InvoicingV
 function Gated({ verb, children }: { verb: NowVerb; children: React.ReactNode }) {
   const gate = GATE[verb.key];
   return gate ? <CanDo resource={gate.resource} action={gate.action}>{children}</CanDo> : <>{children}</>;
-}
-
-/**
- * Mounted only beside a primary the caller can actually see (inside its `CanDo`), so the page knows the screen's one
- * red verb is here and quiets the header's `Advance to …`. Unmounting (no primary, a refused gate, another tab) says so.
- */
-function PrimaryShown({ onShown }: { onShown?: (shown: boolean) => void }) {
-  React.useEffect(() => {
-    onShown?.(true);
-    return () => onShown?.(false);
-  }, [onShown]);
-  return null;
 }
 
 function NowVerbs({ now, run, onPrimaryShown }: { now: JobNow; run: (v: NowVerb) => void; onPrimaryShown?: (shown: boolean) => void }) {

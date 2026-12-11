@@ -64,7 +64,7 @@ export default function ProjectDetailPage({
   // shows on every render, so a template (no Packing/Finance/Versions) lands on
   // Overview instead of an empty tab.
   const [requestedTab, setRequestedTab] = useState<string | null>(() => searchParams.get("tab"));
-  // The Overview's Now card reports its red primary (the same `jobNow` result it renders); while it shows one, the
+  // The Overview's Now card and the Finance money line report their red primary (`PrimaryShown`); while one shows, the
   // header's `Advance to …` goes quiet so the screen has one red verb. Other tabs keep the red Advance.
   const [nowPrimaryShown, setNowPrimaryShown] = useState(false);
   // D3 (#1107) — the "Add <model> to it" chained hand-off deep-links here as
@@ -234,6 +234,7 @@ export default function ProjectDetailPage({
     finance: (
       <div className="space-y-6">
         <FinanceTabSlot
+          onPrimaryShown={setNowPrimaryShown}
           projectId={project.id}
           orgId={orgId}
           projectNumber={project.projectNumber}
@@ -307,7 +308,7 @@ export default function ProjectDetailPage({
             onMakeLive={versionState.openMakeLive}
             onOpenDiscussion={openDiscussion}
             phoneTabs={tabRow}
-            advanceQuiet={activeTab === "overview" && nowPrimaryShown}
+            advanceQuiet={(activeTab === "overview" || activeTab === "finance") && nowPrimaryShown}
           />
 
           {/* ── Tabs + context rail ──────────────────────────────────────────

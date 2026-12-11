@@ -37,6 +37,8 @@ interface FinanceTabSlotProps {
   discountAmount: number | null;
   taxRate: number | null;
   margin: number | null;
+  /** Told when the money line's red next step is on screen (the page quiets the header's `Advance to …`). */
+  onPrimaryShown?: (shown: boolean) => void;
 }
 
 /**
@@ -71,6 +73,7 @@ export function FinanceTabSlot(props: FinanceTabSlotProps) {
         total={props.total}
         taxAmount={props.taxAmount}
         readOnly={isViewingVersion}
+        onPrimaryShown={props.onPrimaryShown}
       />
       <FinanceDocuments
         projectId={props.projectId}

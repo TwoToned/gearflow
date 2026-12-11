@@ -18,8 +18,8 @@ export interface RecordCheckRow {
 /**
  * The checks under a record's verdict (`Ready to go` · `2 of 4 checks clear`): the failing ones first as rows (four,
  * then `and n more ›`), each with its one fix, then the clear ones as one muted line of names. The lead above already
- * counts them, so the clear line never repeats the count (it once read `2 of 2 checks clear` over `2 checks · …`), the
- * same as `ChecklistSection`. One component for every record that has these checks.
+ * counts them, so the clear line never repeats the count (it once read `2 of 2 checks clear` over `2 checks · …`).
+ * One component for every record that has these checks.
  */
 export function RecordChecks({ rows }: { rows: RecordCheckRow[] }) {
   const [all, setAll] = useState(false);

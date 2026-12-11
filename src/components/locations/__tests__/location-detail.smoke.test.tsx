@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const h = vi.hoisted(() => ({ mobile: { value: false }, params: new URLSearchParams(), replace: vi.fn(), push: vi.fn(), location: null as unknown }));
@@ -60,6 +60,11 @@ describe("LocationDetailPage", () => {
     expect(screen.getByText(/1 kit incomplete/)).toBeTruthy();
     expect(screen.queryByLabelText("Location facts")).toBeNull();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Contents 2", "Bins 1", "Jobs 1", "History", "Files"]);
+    // On the record-card kit: the Now card, the checks card, the fact cards, Recent.
+    expect(screen.getByRole("region", { name: "How full this place is" })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Health" })).getByRole("heading", { name: /Nearly tidy · \d+ to sort/ })).toBeTruthy();
+    expect(within(screen.getByLabelText("Facts")).getByText("Last movement")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Recent" })).toBeTruthy();
   });
 
   it("a bin has no Bins or Jobs tab", () => {

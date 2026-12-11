@@ -142,6 +142,12 @@ describe("ModelDetailPage", () => {
     expect(screen.getByText("AURA-3 in service")).toBeTruthy();
     expect(screen.queryByLabelText("Model facts")).toBeNull();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Assets 3", "Checks", "Documents", "Photos", "ROI"]);
+    // On the record-card kit: the Stock card, the checks card, Earning · Value · Reliability, Booked, the detail cards.
+    expect(screen.getByRole("region", { name: "Stock" })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Health" })).getByRole("button", { name: /AURA-3 in service/ })).toBeTruthy();
+    expect(within(screen.getByLabelText("Facts")).getByText("Reliability")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Booked" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Technical" })).toBeTruthy();
   });
 
   it("the old details tab falls back to Overview", () => {

@@ -6,7 +6,7 @@
 import React from "react";
 import type { FunctionReference } from "convex/server";
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 beforeAll(() => {
@@ -92,7 +92,9 @@ describe("CategoryRecord", () => {
   it("the header word counts models without rates; Overview shows the default T&T class and interval", () => {
     render(<CategoryRecord id="c1" orgId="org1" />);
     expect(screen.getAllByText("1 model without rates").length).toBeGreaterThan(0);
-    expect(screen.getByText("Class II · every 6 months")).toBeTruthy();
+    // A fact card prints its value twice (desktop card, phone row); CSS shows one.
+    expect(within(screen.getByLabelText("Facts")).getAllByText("Class II · every 6 months").length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("region", { name: "Category" })).getByText("1 model without rates")).toBeTruthy();
   });
 
   it("a category with no default has no T&T column (absent, never `None set`)", () => {

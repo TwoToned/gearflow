@@ -148,8 +148,9 @@ is no archived state; no Undo). Bulk: `Move contents n` and `Print bin labels n`
   `src/lib/location-record.ts`, menus in `src/lib/row-actions/location-tabs.ts`): `DetailHeader` (name, the
   derived `69% full` dot-word, `Warehouse · address · 11 bins`, Edit the one primary, ⋯), controlled `?tab=`
   words Overview · Contents · Bins · Jobs · History · Files (a bin, a location inside another, has
-  Overview · Contents · History · Files), a context rail on every tab but Overview. Overview is `Needs
-  attention / Nearly tidy / All tidy` over `n of m checks clear` rows (bins with no printed label, kits
+  Overview · Contents · History · Files), a context rail on every tab but Overview. Overview is on the record-card kit (record cards, 2026-12-11): a lead
+  `Now` card (`12 of 40 · 30% full`, `n in the building · n out`), then the checks card titled `Needs
+  attention / Nearly tidy / All tidy` with `n of m checks clear` as its tally, over the rows (bins with no printed label, kits
   incomplete from the server's derived kit key, bins at 85%+, `Stocktake not checked` always `unknown`: Flow
   has no count record; it and `No bin over capacity` appear only when there is something to count or bins to fill,
   so an empty venue reads `All tidy`). Each fact once: the header carries type, address and a non-zero bin count; Now
@@ -157,10 +158,10 @@ is no archived state; no Undo). Bulk: `Move contents n` and `Print bin labels n`
   top-level `Inside`. `locations.detail` lists at most 50 rows a kind, so nothing on the page counts those lists:
   the Contents tab's count and the Overview's `n in the building · n out` come from the read's exact `stock`
   (`contents`: every active row here and in the bins; `out`: rows directly here that are out on a job, the `_count`
-  base). The location and kit Overviews share ONE checks list,
-  `assets/model-record/record-checks.tsx` (`RecordChecks`): failing rows with their one fix, then the clear ones as a
-  muted line of NAMES only (the lead already says `n of m checks clear`, so the line never repeats the count, like the
-  asset's checks card, `ChecksCard`). Contents / Bins are `LineRowList` with checkboxes, a row ⋯ and `BulkBar`; every verb
+  base). Then `Last movement` · `Place` as fact cards, Identity as a label / value card (`DetailCard`) and Recent. The
+  location and kit Overviews share ONE checks card, `assets/model-record/record-checks.tsx` (`RecordChecksCard`, on the
+  kit's `ChecksCard`): failing rows link to their one fix, the clear ones fold under `n checks clear`. The rail prints
+  the same facts and Identity rows (`RailFact`). Contents / Bins are `LineRowList` with checkboxes, a row ⋯ and `BulkBar`; every verb
   is an existing write (`moveContents`, a unit's audited Move, `setLabelsPrinted`, Set as default, Delete).
   **BK-A:** Contents include the BINS' own gear (`locations.detail` arrays carry `binId` / `binName`; a unit also `inCase`
   = its kit and `job` = the job it is out on, `jobFor`, project read only), with Bin / In case / Job columns, a `No bin`
@@ -470,10 +471,13 @@ mounts it. The model read stays the one-shot `models.detail`; every write refetc
 - **Tabs** (`src/lib/model-record.ts`, `?tab=`, counts in the count slot): `Overview · Assets n · Checks n ·
   Documents n · Photos n · ROI`. An unknown key (the old `details`) lands on Overview; `?tab=roi` still deep-links
   from the Fleet ROI table; `?tab=assets&edit-asset=` still opens the bulk-stock sheet.
-- **Overview** has no rail: stock line (`12 owned · 3 out · 1 in service`, `modelStock`, derived on read), up to
-  three health rows (`modelHealth`: units in service, units overdue for test & tag, checks failing >= 25%), Earning
-  (the ROI read, last 12 months) · Value · Reliability, Booked (next 30 days, `availability.modelBookings`),
-  Accessories, Model · Technical · Compliance, description, Recent. **Every other tab** has the rail (Stock, omitted
+- **Overview** has no rail and is on the record-card kit (record cards, 2026-12-11): the lead `Stock` card (the photo,
+  the stock line `12 owned · 3 out · 1 in service`, `modelStock`, derived on read, who holds what, the free-units
+  summary), the checks card `Needs a look` (`modelHealth`: units in service, units overdue for test & tag, checks
+  failing >= 25%; three rows then `and n more`; absent when nothing needs a look), Earning (the ROI read, last 12
+  months) · Value (`$X to replace`, monthly rate; `No value yet`) · Reliability as fact cards, the Booked card (next 30
+  days, `availability.modelBookings`, with the 14-day free strip), Accessories, Model · Technical · Compliance as
+  label / value cards (a blank value is omitted), description, Recent. **Every other tab** has the rail (Stock, omitted
   on Assets · Value · Model · Technical · Accessories · Recent) built from the SAME `model-facts.tsx` blocks.
   `replacementCost` is absent for a `noFinancials` key and the blocks print nothing for it.
 - **Assets** is a list, not two hand-built tables: segments (`All · Available · On jobs · In maintenance · Due for
@@ -594,9 +598,11 @@ line-item design.
 ## Categories
 - **Routes**: `/assets/categories` (list table), `/assets/categories/[id]` (detail page)
 - **Hierarchy**: Self-referential `parentId` on Category model. Table view indents children under parents.
-- **Record Overview** says each fact once: the header carries the parent (absent at top level, never `Top level`),
-  the model count and a non-zero kit count; the columns add only subcategories, the parent as a link, tags and the T&T
-  default for its models, each absent when unset (never `None set`); the rail keeps only the T&T default.
+- **Record Overview** (record-card kit, 2026-12-11) says each fact once: the header carries the parent (absent at top
+  level, never `Top level`), the model count and a non-zero kit count; the lead card says what the state word means
+  (`categoryLead`: `2 models without rates`, `Every model has a rate`, `No models of its own`, `Empty`) over the
+  description, and the fact cards add only subcategories, the parent as a link, tags and the T&T default for its
+  models, each absent when unset (never `None set`); the rail keeps only the T&T default.
 - **List row ⋯** (`buildCategoryListRowActions`, `src/lib/row-actions/category-record.ts`): the record page's OWN verbs, so
   the two cannot disagree. `Add subcategory…` (top level only; the list's dialog is create-only), `Edit…` (opens the
   record's edit sheet, `?edit=1`), and the record's `Delete…` with the same confirm, through the ONE

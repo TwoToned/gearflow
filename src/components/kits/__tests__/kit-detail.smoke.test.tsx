@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const h = vi.hoisted(() => ({ mobile: { value: false }, params: new URLSearchParams(), replace: vi.fn(), push: vi.fn(), kit: null as unknown }));
@@ -64,6 +64,11 @@ describe("KitDetailPage", () => {
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
     expect(screen.queryByLabelText("Kit facts")).toBeNull();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Contents 2", "Checks", "History", "Files"]);
+    // On the record-card kit: the Now card, the checks card (failing rows are buttons to their fix), the fact cards, Recent.
+    expect(screen.getByRole("region", { name: "Where this kit is" })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Health" })).getByRole("heading", { name: /Can't go out · \d+ to sort/ })).toBeTruthy();
+    expect(within(screen.getByLabelText("Facts")).getByText("Condition")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Recent" })).toBeTruthy();
   });
 
   it("the page menu opens with the kit verbs, Delete last", async () => {

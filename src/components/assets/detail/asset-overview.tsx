@@ -1,5 +1,6 @@
 "use client";
 
+import type * as React from "react";
 import Link from "next/link";
 
 import type { NativeAssetDetail } from "@/lib/asset-detail-reconstruct";
@@ -10,7 +11,7 @@ import { CustomFieldsDisplay } from "@/components/custom-fields/custom-fields-di
 import { AssetAccessoriesManager } from "@/components/assets/asset-accessories-manager";
 import { CardDetail, CardHeadline, CardLabel, CardStack, CardTextButton, CardTextLink, CardTitle, CardWithVerbs, RecordCard } from "@/components/ui/record-cards/card";
 import { ChecksCard, type CheckRowData } from "@/components/ui/record-cards/checks";
-import { FactCard, FactGrid } from "@/components/ui/record-cards/facts";
+import { DetailCard, FactCard, FactGrid } from "@/components/ui/record-cards/facts";
 import { identityRows, type IdentityRow } from "@/lib/asset-identity";
 import { cn, focusRing } from "@/lib/utils";
 import { lastScanFact, nowTone, ParentLine, useAssetNow, useOwnerFact, useValueFact, type AssetFact } from "./asset-facts";
@@ -113,26 +114,16 @@ function Facts({ asset, orgId, actions }: { asset: Asset; orgId?: string; action
   );
 }
 
-function IdentityValue({ row }: { row: IdentityRow }) {
-  if (row.href) return <Link href={row.href} className={cn("hover:underline", focusRing)}>{row.value}</Link>;
-  return <span className={row.mono ? "t-mono" : undefined}>{row.value}</span>;
+function identityValue(row: IdentityRow): React.ReactNode {
+  return row.href ? <Link href={row.href} className={cn("hover:underline", focusRing)}>{row.value}</Link> : row.value;
 }
 
 /** Serial, barcode, condition, purchase date and the model's specifications, as one small label / value card. */
 function IdentityCard({ asset }: { asset: Asset }) {
   return (
-    <RecordCard aria-label="Identity" className="space-y-2">
-      <CardTitle>Identity</CardTitle>
-      <dl className="grid gap-x-8 sm:grid-cols-2">
-        {identityRows(asset).map((row, i) => (
-          <div key={`${row.label}-${i}`} className="flex justify-between gap-3 border-t border-line py-1.5 text-table-cell">
-            <dt className="text-muted">{row.label}</dt>
-            <dd className="min-w-0 text-right text-ink"><IdentityValue row={row} /></dd>
-          </div>
-        ))}
-      </dl>
+    <DetailCard title="Identity" columns={2} rows={identityRows(asset).map((row) => ({ label: row.label, value: identityValue(row), mono: row.mono && !row.href }))}>
       <CustomFieldsDisplay entityType="ASSET" values={asset.customFieldValues as Record<string, string> | null | undefined} />
-    </RecordCard>
+    </DetailCard>
   );
 }
 

@@ -7,11 +7,13 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ActivityTimeline } from "@/components/activity/activity-timeline";
 import { CategorySheetHost } from "@/components/assets/category/category-sheet-host";
 import { useDeleteCategory } from "@/components/assets/category/use-delete-category";
-import { Facts, Headline, RecordRows, RecordShell, type RecordRow, type RecordTab } from "@/components/people/record-shell";
+import { Facts, RecordRows, RecordShell, type RecordRow, type RecordTab } from "@/components/people/record-shell";
 import { Button } from "@/components/ui/button";
+import { CardDetail, CardHeadline, CardLabel, CardStack, RecordCard } from "@/components/ui/record-cards/card";
+import { FactCard, FactGrid } from "@/components/ui/record-cards/facts";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useCategories } from "@/hooks/use-categories";
-import { categoryStateWord, modelsWithoutRates, subtreeIds, type CategoryCounts } from "@/lib/category-record-facts";
+import { categoryLead, categoryStateWord, modelsWithoutRates, subtreeIds, type CategoryCounts } from "@/lib/category-record-facts";
 import { categorySheetInitialOf } from "@/lib/category-sheet";
 import { buildCategoryRecordActions } from "@/lib/row-actions/category-record";
 import { equipmentClassLabels } from "@/lib/status-labels";
@@ -67,21 +69,33 @@ function testDefaultsText(c: CategoryDetail): string | null {
   return parts.length ? parts.join(" · ") : null;
 }
 
+/**
+ * Overview on the record-card kit (record cards, 2026-12-11): the lead card says what the header's state word means
+ * (`categoryLead`: `2 models without rates`, `Every model has a rate`, `Empty`) and the description; the fact cards add only what the header can't
+ * (subcategories, the parent as a link, tags, the T&T default its models inherit). An unset fact is absent, never
+ * `Top level` or `None set`.
+ */
 function Overview({ c, unrated }: { c: CategoryDetail; unrated: number }) {
-  const word = categoryStateWord(c._count, unrated);
-  const defaults = testDefaultsText(c);
+  const lead = categoryLead(c._count, unrated);
+  const facts = [
+    { label: "Subcategories", value: c._count.children ? <span className="t-mono">{c._count.children}</span> : null },
+    { label: "Parent", value: c.parent ? <Link className="hover:underline" href={`/assets/categories/${c.parent.id}`}>{c.parent.name}</Link> : null },
+    { label: "Tags", value: c.tags?.length ? c.tags.join(", ") : null },
+    { label: "Test & tag default", value: testDefaultsText(c) },
+  ].filter((f) => f.value != null);
   return (
-    <div className="flex flex-col gap-8">
-      <Headline sub={c.description || undefined}>{word.label}</Headline>
-      <div className="grid gap-8 md:grid-cols-3">
-        {/* The header already counts models and kits and names the parent: these columns add only what it can't
-            (subcategories, the parent as a link, tags, the T&T default). An unset value is absent, never `Top level`
-            or `None set`, and a column with nothing in it is absent (`Facts`). */}
-        <Facts title="Contents" facts={[{ label: "Subcategories", value: c._count.children || null }]} />
-        <Facts title="Place" facts={[{ label: "Parent", value: c.parent ? <Link className="hover:underline" href={`/assets/categories/${c.parent.id}`}>{c.parent.name}</Link> : null }, { label: "Tags", value: c.tags?.join(", ") }]} />
-        <Facts title="Test & tag default" facts={[{ label: "For its models", value: defaults }]} />
-      </div>
-    </div>
+    <CardStack className="max-w-[1080px]">
+      <RecordCard tone="lead" aria-label="Category">
+        <CardLabel>Now</CardLabel>
+        <CardHeadline tone={lead.warn ? "text-warn" : undefined}>{lead.text}</CardHeadline>
+        {c.description ? <CardDetail>{c.description}</CardDetail> : null}
+      </RecordCard>
+      {facts.length ? (
+        <FactGrid columns={Math.min(facts.length, 4) as 1 | 2 | 3 | 4} label="Facts">
+          {facts.map((f) => <FactCard key={f.label} label={f.label} value={f.value} />)}
+        </FactGrid>
+      ) : null}
+    </CardStack>
   );
 }
 

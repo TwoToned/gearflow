@@ -71,8 +71,8 @@ describe("InlineEditablePrice", () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<InlineEditablePrice value={100} onSave={onSave} />);
 
-    expect(screen.getByText("$100.00")).toBeTruthy();
-    fireEvent.click(screen.getByText("$100.00"));
+    expect(screen.getByText("$100")).toBeTruthy();
+    fireEvent.click(screen.getByText("$100"));
     const input = screen.getByLabelText("Unit price") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "150.5" } });
     fireEvent.blur(input);
@@ -84,7 +84,7 @@ describe("InlineEditablePrice", () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<InlineEditablePrice value={100} onSave={onSave} />);
 
-    fireEvent.click(screen.getByText("$100.00"));
+    fireEvent.click(screen.getByText("$100"));
     const input = screen.getByLabelText("Unit price") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "" } });
     fireEvent.blur(input);
@@ -130,8 +130,8 @@ describe("InlineEditableDiscount", () => {
     const onSave = vi.fn();
     render(<InlineEditableDiscount discount={150} discountMode="%" gross={1000} onSave={onSave} />);
 
-    expect(screen.getByText("-$150.00 disc.")).toBeTruthy();
-    fireEvent.click(screen.getByText("-$150.00 disc."));
+    expect(screen.getByText("-$150 disc.")).toBeTruthy();
+    fireEvent.click(screen.getByText("-$150 disc."));
     expect((screen.getByLabelText("Discount") as HTMLInputElement).value).toBe("15");
     expect(screen.getByLabelText("Discount mode").textContent).toBe("%");
   });

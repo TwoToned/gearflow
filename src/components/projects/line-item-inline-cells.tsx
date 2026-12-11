@@ -155,6 +155,12 @@ export interface InlineEditablePriceProps {
   onSave: (next: number | undefined) => Promise<unknown>;
 }
 
+/**
+ * A row's money reads like the row's Total beside it (`LineRow`'s money facts): mono figures, cents only when the
+ * amount has them. A unit price of `$120.00` next to a total of `$120` printed one figure two ways.
+ */
+const ROW_MONEY = { cents: "whenNeeded" } as const;
+
 /** Click-to-edit unit price. Displays via `formatCurrency`; the input is a
  *  bare number (no currency symbol) while editing. */
 export function InlineEditablePrice({ value, disabled, className, onSave }: InlineEditablePriceProps) {
@@ -221,14 +227,14 @@ export function InlineEditablePrice({ value, disabled, className, onSave }: Inli
         startEditing();
       }}
       className={cn(
-        "rounded-sm px-1 -mx-1 tabular-nums",
+        "rounded-sm px-1 -mx-1 font-mono tabular-nums",
         !disabled && "cursor-text hover:bg-elev",
         saving && "opacity-60",
         focusRing,
         className,
       )}
     >
-      {formatCurrency(value)}
+      {formatCurrency(value, undefined, ROW_MONEY)}
     </button>
   );
 }
@@ -472,7 +478,7 @@ export function InlineEditableDiscount({
         className,
       )}
     >
-      -{formatCurrency(Number(discount))} disc.
+      -{formatCurrency(Number(discount), undefined, ROW_MONEY)} disc.
     </button>
   );
 }

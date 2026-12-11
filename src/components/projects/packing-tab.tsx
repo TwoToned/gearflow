@@ -209,7 +209,7 @@ function PackingBody({ projectId, versionId, data }: { projectId: string; versio
         )}
       </PackingDndProvider>
 
-      <p className="t-mono flex flex-wrap justify-between gap-x-4 text-muted">
+      <p className="flex flex-wrap justify-between gap-x-4 text-caption text-muted tabular-nums">
         <span>
           {footer.lines} {footer.lines === 1 ? "line" : "lines"} · {footer.units} {footer.units === 1 ? "unit" : "units"} · {footer.packed} packed in the warehouse
           {active ? ` · ${filtered.length} shown` : ""}

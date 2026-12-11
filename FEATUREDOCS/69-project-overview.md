@@ -252,8 +252,8 @@ next line (the Finance tab's Invoiced tile says `nothing to raise`), never both 
 
 ## When · Where · Who · Money · Recent
 
-`overview/context-cards.tsx` (`OverviewFacts`, `OverviewRecent`). On desktop four quiet cards in a row (a label, ONE
-bold value, one muted line, one link); on a phone one bordered `<dl>` of `label … value` rows (the link is dropped
+`overview/context-cards.tsx` (`OverviewFacts`, `OverviewRecent`). On desktop four quiet cards in a row from `xl`, 2 × 2 below it (never 3 + 1 with
+Money orphaned; a label, ONE bold value, one muted line, one link); on a phone one bordered `<dl>` of `label … value` rows (the link is dropped
 except where the value IS the fix: `Add venue`, `Set dates`). A template shows only Where and Who.
 
 - **When** — `Thu, 31 Dec – Fri, 1 Jan` (`rentalDatesLabel`), then `2 days · no separate job window` (or the job

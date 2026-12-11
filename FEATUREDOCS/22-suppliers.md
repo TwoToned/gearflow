@@ -339,7 +339,7 @@ default is absent); an order with no files says `None yet` once.
   `OverviewHero` is the lead card (overline, headline, lead; `media` puts the crew photo inside it) and, when anything
   needs a look, a `Needs a look` checks card under it (each health row the button to its fix; with none the lead card
   says `allClear`), `FactsBand` / `Column` are small cards side by side (stacked on a phone), `OverviewRows` (`Open jobs n · All 14 jobs ›`, `Open orders`, `Upcoming calls`),
-  `NotesBlock` (a card: `Edit notes` / `Add a note`), `RecentBlock` (`card` on an Overview; the newest four audit rows as muted lines, `History ›` when the record has a History tab; the model, kit and location Overviews and the model rail use the SAME block, never the badged `ActivityTimeline`), and `RailBlock` /
+  `NotesBlock` (a card: `Edit notes` / `Add a note`; every text link on a People record, `LinkButton`, is the card kit's blue `CardTextLink` / `CardTextButton`, never a muted grey word), `RecentBlock` (`card` on an Overview; the newest four audit rows as muted lines, `History ›` when the record has a History tab; the model, kit and location Overviews and the model rail use the SAME block, never the badged `ActivityTimeline`), and `RailBlock` /
   `Line` for the per-record rail. A pay or money fact is passed only when the page has it (absent, never zero).
   An Address column with nothing on file says `No address` (muted), so its `n contacts ›` link never reads as the address.
 - **Rails are tailored**: Client = Account (outstanding, invoiced · jobs), Billing, Billing address; Crew = This week

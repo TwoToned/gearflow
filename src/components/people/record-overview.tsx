@@ -7,7 +7,7 @@ import { Overline, type HealthItem } from "@/components/people/record-shell";
 import { useFormatters } from "@/components/providers/format-provider";
 import { collapseRecent } from "@/lib/recent-activity";
 import { StatusWord } from "@/components/ui/status-word";
-import { CARD_PAD_X, CardDetail, CardHeadline, CardLabel, CardTextButton, CardTitle, RecordCard } from "@/components/ui/record-cards/card";
+import { CARD_PAD_X, CardDetail, CardHeadline, CardLabel, CardTextButton, CardTextLink, CardTitle, RecordCard } from "@/components/ui/record-cards/card";
 import { ChecksCard, type CheckRowData } from "@/components/ui/record-cards/checks";
 import { useEntityActivityLog } from "@/hooks/use-activity-log";
 import type { StatusValue } from "@/lib/primitives/types";
@@ -20,11 +20,13 @@ import { cn } from "@/lib/utils";
  * none of them reads money or pay itself, so a caller who cannot see it simply passes nothing.
  */
 
-/** A muted text link / button that reads as a word (`History ›`, `Edit notes`). */
+/**
+ * A text link / button that reads as a word (`History ›`, `Edit notes`): the record-card kit's own link style
+ * (`CardTextLink` / `CardTextButton`, blue), so a People record's links match its check rows' fixes.
+ */
 export function LinkButton({ children, onClick, href, className }: { children: React.ReactNode; onClick?: () => void; href?: string; className?: string }) {
-  const cls = cn("min-h-9 text-table-cell text-muted hover:text-ink", className);
-  if (href) return <Link href={href} className={cn(cls, "inline-flex items-center")}>{children}</Link>;
-  return <button type="button" onClick={onClick} className={cls}>{children}</button>;
+  if (href) return <CardTextLink href={href} className={className}>{children}</CardTextLink>;
+  return <CardTextButton onClick={onClick} className={className}>{children}</CardTextButton>;
 }
 
 const SEVERITY = { error: "blocking", warning: "warning", neutral: "unknown" } as const;

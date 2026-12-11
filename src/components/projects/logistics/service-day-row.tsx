@@ -88,12 +88,12 @@ export function ServiceDayRow({ s, d }: { s: LogisticsService; d: ServiceRowDeps
     <div data-row-id={s.id} className="group border-t border-line">
       <div
         onClick={(e) => openUnlessControl(e, () => d.onOpen(s))}
-        className={cn(DAY_ROW_GRID, "cursor-pointer px-5 py-3 hover:bg-elev/40", d.selection?.isSelected(s.id) && "bg-select")}
+        className={cn(DAY_ROW_GRID, "cursor-pointer px-5 py-2.5 hover:bg-elev/40", d.selection?.isSelected(s.id) && "bg-select")}
       >
         <SelectBox s={s} selection={d.selection} />
         <span className="t-mono whitespace-nowrap text-ui-text text-ink-2">{whenText(s)}</span>
         <div className="min-w-0">
-          <div className={cn("truncate text-[15px] font-semibold", cancelled ? "text-muted line-through" : "text-ink")}>{s.title}</div>
+          <div className={cn("truncate text-ui-text font-semibold", cancelled ? "text-muted line-through" : "text-ink")}>{s.title}</div>
           <SubLine s={s} venueAddress={d.venueAddress} />
         </div>
         <PeopleCell s={s} open={open} onToggle={() => d.onToggle(s.id)} />
@@ -129,9 +129,9 @@ export function ServicePhoneRow({ s, d }: { s: LogisticsService; d: ServiceRowDe
     <div data-row-id={s.id} className="border-t border-line">
       <div
         onClick={(e) => openUnlessControl(e, () => d.onOpen(s))}
-        className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 px-3.5 py-3"
+        className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 px-4 py-2.5"
       >
-        <span className={cn("truncate text-[15px] font-semibold", s.status === "CANCELLED" ? "text-muted line-through" : "text-ink")}>{s.title}</span>
+        <span className={cn("truncate text-ui-text font-semibold", s.status === "CANCELLED" ? "text-muted line-through" : "text-ink")}>{s.title}</span>
         <span className="flex items-center justify-end gap-1">
           <span className="t-mono text-caption text-ink-2">{startText(s)}</span>
           <RowMenu s={s} menu={d.menuFor(s)} />

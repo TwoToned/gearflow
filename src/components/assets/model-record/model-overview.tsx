@@ -60,7 +60,7 @@ function EarningFact({ model, stock, openTab }: Pick<OverviewProps, "model" | "s
   return (
     <FactCard
       label="Earning"
-      value={data ? <span className="t-mono">{formatCurrency(data.revenue, { cents: "whenNeeded" })}</span> : "…"}
+      value={data ? <span className="t-data">{formatCurrency(data.revenue, { cents: "whenNeeded" })}</span> : "…"}
       missing={!data}
       sub={data ? `${data.projects.length} ${data.projects.length === 1 ? "job" : "jobs"} · last 12 months${perUnit}` : undefined}
       link={<CardTextButton onClick={() => openTab("roi")}>ROI ›</CardTextButton>}
@@ -74,9 +74,9 @@ function ValueFact({ model, onEdit }: Pick<OverviewProps, "model" | "onEdit">) {
   return (
     <FactCard
       label="Value"
-      value={value.replacement ? <><span className="t-mono">{value.replacement}</span> to replace</> : "No value yet"}
+      value={value.replacement ? <><span className="t-data">{value.replacement}</span> to replace</> : "No value yet"}
       missing={!value.replacement}
-      sub={value.monthly ? <>Monthly rate <span className="t-mono">{value.monthly}</span></> : undefined}
+      sub={value.monthly ? <>Monthly rate <span className="t-data">{value.monthly}</span></> : undefined}
       link={onEdit ? <CardTextButton onClick={onEdit}>Edit model</CardTextButton> : undefined}
     />
   );

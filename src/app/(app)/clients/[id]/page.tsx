@@ -246,7 +246,7 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
           <>
             {account ? (
               <RailBlock title="Account">
-                <Line><b className="t-mono">{formatCurrency(unpaid)}</b> <span className="text-muted">outstanding</span></Line>
+                <Line><b className="t-data">{formatCurrency(unpaid)}</b> <span className="text-muted">outstanding</span></Line>
                 <Line><span className="text-muted">{formatCurrency(lifetime)} lifetime · {plural(jobsTotal, "job")}</span></Line>
                 {quoted > 0 && quoted !== lifetime ? <Line><span className="text-muted">{formatCurrency(quoted)} quoted</span></Line> : null}
               </RailBlock>

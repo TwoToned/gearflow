@@ -172,7 +172,7 @@ function SupplierRecord({ params }: { params: Promise<{ id: string }> }) {
         {/* Spend is the job-cost line: the whole column is absent (not zero) without it. */}
         {supplier.spend ? (
           <Column title="Spend" links={<LinkButton onClick={() => goTab("orders")}>Orders ›</LinkButton>}>
-            <Line><b className="t-mono">{formatCurrency(supplier.spend.totalSpend)}</b> <span className="text-muted">· committed</span></Line>
+            <Line><b className="t-data">{formatCurrency(supplier.spend.totalSpend)}</b> <span className="text-muted">· committed</span></Line>
             {spendOrders > 0 ? <Line><span className="text-muted">{plural(spendOrders, "order")} · {formatCurrency(supplier.spend.totalSpend / spendOrders)} average</span></Line> : null}
           </Column>
         ) : null}

@@ -22,9 +22,9 @@ convention:
 
 | | Total public | Agent-reachable | SERVICE-only | Org-read (fails closed for agents) | Unclassified |
 |---|---|---|---|---|---|
-| Queries | 514 | 375 | 133 | 2 | 4 |
+| Queries | 515 | 375 | 134 | 2 | 4 |
 | Mutations | 990 | 481 | 486 | 0 | 23 |
-| **Total** | **1504** | **856** | **619** | **2** | **27** |
+| **Total** | **1505** | **856** | **620** | **2** | **27** |
 
 <!-- reachability-floor: 856 -->
 
@@ -56,7 +56,7 @@ add a redacted sibling, or record as permanently denied with a reason.
 |---|---|
 | `activityLogWrites` | 2 |
 | `apiIdempotency` | 4 |
-| `apiKeys` | 10 |
+| `apiKeys` | 11 |
 | `apiRequestLog` | 3 |
 | `availabilityCheck` | 1 |
 | `backfillClientContacts` | 1 |
@@ -125,6 +125,7 @@ fails the build otherwise.
 
 | Operation | Reason |
 |---|---|
+| `apiKeys.authLookupByTokenHash` | The API key management surface itself must not be self-servable by an API key (privilege escalation risk). |
 | `apiKeys.getByRefreshTokenHash` | The API key management surface itself must not be self-servable by an API key (privilege escalation risk). |
 | `apiKeys.getByTokenHash` | The API key management surface itself must not be self-servable by an API key (privilege escalation risk). |
 | `apiKeys.list` | The API key management surface itself must not be self-servable by an API key (privilege escalation risk). |

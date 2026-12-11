@@ -1,17 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ActorContext } from "./actor-context";
 
-// ApiKey lookup + org kill-switch are Convex now; org existence + acting-user
-// name stay on Postgres. The Convex query mock dispatches by args shape:
-// `{ tokenHash }` → key lookup, `{ organizationId }` → org-settings (kill switch).
+// ApiKey lookup + org kill-switch are Convex now, ONE query
+// (`apiKeys.authLookupByTokenHash` → `{ key, apiKillSwitchAt }`); org existence +
+// acting-user name stay on Postgres. The two mocks below stand in for the two
+// halves that query reads, and every `{ tokenHash }` query counts as one round trip.
 const getByTokenHash = vi.fn();
 const getOrgSettings = vi.fn();
 const touchLastUsed = vi.fn();
+const convexQueries = vi.fn();
 vi.mock("@/lib/convex-client", () => ({
   getConvexClient: vi.fn(async () => ({
-    query: (_ref: unknown, args: Record<string, unknown>) => {
-      if (args && "tokenHash" in args) return getByTokenHash(args);
-      if (args && "organizationId" in args) return getOrgSettings(args);
+    query: async (_ref: unknown, args: Record<string, unknown>) => {
+      convexQueries(args);
+      if (args && "tokenHash" in args) {
+        const key = await getByTokenHash(args);
+        if (!key) return null;
+        const settings = await getOrgSettings({ organizationId: key.organizationId });
+        return { key, apiKillSwitchAt: settings?.apiKillSwitchAt ?? null };
+      }
       return undefined;
     },
     mutation: (_ref: unknown, args: unknown) => {
@@ -40,6 +47,7 @@ import {
   isScopeGranted,
   assertScopesWithinActor,
 } from "@/lib/api-key";
+import { clearApiKeyActorCache, API_KEY_ACTOR_TTL_MS } from "@/lib/api-key-actor-cache";
 
 // A Convex-shaped apiKey doc (epoch-ms dates; org/user resolved separately).
 function keyRow(overrides: Record<string, unknown> = {}) {
@@ -57,6 +65,7 @@ function keyRow(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearApiKeyActorCache();
   orgFindUnique.mockResolvedValue({ id: "org_1" });
   getOrgSettings.mockResolvedValue({ apiKillSwitchAt: undefined });
   userFindUnique.mockResolvedValue({ name: "Ada" });
@@ -197,6 +206,64 @@ describe("getApiKeyActorContext — validation + resolution", () => {
     getByTokenHash.mockResolvedValue(keyRow());
     userFindUnique.mockResolvedValue(null);
     await expect(getApiKeyActorContext("x")).rejects.toMatchObject({ code: "KEY_INACTIVE" });
+  });
+
+  it("reads the key and the kill switch in ONE Convex round trip", async () => {
+    getByTokenHash.mockResolvedValue(keyRow());
+    await getApiKeyActorContext("x");
+    expect(convexQueries).toHaveBeenCalledTimes(1);
+  });
+
+  it("reuses a positive org/user answer within the TTL, but re-reads the key every call", async () => {
+    getByTokenHash.mockResolvedValue(keyRow());
+    await getApiKeyActorContext("x");
+    await getApiKeyActorContext("x");
+    expect(orgFindUnique).toHaveBeenCalledTimes(1);
+    expect(userFindUnique).toHaveBeenCalledTimes(1);
+    expect(getByTokenHash).toHaveBeenCalledTimes(2);
+
+    // A revoke still lands on the very next call: the key is never cached.
+    getByTokenHash.mockResolvedValue(keyRow({ revokedAt: Date.now() }));
+    await expect(getApiKeyActorContext("x")).rejects.toMatchObject({ code: "KEY_INACTIVE" });
+    // So does the kill switch.
+    getByTokenHash.mockResolvedValue(keyRow());
+    getOrgSettings.mockResolvedValue({ apiKillSwitchAt: Date.now() });
+    await expect(getApiKeyActorContext("x")).rejects.toMatchObject({ code: "ORG_KILL_SWITCH" });
+  });
+
+  it("re-reads org/user once the TTL has passed", async () => {
+    vi.useFakeTimers();
+    try {
+      getByTokenHash.mockResolvedValue(keyRow());
+      await getApiKeyActorContext("x");
+      vi.advanceTimersByTime(API_KEY_ACTOR_TTL_MS + 1);
+      await getApiKeyActorContext("x");
+      expect(orgFindUnique).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("never caches a failing answer: an archived org fails on every call", async () => {
+    getByTokenHash.mockResolvedValue(keyRow());
+    orgFindUnique.mockResolvedValue({ id: "org_1", archivedAt: new Date() });
+    await expect(getApiKeyActorContext("x")).rejects.toMatchObject({ code: "ORG_ARCHIVED" });
+    await expect(getApiKeyActorContext("x")).rejects.toMatchObject({ code: "ORG_ARCHIVED" });
+    expect(orgFindUnique).toHaveBeenCalledTimes(2);
+  });
+
+  it("stamps lastUsedAt only when the stored stamp is a minute old or absent", async () => {
+    getByTokenHash.mockResolvedValue(keyRow({ lastUsedAt: undefined }));
+    await getApiKeyActorContext("x");
+    expect(touchLastUsed).toHaveBeenCalledTimes(1);
+
+    getByTokenHash.mockResolvedValue(keyRow({ lastUsedAt: Date.now() - 5_000 }));
+    await getApiKeyActorContext("x");
+    expect(touchLastUsed).toHaveBeenCalledTimes(1);
+
+    getByTokenHash.mockResolvedValue(keyRow({ lastUsedAt: Date.now() - 61_000 }));
+    await getApiKeyActorContext("x");
+    expect(touchLastUsed).toHaveBeenCalledTimes(2);
   });
 });
 

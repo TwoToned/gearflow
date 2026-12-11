@@ -778,6 +778,33 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "apiKeys.authLookupByTokenHash",
+    "module": "apiKeys",
+    "fn": "authLookupByTokenHash",
+    "kind": "query",
+    "guard": "service",
+    "resource": null,
+    "action": null,
+    "scopePairs": [],
+    "agentReachable": false,
+    "args": [
+      {
+        "name": "tokenHash",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "ae509fe4bbe41e6f",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": "denied",
+    "deniedReason": "The API key management surface itself must not be self-servable by an API key (privilege escalation risk)."
+  },
+  {
     "operation": "apiKeys.create",
     "module": "apiKeys",
     "fn": "create",
@@ -78454,9 +78481,9 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1504,
+  total: 1505,
   agentReachable: 856,
-  queries: 514,
+  queries: 515,
   mutations: 990,
   agentReachableQueries: 375,
   agentReachableMutations: 481,

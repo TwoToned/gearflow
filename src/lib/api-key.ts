@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "crypto";
-import { prisma } from "./prisma";
 import { getConvexClient } from "./convex-client";
+import { loadKeyOrgAndUser, shouldTouchLastUsed } from "./api-key-actor-cache";
 import { api } from "../../convex/_generated/api";
 import { hasScope, isScopeGranted, parseScopes } from "../../convex/lib/scopes";
 import type { ActorContext } from "./actor-types";
@@ -144,9 +144,11 @@ export async function getApiKeyActorContext(
 ): Promise<ActorContext> {
   const tokenHash = hashApiKey(rawToken);
 
-  // ApiKey lookup is Convex-native now (by_tokenHash — the token IS the credential).
+  // ONE Convex round trip: the key (by_tokenHash — the token IS the credential)
+  // plus its org's API kill switch, both read live on every call.
   const convex = await getConvexClient();
-  const key = await convex.query(api.apiKeys.getByTokenHash, { tokenHash });
+  const lookup = await convex.query(api.apiKeys.authLookupByTokenHash, { tokenHash });
+  const key = lookup?.key;
 
   if (!key) {
     throw new ApiKeyAuthError("INVALID_KEY", "Invalid API key.");
@@ -162,23 +164,18 @@ export async function getApiKeyActorContext(
       throw new ApiKeyAuthError("KEY_EXPIRED", "This API key has expired.");
     }
   }
+  if (lookup.apiKillSwitchAt) {
+    throw new ApiKeyAuthError(
+      "ORG_KILL_SWITCH",
+      "API access is disabled for this organization.",
+    );
+  }
 
   // Org existence + acting-user name stay on Postgres (Better-Auth `organization`
-  // / `user`, which remain). The kill-switch moved to the Convex org-settings row
-  // (Phase 1 inversion) — it gates ALL keys for the org instantly.
-  const [org, actingUser, orgSettings] = await Promise.all([
-    prisma.organization.findUnique({
-      where: { id: key.organizationId },
-      select: { id: true, archivedAt: true },
-    }),
-    prisma.user.findUnique({
-      where: { id: key.actingUserId },
-      select: { name: true },
-    }),
-    (await getConvexClient()).query(api.orgSettings.getByOrg, {
-      organizationId: key.organizationId,
-    }),
-  ]);
+  // / `user`, which remain), served through a short positive-only cache
+  // (api-key-actor-cache.ts): a miss, a missing row or an archived org is always
+  // a live read.
+  const { org, actingUser } = await loadKeyOrgAndUser(key.organizationId, key.actingUserId);
   // FAIL CLOSED: the old Postgres FK cascade auto-deleted a key when its org or acting
   // user was deleted. Convex has no cascade, so a key can outlive them — reject rather
   // than authenticate a phantom actor against a missing org/user.
@@ -188,18 +185,11 @@ export async function getApiKeyActorContext(
   // Third of three archived-org guards (#1075, A5 — the other two are
   // resolveActiveOrganizationId and definePayload). The agent/API-key path
   // mints its own token independent of the Better Auth session, so it needs
-  // its own check — same shape as the kill switch above, reusing the org row
-  // this function already fetches (no extra round trip).
+  // its own check.
   if (org.archivedAt) {
     throw new ApiKeyAuthError(
       "ORG_ARCHIVED",
       "This organization has been archived.",
-    );
-  }
-  if (orgSettings?.apiKillSwitchAt) {
-    throw new ApiKeyAuthError(
-      "ORG_KILL_SWITCH",
-      "API access is disabled for this organization.",
     );
   }
   if (!actingUser) {
@@ -210,7 +200,11 @@ export async function getApiKeyActorContext(
   }
 
   // Best-effort last-used stamp for observability. Never block or fail auth on it.
-  convex.mutation(api.apiKeys.touchLastUsed, { id: key.id }).catch(() => {});
+  // Throttled: a write per call re-invalidated this very key row's cached read in
+  // Convex and queued a mutation (p50 1.3 s) on every API/MCP request.
+  if (shouldTouchLastUsed(key.lastUsedAt, Date.now())) {
+    convex.mutation(api.apiKeys.touchLastUsed, { id: key.id }).catch(() => {});
+  }
 
   return {
     organizationId: key.organizationId,

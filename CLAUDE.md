@@ -1209,7 +1209,10 @@ phase, which existing words come first (the quote reads, `deriveInvoicingState`
 / `invoicingMoneyWords`, `readinessVerdict` and a check's own `fix`), so never
 give it a rule of its own. Every read happens ONCE in `OverviewTab` and is handed
 down (readiness, quote, invoicing), so the Now card and the facts can't disagree
-and the one-shot double-booking read runs once. **There is no tile strip
+and the one-shot double-booking read runs once. While the Now card shows its red
+primary, the header's `Advance to …` is the quiet `line` button (`onNowPrimaryShown`
+→ the page's `advanceQuiet`, Overview only; one red verb per screen) — never re-derive
+that from `jobNow` in the page. **There is no tile strip
 and no margin on Overview**: Equipment / Services / Crew / Total and margin live
 on the tab that owns each (Equipment's footer + `Show margin`, Logistics'
 footer + show cost, Finance's summary) — don't add tiles back. The readiness

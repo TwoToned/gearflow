@@ -296,8 +296,18 @@ except where the value IS the fix: `Add venue`, `Set dates`). A template shows o
 | Site contact email | the rail's Team panel and the edit sheet (the Who line keeps name + phone) |
 | Recent (four lines) | folded to one line; the four lines when opened |
 
-**Not changed:** the job header (`job-header.tsx` / `DetailHeader`), including its `Advance to …` primary; the job
-context rail on every other tab; every readiness rule and read.
+**One red verb per screen (owner ruling, 2026-12-11).** The header's `Advance to …` is still there on every tab
+(the phone needs it inline under the progress line), but on Overview, while the Now card shows its own red primary,
+it renders as the quiet `line` button. The Now card says so through `NowCard`'s `onPrimaryShown`: a tiny marker
+mounted beside the primary INSIDE its permission gate reports `true` on mount and `false` on unmount, so a primary
+the caller can't use (absent) never quiets anything. `OverviewTab` passes it up as `onNowPrimaryShown`; the page keeps
+the flag and hands `advanceQuiet={activeTab === "overview" && nowPrimaryShown}` to `JobHeader`, which sets
+`DetailHeader`'s additive `primary.quiet`. It reads the same `jobNow` result the card renders, never a second
+derivation. Every other tab, and an Overview whose Now card has no primary (a cancelled job, a closed-out one), keeps
+the red Advance.
+
+**Not changed:** the rest of the job header (`job-header.tsx` / `DetailHeader`); the job context rail on every other
+tab; every readiness rule and read.
 
 ## Keep · move · remove (UX Phase 7, history)
 

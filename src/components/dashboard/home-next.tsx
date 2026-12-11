@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useFormatters } from "@/components/providers/format-provider";
 import { Skeleton } from "@/components/ui/skeleton";
-import { HomeCard, QuietLink } from "@/components/dashboard/home-parts";
+import { HomeCard } from "@/components/dashboard/home-parts";
+import { CardTextLink } from "@/components/ui/record-cards/card";
 import type { HomeData, HomeUpcomingJob } from "@/components/dashboard/use-home-data";
 import { DASHBOARD_LINKS, canOpenLink } from "@/lib/dashboard-links";
 import { formatDayMonthParts } from "@/lib/formatters";
@@ -22,21 +23,21 @@ function NextRow({ job, compact }: { job: HomeUpcomingJob; compact: boolean }) {
   return (
     <Link
       href={`/projects/${job.id}`}
-      className={cn("group flex min-h-11 items-center rounded-sm text-ink", compact ? "gap-3" : "gap-3.5", focusRing)}
+      className={cn("group flex min-h-11 items-center rounded-sm text-ink", "gap-3", focusRing)}
     >
       <span
         aria-hidden
         className={cn(
           "flex flex-none flex-col items-center justify-center rounded-[10px] bg-elev",
-          compact ? "h-[52px] w-11" : "h-[60px] w-14",
+          compact ? "h-11 w-10" : "h-12 w-11",
         )}
       >
-        <span className={cn("font-display font-extrabold leading-none tabular-nums", compact ? "text-[20px]" : "text-[22px]")}>{day}</span>
-        <span className="text-[12px] text-muted">{month}</span>
+        <span className={cn("font-display font-extrabold leading-none tabular-nums", "text-section-header")}>{day}</span>
+        <span className="text-badge text-muted">{month}</span>
       </span>
       <span className="min-w-0">
-        <span className={cn("block truncate font-semibold group-hover:underline", compact ? "text-[15px]" : "text-[16px]")}>{job.name}</span>
-        <span className={cn("block text-muted", compact ? "text-[13px]" : "text-[14px]")}>
+        <span className={cn("block truncate font-semibold group-hover:underline", "text-ui-text")}>{job.name}</span>
+        <span className={cn("block text-muted", "text-caption")}>
           {range} · {jobStatusLabel(job.status)}
         </span>
       </span>
@@ -54,7 +55,7 @@ export function HomeNext({ data, compact }: { data: HomeData; compact: boolean }
     return (
       <HomeCard title="Next" compact={compact}>
         <div className="space-y-2 pb-2" aria-busy="true" aria-label="Loading what goes out next">
-          <Skeleton className="h-[60px] w-full" />
+          <Skeleton className="h-12 w-full" />
         </div>
       </HomeCard>
     );
@@ -63,17 +64,17 @@ export function HomeNext({ data, compact }: { data: HomeData; compact: boolean }
   return (
     <HomeCard title="Next" compact={compact}>
       {next.rows.length > 0 && (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2">
           {next.rows.map((job) => (
             <NextRow key={job.id} job={job} compact={compact} />
           ))}
         </div>
       )}
-      <p className="text-[14px] text-muted">{nextTail({ shown: next.rows.length, more: next.more, moreIsFloor: next.moreIsFloor })}</p>
+      <p className="text-table-cell text-muted">{nextTail({ shown: next.rows.length, more: next.more, moreIsFloor: next.moreIsFloor })}</p>
       {canSchedule && (
-        <QuietLink href={DASHBOARD_LINKS.schedule.href} title={DASHBOARD_LINKS.schedule.tip} className={compact ? "mb-2" : undefined}>
+        <CardTextLink href={DASHBOARD_LINKS.schedule.href} title={DASHBOARD_LINKS.schedule.tip} className={cn("self-start", compact && "mb-2")}>
           Schedule ›
-        </QuietLink>
+        </CardTextLink>
       )}
     </HomeCard>
   );

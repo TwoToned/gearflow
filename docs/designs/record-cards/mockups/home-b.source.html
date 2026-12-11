@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home B · Out, next, waiting on</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/rvlt/components/bundle.css">
+<script src="ds/rvlt/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"Archivo";src:url(ds/rvlt/fonts/Archivo-Variable.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"Hanken Grotesk";src:url(ds/rvlt/fonts/HankenGrotesk-Variable.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"Geist Mono";src:url(ds/rvlt/fonts/GeistMono-Variable.woff2) format("woff2");font-weight:100 900}
+body{margin:0;background:#141210}
+a{color:#7fa6f2}a:hover{color:#a9c3f7}
+.mono{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.disp{font-family:Archivo,sans-serif}
+</style>
+</helmet>
+<div style="width:100%;min-height:1000px;box-sizing:border-box;background:#141210;color:#f5efe2;font-family:'Hanken Grotesk',system-ui,sans-serif;padding:32px 32px 56px">
+<div style="max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:28px">
+
+<header style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="font-size:14px;color:#a89e8c">Friday 11 December</div>
+<h1 class="disp" style="margin:0;font-size:34px;font-weight:800;line-height:1.1">A quiet floor, 57 items late back</h1>
+</div>
+<x-import component-from-global-scope="Rvlt.Button">+ New job</x-import>
+</header>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;align-items:start">
+
+<section aria-labelledby="c1" style="border:1px solid #332c24;border-radius:14px;background:#211c17;padding:20px;display:flex;flex-direction:column;gap:16px">
+<h2 id="c1" class="disp" style="margin:0;font-size:20px;font-weight:800">Out now</h2>
+<div style="display:flex;flex-direction:column;gap:4px">
+<div class="disp" style="font-size:44px;font-weight:800;line-height:1">0 jobs</div>
+<div style="font-size:15px;color:#a89e8c">Nothing is on a live job today</div>
+</div>
+<div style="border-top:1px solid #332c24;padding-top:14px;display:flex;flex-direction:column;gap:6px">
+<div style="font-size:16px;font-weight:600;color:#f0656b">57 items late back</div>
+<div style="font-size:14px;color:#a89e8c">Their jobs have ended · 1 is on a closed job</div>
+<a href="#" style="font-size:14px;text-decoration:none">Chase returns ›</a>
+</div>
+<div style="font-size:14px;color:#a89e8c"><span class="mono" style="color:#cdc4b2">52 of 148</span> gear items are out of the building</div>
+</section>
+
+<section aria-labelledby="c2" style="border:1px solid #332c24;border-radius:14px;background:#211c17;padding:20px;display:flex;flex-direction:column;gap:16px">
+<h2 id="c2" class="disp" style="margin:0;font-size:20px;font-weight:800">Next</h2>
+<div style="display:flex;gap:14px;align-items:center">
+<div style="width:56px;height:60px;border-radius:10px;background:#2b241d;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none"><span class="disp" style="font-size:22px;font-weight:800;line-height:1">31</span><span style="font-size:12px;color:#a89e8c">Dec</span></div>
+<div style="min-width:0"><div style="font-size:16px;font-weight:600">Brag NYE Console Hire</div><div style="font-size:14px;color:#a89e8c">Thu 31 Dec – Fri 1 Jan · Quoted</div></div>
+</div>
+<div style="font-size:14px;color:#a89e8c">Nothing else in the next 3 weeks.</div>
+<a href="#" style="font-size:14px;text-decoration:none">Schedule ›</a>
+</section>
+
+<section aria-labelledby="c3" style="border:1px solid #332c24;border-radius:14px;background:#211c17;padding:20px;display:flex;flex-direction:column;gap:14px">
+<h2 id="c3" class="disp" style="margin:0;font-size:20px;font-weight:800">Waiting on</h2>
+<div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:baseline">
+<span style="font-size:13px;color:#a89e8c;width:58px">Clients</span><span style="font-size:15px">1 quote · Brag <span class="mono">$337.15</span></span>
+</div>
+<div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:baseline;border-top:1px solid #332c24;padding-top:12px">
+<span style="font-size:13px;color:#a89e8c;width:58px">Money</span><span style="font-size:15px;color:#eba53a">1 invoice overdue · <span class="mono">$1,054</span></span>
+</div>
+<div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:baseline;border-top:1px solid #332c24;padding-top:12px">
+<span style="font-size:13px;color:#a89e8c;width:58px">Crew</span><span style="font-size:15px">2 offers with no answer</span>
+</div>
+<a href="#" style="font-size:14px;text-decoration:none">Open each ›</a>
+</section>
+</div>
+
+<div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center;border-top:1px solid #332c24;padding-top:16px;font-size:14px;color:#a89e8c">
+<span>Finish setup · 6 of 8 ›</span>
+<span>6 crew booked</span>
+<span>9 returns in the last 3 days ›</span>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

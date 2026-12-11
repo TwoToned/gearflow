@@ -11,8 +11,8 @@ import { cn, focusRing } from "@/lib/utils";
 function WaitingRowDesktop({ row }: { row: WaitingRow }) {
   const body = (
     <>
-      <span className="text-[13px] text-muted">{row.label}</span>
-      <span className={cn("min-w-0 text-[15px]", row.tone === "warning" ? "text-warn" : "text-ink")}>
+      <span className="text-caption text-muted">{row.label}</span>
+      <span className={cn("min-w-0 text-ui-text", row.tone === "warning" ? "text-warn" : "text-ink")}>
         <span className="group-hover:underline">
           {row.count} {row.noun}
         </span>
@@ -23,7 +23,7 @@ function WaitingRowDesktop({ row }: { row: WaitingRow }) {
       </span>
     </>
   );
-  const cls = "grid min-h-11 grid-cols-[64px_minmax(0,1fr)_12px] items-center gap-3 border-t border-line pt-2 first:border-t-0 first:pt-0";
+  const cls = "grid min-h-11 grid-cols-[56px_minmax(0,1fr)_12px] md:min-h-10 items-center gap-3 border-t border-line pt-2 first:border-t-0 first:pt-0";
   if (!row.link) return <div className={cls}>{body}</div>;
   return (
     <Link href={row.link.href} title={row.link.tip} className={cn("group rounded-sm", cls, focusRing)}>
@@ -47,7 +47,7 @@ export function HomeWaitingOn({ data, compact }: { data: HomeData; compact: bool
           <Skeleton className="h-5 w-full" />
         </div>
       ) : rows.length === 0 ? (
-        <p className={cn("text-[14px] text-muted", compact && "pb-3")}>Nothing is waiting on anyone.</p>
+        <p className={cn("text-table-cell text-muted", compact && "pb-3")}>Nothing is waiting on anyone.</p>
       ) : compact ? (
         rows.map((r) => <CompactRow key={r.key} href={r.link?.href} title={r.link?.tip} count={r.count} noun={r.noun} sub={r.fact} tone={r.tone} />)
       ) : (

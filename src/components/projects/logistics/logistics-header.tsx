@@ -19,7 +19,7 @@ import { money } from "./service-cells";
 
 function HeadlineText({ h, onNeeds }: { h: LogisticsHeadline; onNeeds: () => void }) {
   return (
-    <h2 className="font-display text-[28px] font-extrabold leading-tight text-ink max-md:text-[22px]">
+    <h2 className="t-card-headline text-ink">
       {h.title}
       {h.needs && (
         <>
@@ -68,7 +68,7 @@ function SubLine({ site, totals }: { site: SiteLine; totals: TotalLine[] }) {
     ...words.map((w) => <span key={w} className="t-data">{w}</span>),
   ].filter(Boolean);
   return (
-    <p className="text-[15px] text-ink-2 max-md:text-ui-text">
+    <p className="text-ui-text text-ink-2">
       {parts.map((p, i) => (
         <span key={i}>{i > 0 && " · "}{p}</span>
       ))}
@@ -88,7 +88,7 @@ export function LogisticsHeader({
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex min-w-0 flex-col gap-1">
         {headline && <HeadlineText h={headline} onNeeds={onNeeds} />}
         <SubLine site={site} totals={totals} />
       </div>

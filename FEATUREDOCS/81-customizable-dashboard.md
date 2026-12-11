@@ -7,6 +7,12 @@ next, and who are we waiting on" (DESIGN.md, "a surface answers, it never dumps"
 per-user drag-and-resize widget board (2026-12-11, owner-approved direction B); see "What happened to
 the widget board" below. The file keeps its old name so existing links still resolve.
 
+**On the record-card kit, one size smaller (2026-12-11).** The three cards are the shared kit's `RecordCard` with a
+15px `CardTitle` (was a 20px display title), Out now's figure is `CardFigure` (28px, was 44px), rows are 14px, the
+Next date block is 44–48px, the phone's compact-row figure 18px, and the quiet links are `CardTextLink`. Gaps are
+12–16px. Words, reads and gates are unchanged (DESIGN.md "Record cards, one size smaller"); sizes quoted below are
+the first ship's.
+
 ## The page
 
 `src/app/(app)/dashboard/page.tsx` composes four blocks, top to bottom. Every figure comes from a read

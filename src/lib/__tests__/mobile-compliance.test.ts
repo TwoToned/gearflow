@@ -367,7 +367,9 @@ describe("UX Phase 7 — the job Overview's text links are 44px tap targets on a
   });
 
   it("every Overview text link and button carries it (PM +, Logistics ›, and n more ›, see what changed ›, directions)", () => {
-    expect(src("components/projects/overview/overview-parts.tsx")).toMatch(/const LINK = "tap-area /);
+    // The Overview's quiet links are the record-card kit's `CardTextButton` / `CardTextLink`.
+    expect(src("components/ui/record-cards/card.tsx")).toMatch(/const LINK = "tap-area /);
+    expect(src("components/projects/overview/context-cards.tsx")).toMatch(/CardTextButton/);
   });
 
   it("the cancelled notice's Delete job… carries it", () => {
@@ -380,13 +382,15 @@ describe("Home B — Home's rows and quiet words are 44px tap targets on a phone
   const HOME = "components/dashboard";
 
   it("the quiet words (Chase returns ›, Schedule ›, the footer, the setup panel's Dismiss) use the shared tap-area", () => {
-    expect(src(`${HOME}/home-parts.tsx`)).toMatch(/cn\("tap-area self-start /);
+    // Chase returns ›, Schedule › and the footer's returns link are the kit's `CardTextLink` (tap-area).
+    expect(src("components/ui/record-cards/card.tsx")).toMatch(/const LINK = "tap-area /);
+    for (const f of ["home-out-now.tsx", "home-next.tsx", "home-footer.tsx"]) expect(src(`${HOME}/${f}`)).toMatch(/<CardTextLink /);
     expect(src(`${HOME}/home-footer.tsx`)).toMatch(/cn\("tap-area /);
     expect(src(`${HOME}/setup-panel.tsx`)).toMatch(/cn\("tap-area ml-auto /);
   });
 
   it("every Home row link is at least 44px tall (compact rows, Next rows, Waiting on rows, setup rows)", () => {
-    expect(src(`${HOME}/home-parts.tsx`)).toMatch(/grid min-h-11 grid-cols-\[48px_/);
+    expect(src(`${HOME}/home-parts.tsx`)).toMatch(/grid min-h-11 grid-cols-\[40px_/);
     expect(src(`${HOME}/home-next.tsx`)).toMatch(/\("group flex min-h-11 /);
     expect(src(`${HOME}/home-waiting-on.tsx`)).toMatch(/"grid min-h-11 /);
     expect(src(`${HOME}/setup-panel.tsx`)).toMatch(/className=\{cn\("flex min-h-11 /);

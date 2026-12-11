@@ -1754,6 +1754,11 @@ can't both spend the same rotating refresh token.
 
 ## The job Finance tab (the Ledger layout, 2026-12-10)
 
+**On the record-card kit, one size smaller (2026-12-11).** The money line is a `lead` `RecordCard` with the kit's
+`CardFigure` (28px, was 32px) and `StageStrip` (the four steps); the next step is an `inset` `RecordCard`; the
+stale-pricing notice is the kit's `NoticeCard`; `Documents` is a 15px `CardTitle`. Words, verbs and gates are
+unchanged (DESIGN.md "Record cards, one size smaller").
+
 `FinanceTabSlot` (`src/components/projects/job-tab-slots.tsx`) composes, top to bottom. It replaced
 UX Phase 10's four position tiles and Quotes / Invoices words-switch (`?fin=` is gone), which said
 the total four times and the same "nothing invoiced yet" fact three ways.

@@ -14,6 +14,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { NoticeCard } from "@/components/ui/record-cards/card";
 import { useProjectPricingStaleness, useRecalcAutoPricedLines, type PricingStaleness } from "@/hooks/use-billing-summary";
 import { billingSummaryLabel } from "@/lib/billing-derivation";
 import { showError } from "@/lib/show-error";
@@ -63,14 +64,15 @@ export function StalePricingBanner({ projectId, orgId, quoteOut = null }: StaleP
   const consequence = quoteOut != null ? ` v${quoteOut} went out at the old price, so repricing means sending the client a new version.` : "";
   // One look with the quote-drift notice: a warn left rule, the sentence, one quiet verb.
   return (
-    <div role="note" className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border-l-[3px] border-l-warn bg-warn-soft px-3 py-2 text-sm text-warn">
-      <span className="min-w-0 flex-[1_1_320px]">
-        {stalePricingSentence(staleness)}
-        {consequence}
-      </span>
-      <Button variant="line" size="sm" className="shrink-0" loading={recalculating} onClick={handleRecalculate}>
-        {job ? `Reprice for ${job}` : "Reprice"}
-      </Button>
-    </div>
+    <NoticeCard
+      action={
+        <Button variant="line" size="sm" loading={recalculating} onClick={handleRecalculate}>
+          {job ? `Reprice for ${job}` : "Reprice"}
+        </Button>
+      }
+    >
+      {stalePricingSentence(staleness)}
+      {consequence}
+    </NoticeCard>
   );
 }

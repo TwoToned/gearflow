@@ -13,6 +13,7 @@ import { ProjectInvoiceLedger } from "@/components/projects/finance/project-invo
 import { useProjectVersion } from "@/components/projects/project-version-context";
 import { formatCurrency } from "@/lib/formatters";
 import { ChevronRight } from "lucide-react";
+import { CardTitle } from "@/components/ui/record-cards/card";
 
 /**
  * The Finance tab's pieces (UX Phase 10, spec §8b), composed by
@@ -75,9 +76,7 @@ export function FinanceDocuments({
   const invoicesFirst = (invoices?.length ?? 0) > 0;
   return (
     <section aria-labelledby="finance-documents" className="space-y-3">
-      <h2 id="finance-documents" className="font-display text-section-header font-bold text-ink">
-        Documents
-      </h2>
+      <CardTitle id="finance-documents">Documents</CardTitle>
       <div className="space-y-4">
         {invoicesFirst ? invoiceRows : quoteRows}
         {invoicesFirst ? quoteRows : invoiceRows}
@@ -94,15 +93,15 @@ export function FinanceDocuments({
 export function FinanceBreakdown({ total, taxAmount, children }: { total: number | null; taxAmount: number | null; children: React.ReactNode }) {
   const parts = total != null && taxAmount != null ? `${formatCurrency(total - taxAmount)} + GST ${formatCurrency(taxAmount)}` : null;
   return (
-    <details className="group rounded-[var(--radius)] border border-line bg-paper-2">
-      <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 max-md:px-4 [&::-webkit-details-marker]:hidden">
+    <details className="group rounded-[var(--r)] border border-line bg-paper-2">
+      <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 md:px-5 [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-2 text-ui-text font-semibold text-ink">
           <ChevronRight className="size-4 text-muted transition-transform group-open:rotate-90" aria-hidden="true" />
           {total != null ? `What makes up ${formatCurrency(total)}` : "Breakdown"}
         </span>
         {parts ? <span className="text-caption tabular-nums text-ink-2">{parts}</span> : null}
       </summary>
-      <div className="space-y-4 border-t border-line px-5 py-4 max-md:px-4">{children}</div>
+      <div className="space-y-4 border-t border-line px-4 py-3.5 md:px-5 md:py-4">{children}</div>
     </details>
   );
 }

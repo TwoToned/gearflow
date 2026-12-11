@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home A · phone</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/rvlt/components/bundle.css">
+<script src="ds/rvlt/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"Archivo";src:url(ds/rvlt/fonts/Archivo-Variable.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"Hanken Grotesk";src:url(ds/rvlt/fonts/HankenGrotesk-Variable.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"Geist Mono";src:url(ds/rvlt/fonts/GeistMono-Variable.woff2) format("woff2");font-weight:100 900}
+body{margin:0;background:#141210}
+a{color:#7fa6f2}a:hover{color:#a9c3f7}
+.mono{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.disp{font-family:Archivo,sans-serif}
+</style>
+</helmet>
+<div style="width:390px;height:1000px;box-sizing:border-box;background:#141210;color:#f5efe2;font-family:'Hanken Grotesk',system-ui,sans-serif;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #332c24">
+<span class="disp" style="font-size:17px;font-weight:800">Home</span>
+<span style="font-size:13px;color:#a89e8c">Fri 11 Dec</span>
+</div>
+<div style="flex:1;padding:20px 16px;display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;flex-direction:column;gap:6px">
+<h1 class="disp" style="margin:0;font-size:30px;font-weight:800;line-height:1.1">4 things need you</h1>
+<div style="font-size:15px;color:#cdc4b2">Nothing goes out today. Next out: Brag NYE, Thu 31 Dec.</div>
+</div>
+
+<div style="border:1px solid #332c24;border-radius:14px;background:#211c17;overflow:hidden">
+<a href="#" style="display:grid;grid-template-columns:48px minmax(0,1fr) 12px;gap:12px;align-items:center;padding:14px 16px;min-height:44px;text-decoration:none;color:#f5efe2">
+<span class="disp" style="font-size:24px;font-weight:800;color:#f0656b;text-align:right">57</span>
+<span><span style="display:block;font-size:15px;font-weight:600">items are back late</span><span style="display:block;font-size:13px;color:#a89e8c">1 is on a closed job</span></span>
+<span style="color:#a89e8c">›</span></a>
+<a href="#" style="display:grid;grid-template-columns:48px minmax(0,1fr) 12px;gap:12px;align-items:center;padding:14px 16px;border-top:1px solid #332c24;text-decoration:none;color:#f5efe2">
+<span class="disp" style="font-size:24px;font-weight:800;color:#eba53a;text-align:right">1</span>
+<span><span style="display:block;font-size:15px;font-weight:600">invoice is overdue</span><span style="display:block;font-size:13px;color:#a89e8c"><span class="mono">$1,054</span> still owed</span></span>
+<span style="color:#a89e8c">›</span></a>
+<a href="#" style="display:grid;grid-template-columns:48px minmax(0,1fr) 12px;gap:12px;align-items:center;padding:14px 16px;border-top:1px solid #332c24;text-decoration:none;color:#f5efe2">
+<span class="disp" style="font-size:24px;font-weight:800;color:#eba53a;text-align:right">2</span>
+<span><span style="display:block;font-size:15px;font-weight:600">crew offers have no answer</span><span style="display:block;font-size:13px;color:#a89e8c">Waiting for a yes</span></span>
+<span style="color:#a89e8c">›</span></a>
+<a href="#" style="display:grid;grid-template-columns:48px minmax(0,1fr) 12px;gap:12px;align-items:center;padding:14px 16px;border-top:1px solid #332c24;text-decoration:none;color:#f5efe2">
+<span class="disp" style="font-size:24px;font-weight:800;color:#cdc4b2;text-align:right">1</span>
+<span><span style="display:block;font-size:15px;font-weight:600">quote is with a client</span><span style="display:block;font-size:13px;color:#a89e8c">Brag NYE · <span class="mono">$337.15</span></span></span>
+<span style="color:#a89e8c">›</span></a>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px">
+<div style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#a89e8c">Coming up</div>
+<a href="#" style="display:flex;gap:14px;align-items:center;padding:14px 16px;border:1px solid #332c24;border-radius:14px;background:#1a1613;text-decoration:none;color:#f5efe2">
+<span style="width:44px;text-align:center"><span class="disp" style="display:block;font-size:20px;font-weight:800;line-height:1">31</span><span style="display:block;font-size:12px;color:#a89e8c">Dec</span></span>
+<span><span style="display:block;font-size:15px;font-weight:600">Brag NYE Console Hire</span><span style="display:block;font-size:13px;color:#a89e8c">Quoted · 2 days</span></span>
+</a>
+</div>
+
+<div style="font-size:14px;color:#a89e8c;display:flex;flex-direction:column;gap:10px">
+<span>Finish setup · 6 of 8 ›</span>
+<span><span class="mono" style="color:#cdc4b2">52 of 148</span> gear out · 6 crew booked</span>
+</div>
+</div>
+<nav aria-label="Bottom" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid #332c24;padding:10px 0 18px;font-size:12px;color:#a89e8c;text-align:center">
+<span style="color:#f5efe2;font-weight:600">Home</span><span>Jobs</span><span>Scan</span><span>Warehouse</span><span>More</span>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

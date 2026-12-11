@@ -7,7 +7,7 @@ import { formatCurrency, formatDateDayMonth, formatWeekdayDayMonth } from "@/lib
 import { daysUntilValidUntil } from "@/lib/quote-validity";
 import { diffSnapshotEntries, type SnapshotEntryLike } from "@/lib/project-snapshot-diff";
 import { summarizeDrift, describeDrift } from "@/lib/quote-drift";
-import { OverviewTextButton } from "./overview-parts";
+import { CardTextButton } from "@/components/ui/record-cards/card";
 
 /**
  * The Overview's quote reads (was the #1061 Quote card, then the UX Phase 7 quote line): ONE place that turns
@@ -158,7 +158,7 @@ export function QuoteDriftLine({
     <p className="text-ui-text text-muted">
       <span aria-hidden="true" className="mr-1.5 inline-block size-1.5 rounded-full bg-warn align-middle" />
       {describeDrift(summary)} since v{version} ·{" "}
-      <OverviewTextButton onClick={onSeeWhatChanged}>see what changed ›</OverviewTextButton>
+      <CardTextButton onClick={onSeeWhatChanged}>see what changed ›</CardTextButton>
     </p>
   );
 }

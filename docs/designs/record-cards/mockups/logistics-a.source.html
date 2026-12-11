@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Logistics A · One card per day</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/rvlt/components/bundle.css">
+<script src="ds/rvlt/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"Archivo";src:url(ds/rvlt/fonts/Archivo-Variable.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"Hanken Grotesk";src:url(ds/rvlt/fonts/HankenGrotesk-Variable.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"Geist Mono";src:url(ds/rvlt/fonts/GeistMono-Variable.woff2) format("woff2");font-weight:100 900}
+body{margin:0;background:#141210}
+a{color:#7fa6f2}a:hover{color:#a9c3f7}
+.mono{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.disp{font-family:Archivo,sans-serif}
+.row{display:grid;grid-template-columns:120px minmax(0,1.4fr) minmax(0,1.3fr) 80px 96px 28px;gap:16px;align-items:center;padding:12px 20px;border-top:1px solid #332c24}
+@media (max-width:860px){.row{grid-template-columns:96px minmax(0,1fr) 28px}.row .opt{display:none}}
+</style>
+</helmet>
+<div style="width:100%;min-height:1850px;box-sizing:border-box;background:#141210;color:#f5efe2;font-family:'Hanken Grotesk',system-ui,sans-serif;padding:28px 32px 56px">
+<div style="max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:22px">
+
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="disp" style="font-size:26px;font-weight:800">Once Upon a One More Time</span><x-import component-from-global-scope="Rvlt.StatusIndicator" intent="ok" label="Completed"></x-import></div>
+<nav aria-label="Job tabs" style="display:flex;gap:22px;border-bottom:1px solid #332c24;font-size:14px;flex-wrap:wrap">
+<a href="#" style="color:#a89e8c;text-decoration:none;padding:0 0 10px">Overview</a>
+<a href="#" style="color:#a89e8c;text-decoration:none;padding:0 0 10px">Equipment</a>
+<a href="#" style="color:#a89e8c;text-decoration:none;padding:0 0 10px">Packing 0/7</a>
+<a href="#" aria-current="page" style="color:#f5efe2;font-weight:600;text-decoration:none;padding:0 0 8px;border-bottom:2px solid #e0363d">Logistics</a>
+<a href="#" style="color:#a89e8c;text-decoration:none;padding:0 0 10px">Finance</a>
+<a href="#" style="color:#a89e8c;text-decoration:none;padding:0 0 10px">Tasks &amp; notes</a>
+</nav>
+</div>
+
+<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
+<div style="display:flex;flex-direction:column;gap:6px">
+<h1 class="disp" style="margin:0;font-size:28px;font-weight:800;line-height:1.15">16 services over 6 days · every crew call confirmed</h1>
+<div style="font-size:15px;color:#cdc4b2">At Hurstville Entertainment Centre, 16 Macmahon St · <a href="#" style="text-decoration:none">Directions</a> · <span class="mono">$960</span> on the quote</div>
+</div>
+<div style="display:flex;gap:8px"><x-import component-from-global-scope="Rvlt.Button" variant="line" size="sm">Crew 16</x-import><x-import component-from-global-scope="Rvlt.Button" size="sm">+ Add</x-import></div>
+</div>
+
+<sc-for list="{{days}}" as="day" hint-placeholder-count="6">
+<section style="border:1px solid #332c24;border-radius:14px;background:#211c17;overflow:hidden">
+<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding:14px 20px;background:#1a1613">
+<div style="display:flex;align-items:baseline;gap:12px"><span class="disp" style="font-size:18px;font-weight:800">{{day.date}}</span><span style="font-size:14px;color:#eba53a">{{day.tag}}</span></div>
+<span style="font-size:14px;color:#a89e8c">{{day.sum}}</span>
+</div>
+<sc-for list="{{day.rows}}" as="r" hint-placeholder-count="2">
+<div class="row">
+<span class="mono" style="font-size:14px;color:#cdc4b2">{{r.t}}</span>
+<div style="min-width:0"><div style="font-size:15px;font-weight:600;color:{{r.nameColor}}">{{r.name}}</div><div style="font-size:13px;color:#a89e8c">{{r.sub}}</div></div>
+<div class="opt" style="font-size:14px;color:{{r.peopleColor}};min-width:0">{{r.people}}</div>
+<span class="opt mono" style="font-size:14px;color:#a89e8c;text-align:right">{{r.money}}</span>
+<span class="opt" style="font-size:14px;color:{{r.statusColor}}">{{r.status}}</span>
+<span aria-hidden="true" style="color:#a89e8c;text-align:center">⋯</span>
+</div>
+</sc-for>
+</section>
+</sc-for>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1850}}'>
+class Component extends DCLogic {
+renderVals() {
+const P = '#a89e8c', G = '#4fd888';
+const s = (t, name, sub, people, money, status) => ({ t, name, sub, people: people || 'No crew', peopleColor: people ? '#f5efe2' : P, money: money || '', status, statusColor: status === 'Confirmed' ? G : P, nameColor: '#f5efe2' });
+const stop = (name, sub) => ({ t: 'Sub-hire', name, sub, people: '', peopleColor: P, money: '', status: '', statusColor: P, nameColor: '#cdc4b2' });
+return { days: [
+{ date: 'Sun 29 Mar', tag: 'Tech check', sum: '1 service', rows: [
+s('18:00 – 21:00', 'Tech Checks Day', 'Misc · at 6/40 Waterview St, Carlton', '', '', 'Confirmed') ] },
+{ date: 'Tue 21 Apr', tag: 'Load in', sum: '3 services · 4 crew', rows: [
+s('09:00 – 10:00', 'Delivery & Bump In', 'Delivery · drop 09:00', 'Peter Miller, Jayden Nawotka', '', 'Planned'),
+s('16:00 – 22:00', 'Mic Tech · Rehearsal 1', 'Labour', 'Hanako Manning · A2', 'internal', 'Planned'),
+s('16:00 – 22:00', 'Audio Engineer · Rehearsal 1', 'Labour', 'Peter Miller · A1', '', 'Planned'),
+stop('Collect from Resolution X', 'SH-0001 · open order') ] },
+{ date: 'Wed 22 Apr', tag: '', sum: '2 services · 2 crew', rows: [
+s('16:00 – 22:00', 'Mic Tech · Rehearsal 2', 'Labour', 'Hanako Manning · A2', 'internal', 'Planned'),
+s('16:00 – 22:00', 'Audio Engineer · Rehearsal 2', 'Labour', 'Peter Miller · A1', '', 'Planned') ] },
+{ date: 'Thu 23 Apr', tag: 'Show 1', sum: '2 services · 2 crew · $160', rows: [
+s('17:30 – 22:30', 'Mic Tech · Show 1', 'Labour', 'Hanako Manning · A2', '$160', 'Planned'),
+s('17:30 – 22:30', 'Audio Engineer · Show 1', 'Labour', 'Peter Miller · A1', '', 'Planned') ] },
+{ date: 'Fri 24 Apr', tag: 'Show 2', sum: '2 services · 2 crew · $160', rows: [
+s('17:30 – 22:30', 'Mic Tech · Show 2', 'Labour', 'Hanako Manning · A2', '$160', 'Planned'),
+s('17:30 – 22:30', 'Audio Engineer · Show 2', 'Labour', 'Peter Miller · A1', '', 'Planned') ] },
+{ date: 'Sat 25 Apr', tag: 'Shows 3 and 4 · load out', sum: '6 services · 6 crew · $640', rows: [
+s('11:30 – 16:30', 'Mic Tech · Show 3', 'Labour', 'Hanako Manning · A2', '$320', 'Planned'),
+s('11:30 – 16:30', 'Audio Engineer · Show 3', 'Labour', 'Peter Miller · A1', '', 'Confirmed'),
+s('16:30 – 17:30', 'Break Pay', 'Misc', '', 'internal', 'Planned'),
+s('17:30 – 22:30', 'Mic Tech · Show 4', 'Labour', 'Hanako Manning · A2', '$320', 'Confirmed'),
+s('17:30 – 22:30', 'Audio Engineer · Show 4', 'Labour', 'Peter Miller · A1', '', 'Confirmed'),
+s('21:00 – 22:00', 'Pickup & Bump Out', 'Pickup · collect 21:00', 'Jayden Nawotka, Peter Miller', '', 'Confirmed'),
+stop('Return to Resolution X', 'SH-0001 · open order') ] }
+] };
+}
+}
+</script>
+</body>
+</html>

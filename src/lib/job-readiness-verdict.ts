@@ -5,8 +5,8 @@ import type { ReadinessCheck } from "@/lib/project-readiness-checks";
 /**
  * The Overview's readiness section as words (spec §6b, UX Phase 7): a verdict
  * headline, a lead sentence carrying the first blocker and its one link, the
- * remaining failing checks as rows (the first {@link READINESS_VISIBLE_ROWS}
- * shown, `and n more` expands), and the checks that are clear.
+ * remaining failing checks as rows (the record-card kit's `ChecksCard` shows
+ * the first three, `and n more` expands), and the checks that are clear.
  *
  * From Out onward the checklist has done its job: the section becomes a
  * one-line state sentence, and only the checks that still matter once the gear
@@ -15,8 +15,6 @@ import type { ReadinessCheck } from "@/lib/project-readiness-checks";
  * Pure: the rules live in `project-readiness-checks.ts`; this only decides how
  * they read. `unknown` is never clear (it sits with the things to sort).
  */
-export const READINESS_VISIBLE_ROWS = 3;
-
 export interface ReadinessVerdict {
   mode: "checklist" | "state";
   tone: "held" | "todo" | "clear" | "state";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { QuietLink } from "@/components/dashboard/home-parts";
+import { CardTextLink } from "@/components/ui/record-cards/card";
 import { SetupPanelBody, useSetupPanel } from "@/components/dashboard/setup-panel";
 import type { HomeData } from "@/components/dashboard/use-home-data";
 import { useActivationMilestoneAnalytics } from "@/hooks/use-activation-milestones";
@@ -16,9 +16,9 @@ const phoneLine = (compact: boolean) => cn(compact && "flex min-h-11 items-cente
 function ReturnsItem({ words, data, compact }: { words: string; data: HomeData; compact: boolean }) {
   if (!canOpenLink(DASHBOARD_LINKS.activity, data.permissions)) return <span className={phoneLine(compact)}>{words}</span>;
   return (
-    <QuietLink href={DASHBOARD_LINKS.activity.href} title={DASHBOARD_LINKS.activity.tip} className={cn("text-muted hover:text-ink", phoneLine(compact))}>
+    <CardTextLink href={DASHBOARD_LINKS.activity.href} title={DASHBOARD_LINKS.activity.tip} className={cn("self-start font-normal text-muted hover:text-ink", phoneLine(compact))}>
       {words} ›
-    </QuietLink>
+    </CardTextLink>
   );
 }
 
@@ -59,7 +59,7 @@ export function HomeFooter({ data, orgId, compact }: { data: HomeData; orgId: st
   const showSetup = !setup.loading && setup.visible;
   if (![showSetup, crew, returns].some(Boolean)) return null;
   return (
-    <footer className="border-t border-line pt-4 text-[14px] text-muted">
+    <footer className="border-t border-line pt-3 text-table-cell text-muted">
       <div className={cn("flex", compact ? "flex-col items-start gap-1" : "flex-wrap items-center gap-x-6 gap-y-2")}>
         {showSetup && <SetupToggle setup={setup} open={open} onToggle={() => setOpen((o) => !o)} panelId={panelId} compact={compact} />}
         {crew && <span className={phoneLine(compact)}>{crew}</span>}

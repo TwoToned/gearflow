@@ -1,6 +1,7 @@
 "use client";
 
 /** Every sheet and dialog the tab can open, driven by `LogisticsState`. */
+import { CanDo } from "@/components/auth/permission-gate";
 import { BulkDeleteDialog } from "@/components/ui/bulk-delete-dialog";
 import { useProjectPricingLock } from "@/hooks/use-project-lock";
 import { resolveLockCopy } from "@/lib/lock-copy";
@@ -14,6 +15,8 @@ import { LogisticsDatesSheet, type ScheduleSnapshot } from "./dates-sheet";
 import type { LogisticsState } from "./logistics-state";
 import type { CrewAssignmentRow } from "./crew-view";
 import { AddCrewSheet } from "./add-crew-sheet";
+import type { SiteFacts } from "./schedule-from-project";
+import { SiteContactSheet } from "./site-contact-sheet";
 import { SendOffersDialog, type OfferRow } from "./send-offers-dialog";
 import { refreshLogistics, type useLogisticsWrites } from "./use-logistics-writes";
 import type { ServiceTemplateLite } from "./add-service";
@@ -26,6 +29,8 @@ export interface DialogsProps {
   site: { address: string; latitude: number | null; longitude: number | null };
   /** The job's site contact, for the client pick up / drop off "Use the site contact" chip. */
   contact: { name: string; phone: string };
+  /** The venue and site contact, for the `Site contact` sheet (page ⋯). */
+  siteFacts: SiteFacts;
   services: LogisticsService[];
   crew: CrewAssignmentRow[];
   templates: (ServiceTemplateLite & Record<string, unknown>)[];
@@ -108,6 +113,9 @@ export function LogisticsDialogs({ p }: { p: DialogsProps }) {
         services={p.services}
         onViewHeld={() => { ui.setHeldOnly(true); ui.setView("people"); }}
       />
+      <CanDo resource="project" action="update">
+        <SiteContactSheet open={ui.contactOpen} onOpenChange={ui.setContactOpen} orgId={p.orgId} projectId={p.projectId} site={p.siteFacts} />
+      </CanDo>
       <ServiceEditor p={p} />
       <AddCrewSheet
         open={ui.addCrew !== null}

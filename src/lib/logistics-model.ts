@@ -291,31 +291,10 @@ export const reverseMoves = (moves: ShiftMove[]): ShiftMove[] =>
 // ─── Words for a day ────────────────────────────────────────────────────────
 
 const dayFmt = new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-const dayShortFmt = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** `Tue 11 Nov` (service dates are UTC-midnight days), or `Unscheduled`. */
 export function dayLabel(key: string): string {
   return key ? dayFmt.format(new Date(key)).replace(",", "") : "Unscheduled";
-}
-
-/** `11 Nov`: the compact form the phone day chips use. */
-export function dayShortLabel(key: string): string {
-  return key ? dayShortFmt.format(new Date(key)) : "";
-}
-
-/** `Wed 12 – Fri 14 Nov`: weekdays on both ends, the month once when it is shared. */
-export function dayRangeLabel(a: string, b: string): string {
-  if (!a || !b || a === b) return dayLabel(a || b).replace("Unscheduled", "");
-  const start = dayLabel(a);
-  const sameMonth = a.slice(0, 7) === b.slice(0, 7);
-  return `${sameMonth ? start.split(" ").slice(0, 2).join(" ") : start} – ${dayLabel(b)}`;
-}
-
-/** `3 days`: the inclusive calendar span of the rental; blank for a single day or no window. */
-export function daySpanLabel(a: string, b: string): string {
-  if (!a || !b || a === b) return "";
-  const days = Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000) + 1;
-  return days > 1 ? `${days} days` : "";
 }
 
 // ─── Add crew ──────────────────────────────────────────────────────────────

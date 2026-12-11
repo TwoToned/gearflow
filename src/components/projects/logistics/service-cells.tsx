@@ -1,14 +1,20 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { ArrowDownToLine, ArrowUpFromLine, Building2, HardHat, Truck, Wrench, type LucideIcon } from "lucide-react";
+/**
+ * The small pieces a service row in a day card hangs in its columns (Logistics A, 2026-12): the type
+ * glyph (also the `+ Add` menu's), the people cell (who is on it, what is still needed, and the toggle
+ * that folds the crew open), the money cell (the charge on the quote, `internal` when only a cost
+ * exists, never `$0`, and with `Show cost` the server-sent cost under it) and the status word that is
+ * its own menu. All derived from the service: nothing is stored.
+ */
+import { ArrowDownToLine, ArrowUpFromLine, Building2, ChevronDown, HardHat, Truck, Wrench, type LucideIcon } from "lucide-react";
 
 import { SERVICE_STATUS_LABELS } from "@/lib/constants/services";
 import { formatCurrency } from "@/lib/formatters";
-import { crewCellModel, truckText, TYPE_WORDS, whenText, type LogisticsService, type ServiceStatus, type ServiceType } from "@/lib/logistics-model";
-import { isClientServiceType } from "../../../../convex/lib/serviceTypes";
+import { crewCellModel, TYPE_WORDS, type LogisticsService, type ServiceStatus, type ServiceType } from "@/lib/logistics-model";
 import { cn } from "@/lib/utils";
-import { CrewCell, StatusMenu } from "./crew-ui";
+import { StatusMenu } from "./crew-ui";
+import { peopleText, shortDaysWords } from "./day-card-model";
 import { serviceStatusValue } from "./service-rows";
 
 const STATUSES: ServiceStatus[] = ["PLANNED", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
@@ -24,82 +30,89 @@ const TYPE_ICONS: Record<ServiceType, LucideIcon> = {
   MISC: Wrench,
 };
 
-/** The glyph before a service's title: the type at a glance (the word stays a tag when the title differs). */
+/** The glyph for a service type (the `+ Add` menu's kinds). */
 export function TypeGlyph({ type }: { type: ServiceType }) {
   const Icon = TYPE_ICONS[type];
   return <Icon className="size-3.5 shrink-0 text-muted" aria-label={TYPE_WORDS[type]} role="img" />;
 }
 
-/** The window in mono, and the truck's own time as a blue micro-line (`drop 07:00`, `client collects 10:00`). */
-export function WhenCell({ s }: { s: LogisticsService }) {
-  const truck = truckText(s);
-  const Icon = isClientServiceType(s.type) ? Building2 : Truck;
-  return (
-    <div className="min-w-0">
-      <div className="t-mono whitespace-nowrap text-table-cell text-ink">{whenText(s) || "—"}</div>
-      {truck && (
-        <div className="flex items-center gap-1 text-caption text-link">
-          <Icon className="size-3 shrink-0" aria-hidden />
-          <span className="truncate">{truck}</span>
-        </div>
-      )}
-    </div>
-  );
-}
+export const money = (n: number) => formatCurrency(n, undefined, { cents: "whenNeeded" });
 
 const hasMoney = (n: number | null | undefined): n is number => n != null && Number(n) > 0;
 
 /** `cost $380 · 37%`: the cost with the margin as a percentage of the charge, red when negative. */
-function costLine(s: LogisticsService): { text: string; negative: boolean } | null {
+function costLine(s: Pick<LogisticsService, "costTotal" | "lineTotal">): { text: string; negative: boolean } | null {
   if (s.costTotal === undefined || !hasMoney(s.costTotal)) return null;
   const cost = Number(s.costTotal);
-  if (!hasMoney(s.lineTotal)) return { text: `cost ${formatCurrency(cost, undefined, { cents: false })}`, negative: false };
+  if (!hasMoney(s.lineTotal)) return { text: `cost ${money(cost)}`, negative: false };
   const pct = Math.round(((Number(s.lineTotal) - cost) / Number(s.lineTotal)) * 100);
-  return { text: `cost ${formatCurrency(cost, undefined, { cents: false })} · ${pct}%`, negative: pct < 0 };
+  return { text: `cost ${money(cost)} · ${pct}%`, negative: pct < 0 };
 }
 
 /**
- * The Charge cell: the price on the quote, `internal` when only a cost exists
- * (never a $0), a `on quote` micro-label, and, when the viewer asked for cost
- * and the server sent it, `cost $380 · 37%` underneath. Cost is absent below
- * the pay line, so the line simply is not there.
+ * The money column: the price on the quote in the figure font, `internal` (a word, body font) when
+ * only a cost exists, nothing when neither (never `$0`). With `Show cost` and a cost the server sent
+ * (it is absent below the pay line), `cost $380 · 37%` under it.
  */
-export function ChargeCell({ s, showCost }: { s: LogisticsService; showCost: boolean }) {
+export function MoneyCell({ s, showCost }: { s: LogisticsService; showCost: boolean }) {
   const priced = hasMoney(s.lineTotal);
   const cost = showCost ? costLine(s) : null;
   const internal = !priced && hasMoney(s.costTotal);
   return (
     <div className="text-right">
-      {/* `internal` is a word, so it prints in the body font; only a figure is mono. */}
-      <div className={cn("whitespace-nowrap text-table-cell", priced ? "t-mono text-ink" : "text-muted")}>{priced ? formatCurrency(Number(s.lineTotal), undefined, { cents: false }) : internal ? "internal" : "—"}</div>
-      {priced && <div className="text-caption text-muted">on quote</div>}
+      {priced && <div className="t-mono whitespace-nowrap text-table-cell text-ink-2">{money(Number(s.lineTotal))}</div>}
+      {internal && <div className="whitespace-nowrap text-table-cell text-muted">internal</div>}
       {cost && <div className={cn("t-mono whitespace-nowrap text-caption", cost.negative ? "text-t-out" : "text-muted")}>{cost.text}</div>}
     </div>
   );
 }
 
+function neededText(n: number, days: string): string {
+  return [`${n} needed`, days].filter(Boolean).join(" · ");
+}
+
+function PeopleWords({ s }: { s: LogisticsService }) {
+  const m = crewCellModel(s);
+  const who = peopleText(m);
+  return (
+    <span className="flex min-w-0 items-baseline gap-x-2">
+      {who ? <span className="truncate text-ink">{who}</span> : m.needed === 0 && <span className="text-muted">No crew</span>}
+      {m.needed > 0 && <span className="shrink-0 font-medium text-t-out">{neededText(m.needed, shortDaysWords(s))}</span>}
+      {m.toOffer > 0 && <span className="shrink-0 font-medium text-warn">{`${m.toOffer} to offer`}</span>}
+    </span>
+  );
+}
+
 /**
- * The service row's desktop cell overrides: When (window and truck time), the crew
- * cell (role tag, avatars ringed by status, `3 of 4 · 1 needed`, `3 to offer`), the
- * charge with its cost line, and the status word as a menu. All derived from the
- * service (`crewCellModel`, `serviceStatusValue`): nothing is stored. Without
- * `onSetStatus` the caller cannot change status, so the word is plain.
+ * Who is on the service, as one line, and the button that folds its crew open or shut (`aria-expanded`).
+ * A short service says `n needed` in red; calls still to be offered say `n to offer` in amber.
  */
-export function serviceCells(
-  s: LogisticsService,
-  opts: { onSetStatus?: (status: ServiceStatus) => void; showCost?: boolean },
-): Record<string, ReactNode> {
-  return {
-    when: <WhenCell s={s} />,
-    crew: <CrewCell model={crewCellModel(s)} />,
-    charge: <ChargeCell s={s} showCost={!!opts.showCost} />,
-    status: (
-      <StatusMenu
-        status={serviceStatusValue(s)}
-        options={STATUSES.filter((st) => st !== s.status).map((st) => ({ key: st, label: SERVICE_STATUS_LABELS[st] }))}
-        onSelect={opts.onSetStatus ? (k) => opts.onSetStatus!(k as ServiceStatus) : undefined}
-        label={`${s.title} status`}
-      />
-    ),
-  };
+export function PeopleCell({ s, open, onToggle, className }: { s: LogisticsService; open: boolean; onToggle: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-label={`${s.title} crew`}
+      onClick={onToggle}
+      className={cn(
+        "flex min-h-9 min-w-0 items-center gap-1 rounded-[var(--r)] px-1 -mx-1 text-left text-ui-text outline-none hover:bg-elev focus-visible:ring-2 focus-visible:ring-red",
+        className,
+      )}
+    >
+      <PeopleWords s={s} />
+      <ChevronDown className={cn("size-3 shrink-0 text-muted transition-transform", open && "rotate-180")} aria-hidden="true" />
+    </button>
+  );
+}
+
+/** The service's status word as a menu of the other statuses; a plain word for a caller who cannot edit. */
+export function ServiceStatusMenu({ s, onSetStatus }: { s: LogisticsService; onSetStatus?: (status: ServiceStatus) => void }) {
+  return (
+    <StatusMenu
+      status={serviceStatusValue(s)}
+      options={STATUSES.filter((st) => st !== s.status).map((st) => ({ key: st, label: SERVICE_STATUS_LABELS[st] }))}
+      onSelect={onSetStatus ? (k) => onSetStatus(k as ServiceStatus) : undefined}
+      label={`${s.title} status`}
+    />
+  );
 }

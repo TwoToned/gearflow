@@ -3,8 +3,17 @@
  * reads (dates and site facts). Read from the LIVE project row: services and
  * crew are never versioned, so the version overlay does not apply here.
  */
-import type { SiteFacts } from "./facts";
 import type { ScheduleSnapshot } from "./dates-sheet";
+
+/** The job's site: venue (and its access note), address and the site contact. */
+export interface SiteFacts {
+  venue: string;
+  address: string;
+  access: string;
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string;
+}
 
 type Raw = Record<string, unknown> | null | undefined;
 

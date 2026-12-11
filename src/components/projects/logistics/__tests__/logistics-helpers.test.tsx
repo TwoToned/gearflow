@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { LogisticsService } from "@/lib/logistics-model";
 import { schedulePatch, windowMoved, type ScheduleSnapshot } from "../dates-sheet";
-import { directionsHref } from "../day-mode";
+import { directionsHref } from "../day-card-model";
 import { CREW_VIEW_COLUMNS, type CrewAssignmentRow } from "../crew-view";
 import { rankMembers } from "../add-crew-sheet";
 import { splitOffers } from "../send-offers-dialog";

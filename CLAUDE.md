@@ -613,7 +613,7 @@ back-solved; a hidden field is not a sort key either; a whole-payload read retur
 its all-zero shape (`operationalCosts`' EMPTY, a stable contract). The UI renders
 what the server sent: Finance's margin + Costs and the quote revision viewer's
 Margin by presence (`null` counts as absent — `mapProject` maps absent to `null`),
-Logistics' `Show cost` by `logisticsCostView` (footer = job cost, row cells = pay).
+Logistics' `Show cost` by `logisticsCostView` (the headline's money line = job cost, row cells = pay).
 The activity log still WRITES money in its field diffs (the audit needs them) but
 every read (`activityLog.{list,listByEntity,recentForProject,exportRows}`, and the
 CSV action for its real caller) drops each change row by its line
@@ -1392,9 +1392,10 @@ A row/bulk verb exists only if an existing mutation backs it; bulk writes are pe
 what they skipped and share ONE Undo closure (`announceListWrite`).
 
 `LineRowList` / `ListPage` slots (integration, FEATUREDOCS/07): `leadColumn` is a real desktop column before the title (Jobs
-`#`, Logistics `When`: its header and cell are part of the table, so a child row prints the same cell); `expansion`
-(`RowExpansion`) is controlled (`open` set + `onChange`, how Logistics' Expand all / Collapse all work) or just
-`defaultOpen`; `subtitle` may be a node (the phone folds the facts after it); a phone row prints `row.status` as a
+`#`: its header and cell are part of the table, so a child row prints the same cell); `expansion`
+(`RowExpansion`) is controlled (`open` set + `onChange`) or just `defaultOpen`. Logistics' day view is NOT a `LineRowList`
+any more (direction A, its own day cards, FEATUREDOCS/84); its Expand all / Collapse all drive the same controlled open set
+shape (`useServiceExpansion`, services start folded); `subtitle` may be a node (the phone folds the facts after it); a phone row prints `row.status` as a
 `StatusWord` above the right-side fact (S2). A non-accessory CHILD row opts into its own select box and ⋯ with
 `actioned: true` (plus `lead` / `titleNode`): never add a second per-kind rule in `isSelectableChild`. A CSV builder that
 has a money column takes `seesCost` / `money` as a REQUIRED argument (the caller's `callerSeesJobCost()` or the browser's own

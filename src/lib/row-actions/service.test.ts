@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import type { LogisticsService } from "@/lib/logistics-model";
 import { crewActions, crewBulkActions } from "./crew";
-import { logisticsPageMenu, withPhoneFindAndFilter, type LogisticsPageCtx } from "./logistics-page";
+import { logisticsPageMenu, withFindAndFilter, type LogisticsPageCtx } from "./logistics-page";
 import { serviceActions, serviceBulkActions } from "./service";
 
 const svc = (o: Partial<LogisticsService> = {}): LogisticsService => ({
@@ -92,14 +92,19 @@ describe("logisticsPageMenu", () => {
     expect(item?.label).toBe("Offer all · 2");
     expect(item?.confirm?.body).toContain("1 of them clash");
   });
+  test("Site contact follows Edit dates for a project editor, and only when the tab wires it", () => {
+    expect(keys(logisticsPageMenu({ ...base, onSiteContact: noop })).slice(0, 2)).toEqual(["dates", "site-contact"]);
+    expect(keys(logisticsPageMenu(base))).not.toContain("site-contact");
+    expect(keys(logisticsPageMenu({ ...base, onSiteContact: noop, canEditProject: false }))).not.toContain("site-contact");
+  });
 });
 
-describe("withPhoneFindAndFilter (phone ⋯)", () => {
+describe("withFindAndFilter (⋯)", () => {
   const spec = { items: [{ key: "dates", label: "Edit dates", group: "edit" as const, onSelect: () => {} }] };
   test("Find… leads, Filter ticks the current lane and picks one, the page items follow", () => {
     const onLane = vi.fn();
     const onFind = vi.fn();
-    const out = withPhoneFindAndFilter(spec, { lane: "site", onLane, onFind, showFilter: true });
+    const out = withFindAndFilter(spec, { lane: "site", onLane, onFind, showFilter: true });
     expect(out.items.map((i) => i.key)).toEqual(["find", "filter", "dates"]);
     const filter = out.items[1];
     expect(filter.meta).toBe("Site");
@@ -110,7 +115,7 @@ describe("withPhoneFindAndFilter (phone ⋯)", () => {
     expect(onFind).toHaveBeenCalled();
   });
   test("the Crew view has no lanes: Filter is absent", () => {
-    const out = withPhoneFindAndFilter(spec, { lane: "all", onLane: () => {}, onFind: () => {}, showFilter: false });
+    const out = withFindAndFilter(spec, { lane: "all", onLane: () => {}, onFind: () => {}, showFilter: false });
     expect(out.items.map((i) => i.key)).toEqual(["find", "dates"]);
   });
 });

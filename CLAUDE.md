@@ -828,7 +828,8 @@ gear…` is the header edit to RECEIVED (`orderStatusMachine`), not a second wri
 
 **Record Overview and History are ONE kit** (`src/components/people/record-overview.tsx`, `record-history.tsx`): every
 record composes `OverviewHero` / `FactsBand` / `OverviewRows` / `NotesBlock` / `RecentBlock` (also the model, kit and location Recent) and a per-record `RailBlock`
-rail; never hand-build a second Overview. A note is an entity comment thread (`collaboration.createThread`); the crew
+rail; never hand-build a second Overview. Those pieces are drawn on the record-card kit (`OverviewHero` = lead card + a
+`Needs a look` `ChecksCard`; `Column` / `NotesBlock` / `OverviewRows` = cards; `RecentBlock card` on an Overview). A note is an entity comment thread (`collaboration.createThread`); the crew
 calendar feed is a dialog from ⋯, not a tab. FEATUREDOCS/22 "Record Overview, rail, History…".
 
 ### People create / edit are URL-driven sheets with exact server Undos (UX Phase 13 slice 4)

@@ -334,9 +334,12 @@ default is absent); an order with no files says `None yet` once.
   button beside it. The phone keeps the sticky `Edit` above the bottom nav, and the header drops its own `Edit` while that
   bar shows it (never two red `Edit`s one screen apart).
 
-- **One Overview kit** (`src/components/people/record-overview.tsx`): `OverviewHero` (overline, headline, lead, health
-  rows), `FactsBand` / `Column`, `OverviewRows` (`Open jobs n · All 14 jobs ›`, `Open orders`, `Upcoming calls`),
-  `NotesBlock` (`Edit notes` / `Add a note`), `RecentBlock` (the newest four audit rows as muted lines, `History ›` when the record has a History tab; the model, kit and location Overviews and the model rail use the SAME block, never the badged `ActivityTimeline`), and `RailBlock` /
+- **One Overview kit** (`src/components/people/record-overview.tsx`), drawn on the record-card kit since 2026-12-11
+  (`src/components/ui/record-cards/`, DESIGN.md "Record cards, one size smaller"), so every People record follows it:
+  `OverviewHero` is the lead card (overline, headline, lead; `media` puts the crew photo inside it) and, when anything
+  needs a look, a `Needs a look` checks card under it (each health row the button to its fix; with none the lead card
+  says `allClear`), `FactsBand` / `Column` are small cards side by side (stacked on a phone), `OverviewRows` (`Open jobs n · All 14 jobs ›`, `Open orders`, `Upcoming calls`),
+  `NotesBlock` (a card: `Edit notes` / `Add a note`), `RecentBlock` (`card` on an Overview; the newest four audit rows as muted lines, `History ›` when the record has a History tab; the model, kit and location Overviews and the model rail use the SAME block, never the badged `ActivityTimeline`), and `RailBlock` /
   `Line` for the per-record rail. A pay or money fact is passed only when the page has it (absent, never zero).
   An Address column with nothing on file says `No address` (muted), so its `n contacts ›` link never reads as the address.
 - **Rails are tailored**: Client = Account (outstanding, invoiced · jobs), Billing, Billing address; Crew = This week

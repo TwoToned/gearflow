@@ -106,7 +106,10 @@ describe("TestTagRecord", () => {
     data.item = item({ testProfileId: null, testProfile: null, nextDueDate: iso(NOW - 5 * DAY) });
     const user = userEvent.setup();
     render(<TestTagRecord id="t1" orgId="org1" />);
-    expect(screen.getAllByText("5d overdue").length).toBeGreaterThan(0);
+    // The header says `5d overdue` once; the Now card says what it means and the check row does not repeat the word.
+    expect(screen.getAllByText("5d overdue")).toHaveLength(1);
+    expect(within(screen.getByRole("region", { name: "Summary" })).getByRole("heading", { name: /^Was due / })).toBeTruthy();
+    expect(screen.getByText("Test out of date")).toBeTruthy();
     expect(screen.getByText("No test profile")).toBeTruthy();
     // On the record-card kit each failing check is a row whose whole width opens its fix.
     const health = within(screen.getByRole("region", { name: "Health" }));

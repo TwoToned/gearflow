@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { testReadingWords, testTagChecks, testTagStateWord } from "@/lib/test-tag-record-facts";
+import { testReadingWords, testTagChecks, testTagNowHeadline, testTagStateWord } from "@/lib/test-tag-record-facts";
 
 const NOW = Date.UTC(2026, 10, 26);
 const DAY = 86_400_000;
@@ -50,5 +50,23 @@ describe("testReadingWords", () => {
   it("names only the readings that were recorded, with their units (0 is a reading)", () => {
     expect(testReadingWords({ earthContinuityReading: 0.12, insulationReading: 0, leakageCurrentReading: undefined, rcdTripTimeReading: 25 })).toEqual(["Earth 0.12 Ω", "Insulation 0 MΩ", "RCD trip 25 ms"]);
     expect(testReadingWords({})).toEqual([]);
+  });
+});
+
+describe("testTagNowHeadline", () => {
+  const base = { status: "ACTIVE", isActive: true, testProfileId: "p", lastResult: "PASS" };
+  const say = (f: Parameters<typeof testTagNowHeadline>[0]) => testTagNowHeadline(f, testTagStateWord(f, NOW));
+  it("never repeats the header word", () => {
+    expect(say({ ...base, lastTestDate: NOW - 400 * DAY, nextDueDate: NOW - 18 * DAY })).toMatch(/^Was due \w{3}, \d{1,2} \w{3}$/);
+    expect(say({ ...base, lastTestDate: NOW - 80 * DAY, nextDueDate: NOW + 5 * DAY })).toMatch(/^Due \w{3}, \d{1,2} \w{3}$/);
+    expect(say({ ...base, lastTestDate: NOW - 10 * DAY, nextDueDate: NOW + 300 * DAY })).toMatch(/^Good until /);
+    expect(say({ ...base, lastTestDate: null, nextDueDate: null, lastResult: null })).toBe("Needs its first test");
+    expect(say({ ...base, lastTestDate: NOW - 10 * DAY, nextDueDate: null, lastResult: "FAIL", status: "FAILED" })).toBe("Needs repair and a retest");
+  });
+  it("names an overdue or due-soon test without the day count", () => {
+    const overdue = { ...base, lastTestDate: NOW - 400 * DAY, nextDueDate: NOW - 18 * DAY };
+    expect(testTagChecks(overdue, NOW).items[0]).toMatchObject({ text: "Test out of date", fix: "test" });
+    const soon = { ...base, lastTestDate: NOW - 80 * DAY, nextDueDate: NOW + 5 * DAY };
+    expect(testTagChecks(soon, NOW).items[0]).toMatchObject({ text: "Test due soon", fix: "test" });
   });
 });

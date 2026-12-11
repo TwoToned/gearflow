@@ -1,4 +1,5 @@
 import { deriveTestTagState, DEFAULT_DUE_SOON_DAYS } from "../../convex/lib/testTagListState";
+import { DEFAULT_FORMAT_CONFIG, formatWeekdayDayMonth, type FormatConfig } from "@/lib/formatters";
 import type { ColorIntent } from "@/lib/status-colors";
 
 /**
@@ -44,6 +45,29 @@ export function testTagStateWord(item: TestTagItemFacts, now: number, dueSoonDay
   }
 }
 
+/** Due soon, or never tested at all (the list files both under Due). */
+function dueSoonHeadline(item: TestTagItemFacts, next: number | null, day: (ms: number) => string): string {
+  if (item.lastTestDate == null) return "Needs its first test";
+  return next != null ? `Due ${day(next)}` : "Due for a test";
+}
+
+/**
+ * The Overview's Now sentence. The header already prints the state word (`183d overdue`), so the lead card says what
+ * that means for the item instead of repeating it (DESIGN.md, each fact once): `Was due Thu, 11 Jun`,
+ * `Due Mon, 4 Jan`, `Good until Fri, 11 Jun`, `Needs repair and a retest`, `Needs its first test`.
+ */
+export function testTagNowHeadline(item: TestTagItemFacts, word: TestTagWord, config: FormatConfig = DEFAULT_FORMAT_CONFIG): string {
+  const next = item.nextDueDate ?? null;
+  const day = (ms: number) => formatWeekdayDayMonth(ms, config, "UTC");
+  switch (word.state) {
+    case "RETIRED": return "Out of service";
+    case "FAILED": return "Needs repair and a retest";
+    case "OVERDUE": return next != null ? `Was due ${day(next)}` : "Past its test date";
+    case "DUE": return dueSoonHeadline(item, next, day);
+    default: return next != null ? `Good until ${day(next)}` : "In date";
+  }
+}
+
 type TestTagCheckFix = "test" | "edit";
 interface TestTagCheck {
   key: "current" | "result" | "profile";
@@ -69,7 +93,7 @@ export function testTagChecks(item: TestTagItemFacts, now: number, dueSoonDays: 
   const items: (TestTagCheck | null)[] = [
     word.state === "PASSED"
       ? { key: "current", tone: "ok", text: "Tested and within its interval" }
-      : { key: "current", tone: "bad", text: tested ? `Test ${word.label.toLowerCase()}` : "Never tested", fix: "test" },
+      : { key: "current", tone: "bad", text: !tested ? "Never tested" : word.state === "OVERDUE" ? "Test out of date" : "Test due soon", fix: "test" },
     !tested
       ? null
       : item.lastResult === "FAIL" || word.state === "FAILED"

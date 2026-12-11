@@ -144,6 +144,7 @@ export function buildPageMenu(c: PageMenuCtx) {
     canEditCrew: c.can.crew,
     canSeeCost: c.canSeeCost,
     onEditDates: () => ui.setDatesOpen(true),
+    onSiteContact: () => ui.setContactOpen(true),
     onGenerate: () =>
       void w.run(() => w.svc.generate(projectId), (r) => (r.created === 0 ? "All services already exist" : "Generated " + r.created + " services")),
     onImport: () => ui.setCloneOpen(true),

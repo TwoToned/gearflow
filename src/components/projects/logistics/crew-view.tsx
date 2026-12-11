@@ -176,16 +176,3 @@ export function CrewView({
     </div>
   );
 }
-
-/** Phone: the crew verbs under the day's crew: `Offer all · n`, then `Call sheet · Message crew`. */
-export function DayCrewFooter({
-  offerCount, onOfferAll, onMessage, onCallSheet,
-}: { offerCount: number; onOfferAll?: () => void; onMessage?: () => void; onCallSheet: () => void }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-line px-1 py-3">
-      {onOfferAll && offerCount > 0 && <Button type="button" variant="line" size="sm" onClick={onOfferAll}>Offer all · {offerCount}</Button>}
-      <Button type="button" variant="line" size="sm" onClick={onCallSheet}>Call sheet</Button>
-      {onMessage && <Button type="button" variant="line" size="sm" onClick={onMessage}>Message crew</Button>}
-    </div>
-  );
-}

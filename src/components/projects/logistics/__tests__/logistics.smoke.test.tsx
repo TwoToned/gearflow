@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
+// The day cards, the crew panel and the header are covered by `day-cards.smoke.test.tsx`; this file covers the
+// dialogs the tab opens (send offers, the linked re-timing dates sheet).
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { LogisticsService } from "@/lib/logistics-model";
-import { mergeStops, subHireStops } from "@/lib/logistics-transport";
-import { serviceActions } from "@/lib/row-actions/service";
-import { useRowSelection } from "@/lib/primitives/use-row-selection";
 
 // Radix Switch measures itself.
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
@@ -42,12 +41,7 @@ vi.mock("@/hooks/use-project-detail", () => ({ refreshProjectDetail: vi.fn() }))
 vi.mock("@/hooks/use-project-services", () => ({ refreshProjectServices: vi.fn(), refreshProjectServicesSummary: vi.fn() }));
 
 import { LogisticsDatesSheet, type ScheduleSnapshot } from "../dates-sheet";
-import { DayMode } from "../day-mode";
-import { LaneBar, LaneFilter } from "../lane-bar";
 import { SendOffersDialog } from "../send-offers-dialog";
-import { Timeline } from "../timeline";
-import { logisticsColumns, serviceRow } from "../service-rows";
-import { groupByDay } from "@/lib/logistics-model";
 
 const svc = (o: Partial<LogisticsService> & { id: string }): LogisticsService => ({
   type: "BUMP_IN", title: o.id, date: "2026-11-11T00:00:00.000Z", endDate: null, startTime: "08:00", endTime: "16:00",
@@ -66,145 +60,6 @@ beforeEach(() => {
   mobile.value = false;
   vi.clearAllMocks();
   writes.gate.pending = null;
-});
-
-const SH = [{ id: "sh1", supplierId: "sup1", orderNumber: "SH-0007", status: "CONFIRMED", hireStart: Date.UTC(2026, 10, 10), hireEnd: Date.UTC(2026, 10, 14) }];
-const stops = subHireStops(SH, () => "Acme Hire");
-
-function TimelineHarness({ onEdit, onOpenOrder = () => {} }: { onEdit?: () => void; onOpenOrder?: (id: string) => void }) {
-  const groups = mergeStops(groupByDay(services), stops);
-  const selection = useRowSelection(groups.flatMap((g) => g.services.map((s) => s.id)));
-  return (
-    <>
-      <span data-testid="count">{selection.count}</span>
-      <Timeline
-        groups={groups}
-        columns={logisticsColumns()}
-        selection={selection}
-        loadInDay="2026-11-11"
-        loadOutDay="2026-11-13"
-        onOpenOrder={onOpenOrder}
-        rowFor={(id) => {
-          const s = services.find((x) => x.id === id)!;
-          return serviceRow(s, { showCost: false, onOpen: onEdit, menu: serviceActions(s, { onEdit, onPickCrew: () => {}, onDelete: () => {} }) });
-        }}
-      />
-    </>
-  );
-}
-
-describe("Timeline (desktop)", () => {
-  it("renders day headers with the load in / load out notes and one row per service, no per-row buttons", () => {
-    render(<TimelineHarness />);
-    expect(screen.getByRole("heading", { name: /11 Nov\s*· load in/ })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /13 Nov\s*· load out/ })).toBeTruthy();
-    expect(screen.getAllByRole("checkbox", { name: /^Select (?!page)/ })).toHaveLength(3);
-    // The only buttons in a row are the select box, the expander and the ⋯ menu.
-    expect(screen.queryByRole("button", { name: /send offer|confirm|pick crew/i })).toBeNull();
-  });
-
-  it("opens the row menu and shows the single-row verbs, delete last", async () => {
-    const user = userEvent.setup();
-    render(<TimelineHarness onEdit={() => {}} />);
-    await user.click(screen.getByRole("button", { name: "Delivery actions" }));
-    expect(await screen.findByRole("menuitem", { name: /Edit/ })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /Add crew · 1 needed/ })).toBeTruthy();
-    const items = screen.getAllByRole("menuitem").map((i) => i.textContent);
-    expect(items[items.length - 1]).toMatch(/Delete/);
-  });
-
-  it("shows sub-hire collect and return stops with no checkbox or money, and opens the order", async () => {
-    const user = userEvent.setup();
-    const onOpenOrder = vi.fn();
-    render(<TimelineHarness onOpenOrder={onOpenOrder} />);
-    expect(screen.getByText(/Collect from Acme Hire/)).toBeTruthy();
-    expect(screen.getByText(/Return to Acme Hire/)).toBeTruthy();
-    // A stop-only day gets a header but no service row, and no new checkboxes.
-    expect(screen.getByRole("heading", { name: /10 Nov/ })).toBeTruthy();
-    expect(screen.getAllByRole("checkbox", { name: /^Select (?!page)/ })).toHaveLength(3);
-    await user.click(screen.getAllByRole("button", { name: "Open order SH-0007" })[0]);
-    expect(onOpenOrder).toHaveBeenCalledWith("sh1");
-  });
-
-  it("ticking a row selects it", async () => {
-    const user = userEvent.setup();
-    render(<TimelineHarness />);
-    await user.click(screen.getByRole("checkbox", { name: "Select Bump in" }));
-    expect(screen.getByTestId("count").textContent).toBe("1");
-  });
-});
-
-describe("DayMode (phone)", () => {
-  function Day({ day = "2026-11-11", onSetCrewStatus, onAddCrew }: { day?: string; onSetCrewStatus?: (id: string, cur: string, st: string) => void; onAddCrew?: (id: string) => void }) {
-    const groups = groupByDay(services);
-    const selection = useRowSelection(services.map((s) => s.id));
-    return (
-      <DayMode
-        groups={groups}
-        day={day}
-        onDay={() => {}}
-        selection={selection}
-        menuFor={(s) => serviceActions(s, { onEdit: () => {}, onSetStatus: () => {} })}
-        onOpen={() => {}}
-        onOpenOrder={() => {}}
-        onSetCrewStatus={onSetCrewStatus}
-        onAddCrew={onAddCrew}
-      />
-    );
-  }
-
-  it("shows the day's cards with the call time in mono and directions; row menu is a bottom sheet", async () => {
-    mobile.value = true;
-    const user = userEvent.setup();
-    render(<Day />);
-    expect(screen.getAllByText("08:00 – 16:00").length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("link", { name: "Directions" })[0].getAttribute("href")).toContain("-33.8,151.2");
-    // The crew live on their card now: no second list beneath.
-    expect(screen.queryByText(/Crew on the day/)).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Delivery actions" }));
-    const sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByText("Edit")).toBeTruthy();
-  });
-
-  it("each card lists its crew with a status menu (no mail) and its own + Add crew", async () => {
-    mobile.value = true;
-    const user = userEvent.setup();
-    const onSetCrewStatus = vi.fn();
-    const onAddCrew = vi.fn();
-    render(<Day onSetCrewStatus={onSetCrewStatus} onAddCrew={onAddCrew} />);
-    const statusButtons = screen.getAllByRole("button", { name: / status$/ });
-    expect(statusButtons.length).toBeGreaterThan(0);
-    await user.click(statusButtons[0]);
-    const menu = await screen.findByRole("menu");
-    expect(within(menu).getByText("Sets the status. Nobody is emailed.")).toBeTruthy();
-    await user.click(within(menu).getAllByRole("menuitem")[0]);
-    expect(onSetCrewStatus).toHaveBeenCalledTimes(1);
-    await user.click(screen.getAllByRole("button", { name: /^\+ Add crew/ })[0]);
-    expect(onAddCrew).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("LaneBar", () => {
-  it("the views are words (Timeline, Crew n); the needs word filters to Needs crew", async () => {
-    const onView = vi.fn();
-    const onNeeds = vi.fn();
-    const user = userEvent.setup();
-    render(<LaneBar view="timeline" onView={onView} crewCount={7} onNeeds={onNeeds} needs="3 short of crew · 1 unanswered" />);
-    expect(screen.getByRole("button", { name: "Timeline" }).getAttribute("aria-pressed")).toBe("true");
-    await user.click(screen.getByRole("button", { name: /^Crew\s*7$/ }));
-    expect(onView).toHaveBeenCalledWith("people");
-    await user.click(screen.getByRole("button", { name: /3 short of crew/ }));
-    expect(onNeeds).toHaveBeenCalledTimes(1);
-  });
-
-  it("the lanes are one Filter menu", async () => {
-    const onLane = vi.fn();
-    const user = userEvent.setup();
-    render(<LaneFilter lane="all" onLane={onLane} />);
-    await user.click(screen.getByRole("button", { name: /Filter/ }));
-    await user.click(await screen.findByRole("menuitemradio", { name: "Transport" }));
-    expect(onLane).toHaveBeenCalledWith("transport");
-  });
 });
 
 describe("SendOffersDialog", () => {

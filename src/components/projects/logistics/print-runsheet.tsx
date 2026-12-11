@@ -10,7 +10,7 @@
 import { crewNotesLines } from "@/lib/crew-notes-print";
 import { dayLabel, groupByDay, whenText, type LogisticsService } from "@/lib/logistics-model";
 import { personName, whereLine } from "./service-rows";
-import type { SiteFacts } from "./facts";
+import type { SiteFacts } from "./schedule-from-project";
 
 export function PrintRunsheet({ title, services, site, crewNotes }: { title: string; services: LogisticsService[]; site: SiteFacts; crewNotes?: string | null }) {
   const live = services.filter((s) => s.status !== "CANCELLED");

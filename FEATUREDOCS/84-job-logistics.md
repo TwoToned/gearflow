@@ -6,27 +6,51 @@ replaced `ServicesPanel` + `CrewPanel` ("Labour & logistics"). Spec:
 `src/components/projects/logistics/*`, pure model `src/lib/logistics-model.ts`,
 `src/lib/logistics-transport.ts`.
 
-## Shape
+## Shape (direction A, "One card per day", 2026-12)
 
-- **Facts strip** (`facts.tsx`): Rental, Load in, Load out, Venue (+ access note), Site contact.
-  Dates open the **dates sheet** (`dates-sheet.tsx`).
-- **Toolbar** (`lane-bar.tsx`, the redesign 2026-12): two view WORDS, `Timeline` and `Crew n`, the
-  derived needs line (`needsLine(totalsOf(services))`; clicking it filters the timeline to Needs crew),
-  then search (`Find a service or person`), `Filter ▾` (`LaneFilter`: All · Transport · Site · Labour ·
-  Needs crew, Timeline only), the page ⋯ and the red `+ Add  A`. In the Timeline `+ Add` adds a service;
-  in Crew it opens Add crew for the whole job. View, lane and day are local state.
-- **Timeline** (`timeline.tsx`): one list per day under a day header (counts, no money), one
-  `LineRow` per service with fixed one-line columns (When · Service · Crew · Charge · Status · ⋯; short
-  facts never wrap, the title and role chip ellipsise). Crew are child rows under their service, OPEN by
-  default (`useServiceExpansion` tracks the closed set). Row selection is always-on checkboxes; the
-  **bulk bar** acts on ticks (`Add crew · N short`, `Send N offers`, `Confirm N`, `Set status…`,
-  `Delete`).
+The owner picked direction A from the redesign mockups (`Logistics-A` desktop, `Logistics-Phone`):
+the tab answers one question first (is the run sorted?), then shows every day of the job as one card.
+It replaced the facts strip, the view / needs toolbar, the per-day tables with always-open crew rows,
+the phone's day chips and the footer totals (DESIGN.md "a surface answers, it never dumps").
+
+- **Header** (`logistics-header.tsx`): ONE headline, `16 services over 6 days · every crew call
+  confirmed`, or, when something needs you, the needs words (`needsLine(totalsOf(services))`, e.g.
+  `1 short of crew · 4 to offer`) as a red link that filters to Needs crew (`logisticsHeadline`,
+  `day-card-model.ts`; no headline before the job has a service, the empty state speaks). Under it one
+  quiet line: `At <venue>, <address> · Directions · $960 on the quote` (the venue named ONCE; the money
+  is `logisticsTotalLines`, so with `Show cost` and a server-sent job cost it adds `cost $x · margin $y`,
+  absent otherwise, never `$0`). The verbs: `Crew n` (the Crew view; `By day` comes back), the page ⋯
+  and the red `+ Add  A` (a service; in the Crew view, crew for the whole job).
+- **Search and lanes live in the page ⋯ on every width** (`withFindAndFilter`: `Find…` reveals the
+  search field, `Filter ▸` ticks a lane: All · Transport · Site · Labour · Needs crew, day view only).
+  While either is on, one muted line says so: `Showing Needs crew · matching "rig" · Show all`. The
+  rental / load dates are `Edit dates` and the site contact is `Site contact` (both in ⋯, project
+  editors only); a day's load in / out shows as its tag.
+- **Day cards** (`day-cards.tsx`): one card per day (date order, `Unscheduled` last). The head is the
+  date (display font), an amber tag (`Load in · 07:00`, `Load out`, `Load in and out`, from the job
+  window: `dayTag`) and the day's summary (`3 services · 4 crew · 1 sub-hire stop · $160`, the charge
+  on the quote via `dayChargeTotal`, never a cost; a red `n needed` when the day is short: `daySummary`).
+- **Service rows** (`service-day-row.tsx`): desktop is one line on a fixed grid, `When (mono) ·
+  Service · People · Money · Status · ⋯`. Under the name one muted sub-line (`serviceSubLine`): the type
+  word unless the title says it, the truck time (`drop 09:00`), `at <address>` ONLY when the service is
+  not at the venue (with its own `Directions`), then vehicle / trips or, for a client pick up / drop off,
+  who comes and in what. People (`PeopleCell`): `Peter Miller, Jayden Nawotka` / `Hanako Manning · A2`
+  (`peopleText` over `crewCellModel`), `No crew` when nobody is needed, a red `n needed` (naming the
+  short days of a partly short run) and an amber `n to offer`. Money (`MoneyCell`): the charge, `internal`
+  when only a cost exists, blank otherwise (never `$0`); with `Show cost` and a server-sent cost,
+  `cost $380 · 37%` under it. The status word is its own menu (`ServiceStatusMenu`). A click on the row
+  opens the service sheet. The select box shows on hover or once anything is ticked; the **bulk bar**
+  acts on ticks (`Add crew · N short`, `Send N offers`, `Confirm N`, `Set status…`, `Delete`).
+- **Crew are folded** (`crew-panel.tsx`): the people cell (`aria-expanded`) opens the service's crew
+  panel under the row: its note, each call (see "Crew on the job"), then `+ Add crew` (`· n needed`),
+  `Send n offers` and `Request availability`. Every service starts folded; `useServiceExpansion`
+  records the OPEN set, so the page ⋯'s `Expand all` / `Collapse all` are real state.
+- **Phone** (same cards, stacked): a row is name + start time (and its ⋯), then people + status; the
+  where-line and `Directions` fold into the crew panel; the day head keeps the money only. No select
+  boxes on the day cards (the Crew view keeps its own). A pinned red `Add service` bar (the bulk bar
+  takes its dock while anything is ticked). Replaces `/runsheet` (redirects to
+  `?tab=logistics&print=1`); `print-runsheet.tsx` keeps the printable view.
 - **Add service** (`add-service.tsx`, `use-quick-add.ts`): see "Adding a service" below.
-- **Phone day mode** (`day-mode.tsx`): day chips, then cards; each card lists its crew (name, role ·
-  rate, status menu) and `+ Add crew`. Search and Filter live in the page ⋯ on a phone
-  (`withPhoneFindAndFilter`: `Find…` reveals the search field, `Filter ▸` ticks the lane). Replaces
-  `/runsheet` (redirects to `?tab=logistics&print=1`). `print-runsheet.tsx` keeps the printable view.
-- **Footer** (`FooterTotals`): `On quote · Cost · Margin` once, derived from the services summary.
 - **Add crew** (`add-crew-sheet.tsx`): see "Crew on the job" below. Ranking is preferred → available
   → pencilled → booked, advisory only; nothing blocks a double booking. Send offers goes through the
   `sendCrewOffers` server action.
@@ -41,10 +65,11 @@ toast. Delivery / bump in follow load in; bump out / pickup follow load out. Cro
 
 ## Sub-hire transport stops (derived)
 
-A sub-hire order linked to the job shows two read-only rows on the timeline and day mode:
+A sub-hire order linked to the job shows two read-only rows on its day cards:
 `Collect from <supplier> · SH-xxxx` on `hireStart`, `Return to <supplier> · SH-xxxx` on `hireEnd`
 (`subHireStops` / `mergeStops`). They are NEVER stored as services and carry no money, no checkbox
-and no status; the only action is **Open order** (the existing `SubHireOrderDialog`). Cancelled
+and no status (the When column reads `Sub-hire`); the only action is **open order** (the existing
+`SubHireOrderDialog`). They are hidden while a search is on, and counted in the day's summary. Cancelled
 orders produce none. They ride the All and Transport lanes only; a day holding only a stop is not a
 date-move target. Read through `api.subHires.listByProject` (org-filtered on the global
 `by_projectId` index) plus `suppliers.list`, both gated on `subHire:read` + `supplier:read` so a role
@@ -104,14 +129,16 @@ rule as Duplicate's).
 
 ## Crew on the job (the redesign, 2026-12)
 
-- **Service row crew cell** (`crew-ui.tsx` `CrewCell`, model `crewCellModel`): ONE line: role chip
-  (truncates), avatar stack ringed by status, `3 of 4`, a red `1 needed`, an amber `3 to offer`.
-- **Crew rows under a service** (`crew-children.tsx`): each call is an `actioned` child (avatar, window
-  in the When column, the advisory `Booked: …` / `Pencilled: …` tag, the rate per unit `rateText`,
-  ABSENT below the pay line, never `$0`), its status menu and a ⋯ built by `crewActions` (Edit
-  assignment, Send / Resend offer, Message, Download .ics, Remove from this job). Under EVERY service:
-  `+ Add crew` (`· n needed` when short), `Send n offers` when calls are PENDING, and `Request
-  availability`.
+- **Service row people cell** (`service-cells.tsx` `PeopleCell`, model `crewCellModel`): names (two,
+  then `+n`) and the role, `No crew` when nobody is needed, a red `1 needed`, an amber `3 to offer`. It
+  is the button that folds the crew panel open (`aria-expanded`).
+- **The crew panel** (`crew-panel.tsx`, under an opened service): each call on one line (avatar, name,
+  preferred, the advisory `Booked: …` / `Pencilled: …` tag, no email; then role · window · the rate per
+  unit `rateText`, ABSENT below the pay line, never `$0`), its status menu and a ⋯ built by
+  `crewActions` (Edit assignment, Send / Resend offer, Message, Download .ics, Remove from this job).
+  Under every call list: `+ Add crew` (`· n needed` when short), `Send n offers` when calls are PENDING,
+  and `Request availability` (absent for a caller who cannot edit crew). On desktop a crew call is not
+  a selectable row; crew bulk verbs live in the Crew view.
 - **Manual status**: every crew status word is a menu (`CrewStatusMenu`) of the other statuses, from
   the ONE verb table (`canCrewCall(status, "set")`), with the note "Sets the status. Nobody is emailed."
   It calls `crewAssignmentsWrites.setStatusManyNative`; the toast's Undo is `undoSetStatusManyNative`
@@ -128,34 +155,28 @@ rule as Duplicate's).
   crew create with its own exact Undo, then the new person is picked). Save is ONE
   `crewAssignmentsWrites.createManyNative` call (with `serviceId` and `status`); its toast's Undo is
   `undoCreateManyNative`. Nobody is emailed: offers are sent separately.
-- **Day header** adds the day's charge on the quote (`dayChargeTotal`, never a cost). **Toolbar
-  search** filters services by title, where, note, type, role or crew.
-
-## When and Charge cells, type glyph, Expand all (second fidelity pass)
-
-- **When cell** (`WhenCell`): the window in mono, and the truck's own time as a blue micro-line (`drop
-  07:00`, `client collects 10:00`). With the cell present the truck time leaves the where-line
-  (`whereLine(s, { truck: false })`); phone cards still read it from the where-line. A client row's
-  where-line also prints the contact phone.
-- **Charge cell** (`ChargeCell`): the price, an `on quote` micro-label, and with `Show cost` and a
-  server-sent cost, `cost $380 · 37%` (margin % of the charge, red when negative) UNDER it. There are
-  no Cost / Margin columns any more; the table reads `When` (the list's `leadColumn`, before the title: `logisticsLeadColumn`) then `Crew · Charge · Status`. An unpriced
-  service with a cost reads `internal`, never `$0`. Cost is absent below the pay line, so the line is.
-- **Type glyph** (`TypeGlyph`, lucide icon per type) through `LineRowList`'s `leading` slot.
-- **Expand all / Collapse all** in the page menu (only when some service has crew rows) are real state: `useServiceExpansion`
-  (`logistics-state.ts`) owns the controlled `RowExpansion` handed to the timeline's `LineRowList` (every service starts open;
-  it records the CLOSED set); `use-expand-all.ts` (the DOM-click workaround) is gone.
-- **Where-line node** (L8, `where-subtitle.tsx`): a pin, the same `whereLine` words and a `Directions` link when the service has
-  coordinates, as the row's node `subtitle`.
-- **Crew rows** (L1): each call is an `actioned` child: the avatar is the `lead`, its window prints in the When column, it has its
-  own select box and its verbs in the row ⋯ (not inside the status cell). A crew call ticked alone takes the crew bulk verbs
-  (`buildBulk`); ticked with services, the services win.
+- **Search** (`Find…` in ⋯) filters services by title, where, note, type, role or crew.
 - **Project timeline PDF** in the page menu (`/api/documents/timeline/<id>`).
-- **Facts strip**: `Thu 12 – Sat 14 Nov` with a `3 days` sub-line; Load in / out carry the weekday.
+- `whereLine` (`service-rows.ts`) is now only the printable runsheet's line; the tab's sub-line is
+  `serviceSubLine` (`day-card-model.ts`), which drops the venue address when the service is at the venue.
+
+## What the day-card layout dropped (2026-12, direction A)
+
+- The facts strip (Rental · Load in · Load out · Venue · Site contact). The dates are `Edit dates` in ⋯
+  and each day's tag; the venue is the headline's sub-line; the site contact is `Site contact` in ⋯.
+  The venue's access note is no longer on this tab (it stays on the location and the call sheet).
+- The `Timeline` / `Crew` view words, the needs line and the lane `Filter ▾` in the toolbar: the needs
+  live in the headline, Find and Filter in ⋯, and `Crew n` / `By day` is the one view switch.
+- The type glyph column and the `on quote` micro-label (the type word is in the sub-line).
+- The footer totals (`FooterTotals`): the same `logisticsTotalLines` print once in the headline's
+  sub-line.
+- Crew as selectable child rows, open by default: crew fold into the panel, every service starts
+  folded, and crew bulk verbs are the Crew view's.
+- The phone's day chips and per-day crew footer (`Offer all` / `Call sheet` / `Message crew` stay in ⋯).
 
 ## Not built (deferred)
 
-- `Message these crew` for ONE service from the crew rows' footer (it is on the service row ⋯).
+- `Message these crew` for ONE service from the crew panel's links (it is on the service row ⋯).
 - A freshly quick-added service with a headcount does not auto-open Add crew on save.
 - Adding a person to SEVERAL services at once (Add crew takes one `To`).
 

@@ -361,9 +361,9 @@ create/update permission gates.
 ## Project Detail Integration
 > **UX Phase 5a:** the "Labour & logistics" tab is now **Logistics**
 > (`src/components/projects/logistics/`, [84-job-logistics.md](./84-job-logistics.md)); `ServicesPanel`
-> and `CrewPanel` are gone. Since the Logistics redesign (2026-12) crew are managed ON the job: child
-> rows under their service (open by default) with a status menu and a ⋯ on every call, `+ Add crew`
-> under every service, and the **Crew** view (grouped by day, `Whole job` for calls on no service);
+> and the old `CrewPanel` are gone. Since the Logistics redesign (2026-12) crew are managed ON the job: each
+> service's day-card row folds open a crew panel (`logistics/crew-panel.tsx`, folded by default) with a
+> status menu and a ⋯ on every call and `+ Add crew`, and the **Crew** view (grouped by day, `Whole job` for calls on no service);
 > **Add crew** is one sheet (see "Crew on the job" below); `sendCrewOffers` sends offers;
 > `shiftScheduleNative` moves services and crew calls with the job dates. The text below describes the
 > pre-5a panel; the data model and cost linkage are unchanged.
@@ -905,9 +905,9 @@ rate rules ROADMAP §2.1 owns — not built, not stubbed.
     - UI, by what the server sent: the Finance tab's margin and Costs section
       (absent and `null` are the same — `mapProject` maps absent to `null`), the
       Operational P&L panel (hidden on EMPTY), the quote revision viewer's Margin
-      cell, and Logistics' footer Cost/Margin (`logisticsCostView`: `Show cost`
+      cell, and Logistics' headline cost/margin words (`logisticsCostView`: `Show cost`
       is offered when the summary carries the total or a row carries its own
-      cost; the footer shows only the former, row cells only the latter).
+      cost; the headline's money line shows only the former, row cells only the latter).
   Tests: `convex/crewCostTotals.test.ts` (both lines on every read; mutants of
   the rule fail it), `convex/jobCostBundles.test.ts`,
   `src/lib/crew-pay-caller.test.ts`, `src/server/__tests__/projects-crew-cost.test.ts`,

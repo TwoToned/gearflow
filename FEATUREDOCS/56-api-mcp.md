@@ -156,6 +156,19 @@ Everything below is built, tested and CI-gated.
 
 A token bearing `svc` alongside `akid` is rejected outright, not downgraded.
 
+### Bearer → actor (`getApiKeyActorContext`, `src/lib/api-key.ts`)
+
+Every REST/MCP call resolves its bearer with ONE Convex round trip,
+`apiKeys.authLookupByTokenHash` (service-only, agent-denied): the key (current hash, or the
+previous one inside its rotation grace window) plus the key's own org's `apiKillSwitchAt`.
+Both are read live on every call, so a revoke, an expiry or the kill switch lands on the
+next request. Org existence / `archivedAt` and the acting user's name come from Postgres
+through `src/lib/api-key-actor-cache.ts`: a POSITIVE answer is reused for 30s (a missing or
+archived org, or a missing user, is never cached), so archiving an org that a key already
+used takes up to 30s to stop it here (the kill switch is the instant stop). `lastUsedAt` is
+stamped fire-and-forget, at most once a minute per key (`shouldTouchLastUsed`): a write per
+call re-invalidated the key row's cached read on every request.
+
 ### Scopes (`convex/lib/scopes.ts`)
 
 `resource:action` over the existing RBAC vocabulary — no parallel vocabulary —

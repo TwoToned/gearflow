@@ -17,6 +17,8 @@ import { getPlatformName } from "./platform";
 import { getSiteSettingsFromConvex } from "./site-settings-read";
 import { readOrgSettingsBlob, saveOrgSettings } from "./org-settings-read";
 import { handleSSOProvisioning } from "./sso-provisioning";
+import { getTrustedSsoProviderIds } from "./sso-trusted-providers";
+import { cachedJwtKeyring } from "./jwt-keyring-cache";
 import { CONVEX_JWT_AUDIENCE, USER_TOKEN_TTL, JWKS_ALG } from "./convex-auth-constants";
 import { shouldUseSecureCookies } from "./cookie-security";
 import { verifyOrgCreationCode } from "./org-creation-gate";
@@ -91,18 +93,10 @@ export const auth = betterAuth({
   account: {
     accountLinking: {
       enabled: true,
-      trustedProviders: async () => {
-        // Trust all SSO providers dynamically so account linking works with random provider IDs
-        try {
-          const providers = await prisma.ssoProvider.findMany({
-            select: { providerId: true },
-          });
-          return providers.map((p) => p.providerId);
-        } catch {
-          // DB unavailable at build time — trust no providers (SSO will work at runtime)
-          return [] as string[];
-        }
-      },
+      // Trust all SSO providers dynamically so account linking works with random
+      // provider IDs. Better Auth calls this on EVERY /api/auth/* request, so it
+      // is served from a 60s in-process cache — see sso-trusted-providers.ts.
+      trustedProviders: getTrustedSsoProviderIds,
     },
   },
   emailAndPassword: {
@@ -233,6 +227,9 @@ export const auth = betterAuth({
       jwks: {
         keyPairConfig: { alg: JWKS_ALG },
       },
+      // The keyring is read on every signature; serve it from memory instead of a
+      // `jwks` table read per token (see jwt-keyring-cache.ts).
+      adapter: cachedJwtKeyring,
       // Don't sign a JWT on every /get-session — the browser fetches /api/auth/token
       // explicitly and the server mints service tokens directly. Avoids a DB read +
       // sign on every session check and shrinks the token-issuance surface.

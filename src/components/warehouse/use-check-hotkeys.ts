@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 
 import type { CheckItemData, CheckStates } from "@/lib/check-item-state";
+import { eventKey } from "@/lib/keyboard-event-key";
 
 /**
  * The warehouse check sheet's keyboard shortcuts (`ItemCheckForm`):
@@ -63,7 +64,7 @@ export function useCheckHotkeys({
     function onPassFailKey(e: KeyboardEvent, s: CheckHotkeyState, indices: number[]) {
       const focusedItem = s.items[s.focusedRowIndex];
       if (!focusedItem || focusedItem.checkItem.type !== "PASS_FAIL") return;
-      const result = e.key.toLowerCase() === "p" ? "PASS" : "FAIL";
+      const result = eventKey(e) === "p" ? "PASS" : "FAIL";
       e.preventDefault();
       const id = focusedItem.checkItem.id;
       setCheckStates((prev) => ({ ...prev, [id]: { ...prev[id], result } }));
@@ -87,7 +88,7 @@ export function useCheckHotkeys({
     function onKey(e: KeyboardEvent) {
       const s = stateRef.current;
       if (s.isSubmitting || s.isLoading || isIgnoredKey(e)) return;
-      const key = e.key.toLowerCase();
+      const key = eventKey(e);
       const indices = passFailIndices(s.items);
       if (key === "p" || key === "f") return onPassFailKey(e, s, indices);
       if (key !== "enter") return onListKey(e, key, s, indices);

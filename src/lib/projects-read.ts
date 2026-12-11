@@ -23,6 +23,25 @@ export async function getProjectById(id: string): Promise<ConvexProject | null> 
   return withConvexReadRetry(async () => (await getConvexClient()).query(api.projects.getById, { id }));
 }
 
+/**
+ * Many projects of ONE org in a single Convex round trip (`projects.listByIds`),
+ * keyed by id. Use this instead of `getProjectById` in a loop: N parallel point
+ * reads from one server request queue behind each other and each pays its own
+ * round trip (the crew iCal feed's 12-14 reads per poll were the biggest source
+ * of slow `projects:getById` calls). Ids from another org are dropped.
+ */
+export async function getProjectsByIds(
+  orgId: string,
+  ids: readonly string[],
+): Promise<Map<string, ConvexProject>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const docs = await withConvexReadRetry(async () =>
+    (await getConvexClient()).query(api.projects.listByIds, { orgId, ids: unique }),
+  );
+  return new Map(docs.map((d) => [d.id, d]));
+}
+
 // ─── Prisma-row-shaped mapping (for consumers that read the project scalars) ─────
 // epoch-ms → Date, Decimal → number, absent optional → null, Prisma defaults
 // coerced non-null. Cross-domain joins (client/location/managers/services/lineItems)

@@ -35,6 +35,7 @@ import type { ActionMenuSpec } from "@/lib/primitives/types";
 import { type JobTabKey } from "@/lib/job-tabs";
 import { cn, focusRing } from "@/lib/utils";
 import { api } from "../../../convex/_generated/api";
+import { eventKey } from "@/lib/keyboard-event-key";
 
 export interface JobHeaderProject {
   id: string;
@@ -61,7 +62,7 @@ const linkClass = cn("rounded-sm text-table-cell text-muted underline-offset-2 h
 const TYPING_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
 function isBareV(e: KeyboardEvent): boolean {
-  return e.key.toLowerCase() === "v" && !(e.metaKey || e.ctrlKey || e.altKey || e.shiftKey);
+  return eventKey(e) === "v" && !(e.metaKey || e.ctrlKey || e.altKey || e.shiftKey);
 }
 
 function isTyping(target: EventTarget | null): boolean {

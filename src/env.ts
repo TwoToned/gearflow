@@ -25,7 +25,7 @@ const serverEnvSchema = z.object({
   // stalling the whole app. Set DB_STATEMENT_TIMEOUT_MS=0 to disable (not advised).
   DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().nonnegative().default(30000),
   DB_POOL_TIMEOUT_S: z.coerce.number().int().nonnegative().default(10),
-  // Omit to keep Prisma's cpu-based default (cpus * 2 + 1).
+  // Omit to keep node-postgres's default pool size (10).
   DB_CONNECTION_LIMIT: z.coerce.number().int().positive().optional(),
 
   // Runtime

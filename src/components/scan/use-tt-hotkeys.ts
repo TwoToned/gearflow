@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { eventKey } from "@/lib/keyboard-event-key";
 
 /**
  * Test & tag mode's keyboard shortcuts (restored from the old quick-test page):
@@ -32,7 +33,7 @@ type KeyPress = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" |
 
 /** `ctrl+shift+p`, `ctrl+enter`, `escape` — the press as one comparable word. */
 function chord(e: KeyPress): string {
-  const parts = [e.ctrlKey || e.metaKey ? "ctrl" : "", e.shiftKey ? "shift" : "", e.altKey ? "alt" : "", e.key.toLowerCase()];
+  const parts = [e.ctrlKey || e.metaKey ? "ctrl" : "", e.shiftKey ? "shift" : "", e.altKey ? "alt" : "", eventKey(e)];
   return parts.filter(Boolean).join("+");
 }
 

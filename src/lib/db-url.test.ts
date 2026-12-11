@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildRuntimeDatabaseUrl } from "./db-url";
+import { buildPgPoolConfig, buildRuntimeDatabaseUrl } from "./db-url";
 
 const BASE = "postgresql://user:pw@localhost:5432/gearflow?schema=public";
 
@@ -66,5 +66,40 @@ describe("buildRuntimeDatabaseUrl", () => {
   it("returns a non-URL connection string untouched", () => {
     const kv = "host=localhost dbname=gearflow user=app";
     expect(buildRuntimeDatabaseUrl(kv, { statementTimeoutMs: 30000 })).toBe(kv);
+  });
+});
+
+describe("buildPgPoolConfig", () => {
+  it("moves the Prisma-only pool params into the pg options pg actually reads", () => {
+    const cfg = buildPgPoolConfig(BASE, { statementTimeoutMs: 30000, poolTimeoutS: 10, connectionLimit: 12 });
+    expect(cfg.max).toBe(12);
+    expect(cfg.connectionTimeoutMillis).toBe(10_000);
+    const p = paramsOf(cfg.connectionString);
+    expect(p.has("connection_limit")).toBe(false);
+    expect(p.has("pool_timeout")).toBe(false);
+    expect(p.get("options")).toBe("-c statement_timeout=30000");
+    expect(p.get("schema")).toBe("public");
+  });
+
+  it("keeps connections warm instead of pg's 10 s idle default", () => {
+    const cfg = buildPgPoolConfig(BASE, {});
+    expect(cfg.idleTimeoutMillis).toBe(300_000);
+    expect(cfg.keepAlive).toBe(true);
+    expect(cfg.max).toBeUndefined();
+    expect(cfg.connectionTimeoutMillis).toBeUndefined();
+  });
+
+  it("lets an operator's URL value win over the env default", () => {
+    const cfg = buildPgPoolConfig(
+      "postgresql://user:pw@localhost:5432/db?connection_limit=3&pool_timeout=2",
+      { poolTimeoutS: 10, connectionLimit: 12 },
+    );
+    expect(cfg.max).toBe(3);
+    expect(cfg.connectionTimeoutMillis).toBe(2000);
+  });
+
+  it("maps pool_timeout=0 to pg's 0 (no limit)", () => {
+    const cfg = buildPgPoolConfig(BASE, { poolTimeoutS: 0 });
+    expect(cfg.connectionTimeoutMillis).toBe(0);
   });
 });

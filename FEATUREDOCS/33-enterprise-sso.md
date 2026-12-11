@@ -10,7 +10,7 @@ SAML 2.0 and OIDC Single Sign-On via the `@better-auth/sso` plugin. The single o
 ### Plugin Stack
 - **Server**: `sso()` plugin in `src/lib/auth.ts` with `provisionUser` hook
 - **Client**: `ssoClient()` in `src/lib/auth-client.ts`
-- **Account Linking**: `accountLinking: { enabled: true, trustedProviders: ["sso"] }` — auto-links existing users by email
+- **Account Linking**: `accountLinking: { enabled: true, trustedProviders: getTrustedSsoProviderIds }` — every registered SSO provider id is trusted, so existing users are auto-linked by email. better-auth calls this on EVERY `/api/auth/*` request, so it is a 60s in-process cache (`src/lib/sso-trusted-providers.ts`), invalidated by `deleteSSOProvider` and every `/api/auth/sso/*` POST — never a per-request query again (it was the 2026-12 `slow_query` driver).
 
 ### Database Tables
 - `sso_provider` — Managed by Better Auth SSO plugin; mapped in Prisma as `SSOProvider` for type-safe queries
@@ -119,8 +119,8 @@ in-process TTL cache (`src/lib/org-login-info-cache.ts` — bounded map, null re
 cached, stale-on-error). `updateSSOSettings` / `deleteSSOProvider` /
 `updateSSOProviderMeta` / `patchProviderOidcConfig` invalidate it explicitly so admin
 edits show immediately; provider CRUD through Better Auth's own API (e.g.
-`authClient.sso.register()`) is covered by the TTL alone — a just-registered provider
-can take up to 60s to appear on the login page.
+`authClient.sso.register()`) is invalidated by the `[...all]` auth route's POST wrapper
+for `/api/auth/sso/*`, so a just-registered provider shows on the next request.
 
 ## Provider Registration
 SSO provider CRUD uses Better Auth's built-in API endpoints from the client (`authClient.sso.register()`), not server actions. SP Metadata (ACS URL, Metadata URL, OIDC Redirect) is displayed in the provider form for IdP configuration.

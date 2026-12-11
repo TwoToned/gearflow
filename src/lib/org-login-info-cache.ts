@@ -17,7 +17,8 @@ import "server-only";
  * The SSO settings/provider mutations in src/server/sso.ts additionally
  * invalidate explicitly, so the common admin path (edit → check login page)
  * is fresh immediately; provider CRUD that goes through Better Auth's own API
- * (e.g. `registerSSOProvider`) is covered by the TTL alone.
+ * (e.g. `registerSSOProvider`) is invalidated by the `/api/auth/sso/*` POST
+ * wrapper in src/app/api/auth/[...all]/route.ts.
  *
  * The map is bounded because the slug is CALLER-SUPPLIED on a public action:
  * unknown slugs (null results) are cached too — so bots probing the login

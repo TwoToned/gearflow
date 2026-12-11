@@ -6,6 +6,7 @@ import { requireOrgReadFor, requireOrgReadDocFor, requireService, getAuthContext
 import { canSeeCrewPay, canSeeJobCost } from "./lib/crewPayVisibility";
 import { MEMBER_RATE_FIELDS, ROLE_RATE_FIELDS } from "./lib/crewPayFields";
 import { coveredDaysFull, crewShortfallByDay } from "./lib/crewShortfall";
+import { collectCapped } from "./lib/pagination";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { bumpCountersForTable } from "./lib/counters";
 import * as enums from "./lib/validators";
@@ -86,6 +87,7 @@ export const agentOps: AgentOpsAnnotations = {
   list: { summary: "List crew assignments for the org (pay fields manager+ only).", danger: "low", mcpTier: 2 },
   getById: { summary: "Get a single crew assignment by id (pay fields manager+ only).", danger: "low", mcpTier: 2 },
   listByProject: { summary: "List crew assignments for a project (pay fields manager+ only).", danger: "low", mcpTier: 1 },
+  listByCrewMember: { summary: "List one crew member's assignments (pay fields manager+ only).", danger: "low", mcpTier: 2 },
   listByServiceIds: { summary: "Crew assignments for a set of project service ids (pay fields manager+ only).", danger: "low", mcpTier: 3 },
 };
 
@@ -371,6 +373,31 @@ export const listByProject = query({
       .withIndex("by_projectId", (q) => q.eq("projectId", projectId))
       .collect()).filter((r) => r.organizationId === orgId);
     return rows.map(await assignmentRowRedactor(ctx, orgId));
+  },
+});
+
+/**
+ * One crew member's assignments, org-scoped. Reads the member's own rows through
+ * `by_crewMemberId` instead of the whole org (`list`): the crew iCal feed, which
+ * calendar apps poll, needs only that member's calls. `by_crewMemberId` is a GLOBAL
+ * index, so rows from another org are dropped (cross-tenant guard).
+ */
+const MEMBER_ASSIGNMENTS_CAP = 2000;
+
+export const listByCrewMember = query({
+  args: { crewMemberId: v.string(), orgId: v.string() },
+  handler: async (ctx, { crewMemberId, orgId }) => {
+    await requireOrgReadFor(ctx, orgId, "crew");
+    // Bounded (newest first): one person's calls, so the cap is never reached in practice.
+    const { rows } = await collectCapped(
+      ctx.db
+        .query("crewAssignments")
+        .withIndex("by_crewMemberId", (q) => q.eq("crewMemberId", crewMemberId))
+        .order("desc"),
+      MEMBER_ASSIGNMENTS_CAP,
+    );
+    const redact = await assignmentRowRedactor(ctx, orgId);
+    return rows.filter((r) => r.organizationId === orgId).map(redact);
   },
 });
 

@@ -20,6 +20,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { TYPE_WORDS, type ServiceType } from "@/lib/logistics-model";
 import { isShortcutSuppressed } from "../use-row-shortcuts";
 import { TypeGlyph } from "./service-cells";
+import { eventKey } from "@/lib/keyboard-event-key";
 
 export interface ServiceTemplateLite {
   id: string;
@@ -83,7 +84,7 @@ function useAddHotkey(onKey: () => void, enabled: boolean) {
   React.useEffect(() => {
     if (!enabled) return;
     function handle(e: KeyboardEvent) {
-      if (e.key.toLowerCase() !== "a" || e.metaKey || e.ctrlKey || e.altKey || isShortcutSuppressed()) return;
+      if (eventKey(e) !== "a" || e.metaKey || e.ctrlKey || e.altKey || isShortcutSuppressed()) return;
       if (!document.querySelector('[data-shortcut-scope="logistics"]')) return;
       e.preventDefault();
       onKey();

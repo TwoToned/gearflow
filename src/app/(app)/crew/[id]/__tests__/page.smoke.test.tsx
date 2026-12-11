@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { Suspense } from "react";
 import { describe, it, expect, vi, afterEach, beforeAll } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 /**
@@ -103,6 +103,9 @@ describe("the crew record", () => {
     await renderPage();
     expect(screen.getByRole("tab", { name: /^Documents/ })).toBeTruthy();
     expect(screen.getByText("Licence expired 5 Jan")).toBeTruthy();
+    // On the record-card kit: the expiry is a checks-card row (the whole row opens its fix), under the lead card.
+    expect(within(screen.getByRole("region", { name: "Health" })).getByRole("button", { name: /Licence expired 5 Jan/ })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Summary" })).getByText(/No calls this week|call/)).toBeTruthy();
     expect(screen.queryByText("White card")).toBeNull(); // the Overview names the kind and the date, never the label
   });
 

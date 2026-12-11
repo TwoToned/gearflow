@@ -93,6 +93,10 @@ describe("SupplierOrderDetailPage (smoke)", () => {
     };
     const first = await renderPage();
     expect((await screen.findAllByText("PO-1")).length).toBeGreaterThan(0);
+    // On the record-card kit: the lead card, the facts as cards, the Lines summary card.
+    expect(screen.getByRole("region", { name: "Summary" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Payment" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Lines" })).toBeTruthy();
     first.unmount();
     tab = "lines";
     const lines = await renderPage();

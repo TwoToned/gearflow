@@ -41,7 +41,7 @@ export const money = (n: number) => formatCurrency(n, undefined, { cents: "whenN
 const hasMoney = (n: number | null | undefined): n is number => n != null && Number(n) > 0;
 
 /** `cost $380 · 37%`: the cost with the margin as a percentage of the charge, red when negative. */
-export function costLine(s: Pick<LogisticsService, "costTotal" | "lineTotal">): { text: string; negative: boolean } | null {
+function costLine(s: Pick<LogisticsService, "costTotal" | "lineTotal">): { text: string; negative: boolean } | null {
   if (s.costTotal === undefined || !hasMoney(s.costTotal)) return null;
   const cost = Number(s.costTotal);
   if (!hasMoney(s.lineTotal)) return { text: `cost ${money(cost)}`, negative: false };

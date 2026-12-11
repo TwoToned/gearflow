@@ -58,7 +58,7 @@ function StopRow({ stop, onOpen, phone }: { stop: TransportStop; onOpen: (subHir
   );
 }
 
-export function DayCard({ group, schedule, d, onOpenOrder }: { group: DayGroup; schedule: ScheduleSnapshot; d: ServiceRowDeps; onOpenOrder: (subHireId: string) => void }) {
+function DayCard({ group, schedule, d, onOpenOrder }: { group: DayGroup; schedule: ScheduleSnapshot; d: ServiceRowDeps; onOpenOrder: (subHireId: string) => void }) {
   const phone = useIsMobile();
   const Row = phone ? ServicePhoneRow : ServiceDayRow;
   return (

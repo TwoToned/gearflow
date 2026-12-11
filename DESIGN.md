@@ -84,6 +84,33 @@ A surface meets the standard when:
 When reviewing or sweeping, re-check pages that were already checked against this standard, not just new ones:
 a page can be correct and consistent with the design tokens and still be an info dump.
 
+### Record cards, one size smaller (2026-12-11, owner): the kit every card surface is built from
+
+The owner compared the flat asset page with the carded job Finance tab ("so much easier to read") and asked for
+every info page to read like Finance, with one note: the cards were "a bit too big, we are not babies". So every
+card surface, the four already shipped included, is built from ONE kit, `src/components/ui/record-cards/`, at one
+step under the first cards, and no page sets a card's padding, border, headline or figure size itself.
+
+| Piece | File | Spec |
+|---|---|---|
+| `RecordCard` | `card.tsx` | `--r` radius, **1px** border; `default` (hairline, `bg-card`), `lead` (the top "where is this, what next" card: `line-2` hairline + the hard `--sh-card` shadow), `inset` (`bg-paper-2`, a checklist or next step). Padding **16px phone, 20 × 16px desktop**; `flush` for edge-to-edge rows (each row pads itself with `CARD_PAD_X`). |
+| `CardStack` | `card.tsx` | The column of cards: **12px** gap on a phone, **16px** on desktop. |
+| `CardLabel` · `CardTitle` | `card.tsx` | The muted 12px word above a headline (`Now`, `Next`); a card's 15px bold title (`Before the gear leaves`, `Out now`, a day). |
+| `CardHeadline` | `card.tsx` | The one sentence, `t-card-headline`: **22px**/800 Archivo (20px on a phone). Was `t-display` 32px. |
+| `CardFigure` | `card.tsx` | The one big figure, `t-card-figure`: **28px**/800 Archivo, tabular (24px on a phone). Was 32–44px. |
+| `CardDetail` | `card.tsx` | The quiet line under a headline: 14px `ink-2`. |
+| `CardWithVerbs` | `card.tsx` | Headline left, verbs right, wrapping under on a narrow screen. Verbs inside a card are `size="sm"`: at most one red primary and one quieter verb. |
+| `NoticeCard` | `card.tsx` | A problem's own tinted card: 3px left rule (`warn` / `t-out`), 14px sentence, its one fix. Absent when nothing is wrong. |
+| `CardTextButton` · `CardTextLink` | `card.tsx` | Quiet 14px `text-link` verbs (`Edit dates`, `Finance ›`), `tap-area` on a phone. |
+| `CardFold` | `card.tsx` | A folded 13.5px muted line (`6 checks clear ▸`), closed by default. |
+| `ChecksCard` · `CheckRow` | `checks.tsx` | Title + count word (`· 1 to sort`, red when one blocks, amber otherwise, green `all clear`), a quiet mono tally on desktop, failing rows (dot · finding · muted detail · fix word, the whole row the button, three shown then `and n more ›`), clear checks folded. Rows are derived by the page (`readinessVerdict`, `assetHealth()`). |
+| `FactGrid` · `FactCard` | `facts.tsx` | Each fact once: on desktop a small card (12px label, ONE 15px bold value, a 13.5px muted line, one quiet link), 2 × 2 until there is room for the row; on a phone one `label … value` list in one card. A missing fact is muted (`No venue yet`) with its fix, never a dash. |
+| `StageStrip` | `stage-strip.tsx` | A record's stages as short 4px bars with word and value under each; the current one ringed (red when it is the problem). Two per row on a phone. |
+
+Body text in a card is 14px (`text-ui-text`), captions 12–13.5px (`text-caption`, `text-table-cell`). The two type
+tokens are the only additions (`globals.css`); everything else is the existing ramp. The page `h1` rule
+(`t-page-title`) is unchanged: a card headline is never the page's `h1`.
+
 ## Typography
 
 ### Type Stack
@@ -434,8 +461,9 @@ widget board, Customise mode and the page ⋯ are gone.
 - **Header.** The viewer's date (`Friday 11 December`, muted 14px), ONE headline in the app's `t-page-title`
   (24px/800, the page-h1 rule) naming the state of the floor (`A quiet floor, 57 items late back`), and `+ New job` as the
   only primary (a sticky 44px bar above the bottom nav on a phone).
-- **Three cards**, `auto-fit` columns of at least 300px, max width 1120px: hairline border, `bg-card`, `--r`
-  radius, a 20px/800 display title. **Out now**: a 44px display figure (`0 jobs`) and its line, then the
+- **Three cards**, `auto-fit` columns of at least 300px, max width 1120px, on the record-card kit since
+  2026-12-11 ("Record cards, one size smaller": a 15px card title, a 28px figure, 14px rows; the sizes below are
+  the first ship's). **Out now**: a 44px display figure (`0 jobs`) and its line, then the
   late-returns row (16px/600 `text-t-out`, a muted reason, `Chase returns ›`) only while something is late,
   then one muted gear line with a mono figure. **Next**: dated rows (a 56×60 `bg-elev` date block, the name
   16px/600, `range · status` muted), a muted tail sentence, `Schedule ›`. **Waiting on**: a 64px muted label
@@ -852,3 +880,4 @@ Login / register / onboarding use expressive decorative chrome; app controls, ty
 | 2026-11-17 | Phase 0 vocabulary + tokens (UX unification): Jobs / Home / Schedule, Out / To pick / Loose, one stage→intent table, sidebar 220px, automatic 72px rail at <= 1023px, phone breakpoint 859px | Decisions D2, D7, D66, D67, D68, D90 of docs/designs/ux-unification-2026-10.md; labels only, routes and enums unchanged |
 | 2026-12-10 | The owner's UI/UX standard: a surface answers, it never dumps (one headline, one next step, each fact once, detail folded) | Owner direction after the Finance tab info dump; the Ledger layout (#1503) is the reference |
 | 2026-12-11 | Job Overview is "Verdict and one next step": a Now card, Before the gear leaves, four facts, Recent folded | Owner picked mockup direction A (`Overview-A` / `Overview-Phone`) for the standard's named example; FEATUREDOCS/69 |
+| 2026-12-11 | Record pages on the card kit, one size smaller: ONE kit (`src/components/ui/record-cards/`) for every card surface; 22px headline, 28px figure, 14px body, 16–20px padding, 1px border | Owner: the Finance tab is "so much easier to read" than the flat asset page, but the cards were "a bit too big"; the scale is set once, Home / Overview / Finance / Logistics shrank with it ("Record cards, one size smaller" above) |

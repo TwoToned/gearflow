@@ -12,6 +12,13 @@ checklist), four facts (**When · Where · Who · Money**) and **Recent** folded
 one line. No tiles, no margin. Red appears once (a blocker), amber only as a dot
 or a count. Width is capped at 1080px.
 
+**On the record-card kit, one size smaller (2026-12-11).** Every piece here is the shared kit
+(`src/components/ui/record-cards/`, DESIGN.md "Record cards, one size smaller"): the Now card is a `lead`
+`RecordCard` with a 22px `CardHeadline` (was `t-display` 32px, `border-2`, 26 × 28px padding) and small verbs;
+Before the gear leaves is the kit's `ChecksCard` (`readiness-section.tsx` only maps the verdict onto its rows);
+When · Where · Who · Money are `FactGrid` / `FactCard` (15px values, was 18px); the quiet links are `CardTextButton` /
+`CardTextLink` (the old `overview-parts.tsx` is gone). Behaviour, words and gates are unchanged.
+
 ## History
 
 - **#1061** made Overview the landing tab: a Readiness panel, Quote and

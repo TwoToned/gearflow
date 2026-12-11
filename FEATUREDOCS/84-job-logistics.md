@@ -13,6 +13,10 @@ the tab answers one question first (is the run sorted?), then shows every day of
 It replaced the facts strip, the view / needs toolbar, the per-day tables with always-open crew rows,
 the phone's day chips and the footer totals (DESIGN.md "a surface answers, it never dumps").
 
+On the record-card kit, one size smaller (2026-12-11): the headline is `t-card-headline` (22px, was 28px), each day
+is a `flush` `RecordCard` with a 15px day title, rows are 14px with 10px vertical padding, and the cards sit in the
+kit's `CardStack` (DESIGN.md "Record cards, one size smaller").
+
 - **Header** (`logistics-header.tsx`): ONE headline, `16 services over 6 days · every crew call
   confirmed`, or, when something needs you, the needs words (`needsLine(totalsOf(services))`, e.g.
   `1 short of crew · 4 to offer`) as a red link that filters to Needs crew (`logisticsHeadline`,

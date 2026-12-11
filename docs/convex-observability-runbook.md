@@ -131,6 +131,25 @@ for `/api/auth/jwks` (Cloudflare does not edge-cache extensionless JSON by defau
 `Cache-Control`; a Cache Rule honoring the served `s-maxage=300` would let Convex's fetches
 hit the us-east edge instead of the origin).
 
+**2026-12-11 update (PostHog alert sweep):** after #803 the residual is confirmed as
+app↔Convex distance, not a query problem. `convex_op_latency` (emitted only past 300 ms)
+sits at p5 306 ms / p25 334 ms / p50 375 ms over 1,049 samples, for functions that run in
+single-digit milliseconds inside Convex (`apiKeys:getByTokenHash` is one indexed read). The
+prod deployment now runs in Sydney (owner, 2026-12-11; the older "us-east" notes above
+predate the move), and the users are in Sydney / Melbourne (PostHog GeoIP on `$pageview`).
+So the far leg is the APP SERVER: every server-side Convex call pays a long-haul round trip,
+and Prisma reads show the same signature (simple primary-key lookups at ~125 ms, so
+Postgres is not beside the app either, or the app is beside neither). PostHog GeoIP is
+disabled on server events, so read the Coolify host's (and the database's) location from
+Coolify. Options, in order of impact:
+1. **Move the Coolify app server, and Postgres, to Sydney** (AWS ap-southeast-2 or any
+   Sydney host), next to Convex and the users. Every leg then becomes ~5–20 ms: server
+   actions and the API make several SERIAL Convex calls each, so this removes most of the
+   ~0.4 s floor per call and the matching Prisma floor, and pulls LCP / `slow_query` /
+   `convex_op_latency` down together.
+2. Until then, keep cutting serial round trips per request (batch reads into one query, as
+   `apiKeys.authLookupByTokenHash` now does for API-key auth).
+
 ## Remaining ops steps (not code)
 
 Optionally wire the Convex dashboard **log stream → PostHog/Slack** for full

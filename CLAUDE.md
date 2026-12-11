@@ -1726,6 +1726,9 @@ This applies everywhere a Prisma row is first written to Convex: `src/lib/*-mirr
 - Kit join tables use `addedAt` (not `createdAt`)
 - Safe areas: use inline `style` with `env()`, not Tailwind arbitrary values
 - Project queries must add `isTemplate: false` to exclude templates
+- Read a keyboard event's key through `eventKey(e)` (`src/lib/keyboard-event-key.ts`), never `e.key.toLowerCase()`: Chrome autofill fires keyless `keydown`s and the bare call crashed `/projects/:id`
+- better-auth evaluates function-valued options (`trustedProviders`) on EVERY `/api/auth/*` request: never put a DB read in one uncached (`sso-trusted-providers.ts`, on `ttl-value-cache.ts`); the jwt keyring is likewise `cachedJwtKeyring` on both signer instances
+- API-key auth is ONE Convex round trip (`apiKeys.authLookupByTokenHash`: key + kill switch, read live); don't add a second serial Convex read to `getApiKeyActorContext` — each costs ~300 ms while the app server is not beside Convex (Sydney) — `docs/convex-observability-runbook.md`
 
 ## Business-operations skill (`/rvlt-flow`)
 

@@ -163,6 +163,29 @@ incident driver — is now behind a 60s in-process cache (`src/lib/org-login-inf
 see FEATUREDOCS/33). LCP (T-7, #802) is expected to recover downstream of the Convex-leg
 fix per #802's own triage; re-check all three alerts after a few days of traffic.
 
+**2026-12-11 follow-up (PostHog alert sweep, 5 Nov – 10 Dec):** `slow_query` p95 was still
+breaching (1.0–1.34 s on 10 alert days) and #804's login cache had not moved it, because the
+754 `SsoProvider.findMany` runs (p95 1.18 s, ~half of all slow-query time) came from a
+different caller: better-auth 1.7 evaluates a function-valued
+`account.accountLinking.trustedProviders` on EVERY `/api/auth/*` HTTP request, and ours was an
+unfiltered `findMany`. They arrived in bursts of 3–4 parallel calls per page load
+(get-session + token + …), contending for pooled connections. Fixes: (1) that list is served
+from a 60s deduped in-process cache, invalidated by every `/api/auth/sso/*` POST and
+`deleteSSOProvider` (`src/lib/sso-trusted-providers.ts` on the shared
+`src/lib/ttl-value-cache.ts`); (2) the JWT plugin's keyring (`Jwks.findMany` on every token
+signature, p95 610 ms) is served from memory (`src/lib/jwt-keyring-cache.ts`, both signer
+instances); (3) API-key auth reads the key and the org kill switch in ONE Convex round trip
+(`apiKeys.authLookupByTokenHash`, was two serial ones), stamps `lastUsedAt` at most once a
+minute, and reuses a positive org/user existence answer for 30s
+(`src/lib/api-key-actor-cache.ts`), removing most of the 726 `Organization.findUnique` /
+866 `User.findUnique` runs; (4) the `/projects/:id` crash (`TypeError` reading `toLowerCase`
+of a keyless autofill `keydown`) is fixed in every global shortcut listener via
+`src/lib/keyboard-event-key.ts`, and the page opens the header's discussion-count
+subscription alongside the project read so that row no longer pops in late (CLS). The
+remaining ~300 ms floor on every server-side Convex call (`convex_op_latency` p5 306 ms) is
+app↔Convex distance (Convex is in Sydney; the app server is not) — see
+`docs/convex-observability-runbook.md`.
+
 ## Vendor cost budget tracking (T-P4, R-9.12/#764, #831)
 
 The `docs/budgets.md` R-0.4 registry registers a $15/mo ceiling each for Resend and Google

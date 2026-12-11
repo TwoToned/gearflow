@@ -12,6 +12,7 @@ import { useMemberRoster } from "@/hooks/use-member-roster";
 import { ownerText } from "@/lib/asset-owner";
 import { warrantyText } from "@/lib/asset-warranty";
 import { useStableNow } from "@/hooks/use-stable-now";
+import { RailFact } from "@/components/ui/record-cards/facts";
 import { daysOverdueBack } from "../../../../convex/lib/assetHealth";
 
 /**
@@ -93,15 +94,6 @@ const TONE: Record<AssetNow["tone"], string> = { ink: "text-ink", out: "text-t-o
 
 /** The Now words' tone class (the Now card's headline and the rail's first line). */
 export const nowTone = (n: AssetNow) => TONE[n.tone];
-
-function RailFact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-caption text-muted">{label}</p>
-      <div className="mt-0.5 space-y-0.5 text-table-cell text-ink">{children}</div>
-    </div>
-  );
-}
 
 function RailData({ fact }: { fact: AssetFact }) {
   return (

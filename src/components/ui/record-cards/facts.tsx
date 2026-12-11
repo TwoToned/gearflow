@@ -59,3 +59,46 @@ export function FactGrid({ columns, label, className, children }: { columns: 1 |
     </dl>
   );
 }
+
+export interface DetailRow {
+  label: string;
+  value: React.ReactNode;
+  /** Monospace value (a tag, a model number). */
+  mono?: boolean;
+}
+
+/**
+ * A small label / value card (Identity, Technical): ruled rows, the label muted on the left and the value on the
+ * right. A blank value is omitted, never `—`-filled, and a card with nothing in it is absent. `columns={2}` splits the
+ * rows in two from `sm` up.
+ */
+export function DetailCard({ title, rows, columns = 1, children }: { title: string; rows: DetailRow[]; columns?: 1 | 2; children?: React.ReactNode }) {
+  const shown = rows.filter((r) => r.value != null && r.value !== "" && r.value !== false);
+  if (shown.length === 0 && !children) return null;
+  return (
+    <section aria-label={title} className="flex flex-col gap-2 rounded-[var(--r)] border border-line bg-card px-4 py-3.5 md:px-5 md:py-4">
+      <h2 className="text-card-title font-bold text-ink">{title}</h2>
+      {shown.length ? (
+        <dl className={cn("m-0 grid gap-x-8", columns === 2 && "sm:grid-cols-2")}>
+          {shown.map((r, i) => (
+            <div key={`${r.label}-${i}`} className="flex justify-between gap-3 border-t border-line py-1.5 text-table-cell">
+              <dt className="shrink-0 text-muted">{r.label}</dt>
+              <dd className={cn("m-0 min-w-0 break-words text-right text-ink", r.mono && "t-mono")}>{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+/** One fact in a record's context rail (every tab but Overview): a muted sentence-case label, then the lines. */
+export function RailFact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-caption text-muted">{label}</p>
+      <div className="mt-0.5 space-y-0.5 text-table-cell text-ink">{children}</div>
+    </div>
+  );
+}

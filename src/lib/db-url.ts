@@ -66,3 +66,53 @@ export function buildRuntimeDatabaseUrl(raw: string, opts: RuntimeDbOptions): st
   url.search = sp.toString();
   return url.toString();
 }
+
+/** Keep an idle pooled connection this long before closing it (pg's own default is 10 s). */
+const POOL_IDLE_TIMEOUT_MS = 5 * 60_000;
+
+/**
+ * The node-postgres `Pool` config the app's Prisma adapter connects with.
+ *
+ * Prisma 7 runs through `@prisma/adapter-pg`, which hands the connection string
+ * to `pg.Pool`. `connection_limit` / `pool_timeout` are Prisma-engine URL params
+ * that node-postgres does NOT read, so on their own they are silently ignored
+ * (the pool ran on pg's defaults: 10 connections, wait forever for one, and drop
+ * a connection after 10 s idle). This lifts them off the URL into the pg options
+ * that mean the same thing (`max`, `connectionTimeoutMillis`); an operator's
+ * value in the URL still wins over the env default.
+ *
+ * `idleTimeoutMillis` is raised from pg's 10 s so a quiet app does not pay a new
+ * TCP + TLS + auth handshake on the first query after every short lull, and
+ * `keepAlive` stops a NAT or managed-database proxy from dropping those warm
+ * connections silently. `statement_timeout` stays in the URL's `options` param,
+ * which pg does send.
+ */
+export function buildPgPoolConfig(raw: string, opts: RuntimeDbOptions): {
+  connectionString: string;
+  max?: number;
+  connectionTimeoutMillis?: number;
+  idleTimeoutMillis: number;
+  keepAlive: true;
+} {
+  const hardened = buildRuntimeDatabaseUrl(raw, opts);
+  const base = { idleTimeoutMillis: POOL_IDLE_TIMEOUT_MS, keepAlive: true as const };
+  let url: URL;
+  try {
+    url = new URL(hardened);
+  } catch {
+    return { connectionString: hardened, ...base };
+  }
+  const sp = url.searchParams;
+  const limit = Number(sp.get("connection_limit"));
+  const waitS = sp.has("pool_timeout") ? Number(sp.get("pool_timeout")) : NaN;
+  sp.delete("connection_limit");
+  sp.delete("pool_timeout");
+  url.search = sp.toString();
+  return {
+    connectionString: url.toString(),
+    ...base,
+    ...(Number.isInteger(limit) && limit > 0 ? { max: limit } : {}),
+    // pool_timeout=0 means "no limit" for Prisma, and 0 means the same to pg.
+    ...(Number.isFinite(waitS) && waitS >= 0 ? { connectionTimeoutMillis: waitS * 1000 } : {}),
+  };
+}

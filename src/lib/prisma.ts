@@ -3,7 +3,7 @@ import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 import { env } from "@/env";
-import { buildRuntimeDatabaseUrl } from "./db-url";
+import { buildPgPoolConfig } from "./db-url";
 import { withQueryTiming } from "./prisma-query-timing";
 
 const globalForPrisma = globalThis as unknown as {
@@ -15,8 +15,9 @@ const globalForPrisma = globalThis as unknown as {
 // single slow query can't take the whole app down (see src/lib/db-url.ts).
 // `prisma migrate` reads DATABASE_URL directly and is unaffected, so backfill
 // migrations are never killed by the statement timeout.
-// NOTE: Prisma 7 requires @prisma/adapter-pg adapter; datasourceUrl is removed.
-const hardenedUrl = buildRuntimeDatabaseUrl(env.DATABASE_URL, {
+// NOTE: Prisma 7 requires @prisma/adapter-pg adapter; datasourceUrl is removed,
+// so the pool limits are pg options, not URL params (see buildPgPoolConfig).
+const poolConfig = buildPgPoolConfig(env.DATABASE_URL, {
   statementTimeoutMs: env.DB_STATEMENT_TIMEOUT_MS,
   poolTimeoutS: env.DB_POOL_TIMEOUT_S,
   connectionLimit: env.DB_CONNECTION_LIMIT,
@@ -38,14 +39,14 @@ const isVitest = process.env.VITEST === "true";
 // opens a second connection and the single-connection serialisation (that the
 // per-test TRUNCATE relies on) breaks, resurfacing the phantom-FK race.
 function buildAdapter(): PrismaPg {
-  if (!isVitest) return new PrismaPg({ connectionString: hardenedUrl });
+  if (!isVitest) return new PrismaPg(poolConfig);
   globalForPrisma.prismaTestPool ??= new Pool({
     connectionString: env.DATABASE_URL,
     max: 1,
     idleTimeoutMillis: 0,
     allowExitOnIdle: false,
     // Preserve the runtime statement_timeout hardening (the non-pinned path gets
-    // it via buildRuntimeDatabaseUrl); node-postgres applies this per connection.
+    // it via buildPgPoolConfig); node-postgres applies this per connection.
     statement_timeout: env.DB_STATEMENT_TIMEOUT_MS > 0 ? env.DB_STATEMENT_TIMEOUT_MS : undefined,
   });
   return new PrismaPg(globalForPrisma.prismaTestPool);

@@ -308,6 +308,28 @@
     letter-spacing: -0.02em;
     line-height: 1.2;
   }
+  /* The record-card kit's two big type roles (DESIGN.md "Record cards", 2026-12-11): one size under the
+     first shipped cards (t-display 32px headline, a 32px money figure). Set here once, read by
+     src/components/ui/record-cards/ only. */
+  .t-card-headline {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .t-card-figure {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (width < theme(--breakpoint-md)) {
+    .t-card-headline { font-size: 20px; }
+    .t-card-figure { font-size: 24px; }
+  }
   .t-title      { font-size: 20px;   font-weight: 700; letter-spacing: -0.02em;  line-height: 1.2; }
   .t-heading    { font-size: 14px;   font-weight: 700; letter-spacing: -0.01em;  line-height: 1.3; }
   .t-body       { font-size: 13.5px; font-weight: 400;                           line-height: 1.55; }

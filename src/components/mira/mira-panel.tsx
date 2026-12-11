@@ -387,7 +387,7 @@ function MessageHead({ who, at, you }: { who: string; at: number; you?: boolean 
     <div className="flex items-center gap-2">
       <span
         aria-hidden="true"
-        className={cn("grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold", you ? "bg-elev text-ink-2" : "bg-ink text-paper")}
+        className={cn("grid size-6 shrink-0 place-items-center rounded-full text-badge font-semibold", you ? "bg-elev text-ink-2" : "bg-ink text-paper")}
       >
         {initials}
       </span>
@@ -421,7 +421,7 @@ function MiraMessageRow({
         <summary className="flex cursor-pointer items-center gap-1.5 font-mono">
           <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-muted" /> {message.toolName ?? "tool call"}
         </summary>
-        <pre className="mt-1 whitespace-pre-wrap break-words rounded-[var(--r)] bg-paper-2 p-1.5 text-[10px]">{message.content}</pre>
+        <pre className="mt-1 whitespace-pre-wrap break-words rounded-[var(--r)] bg-paper-2 p-1.5 text-badge">{message.content}</pre>
       </details>
     );
   }

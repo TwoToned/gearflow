@@ -130,7 +130,7 @@ function RecordDock({ primary }: { primary: { label: string; onSelect: () => voi
 
 /** A small overline label above a block. */
 export function Overline({ children }: { children: React.ReactNode }) {
-  return <div className="mb-1 text-badge font-semibold uppercase tracking-wide text-muted">{children}</div>;
+  return <div className="mb-1 text-badge font-semibold text-muted">{children}</div>;
 }
 
 export interface HealthItem {

@@ -7,7 +7,7 @@ import { noMatchCopy } from "@/lib/palette/model";
 import { cn } from "@/lib/utils";
 import { PaletteIcon } from "./palette-icons";
 
-const KBD = "rounded border bg-paper-2 px-1 font-mono text-[10px]";
+const KBD = "rounded border bg-paper-2 px-1 font-mono text-badge";
 const MODE_BUTTON = "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sm font-semibold text-muted transition-colors hover:bg-accent hover:text-primary";
 const CHIP = "flex min-h-11 items-center gap-1 rounded-full border border-line px-3 text-[13px] text-ink-2";
 

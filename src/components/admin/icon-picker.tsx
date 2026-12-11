@@ -111,7 +111,7 @@ export function IconPicker({ value, onChange }: IconPickerProps) {
                   title={name}
                 >
                   <DynamicIcon name={name} className="h-5 w-5" />
-                  <span className="text-[9px] text-muted truncate w-full text-center">
+                  <span className="text-badge text-muted truncate w-full text-center">
                     {name}
                   </span>
                 </button>

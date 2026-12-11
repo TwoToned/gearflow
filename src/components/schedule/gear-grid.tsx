@@ -129,7 +129,7 @@ export function GearGrid({ data, rows, range, today, categoryName, onOpenCell, s
         <Header data={data} rows={rows} today={today} month={month} cols={cols} selection={selection} />
         {groups.map((g) => (
           <div key={g.key} role="rowgroup" aria-label={g.label}>
-            <div role="row" className="sticky left-0 border-b border-line bg-paper-2/60 px-3 py-1 text-caption font-medium uppercase tracking-wide text-muted">
+            <div role="row" className="sticky left-0 border-b border-line bg-paper-2/60 px-3 py-1 text-caption font-medium text-muted">
               {g.label} {g.rows.length}
             </div>
             {g.rows.map((r) => (

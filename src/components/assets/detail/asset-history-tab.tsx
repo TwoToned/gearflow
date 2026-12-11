@@ -88,7 +88,7 @@ export function AssetHistoryTab({ asset }: { asset: NativeAssetDetail }) {
         <ul>
           {groupByDay(page, now, (d) => formatDate(d)).map((g) => (
             <Fragment key={g.day}>
-              <li className="pb-1 pt-3 text-badge font-semibold uppercase tracking-wide text-muted">{g.day}</li>
+              <li className="pb-1 pt-3 text-badge font-semibold text-muted">{g.day}</li>
               {g.events.map((e) => <Event key={e.id} e={e} time={time} />)}
             </Fragment>
           ))}

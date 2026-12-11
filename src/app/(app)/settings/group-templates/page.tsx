@@ -212,7 +212,7 @@ export default function GroupTemplatesSettingsPage() {
                                   )}
                                   <span className="truncate">{label}</span>
                                   {isKit && (
-                                    <Badge status="neutral" className="text-[10px]">
+                                    <Badge status="neutral" className="text-badge">
                                       Kit
                                     </Badge>
                                   )}

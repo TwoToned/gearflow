@@ -24,7 +24,7 @@ import type { ModelDetail } from "./use-model-record";
  * (`replacementCost`) is simply absent for a `noFinancials` caller: nothing here prints a blank for it.
  */
 function Overline({ children }: { children: React.ReactNode }) {
-  return <div className="mb-1 text-badge font-semibold uppercase tracking-wide text-muted">{children}</div>;
+  return <div className="mb-1 text-badge font-semibold text-muted">{children}</div>;
 }
 
 export function Block({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {

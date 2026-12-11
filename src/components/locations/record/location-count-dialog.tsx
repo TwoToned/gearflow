@@ -62,7 +62,7 @@ function Counting({ v, onFinish }: { v: LocationCountView; onFinish: () => void 
           {groups.map((g) => (
             <section key={g.binId ?? "here"} aria-label={g.binName ?? "Stored directly here"}>
               <div className="flex items-center gap-3 pb-1 pt-2">
-                <h3 className="text-caption font-semibold uppercase tracking-wide text-muted">{g.binName ? `Bin ${g.binName}` : "Stored here"}</h3>
+                <h3 className="text-caption font-semibold text-muted">{g.binName ? `Bin ${g.binName}` : "Stored here"}</h3>
                 <button type="button" className={cn("text-caption text-link hover:underline", focusRing)} onClick={() => v.tickAll(g.units.map((u) => u.id))}>Tick all</button>
               </div>
               <ul>{g.units.map((u) => <Tick key={u.id} unit={u} on={v.state!.ticked.has(u.id) || v.state!.scanned.has(u.id)} onToggle={() => v.toggleTick(u.id)} />)}</ul>
@@ -80,7 +80,7 @@ function MissingSection({ v, r }: { v: LocationCountView; r: CountResult }) {
   return (
         <section aria-label="Missing">
           <div className="flex flex-wrap items-center gap-3">
-            <h3 className="text-caption font-semibold uppercase tracking-wide text-muted">Missing</h3>
+            <h3 className="text-caption font-semibold text-muted">Missing</h3>
             {v.reportMissing && !confirmAll ? <button type="button" className={cn("text-caption text-link hover:underline", focusRing)} onClick={() => setConfirmAll(true)}>Report all {r.missing.length} missing…</button> : null}
           </div>
           {confirmAll && v.reportMissing ? (
@@ -107,7 +107,7 @@ function UnexpectedSection({ v, r, bins }: { v: LocationCountView; r: CountResul
   return (
         <section aria-label="Unexpected">
           <div className="flex flex-wrap items-center gap-3">
-            <h3 className="text-caption font-semibold uppercase tracking-wide text-muted">Unexpected</h3>
+            <h3 className="text-caption font-semibold text-muted">Unexpected</h3>
             {v.moveHere && bins.length > 0 ? (
               <label className="flex items-center gap-2 text-caption text-ink-2">
                 File into

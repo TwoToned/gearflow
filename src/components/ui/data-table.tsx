@@ -336,7 +336,7 @@ function DataTableCards<TData>({
                     <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2">
                       {meta.map((col) => (
                         <div key={col.id} className="min-w-0">
-                          <dt className="text-[11px] font-medium uppercase tracking-wide text-muted">
+                          <dt className="text-[11px] font-medium text-muted">
                             {col.header}
                           </dt>
                           {/* Wrap rather than truncate: a clipped email or serial
@@ -512,7 +512,7 @@ function FilterPopover({
         <ListFilter className="size-4" />
         {column.header}
         {hasFilter && (
-          <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-medium text-white">
+          <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-badge font-medium text-white">
             {selectedValues.length}
           </span>
         )}
@@ -536,14 +536,14 @@ function FilterPopover({
             <div className="flex items-center justify-between mb-1 px-1">
               <button
                 type="button"
-                className="text-[10px] text-muted hover:text-ink"
+                className="text-badge text-muted hover:text-ink"
                 onClick={selectAll}
               >
                 Select all
               </button>
               <button
                 type="button"
-                className="text-[10px] text-muted hover:text-ink"
+                className="text-badge text-muted hover:text-ink"
                 onClick={clearAll}
               >
                 Clear

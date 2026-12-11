@@ -148,7 +148,7 @@ function GroupHeading(p: { group: TaskGroupData; collapsed: boolean; onToggleDon
   const { group, collapsed } = p;
   const tone = group.key === "OVERDUE" ? "text-red-text" : group.key === "TODAY" ? "text-warn" : "text-muted";
   return (
-    <h3 className="mb-1 flex items-center gap-2 text-overline uppercase tracking-wide">
+    <h3 className="mb-1 flex items-center gap-2 text-overline">
       {group.key === "DONE" ? (
         <button type="button" aria-expanded={!collapsed} onClick={p.onToggleDone} className={cn("text-muted hover:text-ink", focusRing)}>
           {doneGroupLabel(group.tasks)}

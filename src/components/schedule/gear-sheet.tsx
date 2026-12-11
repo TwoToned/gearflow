@@ -41,7 +41,7 @@ function Claims({ title, claims, onOpenJob }: { title: string; claims: GearClaim
   if (claims.length === 0) return null;
   return (
     <section aria-label={title} className="flex flex-col gap-1">
-      <h3 className="text-caption font-medium uppercase tracking-wide text-muted">
+      <h3 className="text-caption font-medium text-muted">
         {title} <span className="font-mono normal-case">{claims.length}</span>
       </h3>
       <ul className="flex flex-col divide-y divide-line">
@@ -69,7 +69,7 @@ function RequestedRows({ rows }: { rows: SubHireRequest[] }) {
   };
   return (
     <section aria-label="Sub-hire requested" className="flex flex-col gap-1">
-      <h3 className="text-caption font-medium uppercase tracking-wide text-muted">
+      <h3 className="text-caption font-medium text-muted">
         Sub-hire requested <span className="font-mono normal-case">{rows.length}</span>
       </h3>
       <ul className="flex flex-col divide-y divide-line">
@@ -166,7 +166,7 @@ function SheetBody({ opened, categoryName, requests, onOpenJob, canSubHire, canM
   return (
     <div className="flex flex-col gap-5 p-1">
       <SheetHeader>
-        {categoryName && <p className="text-caption font-medium uppercase tracking-wide text-muted">{categoryName}</p>}
+        {categoryName && <p className="text-caption font-medium text-muted">{categoryName}</p>}
         <SheetTitle>{row.name}</SheetTitle>
         <SheetDescription className="flex flex-wrap items-center gap-x-2">
           <HeadLine opened={opened} />

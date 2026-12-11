@@ -127,7 +127,7 @@ export function MentionChips({
       {names.map((n, i) => (
         <span
           key={`${n}-${i}`}
-          className="inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary"
+          className="inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-badge text-primary"
         >
           <AtSign className="h-2.5 w-2.5" />
           {n}
@@ -143,7 +143,7 @@ function CommentBubble({ comment }: { comment: Comment }) {
   return (
     <div className="flex gap-2">
       <div
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[9px] font-bold"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-badge font-bold"
         style={{ background: comment.authorColor, color: fg }}
       >
         {initials}
@@ -151,7 +151,7 @@ function CommentBubble({ comment }: { comment: Comment }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <span className="text-xs font-medium">{comment.authorName}</span>
-          <span className="text-[10px] text-muted-foreground">{timeAgo(comment.createdAt)}</span>
+          <span className="text-badge text-muted-foreground">{timeAgo(comment.createdAt)}</span>
         </div>
         <p className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-snug">{comment.body}</p>
       </div>
@@ -215,9 +215,9 @@ function ThreadView({ orgId, thread, members, allowBlocking }: ThreadViewProps) 
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-muted-foreground">{timeAgo(thread.createdAt)}</span>
+          <span className="text-badge text-muted-foreground">{timeAgo(thread.createdAt)}</span>
           {isBlocking && (
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-red-500/15 px-1.5 py-0.5 text-[10px] font-medium text-red-600">
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-red-500/15 px-1.5 py-0.5 text-badge font-medium text-red-600">
               <ShieldAlert className="h-2.5 w-2.5" />
               Blocking
             </span>
@@ -229,7 +229,7 @@ function ThreadView({ orgId, thread, members, allowBlocking }: ThreadViewProps) 
               size="sm"
               variant="ghost"
               className={cn(
-                "h-6 gap-1 px-2 text-[10px]",
+                "h-6 gap-1 px-2 text-badge",
                 thread.isBlocking ? "text-red-600 hover:text-red-700" : "text-muted-foreground",
               )}
               onClick={() => blockMut.mutate()}
@@ -244,7 +244,7 @@ function ThreadView({ orgId, thread, members, allowBlocking }: ThreadViewProps) 
             <Button
               size="sm"
               variant="ghost"
-              className="h-6 gap-1 px-2 text-[10px]"
+              className="h-6 gap-1 px-2 text-badge"
               onClick={() => reopenMut.mutate()}
               disabled={reopenMut.isPending}
             >
@@ -255,7 +255,7 @@ function ThreadView({ orgId, thread, members, allowBlocking }: ThreadViewProps) 
             <Button
               size="sm"
               variant="ghost"
-              className="h-6 gap-1 px-2 text-[10px] text-green-700 hover:text-green-800"
+              className="h-6 gap-1 px-2 text-badge text-green-700 hover:text-green-800"
               onClick={() => resolveMut.mutate()}
               disabled={resolveMut.isPending}
             >
@@ -417,7 +417,7 @@ export function CommentThreadBody({
           )}
         </div>
         <MentionChips ids={mentions} members={memberList} />
-        {allowBlocking && blocking && <p className="text-[10px] text-red-600">Blocks prepping &amp; sending out until resolved.</p>}
+        {allowBlocking && blocking && <p className="text-badge text-red-600">Blocks prepping &amp; sending out until resolved.</p>}
         <Button className="w-full gap-1" disabled={!newComment.trim() || createMut.isPending} onClick={() => createMut.mutate({ body: newComment.trim() })}>
           <Send className="h-4 w-4" />
           Post comment
@@ -482,11 +482,11 @@ export function CommentThreadPanel({
             <MessageCircle className="h-3.5 w-3.5" />
             {triggerLabel}
             {blockingCount > 0 ? (
-              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[9px] text-white">
+              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-badge text-white">
                 {blockingCount}
               </span>
             ) : openCount > 0 ? (
-              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[9px] text-primary-foreground">
+              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-badge text-primary-foreground">
                 {openCount}
               </span>
             ) : null}
@@ -500,13 +500,13 @@ export function CommentThreadPanel({
             <MessageCircle className="h-4 w-4" />
             Comments
             {blockingCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] text-white">
+              <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-1.5 py-0.5 text-badge text-white">
                 <ShieldAlert className="h-2.5 w-2.5" />
                 {blockingCount} blocking
               </span>
             )}
             {openCount > 0 && (
-              <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground">
+              <span className="rounded-full bg-primary px-1.5 py-0.5 text-badge text-primary-foreground">
                 {openCount} open
               </span>
             )}

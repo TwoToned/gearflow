@@ -473,7 +473,7 @@ function SubHireCreateView({
           />
         </div>
         <div className="space-y-2">
-          <Label>Supplier Reference</Label>
+          <Label>Supplier reference</Label>
           <Input
             value={supplierReference}
             onChange={(e) => setSupplierReference(e.target.value)}
@@ -952,7 +952,7 @@ function SubHireManageView({
 
         {/* Default placement */}
         <div className="rounded-md bg-paper-2 p-3">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-muted mb-2">Default placement on job</div>
+          <div className="text-badge font-bold text-muted mb-2">Default placement on job</div>
           <PlacementPicker
             projectId={projectId}
             value={{
@@ -971,7 +971,7 @@ function SubHireManageView({
 
         {/* Purchase order link + quoted-vs-invoiced reconciliation (WS7 #946) */}
         <div className="rounded-md bg-paper-2 p-3">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-muted mb-2">Purchase order</div>
+          <div className="text-badge font-bold text-muted mb-2">Purchase order</div>
           {subHire.linkedOrder ? (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -1171,7 +1171,7 @@ function SubHireManageView({
                         </div>
                       </div>
                       {(group.targetGroup || group.targetCategory) && (
-                        <span className="text-[10px] text-faint flex items-center gap-0.5" title="Placement override">
+                        <span className="text-badge text-faint flex items-center gap-0.5" title="Placement override">
                           <MapPin className="h-2.5 w-2.5" />
                           {group.targetGroup?.title || group.targetCategory?.name}
                         </span>
@@ -1290,7 +1290,7 @@ function SubHireManageView({
                         {/* Group placement */}
                         <div className="px-3 py-2 border-t border-border/50">
                           <div className="flex items-center gap-2">
-                            <span className="text-[10px] text-faint font-medium shrink-0">Placement:</span>
+                            <span className="text-badge text-faint font-medium shrink-0">Placement:</span>
                             <div className="flex-1 max-w-[200px]">
                               <PlacementPicker
                                 projectId={projectId}
@@ -1370,7 +1370,7 @@ function SubHireManageView({
                             <div className="px-3 pb-1">
                               <div className="flex items-center gap-2">
                                 <MapPin className="h-3 w-3 text-faint shrink-0" />
-                                <span className="text-[10px] text-faint shrink-0">Placement:</span>
+                                <span className="text-badge text-faint shrink-0">Placement:</span>
                                 <div className="flex-1 max-w-[200px]">{placementPicker}</div>
                               </div>
                             </div>
@@ -1379,7 +1379,7 @@ function SubHireManageView({
                               <TableCell colSpan={isOrderTotal ? 4 : 6} className="py-1 px-3">
                                 <div className="flex items-center gap-2">
                                   <MapPin className="h-3 w-3 text-faint shrink-0" />
-                                  <span className="text-[10px] text-faint shrink-0">Placement:</span>
+                                  <span className="text-badge text-faint shrink-0">Placement:</span>
                                   <div className="flex-1 max-w-[200px]">{placementPicker}</div>
                                 </div>
                               </TableCell>
@@ -1405,7 +1405,7 @@ function SubHireManageView({
         {/* Payment & Order Details */}
         <div className="rounded-md bg-paper-2 p-3 space-y-3">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-muted mb-1">Supplier Reference</div>
+            <div className="text-badge font-bold text-muted mb-1">Supplier reference</div>
             <Input
               placeholder="Invoice #, PO #, etc."
               className="h-8 text-sm bg-card"
@@ -1425,7 +1425,7 @@ function SubHireManageView({
 
           <div className="border-t border-border/50 pt-3 flex items-center justify-between">
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-muted mb-0.5">Payment Status</div>
+              <div className="text-badge font-bold text-muted mb-0.5">Payment status</div>
             </div>
             <CanDo
               resource="subHire"
@@ -1450,7 +1450,7 @@ function SubHireManageView({
 
           {subHire.notes && (
             <div className="border-t border-border/50 pt-3">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-muted mb-1">Notes</div>
+              <div className="text-badge font-bold text-muted mb-1">Notes</div>
               <p className="text-sm text-ink-2">{subHire.notes}</p>
             </div>
           )}
@@ -1458,7 +1458,7 @@ function SubHireManageView({
 
         {/* Attachments */}
         <div className="space-y-2">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-muted">Attachments</div>
+          <div className="text-badge font-bold text-muted">Attachments</div>
           <MediaUploader
             entityType="subHire"
             entityId={subHire.id}
@@ -1881,7 +1881,7 @@ function SubHireItemRow({
           <div className="flex items-center gap-1.5">
             <div className="font-medium text-ink text-table-cell">{item.description}</div>
             {!item.showOnQuote && (
-              <span className="text-[10px] text-faint bg-paper-2 px-1.5 py-0.5 rounded">Hidden</span>
+              <span className="text-badge text-faint bg-paper-2 px-1.5 py-0.5 rounded">Hidden</span>
             )}
           </div>
           {item.model && (
@@ -1913,7 +1913,7 @@ function SubHireItemRow({
         <div className="flex items-center gap-1.5">
           <div className="text-sm">{item.description}</div>
           {!item.showOnQuote && (
-            <span className="text-[10px] text-faint bg-paper-2 px-1.5 py-0.5 rounded">Hidden</span>
+            <span className="text-badge text-faint bg-paper-2 px-1.5 py-0.5 rounded">Hidden</span>
           )}
         </div>
         {item.model && (
@@ -2161,7 +2161,7 @@ function SubHireItemForm({
           {/* Rate comparison */}
           {modelId && (
             <div className="rounded-md bg-paper-2 p-3 animate-in fade-in duration-150">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-primary mb-2">Supplier Rates</p>
+              <p className="text-badge font-bold text-primary mb-2">Supplier rates</p>
               {rates.length === 0 ? (
                 <div className="border-l-2 border-info px-3 py-2 text-xs text-muted">
                   Rates are saved automatically. Comparison data will appear here after your first order.

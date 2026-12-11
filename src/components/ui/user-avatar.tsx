@@ -12,7 +12,7 @@ const sizeMap = {
 } as const;
 
 const textSizeMap = {
-  xs: "text-[10px]",
+  xs: "text-badge",
   sm: "text-xs",
   md: "text-sm",
   lg: "text-base",

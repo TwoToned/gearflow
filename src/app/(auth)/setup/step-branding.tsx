@@ -533,7 +533,7 @@ function HeaderPreview({
 
   return (
     <div className="rounded-[var(--r)] border-2 border-line-2 bg-white p-5" data-testid="header-preview">
-      <p className="mb-3 text-[11px] uppercase tracking-wide text-muted">Preview — how your quote header prints</p>
+      <p className="mb-3 text-[11px] text-muted">Preview — how your quote header prints</p>
       <div className="flex items-start justify-between gap-4">
         <div className={showIcon ? "flex items-center gap-2.5" : "flex flex-col items-start gap-1.5"}>
           {showLogo && (

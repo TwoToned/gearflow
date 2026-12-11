@@ -256,7 +256,7 @@ export function AddressInput({
               </li>
             ))}
           </ul>
-          <div className="border-t px-3 py-1.5 text-[10px] text-muted">
+          <div className="border-t px-3 py-1.5 text-badge text-muted">
             Powered by Google
           </div>
         </div>

@@ -119,7 +119,7 @@ export function LineAssetsIndicator({
               >
                 <CircleCheck className="h-3.5 w-3.5" />
                 {entries.length > 1 && (
-                  <span className="text-[10px] tabular-nums leading-none">{entries.length}</span>
+                  <span className="text-badge tabular-nums leading-none">{entries.length}</span>
                 )}
               </button>
             </PopoverTrigger>
@@ -171,7 +171,7 @@ export function LineAssetsIndicator({
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span className="t-mono text-caption text-ink">{e.tag}</span>
                   {e.status && (
-                    <Badge status={badge.status} className={cn("px-1.5 py-0 text-[10px]", badge.className)}>
+                    <Badge status={badge.status} className={cn("px-1.5 py-0 text-badge", badge.className)}>
                       {badge.label}
                     </Badge>
                   )}

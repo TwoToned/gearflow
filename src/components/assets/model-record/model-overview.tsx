@@ -120,7 +120,7 @@ function FreeStrip({ free, owned, freeToday }: { free: ModelFree | undefined; ow
             title={`${formatWeekdayDayMonth(new Date(day))} · ${cell.unknown ? "not checked" : `${cell.free} free`}`}
             className={cn("border-t border-line-2 py-1 text-center t-mono text-caption", isLowDay(cell, owned) ? "text-warn" : "text-ink")}
           >
-            <i className="mb-0.5 block text-[10.5px] not-italic text-faint">{DOW[new Date(day).getUTCDay()]} {new Date(day).getUTCDate()}</i>
+            <i className="mb-0.5 block text-badge not-italic text-faint">{DOW[new Date(day).getUTCDay()]} {new Date(day).getUTCDate()}</i>
             {cell.unknown ? "—" : cell.free}
           </div>
         ))}

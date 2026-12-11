@@ -5,8 +5,8 @@ import { cn, focusRing } from "@/lib/utils";
 
 /**
  * The record-card kit (DESIGN.md "Record cards, one size smaller", 2026-12-11): the ONE set of pieces every card
- * surface is built from, so the scale is set here once. Home, the job Overview / Finance / Logistics tabs and every
- * record page (asset, model, kit, location, category, the People records, maintenance, test & tag) compose these;
+ * surface is built from, so the scale is set here once. Home, the job Overview / Finance / Logistics / Tasks & notes /
+ * Versions tabs and every record page (asset, model, kit, location, category, the People records, maintenance, test & tag) compose these;
  * none of them sets a card's padding, border, headline size or figure size itself.
  *
  * The scale, one step under the first shipped cards: a 22px headline (`t-card-headline`), a 28px figure

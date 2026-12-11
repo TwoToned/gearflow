@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ActionMenu } from "@/components/ui/action-menu";
+import { CARD_PAD_X, CardDetail, CardHeadline, CardLabel, CardStack, CardTitle, RecordCard } from "@/components/ui/record-cards/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusWord } from "@/components/ui/status-word";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
@@ -25,11 +26,13 @@ import { showError } from "@/lib/show-error";
 import { toast } from "sonner";
 
 /**
- * The Versions tab (UX Phase 8, D19; spec §7b.4): a dated list in the
- * Discussion rendering, newest first. Each row is mono date · `v3 · Live` ·
- * name · `● Live` / `● Viewing`, one fact line (`44 lines · 36 planned · quote
- * sent`), one derived diff line vs the previous version, and the total on the
- * right. No cards. Clicking a row OPENS (views) that version; the row ⋯ holds
+ * The Versions tab (UX Phase 8, D19; spec §7b.4), on the record-card kit (DESIGN.md
+ * "Record cards, one size smaller"): a lead card that answers "which version is
+ * live" (its name, and what following it means), then ONE flush card holding the
+ * dated list, newest first. Each row is mono date · `v3 · Live` · name · `● Live`
+ * / `● Viewing`, one fact line (`44 lines · 36 planned · quote sent`), one derived
+ * diff line vs the previous version, and the total on the right; the facts print
+ * on the row only, never again in the lead card. Clicking a row OPENS (views) that version; the row ⋯ holds
  * the verbs (`buildVersionRowActions`). The facts come from ONE bounded read
  * (`versionsPreview.versionRowFacts`, newest few versions); a row without facts
  * still renders its title and date.
@@ -65,9 +68,9 @@ export function VersionsTab({ projectId, orgId }: { projectId: string; orgId: st
   // Never the empty state while the list is still loading.
   if (isLoadingVersions) {
     return (
-      <div role="status" aria-label="Loading versions" className="divide-y divide-line">
+      <RecordCard flush role="status" aria-label="Loading versions" className="divide-y divide-line">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="flex min-h-16 items-center gap-3 py-2 md:min-h-[56px]">
+          <div key={i} className={cn("flex min-h-16 items-center gap-3 py-2 md:min-h-[56px]", CARD_PAD_X)}>
             <Skeleton className="hidden h-4 w-24 md:block" />
             <div className="flex-1 space-y-2">
               <Skeleton className="h-4 w-48" />
@@ -75,7 +78,7 @@ export function VersionsTab({ projectId, orgId }: { projectId: string; orgId: st
             </div>
           </div>
         ))}
-      </div>
+      </RecordCard>
     );
   }
   if (ordered.length === 0) {
@@ -120,25 +123,30 @@ export function VersionsTab({ projectId, orgId }: { projectId: string; orgId: st
 
   return (
     <div className={cn(isMobile && "pb-24")}>
-      <div className="flex items-center justify-between pb-1">
-        <h2 className="text-overline uppercase tracking-wide text-muted">
-          Versions <span className="t-mono text-faint">{ordered.length}</span>
-        </h2>
-        <ActionMenu spec={tabMenu} label="Versions actions" />
-      </div>
-      <ul aria-label="Versions" className="divide-y divide-line">
-        {ordered.map((v) => (
-          <VersionRow
-            key={v.id}
-            v={v}
-            facts={factsById.get(v.id)}
-            viewing={v.isLive ? viewingNumber == null : v.number === viewingNumber}
-            onOpen={() => setViewingNumber(v.isLive ? null : v.number)}
-            menu={rowMenu(v)}
-          />
-        ))}
-      </ul>
-      <VersionsNotes liveNumber={liveVersion?.number} truncated={!!factsRead?.truncated} />
+      <CardStack>
+        <LiveCard live={liveVersion} />
+        <RecordCard flush aria-labelledby="versions-title">
+          <div className={cn("flex items-center justify-between gap-2 py-2.5", CARD_PAD_X)}>
+            <CardTitle id="versions-title">
+              Versions <span className="t-mono font-normal text-faint">{ordered.length}</span>
+            </CardTitle>
+            <ActionMenu spec={tabMenu} label="Versions actions" />
+          </div>
+          <ul aria-label="Versions" className="divide-y divide-line border-t border-line">
+            {ordered.map((v) => (
+              <VersionRow
+                key={v.id}
+                v={v}
+                facts={factsById.get(v.id)}
+                viewing={v.isLive ? viewingNumber == null : v.number === viewingNumber}
+                onOpen={() => setViewingNumber(v.isLive ? null : v.number)}
+                menu={rowMenu(v)}
+              />
+            ))}
+          </ul>
+          <TruncatedNote truncated={!!factsRead?.truncated} />
+        </RecordCard>
+      </CardStack>
       {isMobile ? <VersionsTabPrimary projectId={projectId} sticky /> : null}
 
       <RenameVersionDialog target={renameTarget} projectId={projectId} onClose={() => setRenameTarget(null)} />
@@ -153,17 +161,26 @@ export function VersionsTab({ projectId, orgId }: { projectId: string; orgId: st
   );
 }
 
-function VersionsNotes({ liveNumber, truncated }: { liveNumber: number | undefined; truncated: boolean }) {
+/**
+ * The lead card: which version is live and what that means. Its facts (lines, total, quote) are the live ROW's, so
+ * they print there and not twice here.
+ */
+function LiveCard({ live }: { live: ProjectVersionSummary | null }) {
+  if (!live) return null;
   return (
-    <>
-      {liveNumber !== undefined && (
-        <p className="pt-3 text-caption text-muted">
-          v{liveNumber} is live — the warehouse, availability and invoices follow it. Every other version is a draft you can open, edit and make live.
-        </p>
-      )}
-      {truncated && <p className="pt-3 text-caption text-muted">Line, planned and money facts are shown for the newest versions only.</p>}
-    </>
+    <RecordCard tone="lead" aria-label="Live version" className="flex flex-col gap-1">
+      <CardLabel>Live version</CardLabel>
+      <CardHeadline>{versionHeading(live)}</CardHeadline>
+      <CardDetail>
+        v{live.number} is live — the warehouse, availability and invoices follow it. Every other version is a draft you can open, edit and make live.
+      </CardDetail>
+    </RecordCard>
   );
+}
+
+function TruncatedNote({ truncated }: { truncated: boolean }) {
+  if (!truncated) return null;
+  return <p className={cn("border-t border-line py-2.5 text-caption text-muted", CARD_PAD_X)}>Line, planned and money facts are shown for the newest versions only.</p>;
 }
 
 function VersionWord({ isLive, viewing }: { isLive: boolean; viewing: boolean }) {
@@ -187,7 +204,7 @@ function VersionRow({
   const factLine = versionFactLine(v, facts);
   const diffLine = versionDiffLine(facts?.diff ?? null);
   return (
-    <li className="flex min-h-16 items-center gap-2 py-2 md:min-h-[56px]">
+    <li className={cn("flex min-h-16 items-center gap-2 py-2 md:min-h-[56px]", CARD_PAD_X)}>
       <button
         type="button"
         onClick={onOpen}

@@ -98,11 +98,17 @@ describe("Versions tab", () => {
     expect(within(rows[2]).getByText("v1")).toBeTruthy(); // no facts: title and date only
   });
 
-  it("has a Versions n heading with a ⋯ (Compare two versions…, Finance) and the live-version footer sentence", async () => {
+  it("leads with a Live version card, then ONE Versions n card with a ⋯ (Compare two versions…, Finance)", async () => {
     const user = setup();
     render(<VersionsTab projectId="p1" orgId="o1" />);
+    const lead = screen.getByRole("region", { name: "Live version" });
+    expect(within(lead).getByRole("heading", { name: "v3 · Hilton revision" })).toBeTruthy();
+    // The live row's facts print on the row only, never again in the lead card.
+    expect(within(lead).queryByText("$23,880")).toBeNull();
+    const list = screen.getByRole("region", { name: /Versions\s*3/ });
+    expect(within(list).getByRole("list", { name: "Versions" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: /Versions\s*3/ })).toBeTruthy();
-    expect(screen.getByText(/v3 is live — the warehouse, availability and invoices follow it\. Every other version is a draft you can open, edit and make live\./)).toBeTruthy();
+    expect(within(lead).getByText(/v3 is live — the warehouse, availability and invoices follow it\. Every other version is a draft you can open, edit and make live\./)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Versions actions" }));
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((i) => i.textContent)).toEqual(["Compare two versions…", "Quotes and invoices in Finance"]);

@@ -18,6 +18,7 @@ import { api } from "../../../convex/_generated/api";
 import type { GroupTemplateView } from "@/hooks/use-group-templates";
 import type { UnifiedAddKind } from "./unified-add-dialog";
 import { isShortcutSuppressed } from "./use-row-shortcuts";
+import { eventKey } from "@/lib/keyboard-event-key";
 
 /**
  * The Equipment toolbar's `+ Add` (spec §7.3): a primary button (and `A`) that opens
@@ -441,7 +442,7 @@ function useAddHotkey(onKey: () => void, enabled: boolean) {
   React.useEffect(() => {
     if (!enabled) return;
     function handle(e: KeyboardEvent) {
-      if (e.key.toLowerCase() !== "a" || e.metaKey || e.ctrlKey || e.altKey || isShortcutSuppressed()) return;
+      if (eventKey(e) !== "a" || e.metaKey || e.ctrlKey || e.altKey || isShortcutSuppressed()) return;
       if (!document.querySelector('[data-shortcut-scope="equipment"]')) return;
       e.preventDefault();
       onKey();

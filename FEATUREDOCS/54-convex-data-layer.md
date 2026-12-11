@@ -8,7 +8,8 @@ rules) before touching anything under `convex/` or the read/write plumbing in `s
 ## Overview
 
 All domain/business data lives in **Convex** (Convex Cloud, deployment
-`useful-cuttlefish-334`). Convex is the sole copy of that data and of the uploaded
+`fastidious-rat-58`, region `ap-southeast-2` (Sydney); migrated from the US-east
+`useful-cuttlefish-334` on ~2026-10-01). Convex is the sole copy of that data and of the uploaded
 file bytes — there is no Prisma domain mirror behind it.
 
 Postgres (via Prisma) holds **only**:
@@ -56,6 +57,12 @@ domain entity means adding a Convex table + `*Writes.ts` mutations, not a Prisma
   set only ever changes at bootstrap; no rotation is configured) and serves it
   with `Cache-Control: public, max-age=300, s-maxage=300, stale-while-revalidate=86400`
   from the `[...all]` auth route. All other auth routes pass through untouched.
+- **The signing keyring is cached too (2026-12).** The jwt plugin read the whole
+  `jwks` table on every signature (every `/api/auth/token`, service and agent
+  token). Both signer instances (`auth.ts`, `convex-service-signer.ts`) pass
+  `adapter: cachedJwtKeyring` (`src/lib/jwt-keyring-cache.ts`): one shared 5-min
+  in-memory keyring over the same `jwks` table, whose `createJwk` writes through
+  Prisma and invalidates, so the public JWKS Convex verifies against is unchanged.
 - **Cross-domain joins that need two `*-read.ts` modules both ways** (e.g. a model
   needs its category, AND a category's counts need the org's models) live in a
   dedicated `*-join.ts` module (`model-category-join.ts`), not in either domain's
@@ -153,7 +160,7 @@ leftovers; they will not become browser-direct:
 
 ## Operational
 
-- **Prod is Convex Cloud** (`useful-cuttlefish-334`), deployed via
+- **Prod is Convex Cloud** (`fastidious-rat-58`, `https://fastidious-rat-58.ap-southeast-2.convex.cloud`, Sydney), deployed via
   `pnpm exec convex deploy` in the CI pipeline (see CLAUDE.md → Deploy pipeline).
 - Convex is the **sole copy** of domain data + file bytes, so the operational
   runbooks are load-bearing:

@@ -30,7 +30,7 @@ docker exec <app> pnpm exec tsx scripts/toggle-write-killswitch.ts status
 ## Observability
 
 - **Function metrics (primary), owner: Jayden Nawotka.** The Convex dashboard
-  (`dashboard.convex.dev/t/two-toned/gearflow-prod/useful-cuttlefish-334`) →
+  (the prod deployment `fastidious-rat-58`, Sydney; the old US-east `useful-cuttlefish-334` is retired) →
   Functions/Health gives per-function call volume, error rate, and latency
   percentiles for every query/mutation/action. This is the source of truth for the
   mutation-surface health signal.
@@ -129,7 +129,49 @@ p95 is still >1s, the residual is genuine app↔Convex network distance and belo
 R-8.9.3 exception's SSR/streaming follow-up, plus an ops-side option: add a CDN cache rule
 for `/api/auth/jwks` (Cloudflare does not edge-cache extensionless JSON by default even with
 `Cache-Control`; a Cache Rule honoring the served `s-maxage=300` would let Convex's fetches
-hit the us-east edge instead of the origin).
+hit the nearest edge instead of the origin).
+
+**2026-12-11 update (PostHog alert sweep):** prod Convex is now the Sydney deployment
+`fastidious-rat-58` (`https://fastidious-rat-58.ap-southeast-2.convex.cloud`, data migrated from the
+old US-east `useful-cuttlefish-334`). The app runs on a DigitalOcean VM in Sydney, so app↔Convex is
+now a short hop. Reading `convex_op_latency` correctly:
+
+- It is only emitted past 300 ms, so its p5 of ~305 ms is the CUTOFF, not a latency floor. Its
+  COUNT is the signal: about 1,500 slow calls a day (p50 ~690 ms) until 30 Sep 2026, then about
+  30 a day from 2 Oct, when the Sydney cut-over landed. Most calls now finish under 300 ms and are
+  never logged.
+- What remains (14 days to 11 Dec, about 600 events) is a tail, led by `projects:getById` (374,
+  p50 353 ms, p95 1.2 s), then `apiKeys:getByTokenHash` (59, p95 3.3 s), `locations:list`,
+  `orgSettings:getByOrg` and `apiKeys:touchLastUsed` (p50 2.2 s; now at most once a minute per key and
+  off the request path). Look there for payload size, cold isolates or bursts, not distance.
+- `projects:getById` was a burst pattern: 12-14 calls in the same minute with steadily rising
+  durations, mostly on their own. The crew iCal feed (`/api/crew/calendar/[token]`, polled by
+  calendar apps) fetched each assignment's project with its own parallel `getById`. It now reads
+  them in one `projects.listByIds` call (`getProjectsByIds`, `src/lib/projects-read.ts`). Its
+  assignments now come from `crewAssignments.listByCrewMember` (the existing `by_crewMemberId`
+  index, org-filtered) instead of the org's whole `crewAssignments.list` on every poll.
+
+Where the remaining time goes:
+
+1. **Convex region: done** (see above). A probe confirms it: from US-east, a warm `GET /version`
+   takes ~290 ms on the Sydney deployment against ~50 ms on the old one.
+2. **Postgres connections were being dropped after 10 s idle.** Prisma 7 runs through
+   `@prisma/adapter-pg`, so `connection_limit` / `pool_timeout` in the URL were ignored and pg's
+   defaults applied: 10 connections, no wait limit, idle connections closed after 10 s. A quiet
+   app then paid a new TCP + TLS + auth handshake on the first query after each short lull.
+   Fixed: `buildPgPoolConfig` (`src/lib/db-url.ts`) maps the two params to pg's `max` /
+   `connectionTimeoutMillis`, keeps idle connections 5 min and turns on TCP keep-alive. The
+   Convex side has no equivalent cost: the server's `fetch` reaches Cloudflare's Sydney edge,
+   which holds its own warm connection to the origin.
+3. **Postgres may itself be in another region.** `slow_query` only records queries over 100 ms,
+   so the ~125 ms primary-key lookups are the slow tail, not the median. Before the pool fix a
+   cold connection would explain them on its own. If they persist after it, check where
+   `DATABASE_URL` points: a managed database (DigitalOcean / Neon / Supabase) outside SYD1 adds
+   a long-haul round trip per query. It should be on the droplet or a SYD1 managed cluster in the
+   same VPC.
+
+Then keep cutting serial round trips per request (batch reads into one query, as
+`apiKeys.authLookupByTokenHash` now does for API-key auth).
 
 ## Remaining ops steps (not code)
 

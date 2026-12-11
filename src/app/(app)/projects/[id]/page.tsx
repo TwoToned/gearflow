@@ -31,6 +31,7 @@ import { VersionOverlays } from "@/components/projects/versions/version-overlays
 import { composeProjectWithVersion } from "@/lib/project-version-compose";
 import { JobHeader, type JobHeaderProject } from "@/components/projects/job-header";
 import { JobEditSheet } from "@/components/projects/job-edit-sheet";
+import { useJobDiscussionCounts } from "@/components/projects/discussion-badge";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { JobTabRow } from "@/components/projects/job-tab-row";
 import { FinanceTabSlot } from "@/components/projects/job-tab-slots";
@@ -105,6 +106,11 @@ export default function ProjectDetailPage({
   const openDiscussion = useCallback(() => setRequestedTab("discussion"), []);
 
   const { data: project, isLoading } = useProjectDetail(id);
+  // Opened here, in parallel with the project read, so the header's discussion
+  // row is in its final shape on first paint instead of popping in a round trip
+  // later and pushing the tabs down (CLS). The badge reads the same subscription.
+  const discussionCounts = useJobDiscussionCounts(id, orgId);
+  const headerSettling = !!orgId && !!project && !project.isTemplate && discussionCounts === undefined;
 
   // Phase 3 browser-direct: optimistic project-notes save (always native — the notes
   // are safe to optimistic; a wrong save just re-renders, nothing irreversible happens).
@@ -114,7 +120,7 @@ export default function ProjectDetailPage({
     notes: string,
   ) => optimisticNotes.save(field, notes);
 
-  if (isLoading) {
+  if (isLoading || headerSettling) {
     return <DetailPageSkeleton />;
   }
 

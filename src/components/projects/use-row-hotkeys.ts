@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { LineRowListSection } from "@/components/ui/line-row";
 import type { ActionItem } from "@/lib/primitives/types";
 import { isShortcutSuppressed } from "./use-row-shortcuts";
+import { eventKey } from "@/lib/keyboard-event-key";
 
 /**
  * E / M / D on the row under the pointer (spec §5.2: the shortcuts stay),
@@ -28,7 +29,7 @@ export function useRowHotkeys(sections: LineRowListSection[], scope = "equipment
     function onKey(event: KeyboardEvent) {
       if (event.metaKey || event.ctrlKey || event.altKey || isShortcutSuppressed()) return;
       if (!document.querySelector(`[data-shortcut-scope="${scope}"]`)) return;
-      const item = items.find((i) => i.kbd?.toLowerCase() === event.key.toLowerCase());
+      const item = items.find((i) => i.kbd?.toLowerCase() === eventKey(event));
       if (!item) return;
       event.preventDefault();
       // A confirm item (Delete) goes through the same confirm dialog as the menu.

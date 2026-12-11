@@ -778,6 +778,33 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "apiKeys.authLookupByTokenHash",
+    "module": "apiKeys",
+    "fn": "authLookupByTokenHash",
+    "kind": "query",
+    "guard": "service",
+    "resource": null,
+    "action": null,
+    "scopePairs": [],
+    "agentReachable": false,
+    "args": [
+      {
+        "name": "tokenHash",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "ae509fe4bbe41e6f",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": "denied",
+    "deniedReason": "The API key management surface itself must not be self-servable by an API key (privilege escalation risk)."
+  },
+  {
     "operation": "apiKeys.create",
     "module": "apiKeys",
     "fn": "create",
@@ -14855,6 +14882,43 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "returnsSha": "74234e98afe7498f",
     "stability": "tracks-app",
     "summary": "List crew assignments for the org (pay fields manager+ only).",
+    "danger": "low",
+    "mcpTier": 2,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "crewAssignments.listByCrewMember",
+    "module": "crewAssignments",
+    "fn": "listByCrewMember",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "crew",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "crew",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "crewMemberId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "0cc87f0053396699",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "List one crew member's assignments (pay fields manager+ only).",
     "danger": "low",
     "mcpTier": 2,
     "agentAccess": null,
@@ -78491,10 +78555,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1505,
-  agentReachable: 857,
-  queries: 515,
+  total: 1507,
+  agentReachable: 858,
+  queries: 517,
   mutations: 990,
-  agentReachableQueries: 376,
+  agentReachableQueries: 377,
   agentReachableMutations: 481,
 } as const;

@@ -1,5 +1,5 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
+import { query, mutation, type QueryCtx } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import type { Doc } from "./_generated/dataModel";
@@ -12,8 +12,9 @@ import type { Doc } from "./_generated/dataModel";
  *
  * `getByTokenHash` is the request-auth hot path: the raw token hashes to `tokenHash`,
  * which is the credential, so a GLOBAL lookup by hash is correct (like by_cuid) — the
- * returned key carries its own `organizationId`. The org kill-switch + acting-user
- * name are still read from Postgres (Better-Auth `organization`/`user`, which stay).
+ * returned key carries its own `organizationId`. `authLookupByTokenHash` returns it
+ * together with the org's kill switch (one round trip); org existence + the acting
+ * user's name are read from Postgres (Better-Auth `organization`/`user`).
  */
 
 export const list = query({
@@ -28,28 +29,54 @@ export const list = query({
   },
 });
 
+/** Resolve a token hash to its key (current secret, or the old one inside its rotation grace window). */
+async function findKeyByTokenHash(ctx: QueryCtx, tokenHash: string): Promise<Doc<"apiKeys"> | null> {
+  const current = await ctx.db
+    .query("apiKeys")
+    .withIndex("by_tokenHash", (q) => q.eq("tokenHash", tokenHash))
+    .unique();
+  if (current) return current;
+  // Rotation grace window: the OLD secret keeps authenticating until
+  // previousTokenHashExpiresAt so a consumer can roll over without a hard
+  // cutover (mirrors webhooks.rotateSecret's previousSecret). A non-unique
+  // stale row (shouldn't happen — rotate() clears it on the next rotation)
+  // fails closed via `.unique()`'s own error rather than picking one.
+  const prior = await ctx.db
+    .query("apiKeys")
+    .withIndex("by_previousTokenHash", (q) => q.eq("previousTokenHash", tokenHash))
+    .unique();
+  if (prior && prior.previousTokenHashExpiresAt && prior.previousTokenHashExpiresAt > Date.now()) {
+    return prior;
+  }
+  return null;
+}
+
 export const getByTokenHash = query({
   args: { tokenHash: v.string() },
   handler: async (ctx, { tokenHash }) => {
     await requireService(ctx);
-    const current = await ctx.db
-      .query("apiKeys")
-      .withIndex("by_tokenHash", (q) => q.eq("tokenHash", tokenHash))
+    return await findKeyByTokenHash(ctx, tokenHash);
+  },
+});
+
+/**
+ * The request-auth hot path (`getApiKeyActorContext`): the key AND its org's API
+ * kill switch in ONE round trip. These were two serial Convex queries (the second
+ * needed the key's `organizationId`), each paying the full app↔Convex round trip
+ * on every API/MCP call. Both are still read live on every call — nothing here is
+ * cached — so a revoke or a kill switch takes effect on the very next request.
+ */
+export const authLookupByTokenHash = query({
+  args: { tokenHash: v.string() },
+  handler: async (ctx, { tokenHash }) => {
+    await requireService(ctx);
+    const key = await findKeyByTokenHash(ctx, tokenHash);
+    if (!key) return null;
+    const orgSettings = await ctx.db
+      .query("orgSettings")
+      .withIndex("by_organizationId", (q) => q.eq("organizationId", key.organizationId))
       .unique();
-    if (current) return current;
-    // Rotation grace window: the OLD secret keeps authenticating until
-    // previousTokenHashExpiresAt so a consumer can roll over without a hard
-    // cutover (mirrors webhooks.rotateSecret's previousSecret). A non-unique
-    // stale row (shouldn't happen — rotate() clears it on the next rotation)
-    // fails closed via `.unique()`'s own error rather than picking one.
-    const prior = await ctx.db
-      .query("apiKeys")
-      .withIndex("by_previousTokenHash", (q) => q.eq("previousTokenHash", tokenHash))
-      .unique();
-    if (prior && prior.previousTokenHashExpiresAt && prior.previousTokenHashExpiresAt > Date.now()) {
-      return prior;
-    }
-    return null;
+    return { key, apiKillSwitchAt: orgSettings?.apiKillSwitchAt ?? null };
   },
 });
 
@@ -269,6 +296,7 @@ const apiKeysDenyReason =
 export const agentOps: AgentOpsAnnotations = {
   list: { agentAccess: "denied", reason: apiKeysDenyReason },
   getByTokenHash: { agentAccess: "denied", reason: apiKeysDenyReason },
+  authLookupByTokenHash: { agentAccess: "denied", reason: apiKeysDenyReason },
   mintOAuthGrant: { agentAccess: "denied", reason: apiKeysDenyReason },
   getByRefreshTokenHash: { agentAccess: "denied", reason: apiKeysDenyReason },
   rotateOAuthTokens: { agentAccess: "denied", reason: apiKeysDenyReason },

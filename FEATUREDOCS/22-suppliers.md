@@ -320,7 +320,12 @@ Client: **Jobs** (`Open · Completed`, dates, ⋯ Open / Equipment / Finance / C
 invoices** (ONE list, `Quotes · Invoices · Overdue`; ⋯ Open in Finance / Open PDF only when `hasPdf` / Copy number).
 Supplier: **Orders** (`Open · Overdue`, ⋯ Open / Edit order… / Copy order number, `+ New order`, Spend footer behind
 the job-cost line). Order record: ⋯ gains Attach / Replace supplier invoice… (opens Files) and the job links, health
-`Supplier invoice not attached` has `Attach ›`, and the Overview job fact links to the job's Equipment.
+`Supplier invoice not attached` has `Attach ›` (Payment then does not say `Not attached` again), and the Overview's Lines head
+links to the job's Equipment. **Each fact once** (sweep): the header meta is identity only (type, supplier, job; the
+phone line adds the dates and total, the phone having no rail); the Overview headline is one sentence (`4 units on
+hire`, never the pill's bare word) with no lead, since Dates and Payment hold every date and figure; there is no
+Order column (number, type, supplier and job are the header's); Terms shows only the supplier's own terms (the org
+default is absent); an order with no files says `None yet` once.
 
 ### Record Overview, rail, History, Contacts and Files (UX fidelity run 2, spec §9m)
 
@@ -336,7 +341,8 @@ the job-cost line). Order record: ⋯ gains Attach / Replace supplier invoice…
   An Address column with nothing on file says `No address` (muted), so its `n contacts ›` link never reads as the address.
 - **Rails are tailored**: Client = Account (outstanding, invoiced · jobs), Billing, Billing address; Crew = This week
   (calls · h, unconfirmed, `Message first`), Rates (pay line only), Role; Supplier = On hire (units, worst overdue),
-  Account (+ Spend behind the job-cost line), Address; Order = Total, Hire, Supplier, Job.
+  Account (+ Spend behind the job-cost line), Address; Order = Total (with the invoice state), Hire (`Dates` on a purchase, Received not Picked up, no Returned), and the job's
+  `Equipment ›` (the supplier and job are the header's meta).
 - **History** (`record-history.tsx`) is the Discussion rendering: a one-line composer (`Leave a note for the team`,
   Post) that creates an entity comment thread (`collaboration.createThread`, the write the old Comments button used),
   words `All · Notes · Changes`, day headings, `time who what`, `Show 25 more`, `n events · newest first`. A thread's own

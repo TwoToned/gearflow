@@ -752,7 +752,9 @@ rate rules ROADMAP §2.1 owns — not built, not stubbed.
 - No authentication required — the token IS the auth
 - The feed's projects (assignments + PM projects) load in ONE batched read, `getProjectsByIds`
   (`projects.listByIds`, org-scoped), never a `getProjectById` per project: calendar apps poll
-  it, and the per-project fan-out was the app's biggest source of slow Convex calls
+  it, and the per-project fan-out was the app's biggest source of slow Convex calls. Its
+  assignments are that member's rows only, `crewAssignments.listByCrewMember`
+  (`by_crewMemberId`, org-filtered), never the whole org's `crewAssignments.list`
 - **Who can see the token (UX Phase 15):** `icalToken` leaves Convex only through
   the ONE member-row boundary, `memberRowRedactor`
   (`convex/lib/crewMemberRedaction.ts`), on every member read

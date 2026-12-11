@@ -147,9 +147,9 @@ now a short hop. Reading `convex_op_latency` correctly:
 - `projects:getById` was a burst pattern: 12-14 calls in the same minute with steadily rising
   durations, mostly on their own. The crew iCal feed (`/api/crew/calendar/[token]`, polled by
   calendar apps) fetched each assignment's project with its own parallel `getById`. It now reads
-  them in one `projects.listByIds` call (`getProjectsByIds`, `src/lib/projects-read.ts`). The
-  feed still reads the org's whole `crewAssignments.list` per poll; a by-member index read is the
-  next step.
+  them in one `projects.listByIds` call (`getProjectsByIds`, `src/lib/projects-read.ts`). Its
+  assignments now come from `crewAssignments.listByCrewMember` (the existing `by_crewMemberId`
+  index, org-filtered) instead of the org's whole `crewAssignments.list` on every poll.
 
 Where the remaining time goes:
 

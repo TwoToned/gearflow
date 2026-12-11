@@ -70,7 +70,7 @@ function SelectBox({ s, selection }: { s: LogisticsService; selection?: RowSelec
         selection.toggle(s.id, { shift: e.shiftKey });
       }}
       className={cn(
-        "opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100",
+        "opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
         (selection.count > 0 || selection.isSelected(s.id)) && "opacity-100",
       )}
     />

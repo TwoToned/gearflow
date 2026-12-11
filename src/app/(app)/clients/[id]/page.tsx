@@ -18,6 +18,7 @@ import { ClientFilesTab, type ClientFile } from "@/components/clients/client-fil
 import { ClientJobsTab, ClientMoneyTab, type AccountInvoice, type AccountQuote, type ClientJob } from "@/components/clients/client-record-tabs";
 import { XeroContactCard } from "@/components/clients/xero-contact-card";
 import { Column, FactsBand, LinkButton, LowerBand, Line, NotesBlock, OverviewHero, OverviewRows, RailBlock, RecentBlock } from "@/components/people/record-overview";
+import { CardStack } from "@/components/ui/record-cards/card";
 import { RecordHistory } from "@/components/people/record-history";
 import { RecordShell, type HealthItem, type RecordTab } from "@/components/people/record-shell";
 import { StatusWord } from "@/components/ui/status-word";
@@ -149,7 +150,7 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
   ].filter(Boolean).join(" · ");
 
   const overview = (
-    <div className="flex flex-col gap-8">
+    <CardStack className="max-w-[1080px]">
       <OverviewHero
         overline="Account"
         headline={account && unpaid > 0 ? `${formatCurrency(unpaid)} outstanding` : account ? "Nothing outstanding" : plural(openJobs.length, "open job")}
@@ -201,8 +202,8 @@ function ClientRecord({ params }: { params: Promise<{ id: string }> }) {
           {contacts.filter((c) => !c.isPrimary).length === 0 ? <p className="text-muted">None yet</p> : null}
         </Column>
       </LowerBand>
-      <RecentBlock entityType="client" entityId={id} onHistory={() => open("history")} />
-    </div>
+      <RecentBlock card entityType="client" entityId={id} onHistory={() => open("history")} />
+    </CardStack>
   );
 
   const tabs: RecordTab[] = [

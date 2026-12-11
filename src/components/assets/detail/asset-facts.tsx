@@ -3,7 +3,8 @@
 import Link from "next/link";
 
 import type { NativeAssetDetail } from "@/lib/asset-detail-reconstruct";
-import { whereaboutsOf, whereaboutsText, type Whereabouts } from "@/lib/asset-whereabouts";
+import { whereaboutsOf } from "@/lib/asset-whereabouts";
+import { assetNowWords, type AssetNow } from "@/lib/asset-now";
 import { assetStatusLabels, formatLabel } from "@/lib/status-labels";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { cn, focusRing } from "@/lib/utils";
@@ -14,115 +15,125 @@ import { useStableNow } from "@/hooks/use-stable-now";
 import { daysOverdueBack } from "../../../../convex/lib/assetHealth";
 
 /**
- * The four facts the asset page shows, each defined ONCE (spec §9d.2): Overview composes
- * Now · Last scan · Value into three columns and the context rail on every other tab
- * prints the same components, so a fact never shows twice on one screen and the two can
- * never drift. Owner is `ownerUserId` (a member) or `ownerName` (free text); neither = `Owned`.
+ * The asset page's facts, each derived ONCE (spec §9d.2, record cards 2026-12-11): where it is now (`useAssetNow`,
+ * the Overview's Now card and the rail's Now), the last scan, the value and the owner. Overview renders them as the
+ * record-card kit's Now card and fact cards; the context rail on every other tab prints the SAME data stacked, so a
+ * fact never shows twice on one screen and the two can never drift. Owner is `ownerUserId` (a member) or `ownerName`
+ * (free text); neither = `Owned`.
  */
 type Asset = NativeAssetDetail;
 
-function Fact({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={cn("min-w-0", className)}>
-      <p className="text-caption font-semibold uppercase tracking-wide text-muted">{label}</p>
-      <div className="mt-1 space-y-0.5 text-table-cell text-ink">{children}</div>
-    </div>
-  );
-}
-
 const statusLabel = (s: string) => assetStatusLabels[s] ?? formatLabel(s);
-const link = cn("font-semibold text-ink hover:text-link hover:underline rounded-sm", focusRing);
 
-/** Where it is now: the five-branch locator (deployed / maintenance / available / sold / status), with the job as a link. */
-export function NowFact({ asset }: { asset: Asset }) {
+/** Where it is now, as the Now card's words (`assetNowWords` over `whereaboutsOf` and the health rule's lateness). */
+export function useAssetNow(asset: Asset): AssetNow {
   const now = useStableNow();
   const dueBack = asset.facts.dueBackAt;
   // Only a unit still out can be late; the checklist's `Out, n days overdue` reads the same rule.
-  const late = asset.status === "CHECKED_OUT" ? daysOverdueBack(dueBack, now) : 0;
-  return (
-    <Fact label="Now">
-      <Locator w={whereaboutsOf(asset)} />
-      {dueBack ? (
-        <p className="text-muted">
-          Due back {formatDate(new Date(dueBack))}
-          {late > 0 ? <span className="font-semibold text-warn"> · {late} {late === 1 ? "day" : "days"} overdue</span> : null}
-        </p>
-      ) : null}
-      <ParentLine parent={asset.parentAsset} />
-    </Fact>
-  );
+  const lateDays = asset.status === "CHECKED_OUT" ? daysOverdueBack(dueBack, now) : 0;
+  return assetNowWords(whereaboutsOf(asset), { lateDays, dueBack: dueBack ? formatDate(new Date(dueBack)) : null, statusLabel });
 }
 
-/** The locator sentence; a job is a link (deployed and sold-on-a-job both name theirs). */
-function Locator({ w }: { w: Whereabouts }) {
-  if (w.kind !== "deployed" && w.kind !== "sold") return <p>{whereaboutsText(w, statusLabel)}</p>;
-  return (
-    <>
-      <p>
-        {w.kind === "sold" ? "Sold on " : "Out on "}
-        <Link href={`/projects/${w.job.projectId}`} className={link}>{w.job.name}</Link>
-        <span className="t-mono text-muted"> · {w.job.number}</span>
-      </p>
-      {/* No `Home:` line: the header's place path already names where it lives. */}
-    </>
-  );
+/** One fact as data: the value, whether it is a "not yet" sentence, and its one muted line. */
+export interface AssetFact {
+  label: string;
+  value: string;
+  missing?: boolean;
+  sub?: string | null;
 }
 
-function ParentLine({ parent }: { parent: Asset["parentAsset"] }) {
+/** The last time this unit was seen: a scan or a check, from records that already exist (no scan write of its own). */
+export function lastScanFact(asset: Asset): AssetFact {
+  const last = asset.facts.lastScan;
+  const at = last?.at ?? asset.facts.lastScanAt;
+  const sub = last ? [last.by, last.where, last.what].filter(Boolean).join(" · ") : null;
+  return at ? { label: "Last scan", value: formatDate(new Date(at)), sub: sub || null } : { label: "Last scan", value: "No scan yet", missing: true };
+}
+
+function valueRows(asset: Asset, now: number): string[] {
+  const rows: string[] = [];
+  if (asset.model?.replacementCost != null) rows.push(`${formatCurrency(asset.model.replacementCost)} to replace`);
+  if (asset.purchasePrice != null) rows.push(`Cost ${formatCurrency(asset.purchasePrice)}`);
+  const supplier = asset.supplier?.name || asset.purchaseSupplier;
+  if (supplier) rows.push(`From ${supplier}`);
+  if (asset.warrantyExpiry) rows.push(`Warranty ${warrantyText(asset.warrantyExpiry, now)}`);
+  return rows;
+}
+
+/**
+ * What it is worth and cost: the first figure is the value, the rest its line. Cost is ABSENT (null) for a caller who
+ * may not see it, and is then not printed; with nothing recorded the fact is a muted `No value yet`.
+ */
+export function useValueFact(asset: Asset): AssetFact {
+  const now = useStableNow();
+  const [first, ...rest] = valueRows(asset, now);
+  if (!first) return { label: "Value", value: "No value yet", missing: true };
+  return { label: "Value", value: first, sub: rest.join(" · ") || null };
+}
+
+export function useOwnerFact(asset: Asset, orgId: string | undefined): AssetFact {
+  const { nameOf } = useMemberRoster(orgId);
+  return { label: "Owner", value: ownerText(asset, nameOf) };
+}
+
+const link = cn("font-semibold text-ink hover:text-link hover:underline rounded-sm", focusRing);
+
+/** `Accessory of TTP0003 Rack A`, linked to the parent unit; absent for a unit that isn't one. */
+export function ParentLine({ parent }: { parent: Asset["parentAsset"] }) {
   if (!parent) return null;
   return (
-    <p>
+    <p className="text-ui-text">
       <Link href={`/assets/registry/${parent.id}`} className={link}>Accessory of {parent.assetTag}</Link>
       {parent.customName ? <span className="text-muted"> {parent.customName}</span> : null}
     </p>
   );
 }
 
-/** The last time this unit was seen: a scan or a check, from records that already exist (no scan write of its own). */
-export function LastScanFact({ asset }: { asset: Asset }) {
-  const last = asset.facts.lastScan;
-  const at = last?.at ?? asset.facts.lastScanAt;
+const TONE: Record<AssetNow["tone"], string> = { ink: "text-ink", out: "text-t-out", muted: "text-ink-2" };
+
+/** The Now words' tone class (the Now card's headline and the rail's first line). */
+export const nowTone = (n: AssetNow) => TONE[n.tone];
+
+function RailFact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <Fact label="Last scan">
-      {at ? <p>{formatDate(new Date(at))}</p> : <p className="text-muted">No scan on record</p>}
-      {last && (last.by || last.where) ? <p className="text-muted">{[last.by, last.where].filter(Boolean).join(" · ")}</p> : null}
-      {last ? <p className="text-muted">{last.what}</p> : null}
-    </Fact>
+    <div className="min-w-0">
+      <p className="text-caption text-muted">{label}</p>
+      <div className="mt-0.5 space-y-0.5 text-table-cell text-ink">{children}</div>
+    </div>
   );
 }
 
-function useOwnerText(asset: Asset, orgId: string | undefined): string {
-  const { nameOf } = useMemberRoster(orgId);
-  return ownerText(asset, nameOf);
-}
-
-/** The rail's fourth fact (the prototype's rail: Now, Last scan, Value, Owner). */
-export function OwnerFact({ asset, orgId }: { asset: Asset; orgId: string | undefined }) {
-  return <Fact label="Owner"><p>{useOwnerText(asset, orgId)}</p></Fact>;
-}
-
-function valueRows(asset: Asset, now: number): [string, string][] {
-  const rows: [string, string][] = [];
-  if (asset.model?.replacementCost != null) rows.push(["Replacement", formatCurrency(asset.model.replacementCost)]);
-  if (asset.purchasePrice != null) rows.push(["Cost", formatCurrency(asset.purchasePrice)]);
-  const supplier = asset.supplier?.name || asset.purchaseSupplier;
-  if (supplier) rows.push(["Supplier", supplier]);
-  if (asset.warrantyExpiry) rows.push(["Warranty", warrantyText(asset.warrantyExpiry, now)]);
-  return rows;
-}
-
-/** What it is worth and cost. Cost is ABSENT (null) for a caller who may not see it, and is then not printed.
- *  On Overview (`withOwner`) the column is `Value & owner` and ends with the owner line. */
-export function ValueFact({ asset, orgId, withOwner }: { asset: Asset; orgId?: string; withOwner?: boolean }) {
-  const owner = useOwnerText(asset, orgId);
-  const now = useStableNow();
-  const rows = valueRows(asset, now);
+function RailData({ fact }: { fact: AssetFact }) {
   return (
-    <Fact label={withOwner ? "Value & owner" : "Value"}>
-      {rows.length === 0 ? <p className="text-muted">Nothing recorded</p> : rows.map(([k, v]) => (
-        <p key={k}><span className="text-muted">{k} </span>{v}</p>
-      ))}
-      {withOwner ? <p><span className="text-muted">Owner </span>{owner}</p> : null}
-    </Fact>
+    <RailFact label={fact.label}>
+      <p className={fact.missing ? "text-muted" : undefined}>{fact.value}</p>
+      {fact.sub ? <p className="text-muted">{fact.sub}</p> : null}
+    </RailFact>
+  );
+}
+
+/** Used by the rail: the same facts, `Now · Last scan · Value · Owner`, stacked. Not shown on Overview or on a phone. */
+export function AssetRail({ asset, orgId }: { asset: Asset; orgId?: string }) {
+  const now = useAssetNow(asset);
+  const value = useValueFact(asset);
+  const owner = useOwnerFact(asset, orgId);
+  return (
+    <aside aria-label="Asset facts" className="hidden w-60 shrink-0 space-y-4 lg:block">
+      <RailFact label="Now">
+        <p className={nowTone(now)}>
+          {now.job ? <Link href={`/projects/${now.job.projectId}`} className={link}>{now.headline}</Link> : now.headline}
+        </p>
+        {now.detail.length || now.late ? (
+          <p className="text-muted">
+            {now.detail.join(" · ")}
+            {now.late ? <span className="font-semibold text-warn">{now.detail.length ? " · " : ""}{now.late}</span> : null}
+          </p>
+        ) : null}
+        <ParentLine parent={asset.parentAsset} />
+      </RailFact>
+      <RailData fact={lastScanFact(asset)} />
+      <RailData fact={value} />
+      <RailData fact={owner} />
+    </aside>
   );
 }

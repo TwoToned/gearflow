@@ -30,7 +30,8 @@ import { useLocations } from "@/hooks/use-locations";
 import { AppImage } from "@/components/ui/app-image";
 import type { NativeAssetDetail } from "@/lib/asset-detail-reconstruct";
 import type { AssetHealth } from "../../../../convex/lib/assetHealth";
-import { AssetOverview, AssetRail } from "./asset-overview";
+import { AssetOverview } from "./asset-overview";
+import { AssetRail } from "./asset-facts";
 import { AssetAvailabilityTab } from "./asset-availability-tab";
 import { AssetHistoryTab } from "./asset-history-tab";
 import { AssetMaintenanceTab } from "./asset-maintenance-tab";
@@ -171,9 +172,10 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
           asset={asset}
           orgId={orgId}
           health={health}
-          photoUrl={photoUrl}
           actions={{
             openTab,
+            edit: may.update ? openEdit : undefined,
+            scan: open("scan"),
             registerTestTag: may.create ? () => router.push(`/test-and-tag/new?assetId=${asset.id}`) : undefined,
             viewTestTag: asset.testTagAsset ? () => router.push(`/test-and-tag/${asset.testTagAsset!.id}`) : undefined,
             scheduleService: may.maint ? open("service") : undefined,

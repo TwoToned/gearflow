@@ -2,11 +2,14 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { useFormatters } from "@/components/providers/format-provider";
 import { MediaThumbnail } from "@/components/media/media-thumbnail";
 import { StatusWord } from "@/components/ui/status-word";
-import { Button } from "@/components/ui/button";
+import { CardDetail, CardHeadline, CardLabel, CardStack, CardTextButton, CardTextLink, CardTitle, RecordCard } from "@/components/ui/record-cards/card";
+import { ChecksCard, type CheckRowData } from "@/components/ui/record-cards/checks";
+import { DetailCard, FactCard, FactGrid } from "@/components/ui/record-cards/facts";
 import { useModelRoi } from "@/hooks/use-roi";
 import { useStableNow } from "@/hooks/use-stable-now";
 import { resolveModelPhotoUrl } from "@/lib/media-utils";
@@ -16,7 +19,7 @@ import { getStatusIntent } from "@/lib/status-colors";
 import { formatLabel } from "@/lib/formatters";
 import { OUT_LABEL } from "@/lib/vocabulary";
 import { cn } from "@/lib/utils";
-import { AccessoriesBlock, Block, ComplianceBlock, ModelBlock, RecentBlock, TechnicalBlock, ValueBlock, linkBtn, Overline } from "./model-facts";
+import { AccessoriesBlock, RecentBlock, complianceRows, modelRows, technicalRows, useModelValue } from "./model-facts";
 import { useModelBookings, useModelFailures, useModelFree, type ModelDetail, type ModelFree } from "./use-model-record";
 
 interface OverviewProps {
@@ -29,61 +32,68 @@ interface OverviewProps {
   onChanged: () => void;
 }
 
-function SecHead({ title, count, right }: { title: string; count?: number; right?: React.ReactNode }) {
-  return (
-    <div className="mb-1 flex items-baseline gap-2 border-b border-line pb-1">
-      <h3 className="text-card-title font-bold text-ink">{title}</h3>
-      {count != null ? <span className="text-muted tabular-nums">{count}</span> : null}
-      <span className="flex-1" />
-      {right}
-    </div>
-  );
-}
+const SEVERITY = { error: "blocking", warning: "warning" } as const;
 
+/**
+ * What needs a look first (`modelHealth`: units in service, test & tag overdue, a check that fails often) on the kit's
+ * checks card; each row opens the place that owns its fix. Nothing to sort = no card (the stock line says the rest).
+ */
 function Health({ rows, openTab }: { rows: ReturnType<typeof modelHealth>; openTab: (t: ModelTabKey) => void }) {
+  const router = useRouter();
   if (rows.length === 0) return null;
-  return (
-    <ul className="mt-3 divide-y divide-line border-y border-line">
-      {rows.map((r) => (
-        <li key={r.key} className="flex min-h-11 items-center gap-3 py-1.5">
-          <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", r.tone === "error" ? "bg-t-out" : "bg-warn")} />
-          <span className="min-w-0 flex-1 text-table-cell text-ink">{r.text}</span>
-          {r.action.href ? (
-            <Button variant="ghost" size="sm" className="text-muted" asChild><Link href={r.action.href}>{r.action.label} ›</Link></Button>
-          ) : (
-            <Button variant="ghost" size="sm" className="text-muted" onClick={() => r.action.tab && openTab(r.action.tab)}>{r.action.label} ›</Button>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
+  const data: CheckRowData[] = rows.map((r) => ({
+    id: r.key,
+    severity: SEVERITY[r.tone],
+    title: r.text,
+    actionLabel: r.action.label,
+    onAction: r.action.href ? () => router.push(r.action.href!) : r.action.tab ? () => openTab(r.action.tab!) : undefined,
+  }));
+  return <ChecksCard label="Health" title="Needs a look" rows={data} />;
 }
 
-/** Earning · Reliability: read from the existing ROI and check-failure reads. Replacement value lives in Value. */
-function Earning({ model, orgId, stock, openTab }: Pick<OverviewProps, "model" | "orgId" | "stock" | "openTab">) {
+/** Earning: the last 12 months from the ROI read. */
+function EarningFact({ model, stock, openTab }: Pick<OverviewProps, "model" | "stock" | "openTab">) {
   const { formatCurrency } = useFormatters();
   const window = useMemo(() => defaultRoiWindow("earned"), []);
   const { data } = useModelRoi(model.id, { scope: "earned", from: window?.from, to: window?.to });
-  const { failures } = useModelFailures(orgId, model.id);
-  const top = failures.slice(0, 3);
+  const perUnit = data && stock.owned > 0 && data.revenuePerUnit != null ? ` · ${formatCurrency(data.revenuePerUnit, { cents: false })} per unit` : "";
   return (
-    <>
-      <Block title="Earning">
-        {data ? (
-          <>
-            <p><b className="t-mono">{formatCurrency(data.revenue, { cents: false })}</b> <span className="text-muted">· last 12 months</span></p>
-            <p className="text-muted">{data.projects.length} {data.projects.length === 1 ? "job" : "jobs"}{stock.owned > 0 && data.revenuePerUnit != null ? <> · <span className="t-mono">{formatCurrency(data.revenuePerUnit, { cents: false })}</span> per unit</> : null}</p>
-          </>
-        ) : <p className="text-muted">…</p>}
-        <button type="button" className={linkBtn} onClick={() => openTab("roi")}>ROI ›</button>
-      </Block>
-      <Block title="Reliability">
-        {top.length ? top.map((f) => (
-          <p key={f.id}>{f.label} <b className="t-mono">{f.pct}%</b>{f.pct >= 25 ? <span className="ml-1.5 text-t-out">● high</span> : null}</p>
-        )) : <p className="text-muted">No check data yet</p>}
-        <button type="button" className={linkBtn} onClick={() => openTab("checks")}>Checks ›</button>
-      </Block>
-    </>
+    <FactCard
+      label="Earning"
+      value={data ? <span className="t-mono">{formatCurrency(data.revenue, { cents: false })}</span> : "…"}
+      missing={!data}
+      sub={data ? `${data.projects.length} ${data.projects.length === 1 ? "job" : "jobs"} · last 12 months${perUnit}` : undefined}
+      link={<CardTextButton onClick={() => openTab("roi")}>ROI ›</CardTextButton>}
+    />
+  );
+}
+
+/** Value: replacement first, then the monthly rate (`useModelValue`, the rail's words). */
+function ValueFact({ model, onEdit }: Pick<OverviewProps, "model" | "onEdit">) {
+  const value = useModelValue(model);
+  return (
+    <FactCard
+      label="Value"
+      value={value.replacement ? <><span className="t-mono">{value.replacement}</span> to replace</> : "No value yet"}
+      missing={!value.replacement}
+      sub={value.monthly ? <>Monthly rate <span className="t-mono">{value.monthly}</span></> : undefined}
+      link={onEdit ? <CardTextButton onClick={onEdit}>Edit model</CardTextButton> : undefined}
+    />
+  );
+}
+
+/** Reliability: the check that fails most (red from 25%), the next two under it. */
+function ReliabilityFact({ model, orgId, openTab }: Pick<OverviewProps, "model" | "orgId" | "openTab">) {
+  const { failures } = useModelFailures(orgId, model.id);
+  const [worst, ...rest] = failures.slice(0, 3);
+  return (
+    <FactCard
+      label="Reliability"
+      value={worst ? <>{worst.label} fails <span className={cn("t-mono", worst.pct >= 25 && "text-t-out")}>{worst.pct}%</span></> : "No check data yet"}
+      missing={!worst}
+      sub={rest.length ? rest.map((f) => `${f.label} ${f.pct}%`).join(" · ") : undefined}
+      link={<CardTextButton onClick={() => openTab("checks")}>Checks ›</CardTextButton>}
+    />
   );
 }
 
@@ -100,8 +110,8 @@ function FreeStrip({ free, owned, freeToday }: { free: ModelFree | undefined; ow
   if (!free || !freeStripVaries(free.cells.slice(1), freeToday)) return null;
   const days = free.cells.slice(1).map((cell, i) => ({ cell, day: free.dayStarts[i + 1] }));
   return (
-    <div>
-      <p className="mt-2 mb-0.5 text-overline font-semibold uppercase text-faint">Free units · next {days.length} days</p>
+    <div className="border-t border-line px-4 py-2.5 md:px-5">
+      <p className="mb-1 text-caption text-muted">Free units · next {days.length} days</p>
       <div className="grid grid-cols-[repeat(14,minmax(0,1fr))] gap-0.5" role="list" aria-label="Free units per day">
         {days.map(({ cell, day }) => (
           <div
@@ -125,14 +135,17 @@ function Booked({ model, orgId, free, freeToday }: { model: ModelDetail; orgId: 
   const { data } = useModelBookings(orgId, model.id, now, 30);
   const rows = data?.bookings ?? [];
   return (
-    <section aria-label="Booked">
-      <SecHead title="Booked" count={rows.length} right={<Link href="/availability" className={linkBtn}>Schedule ›</Link>} />
+    <RecordCard flush aria-label="Booked">
+      <div className="flex items-baseline justify-between gap-3 px-4 py-3 md:px-5">
+        <CardTitle>Booked <span className="font-normal text-muted tabular-nums">{rows.length}</span></CardTitle>
+        <CardTextLink href="/availability">Schedule ›</CardTextLink>
+      </div>
       <FreeStrip free={free} owned={free?.owned ?? 0} freeToday={freeToday} />
-      {rows.length === 0 ? <p className="py-3 text-table-cell text-muted">Not booked in the next 30 days.</p> : (
-        <ul className="divide-y divide-line">
+      {rows.length === 0 ? <p className="border-t border-line px-4 py-2.5 text-table-cell text-muted md:px-5">Not booked in the next 30 days.</p> : (
+        <ul className="divide-y divide-line border-t border-line">
           {rows.slice(0, 6).map((b) => (
             <li key={b.id}>
-              <Link href={`/projects/${b.projectId}`} className="flex min-h-12 items-center gap-3 py-1.5 hover:bg-elev">
+              <Link href={`/projects/${b.projectId}`} className="flex min-h-11 items-center gap-3 px-4 py-1.5 text-ui-text hover:bg-elev md:px-5">
                 <span className="t-mono min-w-14 shrink-0 whitespace-nowrap text-muted">{b.projectNumber}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-ink">{b.projectName}</span>
@@ -145,63 +158,70 @@ function Booked({ model, orgId, free, freeToday }: { model: ModelDetail; orgId: 
           ))}
         </ul>
       )}
-    </section>
+    </RecordCard>
   );
 }
 
 /** One line on how free stock moves over the strip's days; nothing when it doesn't move (the stock line says it). */
 function StripSummary({ free, freeToday }: { free: ModelFree | undefined; freeToday: number }) {
   const summary = free ? freeStripSummary(free.cells.slice(1), freeToday) : null;
-  return summary ? <p className="mt-2.5 text-caption text-muted">{summary}</p> : null;
+  return summary ? <CardDetail>{summary}</CardDetail> : null;
+}
+
+/** The lead card: the stock line in one sentence, who holds what, how free stock moves; the photo beside it. */
+function StockCard({ model, stock, free, openTab }: { model: ModelDetail; stock: ModelStock; free: ModelFree | undefined; openTab: (t: ModelTabKey) => void }) {
+  const photo = resolveModelPhotoUrl(model, false);
+  return (
+    <RecordCard tone="lead" aria-label="Stock" className="flex gap-4">
+      <div className="shrink-0 max-sm:hidden">
+        <MediaThumbnail url={photo} alt={model.name} size={96} className="rounded-[var(--r)]" />
+        <CardTextButton className="mt-1" onClick={() => openTab("photos")}>All photos ›</CardTextButton>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <CardLabel>Stock</CardLabel>
+        <CardHeadline>{stockLine(stock, OUT_LABEL)}</CardHeadline>
+        <CardDetail>{stockLead(stock, free?.heldFor)}</CardDetail>
+        <StripSummary free={free} freeToday={stock.free} />
+      </div>
+    </RecordCard>
+  );
 }
 
 /**
- * Overview (§9e): the stock line and what needs a look first, then Earning · Value · Reliability,
- * what is Booked, the Accessories, Model · Technical · Compliance, the description and Recent. It
- * shows no table and no rail: nothing here shows twice.
+ * Overview on the record-card kit (record cards, 2026-12-11; §9e): the Stock card (the stock line, who holds what),
+ * what needs a look first (checks card), Earning · Value · Reliability as fact cards, what is Booked, the
+ * Accessories, Model · Technical · Compliance, the description and Recent. No table and no rail: nothing here shows
+ * twice.
  */
 export function ModelOverview({ model, orgId, stock, extras, openTab, onEdit, onChanged }: OverviewProps) {
   const now = useStableNow();
   const { failures } = useModelFailures(orgId, model.id);
-  const health = modelHealth(model.assets, extras, failures, now);
+  // Every row the rule finds: the checks card shows three, then `and n more`.
+  const health = modelHealth(model.assets, extras, failures, now, Number.POSITIVE_INFINITY);
   const { data: free } = useModelFree(orgId, model.id, now);
-  const photo = resolveModelPhotoUrl(model, false);
   return (
-    <div className="space-y-8">
-      <section className="grid gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
-        <div>
-          <MediaThumbnail url={photo} alt={model.name} size={240} className="w-full rounded-[var(--r)]" />
-          <button type="button" className={cn(linkBtn, "mt-1")} onClick={() => openTab("photos")}>All photos ›</button>
-        </div>
-        <div className="min-w-0">
-          <Overline>Stock</Overline>
-          <h2 className="font-display text-page-title font-extrabold leading-tight text-ink">{stockLine(stock, OUT_LABEL)}</h2>
-          <p className="mt-0.5 text-table-cell text-muted">{stockLead(stock, free?.heldFor)}</p>
-          <Health rows={health} openTab={openTab} />
-          <StripSummary free={free} freeToday={stock.free} />
-        </div>
-      </section>
-
-      <section className="grid gap-6 sm:grid-cols-3">
-        <Earning model={model} orgId={orgId} stock={stock} openTab={openTab} />
-        <ValueBlock model={model} onEdit={onEdit} />
-      </section>
-
+    <CardStack className="max-w-[1080px]">
+      <StockCard model={model} stock={stock} free={free} openTab={openTab} />
+      <Health rows={health} openTab={openTab} />
+      <FactGrid columns={3} label="Facts">
+        <EarningFact model={model} stock={stock} openTab={openTab} />
+        <ValueFact model={model} onEdit={onEdit} />
+        <ReliabilityFact model={model} orgId={orgId} openTab={openTab} />
+      </FactGrid>
       <Booked model={model} orgId={orgId} free={free} freeToday={stock.free} />
-
-      <AccessoriesBlock model={model} onChanged={onChanged} />
-
-      <section className="grid gap-6 sm:grid-cols-3">
-        <ModelBlock model={model} />
-        <TechnicalBlock model={model} />
-        <ComplianceBlock model={model} />
-      </section>
-
+      <AccessoriesBlock card model={model} onChanged={onChanged} />
+      <div className="grid gap-3 md:grid-cols-3 md:gap-4">
+        <DetailCard title="Model" rows={modelRows(model)} />
+        <DetailCard title="Technical" rows={technicalRows(model)} />
+        <DetailCard title="Compliance" rows={complianceRows(model)} />
+      </div>
       {model.description ? (
-        <section aria-label="Description"><Overline>Description</Overline><p className="max-w-3xl whitespace-pre-wrap text-table-cell text-ink-2">{model.description}</p></section>
+        <RecordCard aria-label="Description" className="flex flex-col gap-2">
+          <CardTitle>Description</CardTitle>
+          <p className="max-w-3xl whitespace-pre-wrap text-table-cell text-ink-2">{model.description}</p>
+        </RecordCard>
       ) : null}
-
-      <RecentBlock modelId={model.id} />
-    </div>
+      <RecentBlock card modelId={model.id} />
+    </CardStack>
   );
 }

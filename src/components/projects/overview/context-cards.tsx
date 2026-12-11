@@ -192,7 +192,12 @@ export function OverviewFacts({
   return (
     <dl
       aria-label="When, where and who"
-      className="m-0 overflow-hidden rounded-[var(--r)] border border-line md:grid md:grid-cols-[repeat(auto-fit,minmax(220px,1fr))] md:gap-4 md:overflow-visible md:rounded-none md:border-0"
+      // Even rows, never an orphan: four facts sit 2 × 2 until there is room for 4 across (an auto-fit
+      // grid left Money alone on a second row at mid widths); a template's two facts are one row of 2.
+      className={cn(
+        "m-0 overflow-hidden rounded-[var(--r)] border border-line md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:rounded-none md:border-0",
+        !isTemplate && "xl:grid-cols-4",
+      )}
     >
       {!isTemplate && <WhenFact project={project} />}
       <WhereFact project={project} />

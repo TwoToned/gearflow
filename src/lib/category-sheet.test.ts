@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCategoryEdit, categorySheetError, categorySheetInitialOf } from "@/lib/category-sheet";
-import { categoryStateWord, deleteEffectText, inheritedTestDefaultsText, modelsWithoutRates, subtreeIds } from "@/lib/category-record-facts";
+import { categoryLead, categoryStateWord, deleteEffectText, inheritedTestDefaultsText, modelsWithoutRates, subtreeIds } from "@/lib/category-record-facts";
 
 const SRC = { id: "c1", name: "Power", parentId: "p1", description: "d", tags: ["x"], defaultEquipmentClass: "CLASS_II", defaultTestIntervalMonths: 6 };
 
@@ -76,5 +76,16 @@ describe("category record words", () => {
     expect(deleteEffectText({ models: 12, kits: 1, children: 2 }, "Audio")).toBe("12 models and 1 kit become Uncategorised; 2 subcategories move up to Audio. You can undo it from the toast.");
     expect(deleteEffectText({ models: 0, kits: 0, children: 1 }, null)).toBe("1 subcategory moves up to the top level. You can undo it from the toast.");
     expect(deleteEffectText({ models: 0, kits: 0, children: 0 }, null)).toMatch(/empty/);
+  });
+});
+
+describe("categoryLead", () => {
+  const counts = (models: number, kits = 0, children = 0) => ({ models, kits, children }) as Parameters<typeof categoryLead>[0];
+  it("says what is left to price, or that nothing is", () => {
+    expect(categoryLead(counts(4), 2)).toEqual({ text: "2 models without rates", warn: true });
+    expect(categoryLead(counts(0), 0)).toEqual({ text: "Empty", warn: false });
+    expect(categoryLead(counts(0, 2), 0)).toEqual({ text: "No models of its own", warn: false });
+    expect(categoryLead(counts(1), 0).text).toBe("Its model has a rate");
+    expect(categoryLead(counts(12), 0).text).toBe("Every model has a rate");
   });
 });

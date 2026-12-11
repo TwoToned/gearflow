@@ -29,6 +29,17 @@ export function categoryStateWord(counts: CategoryCounts, unrated: number): { la
   return { label: plural(counts.models, "model"), intent: "neutral" };
 }
 
+/**
+ * The Overview's lead sentence. The header already prints the state word and the counts, so the lead says what they
+ * mean: what is left to price, or that nothing is.
+ */
+export function categoryLead(counts: CategoryCounts, unrated: number): { text: string; warn: boolean } {
+  if (unrated > 0) return { text: `${plural(unrated, "model")} without rates`, warn: true };
+  if (counts.models + counts.kits + counts.children === 0) return { text: "Empty", warn: false };
+  if (counts.models === 0) return { text: "No models of its own", warn: false };
+  return { text: counts.models === 1 ? "Its model has a rate" : "Every model has a rate", warn: false };
+}
+
 /** `rootId` and every category below it (a parentId walk over a flat list): none of them may become its parent. */
 export function subtreeIds(cats: { id: string; parentId?: string | null }[], rootId: string): string[] {
   const ids = new Set([rootId]);

@@ -282,7 +282,7 @@ aren't killed). Anything you put in the URL itself wins.
 
 ### Card surfaces are ONE kit — `src/components/ui/record-cards/`
 Home, the job Overview / Finance / Logistics tabs and every record page are built from the record-card kit
-(`RecordCard`, `CardHeadline`, `CardFigure`, `ChecksCard`, `FactGrid`, `NoticeCard`, `StageStrip`, …), at the owner's
+(`RecordCard`, `CardHeadline`, `CardFigure`, `ChecksCard`, `FactGrid`, `DetailCard`, `RailFact`, `NoticeCard`, `StageStrip`, …), at the owner's
 "one size smaller" scale (DESIGN.md "Record cards, one size smaller"; 22px headline, 28px figure, 1px border, 16–20px
 padding). Never hand-set a card's padding, border, headline or figure size on a page, and never fork a second card
 kit: change the kit and every surface follows. A page's checks card renders its OWN derived rows (`readinessVerdict`,

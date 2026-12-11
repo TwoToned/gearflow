@@ -23,7 +23,11 @@ holds Mark complete (only for the reported-missing marker, exact Undo), Print la
 (the copy sheet), Force return… (only when out), Retire kit… / Reinstate and Delete kit… (own dialog).
 Contents rows have a ⋯ (Open, Remove from kit…) and a bulk `Remove n from kit`; `Add items…` / `Add bulk
 item…` reuse the existing dialogs. The Notes section is gone (D79): notes are a sheet field and show in
-Identity. The booking calendar left the page (the booking shows in `Now`). The revenue split (`KitAllocationPanel`) is folded under `How this kit's revenue is split`, closed by default: it is a setting, not a fact to read at a glance (DESIGN.md, "a surface answers, it never dumps"). A stored `0` case weight prints nothing. Kit accessory activity lines name a stock accessory by its model (then its tag), never by its raw id; rows logged before this fix keep their old text.
+Identity. The booking calendar left the page (the booking shows in `Now`). **Overview is on the record-card kit** (record cards, 2026-12-11): a lead `Now` card (`Reserved on #2360 …`, `Out on
+a job`, `Not on a job`, `Retired`) with `Open the job ›` when it names one, the checks card titled with the headline
+(`RecordChecksCard`, shared with the location page: failing rows link to their fix, the clear ones fold), `Condition` ·
+`Value` fact cards (`No value yet`; cost absent for a `noFinancials` key), Identity (`DetailCard`), the folded revenue
+split and Recent. The rail prints the same facts (`RailFact`). The revenue split (`KitAllocationPanel`) is folded under `How this kit's revenue is split`, closed by default: it is a setting, not a fact to read at a glance (DESIGN.md, "a surface answers, it never dumps"). A stored `0` case weight prints nothing. Kit accessory activity lines name a stock accessory by its model (then its tag), never by its raw id; rows logged before this fix keep their old text.
 **BK-A:** `Check by scanning…` / `Check by scanning ›` and the phone's sticky `Scan` open the Scan page's check form on this kit
 (the one scan pipeline). A member row's `Book a repair…` is the existing Report issue dialog, and the page ⋯ has `Book a repair…` too (BK-A2): a small
 unit picker (`kit-repair-picker.tsx`, tagged members only: a bulk item has no maintenance record) that hands the chosen unit to

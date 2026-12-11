@@ -105,6 +105,8 @@ step under the first cards, and no page sets a card's padding, border, headline 
 | `CardFold` | `card.tsx` | A folded 13.5px muted line (`6 checks clear ▸`), closed by default. |
 | `ChecksCard` · `CheckRow` | `checks.tsx` | Title + count word (`· 1 to sort`, red when one blocks, amber otherwise, green `all clear`), a quiet mono tally on desktop, failing rows (dot · finding · muted detail · fix word, the whole row the button, three shown then `and n more ›`), clear checks folded. Rows are derived by the page (`readinessVerdict`, `assetHealth()`). |
 | `FactGrid` · `FactCard` | `facts.tsx` | Each fact once: on desktop a small card (12px label, ONE 15px bold value, a 13.5px muted line, one quiet link), 2 × 2 until there is room for the row; on a phone one `label … value` list in one card. A missing fact is muted (`No venue yet`) with its fix, never a dash. |
+| `DetailCard` | `facts.tsx` | A small label / value card (Identity, Technical, Compliance): 15px title, ruled 13.5px rows, label muted left, value right; a blank value is omitted and an empty card is absent. `columns={2}` splits the rows from `sm`. |
+| `RailFact` | `facts.tsx` | One fact in a record's context rail (every tab but Overview): a 12px sentence-case label over 13.5px lines. The rail prints the SAME derived facts the Overview's cards do. |
 | `StageStrip` | `stage-strip.tsx` | A record's stages as short 4px bars with word and value under each; the current one ringed (red when it is the problem). Two per row on a phone. |
 
 Body text in a card is 14px (`text-ui-text`), captions 12–13.5px (`text-caption`, `text-table-cell`). The two type

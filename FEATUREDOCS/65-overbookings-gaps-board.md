@@ -158,9 +158,10 @@ Mirrors `convex/overbooking.ts`'s scoped-scan idiom (FEATUREDOCS/11):
   of either table wasn't possible without them.
 
 `overbookingBoard.counts` is a second, cheap query — same reads as `bundle`,
-different (much smaller) return shape — backing the three dashboard chips so
-they don't subscribe to the full board's row-level payload just to show three
-numbers.
+different (much smaller) return shape — backing the shell's More-sheet count
+(`use-nav-counts.ts`) so it doesn't subscribe to the full board's row-level
+payload just to show a number. (Home's overbooking chips went with the widget
+board in Home B, FEATUREDOCS/81.)
 
 ## Confirm-time gate (non-blocking)
 

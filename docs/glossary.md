@@ -33,7 +33,7 @@ For the file-by-file breakdown of where each concept lives, see the
 | Term | Meaning |
 |---|---|
 | **Deploy** | UI verb for checking an asset **out** of the warehouse onto a job. The resulting `CHECKED_OUT` status displays as **Out** (D90; formerly "Deployed"). See [12-warehouse.md](../FEATUREDOCS/12-warehouse.md). |
-| **Home** (UI) | The landing page and module name for `/dashboard` (D66); formerly "Dashboard". The customizable widget board is still the dashboard feature (FEATUREDOCS/81). |
+| **Home** (UI) | The landing page and module name for `/dashboard` (D66); formerly "Dashboard". Since 2026-12-11 one fixed layout for everyone, "Out, next, waiting on" (FEATUREDOCS/81); the customizable widget board is gone. |
 | **Schedule** (UI) | The gear availability calendar at `/availability` (D7); formerly "Availability". The crew *Availability* tab (blocks) is a different thing and keeps its name. |
 | **The floor** (UI) | The warehouse landing page (`/warehouse`): five DERIVED stage columns `To pick · Prepping · Ready · Out · Returning` (`warehouseStage()`, never stored). See [12-warehouse.md](../FEATUREDOCS/12-warehouse.md). |
 | **Returning mode** (UI) | The floor's returns desk (`/warehouse?mode=returning`), formerly the "returns station" page (`/warehouse/returns`, now a redirect). Outcome words: `Out · Returned · Damaged · Missing · Late`. |

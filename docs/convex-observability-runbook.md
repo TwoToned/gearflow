@@ -144,6 +144,12 @@ now a short hop. Reading `convex_op_latency` correctly:
   p50 353 ms, p95 1.2 s), then `apiKeys:getByTokenHash` (59, p95 3.3 s), `locations:list`,
   `orgSettings:getByOrg` and `apiKeys:touchLastUsed` (p50 2.2 s; now at most once a minute per key and
   off the request path). Look there for payload size, cold isolates or bursts, not distance.
+- `projects:getById` was a burst pattern: 12-14 calls in the same minute with steadily rising
+  durations, mostly on their own. The crew iCal feed (`/api/crew/calendar/[token]`, polled by
+  calendar apps) fetched each assignment's project with its own parallel `getById`. It now reads
+  them in one `projects.listByIds` call (`getProjectsByIds`, `src/lib/projects-read.ts`). The
+  feed still reads the org's whole `crewAssignments.list` per poll; a by-member index read is the
+  next step.
 
 Where the remaining time goes:
 

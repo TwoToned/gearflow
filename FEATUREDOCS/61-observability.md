@@ -185,7 +185,8 @@ subscription alongside the project read so that row no longer pops in late (CLS)
 apparent ~300 ms floor on server-side Convex calls (`convex_op_latency` p5 306 ms) is not a
 floor: that event is only emitted past 300 ms. App and Convex are both in Sydney
 (`fastidious-rat-58`, since ~2026-10-01, when slow calls fell from ~1,500 to ~30 a day); what is left
-is a tail led by `projects:getById`. Separately, the Postgres pool was dropping connections after
+is a tail led by `projects:getById`, which was the crew iCal feed reading each project with its own
+parallel call (now one `projects.listByIds`, `getProjectsByIds`). Separately, the Postgres pool was dropping connections after
 10 s idle (fixed: `buildPgPoolConfig`) — see `docs/convex-observability-runbook.md`.
 
 ## Vendor cost budget tracking (T-P4, R-9.12/#764, #831)

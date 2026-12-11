@@ -154,8 +154,12 @@ export function buildModelFileBulkActions(noun: string, onRemove?: () => void): 
   ];
 }
 
+/** Whose checklist a check row sits on: a model's, or a kit's (the kit Checks tab shares the model's list). */
+export type CheckOwner = "model" | "kit";
+
 /** A check row: `Move up · Move down · Remove…` (Remove leaves past responses untouched). */
-export function buildModelCheckActions(ctx: { label: string; isFirst: boolean; isLast: boolean; onMoveUp?: () => void; onMoveDown?: () => void; onRemove?: () => void }): ActionMenuSpec {
+export function buildModelCheckActions(ctx: { label: string; isFirst: boolean; isLast: boolean; owner?: CheckOwner; onMoveUp?: () => void; onMoveDown?: () => void; onRemove?: () => void }): ActionMenuSpec {
+  const owner = ctx.owner ?? "model";
   return {
     items: compact([
       !ctx.isFirst && ctx.onMoveUp && { key: "up", label: "Move up", group: "organise", icon: ArrowUp, onSelect: ctx.onMoveUp },
@@ -167,13 +171,13 @@ export function buildModelCheckActions(ctx: { label: string; isFirst: boolean; i
         icon: Trash2,
         danger: true,
         onSelect: ctx.onRemove,
-        confirm: { title: `Remove “${ctx.label}” from this model?`, body: "It leaves this model's checklist. Past check responses on previous jobs are preserved.", confirmLabel: "Remove check" },
+        confirm: { title: `Remove “${ctx.label}” from this ${owner}?`, body: `It leaves this ${owner}'s checklist. Past check responses on previous jobs are preserved.`, confirmLabel: "Remove check" },
       },
     ]),
   };
 }
 
-export function buildModelCheckBulkActions(onRemove?: () => void): BulkAction[] {
+export function buildModelCheckBulkActions(onRemove?: () => void, owner: CheckOwner = "model"): BulkAction[] {
   if (!onRemove) return [];
   return [
     {
@@ -183,7 +187,7 @@ export function buildModelCheckBulkActions(onRemove?: () => void): BulkAction[] 
       icon: Trash2,
       danger: true,
       onSelect: onRemove,
-      confirm: { title: "Remove the selected checks?", body: "They leave this model's checklist. Past check responses are preserved.", confirmLabel: "Remove checks" },
+      confirm: { title: "Remove the selected checks?", body: `They leave this ${owner}'s checklist. Past check responses are preserved.`, confirmLabel: "Remove checks" },
     },
   ];
 }

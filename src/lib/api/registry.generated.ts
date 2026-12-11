@@ -21858,6 +21858,43 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "dashboardActivity.recentReturns",
+    "module": "dashboardActivity",
+    "fn": "recentReturns",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "project",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "project",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "since",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "a3e770584f8d200b",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "Count of return (CHECK_IN) audit rows since a time, for Home's footer; `truncated` when the bounded read was cut.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "dashboardCounters.bump",
     "module": "dashboardCounters",
     "fn": "bump",
@@ -78454,10 +78491,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1504,
-  agentReachable: 856,
-  queries: 514,
+  total: 1505,
+  agentReachable: 857,
+  queries: 515,
   mutations: 990,
-  agentReachableQueries: 375,
+  agentReachableQueries: 376,
   agentReachableMutations: 481,
 } as const;

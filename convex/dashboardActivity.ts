@@ -152,7 +152,35 @@ export const bundle = query({
   },
 });
 
+/** How many audit rows the returns count may read before it says `n+` (the window is a few days). */
+export const RECENT_RETURNS_SCAN_CAP = 1000;
+
+/**
+ * Home's footer line `9 returns in the last 3 days` (FEATUREDOCS/81, Home B): the
+ * audit rows with action `CHECK_IN` (what Activity labels "Return") written since
+ * `since`, newest first through the org + time index. Bounded: past
+ * `RECENT_RETURNS_SCAN_CAP` rows in the window the count is a floor and
+ * `truncated` is set (the line prints `n+`). Derived on read, never stored.
+ * `since` is client-passed (queries can't read the clock).
+ */
+export const recentReturns = query({
+  args: { orgId: v.string(), since: v.number() },
+  handler: async (ctx, { orgId, since }) => {
+    await requireOrgReadFor(ctx, orgId, "project"); // the same gate as `activityLog.list`, the list it opens
+    const rows = await ctx.db
+      .query("activityLogs")
+      .withIndex("by_organizationId_createdAt", (q) => q.eq("organizationId", orgId).gte("createdAt", since))
+      .order("desc")
+      .take(RECENT_RETURNS_SCAN_CAP);
+    return {
+      count: rows.filter((r) => r.action === "CHECK_IN").length,
+      truncated: rows.length >= RECENT_RETURNS_SCAN_CAP,
+    };
+  },
+});
+
 // ─── agentOps annotations (Phase 5 domain slice, #1001) ──────────────────────
 export const agentOps: AgentOpsAnnotations = {
   bundle: { summary: "Recent org activity feed: scan logs, test/tag records, maintenance records.", danger: "low", mcpTier: 3 },
+  recentReturns: { summary: "Count of return (CHECK_IN) audit rows since a time, for Home's footer; `truncated` when the bounded read was cut.", danger: "low", mcpTier: 3 },
 };

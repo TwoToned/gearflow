@@ -30,7 +30,7 @@ docker exec <app> pnpm exec tsx scripts/toggle-write-killswitch.ts status
 ## Observability
 
 - **Function metrics (primary), owner: Jayden Nawotka.** The Convex dashboard
-  (`dashboard.convex.dev/t/two-toned/gearflow-prod/useful-cuttlefish-334`) →
+  (the prod deployment `fastidious-rat-58`, Sydney; the old US-east `useful-cuttlefish-334` is retired) →
   Functions/Health gives per-function call volume, error rate, and latency
   percentiles for every query/mutation/action. This is the source of truth for the
   mutation-surface health signal.
@@ -129,25 +129,26 @@ p95 is still >1s, the residual is genuine app↔Convex network distance and belo
 R-8.9.3 exception's SSR/streaming follow-up, plus an ops-side option: add a CDN cache rule
 for `/api/auth/jwks` (Cloudflare does not edge-cache extensionless JSON by default even with
 `Cache-Control`; a Cache Rule honoring the served `s-maxage=300` would let Convex's fetches
-hit the us-east edge instead of the origin).
+hit the nearest edge instead of the origin).
 
-**2026-12-11 update (PostHog alert sweep):** after #803 the residual is confirmed as
-network distance, not a query problem. `convex_op_latency` (emitted only past 300 ms)
-sits at p5 306 ms / p25 334 ms / p50 375 ms over 1,049 samples, for functions that run in
-single-digit milliseconds inside Convex (`apiKeys:getByTokenHash` is one indexed read).
+**2026-12-11 update (PostHog alert sweep):** prod Convex is now the Sydney deployment
+`fastidious-rat-58` (`https://fastidious-rat-58.ap-southeast-2.convex.cloud`, data migrated from the
+old US-east `useful-cuttlefish-334`). The app runs on a DigitalOcean VM in Sydney, so app↔Convex is
+now a short hop. Reading `convex_op_latency` correctly:
 
-Where the time goes (re-checked 2026-12-11; the app runs on a DigitalOcean VM in Sydney):
+- It is only emitted past 300 ms, so its p5 of ~305 ms is the CUTOFF, not a latency floor. Its
+  COUNT is the signal: about 1,500 slow calls a day (p50 ~690 ms) until 30 Sep 2026, then about
+  30 a day from 2 Oct, when the Sydney cut-over landed. Most calls now finish under 300 ms and are
+  never logged.
+- What remains (14 days to 11 Dec, about 600 events) is a tail, led by `projects:getById` (374,
+  p50 353 ms, p95 1.2 s), then `apiKeys:getByTokenHash` (59, p95 3.3 s), `locations:list`,
+  `orgSettings:getByOrg` and `apiKeys:touchLastUsed` (p50 2.2 s; now at most once a minute per key and
+  off the request path). Look there for payload size, cold isolates or bursts, not distance.
 
-1. **The prod Convex deployment is probably NOT in Sydney.** The app talks to
-   `NEXT_PUBLIC_CONVEX_URL` (a build-time repo variable; the deploy workflow pushes to
-   `useful-cuttlefish-334`). That hostname has no region label (Convex names a non-default-region
-   deployment `<name>.<region>.convex.cloud`), and from a US-east probe a warm `GET /version`
-   through Cloudflare's IAD edge returns in ~50 ms. A Sydney origin cannot answer a US-east client
-   that fast; a US-east one can. A ~300 ms floor from a Sydney app is one Sydney↔US-east round trip
-   plus the function. To check: Convex dashboard → the deployment's settings shows its region,
-   and compare that hostname with the repo variable `NEXT_PUBLIC_CONVEX_URL`. A Convex
-   deployment cannot change region: a Sydney one is a NEW deployment (export / import its data,
-   repoint the variable, `CONVEX_AUTH_*`, the deploy key and the webhook).
+Where the remaining time goes:
+
+1. **Convex region: done** (see above). A probe confirms it: from US-east, a warm `GET /version`
+   takes ~290 ms on the Sydney deployment against ~50 ms on the old one.
 2. **Postgres connections were being dropped after 10 s idle.** Prisma 7 runs through
    `@prisma/adapter-pg`, so `connection_limit` / `pool_timeout` in the URL were ignored and pg's
    defaults applied: 10 connections, no wait limit, idle connections closed after 10 s. A quiet

@@ -8,7 +8,8 @@ rules) before touching anything under `convex/` or the read/write plumbing in `s
 ## Overview
 
 All domain/business data lives in **Convex** (Convex Cloud, deployment
-`useful-cuttlefish-334`). Convex is the sole copy of that data and of the uploaded
+`fastidious-rat-58`, region `ap-southeast-2` (Sydney); migrated from the US-east
+`useful-cuttlefish-334` on ~2026-10-01). Convex is the sole copy of that data and of the uploaded
 file bytes — there is no Prisma domain mirror behind it.
 
 Postgres (via Prisma) holds **only**:
@@ -159,7 +160,7 @@ leftovers; they will not become browser-direct:
 
 ## Operational
 
-- **Prod is Convex Cloud** (`useful-cuttlefish-334`), deployed via
+- **Prod is Convex Cloud** (`fastidious-rat-58`, `https://fastidious-rat-58.ap-southeast-2.convex.cloud`, Sydney), deployed via
   `pnpm exec convex deploy` in the CI pipeline (see CLAUDE.md → Deploy pipeline).
 - Convex is the **sole copy** of domain data + file bytes, so the operational
   runbooks are load-bearing:

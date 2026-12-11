@@ -1731,7 +1731,7 @@ This applies everywhere a Prisma row is first written to Convex: `src/lib/*-mirr
 - Project queries must add `isTemplate: false` to exclude templates
 - Read a keyboard event's key through `eventKey(e)` (`src/lib/keyboard-event-key.ts`), never `e.key.toLowerCase()`: Chrome autofill fires keyless `keydown`s and the bare call crashed `/projects/:id`
 - better-auth evaluates function-valued options (`trustedProviders`) on EVERY `/api/auth/*` request: never put a DB read in one uncached (`sso-trusted-providers.ts`, on `ttl-value-cache.ts`); the jwt keyring is likewise `cachedJwtKeyring` on both signer instances
-- API-key auth is ONE Convex round trip (`apiKeys.authLookupByTokenHash`: key + kill switch, read live); don't add a second serial Convex read to `getApiKeyActorContext` — each costs ~300 ms while prod Convex is not beside the Sydney app server — `docs/convex-observability-runbook.md`
+- API-key auth is ONE Convex round trip (`apiKeys.authLookupByTokenHash`: key + kill switch, read live); don't add a second serial Convex read to `getApiKeyActorContext` — every serial round trip adds to the request, and API/MCP calls are the hot path — `docs/convex-observability-runbook.md`
 
 ## Business-operations skill (`/rvlt-flow`)
 
@@ -1820,7 +1820,7 @@ Key routing rules:
 ### Deploy pipeline (GHCR + Coolify)
 The workflow (`build-image.yml`) does, in order:
 1. `pnpm install --frozen-lockfile` (for the Convex CLI)
-2. `pnpm exec convex deploy -y` — pushes Convex functions to **prod Convex Cloud** (`useful-cuttlefish-334`)
+2. `pnpm exec convex deploy -y` — pushes Convex functions to **prod Convex Cloud** (`fastidious-rat-58`, Sydney `ap-southeast-2`; the deployment comes from the `CONVEX_DEPLOY_KEY` secret and the app's URL from the `NEXT_PUBLIC_CONVEX_URL` repo variable)
 3. Log in to GHCR, `docker build` + push the app image
 4. **Trigger Coolify deploy** via webhook (`curl` to `COOLIFY_DEPLOY_WEBHOOK`)
 

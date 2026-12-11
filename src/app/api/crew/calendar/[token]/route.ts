@@ -8,7 +8,7 @@ import {
 } from "@/lib/ical";
 import { readOrgSettingsBlob } from "@/lib/org-settings-read";
 import { getLocationMap } from "@/lib/locations-read";
-import { getProjectById } from "@/lib/projects-read";
+import { getProjectsByIds } from "@/lib/projects-read";
 import { getProjectWindow } from "@/lib/project-window";
 import { getCrewRoleMap } from "@/lib/crew-read";
 import { getShiftsByAssignmentIds } from "@/lib/crew-scheduling-read";
@@ -85,12 +85,11 @@ export async function GET(
     arr.sort((x, y) => x.date.getTime() - y.date.getTime());
   }
 
-  // Resolve each assignment's project (Convex) once, keyed by projectId.
-  const projectIds = [...new Set(myRawAssignments.map((a) => a.projectId))];
-  const projectEntries = await Promise.all(
-    projectIds.map(async (pid) => [pid, await getProjectById(pid)] as const),
+  // Resolve each assignment's project (Convex) in ONE batched read, keyed by id.
+  const projectById = await getProjectsByIds(
+    organizationId,
+    myRawAssignments.map((a) => a.projectId),
   );
-  const projectById = new Map(projectEntries);
 
   // Project-manager projects: a crew member linked to a platform user who is
   // a project manager on a project (`projectManagers` table — added via the
@@ -110,11 +109,8 @@ export async function GET(
       ]
     : [];
   const missingPmProjectIds = pmProjectIds.filter((id) => !projectById.has(id));
-  const pmProjectEntries = await Promise.all(
-    missingPmProjectIds.map(async (pid) => [pid, await getProjectById(pid)] as const),
-  );
-  for (const [pid, p] of pmProjectEntries) {
-    if (p) projectById.set(pid, p);
+  for (const [pid, p] of await getProjectsByIds(organizationId, missingPmProjectIds)) {
+    projectById.set(pid, p);
   }
 
   const member = {

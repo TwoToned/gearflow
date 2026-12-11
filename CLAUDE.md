@@ -1198,15 +1198,24 @@ computed in the page. The tab strip is controlled (`TabStrip` `value`/
 `onValueChange`) because the Overview readiness checklist navigates you to the
 tab that fixes a failing check — don't make it uncontrolled.
 
-Overview owns the project's **at-a-glance** state, as one calm column (§6b, UX
-Phase 7, `overview/overview-tab.tsx`): readiness first (a verdict, the first
-blocker in words with its one link, the rest as text rows that each link to the
-tab that owns the fix; from Out onward a one-line state sentence with only
-failing incidents, blocking discussions and gear still out under it; a
-Returned / Completed / Invoiced job with lines out never says "closed out"),
-then two quiet money
-lines (quote · invoicing, rendering exactly what `deriveInvoicingState` and the
-quote reads say), then When · Where · Who and Recent. **There is no tile strip
+Overview owns the project's **at-a-glance** state, as "Verdict and one next step"
+(approved direction A, `overview/overview-tab.tsx`, FEATUREDOCS/69): the **Now**
+card first (where the job is in one sentence, the facts it rests on, ONE primary
+verb and at most one quieter one), then **Before the gear leaves** (every failing
+readiness check as a row that links to the tab owning its fix, the clear checks
+folded; from Out onward only failing incidents, blocking discussions and gear
+still out, under `Still open`, and nothing when none fail; a Returned /
+Completed / Invoiced job with lines out never says "closed out"), then
+When · Where · Who · Money as four facts and Recent folded to one line. What
+the Now card says is `jobNow` (`src/lib/job-now.ts`, pure): it only picks, by
+phase, which existing words come first (the quote reads, `deriveInvoicingState`
+/ `invoicingMoneyWords`, `readinessVerdict` and a check's own `fix`), so never
+give it a rule of its own. Every read happens ONCE in `OverviewTab` and is handed
+down (readiness, quote, invoicing), so the Now card and the facts can't disagree
+and the one-shot double-booking read runs once. While the Now card shows its red
+primary, the header's `Advance to …` is the quiet `line` button (`onNowPrimaryShown`
+→ the page's `advanceQuiet`, Overview only; one red verb per screen) — never re-derive
+that from `jobNow` in the page. **There is no tile strip
 and no margin on Overview**: Equipment / Services / Crew / Total and margin live
 on the tab that owns each (Equipment's footer + `Show margin`, Logistics'
 footer + show cost, Finance's summary) — don't add tiles back. The readiness
@@ -1219,7 +1228,8 @@ blocking discussions are the header's own `getProjectBlockingSummary`
 subscription. A check whose input hasn't arrived (the blocking count loading,
 the conflicts read not answered, a truncated incidents scan with none open) is
 `unknown`, never dropped and never a pass — so the section can't read "Ready"
-early. The money lines print to the cent, as the stored PDFs do. The job header
+early. Money prints to the cent, as the stored PDFs do (a sent quote's FROZEN
+total, never live pricing). The job header
 (`src/components/projects/job-header.tsx` on `DetailHeader`, UX Phase 7) stays
 ABOVE the tabs: its progress line and lock glyph change what you can do in every
 tab. The header's version lives in ⋯ (`Version ▸`) and under `V`, never as a chip

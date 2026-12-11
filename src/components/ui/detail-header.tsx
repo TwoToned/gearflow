@@ -49,8 +49,12 @@ export interface DetailHeaderProps {
   /** Warehouse variant: the packer's facts replace the meta line. */
   variant?: "job" | "warehouse";
   packerFacts?: PackerFacts;
-  /** The one primary, e.g. `Advance to Prep`. Absent at the end of the pipeline. */
-  primary?: { label: string; onSelect: () => void | Promise<void>; disabled?: boolean };
+  /**
+   * The one primary, e.g. `Advance to Prep`. Absent at the end of the pipeline. `quiet` renders it as the outline
+   * line button instead of red, for a page whose body already shows the screen's one red verb (the job Overview's
+   * Now card).
+   */
+  primary?: { label: string; onSelect: () => void | Promise<void>; disabled?: boolean; quiet?: boolean };
   documents?: ActionMenuSpec;
   /** Told when `Documents ▾` opens or closes, so a caller can fetch entries
    *  lazily (the job page's label lists load only once the menu is opened). */
@@ -220,7 +224,7 @@ function TitleBlock({
 
 function PrimaryButton({ primary, className }: { primary: NonNullable<DetailHeaderProps["primary"]>; className?: string }) {
   return (
-    <Button size="sm" className={className} disabled={primary.disabled} onClick={() => void primary.onSelect()}>
+    <Button size="sm" variant={primary.quiet ? "line" : "primary"} className={className} disabled={primary.disabled} onClick={() => void primary.onSelect()}>
       {primary.label}
     </Button>
   );

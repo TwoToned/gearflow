@@ -1,14 +1,16 @@
 # Project Overview Tab (the job's home)
 
-> _Owner: Jayden Nawotka · Last reviewed: 2026-11-21 (review quarterly — POLICY.md R-5.5)_
+> _Owner: Jayden Nawotka · Last reviewed: 2026-12-11 (review quarterly — POLICY.md R-5.5)_
 
 #1061 — the project detail's **home tab**. You land here, read the job's
-state, then pick a tab to work in. UX Phase 7 (spec §6b, the calm revision)
-rebuilt it as one column in prose: a sentence of state, the things to sort, two
-quiet money lines, three facts columns and four lines of recent activity. No
-cards, no tiles, no per-row buttons: hairlines, sentence-case overlines
-(`t-overline`, DESIGN §5.2) and text links. Red appears once (a blocker), amber
-only as a dot. Width is capped at 860px so the eye has a single line to follow.
+state, then pick a tab to work in. Since 2026-12-11 it is **"Verdict and one next
+step"** (the owner's approved direction A, mockups `Overview-A` and
+`Overview-Phone`; DESIGN.md "a surface answers, it never dumps" names the job
+Overview as an example to fix): a **Now** card that says where the job is in one
+sentence and offers its one next step, **Before the gear leaves** (the readiness
+checklist), four facts (**When · Where · Who · Money**) and **Recent** folded to
+one line. No tiles, no margin. Red appears once (a blocker), amber only as a dot
+or a count. Width is capped at 1080px.
 
 ## History
 
@@ -17,22 +19,55 @@ only as a dot. Width is capped at 860px so the eye has a single line to follow.
 - **#1244** replaced the Readiness panel with a Work card; **`6bbdee8`
   (2026-10-17)** then deleted the work layer and the card with it, leaving the
   readiness rules and the Convex query with no UI consumer.
-- **UX Phase 7** (this doc) restored readiness, added the blocking-discussions
+- **UX Phase 7** restored readiness, added the blocking-discussions
   and incidents rows, and replaced the cards and tiles with §6b's lines.
+- **Direction A (2026-12-11, this doc)**: the lines read as an info dump (two money lines with nine text links,
+  three fact columns, four Recent lines, all at one weight). Rebuilt as a Now card with ONE next step, a readiness
+  card, four facts and a folded Recent. See "Keep · move · remove (direction A)" below.
 
 ## Layout
 
 ```
-Job header (DetailHeader: status word · lock glyph · progress line)   ← page-level (every tab)
+Job header (DetailHeader: status word · lock glyph · progress line)   ← page-level (every tab), unchanged
 └── DetailLayout
      ├── TabStrip: Overview · Equipment · Packing n/m · Logistics · Finance · Tasks n/m · Notes · Files n · Versions n
-     │    └── Overview  (overview/overview-tab.tsx, max-w 860, one column)
-     │         ├── Readiness          verdict · lead · rows · clear line
-     │         ├── Quote │ Invoicing  two lines + text links (stacked on phone)
-     │         ├── When │ Where │ Who  (stacked on phone)
-     │         └── Recent             four lines · All activity › · Discussion ›
+     │    └── Overview  (overview/overview-tab.tsx, max-w 1080)
+     │         ├── Now                    `Now` · one sentence · the facts it rests on · primary (+ one quieter verb)
+     │         ├── Before the gear leaves  `· n to sort` · `6 of 7 ready` · failing rows · `n checks clear ▸`
+     │         ├── When │ Where │ Who │ Money   four cards (phone: one `label … value` list)
+     │         └── Recent                 `Recent · last change 1h ago by Mel ▸` · All activity ›
      └── Rail + drawer (Readiness · Schedule · Location · Team · Activity)   ← every tab EXCEPT Overview
 ```
+
+**Every read happens ONCE, in `OverviewTab`**, and is handed down: readiness (`useProjectReadiness` →
+`readinessVerdict`), the quote (`useQuoteView`: `quotes.revisionStateForProject` + `quotes.listForProject`) and the
+invoicing (`useInvoicingView`: `invoices.listForProject` + `clients.getById` → `deriveInvoicingState` →
+`invoicingMoneyWords`). The Now card and the facts render the same objects, so they cannot disagree, and the one-shot
+double-booking read runs once per mount however many blocks show readiness.
+
+## The Now card
+
+`overview/now-card.tsx`, its words from **`jobNow`** (`src/lib/job-now.ts`, pure, unit-tested in
+`src/lib/job-now.test.ts`). `jobNow` owns NO rule: it only decides, by the job's phase, which existing words come
+first, and its verbs are existing writes and dialogs.
+
+| Phase (status) | Headline | Under it | Primary · secondary |
+|---|---|---|---|
+| Enquiry, Quoting, Quoted · nothing sent | `Send Brag the quote` | `v1 · $337.15 incl. GST · not sent yet` | `Send quote` (`SendQuoteDialog`) |
+| … quote sent | `Waiting on Brag to accept the quote` | `v2 · $337.15 incl. GST · sent 10 Dec · valid until 9 Jan`, the drift line when the job no longer matches it | `Mark accepted` (`AcceptQuoteDialog`) · `Copy a chase` (copy-only, D54; `chaseSummary` with the frozen total) |
+| … expired / declined | `The quote to Brag has expired` / `Brag declined the quote` | the quote line | `New version` (the rail's `quoteWrites.newVersion`), or `Send the new version` while a draft is open · `Copy a chase` (expired) |
+| … no client | `Add a client to quote this job` | | `Add a client` (the job edit sheet) |
+| Awaiting payment, or an accepted quote | `Waiting on Brag to pay` / `Issue the draft invoice` / `Invoice Brag the deposit` / `Invoice Brag the balance` | `invoicingMoneyWords` (`$5,000.00 outstanding · INV-0041 due 20 Nov`) | `Record payment` / `Open Finance` / `Raise the deposit` · `Invoice in full` / `Raise the balance` (the existing `RecordPaymentDialog`, `CreatePartialInvoiceDialog`, `invoices.create` draft) |
+| Confirmed, Prepping | `readinessVerdict`'s headline (`Prep is held` in red, `Not ready for prep yet`, `Ready for prep`; `Prep is under way` while Prepping and clear) | the blockers' lead when held, else `Gear goes out Thu 31 Dec` | the first failing check's own `fix` (`Open the discussion`, `Equipment`, …), or `Open in warehouse` when everything is clear |
+| Out, On site | the state sentence (`Out — the gear has left the warehouse.`) | `Due back Fri 1 Jan` | a failing check's fix, else `Open in warehouse` |
+| Returned, Completed, Invoiced | gear still out first (`Completed — but some gear is still out.`), then any money left (as above), else the state sentence | the money's own words (`Paid in full · $23,880.00 of $23,880.00`) | the warehouse / the money verb, or none |
+| Cancelled | the state sentence | | none |
+
+A verb is ABSENT for a caller whose role the server would refuse (`CanDo`: `invoice:create` to send, revise or raise,
+`invoice:update` to accept or record a payment, `project:update` to edit); never disabled. While an input the phase
+needs is loading, the card says `Working out where this job is…`, never a guess. `unknown` readiness never reads as
+Ready (the verdict decides). The money in the card is the quote's FROZEN snapshot total for a sent quote, the
+project's live total only for a never-sent draft, to the cent.
 
 **The context rail + drawer (UX fidelity L1, prototype `renderRail()`).** On every tab
 except Overview, at `lg` and up, `JobContextRail` is a sticky 40px icon rail
@@ -76,28 +111,30 @@ its facts (Where, Who): no readiness, money or activity.
 
 ## Readiness
 
-`overview/readiness-section.tsx`, from `useProjectReadiness`
+`overview/readiness-section.tsx`, given the verdict `OverviewTab` computed from `useProjectReadiness`
 (`src/hooks/use-project-readiness.ts`). The rules are
 `src/lib/project-readiness-checks.ts`; how they read is
-`src/lib/job-readiness-verdict.ts`.
+`src/lib/job-readiness-verdict.ts` (its `failing` list is every failing check worst first, blockers included, and
+`total` is how many ran).
 
-**Before the gear leaves** (Enquiry → Prepping):
+**Before the gear leaves** (Enquiry → Prepping), one card:
 
-- **Headline** — `Prep is held` (red; any blocker), `Not ready for prep yet`
-  (anything unknown or warning), `Ready for prep` (green).
-- **Lead** — the first blocker in words, with its ONE link (`Open the
-  discussion ›`, `Swap ›`, `Resolve ›`); or `n things to sort before the gear
-  leaves.`; or `Every check is clear.`
-- **Rows** — the other failing checks, worst first (blocking, unknown,
-  warning; fixed order within a severity). Three shown; `and n more ›` expands.
-  Each row is one text button that goes to the surface owning the fix.
-- **Clear line** — one micro line naming the checks that passed.
+- **Head** — `Before the gear leaves · 1 to sort` (the count red when a blocker holds prep, amber otherwise;
+  `· all clear` in green), and on desktop a mono `6 of 7 ready` (passing checks of all that ran: an `unknown`
+  check is never counted ready).
+- **Rows** — every failing check, worst first (blocking, unknown, warning; fixed order within a severity): a
+  severity dot, the finding, and its fix as a link on the right (`Open Packing ›`); the whole row is one button to
+  the surface owning the fix (on a phone a `›`). Three shown; `and n more ›` expands.
+- **Clear** — `6 checks clear ▸`, folded: opened, the passing checks by name.
+
+The verdict's headline (`Prep is held` / `Not ready for prep yet` / `Ready for prep`) and the blockers' lead are
+the Now card's words while the job is Confirmed or Prepping, so they are not repeated in this card.
 
 **From Out onward** (Out, On site, Returned, Completed, Invoiced, and
-Cancelled) the checklist has done its job: the section is a one-line state
-sentence (`Out — the gear has left the warehouse.`), with only a failing
-**incidents**, **blocking discussions** or **gear still out** row still listed under it.
-A job at Returned / Completed / Invoiced with lines still out never says
+Cancelled) the checklist has done its job: the Now card says the state sentence
+(`Out — the gear has left the warehouse.`), and this card lists only a failing
+**incidents**, **blocking discussions** or **gear still out** row, titled `Still open · n to sort`; it is ABSENT
+when none fail. A job at Returned / Completed / Invoiced with lines still out never says
 `closed out` or `the gear is back`: it reads `Completed — but some gear is still out.`
 with the `n lines still out` row (closing never returns gear; it stays an overdue return).
 
@@ -170,12 +207,15 @@ Phase 7 (overseer ruling Q4).
 keeps owning "what would break if I confirmed" (it simulates `CONFIRMED`). Both
 read the same aggregation core.
 
-## Money: two lines
+## Money
 
-`overview/quote-card.tsx` (`QuoteMoneyLine`) and `overview/invoicing-card.tsx`
-(`InvoicingMoneyLine`), side by side on desktop, stacked on phone.
+_Direction A: the money is the Now card's line while it is the next step, and the `Money` fact always (below).
+The quote and invoicing READS are `overview/quote-card.tsx` (`useQuoteView`, `quoteStateWords`,
+`quoteDetailWords`, `QuoteDriftLine`) and `overview/invoicing-card.tsx` (`useInvoicingView`); the two lines and their
+text links described next were the UX Phase 7 layout and are gone from Overview (every verb they offered beyond
+the next step lives on the Finance tab; see the keep · move · remove table). The money rules below still hold._
 
-Both lines print **exactly what the #1061 cards printed**, to the cent (a sent
+The UX Phase 7 lines printed **exactly what the #1061 cards printed**, to the cent (a sent
 $1,240.50 matches its stored PDF), with "inc GST" on the quote, the outstanding
 figure whatever it is (`$0.00` and `$0.40` included), and the derivation's own
 "Fully invoiced" / "Job total not set" reason when nothing can be raised. "Fully invoiced"
@@ -210,21 +250,26 @@ next line (the Finance tab's Invoiced tile says `nothing to raise`), never both 
   correction, reprice, issuing, voiding, crediting and Xero all stay on Finance;
   the dialogs here are the SAME components `ProjectQuoteRail` uses.
 
-## When · Where · Who · Recent
+## When · Where · Who · Money · Recent
 
-`overview/context-cards.tsx`.
+`overview/context-cards.tsx` (`OverviewFacts`, `OverviewRecent`). On desktop four quiet cards in a row (a label, ONE
+bold value, one muted line, one link); on a phone one bordered `<dl>` of `label … value` rows (the link is dropped
+except where the value IS the fix: `Add venue`, `Set dates`). A template shows only Where and Who.
 
-- **When** — `Rental 12 Nov – 14 Nov · 3 days`, the job window rows (or "No job
-  window — same as the rental dates"), `Edit dates` (→ the edit page until
-  Phase 9's dates sheet), `Logistics ›`.
-- **Where** — venue, address · `directions`, `Edit` (→ the edit page until
-  Phase 9).
-- **Who** — site contact · phone, the site contact's email, the client, `PM Jayden · Change`
-  or `No PM · Add` (worded like `No site contact`; the word opens the existing `ProjectManagersPanel` inline), crew count with
-  unconfirmed in amber (from `forProject`, same subscription) · `Logistics ›`.
-- **Recent** — the AUDIT LOG, not the sidebar's Activity (that is the
-  collaboration feed): the four newest rows touching the job, from
-  `activityLog.recentForProject` (bounded: `by_organizationId_projectId`,
+- **When** — `Thu, 31 Dec – Fri, 1 Jan` (`rentalDatesLabel`), then `2 days · no separate job window` (or the job
+  window rows, `projectScheduleRows`), `Edit dates` (the job edit sheet). No dates: `No dates yet` · `Set dates`.
+- **Where** — the venue, then address · access note, `Directions ›` (`directionsHref`) or `Edit venue` with no pin.
+  No venue: `No venue yet` · `The docket prints it once set` · `Add venue`.
+- **Who** — the client (a link to the client), then `PM Jayden Cole · crew 5 · 2 unconfirmed · Site Priya Shah 0412…`
+  (crew from `forProject`, the same subscription), `Logistics ›`. PMs are edited in the job edit sheet (the inline
+  `ProjectManagersPanel` toggle is gone from Overview; the rail on other tabs keeps it).
+- **Money** — the quote's figure to the cent (a sent quote's frozen total; a never-sent draft's live total; `No total
+  yet` when there is none, never `$0`), then `invoicingMoneyWords`' line (`Nothing invoiced yet · Brag pays 25% up
+  front`, `$5,000.00 outstanding · INV-0041 due 20 Nov`), `Finance ›`. No client: `No client to invoice yet`.
+- **Recent** — folded to ONE line: `Recent · last change 1h ago by Mel ▸` with `All activity ›` beside it (phone:
+  `Last change 1h ago ▸` · `Activity ›`); opened, the newest four lines and `Discussion ›`. Absent on a job with no
+  history. It is the AUDIT LOG, not the sidebar's Activity (that is the
+  collaboration feed): `activityLog.recentForProject` (bounded: `by_organizationId_projectId`,
   newest first, `take(limit ≤ 20)` — never `listByEntity`, which collects a
   project's whole history). It reads 12 and shows at most four LINES: consecutive identical rows fold into one
   (`· 4 times`), a status enum reads as its label, `line(s)` is pluralised, and the job calls itself `the job`
@@ -234,9 +279,37 @@ next line (the Finance tab's Invoiced tile says `nothing to raise`), never both 
   `Discussion ›` opens the header's comments panel, lifted to the page so both
   open the ONE panel.
 - **Phone:** every text link carries `.tap-area` (globals.css), a ≥ 44×44px hit
-  box that doesn't change the line (`mobile-compliance.test.ts` pins it).
+  box that doesn't change the line (`mobile-compliance.test.ts` pins it); readiness rows and disclosures are 44px.
 
-## Keep · move · remove (UX Phase 7)
+## Keep · move · remove (direction A, 2026-12-11)
+
+| Was on Overview (UX Phase 7) | Now |
+|---|---|
+| Readiness verdict headline + lead | the Now card's headline while Confirmed / Prepping; the card's head says `· n to sort` |
+| Readiness rows (three, `and n more`) + micro clear line | `Before the gear leaves` rows (all failing, three shown) + `n checks clear ▸` folded |
+| Quote line: amount, state words, drift | the Now card's line in the quote phase (with the drift line), the Money fact's figure always |
+| Quote links: `Send quote` / `Record accept` | the Now card's primary (`Send quote` / `Mark accepted`) |
+| Quote links: `PDF`, `All revisions`, `New version` | Finance tab (`ProjectQuoteRail`); `New version` is also the Now card's step for an expired / declined quote |
+| Invoicing line (outstanding, next) | the Now card's line in the money phase, the Money fact's line always |
+| Invoicing links: `+ Invoice ▾`, `Record payment`, `All invoices` | the Now card's money step (`Raise the deposit` / `Invoice in full` / `Raise the balance` / `Record payment`); everything else on Finance (`ProjectInvoiceLedger`) |
+| When / Where / Who columns, `Edit`, PM `Change` | the four facts; Edit via `Edit dates` / `Add venue` and the header's `Edit`; PMs in the edit sheet |
+| Site contact email | the rail's Team panel and the edit sheet (the Who line keeps name + phone) |
+| Recent (four lines) | folded to one line; the four lines when opened |
+
+**One red verb per screen (owner ruling, 2026-12-11).** The header's `Advance to …` is still there on every tab
+(the phone needs it inline under the progress line), but on Overview, while the Now card shows its own red primary,
+it renders as the quiet `line` button. The Now card says so through `NowCard`'s `onPrimaryShown`: a tiny marker
+mounted beside the primary INSIDE its permission gate reports `true` on mount and `false` on unmount, so a primary
+the caller can't use (absent) never quiets anything. `OverviewTab` passes it up as `onNowPrimaryShown`; the page keeps
+the flag and hands `advanceQuiet={activeTab === "overview" && nowPrimaryShown}` to `JobHeader`, which sets
+`DetailHeader`'s additive `primary.quiet`. It reads the same `jobNow` result the card renders, never a second
+derivation. Every other tab, and an Overview whose Now card has no primary (a cancelled job, a closed-out one), keeps
+the red Advance.
+
+**Not changed:** the rest of the job header (`job-header.tsx` / `DetailHeader`); the job context rail on every other
+tab; every readiness rule and read.
+
+## Keep · move · remove (UX Phase 7, history)
 
 | Was on Overview | Now |
 |---|---|
@@ -257,23 +330,24 @@ next line (the Finance tab's Invoiced tile says `nothing to raise`), never both 
 convex/lib/projectReadiness.ts      — pure aggregation (no ctx.db), incl. computeProjectIncidentReadiness
 convex/projectReadiness.ts          — the `forProject` query (bounded reads, R-9.8)
 src/lib/project-readiness-checks.ts — severity / wording / fix target per row (plain module)
-src/lib/job-readiness-verdict.ts    — verdict, lead, rows, clear line, state sentence (plain module)
+src/lib/job-readiness-verdict.ts    — verdict, lead, rows, failing, clear, state sentence (plain module)
+src/lib/job-now.ts                  — the Now card's sentence, line and verbs by phase (plain module, no rule of its own)
 src/lib/project-invoicing-state.ts  — invoicing position + next step
 src/hooks/use-project-readiness.ts  — fans three sources into one check list; the one-shot conflicts read
 src/lib/project-context.ts          — schedule rows + directions, shared by BOTH renderings
 src/components/projects/job-context-rail.tsx — icon rail + drawer (every tab but Overview; stacked below lg)
 src/components/projects/project-context-rail.tsx — the Schedule / Location / Team / Activity sections + the stacked form
 src/lib/job-rail.ts                 — rail panels + the Readiness dot rule
-src/components/projects/overview/{overview-tab,readiness-section,quote-card,invoicing-card,context-cards,overview-parts}.tsx
+src/components/projects/overview/{overview-tab,now-card,readiness-section,quote-card,invoicing-card,context-cards,overview-parts}.tsx
 ```
 
 Tests: `convex/projectReadiness.test.ts` (incidents through `by_projectId`,
 org-mismatch rows dropped), `convex/lib/projectReadiness.test.ts`,
 `src/lib/__tests__/project-readiness-checks.test.ts`,
-`src/lib/job-readiness-verdict.test.ts`, and the jsdom
-`overview/__tests__/overview-tab.smoke.test.tsx`, which opens every overlay
-(`+ Invoice ▾`, Send quote, Record accept, Record payment, All revisions, All
-invoices, the PM editor, `and n more ›`). `src/app/(app)/projects/[id]/__tests__/page-size.test.ts`
+`src/lib/job-readiness-verdict.test.ts`, `src/lib/job-now.test.ts` (every phase, `unknown` never Ready), and the jsdom
+`overview/__tests__/overview-tab.smoke.test.tsx`, which clicks every Now verb (Mark accepted, Copy a chase, Send
+quote, Record payment, Raise the deposit, Invoice in full, Open the discussion, Open in warehouse), the readiness rows
+and `and n more ›`, every fact link, and proves the double-booking read runs once for the whole tab. `src/app/(app)/projects/[id]/__tests__/page-size.test.ts`
 keeps the page at or under 800 lines.
 
 ### One rule, one home (R-3.1)

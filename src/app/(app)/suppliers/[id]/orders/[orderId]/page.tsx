@@ -41,6 +41,10 @@ type OrderDetail = NonNullable<ReturnType<typeof useSupplierOrderDetail>>;
 const INVOICE_ACCEPT = "application/pdf,image/*,.doc,.docx,.xls,.xlsx";
 const DAY_MS = 86_400_000;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const HEADLINE_PHRASE: Record<string, string> = {
+  Draft: "· not ordered yet", Ordered: "ordered", "Partly received": "· partly received", Received: "received",
+  Cancelled: "· cancelled", "On hire": "on hire", Returned: "returned",
+};
 
 export default function SupplierOrderDetailPage({ params }: { params: Promise<{ id: string; orderId: string }> }) {
   return (
@@ -174,17 +178,19 @@ function OrderRecord({
     ],
   };
 
-  const headline = isSubhire && onHire ? `On hire · ${plural(units, "unit")}` : isSubhire && order.returnedDate ? `Returned ${day(order.returnedDate)} · ${plural(units, "unit")}` : `${state.word} · ${plural(units, "unit")}`;
-  const lead = isSubhire
-    ? [order.receivedDate ? `Picked up ${day(order.receivedDate)}` : `Ordered ${day(order.orderDate)}`, order.returnedDate ? `returned ${day(order.returnedDate)}` : lateDays === 0 && order.returnDueDate ? `return due ${day(order.returnDueDate)}` : null, total ? `${total} incl GST` : null].filter(Boolean).join(" · ")
-    : [day(order.orderDate), order.expectedDate ? `expected ${day(order.expectedDate)}` : null, total].filter(Boolean).join(" · ");
-  const invoiceWord = order.invoice ? order.invoice.fileName : <span className="text-muted">Not attached</span>;
+  // The pill says the state word; the headline says it as a sentence about the gear, and the Dates /
+  // Payment columns below hold every date and figure, so there is no lead repeating them.
+  const headline = `${plural(units, "unit")} ${HEADLINE_PHRASE[state.word] ?? state.word.toLowerCase()}`;
+  // A missing invoice the health row already flags (with its Attach) is not said again in Payment.
+  const invoiceWord = order.invoice ? order.invoice.fileName : invoiceMissing ? null : <span className="text-muted">Not attached</span>;
   const lineNames = order.items.slice(0, 3).map((i) => i.description).join(", ");
+  const fileCount = orderFiles.length + (order.invoice ? 1 : 0);
+  const dateWord = isSubhire && order.receivedDate ? `${day(order.receivedDate)}${order.returnDueDate ? ` – ${day(order.returnDueDate)}` : ""}` : day(order.orderDate);
   const jobLabel = order.project ? `${order.project.projectNumber} ${order.project.name}` : null;
 
   const overview = (
     <div className="flex flex-col gap-8">
-      <OverviewHero overline={isSubhire ? "Hire" : typeLabel} headline={headline} lead={lead} items={health} allClear="Nothing needs a look." />
+      <OverviewHero overline={isSubhire ? "Hire" : "Order"} headline={headline} items={health} allClear="Nothing needs a look." />
       <FactsBand>
         <Column title="Dates">
           <Line label="Ordered">{day(order.orderDate)}</Line>
@@ -196,30 +202,33 @@ function OrderRecord({
           <Line label="Subtotal">{order.subtotal != null ? formatCurrency(Number(order.subtotal)) : null}</Line>
           <Line label="GST">{order.taxAmount != null ? formatCurrency(Number(order.taxAmount)) : null}</Line>
           <Line label="Total">{total ? <b className="t-mono">{total}</b> : null}</Line>
-          <Line label="Terms">{supplier?.paymentTerms || "Org default"}</Line>
+          {/* The supplier's own terms only: the org default is not a fact about this order. */}
+          <Line label="Terms">{supplier?.paymentTerms || null}</Line>
+          <Line label="PO number">{order.poNumber ? <span className="t-mono">{order.poNumber}</span> : null}</Line>
           <Line label="Supplier invoice">{invoiceWord}</Line>
         </Column>
-        <Column title="Order" links={order.project ? <LinkButton href={`/projects/${order.project.id}?tab=equipment`}>{order.project.projectNumber} Equipment ›</LinkButton> : undefined}>
-          <Line label="Type">{typeLabel}</Line>
-          <Line label={order.type === "PURCHASE" ? "Purchase order" : "Order no."}><span className="t-mono">{order.orderNumber}</span></Line>
-          <Line label="PO number">{order.poNumber ? <span className="t-mono">{order.poNumber}</span> : null}</Line>
-          <Line label="Supplier">{order.supplier ? <Link href={`/suppliers/${supplierId}`} className="hover:underline">{order.supplier.name}</Link> : null}</Line>
-          <Line label="Job">{order.project ? <Link href={`/projects/${order.project.id}`} className="hover:underline">{jobLabel}</Link> : null}</Line>
-        </Column>
+        {/* No "Order" column: its number, type, supplier and job are the header's title and meta. */}
       </FactsBand>
       <section aria-label="Lines">
         <div className="mb-1 flex items-baseline gap-2">
           <h3 className="text-ui-text font-semibold text-ink">Lines</h3>
           <span className="t-mono text-muted">{order.items.length}</span>
-          <span className="ml-auto"><LinkButton onClick={() => tab("lines")}>Lines ›</LinkButton></span>
+          <span className="ml-auto flex gap-4">
+            {order.project ? <LinkButton href={`/projects/${order.project.id}?tab=equipment`}>{order.project.projectNumber} Equipment ›</LinkButton> : null}
+            <LinkButton onClick={() => tab("lines")}>Lines ›</LinkButton>
+          </span>
         </div>
-        <p className="text-table-cell text-muted">{plural(units, "unit")} across {plural(order.items.length, "line")}{lineNames ? ` · ${lineNames}${order.items.length > 3 ? "…" : ""}` : ""}</p>
+        <p className="text-table-cell text-muted">{lineNames ? `${lineNames}${order.items.length > 3 ? "…" : ""}` : "No lines yet."}</p>
       </section>
       <LowerBand>
         <NotesBlock notes={order.notes} canEdit={canUpdate} onEdit={onEdit} />
         <Column title="Files" links={<LinkButton onClick={() => tab("files")}>Files ›</LinkButton>}>
-          <Line>{plural(orderFiles.length + (order.invoice ? 1 : 0), "file")}</Line>
-          <p className="text-muted">{[...orderFiles.map((f) => f.kind), ...(order.invoice ? ["INVOICE"] : [])].join(" · ").toLowerCase() || "None yet"}</p>
+          {fileCount > 0 ? (
+            <>
+              <Line>{plural(fileCount, "file")}</Line>
+              <p className="text-muted">{[...orderFiles.map((f) => f.kind), ...(order.invoice ? ["INVOICE"] : [])].join(" · ").toLowerCase()}</p>
+            </>
+          ) : <p className="text-muted">None yet</p>}
         </Column>
       </LowerBand>
       <RecentBlock entityType="supplierOrder" entityId={orderId} onHistory={() => tab("history")} />
@@ -268,35 +277,28 @@ function OrderRecord({
           typeLabel,
           order.supplier ? <Link key="s" href={`/suppliers/${supplierId}`} className="hover:text-ink">{order.supplier.name}</Link> : null,
           order.project ? <Link key="j" href={`/projects/${order.project.id}`} className="hover:text-ink">{jobLabel}</Link> : null,
-          isSubhire && order.receivedDate ? `${day(order.receivedDate)}${order.returnDueDate ? ` – ${day(order.returnDueDate)}` : ""}` : day(order.orderDate),
-          total,
         ].filter(Boolean)}
+        // The phone has no rail: its identity line carries the dates and the total.
+        phoneIdentity={[typeLabel, dateWord, total].filter(Boolean).join(" · ")}
         onEdit={canUpdate ? onEdit : undefined}
         phonePrimary={canUpdate ? { label: "Edit", onSelect: onEdit } : undefined}
         menu={menu}
         tabs={tabs}
         rail={
           <>
+            {/* The supplier and job are the header's meta; the rail holds what the header no longer says. */}
             <RailBlock title="Total">
-              <Line><b className="t-mono">{total}</b> <span className="text-muted">incl GST</span></Line>
+              {total ? <Line><b className="t-mono">{total}</b> <span className="text-muted">incl GST</span></Line> : null}
               <Line><span className="text-muted">{plural(units, "unit")} · {plural(order.items.length, "line")}</span></Line>
-            </RailBlock>
-            <RailBlock title="Hire">
-              <Line label="Ordered">{day(order.orderDate)}</Line>
-              <Line label="Picked up">{day(order.receivedDate)}</Line>
-              {isSubhire ? <Line label="Return due">{order.returnDueDate ? (lateDays > 0 ? <span className="text-t-out">{day(order.returnDueDate)}</span> : day(order.returnDueDate)) : null}</Line> : null}
-              <Line label="Returned">{day(order.returnedDate)}</Line>
-            </RailBlock>
-            <RailBlock title="Supplier">
-              <Line>{order.supplier ? <Link href={`/suppliers/${supplierId}`} className="hover:underline">{order.supplier.name}</Link> : null}</Line>
               <Line label="Invoice">{order.invoice ? "Attached" : <span className="text-muted">Not attached</span>}</Line>
             </RailBlock>
-            {order.project ? (
-              <RailBlock title="Job">
-                <Line><Link href={`/projects/${order.project.id}`} className="hover:underline">{jobLabel}</Link></Line>
-                <LinkButton href={`/projects/${order.project.id}?tab=equipment`}>Equipment ›</LinkButton>
-              </RailBlock>
-            ) : null}
+            <RailBlock title={isSubhire ? "Hire" : "Dates"}>
+              <Line label="Ordered">{day(order.orderDate)}</Line>
+              <Line label={isSubhire ? "Picked up" : "Received"}>{day(order.receivedDate)}</Line>
+              {isSubhire ? <Line label="Return due">{order.returnDueDate ? (lateDays > 0 ? <span className="text-t-out">{day(order.returnDueDate)}</span> : day(order.returnDueDate)) : null}</Line> : null}
+              {isSubhire ? <Line label="Returned">{day(order.returnedDate)}</Line> : null}
+            </RailBlock>
+            {order.project ? <LinkButton href={`/projects/${order.project.id}?tab=equipment`}>{order.project.projectNumber} Equipment ›</LinkButton> : null}
           </>
         }
       />

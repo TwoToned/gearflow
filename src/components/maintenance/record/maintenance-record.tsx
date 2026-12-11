@@ -23,7 +23,7 @@ import { PHONE_MAX } from "@/lib/breakpoints";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { announceListWrite } from "@/lib/list-write-toast";
 import { maintenanceSheetInitialOf } from "@/lib/maintenance-sheet";
-import { maintenanceChecks, maintenanceStateWord, type CheckFix, type MaintenanceChecks, type StateWord } from "@/lib/maintenance-record-facts";
+import { maintenanceChecks, maintenanceNowHeadline, maintenanceStateWord, type CheckFix, type MaintenanceChecks } from "@/lib/maintenance-record-facts";
 import { buildMaintenanceRecordActions } from "@/lib/row-actions/maintenance";
 import { showError } from "@/lib/show-error";
 import { maintenanceResultLabels, maintenanceTypeLabels, formatLabel } from "@/lib/status-labels";
@@ -61,20 +61,19 @@ const resultLabel = (r: string | null): string | null => (r ? maintenanceResultL
 const dateOf = (iso: string | null): string | null => (iso ? formatDate(iso) : null);
 
 /**
- * Overview on the record-card kit (record cards, 2026-12-11): the lead card (the state word, parts on order, the
+ * Overview on the record-card kit (record cards, 2026-12-11): the lead card (the Now sentence, `maintenanceNowHeadline`, never the header word again; the
  * result and cost so far), the checks card (`n of m checks clear`, each failing check with its fix), then Dates · Job ·
  * Cost as small cards, the description and tags.
  */
-function Overview({ record, word, checks, health, parts }: { record: RecordDetail; word: StateWord; checks: MaintenanceChecks; health: HealthItem[]; parts: PartsRead | undefined }) {
+function Overview({ record, headline, checks, health, parts }: { record: RecordDetail; headline: string; checks: MaintenanceChecks; health: HealthItem[]; parts: PartsRead | undefined }) {
   // A job with no parts has no parts cost: never a `$0.00` row (blank, not zero).
   const cost = parts?.cost ?? null;
   const sub = [record.status === "COMPLETED" ? resultLabel(record.result) && `Result: ${resultLabel(record.result)}` : null, cost?.total != null ? `${formatCurrency(cost.total)} so far` : null].filter(Boolean).join(" · ");
-  const onOrder = parts && parts.summary.onOrder > 0 ? ` · ${parts.summary.onOrder} on order` : "";
   return (
     <CardStack className="max-w-[1080px]">
       <RecordCard tone="lead" aria-label="Summary">
         <CardLabel>Now</CardLabel>
-        <CardHeadline>{word.label}{onOrder}</CardHeadline>
+        <CardHeadline>{headline}</CardHeadline>
         {sub ? <CardDetail>{sub}</CardDetail> : null}
         {checks.closed ? <CardDetail>{record.status === "COMPLETED" ? "Completed. Reopen it if more work is needed." : "Cancelled."}</CardDetail> : null}
       </RecordCard>
@@ -199,7 +198,7 @@ export function MaintenanceRecord({ id, orgId }: { id: string; orgId: string | u
 
   const assetRows = record.assets.map((l) => ({ id: l.assetId, title: `${l.asset.assetTag}${l.asset.customName ? ` · ${l.asset.customName}` : ""}`, href: `/assets/registry/${l.assetId}`, meta: [l.asset.model.name] }));
   const tabs: RecordTab[] = [
-    { value: "overview", label: "Overview", panel: <Overview record={record} word={word} checks={checks} health={health} parts={parts} /> },
+    { value: "overview", label: "Overview", panel: <Overview record={record} headline={maintenanceNowHeadline(facts, ms(record.completedDate))} checks={checks} health={health} parts={parts} /> },
     { value: "assets", label: "Assets", count: assetCount, panel: <RecordRows noun="asset" empty="No assets are linked to this job." rows={assetRows} /> },
     { value: "parts", label: "Parts", count: parts?.summary.count, panel: <PartsTab orgId={orgId} recordId={id} now={now} canUpdate={canUpdate} partsUsedNote={record.partsUsed} /> },
     { value: "history", label: "History", panel: <ActivityTimeline entityType="maintenance" entityId={id} limit={25} /> },

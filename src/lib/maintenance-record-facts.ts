@@ -54,6 +54,32 @@ export function maintenanceStateWord(f: Pick<MaintenanceFacts, "status" | "sched
   return { label: maintenanceStatusLabels[f.status] ?? "Scheduled", intent: "info" };
 }
 
+/**
+ * The Overview's Now sentence: what is happening and when, so the lead card never just repeats the header word
+ * (`Scheduled` above `Scheduled`). Derived from the same facts as the word; `completedDate` is the record's own.
+ */
+export function maintenanceNowHeadline(f: Pick<MaintenanceFacts, "status" | "scheduledDate" | "now" | "parts" | "format">, completedDate: number | null = null): string {
+  const day = (ms: number) => dayLabel(ms, f.format);
+  if (f.status === "COMPLETED") return completedDate != null ? `Completed ${day(completedDate)}` : "Completed";
+  if (f.status === "CANCELLED") return "Cancelled";
+  const onOrder = f.parts && f.parts.onOrder > 0 ? f.parts.onOrder : 0;
+  if (f.status === "AWAITING_PARTS") {
+    if (onOrder === 0) return "Waiting on parts";
+    const eta = f.parts?.nextEta != null ? ` · next ${day(f.parts.nextEta)}` : "";
+    return `Waiting on ${plural(onOrder, "part")}${eta}`;
+  }
+  const parts = onOrder > 0 ? ` · ${onOrder} on order` : "";
+  if (f.status === "QA") return `Being checked before it goes back${parts}`;
+  const working = f.status === "IN_PROGRESS";
+  if (isOverdueMaintenance({ status: f.status, scheduledDate: f.scheduledDate }, f.now) && f.scheduledDate != null) {
+    return `${working ? "Being worked on, was" : "Was"} due ${day(f.scheduledDate)}${parts}`;
+  }
+  if (f.scheduledDate == null) return `${working ? "Being worked on" : "Not booked in yet"}${parts}`;
+  // Not overdue, so the day is today or later: before tomorrow's start is today.
+  const when = f.scheduledDate < overdueCutoff(f.now) + DAY_MS ? "today" : day(f.scheduledDate);
+  return `${working ? "Being worked on, due" : "Booked for"} ${when}${parts}`;
+}
+
 /** Where a failing check's one muted action goes. */
 export type CheckFix = "edit" | "parts" | "assets" | "complete";
 

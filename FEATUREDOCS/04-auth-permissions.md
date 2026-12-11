@@ -300,7 +300,7 @@ resolution" section above for the full mechanics.
   `allowUserToCreateOrganization`, not a per-user limit), `twoFactor({ issuer: "RVLT Flow" })`, `admin()`, `passkey()`, `sso()`, `jwt()`
 - Social OAuth login (Google/Microsoft) was removed — only email/password, passkeys, and SSO remain. (Existing `account` rows for legacy google/microsoft links are left untouched.)
 - SSO: SAML 2.0 and OIDC via `@better-auth/sso` plugin — org provider configuration
-- Account linking: `accountLinking: { enabled: true, trustedProviders: ["sso"] }` — existing users with matching email auto-linked on SSO login
+- Account linking: `accountLinking: { enabled: true, trustedProviders: getTrustedSsoProviderIds }` — existing users with matching email auto-linked on SSO login; the provider-id list is a 60s in-process cache because better-auth evaluates it on every `/api/auth/*` request (FEATUREDOCS/33)
 - Email verification, password reset via Resend
 - Session stored in PostgreSQL `Session` table
 - Passkey RP ID configurable via `PASSKEY_RP_ID` env var (defaults to `localhost`)

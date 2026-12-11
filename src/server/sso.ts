@@ -26,6 +26,7 @@ import {
   invalidateOrgLoginInfoCache,
   type OrgLoginInfo,
 } from "@/lib/org-login-info-cache";
+import { invalidateTrustedSsoProviders } from "@/lib/sso-trusted-providers";
 
 // ─── Read helpers ────────────────────────────────────────────────────────────
 
@@ -153,6 +154,7 @@ export async function deleteSSOProvider(providerId: string) {
 
   await prisma.ssoProvider.delete({ where: { id: provider.id } });
   invalidateOrgLoginInfoCache();
+  invalidateTrustedSsoProviders();
 
   await logActivity({
     organizationId,

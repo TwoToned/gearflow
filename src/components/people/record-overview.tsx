@@ -7,6 +7,7 @@ import { HealthRows, Overline, type HealthItem } from "@/components/people/recor
 import { useFormatters } from "@/components/providers/format-provider";
 import { collapseRecent } from "@/lib/recent-activity";
 import { StatusWord } from "@/components/ui/status-word";
+import { CardTextButton, CardTitle, RecordCard } from "@/components/ui/record-cards/card";
 import { useEntityActivityLog } from "@/hooks/use-activity-log";
 import type { StatusValue } from "@/lib/primitives/types";
 import { cn } from "@/lib/utils";
@@ -123,14 +124,13 @@ export function NotesBlock({
  * `Recent`: the newest audit rows as muted lines (`Peter Created client … · 7 May 2026`), then `History ›` when the
  * record has a History tab. THE Recent on every record Overview and rail (people, model, kit, location): never badges.
  */
-export function RecentBlock({ entityType, entityId, onHistory, limit = 4 }: { entityType: string; entityId: string; onHistory?: () => void; limit?: number }) {
+export function RecentBlock({ entityType, entityId, onHistory, limit = 4, card = false }: { entityType: string; entityId: string; onHistory?: () => void; limit?: number; card?: boolean }) {
   const { formatDate } = useFormatters();
   // Read a few more than shown: consecutive identical rows collapse into one line (`collapseRecent`).
   const { data } = useEntityActivityLog(entityType, entityId, limit * 3);
   const items = collapseRecent((data?.items ?? []) as { id: string; summary?: string; userName?: string; createdAt?: string }[], limit);
-  return (
-    <section aria-label="Recent">
-      <Overline>Recent</Overline>
+  const body = (
+    <>
       {items.length === 0 ? (
         <p className="text-table-cell text-muted">Nothing yet.</p>
       ) : (
@@ -144,6 +144,24 @@ export function RecentBlock({ entityType, entityId, onHistory, limit = 4 }: { en
           ))}
         </ul>
       )}
+    </>
+  );
+  // On an Overview Recent is a kit card (record cards, 2026-12-11) with `History ›` as its quiet link; a rail keeps the overline.
+  if (card) {
+    return (
+      <RecordCard aria-label="Recent" className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <CardTitle>Recent</CardTitle>
+          {onHistory ? <CardTextButton onClick={onHistory}>History ›</CardTextButton> : null}
+        </div>
+        {body}
+      </RecordCard>
+    );
+  }
+  return (
+    <section aria-label="Recent">
+      <Overline>Recent</Overline>
+      {body}
       {onHistory ? <LinkButton onClick={onHistory}>History ›</LinkButton> : null}
     </section>
   );

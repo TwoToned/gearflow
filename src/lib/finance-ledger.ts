@@ -20,7 +20,7 @@ export type LedgerAction = "send-quote" | "accept-quote" | "new-quote" | "invoic
 
 type LedgerStepState = "done" | "current" | "todo";
 
-export interface LedgerStep {
+interface LedgerStep {
   key: "quoted" | "accepted" | "invoiced" | "paid";
   label: string;
   /** The figure or word on the step's right (`$337.15`, `waiting`, `11 Dec`). */

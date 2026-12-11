@@ -9,11 +9,12 @@ import { useQuoteWrites } from "@/hooks/use-quote-writes";
 import { useServerMutation } from "@/hooks/use-server-mutation";
 import { api } from "../../../../convex/_generated/api";
 import { formatCurrency, formatDateDayMonth } from "@/lib/formatters";
-import { financeLedger, type FinanceLedger, type LedgerAction, type LedgerStep } from "@/lib/finance-ledger";
+import { financeLedger, type FinanceLedger, type LedgerAction } from "@/lib/finance-ledger";
 import { clientDepositPercent, deriveInvoicingState, type InvoiceLike } from "@/lib/project-invoicing-state";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { CardFigure, CardLabel, RecordCard } from "@/components/ui/record-cards/card";
+import { StageStrip } from "@/components/ui/record-cards/stage-strip";
 import { CanDo } from "@/components/auth/permission-gate";
 import { PinnedAboveBottomNav } from "@/components/ui/bulk-bar";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -151,10 +152,10 @@ export function MoneyLine({ readOnly = false, ...props }: MoneyLineProps & {
   const { ledger, host, quoteOut } = ledgerData(props, reads);
   return (
     <div className="space-y-3">
-      <Card className="space-y-5 p-5 max-md:p-4" aria-label="Money so far" role="region">
+      <RecordCard tone="lead" className="space-y-4" aria-label="Money so far">
         <LedgerHeadline headline={ledger.headline} />
-        <LedgerSteps steps={ledger.steps} />
-      </Card>
+        <StageStrip steps={ledger.steps} label="Quoted, accepted, invoiced, paid" />
+      </RecordCard>
       <NextStep next={ledger.next} host={host} readOnly={readOnly} />
       {/* Reprice is a live-data write: not meaningful while a read-only historical version is on screen. */}
       {!readOnly && <StalePricingBanner projectId={props.projectId} orgId={props.orgId} quoteOut={quoteOut} />}
@@ -166,39 +167,11 @@ function LedgerHeadline({ headline }: { headline: FinanceLedger["headline"] }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
       <div className="min-w-0">
-        <div className="text-caption text-muted">{headline.label}</div>
-        <div className={cn("font-display text-[32px] font-extrabold leading-tight tabular-nums max-md:text-[28px]", headline.problem ? "text-red-text" : "text-ink")}>
-          {headline.figure}
-        </div>
+        <CardLabel>{headline.label}</CardLabel>
+        <CardFigure tone={headline.problem ? "text-red-text" : "text-ink"}>{headline.figure}</CardFigure>
       </div>
       {headline.context ? <div className="text-caption text-ink-2">{headline.context}</div> : null}
     </div>
-  );
-}
-
-/** Four steps; the current one is ringed, a problem reads red. A bar fills by the share raised / paid. */
-function LedgerSteps({ steps }: { steps: LedgerStep[] }) {
-  return (
-    <ol className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 md:gap-2" aria-label="Quoted, accepted, invoiced, paid">
-      {steps.map((s) => (
-        <li key={s.key} className="flex min-w-0 flex-col gap-2" aria-current={s.state === "current" ? "step" : undefined}>
-          <span
-            aria-hidden="true"
-            className={cn(
-              "block h-1.5 w-full overflow-hidden rounded-full bg-line",
-              s.state === "current" && "ring-2 ring-offset-2 ring-offset-card",
-              s.state === "current" && (s.problem ? "ring-t-out" : "ring-warn"),
-            )}
-          >
-            <span className={cn("block h-full rounded-full", s.problem ? "bg-t-out" : "bg-ok")} style={{ width: `${s.fill}%` }} />
-          </span>
-          <span className="flex items-baseline justify-between gap-2 text-caption">
-            <span className={cn(s.state === "current" ? "font-semibold text-ink" : s.state === "done" ? "text-ink-2" : "text-muted")}>{s.label}</span>
-            <span className={cn("truncate tabular-nums", s.problem ? "text-red-text" : s.state === "todo" ? "text-muted" : "text-ink")}>{s.value}</span>
-          </span>
-        </li>
-      ))}
-    </ol>
   );
 }
 
@@ -216,16 +189,13 @@ function NextVerbs({ next, host }: { next: FinanceLedger["next"]; host: ActionHo
 
 function NextStep({ next, host, readOnly }: { next: FinanceLedger["next"]; host: ActionHost; readOnly: boolean }) {
   return (
-    <section
-      aria-label="Next step"
-      className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[var(--radius)] border border-line bg-paper-2 px-5 py-4 max-md:px-4"
-    >
+    <RecordCard tone="inset" aria-label="Next step" className="flex flex-wrap items-center gap-x-4 gap-y-3">
       <div className="min-w-0 flex-[1_1_320px] space-y-0.5">
-        <div className="text-caption text-muted">Next</div>
-        <p className={cn("text-[15px] font-semibold", next.problem ? "text-red-text" : "text-ink")}>{next.sentence}</p>
+        <CardLabel>Next</CardLabel>
+        <p className={cn("text-ui-text font-semibold", next.problem ? "text-red-text" : "text-ink")}>{next.sentence}</p>
       </div>
       {!readOnly && (next.action || next.secondary) ? <NextVerbs next={next} host={host} /> : null}
-    </section>
+    </RecordCard>
   );
 }
 

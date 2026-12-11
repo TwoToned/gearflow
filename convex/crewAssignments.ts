@@ -6,6 +6,7 @@ import { requireOrgReadFor, requireOrgReadDocFor, requireService, getAuthContext
 import { canSeeCrewPay, canSeeJobCost } from "./lib/crewPayVisibility";
 import { MEMBER_RATE_FIELDS, ROLE_RATE_FIELDS } from "./lib/crewPayFields";
 import { coveredDaysFull, crewShortfallByDay } from "./lib/crewShortfall";
+import { collectCapped } from "./lib/pagination";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { bumpCountersForTable } from "./lib/counters";
 import * as enums from "./lib/validators";
@@ -381,15 +382,22 @@ export const listByProject = query({
  * calendar apps poll, needs only that member's calls. `by_crewMemberId` is a GLOBAL
  * index, so rows from another org are dropped (cross-tenant guard).
  */
+const MEMBER_ASSIGNMENTS_CAP = 2000;
+
 export const listByCrewMember = query({
   args: { crewMemberId: v.string(), orgId: v.string() },
   handler: async (ctx, { crewMemberId, orgId }) => {
     await requireOrgReadFor(ctx, orgId, "crew");
-    const rows = (await ctx.db
-      .query("crewAssignments")
-      .withIndex("by_crewMemberId", (q) => q.eq("crewMemberId", crewMemberId))
-      .collect()).filter((r) => r.organizationId === orgId);
-    return rows.map(await assignmentRowRedactor(ctx, orgId));
+    // Bounded (newest first): one person's calls, so the cap is never reached in practice.
+    const { rows } = await collectCapped(
+      ctx.db
+        .query("crewAssignments")
+        .withIndex("by_crewMemberId", (q) => q.eq("crewMemberId", crewMemberId))
+        .order("desc"),
+      MEMBER_ASSIGNMENTS_CAP,
+    );
+    const redact = await assignmentRowRedactor(ctx, orgId);
+    return rows.filter((r) => r.organizationId === orgId).map(redact);
   },
 });
 

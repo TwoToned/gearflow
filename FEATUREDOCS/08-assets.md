@@ -160,7 +160,7 @@ is no archived state; no Undo). Bulk: `Move contents n` and `Print bin labels n`
   base). The location and kit Overviews share ONE checks list,
   `assets/model-record/record-checks.tsx` (`RecordChecks`): failing rows with their one fix, then the clear ones as a
   muted line of NAMES only (the lead already says `n of m checks clear`, so the line never repeats the count, like the
-  asset's `ChecklistSection`). Contents / Bins are `LineRowList` with checkboxes, a row ⋯ and `BulkBar`; every verb
+  asset's checks card, `ChecksCard`). Contents / Bins are `LineRowList` with checkboxes, a row ⋯ and `BulkBar`; every verb
   is an existing write (`moveContents`, a unit's audited Move, `setLabelsPrinted`, Set as default, Delete).
   **BK-A:** Contents include the BINS' own gear (`locations.detail` arrays carry `binId` / `binName`; a unit also `inCase`
   = its kit and `job` = the job it is out on, `jobFor`, project read only), with Bin / In case / Job columns, a `No bin`
@@ -202,7 +202,7 @@ is no archived state; no Undo). Bulk: `Move contents n` and `Print bin labels n`
   then only what the write really does (it does not cancel services or detach accessories). **Header:** a 46px photo beside the tag,
   the identity line carries the bin path (`placePath`), and on a phone `Edit…` leads the ⋯ instead of a header button. The ⋯ order is
   Scan · Edit (phone) · Move · Schedule service · Report issue · Print label · New asset like this · Force return · Retire.
-  The health list shows the first 3 not-clear rows then `and n more` (`ChecklistSection maxOpen`). **Files** is a photo grid
+  The health list shows the first 3 not-clear rows then `and n more` (the kit's `ChecksCard`). **Files** is a photo grid
   (`asset-photos.tsx`): checkbox + ⋯ per photo (`buildAssetPhotoActions`: Open · Set as photo · Download · Remove), a bulk bar
   (`Set as photo` for one, `Download n`, `Remove n`), `Upload` · `Photo` (phone camera) · drop; Remove deletes stored bytes, so it is
   confirmed with NO Undo; model documents have a ⋯ (Open · Download · Manage on the model). **The sheet:** `Location` and `Bin` are two
@@ -363,19 +363,25 @@ UX Phase 12 (§9d, D30-D34): a record page in the calm language of the job page.
 - **Tabs** are controlled by `?tab=` (`src/lib/asset-tabs.ts`; an unknown or
   unavailable key lands on Overview): Overview · Availability · Checks · Maintenance
   `n` · History `n` · Notes · Files `n`. The strip has underlined words with counts.
-- **Overview** shows no table. The health checklist (`assetHealth()`, `ChecklistSection`:
-  `Ready to go` / `Nearly ready` / `Can't go out`, `n of m checks clear`, each
-  non-clear row with one action, the clear ones as a muted line), then `Now · Last
-  scan · Value` (`asset-facts.tsx`: one component each, the same ones the context
-  rail prints on every other tab, so nothing shows twice), the identity, and the
-  accessories as rows under ONE `Accessories` heading (`AssetAccessoriesManager` adds only its
-  `Attach` button, no second label; read-only for callers without `asset:update`). `Last scan` is read from records that already exist (scan logs and
-  check records; the page's own tag scan now writes one, see BK-A2 above). Cost is printed only when the server sent
-  it (absent for a `noFinancials` key). The third column is `Value & owner` (an owner, or `Owned`). Its Warranty line is
-  `warrantyText` (`src/lib/asset-warranty.ts`): `to <date>` while it runs, `expired <date>` once ended, never `to` a past date.
-  Each fact once: Identity (`src/lib/asset-identity.ts`) drops a barcode equal to the tag, the category (in the header)
-  and the test & tag state (its own health row with View); Now has no `Home:` line (the header's place path); with no
-  accessories the block is one line, `None attached. They travel with this asset.` + Attach, not a dashed panel.
+- **Overview** is the record-card kit (`src/components/ui/record-cards/`, DESIGN.md "Record cards, one size
+  smaller"), no table. A lead **Now** card first: where the unit is in one sentence (`assetNowWords`,
+  `src/lib/asset-now.ts`, over `whereaboutsOf` and `daysOverdueBack`: `Out on <job>` / `In maintenance` / `In the
+  building` / `Missing`; `n days overdue` in red when a return is late), its facts (job number, `due back` / `was due`,
+  the home place), and ONE quiet verb only where it leads somewhere real (`Open the job ›`, `Maintenance ›`). Then the
+  health **checks card** (`ChecksCard` fed `assetHealth()`: the verdict `Ready to go` / `Nearly ready` / `Can't go
+  out` is its title, failing rows each with one fix, the clear ones folded under `n checks clear`; the whereabouts row
+  is left out because the Now card owns where the unit is and how late it is). Then three fact cards (`FactGrid`):
+  `Last scan` (`No scan yet` with `Scan it`), `Value` (`$X to replace`, then cost, supplier and warranty; `No value
+  yet` with `Add value` for an editor; cost only when the server sent it, absent for a `noFinancials` key) and
+  `Owner` (an owner, or `Owned`). Then Identity and the accessories as rows under ONE `Accessories` card
+  (`AssetAccessoriesManager` adds only its `Attach` button, no second label; read-only for callers without
+  `asset:update`). The context rail on every other tab prints the same `asset-facts.tsx` pieces, so nothing shows
+  twice. `Last scan` is read from records that already exist (scan logs and check records; the page's own tag scan
+  now writes one, see BK-A2 above). Its Warranty line is `warrantyText` (`src/lib/asset-warranty.ts`): `to <date>`
+  while it runs, `expired <date>` once ended, never `to` a past date. Each fact once: Identity
+  (`src/lib/asset-identity.ts`) drops a barcode equal to the tag, the category (in the header) and the test & tag
+  state (its own health row with View); with no accessories the card is one line, `None attached. They travel with
+  this asset.` + Attach. On a phone the cards stack and the facts become one `label … value` list.
 - **Where is it now** (`src/lib/asset-whereabouts.ts`): deployed (job link) /
   maintenance / available / **sold on job** (WS11) / status + home. ONE function.
 - **Bookings** feed the double-booked row: `availability.assetBookings` over the next

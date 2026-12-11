@@ -353,8 +353,10 @@ this reason — don't revert them to `@base-ui/react/popover`. See FEATUREDOCS/0
 - **Sorting a gear list is an allow-list** (`ASSET_SORT_KEYS` / `BULK_ASSET_SORT_KEYS`,
   `resolveSortKey` in `gearCostFields.ts`): never `r[sortBy]`, and a cost column is not a sort key for a
   `noFinancials` key. Models and Kits lists use the same helper.
-- **`assetHealth()`** (`convex/lib/assetHealth.ts`) is the asset Overview checklist, derived on
-  read: `unknown` ("not checked") never passes, so an unchecked unit is never `Ready to go`.
+- **`assetHealth()`** (`convex/lib/assetHealth.ts`) is the asset Overview checks card (the kit's `ChecksCard`), derived
+  on read: `unknown` ("not checked") never passes, so an unchecked unit is never `Ready to go`. The Overview's lead
+  card is `assetNowWords` (`src/lib/asset-now.ts`) over `whereaboutsOf`, so the checks card drops the whereabouts row
+  (each fact once); the facts are `asset-facts.tsx`, shared with the rail.
 - **Cost on gear reads** (`purchasePrice`, `replacementCost`, `defaultPurchasePrice`, `fleetCost`)
   is ABSENT for a `noFinancials` key (`convex/lib/gearCostFields.ts`); `Show cost & payback` is
   only a UI default. Optional money in the model / asset / bulk schemas is `blankableNumber`.

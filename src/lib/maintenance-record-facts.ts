@@ -54,6 +54,44 @@ export function maintenanceStateWord(f: Pick<MaintenanceFacts, "status" | "sched
   return { label: maintenanceStatusLabels[f.status] ?? "Scheduled", intent: "info" };
 }
 
+/**
+ * The Overview's Now sentence: what is happening and when, so the lead card never just repeats the header word
+ * (`Scheduled` above `Scheduled`). Derived from the same facts as the word; `completedDate` is the record's own.
+ */
+type NowFacts = Pick<MaintenanceFacts, "status" | "scheduledDate" | "now" | "parts" | "format">;
+
+function partsOnOrder(f: NowFacts): number {
+  return f.parts && f.parts.onOrder > 0 ? f.parts.onOrder : 0;
+}
+
+/** Awaiting parts: how many, and the next one's ETA when there is one. */
+function waitingOnParts(f: NowFacts): string {
+  const onOrder = partsOnOrder(f);
+  if (onOrder === 0) return "Waiting on parts";
+  const eta = f.parts?.nextEta != null ? ` · next ${dayLabel(f.parts.nextEta, f.format)}` : "";
+  return `Waiting on ${plural(onOrder, "part")}${eta}`;
+}
+
+/** Scheduled or in progress: when it is (or was) due. */
+function whenDue(f: NowFacts): string {
+  const working = f.status === "IN_PROGRESS";
+  if (f.scheduledDate == null) return working ? "Being worked on" : "Not booked in yet";
+  const day = dayLabel(f.scheduledDate, f.format);
+  if (isOverdueMaintenance({ status: f.status, scheduledDate: f.scheduledDate }, f.now)) return `${working ? "Being worked on, was" : "Was"} due ${day}`;
+  // Not overdue, so the day is today or later: before tomorrow's start is today.
+  const when = f.scheduledDate < overdueCutoff(f.now) + DAY_MS ? "today" : day;
+  return `${working ? "Being worked on, due" : "Booked for"} ${when}`;
+}
+
+export function maintenanceNowHeadline(f: NowFacts, completedDate: number | null = null): string {
+  if (f.status === "COMPLETED") return completedDate != null ? `Completed ${dayLabel(completedDate, f.format)}` : "Completed";
+  if (f.status === "CANCELLED") return "Cancelled";
+  if (f.status === "AWAITING_PARTS") return waitingOnParts(f);
+  const onOrder = partsOnOrder(f);
+  const parts = onOrder > 0 ? ` · ${onOrder} on order` : "";
+  return `${f.status === "QA" ? "Being checked before it goes back" : whenDue(f)}${parts}`;
+}
+
 /** Where a failing check's one muted action goes. */
 export type CheckFix = "edit" | "parts" | "assets" | "complete";
 

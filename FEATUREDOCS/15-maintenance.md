@@ -26,7 +26,7 @@ Status, Result. Search matches title, description, tags and (within a read budge
 `RecordShell` (`src/components/maintenance/record/maintenance-record.tsx`): a `DetailHeader` whose one word is DERIVED
 (`src/lib/maintenance-record-facts.ts`: `Awaiting parts`, `18d overdue`, `Completed`; overdue is THE rule in
 `convex/lib/maintenanceOpen.ts`, held work is not late), then Overview · Assets · Parts · History · Files. Overview is
-on the record-card kit (2026-12-11): a lead card (the state word, parts on order, the result and cost so far), then the
+on the record-card kit (2026-12-11): a lead card (a Now sentence, `maintenanceNowHeadline`: `Booked for Mon, 15 Dec`, `Not booked in yet`, `Waiting on 2 parts · next Fri, 12 Dec`, `Completed Tue, 24 Nov`, never the header word again; then the result and cost so far), then the
 checks card with `n of m checks clear` as its tally (gear linked, a date that is not past, parts in, someone assigned;
 a parts read that has not arrived is `not checked`, never a pass), each failing check the button to its one fix, then
 Dates · Job · Cost as small label / value cards (a column with nothing set is absent, not `Nothing set.`: the missing date or

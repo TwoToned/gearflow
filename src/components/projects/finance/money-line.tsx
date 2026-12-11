@@ -13,6 +13,7 @@ import { financeLedger, type FinanceLedger, type LedgerAction } from "@/lib/fina
 import { clientDepositPercent, deriveInvoicingState, type InvoiceLike } from "@/lib/project-invoicing-state";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { PrimaryShown } from "@/components/ui/record-cards/primary-shown";
 import { CardFigure, CardLabel, RecordCard } from "@/components/ui/record-cards/card";
 import { StageStrip } from "@/components/ui/record-cards/stage-strip";
 import { CanDo } from "@/components/auth/permission-gate";
@@ -143,9 +144,11 @@ function ledgerData(p: MoneyLineProps, r: Reads) {
   return { ledger, host, quoteOut };
 }
 
-export function MoneyLine({ readOnly = false, ...props }: MoneyLineProps & {
+export function MoneyLine({ readOnly = false, onPrimaryShown, ...props }: MoneyLineProps & {
   /** A historical version is on screen: no verb is offered. */
   readOnly?: boolean;
+  /** Told when the next step's red primary is on screen, so the job header's `Advance to …` goes quiet. */
+  onPrimaryShown?: (shown: boolean) => void;
 }) {
   const reads = useLedgerReads(props);
   if (!reads) return <div className="h-40" aria-hidden="true" />;
@@ -156,7 +159,7 @@ export function MoneyLine({ readOnly = false, ...props }: MoneyLineProps & {
         <LedgerHeadline headline={ledger.headline} />
         <StageStrip steps={ledger.steps} label="Quoted, accepted, invoiced, paid" />
       </RecordCard>
-      <NextStep next={ledger.next} host={host} readOnly={readOnly} />
+      <NextStep next={ledger.next} host={host} readOnly={readOnly} onPrimaryShown={onPrimaryShown} />
       {/* Reprice is a live-data write: not meaningful while a read-only historical version is on screen. */}
       {!readOnly && <StalePricingBanner projectId={props.projectId} orgId={props.orgId} quoteOut={quoteOut} />}
     </div>
@@ -176,25 +179,35 @@ function LedgerHeadline({ headline }: { headline: FinanceLedger["headline"] }) {
 }
 
 /** The next step's verbs: inline on desktop; on a phone pinned above the bottom nav, as every tab's primary is. */
-function NextVerbs({ next, host }: { next: FinanceLedger["next"]; host: ActionHost }) {
+function NextVerbs({ next, host, onPrimaryShown }: { next: FinanceLedger["next"]; host: ActionHost; onPrimaryShown?: (shown: boolean) => void }) {
   const isMobile = useIsMobile();
   const verbs = (
     <div className={cn("flex flex-wrap gap-2", isMobile && "flex-nowrap [&>*]:flex-1")}>
       {next.secondary ? <LedgerActionButton action={next.secondary} host={host} variant="line" wide={isMobile} /> : null}
-      {next.action ? <LedgerActionButton action={next.action} host={host} variant="primary" wide={isMobile} /> : null}
+      {next.action ? <LedgerActionButton action={next.action} host={host} variant="primary" wide={isMobile} onShown={onPrimaryShown} /> : null}
     </div>
   );
   return isMobile ? <PinnedAboveBottomNav>{verbs}</PinnedAboveBottomNav> : verbs;
 }
 
-function NextStep({ next, host, readOnly }: { next: FinanceLedger["next"]; host: ActionHost; readOnly: boolean }) {
+function NextStep({
+  next,
+  host,
+  readOnly,
+  onPrimaryShown,
+}: {
+  next: FinanceLedger["next"];
+  host: ActionHost;
+  readOnly: boolean;
+  onPrimaryShown?: (shown: boolean) => void;
+}) {
   return (
     <RecordCard tone="inset" aria-label="Next step" className="flex flex-wrap items-center gap-x-4 gap-y-3">
       <div className="min-w-0 flex-[1_1_320px] space-y-0.5">
         <CardLabel>Next</CardLabel>
         <p className={cn("text-ui-text font-semibold", next.problem ? "text-red-text" : "text-ink")}>{next.sentence}</p>
       </div>
-      {!readOnly && (next.action || next.secondary) ? <NextVerbs next={next} host={host} /> : null}
+      {!readOnly && (next.action || next.secondary) ? <NextVerbs next={next} host={host} onPrimaryShown={onPrimaryShown} /> : null}
     </RecordCard>
   );
 }
@@ -294,12 +307,15 @@ function LedgerActionButton({
   host,
   variant,
   wide = false,
+  onShown,
 }: {
   action: { key: LedgerAction; label: string };
   host: ActionHost;
   variant: "primary" | "line";
   /** Full width (the phone's pinned bar). */
   wide?: boolean;
+  /** Only a primary passes it: reports that the screen's red verb is visible (`PrimaryShown`). */
+  onShown?: (shown: boolean) => void;
 }) {
   const [open, setOpen] = useState<OpenDialog>(null);
   const quoteWrites = useQuoteWrites();
@@ -308,7 +324,14 @@ function LedgerActionButton({
     onSuccess: (r) => toast.success(`Started quote v${r.version}`),
     onError: (e) => toast.error(e.message),
   });
-  if (action.key === "invoice") return <InvoiceAction host={host} variant={variant} wide={wide} />;
+  if (action.key === "invoice") {
+    return (
+      <>
+        <InvoiceAction host={host} variant={variant} wide={wide} />
+        {onShown ? <PrimaryShown onShown={onShown} /> : null}
+      </>
+    );
+  }
 
   const gate = action.key === "record-payment" ? "record_payment" : "publish";
   const dialog = DIALOG_FOR_ACTION[action.key];
@@ -319,6 +342,7 @@ function LedgerActionButton({
         <Button type="button" variant={variant} size="sm" className={wide ? "w-full" : undefined} loading={newVersion.isPending} onClick={onClick}>
           {action.label}
         </Button>
+        {onShown ? <PrimaryShown onShown={onShown} /> : null}
       </CanDo>
       <ActionDialogs open={open} onClose={() => setOpen(null)} host={host} />
     </>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysOverdue, maintenanceChecks, maintenanceStateWord, type MaintenanceFacts } from "@/lib/maintenance-record-facts";
+import { daysOverdue, maintenanceChecks, maintenanceNowHeadline, maintenanceStateWord, type MaintenanceFacts } from "@/lib/maintenance-record-facts";
 
 const DAY = 86_400_000;
 const TODAY = Math.floor(Date.UTC(2026, 10, 25, 9) / DAY) * DAY; // 00:00 UTC
@@ -65,5 +65,28 @@ describe("maintenanceChecks", () => {
   it("an undated job is flagged, and a closed job has no checks", () => {
     expect(maintenanceChecks({ ...base, scheduledDate: null }).items[0]).toMatchObject({ key: "date", text: "No date is set" });
     expect(maintenanceChecks({ ...base, status: "COMPLETED", assetCount: 0 })).toEqual({ closed: true, total: 0, clear: 0, items: [] });
+  });
+});
+
+describe("maintenanceNowHeadline", () => {
+  it("never repeats the header word: a booked job says when, an undated one says so", () => {
+    expect(maintenanceNowHeadline({ ...base, status: "SCHEDULED", scheduledDate: TODAY + 3 * DAY })).toMatch(/^Booked for \w+, 28 Nov$/);
+    expect(maintenanceNowHeadline({ ...base, status: "SCHEDULED", scheduledDate: TODAY })).toBe("Booked for today");
+    expect(maintenanceNowHeadline({ ...base, status: "SCHEDULED", scheduledDate: null })).toBe("Not booked in yet");
+    expect(maintenanceNowHeadline({ ...base, status: "SCHEDULED", scheduledDate: TODAY - 2 * DAY })).toMatch(/^Was due \w+, 23 Nov$/);
+  });
+
+  it("work in hand, parts and QA read as what is happening, with parts on order once", () => {
+    expect(maintenanceNowHeadline({ ...base, status: "IN_PROGRESS", scheduledDate: null })).toBe("Being worked on");
+    expect(maintenanceNowHeadline({ ...base, status: "IN_PROGRESS", parts: { count: 2, onOrder: 2, late: 0, nextEta: null } })).toBe("Being worked on, due today · 2 on order");
+    expect(maintenanceNowHeadline({ ...base, status: "AWAITING_PARTS", parts: { count: 1, onOrder: 1, late: 0, nextEta: null } })).toBe("Waiting on 1 part");
+    expect(maintenanceNowHeadline({ ...base, status: "AWAITING_PARTS", parts: null })).toBe("Waiting on parts");
+    expect(maintenanceNowHeadline({ ...base, status: "QA" })).toBe("Being checked before it goes back");
+  });
+
+  it("a closed job names the day it finished", () => {
+    expect(maintenanceNowHeadline({ ...base, status: "COMPLETED" }, TODAY - DAY)).toMatch(/^Completed \w+, 24 Nov$/);
+    expect(maintenanceNowHeadline({ ...base, status: "COMPLETED" })).toBe("Completed");
+    expect(maintenanceNowHeadline({ ...base, status: "CANCELLED" })).toBe("Cancelled");
   });
 });

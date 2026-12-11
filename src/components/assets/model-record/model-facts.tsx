@@ -58,13 +58,14 @@ export function StockBlock({ stock }: { stock: ModelStock }) {
   );
 }
 
-/** Replacement and monthly rate, worded once for the Overview's Value card and the rail. Replacement is absent for a `noFinancials` caller. */
+/** Replacement and monthly rate, worded once for the Overview's Value card and the rail, in the page's one money format
+ * (cents only when a figure has them, as the header's rates and the Earning card). Replacement is absent for a `noFinancials` caller. */
 export function useModelValue(model: ModelDetail): { replacement: string | null; monthly: string | null } {
   const { formatCurrency } = useFormatters();
   const m = model as ModelDetail & { replacementCost?: number | null };
   return {
-    replacement: m.replacementCost != null ? formatCurrency(m.replacementCost) : null,
-    monthly: model.monthlyRate != null ? formatCurrency(model.monthlyRate) : null,
+    replacement: m.replacementCost != null ? formatCurrency(m.replacementCost, { cents: "whenNeeded" }) : null,
+    monthly: model.monthlyRate != null ? formatCurrency(model.monthlyRate, { cents: "whenNeeded" }) : null,
   };
 }
 

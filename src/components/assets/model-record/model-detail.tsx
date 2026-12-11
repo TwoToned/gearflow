@@ -240,7 +240,8 @@ function ModelView({ model, orgId, refetch }: { model: ModelDetail; orgId: strin
   const checkCount = useModelCheckItems(orgId, model.id)?.length;
   const media = (model.media ?? []) as MediaItem[];
   const { openEdit, restore, menu, primary } = usePageActions(model, refetch, labels.length, () => setLabelsOpen(true));
-  const meta = headerMeta(model, (n) => formatCurrency(n, { cents: false }));
+  // One money format across the model page (header, Earning, Value, rail): whole dollars, cents only when a figure has them.
+  const meta = headerMeta(model, (n) => formatCurrency(n, { cents: "whenNeeded" }));
   const counts = tabCounts(model, checkCount);
 
   return (

@@ -56,11 +56,11 @@ function EarningFact({ model, stock, openTab }: Pick<OverviewProps, "model" | "s
   const { formatCurrency } = useFormatters();
   const window = useMemo(() => defaultRoiWindow("earned"), []);
   const { data } = useModelRoi(model.id, { scope: "earned", from: window?.from, to: window?.to });
-  const perUnit = data && stock.owned > 0 && data.revenuePerUnit != null ? ` · ${formatCurrency(data.revenuePerUnit, { cents: false })} per unit` : "";
+  const perUnit = data && stock.owned > 0 && data.revenuePerUnit != null ? ` · ${formatCurrency(data.revenuePerUnit, { cents: "whenNeeded" })} per unit` : "";
   return (
     <FactCard
       label="Earning"
-      value={data ? <span className="t-mono">{formatCurrency(data.revenue, { cents: false })}</span> : "…"}
+      value={data ? <span className="t-mono">{formatCurrency(data.revenue, { cents: "whenNeeded" })}</span> : "…"}
       missing={!data}
       sub={data ? `${data.projects.length} ${data.projects.length === 1 ? "job" : "jobs"} · last 12 months${perUnit}` : undefined}
       link={<CardTextButton onClick={() => openTab("roi")}>ROI ›</CardTextButton>}

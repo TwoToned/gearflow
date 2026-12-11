@@ -1771,7 +1771,8 @@ the total four times and the same "nothing invoiced yet" fact three ways.
   and a bar filled by the share raised / paid; the first step not done is current. DERIVED from
   the live quote (`effectiveStatus`) and `deriveInvoicingState`, never stored. No margin here.
 - **Next** — ONE sentence and at most one primary verb (`Send quote vN`, `Mark accepted`,
-  `Create quote vN+1`, `Invoice ▾`, `Record payment`), with a quieter second verb only when a
+  `Create quote vN+1`, `Invoice ▾`, `Record payment`; while it shows, the job header's `Advance to …`
+  goes quiet, as on Overview: `MoneyLine`'s `onPrimaryShown` → the page's `advanceQuiet`), with a quieter second verb only when a
   payment is due AND more is left to raise, or an expired quote (`Mark accepted` or a new version).
   Money on an invoice outranks the quote's story: an org that invoices without marking the quote
   accepted is asked for payment, never "mark it accepted". Each verb opens the SAME dialog the

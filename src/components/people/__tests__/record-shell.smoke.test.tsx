@@ -5,7 +5,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ShellHeaderProvider, usePublishedPhoneHeader } from "@/components/layout/shell-header";
-import { Facts, HealthRows, RecordRows, RecordShell, resolveRecordTab, type RecordTab } from "@/components/people/record-shell";
+import { Facts, RecordRows, RecordShell, resolveRecordTab, type RecordTab } from "@/components/people/record-shell";
+import { HealthChecks } from "@/components/people/record-overview";
 
 /**
  * UX Phase 13: the §4.2 record shell, rendered for real. `?tab=` deep links with the job
@@ -104,12 +105,12 @@ describe("RecordShell on a phone: the record's identity line and ⋯ go to the s
 });
 
 describe("calm blocks", () => {
-  it("HealthRows: nothing to show is one calm line; an item carries its one muted action", async () => {
+  it("HealthChecks: an item is a checks-card row whose whole width opens its fix; none reads all clear", async () => {
     const act = vi.fn();
-    const { rerender } = render(<HealthRows items={[]} allClear="Nothing needs a look." />);
-    expect(screen.getByText("Nothing needs a look.")).toBeTruthy();
-    rerender(<HealthRows items={[{ key: "a", text: "INV-1 overdue", tone: "error", action: { label: "Invoices", onSelect: act } }]} allClear="x" />);
-    fireEvent.click(screen.getByRole("button", { name: /Invoices/ }));
+    const { rerender } = render(<HealthChecks title="Checks" items={[]} summary="3 of 3 checks clear" />);
+    expect(screen.getByRole("heading", { name: /Checks · all clear/ })).toBeTruthy();
+    rerender(<HealthChecks items={[{ key: "a", text: "INV-1 overdue", tone: "error", action: { label: "Invoices", onSelect: act } }]} />);
+    fireEvent.click(screen.getByRole("button", { name: /INV-1 overdue/ }));
     expect(act).toHaveBeenCalled();
   });
   it("Facts omits blank values instead of printing dashes; RecordRows has an empty sentence and a count footer", () => {

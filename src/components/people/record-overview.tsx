@@ -30,13 +30,10 @@ export function LinkButton({ children, onClick, href, className }: { children: R
 const SEVERITY = { error: "blocking", warning: "warning", neutral: "unknown" } as const;
 
 /**
- * The Overview's top on the record-card kit (record cards, 2026-12-11): the lead card says where the record is
- * (overline, headline, lead; `media` puts a crew member's photo beside it), and what needs a look is a checks card
- * under it, each row the button to its fix. Nothing to sort = no checks card, and the lead says `allClear`.
+ * Health rows (the page's own derivation: only what needs a look) on the kit's checks card, each row the button to
+ * its fix. `summary` is the quiet tally (`2 of 3 checks clear`) where the page counts its checks.
  */
-export function OverviewHero({
-  overline, headline, lead, items, allClear, media,
-}: { overline: string; headline: React.ReactNode; lead?: React.ReactNode; items: HealthItem[]; allClear: string; media?: React.ReactNode }) {
+export function HealthChecks({ items, title = "Needs a look", summary }: { items: HealthItem[]; title?: string; summary?: string }) {
   const rows: CheckRowData[] = items.map((i) => ({
     id: i.key,
     severity: SEVERITY[i.tone ?? "neutral"],
@@ -44,6 +41,17 @@ export function OverviewHero({
     actionLabel: i.action?.label,
     onAction: i.action?.onSelect,
   }));
+  return <ChecksCard label="Health" title={title} summary={summary} rows={rows} />;
+}
+
+/**
+ * The Overview's top on the record-card kit (record cards, 2026-12-11): the lead card says where the record is
+ * (overline, headline, lead; `media` puts a crew member's photo beside it), and what needs a look is a checks card
+ * under it. Nothing to sort = no checks card, and the lead says `allClear`.
+ */
+export function OverviewHero({
+  overline, headline, lead, items, allClear, media,
+}: { overline: string; headline: React.ReactNode; lead?: React.ReactNode; items: HealthItem[]; allClear: string; media?: React.ReactNode }) {
   return (
     <>
       <RecordCard tone="lead" aria-label="Summary" className="flex items-start gap-4">
@@ -52,10 +60,10 @@ export function OverviewHero({
           <CardLabel>{overline}</CardLabel>
           <CardHeadline>{headline}</CardHeadline>
           {lead ? <CardDetail>{lead}</CardDetail> : null}
-          {rows.length === 0 ? <p className="text-table-cell text-muted">{allClear}</p> : null}
+          {items.length === 0 ? <p className="text-table-cell text-muted">{allClear}</p> : null}
         </div>
       </RecordCard>
-      {rows.length ? <ChecksCard label="Health" title="Needs a look" rows={rows} /> : null}
+      {items.length ? <HealthChecks items={items} /> : null}
     </>
   );
 }

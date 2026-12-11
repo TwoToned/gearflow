@@ -89,27 +89,6 @@ export function FadeIn({ children, className, delay = 0, duration = 0.3 }: { chi
   );
 }
 
-// Animated number counter
-export function AnimatedNumber({ value, className }: { value: number; className?: string }) {
-  const reduce = useReduce();
-
-  if (reduce || typeof value !== "number") {
-    return <span className={className}>{value}</span>;
-  }
-
-  return (
-    <motion.span
-      className={className}
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: EASE }}
-      key={value}
-    >
-      {value}
-    </motion.span>
-  );
-}
-
 // Surface hover lift (wrap interactive cards)
 export function SurfaceLift({ children, className }: { children: ReactNode; className?: string }) {
   const reduce = useReduce();

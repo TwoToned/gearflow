@@ -23,10 +23,10 @@ import { prisma } from "./prisma";
  * stop, and it is not cached).
  */
 export const API_KEY_ACTOR_TTL_MS = 30 * 1000;
-export const API_KEY_ACTOR_MAX_ENTRIES = 500;
+const API_KEY_ACTOR_MAX_ENTRIES = 500;
 
 /** Only stamp `lastUsedAt` when the stored stamp is older than this. */
-export const LAST_USED_TOUCH_INTERVAL_MS = 60 * 1000;
+const LAST_USED_TOUCH_INTERVAL_MS = 60 * 1000;
 
 type OrgRow = { id: string; archivedAt: Date | null };
 type UserRow = { name: string | null };

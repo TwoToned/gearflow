@@ -21,7 +21,7 @@ import { createTtlValueCache } from "@/lib/ttl-value-cache";
  * so a just-registered provider is trusted on the very next request. The TTL
  * only bounds a write that bypasses both (a direct DB edit).
  */
-export const TRUSTED_SSO_PROVIDERS_TTL_MS = 60 * 1000;
+const TRUSTED_SSO_PROVIDERS_TTL_MS = 60 * 1000;
 
 const cache = createTtlValueCache<string[]>({
   ttlMs: TRUSTED_SSO_PROVIDERS_TTL_MS,

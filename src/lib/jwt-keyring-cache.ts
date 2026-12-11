@@ -20,7 +20,7 @@ import { createTtlValueCache } from "@/lib/ttl-value-cache";
  * bounds what another process (a second container during a rolling deploy)
  * could have written.
  */
-export const JWT_KEYRING_TTL_MS = 5 * 60 * 1000;
+const JWT_KEYRING_TTL_MS = 5 * 60 * 1000;
 
 type StoredJwk = {
   id: string;

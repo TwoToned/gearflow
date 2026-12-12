@@ -248,8 +248,8 @@ export default function AdminUsersPage() {
                             {user.email}
                           </div>
                           <div className="flex gap-1 mt-1 sm:hidden">
-                            {user.banned && <Badge status="overbooked" className="text-[10px] px-1.5 py-0">Banned</Badge>}
-                            {user.twoFactorEnabled && <Badge status="neutral" className="text-[10px] px-1.5 py-0">2FA</Badge>}
+                            {user.banned && <Badge status="overbooked" className="text-badge px-1.5 py-0">Banned</Badge>}
+                            {user.twoFactorEnabled && <Badge status="neutral" className="text-badge px-1.5 py-0">2FA</Badge>}
                           </div>
                         </div>
                       </td>

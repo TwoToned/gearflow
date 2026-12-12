@@ -100,7 +100,7 @@ function Packer({ name }: { name: string | null | undefined }) {
   if (!name) return <span className="text-caption text-muted">no packer</span>;
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-caption text-ink-2">
-      <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full bg-paper-2 font-mono text-[10px] text-ink">{initials(name)}</span>
+      <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full bg-paper-2 font-mono text-badge text-ink">{initials(name)}</span>
       <span className="truncate">{name}</span>
     </span>
   );

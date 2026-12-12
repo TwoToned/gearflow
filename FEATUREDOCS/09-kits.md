@@ -22,7 +22,10 @@ ONLY from `state.missing`, never the stored status) and menus in `src/lib/row-ac
 holds Mark complete (only for the reported-missing marker, exact Undo), Print label…, New kit like this…
 (the copy sheet), Force return… (only when out), Retire kit… / Reinstate and Delete kit… (own dialog).
 Contents rows have a ⋯ (Open, Remove from kit…) and a bulk `Remove n from kit`; `Add items…` / `Add bulk
-item…` reuse the existing dialogs. The Notes section is gone (D79): notes are a sheet field and show in
+item…` reuse the existing dialogs. **Checks** (`kit-checks-tab.tsx`) is the SAME checklist as the model's
+(`CheckListSection`, `src/components/assets/check-list-section.tsx`: numbered rows, ⋯ Move up / Move down / Remove…, bulk
+`Remove n`, a quiet `+ Add check` link, never a red button or a trash icon per row); a `PER_ITEM` kit has no checklist of
+its own, so the tab is one inset card (`Checks run per item`) pointing at the models. The Notes section is gone (D79): notes are a sheet field and show in
 Identity. The booking calendar left the page (the booking shows in `Now`). **Overview is on the record-card kit** (record cards, 2026-12-11): a lead `Now` card (`Reserved on #2360 …`, `Out on
 a job`, `Not on a job`, `Retired`) with `Open the job ›` when it names one, the checks card titled with the headline
 (`RecordChecksCard`, shared with the location page: failing rows link to their fix, the clear ones fold), `Condition` ·

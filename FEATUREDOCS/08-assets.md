@@ -492,15 +492,19 @@ mounts it. The model read stays the one-shot `models.detail`; every write refetc
   per-row icon button and no Delete here**: Delete exists only inside the asset page's Retire dialog, for a bare
   unit (CLAUDE.md "Retire has an exact Undo, Delete is for a bare row"). Bulk stock rows offer Open · Edit (the
   `?edit-asset=` sheet) · Print label · Retire.
-- **Checks** (`model-checks-tab.tsx`): rows with number, label, description, type word, ⋯ (Move up / Move down /
-  Remove…), select-all, bulk `Remove n`; `+ Add check` opens a picker that stays open; `Failure rates` as thin bars
+- **Checks** (`model-checks-tab.tsx` over the shared `check-list-section.tsx`, which the kit's Checks tab uses too): rows
+  with number, label, description, type word, ⋯ (Move up / Move down / Remove…), select-all, bulk `Remove n`; `+ Add check`
+  opens a picker that stays open; `Failure rates` as thin bars
   with a `high` flag from 25%. Remove only unassigns (past responses stay) and has no Undo.
 - **Documents / Photos** (`model-files-tabs.tsx`): rows / a tile grid with checkboxes, ⋯ (Open, Download, Set as
   primary, Move earlier / later, Remove…), bulk `Remove n`, `Upload` (+ drop), through `/api/uploads` and
   `mediaWrites`. Remove deletes the stored file: confirmed, no Undo.
 - **ROI** (`model-roi-tab.tsx`): words `Completed & invoiced · Including booked work`, `Last 12 months · All time`,
   `Show cost & payback` (absent for `noFinancials`), a `How is revenue counted?` tooltip link (its own
-  `TooltipProvider`), figures not panels, `Where it earned` rows with a totals footer and `Show 25 more`.
+  `TooltipProvider`), then ONE lead card (record-card kit): `Earned · last 12 months`, the revenue as the card's one
+  figure, `$n per unit · n units owned` on the quiet line (fleet cost and payback join that line, with the cost-recovered
+  bar, only under `Show cost & payback`), never a grid of equal figures; a cut read is a `NoticeCard`. `Where it earned`
+  rows end in `Show 25 more` (no totals footer: the lead card already says the total).
 - **Free units · next 14 days, `held for #job`** (BK-A): `scheduleBoard.modelFree` is the Schedule Gear view's OWN row for one
   model (`deriveModelRow` over the same `loadSchedule` read, budget and `stockBackedQty` claim math: never a second
   availability formula; a day the read could not cover is `unknown`, printed as a dash). `heldFor` = the held claims

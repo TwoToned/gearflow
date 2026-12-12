@@ -111,7 +111,7 @@ export function BillingSummaryRow({
         {summary.edited && (
           <span
             className={cn(
-              "rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+              "rounded-full px-1.5 py-0.5 text-badge font-medium",
               "bg-warn-soft text-warn",
             )}
           >

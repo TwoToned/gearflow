@@ -41,7 +41,7 @@ function CandidateSection({ title, items, linked, onPick }: { title: string; ite
   if (items.length === 0) return null;
   return (
     <section aria-label={title}>
-      <h3 className="pb-1 pt-3 text-overline uppercase tracking-wide text-muted">{title}</h3>
+      <h3 className="pb-1 pt-3 text-overline text-muted">{title}</h3>
       <ul>
         {items.map((c) => {
           const done = linked.has(linkTargetKey(c.kind, c.id));

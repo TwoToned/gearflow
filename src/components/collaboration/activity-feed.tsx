@@ -27,7 +27,7 @@ function ActivityRow({ event }: { event: ActivityEvent }) {
   return (
     <div className="flex gap-2.5 py-2">
       <div
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[9px] font-bold mt-0.5"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-badge font-bold mt-0.5"
         style={{ background: event.actorColor, color: fg }}
       >
         {initials}
@@ -37,7 +37,7 @@ function ActivityRow({ event }: { event: ActivityEvent }) {
           <span className="font-medium">{event.actorName}</span>{" "}
           <span className="text-muted-foreground">{event.summary}</span>
         </p>
-        <p className="text-[10px] text-muted-foreground mt-0.5">{timeAgo(event.createdAt)}</p>
+        <p className="text-badge text-muted-foreground mt-0.5">{timeAgo(event.createdAt)}</p>
       </div>
     </div>
   );

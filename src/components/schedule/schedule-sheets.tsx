@@ -53,7 +53,7 @@ function ClashList({ title, rows, onOpenClash }: { title: string; rows: Schedule
   if (rows.length === 0) return null;
   return (
     <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="text-caption font-medium uppercase tracking-wide text-muted">
+      <h3 className="text-caption font-medium text-muted">
         {title} <span className="font-mono normal-case">{rows.length}</span>
       </h3>
       <ul className="flex flex-col divide-y divide-line">
@@ -297,7 +297,7 @@ export function DaySheet({
             </ul>
             {shortModels && shortModels.length > 0 && onOpenModel && (
               <section aria-label="Short" className="flex flex-col gap-2">
-                <h3 className="text-caption font-medium uppercase tracking-wide text-muted">
+                <h3 className="text-caption font-medium text-muted">
                   Short <span className="font-mono normal-case">{shortModels.length}</span>
                 </h3>
                 <ul className="flex flex-col divide-y divide-line">

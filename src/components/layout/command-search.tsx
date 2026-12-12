@@ -70,7 +70,7 @@ export function CommandSearch() {
       <button onClick={() => openWith("")} aria-label="Search or jump to (⌘K)" className={DESKTOP_TRIGGER}>
         <Search className="h-4 w-4 shrink-0" />
         <span className="flex-1 truncate text-left">Search or jump to…</span>
-        <kbd className="pointer-events-none hidden h-5 select-none items-center gap-1 rounded border bg-paper-2 px-1.5 font-mono text-[10px] font-medium text-muted sm:flex">
+        <kbd className="pointer-events-none hidden h-5 select-none items-center gap-1 rounded border bg-paper-2 px-1.5 font-mono text-badge font-medium text-muted sm:flex">
           <span className="text-xs">&#8984;</span>K
         </kbd>
       </button>

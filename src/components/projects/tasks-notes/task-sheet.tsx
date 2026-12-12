@@ -48,7 +48,7 @@ function LinkedList({ links, onOpen, onRemove }: { links?: readonly TaskLink[]; 
   if (!links || links.length === 0) return null;
   return (
     <div className="space-y-1">
-      <p className="text-overline uppercase tracking-wide text-muted">Linked</p>
+      <p className="text-overline text-muted">Linked</p>
       <TaskLinkChips links={links} showAll onOpen={onOpen} onRemove={onRemove} />
     </div>
   );

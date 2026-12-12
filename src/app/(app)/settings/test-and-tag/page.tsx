@@ -406,7 +406,7 @@ function AuditorLinksSection({ canEdit }: { canEdit: boolean }) {
       {canEdit && !showCreate && editingId === null && (
         <Button variant="line" size="sm" onClick={() => setShowCreate(true)}>
           <Plus className="h-3.5 w-3.5 mr-1.5" />
-          Create Auditor Link
+          Create auditor link
         </Button>
       )}
 
@@ -481,8 +481,8 @@ function AuditorTokenForm({
 
   return (
     <div className="border rounded-lg p-4 space-y-4 bg-paper-2">
-      <p className="text-xs font-medium text-ink-2 uppercase tracking-wider">
-        {mode === "create" ? "New Auditor Link" : "Edit Auditor Link"}
+      <p className="text-xs font-medium text-ink-2">
+        {mode === "create" ? "New auditor link" : "Edit auditor link"}
       </p>
       <div className="space-y-2">
         <Label htmlFor="auditorName">Link Name</Label>

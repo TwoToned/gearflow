@@ -10,7 +10,7 @@ import type { PaletteRow, PaletteSection } from "@/lib/palette/model";
 import { cn } from "@/lib/utils";
 import { PaletteIcon } from "./palette-icons";
 
-const KBD = "shrink-0 rounded border bg-paper-2 px-1 font-mono text-[10px] text-muted";
+const KBD = "shrink-0 rounded border bg-paper-2 px-1 font-mono text-badge text-muted";
 
 interface RowProps {
   row: PaletteRow;

@@ -29,7 +29,7 @@ function Avatar({ name, color }: { name: string; color: string }) {
   return (
     <span
       aria-hidden="true"
-      className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold"
+      className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-badge font-bold"
       style={{ background: color, color: getForegroundColor(color) }}
     >
       {getUserInitials(name)}

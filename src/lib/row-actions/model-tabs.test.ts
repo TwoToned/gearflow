@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildModelAssetActions, buildModelAssetBulkActions, buildModelCheckActions, buildModelFileActions } from "./model-tabs";
+import { buildModelAssetActions, buildModelAssetBulkActions, buildModelCheckActions, buildModelCheckBulkActions, buildModelFileActions } from "./model-tabs";
 
 const ctx = { onOpen: () => {}, onEdit: () => {}, onOpenJob: () => {}, onMove: () => {}, onScheduleService: () => {}, onPrintLabel: () => {}, onForceReturn: () => {}, onRetire: () => {}, onReinstate: () => {} };
 const spec = (status: string, hasJob = false) => buildModelAssetActions({ kind: "serialized", tag: "A1", status, hasJob }, ctx);
@@ -50,5 +50,13 @@ describe("model file and check menus", () => {
     const k = (isFirst: boolean, isLast: boolean) => buildModelCheckActions({ label: "x", isFirst, isLast, onMoveUp: () => {}, onMoveDown: () => {}, onRemove: () => {} }).items.map((i) => i.key);
     expect(k(true, false)).toEqual(["down", "remove"]);
     expect(k(false, true)).toEqual(["up", "remove"]);
+  });
+  it("a kit's check row and bulk Remove name the kit, a model's name the model", () => {
+    const confirmOf = (owner?: "model" | "kit") => buildModelCheckActions({ label: "Visual", owner, isFirst: true, isLast: true, onRemove: () => {} }).items[0].confirm;
+    expect(confirmOf("kit")?.title).toBe("Remove “Visual” from this kit?");
+    expect(confirmOf("kit")?.body).toContain("this kit's checklist");
+    expect(confirmOf()?.title).toBe("Remove “Visual” from this model?");
+    expect(buildModelCheckBulkActions(() => {}, "kit")[0].confirm?.body).toContain("this kit's checklist");
+    expect(buildModelCheckBulkActions()).toEqual([]);
   });
 });

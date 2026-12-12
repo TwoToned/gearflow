@@ -133,7 +133,7 @@ function AlsoOnJob({ projectId, orgId }: { projectId: string; orgId: string | un
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn("rounded-sm text-ui-text text-muted hover:text-ink", focusRing)}>
         {open ? "Hide" : "Show"} {other.items.length} on other tabs {open ? "▾" : "›"}
       </button>
-      {open && <h3 className="mb-1 mt-2 text-overline uppercase tracking-wide text-muted">Also on this job</h3>}
+      {open && <h3 className="mb-1 mt-2 text-overline text-muted">Also on this job</h3>}
       <ul hidden={!open}>
         {other.items.map((i) => (
           <li key={i.key} className="flex items-center justify-between gap-3 border-b border-line py-1.5 text-caption last:border-b-0">

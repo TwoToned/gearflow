@@ -108,7 +108,7 @@ function Muted({ children }: { children: React.ReactNode }) {
 function Fact({ term, children }: { term: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-micro uppercase tracking-wide text-muted">{term}</dt>
+      <dt className="text-micro text-muted">{term}</dt>
       <dd className="truncate text-ink">{children}</dd>
     </div>
   );

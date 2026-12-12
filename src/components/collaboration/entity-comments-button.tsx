@@ -37,7 +37,7 @@ export function EntityCommentsButton({
         <MessageCircle className="mr-2 h-4 w-4" />
         <span className="hidden sm:inline">Comments</span>
         {open > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-paper-2 px-1 text-[9px] font-medium text-ink-2 ring-1 ring-border">
+          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-paper-2 px-1 text-badge font-medium text-ink-2 ring-1 ring-border">
             {open}
           </span>
         )}

@@ -20,7 +20,7 @@ export function ListThumb({
     <span
       aria-hidden="true"
       data-testid="list-initial-tile"
-      className="inline-flex size-8 shrink-0 items-center justify-center rounded-[7px] border border-line bg-paper-2 font-mono text-[9px] font-bold tracking-[0.02em] text-muted"
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-[7px] border border-line bg-paper-2 font-mono text-badge font-bold tracking-[0.02em] text-muted"
     >
       {initials}
     </span>

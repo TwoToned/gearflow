@@ -159,7 +159,7 @@ tokens are the only additions (`globals.css`); everything else is the existing r
 The `.t-*` classes in `globals.css` (`t-display`, `t-title`, etc.) are app-level composites that set font-weight and font-family too. Use theme utilities for size-only overrides; use `.t-*` classes for full text role presets.
 
 ### Type Rules
-- **Absolute font-size floor: 11px.** Never render text smaller. App ramp: 11 / 12 / 13.5 / 14 / 15 / 16 / 18 / 24 / 38px (38px = the one bright hero `Stat` figure only).
+- **Absolute font-size floor: 11px.** Never render text smaller. App ramp: 11 / 12 / 13.5 / 14 / 15 / 16 / 18 / 24 / 38px (38px = the one bright hero `Stat` figure only). A badge, kbd hint, avatar initial or thumbnail initial is `text-badge` (11px), never `text-[9px]` / `text-[10px]`; the only exceptions are the tablet rail's 10.5px item label and printed artefacts. `src/lib/__tests__/type-floor.test.ts` fails on a new one (and on `uppercase`).
 - **§5.2 No ALL-CAPS — sentence case everywhere.** Uppercase / `text-transform: uppercase` is banned. Section labels, overlines, badges, nav headers: sentence case. (Uppercase was the rejected "industrial" misfire.)
 - Page titles: `t-page-title` (24px/800 Archivo) — `PageHeader`, `ListPage`'s head and every page `h1`; the count after it is `HeadCount` (muted mono, `Jobs 38`, the floor too). Never `text-2xl font-bold` (or `text-page-title font-semibold`) scattered inline: `page-title-h1.test.ts` fails on it. `t-title` (20px/700) is for dialogs, cards and sections.
 - Section overlines: `t-overline` (11px/600, sentence case, `muted` color) — or use the `SectionHeader` component

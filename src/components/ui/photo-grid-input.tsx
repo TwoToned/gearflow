@@ -216,7 +216,7 @@ export function PhotoGridInput({
               </div>
             )}
             {photo.error && (
-              <div className="absolute inset-x-0 bottom-0 bg-destructive/90 px-1 py-0.5 text-center text-[10px] text-destructive-foreground">
+              <div className="absolute inset-x-0 bottom-0 bg-destructive/90 px-1 py-0.5 text-center text-badge text-destructive-foreground">
                 Failed
               </div>
             )}
@@ -235,7 +235,7 @@ export function PhotoGridInput({
       {!atCap && (
         <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed border-border bg-paper-2/50 text-muted transition-colors hover:bg-paper-2 hover:text-ink-2">
           <Camera className={compact ? "size-4" : "size-6"} />
-          <span className={`mt-1 ${compact ? "text-[9px]" : "text-[11px]"}`}>
+          <span className={`mt-1 ${compact ? "text-badge" : "text-[11px]"}`}>
             Add photo
           </span>
           <input

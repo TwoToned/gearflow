@@ -59,7 +59,7 @@ export function InlineNewClient({ onCreated, onUndone, onCancel }: PanelProps) {
 
   return (
     <div className={PANEL} role="group" aria-label="New client">
-      <p className="text-overline font-semibold uppercase tracking-wide text-muted">New client</p>
+      <p className="text-overline font-semibold text-muted">New client</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={LABEL}>
           Name
@@ -136,7 +136,7 @@ export function InlineNewLocation({ onCreated, onUndone, onCancel }: PanelProps)
 
   return (
     <div className={PANEL} role="group" aria-label="New location">
-      <p className="text-overline font-semibold uppercase tracking-wide text-muted">New location</p>
+      <p className="text-overline font-semibold text-muted">New location</p>
       <label className={LABEL}>
         Name
         <Input

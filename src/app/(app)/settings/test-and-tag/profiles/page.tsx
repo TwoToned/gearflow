@@ -224,7 +224,7 @@ export default function TestProfilesPage() {
     },
     {
       id: "subtests",
-      header: "Sub-Tests",
+      header: "Sub-tests",
       mobile: "meta",
       cell: (profile) =>
         profile.requiresSubTests ? (
@@ -308,12 +308,12 @@ export default function TestProfilesPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="uppercase text-xs tracking-wider">Name</TableHead>
-                <TableHead className="uppercase text-xs tracking-wider">Class</TableHead>
-                <TableHead className="uppercase text-xs tracking-wider">Type</TableHead>
-                <TableHead className="uppercase text-xs tracking-wider">Tests</TableHead>
-                <TableHead className="uppercase text-xs tracking-wider">Sub-Tests</TableHead>
-                <TableHead className="uppercase text-xs tracking-wider">Status</TableHead>
+                <TableHead className="text-xs">Name</TableHead>
+                <TableHead className="text-xs">Class</TableHead>
+                <TableHead className="text-xs">Type</TableHead>
+                <TableHead className="text-xs">Tests</TableHead>
+                <TableHead className="text-xs">Sub-tests</TableHead>
+                <TableHead className="text-xs">Status</TableHead>
                 <TableHead className="w-[80px]"></TableHead>
               </TableRow>
             </TableHeader>
@@ -653,7 +653,7 @@ function ProfileEditDialog({
           {/* Sub-tests */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <Label className="text-base font-medium">Sub-Tests</Label>
+              <Label className="text-base font-medium">Sub-tests</Label>
               <Switch checked={requiresSubTests} onCheckedChange={setRequiresSubTests} />
             </div>
             {requiresSubTests && (

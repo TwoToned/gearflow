@@ -298,7 +298,7 @@ export default function NotificationsPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="text-sm font-medium truncate">{n.title}</p>
-                        <Badge status="neutral" className="shrink-0 text-[10px] px-1.5 py-0">
+                        <Badge status="neutral" className="shrink-0 text-badge px-1.5 py-0">
                           {DERIVED_TYPE_LABELS[n.type] || n.type}
                         </Badge>
                       </div>

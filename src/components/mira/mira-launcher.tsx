@@ -33,7 +33,7 @@ function useMiraAvailable(): boolean {
 /**
  * The `Mira` word in the top bar (D5) — a toggle for the panel, replacing the
  * floating action button that sat over every page (and over the bulk bar).
- * Icon-only on a phone (the word returns at 860px).
+ * Icon-only on a phone (the word returns at `md`, 800px).
  */
 export function MiraLauncher() {
   const mira = useMira();

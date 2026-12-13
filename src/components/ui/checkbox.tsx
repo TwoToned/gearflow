@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 /**
  * The one checkbox (prototype `.cb`). The VISIBLE box is a 15px square with a 4px radius, a 1.5px
  * control-line border on `paper-2`, an `ink-2` border on hover (its own or its table row's), and the
- * action-red fill with a white tick (or dash, for "some") when on. On a phone (< 860px) the box is 22px
+ * action-red fill with a white tick (or dash, for "some") when on. On a phone (< `md`) the box is 22px
  * with a 6px radius. The HIT region is the 44px root around it (`after:inset-0`), so the touch target
  * never grows the visible box.
  */

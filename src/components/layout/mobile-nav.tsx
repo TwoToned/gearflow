@@ -116,7 +116,7 @@ function ScanTab({ onOpen }: { onOpen: () => void }) {
 }
 
 /**
- * Mobile bottom navigation bar (phone, <= 859px): Home · Jobs · Scan · Warehouse ·
+ * Mobile bottom navigation bar (phone, <= PHONE_MAX): Home · Jobs · Scan · Warehouse ·
  * More (D1/D65). Crew and Assets live in More (active there). Gated: a role without
  * warehouse loses Scan + Warehouse. The Scan circle is raised 8 px above the bar, so
  * the bar is `relative z-20` and not clipped.

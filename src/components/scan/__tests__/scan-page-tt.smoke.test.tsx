@@ -175,7 +175,7 @@ describe("ScanPage — T&T Create maintenance job", () => {
   });
 });
 
-describe("ScanPage — phone (≤ 859 px, §9i.6)", () => {
+describe("ScanPage — phone (≤ 799 px, §9i.6)", () => {
   it("head says the mode and who; the primary is pinned above the bottom nav; menus are bottom sheets", async () => {
     h.mobile = true;
     setUrl("/scan?mode=tt&tag=TT-0412");

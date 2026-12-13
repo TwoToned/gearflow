@@ -16,6 +16,7 @@ import { useReadinessFix } from "@/components/projects/use-readiness-fix";
 import type { JobTabTarget } from "@/lib/job-tabs";
 import { useProjectReadiness } from "@/hooks/use-project-readiness";
 import { readinessVerdict } from "@/lib/job-readiness-verdict";
+import { DESKTOP_MEDIA_QUERY } from "@/lib/breakpoints";
 import { RAIL_LABELS, railPanelsFor, readinessDot, type RailPanel } from "@/lib/job-rail";
 import type { ReadinessCheck, ReadinessFix } from "@/lib/project-readiness-checks";
 import { cn, focusRing } from "@/lib/utils";
@@ -29,7 +30,7 @@ const ICONS: Record<RailPanel, LucideIcon> = {
   activity: Activity,
 };
 
-const DESKTOP_QUERY = "(min-width: 860px)";
+const DESKTOP_QUERY = DESKTOP_MEDIA_QUERY;
 
 /** `md` and up (a tablet included): the icon rail. On a phone there is no rail at all: Overview already says
  *  When · Where · Who and Recent, so stacking them again under every tab was the same facts twice and an

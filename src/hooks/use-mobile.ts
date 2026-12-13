@@ -1,7 +1,7 @@
 import * as React from "react"
 import { PHONE_MAX, PHONE_MEDIA_QUERY } from "@/lib/breakpoints"
 
-/** True on a phone-width viewport (D68: max-width 859px; iPad portrait included). */
+/** True on a phone-width viewport (PHONE_MAX, 799px; an iPad in portrait is a tablet). */
 export function useIsMobile() {
   const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined)
 

@@ -166,9 +166,9 @@
 }
 
 @theme inline {
-  /* D68: phone is max-width 859px, so Tailwind's `md` starts at 860px. The TS
+  /* Phone is max-width 799px (D68, moved below iPad portrait 2026-12-13), so Tailwind's `md` starts at 800px. The TS
      constant (src/lib/breakpoints.ts) is held in step by breakpoints.test.ts. */
-  --breakpoint-md: 860px;
+  --breakpoint-md: 800px;
   /* brand palette → bg-paper, text-ink, border-line-2, text-ok, bg-ok-soft, bg-red… */
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
@@ -593,7 +593,7 @@ body {
 /* Phone: a pinned dock (`PinnedAboveBottomNav`: a list's + New, a job tab's add bar, BulkBar, the warehouse stage bar)
    floats over the end of the page. It publishes its height as --pinned-dock-h, and the shell's scroll area adds it to
    its bottom padding so the last row always scrolls clear of the bar. Unset = the plain 1rem. */
-@media (max-width: 859px) {
+@media (width < theme(--breakpoint-md)) {
   main[data-slot="app-main"] {
     padding-bottom: calc(1rem + var(--pinned-dock-h, 0px));
   }

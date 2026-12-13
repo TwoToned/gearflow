@@ -56,7 +56,7 @@ function setup(over: { isTemplate?: boolean; activeTab?: string } = {}) {
 
 function setDesktop(desktop: boolean) {
   window.matchMedia = ((q: string) => ({
-    matches: desktop && q.includes("min-width: 860px"),
+    matches: desktop && q.includes("min-width: 800px"),
     media: q,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),

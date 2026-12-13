@@ -85,7 +85,7 @@ export function useJobStages(deps: {
       // A unit chip scans that tag through the stage's own scan (lazily: both are declared below).
       ...(s === "returned" ? { onScanUnit: (tag: string) => void returnedScan.scan(tag) } : s === "deprepped" ? {} : { onScanUnit: (tag: string) => void movingScan(tag) }),
       menus: rowMenus({
-        lineItems, stage: s, stageActions, prep: deps.prep, move, onReportIssue: deps.onReportIssue, verify, verbs: deps.extras.verbs,
+        lineItems, stage: s, stageActions, prep: deps.prep, move, onReportIssue: deps.onReportIssue, verify, verbs: deps.extras.verbs, onReceive: deps.onReturn,
         activeCaseLabel: cases.activeContainerId ? containerLabelById.get(cases.activeContainerId) : undefined,
       }),
     };

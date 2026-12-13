@@ -52,6 +52,16 @@ once before paint, so an out job opens on Out rather than an empty To pick. The 
   from a scanned one alike.
 - **Return check.** `ReturnCheckDialog` (condition + notes for the selection; "Received scans save as …"
   for the dock). The old `ReturnConditionBar` is gone.
+- **Receive part of a line (by count).** When the Receive covers exactly ONE line with more than one unit
+  still out (a bulk line or a line of identical untagged units; `returnSplitTarget`,
+  `src/lib/warehouse-return-split.ts`), the return check asks by COUNT: `Good · Damaged · Missing` steppers,
+  Good starting at all of them (all back fine is still one tap) and `Still out n` for whatever is not counted,
+  which stays Out for a later Receive (the job stays Out until the last unit is back). It adds no write: it
+  fires the existing `checkInItems` once with one item per non-zero condition (`splitReturnItems`; the server
+  honours `quantity`), notes on Damaged / Missing only. A selection of several lines, a kit or a single unit
+  keeps the one-condition check. The Out row ⋯ has `Receive…` (the action bar's Receive narrowed to that row,
+  `onReceive`). A Damaged or Missing count of standalone bulk comes off stock (see "Missing and damaged bulk
+  come off stock"); the dialog says so only for such a line (`SplitTarget.offStock`).
 - **Phone pack mode (§9.4).** A row tap opens `JobRowSheet` (status + case, tags, count, accessories first
   with their own action, a tick action, the row's menu under ⋯). The stage verbs sit in `StageActionBar`,
   pinned above the bottom nav (`PinnedAboveBottomNav`, shared with `BulkBar`) and ALWAYS present (see "Stage
@@ -568,6 +578,7 @@ one.
    - GOOD → asset status `AVAILABLE`, disconnects `assetId` from line item
    - DAMAGED → asset status `IN_MAINTENANCE`, disconnects
    - MISSING → asset status `LOST`, disconnects
+   - MISSING on a standalone bulk line → the count comes OFF stock (below)
 3. For kit/prep-kit: `checkInKit` atomically reverses deployment
 
 **Partial return of identical units.** A single order line of N identical serialised units (e.g. "SM58 x4") has no line-level `assetId` and no `bulkAssetId` — the assets live on the per-unit `ProjectLineItemUnit` rows. Ticking some-but-not-all units in the return tab sends `{ lineItemId, quantity: K }` with no `assetId`, which lands in `returnLineUnits`' whole-line branch. That branch honours `quantity`: it flips exactly K still-out units (lowest ordinal first) and leaves the rest deployed; omitting `quantity` flips every still-out unit ("return whole line"). Bug history: the branch used to ignore `quantity` and flip all N units, so ticking one of four returned all four (fixed + regression-tested in `line-item-fulfillment.int.test.ts`). The checkout side already honoured the count via `expandPrepUnitAssignments`.
@@ -775,15 +786,27 @@ existing `maintenanceWrites.createNative` mutation (extended with an optional
 {model} {tag}", description: returnNotes}` + an asset link. Explicit operator
 action, never automatic.
 
-### Known gap — DAMAGED bulk returns still restore availability
-Carried over from the existing behaviour documented above
-("Standalone bulk checkout/checkin now maintains `bulkAssets.availableQuantity`"):
-a bulk asset has no per-unit condition bucket, so `returnLineUnits`' bulk
-branch restores `availableQuantity` **unconditionally regardless of
-`returnCondition`** — a damaged bulk return through the returns station (same
-as through the per-project Return Tab) still silently makes that quantity look
-available again. Explicitly OUT OF SCOPE for issue #944 — filed as a follow-up,
-not fixed here.
+### Missing and damaged bulk come off stock (owner ruling 2026-12-13)
+A MISSING or DAMAGED return of a standalone (non-kit-child) bulk line, from the job page or Returning mode,
+takes the count OFF `bulkAssets.totalQuantity` (availability reads the total) and never releases it to
+`availableQuantity`: a missing unit never came back, a damaged one is not fit to go out. `bulkAssets.missingQuantity`
+/ `damagedQuantity` and the job's bulk unit fields of the same names record it (absent = 0, no backfill). ONE
+writer, `convex/lib/bulkOffStock.ts` (`takeBulkOffStock` / `restoreBulkOffStock`, bucket `missing | damaged`,
+`offStockBucketFor` maps the return condition): the bulk branch of `returnLineUnits` calls it, and every reverse
+that wipes a bulk unit's return record (`flipLineUnits` → `applyBulkFlipAvailability`: Move to Out, Move to
+Prepped, the floor's exact bulk Undo) puts exactly those counts back: on the job for an un-return (only what came
+back GOOD is re-consumed from the shelf), on the shelf for an un-deploy. Found or fixed later is `Mark found…` /
+`Mark repaired…` on the model page's bulk row (FEATUREDOCS/08). Kit members and accessories keep the old
+behaviour (their bulk goes back to the shelf whatever the condition).
+
+### Correcting a bulk return's condition moves the stock
+`returnsWrites.correctReturnConditionNative` (the floor's "correct the outcome") on a returned standalone bulk unit
+moves its WHOLE returned count to the new condition through the same writer (`rebucketReturnedBulkUnit` in
+`convex/lib/bulkOffStock.ts`): GOOD → DAMAGED / MISSING takes it off the shelf and the total, back to GOOD restores
+it, DAMAGED ↔ MISSING moves it between the buckets. Moving the whole count is what keeps the floor's Undo (the same
+mutation back to the previous condition) exact. A unit received as a mixed count (9 good + 1 missing,
+`uniformReturnCondition` = null) has no single outcome and is refused (`RETURN_SPLIT_BY_COUNT`, changing nothing):
+Move to Out and Receive again with the right counts. Kit members keep the old behaviour (condition only).
 
 ### Nav
 Sidebar: the "Returns" sub-item under Warehouse opens `/warehouse?mode=returning`

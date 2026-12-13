@@ -21,6 +21,8 @@ export interface RowMenuDeps {
   verify?: NonNullable<JobRowsCtx["verify"]>;
   /** Skip / Pack anyway / Where it has been / Run the check only (each absent when the caller may not). */
   verbs?: RowVerbs;
+  /** Out: open the return check for these keys (the action bar's own Receive). */
+  onReceive?: (keys: string[]) => void;
 }
 
 /** The ONE serialised asset a line stands for (its units' assets, or its own); `null` when it spans several. */
@@ -78,6 +80,7 @@ function lineMenu(d: RowMenuDeps, li: LineItem) {
     {
       stage: d.stage,
       ...prepVerbs(d, li),
+      onReceive: d.stage === "out" && d.onReceive ? () => d.onReceive!(keysForRowIds(d.lineItems, [li.id], "out")) : undefined,
       onMoveToCase: moveToCase(d, li.id),
       onMoveBack: moveBack(d, li.id),
       onReportIssue: () => d.onReportIssue(li),

@@ -32,6 +32,7 @@ vi.mock("@/hooks/use-model-verbs", () => ({ useModelVerbs: () => ({ archive: vi.
 vi.mock("@/hooks/use-check-item-assignments", () => ({ useModelCheckItems: () => [] }));
 vi.mock("@/hooks/use-retire-assets", () => ({ useRetireAssets: () => ({ retireMany: h.retireMany, reinstateMany: vi.fn() }) }));
 vi.mock("@/hooks/use-asset-writes", () => ({ useAssetWrites: () => ({}) }));
+vi.mock("@/hooks/use-bulk-asset-writes", () => ({ useBulkAssetWrites: () => ({}) }));
 vi.mock("@/hooks/use-maintenance-writes", () => ({ useMaintenanceWrites: () => ({}) }));
 vi.mock("@/hooks/use-warehouse-writes", () => ({ useWarehouseWrites: () => ({}) }));
 vi.mock("@/hooks/use-locations", () => ({ useLocations: () => [] }));

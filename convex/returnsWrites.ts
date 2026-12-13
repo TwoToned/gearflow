@@ -16,6 +16,7 @@ import { syncLineItemRollup, assetStatusFromReturnCondition } from "./lib/fulfil
 import { distributeReturn, type CheckInItem } from "./lib/bulkCheckin";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { resolveLiveVersionIdForProject } from "./lib/versionScope";
+import { rebucketReturnedBulkUnit } from "./lib/bulkOffStock";
 import { nextStatusUnlessRetired } from "./lib/assetRetire";
 
 /**
@@ -474,7 +475,12 @@ export const correctReturnConditionNative = mutation({
       await ctx.db.patch(line._id, { returnCondition: a.returnCondition, returnNotes: a.notes || line.returnNotes, updatedAt: a.now });
     } else {
       if (unit.status !== "RETURNED") throw new ConvexError("Item has not been returned yet");
-      await ctx.db.patch(unit._id, { returnCondition: a.returnCondition, returnNotes: a.notes || unit.returnNotes, updatedAt: a.now });
+      // A standalone bulk unit's whole returned count moves between the shelf and the off-stock buckets (bulkOffStock.ts);
+      // a kit member's bulk keeps the old behaviour (condition only).
+      const counts = unit.bulkAssetId && !line.isKitChild
+        ? await rebucketReturnedBulkUnit(ctx, a.orgId, unit.bulkAssetId, unit, a.returnCondition)
+        : {};
+      await ctx.db.patch(unit._id, { returnCondition: a.returnCondition, returnNotes: a.notes || unit.returnNotes, ...counts, updatedAt: a.now });
       if (unit.assetId) {
         const asset = await ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", unit!.assetId!)).first();
         // Skip an asset that has since gone out again (another job) — correcting

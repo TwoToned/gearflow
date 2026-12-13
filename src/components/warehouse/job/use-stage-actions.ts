@@ -16,6 +16,7 @@ import {
   modelDisplayName,
   type LineItem,
 } from "@/components/warehouse/warehouse-types";
+import { splitReturnItems, type SplitCounts, type SplitTarget } from "@/lib/warehouse-return-split";
 import type { CheckQueueItem } from "./use-check-queue";
 import type { CheckFlow, JobLineItem, KitConfirmState, ReturnConditionValue, StageMutations, WarehouseWrites } from "./job-types";
 
@@ -189,13 +190,13 @@ export function useStageActions(deps: {
     }
     return { queue, without };
   };
-  const returnItems = (items: ReturnItem[]) => {
+  const returnItems = (items: ReturnItem[], doneTitle = "Returned items") => {
     const { queue, without } = returnQueueEntries(items);
     if (queue.length > 0) {
       startCheckQueue(queue, without.map((i) => ({ lineItemId: i.lineItemId, assetId: i.assetId, returnCondition: i.returnCondition, quantity: i.quantity, notes: i.notes })));
       return;
     }
-    mutations.checkInMutation.mutateAsync({ items }).then(() => toast.success("Returned items")).catch(() => {});
+    mutations.checkInMutation.mutateAsync({ items }).then(() => toast.success(doneTitle)).catch(() => {});
   };
   /** Return the ticked rows with the condition/notes the return check collected. */
   const handleReturnSelected = (keys: Iterable<string>, check: ReturnCheck) => {
@@ -216,7 +217,15 @@ export function useStageActions(deps: {
     if (items.length > 0) returnItems(items);
   };
 
-  return { stageAccessories, takeAccessoryStage, handleUndeploy, handleUnreturn, handleUndeprep, handleDeprep, handleReturnSelected };
+  /** Receive part of ONE line by count (`warehouse-return-split`): one item per non-zero condition, the rest stays Out. */
+  const handleReturnSplit = (target: SplitTarget, counts: SplitCounts, notes: string) => {
+    const items = splitReturnItems(target, counts, notes || undefined);
+    const received = counts.good + counts.damaged + counts.missing;
+    const left = target.out - received;
+    if (items.length > 0) returnItems(items, `Received ${received} ${target.name}${left > 0 ? ` · ${left} still out` : ""}`);
+  };
+
+  return { stageAccessories, takeAccessoryStage, handleUndeploy, handleUnreturn, handleUndeprep, handleDeprep, handleReturnSelected, handleReturnSplit };
 }
 
 type DirectDeprep = { lineItemId: string; quantity?: number; isKit?: boolean; assetId?: string };

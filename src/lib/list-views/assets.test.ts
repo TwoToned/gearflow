@@ -78,6 +78,17 @@ describe("assets list config", () => {
     const bulk = assetRowOf({ ...a, totalQuantity: 10, availableQuantity: 4, status: "ACTIVE" }, "bulk", {});
     expect(bulk.facts.serial).toEqual({ kind: "text", label: "bulk" });
     expect(bulk.href).toBe("/assets/registry/a?type=bulk");
+    expect(bulk.flags).toBeUndefined();
+  });
+
+  it("flags bulk stock a job return reported missing", () => {
+    const b = { id: "b", assetTag: "BELT", modelId: "m", status: "ACTIVE", totalQuantity: 19, availableQuantity: 19, missingQuantity: 1 };
+    expect(assetRowOf(b, "bulk", {}).flags).toEqual([{ label: "1 missing", tone: "error" }]);
+  });
+
+  it("flags bulk stock a job return took off as damaged", () => {
+    const b = { id: "b", assetTag: "BELT", modelId: "m", status: "ACTIVE", totalQuantity: 18, availableQuantity: 18, missingQuantity: 1, damagedQuantity: 2 };
+    expect(assetRowOf(b, "bulk", {}).flags).toEqual([{ label: "1 missing", tone: "error" }, { label: "2 damaged", tone: "error" }]);
   });
 });
 

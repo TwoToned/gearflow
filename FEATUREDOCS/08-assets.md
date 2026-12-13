@@ -427,6 +427,15 @@ UX Phase 12 (§9d, D30-D34): a record page in the calm language of the job page.
 
 Bulk stock has no page of its own: `?type=bulk` forwards to its model's page.
 
+**Missing and damaged bulk stock.** A MISSING or DAMAGED job return takes that count off the bulk row's total
+(`bulkAssets.missingQuantity` / `damagedQuantity`, written only by `convex/lib/bulkOffStock.ts`, FEATUREDOCS/12
+"Missing and damaged bulk come off stock"). The model page's bulk row flags it `n missing` / `n damaged` (red,
+`rowFlags` in `src/lib/list-views/assets.ts`) and its ⋯ offers `Mark found…` / `Mark repaired…` (bulk with
+something in that count only, `bulkAsset:update`): one count dialog (`BackOnStockDialog`), then
+`bulkAssetsWrites.markFoundNative` / `markRepairedNative` (one shared body) puts that many back on the total AND
+the shelf (refusing more than is held, `NOT_MISSING` / `NOT_DAMAGED`). Its audit row is a `fieldEdit` snapshot,
+so the toast's Undo is the existing `undoUpdateNative` (ids only), never a second reverse.
+
 ## AssetSheet (create and edit, UX Phase 12, D62/D63)
 
 `src/components/assets/asset-sheet.tsx` on `FormSheet` replaces `asset-form`,

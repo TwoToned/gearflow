@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useSwipeToDismiss } from "@/hooks/use-swipe-to-dismiss";
 import { cn } from "@/lib/utils";
 
 /**
@@ -94,9 +95,21 @@ function contentClass(isMobile: boolean, size: "wide" | "narrow") {
   );
 }
 
-function SheetHeader({ title, description, onClose }: { title: string; description?: string; onClose: () => void }) {
+function SheetHeader({
+  title,
+  description,
+  onClose,
+  dragProps,
+}: {
+  title: string;
+  description?: string;
+  onClose: () => void;
+  /** Phone: the header is the sheet's grab zone (swipe down to close). */
+  dragProps?: React.HTMLAttributes<HTMLDivElement>;
+}) {
   return (
-    <div className="flex items-start gap-3 border-b border-line px-5 pb-3 pt-4">
+    <div {...dragProps} className={cn("relative flex items-start gap-3 border-b border-line px-5 pb-3 pt-4", dragProps && "select-none pt-5")}>
+      {dragProps ? <div aria-hidden="true" data-slot="grab-handle" className="absolute left-1/2 top-2 h-1 w-9 -translate-x-1/2 rounded-full bg-border" /> : null}
       <div className="min-w-0 flex-1">
         <DialogPrimitive.Title className="text-card-title font-bold text-ink">{title}</DialogPrimitive.Title>
         {description ? (
@@ -185,6 +198,7 @@ export function FormSheet({
   const isMobile = useIsMobile();
   const { confirming, setConfirming, requestClose, discard } = useDirtyClose(dirty, onOpenChange);
   const blocked = footer.submitting || footer.primaryDisabled;
+  const { sheetRef, dragProps } = useSwipeToDismiss<HTMLDivElement>(requestClose, isMobile, () => !dirty);
 
   return (
     <>
@@ -192,6 +206,7 @@ export function FormSheet({
         <DialogPortal>
           <DialogOverlay />
           <DialogPrimitive.Content
+            ref={sheetRef}
             {...(description ? {} : { "aria-describedby": undefined })}
             data-slot="form-sheet"
             data-variant={isMobile ? "phone" : "desktop"}
@@ -217,7 +232,7 @@ export function FormSheet({
                 if (!blocked) void onSubmit();
               }}
             >
-              <SheetHeader title={title} description={description} onClose={requestClose} />
+              <SheetHeader title={title} description={description} onClose={requestClose} dragProps={isMobile ? dragProps : undefined} />
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
               <SheetFooter {...footer} onCancel={requestClose} />
             </form>

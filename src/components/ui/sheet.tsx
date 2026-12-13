@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
+import { useSwipeToDismiss } from "@/hooks/use-swipe-to-dismiss";
 
 const Sheet = SheetPrimitive.Root;
 const SheetTrigger = SheetPrimitive.Trigger;
@@ -54,43 +55,71 @@ interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
     VariantProps<typeof sheetVariants> {}
 
+/** Inside a bottom sheet, the header is also a grab zone (swipe down to dismiss). */
+const SheetDragContext = React.createContext<React.HTMLAttributes<HTMLDivElement> | null>(null);
+
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, ...props }, ref) => (
-  <SheetPortal>
-    <SheetOverlay />
-    <SheetPrimitive.Content
-      ref={ref}
-      className={cn(sheetVariants({ side }), className)}
-      {...props}
-    >
-      <SheetPrimitive.Close
-        className={cn(
-          "absolute right-4 top-4 rounded-[8px] opacity-70 transition-opacity",
-          "hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red",
-          "disabled:pointer-events-none disabled:opacity-45 disabled:cursor-not-allowed",
-        )}
-      >
-        <X className="size-4" aria-hidden="true" />
-        <span className="sr-only">Close</span>
-      </SheetPrimitive.Close>
-      {children}
-    </SheetPrimitive.Content>
-  </SheetPortal>
-));
+>(({ side = "right", className, children, ...props }, ref) => {
+  // A bottom sheet swipes down to dismiss from its grab handle, like an iOS sheet: the swipe "presses" the sheet's
+  // own Close, so every consumer's onOpenChange runs exactly as for the ✕.
+  const closeRef = React.useRef<HTMLButtonElement>(null);
+  const bottom = side === "bottom";
+  const { sheetRef, dragProps } = useSwipeToDismiss<HTMLDivElement>(() => closeRef.current?.click(), bottom);
+  const setRefs = React.useCallback(
+    (el: HTMLDivElement | null) => {
+      sheetRef.current = el;
+      if (typeof ref === "function") ref(el);
+      else if (ref) ref.current = el;
+    },
+    [ref, sheetRef],
+  );
+  return (
+    <SheetPortal>
+      <SheetOverlay />
+      <SheetPrimitive.Content ref={setRefs} className={cn(sheetVariants({ side }), className)} {...props}>
+        {bottom ? (
+          <div
+            {...dragProps}
+            aria-hidden="true"
+            className="sticky -top-6 z-10 -mx-6 -mt-6 -mb-2 flex shrink-0 cursor-grab select-none justify-center bg-elev pb-2 pt-2 active:cursor-grabbing"
+          >
+            <div data-slot="grab-handle" className="h-1 w-9 rounded-full bg-border" />
+          </div>
+        ) : null}
+        <SheetPrimitive.Close
+          ref={closeRef}
+          className={cn(
+            "absolute right-4 top-4 z-20 rounded-[8px] opacity-70 transition-opacity",
+            "hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red",
+            "disabled:pointer-events-none disabled:opacity-45 disabled:cursor-not-allowed",
+          )}
+        >
+          <X className="size-4" aria-hidden="true" />
+          <span className="sr-only">Close</span>
+        </SheetPrimitive.Close>
+        <SheetDragContext.Provider value={bottom ? dragProps : null}>{children}</SheetDragContext.Provider>
+      </SheetPrimitive.Content>
+    </SheetPortal>
+  );
+});
 SheetContent.displayName = SheetPrimitive.Content.displayName;
 
 const SheetHeader = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("flex flex-col gap-1.5 text-left", className)}
-    {...props}
-  />
-));
+>(({ className, ...props }, ref) => {
+  const drag = React.useContext(SheetDragContext);
+  return (
+    <div
+      ref={ref}
+      {...drag}
+      className={cn("flex flex-col gap-1.5 text-left", drag && "select-none", className)}
+      {...props}
+    />
+  );
+});
 SheetHeader.displayName = "SheetHeader";
 
 const SheetFooter = React.forwardRef<

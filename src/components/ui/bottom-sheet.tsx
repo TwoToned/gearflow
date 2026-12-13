@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 
 import { Sheet, SheetOverlay, SheetPortal } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useSwipeToDismiss } from "@/hooks/use-swipe-to-dismiss";
 
 /**
  * The ONE phone bottom sheet (UX unification §5.2; shared by ActionMenu,
@@ -37,11 +38,13 @@ export function BottomSheet({
   className?: string;
 }) {
   const close = React.useCallback(() => onOpenChange(false), [onOpenChange]);
+  const { sheetRef, dragProps } = useSwipeToDismiss<HTMLDivElement>(close);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetPortal>
         <SheetOverlay />
         <DialogPrimitive.Content
+          ref={sheetRef}
           aria-describedby={undefined}
           onOpenAutoFocus={onOpenAutoFocus}
           className={cn(
@@ -53,22 +56,25 @@ export function BottomSheet({
           )}
           style={{ paddingBottom: "max(env(safe-area-inset-bottom), 12px)" }}
         >
-          <div aria-hidden="true" data-slot="grab-handle" className="mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-border" />
-          {titleAction ? (
-            <div className="flex items-center gap-2 pl-4 pr-2">
-              <DialogPrimitive.Title className="min-w-0 flex-1 truncate pb-1 pt-1 text-[13px] font-semibold text-muted">{title}</DialogPrimitive.Title>
-              {titleAction}
-            </div>
-          ) : (
-            <DialogPrimitive.Title className="px-4 pb-1 pt-1 text-[13px] font-semibold text-muted">
-              {title}
-            </DialogPrimitive.Title>
-          )}
-          {description && (
-            <DialogPrimitive.Description className="px-4 pb-1 text-[12px] text-muted">
-              {description}
-            </DialogPrimitive.Description>
-          )}
+          {/* Handle + header: drag down to dismiss (swipe, like an iOS sheet). */}
+          <div {...dragProps} className="sticky top-0 z-10 shrink-0 cursor-grab select-none bg-elev active:cursor-grabbing">
+            <div aria-hidden="true" data-slot="grab-handle" className="mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-border" />
+            {titleAction ? (
+              <div className="flex items-center gap-2 pl-4 pr-2">
+                <DialogPrimitive.Title className="min-w-0 flex-1 truncate pb-1 pt-1 text-[13px] font-semibold text-muted">{title}</DialogPrimitive.Title>
+                {titleAction}
+              </div>
+            ) : (
+              <DialogPrimitive.Title className="px-4 pb-1 pt-1 text-[13px] font-semibold text-muted">
+                {title}
+              </DialogPrimitive.Title>
+            )}
+            {description && (
+              <DialogPrimitive.Description className="px-4 pb-1 text-[12px] text-muted">
+                {description}
+              </DialogPrimitive.Description>
+            )}
+          </div>
           <CloseContext.Provider value={close}>{children}</CloseContext.Provider>
         </DialogPrimitive.Content>
       </SheetPortal>

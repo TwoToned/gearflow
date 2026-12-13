@@ -461,6 +461,14 @@ rounded-none border-0` plus `env(safe-area-inset-*)` padding. Examples:
 open it focuses the sheet itself rather than its first field, so iOS never raises the keyboard over a form the
 operator hasn't read yet (`ProjectFields` likewise skips its name autofocus on a phone). Mobile audit 2026-12-13.
 
+**Swipe down to dismiss.** Every bottom sheet swipes away like an iOS sheet: `useSwipeToDismiss`
+(`src/hooks/use-swipe-to-dismiss.ts`) is wired into the three primitives — `BottomSheet`, `SheetContent side="bottom"`
+and `FormSheet` on a phone — grabbing from the handle and the header (`SheetHeader` joins the zone inside a bottom
+`SheetContent`). Thresholds: 25% of the sheet's height (at most 140px) or a flick over 0.5px/ms; upward drags
+rubber-band; a drag that starts on a control is a tap. `SheetContent`'s swipe presses its own Close, and `FormSheet`'s
+goes through `requestClose`, so unsaved changes spring back and ask. A new bottom sheet built on these gets it for
+free; never hand-roll a bottom panel.
+
 ## One phone breakpoint (D68) and the tablet rail (D67)
 
 Phone is `max-width: 859px`; Tailwind's `md` is moved to 860px (`--breakpoint-md` in `globals.css`), so every `md:` class and `useIsMobile()` agree. The constants live in `src/lib/breakpoints.ts` (`PHONE_MAX` 859, `TABLET_MAX` 1023) and `breakpoints.test.ts` fails on a hard-coded 767/768. iPad portrait therefore gets the phone layout. At 860-1023px the sidebar is an automatic 72px icon rail (flyouts carry every sub-page), and so is any touch screen up to 1279px (`(pointer: coarse)`: an iPad in landscape), through the `rail:` custom variant in `globals.css` and `RAIL_MEDIA_QUERY` in `breakpoints.ts` (`TOUCH_RAIL_MAX` 1279); `⌘B` is a no-op there and collapses to the rail otherwise. The phone dock (`PinnedAboveBottomNav`) is capped at 560px and centred from `sm` (an iPad in portrait, a phone on its side). The phone day strips (Schedule Jobs / Gear, crew planner) are ONE `DayChips` (`src/components/ui/day-chips.tsx`).

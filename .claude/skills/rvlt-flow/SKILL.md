@@ -236,6 +236,12 @@ redirects there), whose outcome words are **Out · Returned · Damaged · Missin
 · Late** — late means it came back, or is still out, after the job's end day.
 A job can have a **packer**; "my jobs" on the floor means the PM or the packer.
 
+Gear can come back short. On the job's Out stage, receiving one line with several
+out asks how many came back **Good · Damaged · Missing**; anything not counted
+stays Out for later, and the job stays Out until the last unit is back. Missing
+counted (bulk) stock comes **off stock** until someone marks it found on the
+model page (`Mark found…`); a missing serialised unit is marked Lost.
+
 Generate the paperwork:
 
 | Document | Who it's for | Note |

@@ -427,6 +427,14 @@ UX Phase 12 (§9d, D30-D34): a record page in the calm language of the job page.
 
 Bulk stock has no page of its own: `?type=bulk` forwards to its model's page.
 
+**Missing bulk stock.** A MISSING job return takes that count off the bulk row's total
+(`bulkAssets.missingQuantity`, written only by `convex/lib/bulkMissing.ts`, FEATUREDOCS/12 "Missing bulk
+comes off stock"). The model page's bulk row flags it `n missing` (red, `rowFlags` in
+`src/lib/list-views/assets.ts`) and its ⋯ offers `Mark found…` (bulk with something missing only,
+`bulkAsset:update`): a count dialog, then `bulkAssetsWrites.markFoundNative` puts that many back on the total
+AND the shelf (refusing more than is missing, `NOT_MISSING`). Its audit row is a `fieldEdit` snapshot, so the
+toast's Undo is the existing `undoUpdateNative` (ids only), never a second reverse.
+
 ## AssetSheet (create and edit, UX Phase 12, D62/D63)
 
 `src/components/assets/asset-sheet.tsx` on `FormSheet` replaces `asset-form`,

@@ -81,16 +81,16 @@ describe("AppSidebar tablet rail (D67)", () => {
     renderShell();
     const full = document.querySelector('[data-sidebar-view="full"]')!;
     const rail = document.querySelector('[data-sidebar-view="rail"]')!;
-    // <= 1023px (max-lg): full hides, rail shows. >= 1024px: the reverse (rail only when manually collapsed).
-    expect(full.className).toContain("max-lg:hidden");
-    expect(rail.className).toContain("max-lg:flex");
+    // The rail range (`rail:`: <= 1023px, or a touch screen < 1280px): full hides, rail shows. Otherwise the reverse.
+    expect(full.className).toContain("rail:hidden");
+    expect(rail.className).toContain("rail:flex");
     expect(rail.className).toContain("hidden");
     expect(full.className).toContain("group-data-[collapsible=icon]:hidden");
   });
 
-  it("forces the 72px width at <= 1023px in CSS, from the same lg breakpoint", () => {
+  it("forces the 72px width at <= 1023px (and on a touch screen < 1280px) in CSS, from the same lg breakpoint", () => {
     const css = readFileSync(join(__dirname, "../../../app/globals.css"), "utf8");
-    expect(css).toMatch(/@media \(width < theme\(--breakpoint-lg\)\)\s*\{[^}]*--sidebar-width:\s*var\(--sidebar-width-icon\)\s*!important/);
+    expect(css).toMatch(/@media \(width < theme\(--breakpoint-lg\)\), \(width < 80rem\) and \(pointer: coarse\)\s*\{[^}]*--sidebar-width:\s*var\(--sidebar-width-icon\)\s*!important/);
   });
 
   it("uses the module vocabulary: Home, Jobs, Schedule", () => {

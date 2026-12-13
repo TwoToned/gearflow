@@ -24,7 +24,7 @@ function CollapseButton({ collapsed, onClick }: { collapsed?: boolean; onClick: 
       onClick={onClick}
       aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
       className={cn(
-        "hidden cursor-pointer items-center rounded-[var(--r)] text-muted transition-colors hover:bg-elev hover:text-ink lg:flex",
+        "flex cursor-pointer items-center rounded-[var(--r)] text-muted transition-colors hover:bg-elev hover:text-ink rail:hidden",
         NAV_FOCUS,
         collapsed ? "w-full justify-center py-2" : "gap-2.5 px-2.5 py-1.5 text-[13px]",
       )}
@@ -60,8 +60,8 @@ function Brand({ compact }: { compact: boolean }) {
 /**
  * The sidebar (220) and the tablet rail (72), both rendered from the one NAV
  * table via `useNavItems()` (gated rows are absent). D67: the rail at <= 1023px
- * is chosen by CSS, not JS, so the first paint is right; both views render and
- * `max-lg` / the collapsed-state group variant pick one. A phone has no sidebar
+ * (and on a touch screen < 1280px, an iPad in landscape) is chosen by CSS, not JS, so the first paint is right; both views render and
+ * `rail:` / the collapsed-state group variant pick one. A phone has no sidebar
  * at all (the bottom nav + More sheet replace the drawer).
  */
 export function AppSidebar() {
@@ -76,7 +76,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" className="border-r border-line bg-paper-2">
-      <div data-sidebar-view="full" className="flex min-h-0 flex-1 flex-col max-lg:hidden group-data-[collapsible=icon]:hidden">
+      <div data-sidebar-view="full" className="flex min-h-0 flex-1 flex-col rail:hidden group-data-[collapsible=icon]:hidden">
         <Brand compact={false} />
         {/* The nav scrolls in the space between the head and the pinned foot; when rows run past the foot it fades
             out above it (never a row half-drawn under Settings). */}
@@ -94,7 +94,7 @@ export function AppSidebar() {
           <CollapseButton onClick={toggleSidebar} />
         </SidebarFooter>
       </div>
-      <div data-sidebar-view="rail" className="hidden min-h-0 flex-1 flex-col max-lg:flex group-data-[collapsible=icon]:flex">
+      <div data-sidebar-view="rail" className="hidden min-h-0 flex-1 flex-col rail:flex group-data-[collapsible=icon]:flex">
         <Brand compact />
         <SidebarContent className="items-center gap-1 overflow-x-visible px-1 py-2" aria-label="Main">
           <RailRows groups={groups} ctx={ctx} />

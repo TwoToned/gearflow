@@ -22,6 +22,15 @@ describe("D67/D68 — one set of breakpoints", () => {
     expect(PHONE_MEDIA_QUERY).toBe("(max-width: 859px)");
   });
 
+  it("the icon rail also covers a touch screen below 1280px (iPad landscape), in TS and CSS alike", async () => {
+    const { RAIL_MEDIA_QUERY, TOUCH_RAIL_MAX } = await import("@/lib/breakpoints");
+    expect(TOUCH_RAIL_MAX).toBe(1279);
+    expect(RAIL_MEDIA_QUERY).toBe("(max-width: 1023px), (max-width: 1279px) and (pointer: coarse)");
+    const css = readFileSync(join(ROOT, "src/app/globals.css"), "utf8");
+    expect(css).toContain("@custom-variant rail");
+    expect(css).toContain("(width < 80rem) and (pointer: coarse)");
+  });
+
   it("globals.css moves Tailwind's md breakpoint to PHONE_MAX + 1", () => {
     const css = readFileSync(join(ROOT, "src/app/globals.css"), "utf8");
     expect(css).toContain(`--breakpoint-md: ${PHONE_MAX + 1}px;`);

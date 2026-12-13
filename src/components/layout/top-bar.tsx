@@ -53,7 +53,7 @@ export function TopBar() {
       style={{ top: 0, paddingTop: "env(safe-area-inset-top, 0px)", minHeight: "calc(3.5rem + env(safe-area-inset-top, 0px))" }}
     >
       {/* Hidden <= 1023px: the rail is forced at 860-1023 (D67) and a phone has no drawer (bottom nav + More). */}
-      <SidebarTrigger className="-ml-1 max-lg:hidden" />
+      <SidebarTrigger className="-ml-1 rail:hidden" />
       {parentHref && (
         <NavLink href={parentHref} aria-label="Back" className="-ml-2 grid size-11 shrink-0 place-items-center rounded-[var(--r)] text-ink md:hidden">
           <ChevronLeft className="size-5" />

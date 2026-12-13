@@ -6,7 +6,7 @@ import { useRender } from "@base-ui/react/use-render"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { useIsMobile } from "@/hooks/use-mobile"
-import { TABLET_MEDIA_QUERY } from "@/lib/breakpoints"
+import { RAIL_MEDIA_QUERY } from "@/lib/breakpoints"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -103,8 +103,8 @@ function SidebarProvider({
         (event.metaKey || event.ctrlKey)
       ) {
         event.preventDefault()
-        // D67: below 1024px the icon rail is automatic and not user-togglable.
-        if (!isMobile && window.matchMedia(TABLET_MEDIA_QUERY).matches) return
+        // D67: in the rail range (below 1024px, or a touch screen below 1280px) the icon rail is automatic and not user-togglable.
+        if (!isMobile && window.matchMedia(RAIL_MEDIA_QUERY).matches) return
         toggleSidebar()
       }
     }

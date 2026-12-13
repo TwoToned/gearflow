@@ -2,6 +2,12 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* The sidebar's icon-rail range (src/lib/breakpoints.ts RAIL_MEDIA_QUERY): any screen < lg, or a touch screen < 1280px
+   (an iPad in landscape). */
+@custom-variant rail {
+  @media (width < 64rem) { @slot; }
+  @media (width < 80rem) and (pointer: coarse) { @slot; }
+}
 
 /* ----------------------------------------------------------------------------
  * @rvlt/flow-theme — adopted tokens plus Flow-local extensions.
@@ -563,11 +569,12 @@ body {
 
 @layer utilities { .t-reading-body { font-size: 16px; line-height: 1.5; font-weight: 400; } }
 
-/* D67: tablet icon rail. At <= 1023px the sidebar is the 72px rail regardless of
-   the manual collapse preference; the layout's inline --sidebar-width is
-   overridden here so the SSR first paint is already correct (no JS flash). The
-   rail/full views swap via `max-lg` in app-sidebar.tsx. */
-@media (width < theme(--breakpoint-lg)) {
+/* D67: tablet icon rail. At <= 1023px, and on a touch screen < 1280px (an iPad in
+   landscape), the sidebar is the 72px rail regardless of the manual collapse
+   preference; the layout's inline --sidebar-width is overridden here so the SSR
+   first paint is already correct (no JS flash). The rail/full views swap via the
+   `rail:` variant in app-sidebar.tsx (RAIL_MEDIA_QUERY in src/lib/breakpoints.ts). */
+@media (width < theme(--breakpoint-lg)), (width < 80rem) and (pointer: coarse) {
   [data-slot="sidebar-wrapper"] {
     --sidebar-width: var(--sidebar-width-icon) !important;
   }

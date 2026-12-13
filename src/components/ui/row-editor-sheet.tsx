@@ -375,13 +375,19 @@ export function RowEditorSheet({
   };
 
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} title={title} description={subtitle}>
+    <BottomSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={subtitle}
+      titleAction={menu ? <ActionMenu spec={menu} label="More actions" /> : undefined}
+      // Focus the sheet, not its first control: the ⋯ (or a field, raising the keyboard) wore a focus ring on open.
+      onOpenAutoFocus={(e) => {
+        e.preventDefault();
+        (e.currentTarget as HTMLElement | null)?.focus();
+      }}
+    >
       <div className="flex flex-col gap-4 px-4 pb-2 pt-2">
-        {menu ? (
-          <div className="flex justify-end">
-            <ActionMenu spec={menu} label="More actions" />
-          </div>
-        ) : null}
 
         {availability ? <AvailabilityNotice a={availability} /> : null}
 

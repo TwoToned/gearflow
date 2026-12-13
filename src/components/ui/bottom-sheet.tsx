@@ -22,7 +22,10 @@ export function BottomSheet({
   children,
   className,
   onOpenAutoFocus,
+  titleAction,
 }: {
+  /** One control at the end of the title row (a record's ⋯), so it never strands a row of its own. */
+  titleAction?: React.ReactNode;
   /** Pass `(e) => e.preventDefault()` to stop Radix focusing the first field (iOS raises the keyboard over the sheet). */
   onOpenAutoFocus?: (event: Event) => void;
   open: boolean;
@@ -42,7 +45,7 @@ export function BottomSheet({
           aria-describedby={undefined}
           onOpenAutoFocus={onOpenAutoFocus}
           className={cn(
-            "fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-y-auto overscroll-contain",
+            "fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-y-auto overscroll-contain outline-none",
             "rounded-t-[var(--radius)] border-2 border-b-0 border-border bg-elev text-ink shadow-[var(--sh-card),var(--lit)]",
             "data-[state=open]:animate-in data-[state=closed]:animate-out",
             "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
@@ -51,9 +54,16 @@ export function BottomSheet({
           style={{ paddingBottom: "max(env(safe-area-inset-bottom), 12px)" }}
         >
           <div aria-hidden="true" data-slot="grab-handle" className="mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-border" />
-          <DialogPrimitive.Title className="px-4 pb-1 pt-1 text-[13px] font-semibold text-muted">
-            {title}
-          </DialogPrimitive.Title>
+          {titleAction ? (
+            <div className="flex items-center gap-2 pl-4 pr-2">
+              <DialogPrimitive.Title className="min-w-0 flex-1 truncate pb-1 pt-1 text-[13px] font-semibold text-muted">{title}</DialogPrimitive.Title>
+              {titleAction}
+            </div>
+          ) : (
+            <DialogPrimitive.Title className="px-4 pb-1 pt-1 text-[13px] font-semibold text-muted">
+              {title}
+            </DialogPrimitive.Title>
+          )}
           {description && (
             <DialogPrimitive.Description className="px-4 pb-1 text-[12px] text-muted">
               {description}
@@ -99,7 +109,7 @@ export function BottomSheetItem({
         className,
       )}
     >
-      {icon && <span className="grid size-5 shrink-0 place-items-center [&_svg]:size-4">{icon}</span>}
+      {icon && <span className="grid min-h-5 min-w-5 shrink-0 place-items-center [&_svg]:size-4">{icon}</span>}
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {trailing}
     </button>

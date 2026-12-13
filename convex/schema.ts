@@ -1004,6 +1004,9 @@ export default defineSchema({
     assetTag: v.string(),
     totalQuantity: v.optional(v.number()),
     availableQuantity: v.optional(v.number()),
+    // Units reported missing on a job return, taken OFF `totalQuantity` until `Mark found…`
+    // puts them back (`convex/lib/bulkMissing.ts`, the ONE writer). Absent = 0.
+    missingQuantity: v.optional(v.number()),
     purchasePricePerUnit: v.optional(v.number()),
     locationId: v.optional(v.string()),
     status: v.optional(enums.BulkAssetStatus),
@@ -1975,6 +1978,9 @@ export default defineSchema({
     parentUnitAssetId: v.optional(v.string()),
     quantity: v.optional(v.number()),
     returnedQuantity: v.optional(v.number()),
+    // A bulk unit: how many of `returnedQuantity` came back MISSING (taken off the bulk asset's
+    // total). Every reverse that wipes the return record restores it (`convex/lib/bulkMissing.ts`).
+    missingQuantity: v.optional(v.number()),
     status: v.optional(enums.LineItemStatus),
     prepStatus: v.optional(enums.PrepStatus),
     // #1296 packing containers — the widen step: `prepContainer` (a free-text

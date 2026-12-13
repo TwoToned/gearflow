@@ -16,6 +16,7 @@ import { assertSerialisedAssetMayJoinLine } from "./kitBorrowGuard";
 import { createId } from "@paralleldrive/cuid2";
 import type { MutationCtx } from "../_generated/server";
 import { adjustBulkAvailability } from "./inventory";
+import { takeBulkOffStockAsMissing } from "./bulkMissing";
 import {
   computeRollupCounters,
   deriveOrderLineStatus,
@@ -431,6 +432,8 @@ export async function returnLineUnits(
     // Default to the FULL remaining checked-out quantity, not 1. The old `?? 1`
     // meant one click returned a single unit, forcing "click return 16 times" for a
     // 16-unit bulk line. When the caller passes an explicit quantity, honour it.
+    // A standalone bulk line's MISSING count comes off stock (bulkMissing.ts); a kit child's is restored by its kit path.
+    const countsMissing = args.returnCondition === "MISSING" && !lineItem.isKitChild;
     const totalRemaining = bulkUnits.reduce((sum, u) => sum + ((u.quantity ?? 0) - (u.returnedQuantity ?? 0)), 0);
     const returnQty = args.quantity ?? totalRemaining;
     let remaining = returnQty;
@@ -451,6 +454,8 @@ export async function returnLineUnits(
         // GOOD return can't hide an earlier DAMAGED/MISSING one.
         returnCondition: worstReturnCondition(unit.returnCondition, args.returnCondition),
         returnNotes: args.notes || unit.returnNotes,
+        // How many of `returnedQuantity` came back missing, so a reverse restores exactly that (bulkMissing.ts).
+        ...(countsMissing ? { missingQuantity: (unit.missingQuantity ?? 0) + canReturn } : {}),
         updatedAt: now,
       });
       remaining -= canReturn;
@@ -458,14 +463,16 @@ export async function returnLineUnits(
     // Standalone (non-kit-child) bulk lines release back to the shared shelf
     // pool directly (issue #801 #2), mirroring collectKitBulkAdjustments'
     // unconditional restore on kit check-in — a bulk asset has no per-unit
-    // condition bucket to route DAMAGED/MISSING returns into, so (like kits)
-    // the full actually-returned quantity always goes back regardless of
-    // `returnCondition`. Kit members never reach this branch through their own
+    // condition bucket to route DAMAGED returns into, so (like kits) a GOOD or
+    // DAMAGED quantity always goes back to the shelf. Kit members never reach this branch through their own
     // checkin (patchKitMemberUnits, not returnLineUnits); accessory children are
     // out of scope here (see FEATUREDOCS/48's SHIPS_WITH/DEDICATED split) —
     // both set isKitChild, so this single flag is the right gate.
+    // A MISSING count is the exception (owner ruling 2026-12-13): it never came back, so it comes OFF
+    // the total until it is marked found, and is never released to the shelf.
     const actuallyReturned = returnQty - remaining;
-    if (!lineItem.isKitChild && actuallyReturned > 0) {
+    if (countsMissing) await takeBulkOffStockAsMissing(ctx, args.organizationId, targetBulkId, actuallyReturned);
+    else if (!lineItem.isKitChild && actuallyReturned > 0) {
       await adjustBulkAvailability(ctx, args.organizationId, [{ bulkAssetId: targetBulkId, delta: actuallyReturned }]);
     }
     return { unitsFlipped: bulkUnits.length, assetsTouched: [] };

@@ -483,6 +483,9 @@ export const createNative = mutation({
     if (fields.parentAssetId) await assertRefInOrg(ctx, "assets", fields.parentAssetId, fields.organizationId);
     if (fields.kitId) await assertRefInOrg(ctx, "kits", fields.kitId, fields.organizationId);
 
+    // No timestamps from the caller (API / MCP) = now, never the epoch (it printed "1 Jan 1970").
+    fields.createdAt ??= fields.updatedAt ?? Date.now();
+    fields.updatedAt ??= fields.createdAt;
     await ctx.db.insert("assets", fields);
     await stampLocationMovement(ctx, fields.organizationId, null, fields.locationId ?? null, fields.createdAt ?? fields.updatedAt ?? 0);
     await bumpAssetCounters(ctx, fields.organizationId, null, fields);

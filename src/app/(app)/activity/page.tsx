@@ -153,6 +153,8 @@ function useActivityColumns(): ColumnDef<AnyLog>[] {
       sortable: false,
       responsiveHide: "md",
       mobile: "meta",
+      // A phone card names the actor only when it was an agent: "Human" on every card was a line of noise.
+      mobileEmpty: (row) => !isAgentAuthored(row),
       filterOptions: actorFilterOptions,
       // Agent-authored badge/filter (Phase 4, #1000, decision 1) \u2014 an operator
       // reviews agent-caused writes (especially agent-supplied justifications)
@@ -183,6 +185,8 @@ function useActivityColumns(): ColumnDef<AnyLog>[] {
       filterable: true,
       filterType: "enum",
       responsiveHide: "md",
+      // The summary already names the thing ("Created Pickup service …"); a phone card does not repeat it.
+      mobile: "hidden",
       filterOptions: Object.entries(entityTypeLabels).map(([value, label]) => ({ value, label })),
       cell: (row) => (
         <span className="text-sm text-muted">
@@ -197,7 +201,7 @@ function useActivityColumns(): ColumnDef<AnyLog>[] {
       sortable: false,
       mobile: "title",
       cell: (row) => (
-        <span className="text-sm max-w-[300px] truncate block">{row.summary}</span>
+        <span className="block text-sm md:max-w-[300px] md:truncate">{row.summary}</span>
       ),
     },
     {
@@ -206,6 +210,7 @@ function useActivityColumns(): ColumnDef<AnyLog>[] {
       sortable: false,
       responsiveHide: "lg",
       mobile: "meta",
+      mobileEmpty: (row) => !justificationOf(row),
       cell: (row) => {
         const value = justificationOf(row);
         return value ? (
@@ -310,7 +315,7 @@ function ActivityLogContent() {
   return (
     <FadeIn className="space-y-6">
       <PageHeader
-        title="Activity Log"
+        title="Activity"
         description={description}
       />
 

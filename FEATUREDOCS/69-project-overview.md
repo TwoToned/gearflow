@@ -77,7 +77,7 @@ Ready (the verdict decides). The money in the card is the quote's FROZEN snapsho
 project's live total only for a never-sent draft, to the cent.
 
 **The context rail + drawer (UX fidelity L1, prototype `renderRail()`).** On every tab
-except Overview, from `md` (860px) up, `JobContextRail` is a sticky 40px icon rail
+except Overview, from `md` (800px) up, `JobContextRail` is a sticky 40px icon rail
 (Readiness · Schedule · Location · Team · Activity; 36px buttons with `aria-label`,
 `aria-pressed`) and a 300px drawer beside it. The drawer is CLOSED by default so
 the Equipment table keeps the full width (the old always-open 340px sidebar pushed
@@ -89,7 +89,7 @@ storage. The drawer bodies are the existing `ScheduleSection` / `LocationSection
 check is `blocking` or `warning`; an `unknown` check shows no dot, is listed with the
 things to sort and never counts as clear; rows route through `useReadinessFix` to the
 tab that owns the fix. A template offers only Location and Team. On a
-phone (< 860px) it renders NOTHING (mobile audit 2026-12-13): the old stacked sections
+phone (< 800px) it renders NOTHING (mobile audit 2026-12-13): the old stacked sections
 repeated Overview's facts under every tab and left a blank band before the content. The
 "put gear on the job" coaching tip now sits above the tab panel (it lived in the sidebar).
 `src/lib/job-rail.ts` holds the panel list and the dot rule.

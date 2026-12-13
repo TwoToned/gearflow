@@ -10,8 +10,8 @@ rules, the 11px type floor, the 44px touch target, and iOS behaviour (notch, hom
 zoom under 16px).
 
 > **Headline:** the bones held — no page overflowed sideways at 393px, no `NaN` / `undefined` anywhere, every input
-> is 16px on a phone, the bottom nav, top bar and sheets respect the safe areas. **Sixteen things failed. This PR
-> fixes all sixteen** (see "Findings"); two of them were real server bugs the seeding surfaced (API creates 500'd,
+> is 16px on a phone, the bottom nav, top bar and sheets respect the safe areas. **Seventeen things failed. This PR
+> fixes all seventeen** (see "Findings"); two of them were real server bugs the seeding surfaced (API creates 500'd,
 > API-created records dated 1970).
 
 ## Method
@@ -53,10 +53,11 @@ job header ⋯, the edit sheet. Every finding was then confirmed by eye on the s
 | F14 | Every pinned phone bar on an iPad in portrait (820px) | `+ New job`, `+ Add line`, `Prep ▾`, the BulkBar ran edge to edge, 800px of red. | `PinnedAboveBottomNav` is capped at 560px and centred from `sm`: one change for every dock. |
 | F15 | Job › Equipment `Find a line` (iPad portrait) | Dropped to 14px and 32px tall at `sm`, so the phone layout on an iPad zoomed on focus and the box was under the touch target. | 16px and 44px below `md` (the phone breakpoint), 14px / 32px from `md`. A grep finds no other input stepping its size down at `sm`. |
 | F16 | Every bottom sheet (phone) | Reported from the live app: a sheet had a grab handle but dragging it down did not dismiss it. No sheet in the app could be swiped away. | One `useSwipeToDismiss` hook (`src/hooks/`), wired into all three bottom-sheet primitives, grabbing from the handle AND the header: `BottomSheet` (More, every `ActionMenu` on a phone, the row sheets), `SheetContent side="bottom"` (it gains a handle; crew, logistics, schedule and task sheets) and `FormSheet` on a phone. The sheet follows the finger and dismisses past 25% of its height (at most 140px) or on a flick over 0.5px/ms; an upward drag rubber-bands; a drag that starts on a control is that control's tap. A form with unsaved changes springs back and asks `Discard your changes?`. Driven in Chromium (short drag stays, long drag and flick close, dirty form asks) and in jsdom. |
+| F17 | iPad in portrait (820 / 834px), every page | The phone layout on a 10–11" screen: one column, a bottom nav and a pinned red bar on a surface built for two columns and the rail. **Owner decision (option B):** an iPad in portrait is a tablet. | `PHONE_MAX` 859 → 799 (`md` = 800px, one constant, D68 superseded); an iPad mini (744px) keeps the phone layout. The tables that no longer fit beside the rail drop a secondary column below `lg` (`FactColumn.hideOnTablet`: Jobs `Type`; Assets `Serial`, `Condition`, `Next due`, `On job`; Crew `Phone`; Activity `Entity Type`), the list title cell narrows to 128px below `lg`, and the Schedule's label column is 240px so a week fits (688 of 698px). The desktop toolbars' 14px search boxes would make iOS zoom on focus, so every text field is 16px on a touch screen (`globals.css`). Re-shot every surface at 820 and 834px: no sideways overflow, no table wider than its frame, no field under 16px. Shipped: `ipad-portrait-b-shipped.jpg`. |
 
 Before / after ([`2026-12-13-mobile-audit/`](./2026-12-13-mobile-audit/)): F1 `f1-job-tab-phone.jpg`, F4
 `f4-activity-phone.jpg`, F7/F8 `f7-f8-equipment-ipad-landscape.jpg`, F9 `f9-scan-phone.jpg`, F11
-`f11-schedule-phone.jpg`, F12 `f12-more-sheet-phone.jpg`, F14 `f14-jobs-ipad-portrait.jpg`.
+`f11-schedule-phone.jpg`, F12 `f12-more-sheet-phone.jpg`, F14 `f14-jobs-ipad-portrait.jpg` (taken before F17: the cap now serves an iPad mini and a phone on its side), F17 `ipad-portrait-b-shipped.jpg` (the option pair the owner chose from: `ipad-portrait-options/`).
 
 **Every sheet checked for F12 and F16:** the app has three bottom-sheet primitives and no hand-rolled one (a grep for
 `slide-in-from-bottom` outside `src/components/ui/` finds none). `ActionMenu`'s phone sheet is `BottomSheetItem`, so
@@ -67,7 +68,7 @@ it inherits the icon-slot fix; no other sheet puts an avatar in an icon slot. Th
 - **Sideways overflow:** the document never scrolls sideways (`scrollWidth − clientWidth` = 0) on any of the 41
   surfaces at 393px or 820px. What does run past the edge is deliberate: the tab, segment and day strips scroll.
 - **Broken output:** no `NaN`, `undefined`, `null` or `Invalid Date` anywhere.
-- **Input zoom:** after F15, every focusable text input is 16px on a phone and on an iPad in portrait. The probe's
+- **Input zoom:** after F15 and F17, every focusable text input is 16px on a phone and on any touch screen (iPad portrait and landscape). The probe's
   remaining hits (the job `Type` select, `Rows per page`) are the Radix hidden native `<select>` and a button
   trigger, not fields iOS zooms.
 - **Safe areas:** `viewport-fit: cover`; the bottom nav, top bar, bottom sheets and pinned dock pad with `env()`.
@@ -83,7 +84,5 @@ it inherits the icon-slot fix; no other sheet puts an avatar in an icon slot. Th
 
 - **The job header's gap above the tabs on iPad / desktop** is the standard 24px section spacing; `Set status` sits
   right-aligned under the progress line, which makes it look larger than it is.
-- **iPad portrait is the phone layout** (D68). Home and the lists are single-column at 820px; a two-column phone
-  layout at `sm` would be a design decision for the owner, not a defect.
 - **Asset top bar showing a raw id** in the first shots was an artefact of the seed's short custom ids (`isIdSegment`
   needs ≥ 20 characters); real ids never print.

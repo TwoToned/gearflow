@@ -25,6 +25,14 @@ describe("model asset row menu", () => {
     const k = buildModelAssetActions({ kind: "bulk", tag: "B1", status: "ACTIVE", hasJob: false }, ctx).items.map((i) => i.key);
     expect(k).toEqual(["open", "edit", "print", "retire"]);
   });
+  it("Mark found… only on bulk stock with something missing", () => {
+    const withFound = { ...ctx, onMarkFound: () => {} };
+    const k = (missing: number, kind: "bulk" | "serialized" = "bulk") =>
+      buildModelAssetActions({ kind, tag: "B1", status: "ACTIVE", hasJob: false, missing }, withFound).items.map((i) => i.key);
+    expect(k(2)).toEqual(["open", "edit", "print", "found", "retire"]);
+    expect(k(0)).not.toContain("found");
+    expect(k(2, "serialized")).not.toContain("found");
+  });
 });
 
 describe("model asset bulk bar", () => {

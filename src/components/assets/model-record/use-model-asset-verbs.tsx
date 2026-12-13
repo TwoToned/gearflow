@@ -9,6 +9,7 @@ import { MoveDialog, ScheduleServiceDialog } from "@/components/assets/detail/as
 import { ModelPrintLabelsDialog } from "@/components/assets/model-print-labels-dialog";
 import { DeleteDialog } from "@/components/ui/delete-dialog";
 import { useAssetWrites } from "@/hooks/use-asset-writes";
+import { useBulkAssetWrites } from "@/hooks/use-bulk-asset-writes";
 import { useLocations } from "@/hooks/use-locations";
 import { useMaintenanceWrites } from "@/hooks/use-maintenance-writes";
 import { useRetireAssets } from "@/hooks/use-retire-assets";
@@ -21,6 +22,7 @@ import { buildModelAssetActions, buildModelAssetBulkActions } from "@/lib/row-ac
 import { showError } from "@/lib/show-error";
 import { useCanDo } from "@/lib/use-permissions";
 import type { ModelAsset, ModelBulk } from "./use-model-record";
+import { MarkFoundDialog } from "./mark-found-dialog";
 
 type Kind = "serialized" | "bulk";
 type Target = ModelAsset | ModelBulk;
@@ -84,6 +86,35 @@ function useBatchWrites({ byId, onChanged }: Names) {
   }
 
   return { move, schedule, forceReturn };
+}
+
+type FoundTarget = { id: string; tag: string; missing: number };
+
+/** `Mark found…` on bulk stock: ONE write, ONE toast whose Undo is the existing exact `undoUpdate` (ids only). */
+function useMarkFound(onChanged: () => void) {
+  const bulk = useBulkAssetWrites();
+  const [target, setTarget] = useState<FoundTarget | null>(null);
+  const [pending, setPending] = useState(false);
+  const confirm = async (count: number) => {
+    if (!target) return;
+    setPending(true);
+    try {
+      const r = await bulk.markFound(target.id, count);
+      onChanged();
+      announceListWrite({
+        title: `${count} ${target.tag} back on the shelf`,
+        undoneTitle: `${count} ${target.tag} missing again`,
+        performUndo: r.undoable ? async () => { await bulk.undoUpdate(target.id, r.auditId); onChanged(); } : undefined,
+      });
+      setTarget(null);
+    } catch (e) {
+      showError(e, { fallbackTitle: "Couldn't mark them found" });
+    } finally {
+      setPending(false);
+    }
+  };
+  const dialog = target ? <MarkFoundDialog tag={target.tag} missing={target.missing} pending={pending} onConfirm={(n) => void confirm(n)} onCancel={() => setTarget(null)} /> : null;
+  return { open: setTarget, dialog };
 }
 
 function useLocationRows(orgId: string | undefined) {
@@ -159,11 +190,12 @@ export function useModelAssetVerbs({ orgId, kind, targets, modelName, labels, on
   onChanged: () => void;
 }) {
   const router = useRouter();
-  const may = { update: useCanDo("asset", "update"), maint: useCanDo("maintenance", "create"), checkIn: useCanDo("warehouse", "check_in") };
+  const may = { update: useCanDo("asset", "update"), maint: useCanDo("maintenance", "create"), checkIn: useCanDo("warehouse", "check_in"), bulk: useCanDo("bulkAsset", "update") };
   const [dialog, setDialog] = useState<Dialog>(null);
   const byId = useMemo(() => new Map(targets.map((t) => [t.id, t])), [targets]);
   const { retireMany, reinstateMany } = useRetireAssets({ onChanged });
   const batch = useBatchWrites({ byId, onChanged });
+  const found = useMarkFound(onChanged);
 
   const rowOf = (id: string) => ({ id, tag: byId.get(id)?.assetTag ?? id, kind, status: byId.get(id)?.status as string | undefined });
   const open = (k: DialogKind, ids: string[]) => () => setDialog({ kind: k, ids });
@@ -172,8 +204,9 @@ export function useModelAssetVerbs({ orgId, kind, targets, modelName, labels, on
 
   function rowMenu(id: string, jobId: string | undefined): ActionMenuSpec {
     const t = byId.get(id);
+    const missing = t && "missingQuantity" in t ? t.missingQuantity : 0;
     return buildModelAssetActions(
-      { kind, tag: t?.assetTag ?? id, status: t?.status, hasJob: !!jobId },
+      { kind, tag: t?.assetTag ?? id, status: t?.status, hasJob: !!jobId, missing },
       {
         onOpen: () => router.push(openHref(kind, id)),
         onEdit: may.update ? () => router.push(editHref(kind, id, t?.modelId)) : undefined,
@@ -184,6 +217,7 @@ export function useModelAssetVerbs({ orgId, kind, targets, modelName, labels, on
         onForceReturn: may.checkIn ? open("force", [id]) : undefined,
         onRetire: retire([id]),
         onReinstate: may.update ? () => void reinstateMany([rowOf(id)]) : undefined,
+        onMarkFound: may.bulk && missing > 0 ? () => found.open({ id, tag: t?.assetTag ?? id, missing }) : undefined,
       },
     );
   }
@@ -201,6 +235,11 @@ export function useModelAssetVerbs({ orgId, kind, targets, modelName, labels, on
     });
   }
 
-  const dialogs = <VerbDialogs dialog={dialog} close={() => setDialog(null)} byId={byId} orgId={orgId} modelName={modelName} labels={labels} onChanged={onChanged} batch={batch} />;
+  const dialogs = (
+    <>
+      <VerbDialogs dialog={dialog} close={() => setDialog(null)} byId={byId} orgId={orgId} modelName={modelName} labels={labels} onChanged={onChanged} batch={batch} />
+      {found.dialog}
+    </>
+  );
   return { rowMenu, bulkActions, dialogs };
 }

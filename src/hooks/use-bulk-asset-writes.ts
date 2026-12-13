@@ -27,6 +27,7 @@ export function useBulkAssetWrites() {
   const reinstateM = useMutation(api.bulkAssetsWrites.reinstateNative);
   const undoUpdateM = useMutation(api.bulkAssetsWrites.undoUpdateNative);
   const undoRetireM = useMutation(api.bulkAssetsWrites.undoRetireNative);
+  const markFoundM = useMutation(api.bulkAssetsWrites.markFoundNative);
 
   const actor = () => ({ userId: session?.user.id ?? "", userName: session?.user.name ?? "" });
   const requireOrg = (): string => {
@@ -86,6 +87,13 @@ export function useBulkAssetWrites() {
     undoRetire: async (id: string, auditId: string): Promise<{ restored: string[] }> => {
       const org = requireOrg();
       return await undoRetireM({ id, orgId: org, auditId, now: Date.now(), actor: actor() });
+    },
+    /** `Mark found…`: `quantity` missing units back on the total and the shelf. Its Undo is `undoUpdate(id, auditId)`. */
+    markFound: async (id: string, quantity: number): Promise<{ id: string; undoable: boolean; auditId: string }> => {
+      const org = requireOrg();
+      const auditId = createId();
+      const r = await markFoundM({ id, orgId: org, quantity, now: Date.now(), actor: actor(), auditId });
+      return { ...r, auditId };
     },
   };
 }

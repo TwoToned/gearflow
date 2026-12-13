@@ -146,6 +146,8 @@ export const detail = query({
         status: b.status ?? "ACTIVE",
         availableQuantity: b.availableQuantity ?? 0,
         totalQuantity: b.totalQuantity ?? 0,
+        // Reported missing on a job return and off the total until `Mark found…` (lib/bulkMissing.ts).
+        missingQuantity: b.missingQuantity ?? 0,
         isActive: b.isActive ?? true,
       }));
 

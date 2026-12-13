@@ -73,7 +73,7 @@ export function EquipmentToolbar({
 
 function FindBox({ value, onChange }: { value: string; onChange: (q: string) => void }) {
   return (
-    <label className="flex h-8 w-full items-center gap-2 rounded-[var(--r)] border border-line-2 bg-card px-3 text-muted sm:w-52">
+    <label className="flex h-11 w-full items-center gap-2 rounded-[var(--r)] border border-line-2 bg-card px-3 text-muted sm:w-52 md:h-8">
       <Search className="size-3.5 shrink-0" aria-hidden="true" />
       <input
         type="search"
@@ -82,8 +82,8 @@ function FindBox({ value, onChange }: { value: string; onChange: (q: string) => 
         aria-label="Find a line"
         autoComplete="off"
         onChange={(e) => onChange(e.target.value)}
-        // 16 px so iOS does not zoom on focus.
-        className="min-w-0 flex-1 bg-transparent text-reading-body text-ink placeholder:text-muted focus:outline-none sm:text-ui-text"
+        // 16 px below `md` (every phone layout, iPad portrait included) so iOS does not zoom on focus.
+        className="min-w-0 flex-1 bg-transparent text-reading-body text-ink placeholder:text-muted focus:outline-none md:text-ui-text"
       />
       {value ? (
         <button type="button" aria-label="Clear find" onClick={() => onChange("")} className="shrink-0 text-muted hover:text-ink">

@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
  * number. Month zoom shrinks a cell to the number. A cell opens the model-day
  * sheet (`?cell=`). Same column widths and sticky label column as the Jobs timeline.
  */
-const LABEL_PX = 264;
+const LABEL_PX = 240;
 
 interface Props {
   data: GearData;
@@ -119,7 +119,7 @@ function ModelRow({ row, data, month, today, cols, onOpen, selection, menuFor }:
 
 export function GearGrid({ data, rows, range, today, categoryName, onOpenCell, selection, menuFor }: Props) {
   const month = range.zoom === "month";
-  // Week 64px: a week (264 + 7 × 64) fits the 1024px content area; the jobs timeline uses the same minimums.
+  // Week 64px: a week (240 + 7 × 64) fits an iPad in portrait beside the rail; the jobs timeline uses the same minimums.
   const col = month ? 34 : 64;
   const cols = `${LABEL_PX}px repeat(${data.dayStarts.length}, minmax(${col}px, 1fr))`;
   const groups = groupByCategory(rows, categoryName);

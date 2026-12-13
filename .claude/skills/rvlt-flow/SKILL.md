@@ -239,8 +239,10 @@ A job can have a **packer**; "my jobs" on the floor means the PM or the packer.
 Gear can come back short. On the job's Out stage, receiving one line with several
 out asks how many came back **Good · Damaged · Missing**; anything not counted
 stays Out for later, and the job stays Out until the last unit is back. Missing
-counted (bulk) stock comes **off stock** until someone marks it found on the
-model page (`Mark found…`); a missing serialised unit is marked Lost.
+or damaged counted (bulk) stock comes **off stock** (it can't be booked) until
+someone marks it found or repaired on the model page (`Mark found…` /
+`Mark repaired…`); a missing serialised unit is marked Lost, a damaged one goes
+to maintenance.
 
 Generate the paperwork:
 

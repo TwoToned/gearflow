@@ -1066,13 +1066,14 @@ uses `CameraScannerDialog`, mounted only while open.
 `/notifications`) merged with stored mentions. Mark all read's Undo calls the exact
 reverse writes for the exact ids it touched (`markUnreadManyNative`, `undismissManyNative`).
 
-### Partial returns and missing bulk — counts on the existing write, ONE stock writer
+### Partial returns, missing and damaged bulk — counts on the existing write, ONE stock writer
 Receiving ONE line with several out on the warehouse job page asks by count (`Good · Damaged · Missing`, the rest stays
 Out; `src/lib/warehouse-return-split.ts`) and fires the existing `checkInItems` with one item per condition: never a new
-return write. A MISSING count of standalone bulk comes OFF `bulkAssets.totalQuantity` (never to the shelf) and is recorded
-as `missingQuantity` on the bulk asset and the job's unit; `convex/lib/bulkMissing.ts` is the ONLY writer, and any new path
-that wipes a bulk unit's return record must hand its `missingQuantity` back through `applyBulkFlipAvailability`. `Mark
-found…` (`bulkAssetsWrites.markFoundNative`) puts it back; its Undo is the existing `undoUpdateNative`. FEATUREDOCS/12, 08.
+return write. A MISSING or DAMAGED count of standalone bulk comes OFF `bulkAssets.totalQuantity` (never to the shelf) and
+is recorded as `missingQuantity` / `damagedQuantity` on the bulk asset and the job's unit; `convex/lib/bulkOffStock.ts` is
+the ONLY writer, and any new path that wipes a bulk unit's return record must hand both counts back through
+`applyBulkFlipAvailability`. `Mark found…` / `Mark repaired…` (`bulkAssetsWrites.markFoundNative` / `markRepairedNative`)
+put them back; the Undo is the existing `undoUpdateNative`. FEATUREDOCS/12, 08.
 
 ### Off-inventory units — the counter is the truth, demand goes through `stockBackedQty`
 "Prep as custom item" (FEATUREDOCS/12) lets a leftover unit of an overbooked serialised line stay on the line (price/docs unchanged) with no serial and no stock held. Three rules:

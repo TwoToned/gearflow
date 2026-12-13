@@ -60,7 +60,8 @@ once before paint, so an out job opens on Out rather than an empty To pick. The 
   fires the existing `checkInItems` once with one item per non-zero condition (`splitReturnItems`; the server
   honours `quantity`), notes on Damaged / Missing only. A selection of several lines, a kit or a single unit
   keeps the one-condition check. The Out row ⋯ has `Receive…` (the action bar's Receive narrowed to that row,
-  `onReceive`). A Missing count of standalone bulk comes off stock (see "Missing bulk comes off stock").
+  `onReceive`). A Damaged or Missing count of standalone bulk comes off stock (see "Missing and damaged bulk
+  come off stock"); the dialog says so only for such a line (`SplitTarget.offStock`).
 - **Phone pack mode (§9.4).** A row tap opens `JobRowSheet` (status + case, tags, count, accessories first
   with their own action, a tick action, the row's menu under ⋯). The stage verbs sit in `StageActionBar`,
   pinned above the bottom nav (`PinnedAboveBottomNav`, shared with `BulkBar`) and ALWAYS present (see "Stage
@@ -785,26 +786,25 @@ existing `maintenanceWrites.createNative` mutation (extended with an optional
 {model} {tag}", description: returnNotes}` + an asset link. Explicit operator
 action, never automatic.
 
-### Missing bulk comes off stock (owner ruling 2026-12-13)
-A MISSING return of a standalone (non-kit-child) bulk line, from the job page or Returning mode, takes the
-count OFF `bulkAssets.totalQuantity` (availability reads the total) and never releases it to
-`availableQuantity`; `bulkAssets.missingQuantity` and the job's bulk unit `missingQuantity` record it (absent =
-0, no backfill). ONE writer, `convex/lib/bulkMissing.ts` (`takeBulkOffStockAsMissing` / `restoreBulkMissing`):
-the bulk branch of `returnLineUnits` calls it, and every reverse that wipes a bulk unit's return record
-(`flipLineUnits` → `applyBulkFlipAvailability`: Move to Out, Move to Prepped, the floor's exact bulk Undo) puts
-exactly that count back: on the job for an un-return (only what came back is re-consumed from the shelf), on
-the shelf for an un-deploy. A unit found later is `Mark found…` on the model page's bulk row (FEATUREDOCS/08).
-Kit members and accessories keep the old behaviour.
+### Missing and damaged bulk come off stock (owner ruling 2026-12-13)
+A MISSING or DAMAGED return of a standalone (non-kit-child) bulk line, from the job page or Returning mode,
+takes the count OFF `bulkAssets.totalQuantity` (availability reads the total) and never releases it to
+`availableQuantity`: a missing unit never came back, a damaged one is not fit to go out. `bulkAssets.missingQuantity`
+/ `damagedQuantity` and the job's bulk unit fields of the same names record it (absent = 0, no backfill). ONE
+writer, `convex/lib/bulkOffStock.ts` (`takeBulkOffStock` / `restoreBulkOffStock`, bucket `missing | damaged`,
+`offStockBucketFor` maps the return condition): the bulk branch of `returnLineUnits` calls it, and every reverse
+that wipes a bulk unit's return record (`flipLineUnits` → `applyBulkFlipAvailability`: Move to Out, Move to
+Prepped, the floor's exact bulk Undo) puts exactly those counts back: on the job for an un-return (only what came
+back GOOD is re-consumed from the shelf), on the shelf for an un-deploy. Found or fixed later is `Mark found…` /
+`Mark repaired…` on the model page's bulk row (FEATUREDOCS/08). Kit members and accessories keep the old
+behaviour (their bulk goes back to the shelf whatever the condition).
 
-### Known gap — DAMAGED bulk returns still restore availability
-Carried over from the existing behaviour documented above
-("Standalone bulk checkout/checkin now maintains `bulkAssets.availableQuantity`"):
-a bulk asset has no per-unit condition bucket, so `returnLineUnits`' bulk
-branch restores `availableQuantity` for a GOOD or DAMAGED return (MISSING now
-comes off stock, above) — a damaged bulk return through the returns station (same
-as through the per-project Return Tab) still silently makes that quantity look
-available again. Explicitly OUT OF SCOPE for issue #944 — filed as a follow-up,
-not fixed here.
+### Known gap — correcting a bulk return's condition moves no stock
+`returnsWrites.correctReturnConditionNative` (the floor's "correct the outcome") re-stamps a returned unit's
+`returnCondition` and, for a serialised unit, its asset status, but leaves bulk stock alone: correcting a bulk
+return from GOOD to DAMAGED (or back) does not move the count on or off the total. A bulk unit holds ONE worst
+condition over a mixed split (9 good + 1 missing reads MISSING), so there is no exact "which count changed" to
+move. Fix by receiving it the right way (Move to Out, then Receive with the right counts).
 
 ### Nav
 Sidebar: the "Returns" sub-item under Warehouse opens `/warehouse?mode=returning`

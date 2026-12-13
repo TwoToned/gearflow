@@ -224,7 +224,8 @@ function publishDockHeight() {
  * portal is load-bearing). Shared by `BulkBar`, the list primaries, the job tabs' add bars and the warehouse job's
  * sticky action bar so they can never disagree about where "above the nav" is. It also publishes its own height
  * (`--pinned-dock-h`), which the shell's `main` adds to its bottom padding on a phone (`globals.css`), so the end of
- * any page scrolls clear of the bar instead of stopping underneath it. One rule, no per-page spacer.
+ * any page scrolls clear of the bar instead of stopping underneath it. One rule, no per-page spacer. From `sm` (an iPad
+ * in portrait, a phone on its side) it is capped and centred: an 800px red bar is a banner, not a button.
  */
 export function PinnedAboveBottomNav({ children }: { children: React.ReactNode }) {
   const [el, setEl] = React.useState<HTMLDivElement | null>(null);
@@ -250,7 +251,7 @@ export function PinnedAboveBottomNav({ children }: { children: React.ReactNode }
     <div
       ref={setEl}
       data-slot="pinned-dock"
-      className="fixed inset-x-2 z-40"
+      className="fixed inset-x-2 z-40 mx-auto sm:max-w-[560px]"
       style={{ bottom: "calc(3.5rem + env(safe-area-inset-bottom, 0px) + 0.5rem)" }}
     >
       {children}

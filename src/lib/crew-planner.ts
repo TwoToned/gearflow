@@ -144,8 +144,12 @@ function weekCalls(members: PlannerMember[], week: string): PlannerCall[] {
 
 /** `#2341 Rigger` → the role the call is for, falling back to the person's own; neither says `No role`, never blank. */
 export const callRoleName = (c: PlannerCall, m?: PlannerMember): string => c.crewRole?.name ?? m?.crewRole?.name ?? "No role";
-export const callTimes = (c: { startTime?: string | null; endTime?: string | null }): string =>
-  c.startTime || c.endTime ? `${c.startTime ?? "—"}–${c.endTime ?? "—"}` : "";
+/** `07:00–18:00`; one end only prints as words (`From 22:00`, `Until 18:00`), never a dash standing in for a time. */
+export const callTimes = (c: { startTime?: string | null; endTime?: string | null }): string => {
+  if (c.startTime && c.endTime) return `${c.startTime}–${c.endTime}`;
+  if (c.startTime) return `From ${c.startTime}`;
+  return c.endTime ? `Until ${c.endTime}` : "";
+};
 
 export interface CallStatusWord {
   label: string;

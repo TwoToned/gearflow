@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  callTimes,
   bookSpans,
   callRoleName,
   callStatusWord,
@@ -295,5 +296,14 @@ describe("callRoleName", () => {
     expect(callRoleName(call({ name: "A1" }), member({ id: "r", name: "Rigger" }))).toBe("A1");
     expect(callRoleName(call(null), member({ id: "r", name: "Rigger" }))).toBe("Rigger");
     expect(callRoleName(call(null), member(null))).toBe("No role");
+  });
+});
+
+describe("callTimes", () => {
+  it("prints a full range, or the one end it has in words, never a dash for a missing time", () => {
+    expect(callTimes({ startTime: "07:00", endTime: "18:00" })).toBe("07:00–18:00");
+    expect(callTimes({ startTime: "22:00" })).toBe("From 22:00");
+    expect(callTimes({ endTime: "18:00", startTime: null })).toBe("Until 18:00");
+    expect(callTimes({})).toBe("");
   });
 });

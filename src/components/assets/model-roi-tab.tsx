@@ -1,5 +1,6 @@
 "use client";
 
+import { projectStatusLabel } from "@/lib/job-lifecycle";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 
@@ -124,7 +125,7 @@ function EarnedRow({ p }: { p: ModelRoiData["projects"][number] }) {
           <span className="block truncate font-medium text-ink">{p.name}</span>
           <span className="block truncate text-caption text-muted">{p.date ? formatDate(new Date(p.date)) : "—"}</span>
         </span>
-        <span className="text-caption text-muted">{p.status}</span>
+        <span className="whitespace-nowrap text-caption text-muted">{projectStatusLabel(p.status)}</span>
         <span className="t-mono tabular-nums text-ink">{formatCurrency(p.revenue, { cents: false })}</span>
       </Link>
     </li>

@@ -89,5 +89,8 @@ describe("ModelRoiTab smoke", () => {
     await waitFor(() => expect(screen.getAllByText(/P-001/).length).toBeGreaterThan(0));
     // The lead card says the total; the list no longer repeats it in a footer.
     expect(screen.queryByText(/Totals/)).toBeNull();
+    // A job's status prints as its word, never the raw enum.
+    expect(screen.getByText("Completed")).toBeTruthy();
+    expect(screen.queryByText("COMPLETED")).toBeNull();
   });
 });

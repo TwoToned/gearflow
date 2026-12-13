@@ -210,13 +210,21 @@ export function useModelAssetVerbs({ orgId, kind, targets, modelName, labels, on
   const out = (ids: string[]) => ids.filter((id) => byId.get(id)?.status === "CHECKED_OUT");
   const retire = (ids: string[]) => (may.update ? () => void retireMany(ids.map(rowOf)) : undefined);
 
+  /** A bulk row's off-stock counts and the verbs that put them back (absent unless held and permitted). */
+  function backOnStockVerbs(id: string, tag: string) {
+    const t = byId.get(id);
+    const missing = (t && "missingQuantity" in t ? t.missingQuantity : 0) ?? 0;
+    const damaged = (t && "damagedQuantity" in t ? t.damagedQuantity : 0) ?? 0;
+    const verb = (held: number, bucket: BackOnStockBucket) => (may.bulk && held > 0 ? () => backOnStock.open({ id, tag, held, bucket }) : undefined);
+    return { missing, damaged, onMarkFound: verb(missing, "missing"), onMarkRepaired: verb(damaged, "damaged") };
+  }
+
   function rowMenu(id: string, jobId: string | undefined): ActionMenuSpec {
     const t = byId.get(id);
-    const missing = t && "missingQuantity" in t ? t.missingQuantity : 0;
-    const damaged = t && "damagedQuantity" in t ? t.damagedQuantity : 0;
     const tag = t?.assetTag ?? id;
+    const { missing, damaged, onMarkFound, onMarkRepaired } = backOnStockVerbs(id, tag);
     return buildModelAssetActions(
-      { kind, tag: t?.assetTag ?? id, status: t?.status, hasJob: !!jobId, missing, damaged },
+      { kind, tag, status: t?.status, hasJob: !!jobId, missing, damaged },
       {
         onOpen: () => router.push(openHref(kind, id)),
         onEdit: may.update ? () => router.push(editHref(kind, id, t?.modelId)) : undefined,
@@ -227,8 +235,8 @@ export function useModelAssetVerbs({ orgId, kind, targets, modelName, labels, on
         onForceReturn: may.checkIn ? open("force", [id]) : undefined,
         onRetire: retire([id]),
         onReinstate: may.update ? () => void reinstateMany([rowOf(id)]) : undefined,
-        onMarkFound: may.bulk && missing > 0 ? () => backOnStock.open({ id, tag, held: missing, bucket: "missing" }) : undefined,
-        onMarkRepaired: may.bulk && damaged > 0 ? () => backOnStock.open({ id, tag, held: damaged, bucket: "damaged" }) : undefined,
+        onMarkFound,
+        onMarkRepaired,
       },
     );
   }

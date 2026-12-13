@@ -1356,6 +1356,17 @@ function flippedBulkQuantity(u: { quantity?: number; returnedQuantity?: number }
 /** A bulk unit a reverse flipped: the shelf quantity it moves and the off-stock counts its wiped return record held. */
 type BulkFlip = { bulkAssetId: string; quantity: number; missing: number; damaged: number };
 
+/** The flip wipes the return record, so the off-stock counts it held are reported for the caller to restore. */
+function bulkFlipOf(
+  u: { quantity?: number; returnedQuantity?: number; missingQuantity?: number; damagedQuantity?: number },
+  bulkAssetId: string,
+  toStatus: "CONFIRMED" | "CHECKED_OUT",
+  wipesReturn: boolean,
+): BulkFlip {
+  const held = (n: number | undefined) => (wipesReturn ? (n ?? 0) : 0);
+  return { bulkAssetId, quantity: flippedBulkQuantity(u, toStatus), missing: held(u.missingQuantity), damaged: held(u.damagedQuantity) };
+}
+
 async function flipLineUnits(
   ctx: Ctx,
   p: {
@@ -1384,13 +1395,7 @@ async function flipLineUnits(
   for (const u of toFlip) {
     await ctx.db.patch(u._id, flipPatch(p));
     if (u.assetId) assetIds.push(u.assetId);
-    // The flip wipes the return record, so the off-stock counts it held are reported for the caller to restore.
-    if (u.bulkAssetId) {
-      bulkFlips.push({
-        bulkAssetId: u.bulkAssetId, quantity: flippedBulkQuantity(u, p.toStatus),
-        missing: wipesReturn ? (u.missingQuantity ?? 0) : 0, damaged: wipesReturn ? (u.damagedQuantity ?? 0) : 0,
-      });
-    }
+    if (u.bulkAssetId) bulkFlips.push(bulkFlipOf(u, u.bulkAssetId, p.toStatus, wipesReturn));
   }
   if (assetIds.length > 0) await setAssetsStatus(ctx, assetIds, p.assetStatus, p.locationId, p.clearLoc, p.now);
   return { flipped: toFlip.length, assetIds, bulkFlips };

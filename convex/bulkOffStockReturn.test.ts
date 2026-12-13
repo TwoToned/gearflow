@@ -153,11 +153,8 @@ describe("damaged bulk returns come off stock", () => {
     const { unreturnItemsCore } = await import("./warehouseOps");
     await t.run((ctx) => unreturnItemsCore(ctx, { organizationId: ORG, projectId: "p1", userId: "user_1", items: [{ lineItemId: "bl" }], now: NOW }));
     b = await bulk(t);
-    expect(b?.totalQuantity).toBe(20);
-    expect(b?.damagedQuantity ?? 0).toBe(0);
-    expect(b?.missingQuantity ?? 0).toBe(0);
-    expect(b?.availableQuantity).toBe(10);
-    expect((await unit(t))?.damagedQuantity ?? 0).toBe(0);
+    expect(b).toMatchObject({ totalQuantity: 20, availableQuantity: 10 });
+    expect([b?.damagedQuantity, b?.missingQuantity, (await unit(t))?.damagedQuantity]).toEqual([undefined, undefined, undefined]);
   });
 
   test("Move to Prepped puts damaged back on total and the shelf", async () => {

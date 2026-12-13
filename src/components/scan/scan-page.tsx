@@ -218,7 +218,8 @@ function ScanPageBody({ session, held, mode }: { session: Session; held: ScanMod
     onToggleSounds: model.feedback.toggle, onClearScan: session.clear, onOpen: open,
     onClearLastScans: () => lastScans.clear(mode),
   });
-  const primary = <HeadPrimary primary={primaryFor(mode, model, mx)} onScan={focusDock} />;
+  const savePrimary = primaryFor(mode, model, mx);
+  const primary = <HeadPrimary primary={savePrimary} onScan={focusDock} />;
   const scanAgain = () => {
     session.clear();
     focusDock();
@@ -292,7 +293,9 @@ function ScanPageBody({ session, held, mode }: { session: Session; held: ScanMod
         }}
       />
 
-      {isMobile ? (
+      {/* Phone: the bar exists only once there is something to save; a bare `Scan` here doubled the bottom nav's Scan
+          and the dock's own camera button. */}
+      {isMobile && savePrimary ? (
         <PinnedAboveBottomNav>
           <div className="flex justify-end rounded-[var(--r)] bg-paper/95 p-2 shadow-[var(--sh-card)]">{primary}</div>
         </PinnedAboveBottomNav>

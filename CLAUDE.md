@@ -1073,7 +1073,9 @@ return write. A MISSING or DAMAGED count of standalone bulk comes OFF `bulkAsset
 is recorded as `missingQuantity` / `damagedQuantity` on the bulk asset and the job's unit; `convex/lib/bulkOffStock.ts` is
 the ONLY writer, and any new path that wipes a bulk unit's return record must hand both counts back through
 `applyBulkFlipAvailability`. `Mark found…` / `Mark repaired…` (`bulkAssetsWrites.markFoundNative` / `markRepairedNative`)
-put them back; the Undo is the existing `undoUpdateNative`. FEATUREDOCS/12, 08.
+put them back; the Undo is the existing `undoUpdateNative`. A post-hoc condition correction on a bulk unit moves its WHOLE
+returned count (`rebucketReturnedBulkUnit`, so the floor's correct-back Undo stays exact) and refuses a unit received as a mixed
+count (`RETURN_SPLIT_BY_COUNT`). FEATUREDOCS/12, 08.
 
 ### Off-inventory units — the counter is the truth, demand goes through `stockBackedQty`
 "Prep as custom item" (FEATUREDOCS/12) lets a leftover unit of an overbooked serialised line stay on the line (price/docs unchanged) with no serial and no stock held. Three rules:

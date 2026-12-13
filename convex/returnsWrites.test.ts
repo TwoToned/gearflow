@@ -256,6 +256,75 @@ describe("correctReturnConditionNative", () => {
   });
 });
 
+// A bulk unit's condition correction moves its WHOLE returned quantity between the shelf and the off-stock
+// buckets (bulkOffStock.ts), so the floor's Undo (the same mutation back to the previous condition) is exact.
+// A unit received as a mixed count has no single condition to swap and is refused.
+describe("correctReturnConditionNative on bulk stock", () => {
+  async function seedBulkReturned(t: T, unit: { returned: number; missing?: number; damaged?: number; condition: string }, opts: { isKitChild?: boolean } = {}) {
+    await member(t, "member");
+    await seedProject(t, "p1");
+    const held = (unit.missing ?? 0) + (unit.damaged ?? 0);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("models", { id: "m1", organizationId: ORG, name: "Mic belt", createdAt: NOW, updatedAt: NOW });
+      await ctx.db.insert("bulkAssets", {
+        id: "ba1", organizationId: ORG, assetTag: "BELT", modelId: "m1", isActive: true, status: "ACTIVE",
+        totalQuantity: 20 - held, availableQuantity: 20 - held,
+        ...(unit.missing ? { missingQuantity: unit.missing } : {}), ...(unit.damaged ? { damagedQuantity: unit.damaged } : {}),
+      });
+      await ctx.db.insert("projectLineItems", { ...baseLine("bl", "p1", { bulkAssetId: "ba1", quantity: unit.returned, isKitChild: opts.isKitChild ?? false }), status: "RETURNED" });
+      await ctx.db.insert("projectLineItemUnits", {
+        id: "bu1", organizationId: ORG, lineItemId: "bl", ordinal: 0, bulkAssetId: "ba1", quantity: unit.returned, returnedQuantity: unit.returned,
+        status: "RETURNED", returnCondition: unit.condition as never, createdAt: NOW, updatedAt: NOW,
+        ...(unit.missing ? { missingQuantity: unit.missing } : {}), ...(unit.damaged ? { damagedQuantity: unit.damaged } : {}),
+      });
+    });
+  }
+  const correct = (t: T, returnCondition: "GOOD" | "DAMAGED" | "MISSING", auditId = "c1") =>
+    t.withIdentity(asUser(ORG)).mutation(api.returnsWrites.correctReturnConditionNative, {
+      orgId: ORG, lineItemId: "bl", unitId: "bu1", returnCondition, auditId, now: NOW, actor: SPOOF,
+    });
+  const bulk = (t: T) => t.run(async (ctx) => ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", "ba1")).unique());
+
+  test("GOOD → DAMAGED takes the unit off the shelf and the total; back to GOOD restores it exactly", async () => {
+    const t = makeT();
+    await seedBulkReturned(t, { returned: 4, condition: "GOOD" });
+    await correct(t, "DAMAGED");
+    let b = await bulk(t);
+    expect(b).toMatchObject({ totalQuantity: 16, availableQuantity: 16, damagedQuantity: 4 });
+    expect((await unitById(t, "bu1"))?.damagedQuantity).toBe(4);
+    await correct(t, "GOOD", "c2");
+    b = await bulk(t);
+    expect(b).toMatchObject({ totalQuantity: 20, availableQuantity: 20 });
+    expect([b?.damagedQuantity, (await unitById(t, "bu1"))?.damagedQuantity]).toEqual([undefined, undefined]);
+  });
+
+  test("DAMAGED → MISSING moves the count between buckets without touching the shelf", async () => {
+    const t = makeT();
+    await seedBulkReturned(t, { returned: 3, damaged: 3, condition: "DAMAGED" });
+    await correct(t, "MISSING");
+    const b = await bulk(t);
+    expect(b).toMatchObject({ totalQuantity: 17, availableQuantity: 17, missingQuantity: 3 });
+    expect(b?.damagedQuantity).toBeUndefined();
+    const u = await unitById(t, "bu1");
+    expect([u?.missingQuantity, u?.damagedQuantity, u?.returnCondition]).toEqual([3, undefined, "MISSING"]);
+  });
+
+  test("a unit received as a mixed count is refused, changing nothing", async () => {
+    const t = makeT();
+    await seedBulkReturned(t, { returned: 10, missing: 1, condition: "MISSING" });
+    await expect(correct(t, "GOOD")).rejects.toThrow(/received by count/i);
+    expect(await bulk(t)).toMatchObject({ totalQuantity: 19, availableQuantity: 19, missingQuantity: 1 });
+  });
+
+  test("a kit-child bulk line keeps the legacy behaviour (condition only)", async () => {
+    const t = makeT();
+    await seedBulkReturned(t, { returned: 4, condition: "GOOD" }, { isKitChild: true });
+    await correct(t, "DAMAGED");
+    expect(await bulk(t)).toMatchObject({ totalQuantity: 20, availableQuantity: 20 });
+    expect((await unitById(t, "bu1"))?.returnCondition).toBe("DAMAGED");
+  });
+});
+
 // Phase 4: the floor's Undo for a bulk-tag return reverses exactly the
 // allocations this call returned, through the existing `unreturnItems`.
 describe("returnBulkNative allocations + Undo", () => {

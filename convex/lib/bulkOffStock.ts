@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
 import { bumpBulkCounters } from "./counters";
 import { bulkStatusForTotal } from "./saleStock";
+import { adjustBulkAvailability } from "./inventory";
 
 /**
  * Bulk stock that came back MISSING or DAMAGED on a job return — the ONE writer of
@@ -69,4 +70,57 @@ export async function takeBulkOffStock(ctx: MutationCtx, orgId: string, bulkAsse
 export async function restoreBulkOffStock(ctx: MutationCtx, orgId: string, bulkAssetId: string, n: number, bucket: OffStockBucket, opts: { toShelf: boolean }): Promise<void> {
   if (n <= 0) return;
   await moveTotal(ctx, orgId, bulkAssetId, bucket, { total: n, bucket: -n, available: opts.toShelf ? n : 0 });
+}
+
+type ReturnedBulkUnit = { quantity?: number; returnedQuantity?: number; missingQuantity?: number; damagedQuantity?: number };
+type Condition = "GOOD" | "DAMAGED" | "MISSING";
+
+/**
+ * The single condition a returned bulk unit's WHOLE returned quantity came back in, or null when it was
+ * received as a mixed count (9 good + 1 missing): such a unit has no one condition to correct.
+ */
+export function uniformReturnCondition(u: ReturnedBulkUnit): Condition | null {
+  const returned = u.returnedQuantity ?? 0;
+  const missing = u.missingQuantity ?? 0;
+  const damaged = u.damagedQuantity ?? 0;
+  if (missing === returned && damaged === 0) return "MISSING";
+  if (damaged === returned && missing === 0) return "DAMAGED";
+  if (missing === 0 && damaged === 0) return "GOOD";
+  return null;
+}
+
+/**
+ * A post-hoc condition correction on a returned standalone bulk unit (`returnsWrites.correctReturnConditionNative`):
+ * the WHOLE returned quantity moves to `to` — between the shelf and the missing / damaged buckets — so correcting
+ * back to the previous condition (the floor's Undo) is exact. Refuses a unit received as a mixed count
+ * (`RETURN_SPLIT_BY_COUNT`), changing nothing. Returns the unit's new bucket counts for the caller's patch.
+ */
+export async function rebucketReturnedBulkUnit(
+  ctx: MutationCtx,
+  orgId: string,
+  bulkAssetId: string,
+  unit: ReturnedBulkUnit,
+  to: Condition,
+): Promise<{ missingQuantity: number | undefined; damagedQuantity: number | undefined }> {
+  const from = uniformReturnCondition(unit);
+  if (from === null) {
+    throw new ConvexError({
+      code: "RETURN_SPLIT_BY_COUNT",
+      message: "This was received by count (some good, some not), so it has no single outcome to change. Move it back to Out and receive it again with the right counts.",
+    });
+  }
+  const n = unit.returnedQuantity ?? 0;
+  const bucketTo = offStockBucketFor(to);
+  if (from !== to && n > 0) await moveWholeCount(ctx, orgId, bulkAssetId, n, offStockBucketFor(from), bucketTo);
+  const held = (b: OffStockBucket) => (bucketTo === b && n > 0 ? n : undefined);
+  return { missingQuantity: held("missing"), damagedQuantity: held("damaged") };
+}
+
+/** Move `n` from one place to another (null = the shelf): off the old bucket onto the total, then into the new one
+ *  off the total; the shelf moves only to or from GOOD. */
+async function moveWholeCount(ctx: MutationCtx, orgId: string, bulkAssetId: string, n: number, from: OffStockBucket | null, to: OffStockBucket | null) {
+  if (from) await restoreBulkOffStock(ctx, orgId, bulkAssetId, n, from, { toShelf: to === null });
+  if (!to) return;
+  if (!from) await adjustBulkAvailability(ctx, orgId, [{ bulkAssetId, delta: -n }]);
+  await takeBulkOffStock(ctx, orgId, bulkAssetId, n, to);
 }

@@ -799,12 +799,14 @@ back GOOD is re-consumed from the shelf), on the shelf for an un-deploy. Found o
 `Mark repaired…` on the model page's bulk row (FEATUREDOCS/08). Kit members and accessories keep the old
 behaviour (their bulk goes back to the shelf whatever the condition).
 
-### Known gap — correcting a bulk return's condition moves no stock
-`returnsWrites.correctReturnConditionNative` (the floor's "correct the outcome") re-stamps a returned unit's
-`returnCondition` and, for a serialised unit, its asset status, but leaves bulk stock alone: correcting a bulk
-return from GOOD to DAMAGED (or back) does not move the count on or off the total. A bulk unit holds ONE worst
-condition over a mixed split (9 good + 1 missing reads MISSING), so there is no exact "which count changed" to
-move. Fix by receiving it the right way (Move to Out, then Receive with the right counts).
+### Correcting a bulk return's condition moves the stock
+`returnsWrites.correctReturnConditionNative` (the floor's "correct the outcome") on a returned standalone bulk unit
+moves its WHOLE returned count to the new condition through the same writer (`rebucketReturnedBulkUnit` in
+`convex/lib/bulkOffStock.ts`): GOOD → DAMAGED / MISSING takes it off the shelf and the total, back to GOOD restores
+it, DAMAGED ↔ MISSING moves it between the buckets. Moving the whole count is what keeps the floor's Undo (the same
+mutation back to the previous condition) exact. A unit received as a mixed count (9 good + 1 missing,
+`uniformReturnCondition` = null) has no single outcome and is refused (`RETURN_SPLIT_BY_COUNT`, changing nothing):
+Move to Out and Receive again with the right counts. Kit members keep the old behaviour (condition only).
 
 ### Nav
 Sidebar: the "Returns" sub-item under Warehouse opens `/warehouse?mode=returning`

@@ -79,13 +79,11 @@ export function DetailPageLayout({
  *
  * Distinct from DetailPageLayout (which owns the title/header row): a
  * detail page's header sits above, this 2-column body sits below it.
- * Compose with DetailMain + DetailSidebar:
+ * Compose with DetailMain beside the page's own rail (the job's `JobContextRail`):
  *
  *   <DetailLayout>
  *     <DetailMain>{tabs / content}</DetailMain>
- *     <DetailSidebar>
- *       <SidebarSection title="…">…</SidebarSection>
- *     </DetailSidebar>
+ *     <JobContextRail … />
  *   </DetailLayout>
  */
 export function DetailLayout({
@@ -111,24 +109,6 @@ export function DetailMain({
   className?: string;
 }) {
   return <div className={cn("min-w-0 flex-1", className)}>{children}</div>;
-}
-
-/**
- * Sidebar (right) column of a DetailLayout — fixed 340px on `lg`, sticky
- * to the top while the main column scrolls.
- */
-export function DetailSidebar({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn("w-full space-y-4 lg:w-[340px] lg:shrink-0", className)}>
-      <div className="lg:sticky lg:top-4 space-y-4">{children}</div>
-    </div>
-  );
 }
 
 // ─── Form Page Layout ───────────────────────────────────────────
@@ -258,7 +238,7 @@ interface SidebarSectionProps {
 }
 
 /**
- * One block inside a DetailSidebar: a SectionHeader plus content, with a
+ * One block of a detail page's side column: a SectionHeader plus content, with a
  * bottom divider separating it from the next block.
  */
 export function SidebarSection({

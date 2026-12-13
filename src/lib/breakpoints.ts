@@ -10,7 +10,6 @@ export const PHONE_MAX = 859;
 export const TABLET_MAX = 1023;
 
 export const PHONE_MEDIA_QUERY = `(max-width: ${PHONE_MAX}px)`;
-export const TABLET_MEDIA_QUERY = `(max-width: ${TABLET_MAX}px)`;
 
 /**
  * Where the sidebar is the 72px icon rail (D67, widened for iPad landscape): every screen up to TABLET_MAX, and a

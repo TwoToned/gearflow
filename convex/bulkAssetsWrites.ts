@@ -16,6 +16,7 @@ import { assetHistoryReason, assetHistoryText } from "./lib/assetHistory";
 import { bulkStatusForTotal } from "./lib/saleStock";
 import { assertNoRetireBypass } from "./lib/assetRetire";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
+import { restoreBulkMissing } from "./lib/bulkMissing";
 
 /**
  * Native BULK-ASSET write mutations (Phase 3 browser-direct — replaces
@@ -331,7 +332,47 @@ export const undoRetireNative = mutation({
   },
 });
 
+/** The fields `Mark found…` moves (its audit row is the snapshot `undoUpdateNative` reverses). */
+const FOUND_FIELDS = ["totalQuantity", "availableQuantity", "missingQuantity", "status"] as const;
+
+/**
+ * `Mark found…`: `quantity` of this bulk's missing units (a MISSING job return took them off stock,
+ * `lib/bulkMissing.ts`) turned up, so they go back on the total AND the shelf. Audited with the
+ * exact-Undo snapshot; its Undo is `undoUpdateNative` (ids only), never a second reverse.
+ */
+export const markFoundNative = mutation({
+  returns: v.object({ id: v.string(), undoable: v.boolean() }),
+  args: { id: v.string(), orgId: v.string(), quantity: v.number(), now: v.number(), actor: actorValidator, auditId: v.string() },
+  handler: async (ctx, a) => {
+    await assertWritesEnabled(ctx, "bulkAsset");
+    await enforceBrowserWriteLimit(ctx);
+    await requireOrgPermission(ctx, a.orgId, "bulkAsset", "update");
+    const actor = await resolveActor(ctx, a.actor);
+    assertNumRange(a.quantity, "quantity", { min: 1, integer: true });
+
+    const before = await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
+    if (!before || before.organizationId !== a.orgId) throw new ConvexError("Bulk asset not found");
+    const missing = before.missingQuantity ?? 0;
+    if (a.quantity > missing) {
+      throw new ConvexError({ code: "NOT_MISSING", message: `Only ${missing} of ${before.assetTag} ${missing === 1 ? "is" : "are"} missing.` });
+    }
+
+    await restoreBulkMissing(ctx, a.orgId, a.id, a.quantity, { toShelf: true });
+    const after = await ctx.db.get(before._id);
+    await ctx.db.patch(before._id, { updatedAt: a.now });
+    const diff = diffFields(before, after ?? before, FOUND_FIELDS);
+    if (!diff) return { id: a.id, undoable: false };
+    await recordFieldEdit(ctx, {
+      orgId: a.orgId, entityType: "bulkAsset", entityId: a.id, entityName: before.assetTag, auditId: a.auditId, actor, now: a.now,
+      summary: `Found ${a.quantity} missing ${before.assetTag}`, diff,
+    });
+    return { id: a.id, undoable: true };
+  },
+});
+
 export const agentOps: AgentOpsAnnotations = {
+  // Puts missing stock back on the bookable total (stock-affecting), so `high`.
+  markFoundNative: { danger: "high" },
   // Makes retired stock bookable again (stock-affecting), so `high`.
   reinstateNative: { danger: "high" },
   undoRetireNative: { danger: "medium" },

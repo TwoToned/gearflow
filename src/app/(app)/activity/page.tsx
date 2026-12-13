@@ -184,7 +184,7 @@ function useActivityColumns(): ColumnDef<AnyLog>[] {
       accessorKey: "entityType",
       filterable: true,
       filterType: "enum",
-      responsiveHide: "md",
+      responsiveHide: "lg",
       // The summary already names the thing ("Created Pickup service …"); a phone card does not repeat it.
       mobile: "hidden",
       filterOptions: Object.entries(entityTypeLabels).map(([value, label]) => ({ value, label })),
@@ -201,7 +201,7 @@ function useActivityColumns(): ColumnDef<AnyLog>[] {
       sortable: false,
       mobile: "title",
       cell: (row) => (
-        <span className="block text-sm md:max-w-[300px] md:truncate">{row.summary}</span>
+        <span className="block text-sm md:max-w-[220px] md:truncate lg:max-w-[300px]">{row.summary}</span>
       ),
     },
     {

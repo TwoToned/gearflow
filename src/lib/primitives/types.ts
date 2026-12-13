@@ -341,6 +341,12 @@ export interface FactColumn {
   /** Desktop: extra classes on the column's header and cells (a min width, e.g. `min-w-24`). */
   className?: string;
   /**
+   * Desktop: drop this column below `lg` (the 72px-rail tablet range, an iPad in portrait at 820px), where the
+   * full set no longer fits beside the rail. For a secondary fact the row's own page also shows; never the money
+   * or the status.
+   */
+  hideOnTablet?: boolean;
+  /**
    * The cell is a bare COUNT of this noun (`open order`): a phone, which has no header beside it, folds it as
    * `2 open orders`, never a lone `2`. Explicit, because a bare number can be an id too (a job number).
    */

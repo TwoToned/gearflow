@@ -169,7 +169,7 @@ export function jobFilters(
 export const JOB_COLUMNS: FactColumn[] = [
   { id: "status", header: "Status", sortKey: "status", nowrap: true },
   { id: "dates", header: "Dates", sortKey: "rentalStartDate", nowrap: true },
-  { id: "type", header: "Type", sortKey: "type", nowrap: true },
+  { id: "type", header: "Type", sortKey: "type", nowrap: true, hideOnTablet: true },
   { id: "total", header: "Total", align: "end", sortKey: "total", nowrap: true },
   // Opt-in from the page ⋯ › Columns.
   { id: "pm", header: "PM", optional: true },

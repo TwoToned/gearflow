@@ -22,7 +22,7 @@ import { buildModelAssetActions, buildModelAssetBulkActions } from "@/lib/row-ac
 import { showError } from "@/lib/show-error";
 import { useCanDo } from "@/lib/use-permissions";
 import type { ModelAsset, ModelBulk } from "./use-model-record";
-import { MarkFoundDialog } from "./mark-found-dialog";
+import { BackOnStockDialog, type BackOnStockBucket } from "./back-on-stock-dialog";
 
 type Kind = "serialized" | "bulk";
 type Target = ModelAsset | ModelBulk;
@@ -88,32 +88,40 @@ function useBatchWrites({ byId, onChanged }: Names) {
   return { move, schedule, forceReturn };
 }
 
-type FoundTarget = { id: string; tag: string; missing: number };
+type BackOnStockTarget = { id: string; tag: string; held: number; bucket: BackOnStockBucket };
 
-/** `Mark found…` on bulk stock: ONE write, ONE toast whose Undo is the existing exact `undoUpdate` (ids only). */
-function useMarkFound(onChanged: () => void) {
+const BACK_ON_STOCK_TOAST: Record<BackOnStockBucket, { undone: string; error: string }> = {
+  missing: { undone: "missing again", error: "Couldn't mark them found" },
+  damaged: { undone: "damaged again", error: "Couldn't mark them repaired" },
+};
+
+/** `Mark found…` / `Mark repaired…` on bulk stock: ONE write, ONE toast whose Undo is the existing exact `undoUpdate` (ids only). */
+function useBackOnStock(onChanged: () => void) {
   const bulk = useBulkAssetWrites();
-  const [target, setTarget] = useState<FoundTarget | null>(null);
+  const [target, setTarget] = useState<BackOnStockTarget | null>(null);
   const [pending, setPending] = useState(false);
   const confirm = async (count: number) => {
     if (!target) return;
     setPending(true);
+    const words = BACK_ON_STOCK_TOAST[target.bucket];
     try {
-      const r = await bulk.markFound(target.id, count);
+      const r = target.bucket === "missing" ? await bulk.markFound(target.id, count) : await bulk.markRepaired(target.id, count);
       onChanged();
       announceListWrite({
         title: `${count} ${target.tag} back on the shelf`,
-        undoneTitle: `${count} ${target.tag} missing again`,
+        undoneTitle: `${count} ${target.tag} ${words.undone}`,
         performUndo: r.undoable ? async () => { await bulk.undoUpdate(target.id, r.auditId); onChanged(); } : undefined,
       });
       setTarget(null);
     } catch (e) {
-      showError(e, { fallbackTitle: "Couldn't mark them found" });
+      showError(e, { fallbackTitle: words.error });
     } finally {
       setPending(false);
     }
   };
-  const dialog = target ? <MarkFoundDialog tag={target.tag} missing={target.missing} pending={pending} onConfirm={(n) => void confirm(n)} onCancel={() => setTarget(null)} /> : null;
+  const dialog = target
+    ? <BackOnStockDialog bucket={target.bucket} tag={target.tag} held={target.held} pending={pending} onConfirm={(n) => void confirm(n)} onCancel={() => setTarget(null)} />
+    : null;
   return { open: setTarget, dialog };
 }
 
@@ -195,7 +203,7 @@ export function useModelAssetVerbs({ orgId, kind, targets, modelName, labels, on
   const byId = useMemo(() => new Map(targets.map((t) => [t.id, t])), [targets]);
   const { retireMany, reinstateMany } = useRetireAssets({ onChanged });
   const batch = useBatchWrites({ byId, onChanged });
-  const found = useMarkFound(onChanged);
+  const backOnStock = useBackOnStock(onChanged);
 
   const rowOf = (id: string) => ({ id, tag: byId.get(id)?.assetTag ?? id, kind, status: byId.get(id)?.status as string | undefined });
   const open = (k: DialogKind, ids: string[]) => () => setDialog({ kind: k, ids });
@@ -205,8 +213,10 @@ export function useModelAssetVerbs({ orgId, kind, targets, modelName, labels, on
   function rowMenu(id: string, jobId: string | undefined): ActionMenuSpec {
     const t = byId.get(id);
     const missing = t && "missingQuantity" in t ? t.missingQuantity : 0;
+    const damaged = t && "damagedQuantity" in t ? t.damagedQuantity : 0;
+    const tag = t?.assetTag ?? id;
     return buildModelAssetActions(
-      { kind, tag: t?.assetTag ?? id, status: t?.status, hasJob: !!jobId, missing },
+      { kind, tag: t?.assetTag ?? id, status: t?.status, hasJob: !!jobId, missing, damaged },
       {
         onOpen: () => router.push(openHref(kind, id)),
         onEdit: may.update ? () => router.push(editHref(kind, id, t?.modelId)) : undefined,
@@ -217,7 +227,8 @@ export function useModelAssetVerbs({ orgId, kind, targets, modelName, labels, on
         onForceReturn: may.checkIn ? open("force", [id]) : undefined,
         onRetire: retire([id]),
         onReinstate: may.update ? () => void reinstateMany([rowOf(id)]) : undefined,
-        onMarkFound: may.bulk && missing > 0 ? () => found.open({ id, tag: t?.assetTag ?? id, missing }) : undefined,
+        onMarkFound: may.bulk && missing > 0 ? () => backOnStock.open({ id, tag, held: missing, bucket: "missing" }) : undefined,
+        onMarkRepaired: may.bulk && damaged > 0 ? () => backOnStock.open({ id, tag, held: damaged, bucket: "damaged" }) : undefined,
       },
     );
   }
@@ -238,7 +249,7 @@ export function useModelAssetVerbs({ orgId, kind, targets, modelName, labels, on
   const dialogs = (
     <>
       <VerbDialogs dialog={dialog} close={() => setDialog(null)} byId={byId} orgId={orgId} modelName={modelName} labels={labels} onChanged={onChanged} batch={batch} />
-      {found.dialog}
+      {backOnStock.dialog}
     </>
   );
   return { rowMenu, bulkActions, dialogs };

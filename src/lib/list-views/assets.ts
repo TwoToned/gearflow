@@ -215,6 +215,8 @@ export interface AssetSource {
   availableQuantity?: number;
   /** Bulk stock reported missing on a job return, off the total until found (absent = none). */
   missingQuantity?: number;
+  /** Bulk stock returned damaged on a job, off the total until repaired (absent = none). */
+  damagedQuantity?: number;
   tags?: string[] | null;
   replacementCost?: number | null;
   purchasePrice?: number | null;
@@ -293,12 +295,13 @@ function bulkFacts(a: AssetSource): Record<string, Fact> {
   return facts;
 }
 
-/** `job overdue` (red) after the tag for a unit still out on a job past its end date; `n missing` (red) on bulk
- *  stock a job return reported missing (it is off the total until `Mark found…`). */
+/** `job overdue` (red) after the tag for a unit still out on a job past its end date; `n missing` / `n damaged`
+ *  (red) on bulk stock a job return took off the total (until `Mark found…` / `Mark repaired…`). */
 function rowFlags(a: AssetSource, extras: AssetExtras): LineRowData["flags"] {
   const flags: NonNullable<LineRowData["flags"]> = [];
   if (extras.job?.overdue) flags.push({ label: "job overdue", tone: "error" });
   if ((a.missingQuantity ?? 0) > 0) flags.push({ label: `${a.missingQuantity} missing`, tone: "error" });
+  if ((a.damagedQuantity ?? 0) > 0) flags.push({ label: `${a.damagedQuantity} damaged`, tone: "error" });
   return flags.length > 0 ? flags : undefined;
 }
 

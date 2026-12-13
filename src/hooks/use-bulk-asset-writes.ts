@@ -28,6 +28,7 @@ export function useBulkAssetWrites() {
   const undoUpdateM = useMutation(api.bulkAssetsWrites.undoUpdateNative);
   const undoRetireM = useMutation(api.bulkAssetsWrites.undoRetireNative);
   const markFoundM = useMutation(api.bulkAssetsWrites.markFoundNative);
+  const markRepairedM = useMutation(api.bulkAssetsWrites.markRepairedNative);
 
   const actor = () => ({ userId: session?.user.id ?? "", userName: session?.user.name ?? "" });
   const requireOrg = (): string => {
@@ -93,6 +94,13 @@ export function useBulkAssetWrites() {
       const org = requireOrg();
       const auditId = createId();
       const r = await markFoundM({ id, orgId: org, quantity, now: Date.now(), actor: actor(), auditId });
+      return { ...r, auditId };
+    },
+    /** `Mark repaired…`: `quantity` damaged units back on the total and the shelf. Its Undo is `undoUpdate(id, auditId)`. */
+    markRepaired: async (id: string, quantity: number): Promise<{ id: string; undoable: boolean; auditId: string }> => {
+      const org = requireOrg();
+      const auditId = createId();
+      const r = await markRepairedM({ id, orgId: org, quantity, now: Date.now(), actor: actor(), auditId });
       return { ...r, auditId };
     },
   };

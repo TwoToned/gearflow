@@ -23,6 +23,12 @@ const SPLIT_ROWS: Array<{ key: keyof SplitCounts; label: string }> = [
   { key: "missing", label: "Missing" },
 ];
 
+/** Which off-stock counts the split has, and what puts each back. */
+function offStockNote(c: SplitCounts): string {
+  if (c.damaged > 0 && c.missing > 0) return "Damaged and missing ones come off stock until they are marked repaired or found.";
+  return c.damaged > 0 ? "Damaged ones come off stock until they are marked repaired." : "Missing ones come off stock until they are marked found.";
+}
+
 const NOTES_PLACEHOLDER = "Notes about damage or missing items...";
 
 /**
@@ -32,7 +38,8 @@ const NOTES_PLACEHOLDER = "Notes about damage or missing items...";
  * selection, or (`scanDefault`) to set what the dock's received scans are saved as.
  *
  * `split`: ONE line with several units still out is answered by COUNT instead (Good starts at all of them;
- * whatever is not counted stays Out for later; a Missing count of bulk stock comes off stock until found).
+ * whatever is not counted stays Out for later; a Damaged or Missing count of bulk stock comes off stock until
+ * it is marked repaired / found).
  */
 export function ReturnCheckDialog({
   count, scanDefault = false, initial, split, onConfirm, onConfirmSplit, onCancel,
@@ -128,7 +135,7 @@ function SplitReturnDialog({ target, onConfirm, onCancel }: { target: SplitTarge
             {stillOut < 0 ? `${-stillOut} more than are out` : `Still out ${stillOut}`}
           </p>
         </div>
-        {counts.missing > 0 && <p className="text-caption text-muted">Missing ones come off stock until they are marked found.</p>}
+        {target.offStock && bad && <p className="text-caption text-muted">{offStockNote(counts)}</p>}
         {bad && (
           <Textarea aria-label="Notes about damage or missing items" placeholder={NOTES_PLACEHOLDER} value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="text-ui-text" />
         )}

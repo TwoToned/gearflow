@@ -7,7 +7,8 @@ import { isKitParent, modelDisplayName, type LineItem } from "@/components/wareh
  * (one per non-zero condition; the server honours `quantity`). No new write.
  */
 export interface SplitCounts { good: number; damaged: number; missing: number }
-export interface SplitTarget { lineItemId: string; assetId?: string; name: string; out: number }
+/** `offStock`: a standalone bulk line, whose Damaged / Missing counts come off stock (bulkOffStock.ts on the server). */
+export interface SplitTarget { lineItemId: string; assetId?: string; name: string; out: number; offStock: boolean }
 
 const SPLIT_CONDITIONS = [
   ["good", "GOOD"],
@@ -23,7 +24,7 @@ export function returnSplitTarget(lineItems: readonly LineItem[], keys: readonly
   if (ids.size !== 1) return null;
   const li = lineItems.find((l) => l.id === [...ids][0]);
   if (!li || isKitParent(li)) return null;
-  return { lineItemId: li.id, assetId: li.assetId || undefined, name: modelDisplayName(li), out: keys.length };
+  return { lineItemId: li.id, assetId: li.assetId || undefined, name: modelDisplayName(li), out: keys.length, offStock: !!li.bulkAssetId && !li.isKitChild };
 }
 
 const total = (c: SplitCounts) => c.good + c.damaged + c.missing;

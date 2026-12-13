@@ -33,6 +33,14 @@ describe("model asset row menu", () => {
     expect(k(0)).not.toContain("found");
     expect(k(2, "serialized")).not.toContain("found");
   });
+  it("Mark repaired… only on bulk stock with something damaged", () => {
+    const withRepaired = { ...ctx, onMarkFound: () => {}, onMarkRepaired: () => {} };
+    const k = (damaged: number, missing = 0) =>
+      buildModelAssetActions({ kind: "bulk", tag: "B1", status: "ACTIVE", hasJob: false, missing, damaged }, withRepaired).items.map((i) => i.key);
+    expect(k(1)).toEqual(["open", "edit", "print", "repaired", "retire"]);
+    expect(k(1, 1)).toEqual(["open", "edit", "print", "found", "repaired", "retire"]);
+    expect(k(0)).not.toContain("repaired");
+  });
 });
 
 describe("model asset bulk bar", () => {

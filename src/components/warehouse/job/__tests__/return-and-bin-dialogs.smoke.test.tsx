@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ReturnCheckDialog } from "../return-check-dialog";
 import { BinCountDialog, validBinCount } from "../bin-count-dialog";
 
@@ -28,7 +28,7 @@ describe("ReturnCheckDialog (opened)", () => {
 });
 
 describe("ReturnCheckDialog split by count (one line, several out)", () => {
-  const target = { lineItemId: "bl", name: "Mic belt", out: 10 };
+  const target = { lineItemId: "bl", name: "Mic belt", out: 10, offStock: true };
   const open = (onConfirmSplit = vi.fn()) => {
     render(<ReturnCheckDialog count={10} initial={{ condition: "GOOD", notes: "" }} split={target} onConfirm={() => {}} onConfirmSplit={onConfirmSplit} onCancel={() => {}} />);
     return onConfirmSplit;
@@ -67,6 +67,16 @@ describe("ReturnCheckDialog split by count (one line, several out)", () => {
     fireEvent.change(screen.getByLabelText("Good"), { target: { value: "9" } });
     fireEvent.click(receive());
     expect(onConfirmSplit).toHaveBeenCalledWith({ good: 9, damaged: 0, missing: 0 }, "");
+  });
+
+  it("a damaged count of bulk says it comes off stock until repaired; a non-bulk line says nothing", () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "One more damaged" }));
+    expect(screen.getByText("Damaged ones come off stock until they are marked repaired.")).toBeTruthy();
+    cleanup();
+    render(<ReturnCheckDialog count={10} initial={{ condition: "GOOD", notes: "" }} split={{ ...target, offStock: false }} onConfirm={() => {}} onConfirmSplit={() => {}} onCancel={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "One more damaged" }));
+    expect(screen.queryByText(/come off stock/)).toBeNull();
   });
 });
 

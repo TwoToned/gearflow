@@ -1,4 +1,4 @@
-import { Archive, ArrowDown, ArrowUp, CalendarClock, Download, ExternalLink, MapPin, PackageCheck, Pencil, Printer, RotateCcw, Star, Trash2 } from "lucide-react";
+import { Archive, ArrowDown, ArrowUp, CalendarClock, Download, ExternalLink, MapPin, PackageCheck, Pencil, Printer, RotateCcw, Star, Trash2, Wrench } from "lucide-react";
 
 import type { ActionItem, ActionMenuSpec, BulkAction } from "@/lib/primitives/types";
 
@@ -18,6 +18,8 @@ export interface ModelAssetMenuRow {
   hasJob: boolean;
   /** Bulk stock reported missing on a job return (off the total until found). */
   missing?: number;
+  /** Bulk stock returned damaged on a job (off the total until repaired). */
+  damaged?: number;
 }
 
 export interface ModelAssetMenuCtx {
@@ -33,6 +35,8 @@ export interface ModelAssetMenuCtx {
   onReinstate?: () => void;
   /** Bulk stock only, while some is missing: `Mark found…` (its own count dialog, exact Undo). */
   onMarkFound?: () => void;
+  /** Bulk stock only, while some is damaged: `Mark repaired…` (its own count dialog, exact Undo). */
+  onMarkRepaired?: () => void;
 }
 
 /** `Open · Edit · Job · Move to… · Schedule service… · Print label · Force return… · Retire…`. */
@@ -49,6 +53,7 @@ const ASSET_ITEMS: [AssetVerb, MenuItem, ((r: ModelAssetMenuRow) => boolean)?][]
   ["onPrintLabel", { key: "print", label: "Print label", group: "documents", icon: Printer }],
   ["onForceReturn", { key: "force", label: "Force return…", group: "organise", icon: RotateCcw }, (r) => r.kind === "serialized" && r.status === "CHECKED_OUT"],
   ["onMarkFound", { key: "found", label: "Mark found…", group: "organise", icon: PackageCheck }, (r) => r.kind === "bulk" && (r.missing ?? 0) > 0],
+  ["onMarkRepaired", { key: "repaired", label: "Mark repaired…", group: "organise", icon: Wrench }, (r) => r.kind === "bulk" && (r.damaged ?? 0) > 0],
   ["onReinstate", { key: "reinstate", label: "Reinstate…", group: "organise", icon: RotateCcw }, (r) => r.status === "RETIRED"],
   // A unit that is out comes back first (the server refuses ASSET_CHECKED_OUT), so Retire is absent while it is out.
   ["onRetire", { key: "retire", label: "Retire…", group: "danger", icon: Archive, danger: true }, (r) => r.status !== "RETIRED" && r.status !== "CHECKED_OUT"],

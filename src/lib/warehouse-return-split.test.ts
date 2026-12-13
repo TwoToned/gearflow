@@ -8,7 +8,7 @@ const line = (over: Record<string, unknown> = {}) =>
 describe("returnSplitTarget", () => {
   it("one line with several units still out gets a split", () => {
     const keys = Array.from({ length: 10 }, (_, i) => `bl:${i}`);
-    expect(returnSplitTarget([line()], keys)).toEqual({ lineItemId: "bl", assetId: undefined, name: "Mic belt", out: 10 });
+    expect(returnSplitTarget([line()], keys)).toEqual({ lineItemId: "bl", assetId: undefined, name: "Mic belt", out: 10, offStock: true });
   });
   it("no split for one unit, two lines, a whole-line key or an accessory key", () => {
     expect(returnSplitTarget([line()], ["bl:0"])).toBeNull();

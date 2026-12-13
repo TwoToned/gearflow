@@ -85,6 +85,11 @@ describe("assets list config", () => {
     const b = { id: "b", assetTag: "BELT", modelId: "m", status: "ACTIVE", totalQuantity: 19, availableQuantity: 19, missingQuantity: 1 };
     expect(assetRowOf(b, "bulk", {}).flags).toEqual([{ label: "1 missing", tone: "error" }]);
   });
+
+  it("flags bulk stock a job return took off as damaged", () => {
+    const b = { id: "b", assetTag: "BELT", modelId: "m", status: "ACTIVE", totalQuantity: 18, availableQuantity: 18, missingQuantity: 1, damagedQuantity: 2 };
+    expect(assetRowOf(b, "bulk", {}).flags).toEqual([{ label: "1 missing", tone: "error" }, { label: "2 damaged", tone: "error" }]);
+  });
 });
 
 describe("Next due, shelf and Group", () => {

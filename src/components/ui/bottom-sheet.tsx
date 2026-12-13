@@ -56,29 +56,45 @@ export function BottomSheet({
           )}
           style={{ paddingBottom: "max(env(safe-area-inset-bottom), 12px)" }}
         >
-          {/* Handle + header: drag down to dismiss (swipe, like an iOS sheet). */}
-          <div {...dragProps} className="sticky top-0 z-10 shrink-0 cursor-grab select-none bg-elev active:cursor-grabbing">
-            <div aria-hidden="true" data-slot="grab-handle" className="mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-border" />
-            {titleAction ? (
-              <div className="flex items-center gap-2 pl-4 pr-2">
-                <DialogPrimitive.Title className="min-w-0 flex-1 truncate pb-1 pt-1 text-[13px] font-semibold text-muted">{title}</DialogPrimitive.Title>
-                {titleAction}
-              </div>
-            ) : (
-              <DialogPrimitive.Title className="px-4 pb-1 pt-1 text-[13px] font-semibold text-muted">
-                {title}
-              </DialogPrimitive.Title>
-            )}
-            {description && (
-              <DialogPrimitive.Description className="px-4 pb-1 text-[12px] text-muted">
-                {description}
-              </DialogPrimitive.Description>
-            )}
-          </div>
+          <SheetHead dragProps={dragProps} title={title} description={description} titleAction={titleAction} />
           <CloseContext.Provider value={close}>{children}</CloseContext.Provider>
         </DialogPrimitive.Content>
       </SheetPortal>
     </Sheet>
+  );
+}
+
+/** Handle + header: the grab zone (drag down to dismiss, like an iOS sheet), sticky so a scrolled sheet still swipes. */
+function SheetHead({
+  dragProps,
+  title,
+  description,
+  titleAction,
+}: {
+  dragProps: React.HTMLAttributes<HTMLDivElement>;
+  title: string;
+  description?: string;
+  titleAction?: React.ReactNode;
+}) {
+  return (
+    <div {...dragProps} className="sticky top-0 z-10 shrink-0 cursor-grab select-none bg-elev active:cursor-grabbing">
+      <div aria-hidden="true" data-slot="grab-handle" className="mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-border" />
+      {titleAction ? (
+        <div className="flex items-center gap-2 pl-4 pr-2">
+          <DialogPrimitive.Title className="min-w-0 flex-1 truncate pb-1 pt-1 text-[13px] font-semibold text-muted">{title}</DialogPrimitive.Title>
+          {titleAction}
+        </div>
+      ) : (
+        <DialogPrimitive.Title className="px-4 pb-1 pt-1 text-[13px] font-semibold text-muted">
+          {title}
+        </DialogPrimitive.Title>
+      )}
+      {description && (
+        <DialogPrimitive.Description className="px-4 pb-1 text-[12px] text-muted">
+          {description}
+        </DialogPrimitive.Description>
+      )}
+    </div>
   );
 }
 

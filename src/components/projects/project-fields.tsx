@@ -31,6 +31,7 @@ import {
 import { InlineNewClient, InlineNewLocation } from "./inline-create";
 import { DEFAULT_JOB_TYPE, defaultJobTypeKey, jobTypeOptions, type JobType } from "@/lib/project-type-labels";
 import { useJobTypes } from "@/hooks/use-job-types";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { fromDateStr, normalizeDate, shiftWindowWithRental, toDateStr } from "@/lib/project-form-dates";
 
 /**
@@ -312,13 +313,17 @@ export function ProjectFields({
 function JobFields({ form, state }: { form: UseFormReturn<ProjectFormValues>; state: ProjectFieldsState }) {
   const [quickClient, setQuickClient] = useState(false);
   const clientId = form.watch("clientId");
+  // Focus the name only where it starts empty (a new job) and never on a phone, where focusing raises the keyboard
+  // over the form before it has been read. The edit sheet used to land in the name with the keyboard up.
+  const isMobile = useIsMobile();
+  const focusName = !isMobile && !form.getValues("name");
   return (
     <div className="space-y-5">
       {/* Prototype §7c fieldsHtml: Name · code, Client · Contact, dates, Type · Managers, Tags. */}
       <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)]">
         <div data-tour-anchor="tour-project-name">
           <Field label="Name" required error={form.formState.errors.name?.message}>
-            <Input {...form.register("name")} placeholder="e.g. Summer Festival 2026" autoFocus />
+            <Input {...form.register("name")} placeholder="e.g. Summer Festival 2026" autoFocus={focusName} />
           </Field>
         </div>
         {!state.isTemplate && (

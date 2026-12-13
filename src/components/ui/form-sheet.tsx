@@ -86,7 +86,7 @@ function contentClass(isMobile: boolean, size: "wide" | "narrow") {
     "fixed z-50 flex flex-col overflow-hidden bg-elev text-ink shadow-[var(--sh-card),var(--lit)]",
     "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
     isMobile
-      ? "inset-x-0 bottom-0 h-[100dvh] rounded-t-[var(--radius)] border-2 border-b-0 border-border data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom [&_input]:text-base [&_textarea]:text-base"
+      ? "inset-x-0 bottom-0 rounded-t-[var(--radius)] border-2 border-b-0 border-border data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom [&_input]:text-base [&_textarea]:text-base"
       : cn(
           "left-1/2 top-1/2 max-h-[calc(100dvh-4rem)] w-full -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius)] border-2 border-border",
           size === "wide" ? "max-w-3xl" : "max-w-lg",
@@ -196,6 +196,18 @@ export function FormSheet({
             data-slot="form-sheet"
             data-variant={isMobile ? "phone" : "desktop"}
             className={contentClass(isMobile, size)}
+            // Phone: a sheet, not a page. It stops short of the status bar / notch so the dimmed page shows above it, and
+            // it opens on the sheet itself, not its first field: auto-focusing an input on iOS throws the keyboard over
+            // half the form before anyone has read it.
+            style={isMobile ? { top: "max(0.75rem, calc(env(safe-area-inset-top, 0px) + 0.5rem))" } : undefined}
+            onOpenAutoFocus={
+              isMobile
+                ? (e) => {
+                    e.preventDefault();
+                    (e.target as HTMLElement | null)?.focus?.({ preventScroll: true });
+                  }
+                : undefined
+            }
           >
             <form
               noValidate

@@ -23,6 +23,7 @@ import {
   deriveOrderLinePrepStatus,
   deriveOrderLineReturnCondition,
   nextOrdinal,
+  wholeLineReturnedQuantity,
   type UnitLike,
 } from "./lineItemUnits";
 import { bumpAssetCounters } from "./counters";
@@ -480,7 +481,7 @@ export async function returnLineUnits(
   if (outUnits.length === 0) {
     await ctx.db.patch(lineItem._id, {
       status: "RETURNED",
-      returnedQuantity: lineItem.checkedOutQuantity || lineItem.quantity || 0,
+      returnedQuantity: wholeLineReturnedQuantity(lineItem),
       returnedAt: now,
       returnedById: args.userId,
       returnCondition: args.returnCondition,

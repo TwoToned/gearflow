@@ -3,6 +3,7 @@ import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgPermission } from "./lib/auth";
 import { getProjectWindow } from "./lib/projectWindow";
+import { lineOutQuantity } from "./lib/lineItemUnits";
 
 /**
  * Org-wide returns station board (issue #944 WS5) — "everything out", no project
@@ -180,7 +181,7 @@ export const bundle = query({
 
       const checkedOutQuantity = line.checkedOutQuantity ?? line.quantity ?? 0;
       const returnedQuantity = line.returnedQuantity ?? 0;
-      const outstanding = Math.max(0, checkedOutQuantity - returnedQuantity);
+      const outstanding = lineOutQuantity(line);
       const kids = accessoriesByParent.get(line.id) ?? [];
       if (outstanding <= 0 && kids.length === 0) continue;
 
@@ -191,7 +192,7 @@ export const bundle = query({
       const accessories = kids.map((c) => ({
         lineItemId: c.id,
         description: c.description ?? (c.modelId ? modelById.get(c.modelId)?.name : undefined) ?? "Accessory",
-        outstanding: Math.max(0, (c.checkedOutQuantity ?? c.quantity ?? 0) - (c.returnedQuantity ?? 0)),
+        outstanding: lineOutQuantity(c),
       }));
 
       const summary: LineSummary = {

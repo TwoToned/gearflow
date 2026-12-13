@@ -1,4 +1,5 @@
 // Shared types and utilities for warehouse tab components
+import { lineOutQuantity } from "../../../convex/lib/lineItemUnits";
 
 export interface LineItem {
   id: string;
@@ -458,7 +459,7 @@ function kitChildCheckedOut(c: LineItem): boolean {
 export function isInCheckedOutStage(item: LineItem): boolean {
   if (isKitParent(item)) return (item.childLineItems ?? []).some(kitChildCheckedOut);
   if (isBulkItem(item) && !isAccessoryParent(item)) {
-    return item.status === "CHECKED_OUT" && item.checkedOutQuantity > item.returnedQuantity;
+    return lineOutQuantity(item) > 0;
   }
   const ownCheckedOut = item.status === "CHECKED_OUT";
   if (!isAccessoryParent(item)) return ownCheckedOut;
@@ -781,7 +782,7 @@ export function groupItems(
 /** Return-tab entry for an accessory parent: per-unit (bulk) when it has units out, else one row. */
 function returnAccessoryEntry(item: LineItem): GroupEntry {
   const returnChildren = accessoryChildrenOf(item).filter((c) => c.status === "CHECKED_OUT");
-  const unitCount = Math.max(item.checkedOutQuantity - item.returnedQuantity, 0);
+  const unitCount = lineOutQuantity(item);
   if (isBulkItem(item) && unitCount > 0) {
     return { kind: "bulk-group", groupKey: `bulk-in-${item.id}`, item, unitCount, accessoryChildren: returnChildren };
   }
@@ -813,12 +814,11 @@ export function groupCheckinItems(items: LineItem[]): GroupEntry[] {
     } else if (isAccessoryParent(item)) {
       result.push(returnAccessoryEntry(item));
     } else if (isBulkItem(item)) {
-      const remaining = item.checkedOutQuantity - item.returnedQuantity;
       result.push({
         kind: "bulk-group",
         groupKey: `bulk-in-${item.id}`,
         item,
-        unitCount: Math.max(remaining, 0),
+        unitCount: lineOutQuantity(item),
       });
     } else if (item.model) {
       const modelKey = item.model.name + (item.model.modelNumber ? ` - ${item.model.modelNumber}` : "");

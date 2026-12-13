@@ -53,8 +53,9 @@ const qty = (u: Unit) => u.quantity ?? 1;
 const STAGE_FIELDS: Record<Stage, (n: number) => Pick<LineItem, "status" | "prepStatus" | "checkedOutQuantity" | "returnedQuantity">> = {
   waiting: () => ({ status: "CONFIRMED", prepStatus: "PACKED", checkedOutQuantity: 0, returnedQuantity: 0 }),
   out: (n) => ({ status: "CHECKED_OUT", prepStatus: "PACKED", checkedOutQuantity: n, returnedQuantity: 0 }),
-  returned: (n) => ({ status: "RETURNED", prepStatus: "PACKED", checkedOutQuantity: n, returnedQuantity: n }),
-  deprepped: (n) => ({ status: "RETURNED", prepStatus: "PENDING", checkedOutQuantity: n, returnedQuantity: n }),
+  // `checkedOutQuantity` is the NET count still out (computeRollupCounters), so a returned group has none.
+  returned: (n) => ({ status: "RETURNED", prepStatus: "PACKED", checkedOutQuantity: 0, returnedQuantity: n }),
+  deprepped: (n) => ({ status: "RETURNED", prepStatus: "PENDING", checkedOutQuantity: 0, returnedQuantity: n }),
 };
 
 /** The identity fields a relocated group shows: one tagged unit keeps its tag on

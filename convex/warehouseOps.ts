@@ -27,7 +27,7 @@ import {
   returnLocationFor,
 } from "./lib/fulfillment";
 import { isRelocatedAccessoryUnit, parentContainerResolver } from "./lib/accessoryRelocation";
-import { nextOrdinal } from "./lib/lineItemUnits";
+import { lineOutQuantity, nextOrdinal } from "./lib/lineItemUnits";
 import { assertModelNotArchived } from "./lib/modelArchive";
 import { nextStatusUnlessRetired } from "./lib/assetRetire";
 import { getKitByCuid as kitByCuid } from "./lib/kits";
@@ -2291,7 +2291,7 @@ export const checkInBulkTotals = mutation({
       let outstanding: number;
       if (units.length > 0) {
         outstanding = units.reduce((s, u) => u.status === "CHECKED_OUT" ? s + Math.max(0, (u.quantity ?? 0) - (u.returnedQuantity ?? 0)) : s, 0);
-      } else outstanding = child.status !== "CHECKED_OUT" ? 0 : Math.max(0, (child.checkedOutQuantity ?? 0) - (child.returnedQuantity ?? 0));
+      } else outstanding = lineOutQuantity(child);
       let itemType: CheckInItemType;
       if (child.childKind === "ACCESSORY") itemType = "ACCESSORY";
       else if (child.isCustomItem) itemType = "CUSTOM";
@@ -2330,10 +2330,13 @@ export const checkInBulkTotals = mutation({
         if (alloc.itemType === "SUBHIRE" || alloc.itemType === "CUSTOM") {
           const line = await lineByCuid(ctx, alloc.lineItemId);
           if (!line) continue;
+          // `checkedOutQuantity` is the NET count still out (lineOutQuantity), so a partial return takes it down.
           const newReturned = (line.returnedQuantity ?? 0) + alloc.quantity;
-          const fully = newReturned >= (line.checkedOutQuantity ?? 0);
+          const stillOut = lineOutQuantity(line) - alloc.quantity;
+          const fully = stillOut <= 0;
           await ctx.db.patch(line._id, {
             status: fully ? "RETURNED" : "CHECKED_OUT", returnedQuantity: newReturned, returnCondition: condition,
+            ...(fully ? {} : { checkedOutQuantity: stillOut }),
             ...(fully ? { returnedAt: a.now, returnedById: a.userId } : {}), updatedAt: a.now,
           });
           continue;

@@ -8,6 +8,7 @@ import { convexTest } from "convex-test";
 import { describe, test, expect } from "vitest";
 import schema from "./schema";
 import { api } from "./_generated/api";
+import { checkinItemsCore } from "./warehouseOps";
 
 const modules = import.meta.glob("./**/*.ts");
 const ORG = "org_1";
@@ -91,11 +92,37 @@ describe("warehouseReturns.bundle", () => {
     await seedModel(t);
     await seedProject(t, "p1", {});
     await t.run(async (ctx) => {
-      await ctx.db.insert("projectLineItems", baseLine("li1", "p1", { modelId: "m1", bulkAssetId: "b1", checkedOutQuantity: 10, returnedQuantity: 6 }));
+      // The stored shape after 6 of 10 came back: `checkedOutQuantity` is the NET count still out.
+      await ctx.db.insert("projectLineItems", baseLine("li1", "p1", { modelId: "m1", bulkAssetId: "b1", quantity: 10, checkedOutQuantity: 4, returnedQuantity: 6 }));
     });
     const res = await t.withIdentity(asUser(ORG)).query(api.warehouseReturns.bundle, { orgId: ORG });
     const line = res.projects[0].lines.find((l) => l.lineItemId === "li1");
     expect(line?.outstanding).toBe(4);
+  });
+
+  test("7 of 8 bulk back through the real check-in: the last one is still on the board", async () => {
+    const t = makeT();
+    await member(t);
+    await seedModel(t);
+    await seedProject(t, "p1", {});
+    await t.run(async (ctx) => {
+      await ctx.db.insert("bulkAssets", {
+        id: "b1", organizationId: ORG, assetTag: "POUCH", modelId: "m1", isActive: true, status: "ACTIVE",
+        totalQuantity: 20, availableQuantity: 12,
+      });
+      await ctx.db.insert("projectLineItems", baseLine("li1", "p1", { modelId: "m1", bulkAssetId: "b1", quantity: 8, checkedOutQuantity: 8, returnedQuantity: 0 }));
+      await ctx.db.insert("projectLineItemUnits", {
+        id: "u1", organizationId: ORG, lineItemId: "li1", ordinal: 1, bulkAssetId: "b1",
+        quantity: 8, returnedQuantity: 0, status: "CHECKED_OUT", prepStatus: "PACKED", createdAt: NOW, updatedAt: NOW,
+      });
+    });
+    await t.run((ctx) => checkinItemsCore(ctx, {
+      organizationId: ORG, projectId: "p1", userId: USER, now: NOW,
+      items: [{ lineItemId: "li1", returnCondition: "GOOD", quantity: 7 }],
+    }));
+    const res = await t.withIdentity(asUser(ORG)).query(api.warehouseReturns.bundle, { orgId: ORG });
+    const line = res.projects[0]?.lines.find((l) => l.lineItemId === "li1");
+    expect(line?.outstanding).toBe(1);
   });
 
   test("accessory children cascade under their parent, not as independent rows", async () => {

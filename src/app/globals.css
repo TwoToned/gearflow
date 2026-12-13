@@ -598,3 +598,14 @@ body {
     padding-bottom: calc(1rem + var(--pinned-dock-h, 0px));
   }
 }
+
+/* Touch screens: iOS zooms the page into any focused field set below 16px. The phone layout already uses 16px
+   fields; from `md` (an iPad in portrait or landscape) the desktop toolbars step down to 14px, so on a touch
+   screen every text field stays at 16px. Unlayered on purpose, so it outranks the `md:text-*` utilities. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+}

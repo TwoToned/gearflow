@@ -54,6 +54,35 @@ export function computeRollupCounters(units: readonly UnitLike[]): RollupCounter
   return counters;
 }
 
+/**
+ * How many of a line are still OUT. The stored `checkedOutQuantity` is already
+ * the NET count out (`computeRollupCounters`: a unit's `quantity − returnedQuantity`
+ * while it is CHECKED_OUT), so it is NEVER reduced by `returnedQuantity` again:
+ * 7 of 8 bulk back leaves 1 out and 7 returned, and `1 − 7` hid the last one.
+ * A line not CHECKED_OUT has nothing out; a row with no counter takes its quantity.
+ */
+export function lineOutQuantity(line: {
+  status?: string | null;
+  quantity?: number | null;
+  checkedOutQuantity?: number | null;
+}): number {
+  if (line.status !== "CHECKED_OUT") return 0;
+  return Math.max(0, line.checkedOutQuantity ?? line.quantity ?? 0);
+}
+
+/** `returnedQuantity` once a line with no unit rows comes back whole: what was
+ *  already back plus what was still out (never more than the line's quantity). */
+export function wholeLineReturnedQuantity(line: {
+  status?: string | null;
+  quantity?: number | null;
+  checkedOutQuantity?: number | null;
+  returnedQuantity?: number | null;
+}): number {
+  if (line.status !== "CHECKED_OUT") return line.checkedOutQuantity || line.quantity || 0;
+  const back = (line.returnedQuantity ?? 0) + lineOutQuantity(line);
+  return line.quantity ? Math.min(line.quantity, back) : back;
+}
+
 /** Derive the order line's coarse display status from its units. */
 export function deriveOrderLineStatus(
   baseStatus: string,

@@ -17,6 +17,7 @@ import { distributeReturn, type CheckInItem } from "./lib/bulkCheckin";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { resolveLiveVersionIdForProject } from "./lib/versionScope";
 import { rebucketReturnedBulkUnit } from "./lib/bulkOffStock";
+import { lineOutQuantity } from "./lib/lineItemUnits";
 import { nextStatusUnlessRetired } from "./lib/assetRetire";
 
 /**
@@ -104,7 +105,7 @@ async function toBulkCheckInItem(ctx: MutationCtx, line: Doc<"projectLineItems">
   const outstanding =
     units.length > 0
       ? units.reduce((s, u) => (u.status === "CHECKED_OUT" ? s + Math.max(0, (u.quantity ?? 0) - (u.returnedQuantity ?? 0)) : s), 0)
-      : Math.max(0, (line.checkedOutQuantity ?? 0) - (line.returnedQuantity ?? 0));
+      : lineOutQuantity(line);
   return {
     lineItemId: line.id,
     modelId: line.modelId ?? null,

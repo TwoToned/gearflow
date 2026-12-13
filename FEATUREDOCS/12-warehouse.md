@@ -786,6 +786,17 @@ existing `maintenanceWrites.createNative` mutation (extended with an optional
 {model} {tag}", description: returnNotes}` + an asset link. Explicit operator
 action, never automatic.
 
+### "Still out" is ONE rule: `lineOutQuantity`
+A line's stored `checkedOutQuantity` is the NET count still out (`computeRollupCounters`: a CHECKED_OUT unit's
+`quantity − returnedQuantity`), never the gross count deployed. So how many of a line are still out is
+`lineOutQuantity(line)` (`convex/lib/lineItemUnits.ts`: 0 unless the line is CHECKED_OUT), never
+`checkedOutQuantity − returnedQuantity`: that subtracted the returned count twice, so 7 of 8 mic pouches back read
+`1 − 7` and the last one vanished from the job page's Out stage and the floor's Returning list while it was still out.
+A unit-less line (sub-hire, custom) keeps the same shape: a partial bulk check-in takes its `checkedOutQuantity` down
+by what came back, and a whole-line return adds what was still out to `returnedQuantity`
+(`wholeLineReturnedQuantity`). The job page (`isInCheckedOutStage`, `groupCheckinItems`, `stageQuantity`), the
+floor's returns board, bulk check-in and `warehouseStage` / `projectAutoStatus` all read it this way.
+
 ### Missing and damaged bulk come off stock (owner ruling 2026-12-13)
 A MISSING or DAMAGED return of a standalone (non-kit-child) bulk line, from the job page or Returning mode,
 takes the count OFF `bulkAssets.totalQuantity` (availability reads the total) and never releases it to

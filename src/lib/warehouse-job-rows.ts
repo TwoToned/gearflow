@@ -8,6 +8,7 @@ import {
   accessoryChildrenOf, bulkStageUnitCount, isBulkItem, isInCheckedOutStage, isInDeprepedStage, isInPickPrepStage, isInPreppedStage, isInReturnedStage,
   modelDisplayName, resolveItemContainerId, type LineItem,
 } from "@/components/warehouse/warehouse-types";
+import { lineOutQuantity } from "../../convex/lib/lineItemUnits";
 import { isRelocatedLineId } from "@/components/warehouse/relocate-accessories";
 import { deriveItemStage, type WarehouseStageKey } from "@/components/warehouse/warehouse-stages";
 import type { ActionMenuSpec, LineRowData, LineRowSectionData, RowKindTag, StateGlyph } from "@/lib/primitives/types";
@@ -78,7 +79,7 @@ export interface JobSection { section: LineRowSectionData; rows: LineRowData[]; 
  */
 export function stageQuantity(li: LineItem, stage: JobStage): number {
   if (!isBulkItem(li)) return li.quantity;
-  if (stage === "out") return Math.max(li.checkedOutQuantity - li.returnedQuantity, 0);
+  if (stage === "out") return lineOutQuantity(li);
   const countStage = { pick: "prep", prepped: "prepped", returned: "returned", deprepped: "depreped" } as const;
   return bulkStageUnitCount(li, countStage[stage]);
 }

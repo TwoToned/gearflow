@@ -63,8 +63,9 @@ describe("bulk accessory parent keeps per-unit selection", () => {
   });
 
   test("Return: per-unit keys from checked-out remainder, carrying deployed accessories", () => {
+    // 3 of 4 deployed, 1 back: the stored `checkedOutQuantity` is the NET 2 still out.
     const p = line({
-      id: "p", quantity: 4, status: "CHECKED_OUT", checkedOutQuantity: 3, returnedQuantity: 1,
+      id: "p", quantity: 4, status: "CHECKED_OUT", checkedOutQuantity: 2, returnedQuantity: 1,
       childLineItems: [acc("a1", { status: "CHECKED_OUT" }), acc("a2")],
     });
     const entries = groupCheckinItems([p]);

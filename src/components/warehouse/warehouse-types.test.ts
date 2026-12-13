@@ -18,6 +18,7 @@ import {
   isMoveableAtDeprepStage,
   keysForGroupEntries,
   bulkUnitKey,
+  groupCheckinItems,
   type LineItem,
   type GroupEntry,
 } from "./warehouse-types";
@@ -213,6 +214,19 @@ describe("isInCheckedOutStage", () => {
 
   test("accessory parent: hidden when neither is checked out", () => {
     expect(isInCheckedOutStage(accessoryParent({ status: "CONFIRMED" }, { status: "CONFIRMED" }))).toBe(false);
+  });
+
+  // The stored counter is the NET count still out (computeRollupCounters): 7 of 8 back leaves
+  // checkedOutQuantity 1, returnedQuantity 7. Subtracting returned again hid the last one.
+  test("bulk: a partly returned line stays in Out while any is still out", () => {
+    const bulk = { bulkAssetId: "b1", status: "CHECKED_OUT" as const, quantity: 8 };
+    expect(isInCheckedOutStage(line({ ...bulk, checkedOutQuantity: 1, returnedQuantity: 7 }))).toBe(true);
+    expect(isInCheckedOutStage(line({ ...bulk, checkedOutQuantity: 0, returnedQuantity: 8 }))).toBe(false);
+  });
+
+  test("bulk: the Out group counts what is still out", () => {
+    const item = line({ bulkAssetId: "b1", status: "CHECKED_OUT", quantity: 8, checkedOutQuantity: 1, returnedQuantity: 7 });
+    expect(groupCheckinItems([item])).toEqual([expect.objectContaining({ kind: "bulk-group", unitCount: 1 })]);
   });
 });
 

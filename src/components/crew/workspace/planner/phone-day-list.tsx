@@ -23,9 +23,9 @@ import {
 } from "@/lib/crew-planner";
 import { formatWeekday, formatWeekdayDayMonth } from "@/lib/formatters";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
-import { cn } from "@/lib/utils";
 import { shortDaysText } from "@/lib/crew-short-days";
 import { TruncatedNote } from "./needs-crew-list";
+import { DayChips } from "@/components/ui/day-chips";
 
 /**
  * The planner on a phone (spec §9h.6, Logistics' day mode): day chips for the
@@ -56,29 +56,12 @@ export interface PhonePlannerProps {
 
 const label = (d: string) => formatWeekdayDayMonth(displayDate(d));
 
-function DayChips({ days, day, onDay, openOn }: { days: string[]; day: string; onDay: (d: string) => void; openOn: (d: string) => number }) {
-  return (
-    <div role="tablist" aria-label="Day" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-      {days.map((d) => {
-        const n = openOn(d);
-        return (
-          <button
-            key={d}
-            type="button"
-            role="tab"
-            aria-selected={d === day}
-            onClick={() => onDay(d)}
-            className={cn("flex min-h-11 shrink-0 flex-col justify-center rounded-xl px-3 text-left leading-tight", d === day ? "bg-paper-2 text-ink" : "text-muted")}
-          >
-            <span className="text-ui-text font-semibold">
-              {formatWeekday(displayDate(d))} {Number(d.slice(8))}
-            </span>
-            <span className={cn("text-[11px]", n > 0 ? "text-t-out" : "text-faint")}>{n > 0 ? `${n} open` : "—"}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
+function PlannerDayChips({ days, day, onDay, openOn }: { days: string[]; day: string; onDay: (d: string) => void; openOn: (d: string) => number }) {
+  const chips = days.map((d) => {
+    const n = openOn(d);
+    return { key: d, label: `${formatWeekday(displayDate(d))} ${Number(d.slice(8))}`, word: n > 0 ? `${n} open` : "", wordClassName: "text-t-out" };
+  });
+  return <DayChips days={chips} value={day} onChange={onDay} label="Day" />;
 }
 
 function Section({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
@@ -213,7 +196,7 @@ export function PhonePlanner(p: PhonePlannerProps & { today: string }) {
   }
   return (
     <div>
-      <DayChips days={p.days} day={day} onDay={setDay} openOn={openOn} />
+      <PlannerDayChips days={p.days} day={day} onDay={setDay} openOn={openOn} />
       <DaySections day={day} p={p} />
     </div>
   );

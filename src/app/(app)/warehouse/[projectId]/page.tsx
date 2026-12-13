@@ -48,6 +48,7 @@ import { useAddInternal } from "@/components/warehouse/job/use-add-internal";
 import { AssetPickerDialog } from "@/components/warehouse/job/asset-picker-dialog";
 import { ReturnCheckDialog, type ReturnCheckResult } from "@/components/warehouse/job/return-check-dialog";
 import { BinCountDialog } from "@/components/warehouse/job/bin-count-dialog";
+import { returnSplitTarget } from "@/lib/warehouse-return-split";
 import { useStageMutations } from "@/components/warehouse/job/use-stage-mutations";
 import { useCheckQueue } from "@/components/warehouse/job/use-check-queue";
 import { useCaseSelection } from "@/components/warehouse/job/use-case-selection";
@@ -436,6 +437,12 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
           count={returnDialog === "scan" ? 0 : returnDialog.keys.length}
           scanDefault={returnDialog === "scan"}
           initial={returnCheck}
+          split={returnDialog === "scan" ? null : returnSplitTarget(lineItems, returnDialog.keys)}
+          onConfirmSplit={(counts, notes) => {
+            const target = returnDialog !== "scan" && returnSplitTarget(lineItems, returnDialog.keys);
+            if (target) { stageActions.handleReturnSplit(target, counts, notes); selection.out.clear(); }
+            setReturnDialog(null);
+          }}
           onCancel={() => setReturnDialog(null)}
           onConfirm={(check) => {
             setReturnCheck(check);

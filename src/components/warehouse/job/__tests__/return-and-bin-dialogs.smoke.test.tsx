@@ -27,6 +27,49 @@ describe("ReturnCheckDialog (opened)", () => {
   });
 });
 
+describe("ReturnCheckDialog split by count (one line, several out)", () => {
+  const target = { lineItemId: "bl", name: "Mic belt", out: 10 };
+  const open = (onConfirmSplit = vi.fn()) => {
+    render(<ReturnCheckDialog count={10} initial={{ condition: "GOOD", notes: "" }} split={target} onConfirm={() => {}} onConfirmSplit={onConfirmSplit} onCancel={() => {}} />);
+    return onConfirmSplit;
+  };
+  const receive = () => screen.getByRole("button", { name: /^Receive/ }) as HTMLButtonElement;
+
+  it("Good starts at all of them, so all-back-fine is one tap", () => {
+    const onConfirmSplit = open();
+    expect(screen.getByText("Still out 0")).toBeTruthy();
+    fireEvent.click(receive());
+    expect(onConfirmSplit).toHaveBeenCalledWith({ good: 10, damaged: 0, missing: 0 }, "");
+  });
+
+  it("9 good + 1 missing with a note; the missing note says it comes off stock", () => {
+    const onConfirmSplit = open();
+    fireEvent.click(screen.getByRole("button", { name: "One less good" }));
+    expect(screen.getByText("Still out 1")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "One more missing" }));
+    expect(screen.getByText(/come off stock/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Notes about damage/), { target: { value: "left at venue" } });
+    expect(receive().textContent).toBe("Receive 10");
+    fireEvent.click(receive());
+    expect(onConfirmSplit).toHaveBeenCalledWith({ good: 9, damaged: 0, missing: 1 }, "left at venue");
+  });
+
+  it("leaving some out receives only the count; more than are out or none at all is refused", () => {
+    const onConfirmSplit = open();
+    fireEvent.change(screen.getByLabelText("Good"), { target: { value: "9" } });
+    expect(receive().textContent).toBe("Receive 9");
+    fireEvent.change(screen.getByLabelText("Damaged"), { target: { value: "2" } });
+    expect(screen.getByText("1 more than are out")).toBeTruthy();
+    expect(receive().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Damaged"), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText("Good"), { target: { value: "0" } });
+    expect(receive().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Good"), { target: { value: "9" } });
+    fireEvent.click(receive());
+    expect(onConfirmSplit).toHaveBeenCalledWith({ good: 9, damaged: 0, missing: 0 }, "");
+  });
+});
+
 describe("BinCountDialog (opened)", () => {
   it("defaults to the waiting count, rejects out-of-range counts and confirms a valid one", () => {
     const onConfirm = vi.fn();

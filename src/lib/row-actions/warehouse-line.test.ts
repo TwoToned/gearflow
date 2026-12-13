@@ -19,6 +19,12 @@ describe("warehouse line menu", () => {
     expect(keys(s)).toEqual(expect.arrayContaining(["prep-as-custom"]));
     expect(s.items.some((i) => /issue/i.test(i.label))).toBe(true);
   });
+  it("Receive… only on Out, and only with a handler", () => {
+    const fn = vi.fn();
+    expect(buildWarehouseLineActions(row, { stage: "out", onReceive: fn }).items.find((i) => i.key === "receive")?.label).toBe("Receive…");
+    expect(keys(buildWarehouseLineActions(row, { stage: "returned", onReceive: fn }))).not.toContain("receive");
+    expect(keys(buildWarehouseLineActions(row, { stage: "out" }))).not.toContain("receive");
+  });
   it("de-prepped gear cannot be moved to a case", () => {
     expect(keys(buildWarehouseLineActions(row, { stage: "deprepped", onMoveToCase: vi.fn() }))).not.toContain("move-to-case");
   });

@@ -17,6 +17,8 @@ export interface WarehouseLineActionCtx {
   prepLabel?: string;
   /** To pick, a line with accessories still to pack: pack the parent alone. */
   onPrepParentOnly?: () => void;
+  /** Out: `Receive…` this one line (the return check; a line with several out is received by count). */
+  onReceive?: () => void;
   onMoveToCase?: () => void;
   /** Reverse one stage (Prepped → To pick, Out → Prepped, Returned → Out, De-prepped → Returned). */
   onMoveBack?: () => void;
@@ -43,10 +45,16 @@ function prepItems(ctx: WarehouseLineActionCtx): Array<ActionItem | null> {
   ];
 }
 
+/** Out only: `Receive…` this line (the stage's own Receive, narrowed to one row). */
+function receiveItem(ctx: WarehouseLineActionCtx): ActionItem | null {
+  return ctx.onReceive && ctx.stage === "out" ? { key: "receive", label: "Receive…", group: "organise", icon: PackageCheck, onSelect: ctx.onReceive } : null;
+}
+
 function warehouseItems(ctx: WarehouseLineActionCtx): ActionItem[] {
   const back = BACK_LABEL[ctx.stage];
   const items: Array<ActionItem | null> = [
     ...prepItems(ctx),
+    receiveItem(ctx),
     ctx.onMoveToCase && ctx.stage !== "deprepped" ? { key: "move-to-case", label: "Move to case…", group: "organise", icon: ArrowLeftRight, onSelect: ctx.onMoveToCase } : null,
     ctx.onMoveBack && back ? { key: "move-back", label: back, group: "organise", icon: Undo2, onSelect: ctx.onMoveBack } : null,
     ctx.onCheckOnly ? { key: "check-only", label: "Run the check only", group: "reporting", icon: ClipboardCheck, onSelect: ctx.onCheckOnly } : null,

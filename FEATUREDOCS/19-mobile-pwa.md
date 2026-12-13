@@ -456,9 +456,14 @@ sheet when `useIsMobile()` is true: `h-[100dvh] max-h-[100dvh] w-full max-w-full
 rounded-none border-0` plus `env(safe-area-inset-*)` padding. Examples:
 `CommandSearch` dialog and the task sheet in `tasks-notes/task-sheet.tsx`.
 
+`FormSheet` (every create / edit sheet) is the exception: on a phone it is a bottom sheet whose top stops
+`max(0.75rem, safe-area-inset-top + 0.5rem)` from the screen edge (never under the notch / status bar), and on
+open it focuses the sheet itself rather than its first field, so iOS never raises the keyboard over a form the
+operator hasn't read yet (`ProjectFields` likewise skips its name autofocus on a phone). Mobile audit 2026-12-13.
+
 ## One phone breakpoint (D68) and the tablet rail (D67)
 
-Phone is `max-width: 859px`; Tailwind's `md` is moved to 860px (`--breakpoint-md` in `globals.css`), so every `md:` class and `useIsMobile()` agree. The constants live in `src/lib/breakpoints.ts` (`PHONE_MAX` 859, `TABLET_MAX` 1023) and `breakpoints.test.ts` fails on a hard-coded 767/768. iPad portrait therefore gets the phone layout. At 860-1023px the sidebar is an automatic 72px icon rail (flyouts carry every sub-page); `⌘B` is a no-op there and collapses to the rail at >= 1024px.
+Phone is `max-width: 859px`; Tailwind's `md` is moved to 860px (`--breakpoint-md` in `globals.css`), so every `md:` class and `useIsMobile()` agree. The constants live in `src/lib/breakpoints.ts` (`PHONE_MAX` 859, `TABLET_MAX` 1023) and `breakpoints.test.ts` fails on a hard-coded 767/768. iPad portrait therefore gets the phone layout. At 860-1023px the sidebar is an automatic 72px icon rail (flyouts carry every sub-page), and so is any touch screen up to 1279px (`(pointer: coarse)`: an iPad in landscape), through the `rail:` custom variant in `globals.css` and `RAIL_MEDIA_QUERY` in `breakpoints.ts` (`TOUCH_RAIL_MAX` 1279); `⌘B` is a no-op there and collapses to the rail otherwise. The phone dock (`PinnedAboveBottomNav`) is capped at 560px and centred from `sm` (an iPad in portrait, a phone on its side). The phone day strips (Schedule Jobs / Gear, crew planner) are ONE `DayChips` (`src/components/ui/day-chips.tsx`).
 
 ## Warehouse phone pack mode (UX Phase 3, §9.4)
 

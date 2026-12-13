@@ -8,7 +8,7 @@ import { bumpAssetCounters } from "./lib/counters";
 import { LocationMovements, stampLocationMovement } from "./lib/locationMovement";
 import { assertTestTagAllowsCheckout } from "./lib/testtag";
 import { adjustBulkAvailability } from "./lib/inventory";
-import { restoreBulkMissing } from "./lib/bulkMissing";
+import { restoreBulkOffStock } from "./lib/bulkOffStock";
 import { type CheckInItem, type CheckInItemType, itemGroupKey, distributeReturn } from "./lib/bulkCheckin";
 import {
   ensureSerialisedUnit,
@@ -1340,7 +1340,7 @@ function flipPatch(p: { toStatus: "CONFIRMED" | "CHECKED_OUT"; toPrepStatus?: "P
   return {
     status: p.toStatus,
     ...(p.toPrepStatus ? { prepStatus: p.toPrepStatus } : {}),
-    ...(wipeReturn ? { returnedQuantity: 0, missingQuantity: undefined, returnCondition: undefined, returnedAt: undefined, returnedById: undefined, returnNotes: undefined } : {}),
+    ...(wipeReturn ? { returnedQuantity: 0, missingQuantity: undefined, damagedQuantity: undefined, returnCondition: undefined, returnedAt: undefined, returnedById: undefined, returnNotes: undefined } : {}),
     updatedAt: p.now,
   };
 }
@@ -1353,8 +1353,8 @@ function flippedBulkQuantity(u: { quantity?: number; returnedQuantity?: number }
   return toStatus === "CONFIRMED" ? Math.max(0, qty - (u.returnedQuantity ?? 0)) : qty;
 }
 
-/** A bulk unit a reverse flipped: the shelf quantity it moves and the missing count its wiped return record held. */
-type BulkFlip = { bulkAssetId: string; quantity: number; missing: number };
+/** A bulk unit a reverse flipped: the shelf quantity it moves and the off-stock counts its wiped return record held. */
+type BulkFlip = { bulkAssetId: string; quantity: number; missing: number; damaged: number };
 
 async function flipLineUnits(
   ctx: Ctx,
@@ -1384,8 +1384,13 @@ async function flipLineUnits(
   for (const u of toFlip) {
     await ctx.db.patch(u._id, flipPatch(p));
     if (u.assetId) assetIds.push(u.assetId);
-    // The flip wipes the return record, so the missing count it held is reported for the caller to restore.
-    if (u.bulkAssetId) bulkFlips.push({ bulkAssetId: u.bulkAssetId, quantity: flippedBulkQuantity(u, p.toStatus), missing: wipesReturn ? (u.missingQuantity ?? 0) : 0 });
+    // The flip wipes the return record, so the off-stock counts it held are reported for the caller to restore.
+    if (u.bulkAssetId) {
+      bulkFlips.push({
+        bulkAssetId: u.bulkAssetId, quantity: flippedBulkQuantity(u, p.toStatus),
+        missing: wipesReturn ? (u.missingQuantity ?? 0) : 0, damaged: wipesReturn ? (u.damagedQuantity ?? 0) : 0,
+      });
+    }
   }
   if (assetIds.length > 0) await setAssetsStatus(ctx, assetIds, p.assetStatus, p.locationId, p.clearLoc, p.now);
   return { flipped: toFlip.length, assetIds, bulkFlips };
@@ -1405,11 +1410,12 @@ async function applyBulkFlipAvailability(
 ): Promise<void> {
   if (isKitChild) return;
   for (const bf of bulkFlips) {
-    // A missing count never reached the shelf (bulkMissing.ts), so an un-return re-consumes only what came back.
-    const shelf = sign < 0 ? Math.max(0, bf.quantity - bf.missing) : bf.quantity;
+    // A missing / damaged count never reached the shelf (bulkOffStock.ts), so an un-return re-consumes only what came back GOOD.
+    const shelf = sign < 0 ? Math.max(0, bf.quantity - bf.missing - bf.damaged) : bf.quantity;
     if (shelf > 0) await adjustBulkAvailability(ctx, organizationId, [{ bulkAssetId: bf.bulkAssetId, delta: sign * shelf }]);
     // ...and goes back on the total: onto the shelf when the units are in the building again (undeploy), back on the job when un-returned.
-    await restoreBulkMissing(ctx, organizationId, bf.bulkAssetId, bf.missing, { toShelf: sign > 0 });
+    await restoreBulkOffStock(ctx, organizationId, bf.bulkAssetId, bf.missing, "missing", { toShelf: sign > 0 });
+    await restoreBulkOffStock(ctx, organizationId, bf.bulkAssetId, bf.damaged, "damaged", { toShelf: sign > 0 });
   }
 }
 

@@ -16,7 +16,7 @@ import { assetHistoryReason, assetHistoryText } from "./lib/assetHistory";
 import { bulkStatusForTotal } from "./lib/saleStock";
 import { assertNoRetireBypass } from "./lib/assetRetire";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
-import { restoreBulkMissing } from "./lib/bulkMissing";
+import { OFF_STOCK_FIELD, restoreBulkOffStock, type OffStockBucket } from "./lib/bulkOffStock";
 
 /**
  * Native BULK-ASSET write mutations (Phase 3 browser-direct — replaces
@@ -332,47 +332,67 @@ export const undoRetireNative = mutation({
   },
 });
 
-/** The fields `Mark found…` moves (its audit row is the snapshot `undoUpdateNative` reverses). */
-const FOUND_FIELDS = ["totalQuantity", "availableQuantity", "missingQuantity", "status"] as const;
+/** The fields `Mark found…` / `Mark repaired…` move (the audit row is the snapshot `undoUpdateNative` reverses). */
+const BACK_ON_STOCK_FIELDS = ["totalQuantity", "availableQuantity", "missingQuantity", "damagedQuantity", "status"] as const;
+
+const BACK_ON_STOCK = {
+  missing: { code: "NOT_MISSING", word: "missing", summary: "Found" },
+  damaged: { code: "NOT_DAMAGED", word: "damaged", summary: "Repaired" },
+} as const satisfies Record<OffStockBucket, { code: string; word: string; summary: string }>;
+
+const backOnStockArgs = { id: v.string(), orgId: v.string(), quantity: v.number(), now: v.number(), actor: actorValidator, auditId: v.string() };
 
 /**
- * `Mark found…`: `quantity` of this bulk's missing units (a MISSING job return took them off stock,
- * `lib/bulkMissing.ts`) turned up, so they go back on the total AND the shelf. Audited with the
- * exact-Undo snapshot; its Undo is `undoUpdateNative` (ids only), never a second reverse.
+ * `quantity` of this bulk's off-stock units (a MISSING / DAMAGED job return took them off the total,
+ * `lib/bulkOffStock.ts`) are usable again, so they go back on the total AND the shelf. Audited with the
+ * exact-Undo snapshot; the Undo is `undoUpdateNative` (ids only), never a second reverse.
  */
+async function putBackOnStock(ctx: MutationCtx, a: { id: string; orgId: string; quantity: number; now: number; actor: { userId: string; userName: string }; auditId: string }, bucket: OffStockBucket) {
+  await assertWritesEnabled(ctx, "bulkAsset");
+  await enforceBrowserWriteLimit(ctx);
+  await requireOrgPermission(ctx, a.orgId, "bulkAsset", "update");
+  const actor = await resolveActor(ctx, a.actor);
+  assertNumRange(a.quantity, "quantity", { min: 1, integer: true });
+
+  const before = await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
+  if (!before || before.organizationId !== a.orgId) throw new ConvexError("Bulk asset not found");
+  const words = BACK_ON_STOCK[bucket];
+  const held = before[OFF_STOCK_FIELD[bucket]] ?? 0;
+  if (a.quantity > held) {
+    throw new ConvexError({ code: words.code, message: `Only ${held} of ${before.assetTag} ${held === 1 ? "is" : "are"} ${words.word}.` });
+  }
+
+  await restoreBulkOffStock(ctx, a.orgId, a.id, a.quantity, bucket, { toShelf: true });
+  const after = await ctx.db.get(before._id);
+  await ctx.db.patch(before._id, { updatedAt: a.now });
+  const diff = diffFields(before, after ?? before, BACK_ON_STOCK_FIELDS);
+  if (!diff) return { id: a.id, undoable: false };
+  await recordFieldEdit(ctx, {
+    orgId: a.orgId, entityType: "bulkAsset", entityId: a.id, entityName: before.assetTag, auditId: a.auditId, actor, now: a.now,
+    summary: `${words.summary} ${a.quantity} ${words.word} ${before.assetTag}`, diff,
+  });
+  return { id: a.id, undoable: true };
+}
+
+/** `Mark found…`: missing units turned up. */
 export const markFoundNative = mutation({
   returns: v.object({ id: v.string(), undoable: v.boolean() }),
-  args: { id: v.string(), orgId: v.string(), quantity: v.number(), now: v.number(), actor: actorValidator, auditId: v.string() },
-  handler: async (ctx, a) => {
-    await assertWritesEnabled(ctx, "bulkAsset");
-    await enforceBrowserWriteLimit(ctx);
-    await requireOrgPermission(ctx, a.orgId, "bulkAsset", "update");
-    const actor = await resolveActor(ctx, a.actor);
-    assertNumRange(a.quantity, "quantity", { min: 1, integer: true });
+  args: backOnStockArgs,
+  handler: (ctx, a) => putBackOnStock(ctx, a, "missing"),
+});
 
-    const before = await ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
-    if (!before || before.organizationId !== a.orgId) throw new ConvexError("Bulk asset not found");
-    const missing = before.missingQuantity ?? 0;
-    if (a.quantity > missing) {
-      throw new ConvexError({ code: "NOT_MISSING", message: `Only ${missing} of ${before.assetTag} ${missing === 1 ? "is" : "are"} missing.` });
-    }
-
-    await restoreBulkMissing(ctx, a.orgId, a.id, a.quantity, { toShelf: true });
-    const after = await ctx.db.get(before._id);
-    await ctx.db.patch(before._id, { updatedAt: a.now });
-    const diff = diffFields(before, after ?? before, FOUND_FIELDS);
-    if (!diff) return { id: a.id, undoable: false };
-    await recordFieldEdit(ctx, {
-      orgId: a.orgId, entityType: "bulkAsset", entityId: a.id, entityName: before.assetTag, auditId: a.auditId, actor, now: a.now,
-      summary: `Found ${a.quantity} missing ${before.assetTag}`, diff,
-    });
-    return { id: a.id, undoable: true };
-  },
+/** `Mark repaired…`: damaged units are fixed and fit to go out. */
+export const markRepairedNative = mutation({
+  returns: v.object({ id: v.string(), undoable: v.boolean() }),
+  args: backOnStockArgs,
+  handler: (ctx, a) => putBackOnStock(ctx, a, "damaged"),
 });
 
 export const agentOps: AgentOpsAnnotations = {
   // Puts missing stock back on the bookable total (stock-affecting), so `high`.
   markFoundNative: { danger: "high" },
+  // Puts damaged stock back on the bookable total (stock-affecting), so `high`.
+  markRepairedNative: { danger: "high" },
   // Makes retired stock bookable again (stock-affecting), so `high`.
   reinstateNative: { danger: "high" },
   undoRetireNative: { danger: "medium" },

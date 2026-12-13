@@ -6756,6 +6756,63 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "bulkAssetsWrites.markRepairedNative",
+    "module": "bulkAssetsWrites",
+    "fn": "markRepairedNative",
+    "kind": "mutation",
+    "guard": "orgPermission",
+    "resource": "bulkAsset",
+    "action": "update",
+    "scopePairs": [
+      {
+        "resource": "bulkAsset",
+        "action": "update"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "actor",
+        "optional": false,
+        "type": "object"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "quantity",
+        "optional": false,
+        "type": "number"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "030bf6c826ba8871",
+    "returnsSha": "de41a6d1a4a33e2c",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": "high",
+    "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "bulkAssetsWrites.reinstateNative",
     "module": "bulkAssetsWrites",
     "fn": "reinstateNative",
@@ -78612,10 +78669,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1508,
-  agentReachable: 859,
+  total: 1509,
+  agentReachable: 860,
   queries: 517,
-  mutations: 991,
+  mutations: 992,
   agentReachableQueries: 377,
-  agentReachableMutations: 482,
+  agentReachableMutations: 483,
 } as const;

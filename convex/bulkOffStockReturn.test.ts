@@ -12,10 +12,10 @@ const ORG = "org_1";
 const NOW = 1_700_000_000_000;
 
 /**
- * A bulk unit reported MISSING on a job return comes OFF stock (`totalQuantity`) until it is
- * marked found, and every reverse that wipes the return record puts exactly that count back
- * (`convex/lib/bulkMissing.ts`). Before this, a missing bulk return was released to the shelf
- * like a good one, so "1 mic belt missing" left the stock count unchanged.
+ * A bulk unit returned MISSING or DAMAGED comes OFF stock (`totalQuantity`) until it is marked
+ * found / repaired, and every reverse that wipes the return record puts exactly that count back
+ * (`convex/lib/bulkOffStock.ts`). Before this, both were released to the shelf like a good one,
+ * so "1 mic belt missing" left the stock count unchanged and a broken one could be booked.
  */
 async function seed(t: T, opts: { out: number; total?: number; available?: number; isKitChild?: boolean }) {
   const total = opts.total ?? 20;
@@ -122,5 +122,61 @@ describe("missing bulk returns come off stock", () => {
     expect(b?.totalQuantity).toBe(20);
     expect(b?.missingQuantity ?? 0).toBe(0);
     expect((await unit(t))?.missingQuantity ?? 0).toBe(0);
+  });
+});
+
+describe("damaged bulk returns come off stock", () => {
+  test("8 good + 2 damaged: total drops by 2, only 8 go back on the shelf", async () => {
+    const t = makeT();
+    await seed(t, { out: 10 });
+    await ret(t, "GOOD", 8);
+    await ret(t, "DAMAGED", 2);
+    const b = await bulk(t);
+    expect(b?.totalQuantity).toBe(18);
+    expect(b?.damagedQuantity).toBe(2);
+    expect(b?.missingQuantity ?? 0).toBe(0);
+    expect(b?.availableQuantity).toBe(18);
+    const u = await unit(t);
+    expect(u?.damagedQuantity).toBe(2);
+    expect(u?.status).toBe("RETURNED");
+  });
+
+  test("damaged and missing on one unit both reverse exactly on Move to Out", async () => {
+    const t = makeT();
+    await seed(t, { out: 10 });
+    await ret(t, "DAMAGED", 2);
+    await ret(t, "MISSING", 1);
+    await ret(t, "GOOD", 7);
+    let b = await bulk(t);
+    expect(b?.totalQuantity).toBe(17);
+    expect(b?.availableQuantity).toBe(17);
+    const { unreturnItemsCore } = await import("./warehouseOps");
+    await t.run((ctx) => unreturnItemsCore(ctx, { organizationId: ORG, projectId: "p1", userId: "user_1", items: [{ lineItemId: "bl" }], now: NOW }));
+    b = await bulk(t);
+    expect(b?.totalQuantity).toBe(20);
+    expect(b?.damagedQuantity ?? 0).toBe(0);
+    expect(b?.missingQuantity ?? 0).toBe(0);
+    expect(b?.availableQuantity).toBe(10);
+    expect((await unit(t))?.damagedQuantity ?? 0).toBe(0);
+  });
+
+  test("Move to Prepped puts damaged back on total and the shelf", async () => {
+    const t = makeT();
+    await seed(t, { out: 10 });
+    await ret(t, "DAMAGED", 3);
+    const { undeployItemsCore } = await import("./warehouseOps");
+    await t.run((ctx) => undeployItemsCore(ctx, { organizationId: ORG, projectId: "p1", userId: "user_1", items: [{ lineItemId: "bl" }], now: NOW }));
+    const b = await bulk(t);
+    expect(b?.totalQuantity).toBe(20);
+    expect(b?.damagedQuantity ?? 0).toBe(0);
+    expect(b?.availableQuantity).toBe(20);
+  });
+
+  test("a kit-child line keeps the legacy behaviour (no damaged bookkeeping)", async () => {
+    const t = makeT();
+    await seed(t, { out: 10, isKitChild: true });
+    await ret(t, "DAMAGED", 1);
+    expect((await bulk(t))?.totalQuantity).toBe(20);
+    expect((await unit(t))?.damagedQuantity ?? 0).toBe(0);
   });
 });

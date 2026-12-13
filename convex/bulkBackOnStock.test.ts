@@ -1,7 +1,7 @@
 // @vitest-environment node
 //
-// `bulkAssetsWrites.markFoundNative`: missing bulk stock (a MISSING job return, bulkMissing.ts)
-// goes back on the total AND the shelf, audited with the exact-Undo snapshot that the existing
+// `bulkAssetsWrites.markFoundNative` / `markRepairedNative`: missing or damaged bulk stock (a job
+// return, bulkOffStock.ts) goes back on the total AND the shelf, audited with the exact-Undo snapshot that the existing
 // `undoUpdateNative` reverses (ids only).
 import { convexTest, type TestConvex } from "convex-test";
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
@@ -24,13 +24,13 @@ function makeT(): T {
   registerShardedCounter(t, "shardedCounter");
   return t;
 }
-async function seed(t: T, missing: number, org = ORG) {
+async function seed(t: T, missing: number, org = ORG, damaged = 0) {
   await t.run(async (ctx) => {
     await ctx.db.insert("members", { id: "m1", organizationId: ORG, userId: USER, role: "admin" });
     await ctx.db.insert("models", { id: "mdl1", organizationId: org, name: "Mic belt" });
     await ctx.db.insert("bulkAssets", {
       id: "bk1", organizationId: org, modelId: "mdl1", assetTag: "BELT", isActive: true, status: "ACTIVE",
-      totalQuantity: 19, availableQuantity: 19, ...(missing ? { missingQuantity: missing } : {}),
+      totalQuantity: 19, availableQuantity: 19, ...(missing ? { missingQuantity: missing } : {}), ...(damaged ? { damagedQuantity: damaged } : {}),
     });
   });
 }
@@ -70,5 +70,38 @@ describe("bulkAssetsWrites.markFoundNative", () => {
   test("a bulk asset of another org is not found", async () => {
     const t = makeT(); await seed(t, 1, "org_2");
     await expect(found(t, 1)).rejects.toThrow(/not found/i);
+  });
+});
+
+const repaired = (t: T, quantity: number, auditId = "r1") =>
+  t.withIdentity(asUser).mutation(api.bulkAssetsWrites.markRepairedNative, { id: "bk1", orgId: ORG, quantity, now: NOW, actor, auditId });
+
+describe("bulkAssetsWrites.markRepairedNative", () => {
+  test("puts repaired units back on the total and the shelf, leaving missing alone", async () => {
+    const t = makeT(); await seed(t, 1, ORG, 3);
+    const r = await repaired(t, 2);
+    expect(r.undoable).toBe(true);
+    const b = await bulk(t);
+    expect(b?.totalQuantity).toBe(21);
+    expect(b?.availableQuantity).toBe(21);
+    expect(b?.damagedQuantity).toBe(1);
+    expect(b?.missingQuantity).toBe(1);
+  });
+
+  test("its Undo is the existing undoUpdateNative, restoring exactly", async () => {
+    const t = makeT(); await seed(t, 0, ORG, 2);
+    await repaired(t, 2);
+    expect((await bulk(t))?.damagedQuantity ?? 0).toBe(0);
+    await t.withIdentity(asUser).mutation(api.bulkAssetsWrites.undoUpdateNative, { id: "bk1", orgId: ORG, auditId: "r1", now: NOW + 1, actor });
+    const b = await bulk(t);
+    expect(b?.totalQuantity).toBe(19);
+    expect(b?.availableQuantity).toBe(19);
+    expect(b?.damagedQuantity).toBe(2);
+  });
+
+  test("refuses more than is damaged", async () => {
+    const t = makeT(); await seed(t, 5, ORG, 1);
+    await expect(repaired(t, 2)).rejects.toThrow(/damaged/i);
+    expect((await bulk(t))?.damagedQuantity).toBe(1);
   });
 });

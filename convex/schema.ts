@@ -1005,8 +1005,10 @@ export default defineSchema({
     totalQuantity: v.optional(v.number()),
     availableQuantity: v.optional(v.number()),
     // Units reported missing on a job return, taken OFF `totalQuantity` until `Mark found…`
-    // puts them back (`convex/lib/bulkMissing.ts`, the ONE writer). Absent = 0.
+    // puts them back (`convex/lib/bulkOffStock.ts`, the ONE writer). Absent = 0.
     missingQuantity: v.optional(v.number()),
+    // Returned DAMAGED on a job: likewise off totalQuantity until `Mark repaired…` (same writer). Absent = 0.
+    damagedQuantity: v.optional(v.number()),
     purchasePricePerUnit: v.optional(v.number()),
     locationId: v.optional(v.string()),
     status: v.optional(enums.BulkAssetStatus),
@@ -1979,8 +1981,10 @@ export default defineSchema({
     quantity: v.optional(v.number()),
     returnedQuantity: v.optional(v.number()),
     // A bulk unit: how many of `returnedQuantity` came back MISSING (taken off the bulk asset's
-    // total). Every reverse that wipes the return record restores it (`convex/lib/bulkMissing.ts`).
+    // total). Every reverse that wipes the return record restores it (`convex/lib/bulkOffStock.ts`).
     missingQuantity: v.optional(v.number()),
+    // How many of `returnedQuantity` came back DAMAGED (off the total the same way). Absent = 0.
+    damagedQuantity: v.optional(v.number()),
     status: v.optional(enums.LineItemStatus),
     prepStatus: v.optional(enums.PrepStatus),
     // #1296 packing containers — the widen step: `prepContainer` (a free-text

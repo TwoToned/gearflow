@@ -13,7 +13,7 @@ import { findByScanTag } from "./lib/scanTagRead";
 import { activityFromUnits, unitsFor, type Activity } from "./lib/scanActivity";
 import { safeTag } from "./scanLookup";
 import {
-  assetScanBlock, checkoutLineFor, doneOf, leftToPick, mostCommon, nearestFirst, placeLabel, scanBlockWords,
+  accessoriesByParent, assetScanBlock, checkoutLineFor, doneOf, leftToPick, mostCommon, nearestFirst, placeLabel, scanBlockWords,
   type Place, type ScanBlock,
 } from "./lib/smartScan";
 
@@ -44,6 +44,7 @@ export const agentOps: AgentOpsAnnotations = {
 const READ_BUDGET = 1500;
 const MAX_PICK_LIST = 60;
 const MAX_PLACED_LINES = 25;
+const MAX_PICK_ACCESSORIES = 80;
 const NEXT_UP = 3;
 const MAX_SWAPS = 3;
 const MAX_SWAP_CANDIDATES = 8;
@@ -52,7 +53,9 @@ const MAX_CASE_UNITS = 200;
 export type SmartScanMode = "pick" | "loadout" | "returns" | "lookup";
 
 export interface Swap { assetId: string; tag: string; place: string | null }
-export interface PickRow { lineItemId: string; name: string; place: string | null; done: number; of: number }
+/** One accessory of a pick row (an ACCESSORY child line), so the packer sees what goes with the item. */
+export interface PickAccessory { lineItemId: string; name: string; done: number; of: number }
+export interface PickRow { lineItemId: string; name: string; place: string | null; done: number; of: number; accessories?: PickAccessory[] }
 export interface CaseRow { lineItemId: string; name: string; packed: number; of: number; tags: string[] }
 
 export type SmartVerdict =
@@ -319,7 +322,32 @@ async function resolveKit(s: Scan, kit: Doc<"kits">): Promise<Resolved> {
 }
 
 type PlacedRow = PickRow & { locationId: string | null };
-const stripPlace = (row: PlacedRow): PickRow => ({ lineItemId: row.lineItemId, name: row.name, place: row.place, done: row.done, of: row.of });
+const stripPlace = (row: PlacedRow): PickRow => ({
+  lineItemId: row.lineItemId, name: row.name, place: row.place, done: row.done, of: row.of,
+  ...(row.accessories ? { accessories: row.accessories } : {}),
+});
+
+async function accessoryRows(r: Reader, children: readonly Line[] | undefined): Promise<PickAccessory[] | undefined> {
+  if (!children?.length) return undefined;
+  const sorted = [...children].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  const out: PickAccessory[] = [];
+  for (const c of sorted) out.push({ lineItemId: c.id, name: await lineName(r, c), done: doneOf(c), of: c.quantity ?? 0 });
+  return out;
+}
+
+/** Extras of a line that is not a pick row itself (a kit's extras): one row named for the kit, its extras under it. */
+async function wrapperExtras(s: Scan, left: ReadonlyMap<string, Line[]>): Promise<PlacedRow[]> {
+  const rows: PlacedRow[] = [];
+  for (const [parentId, children] of left) {
+    const parent = s.lines.find((l) => l.id === parentId);
+    if (!parent || parent.status === "CANCELLED") continue;
+    const own = await accessoryRows(s.r, children);
+    const done = own?.reduce((n, a) => n + a.done, 0) ?? 0;
+    const of = own?.reduce((n, a) => n + a.of, 0) ?? 0;
+    rows.push({ lineItemId: `${parentId}:extras`, name: `${await lineName(s.r, parent)} extras`, place: null, locationId: null, done, of, accessories: own });
+  }
+  return rows;
+}
 
 /** The job's pick list (leaf gear lines) with places for the ones still to pick, bounded. */
 async function pickRows(s: Scan): Promise<PlacedRow[]> {
@@ -329,12 +357,15 @@ async function pickRows(s: Scan): Promise<PlacedRow[]> {
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
     .slice(0, MAX_PICK_LIST);
   const placed = new Set(leaves.filter((l) => leftToPick(l) > 0).slice(0, MAX_PLACED_LINES).map((l) => l.id));
+  const accessories = accessoriesByParent(s.lines, MAX_PICK_ACCESSORIES);
   const rows: PlacedRow[] = [];
   for (const line of leaves) {
     const locationId = placed.has(line.id) ? await linePlaceId(s, line) : null;
-    rows.push({ lineItemId: line.id, name: await lineName(s.r, line), place: await s.r.label(locationId), locationId, done: doneOf(line), of: line.quantity ?? 0 });
+    const own = await accessoryRows(s.r, accessories.get(line.id));
+    rows.push({ lineItemId: line.id, name: await lineName(s.r, line), place: await s.r.label(locationId), locationId, done: doneOf(line), of: line.quantity ?? 0, ...(own ? { accessories: own } : {}) });
+    accessories.delete(line.id);
   }
-  return rows;
+  return [...rows, ...(await wrapperExtras(s, accessories))];
 }
 
 /** Short for the job's dates: the scanned model only (one availability bundle per scan). */

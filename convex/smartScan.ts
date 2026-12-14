@@ -9,6 +9,7 @@ import { floorCounts, isFloorLeaf } from "./lib/warehouseStage";
 import { computeModelAvailability, findAssetConflict, loadModelAvailabilityBundle } from "./lib/availabilityCore";
 import { getProjectWindow } from "./lib/projectWindow";
 import { ReadBudget } from "./lib/readBudget";
+import { findByScanTag } from "./lib/scanTagRead";
 import { activityFromUnits, unitsFor, type Activity } from "./lib/scanActivity";
 import { safeTag } from "./scanLookup";
 import {
@@ -86,12 +87,6 @@ const STOCK_BY_CUID: { [T in StockTable]: (ctx: QueryCtx, id: string) => Promise
   assets: (ctx, id) => ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", id)).first(),
   bulkAssets: (ctx, id) => ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", id)).first(),
   kits: (ctx, id) => ctx.db.query("kits").withIndex("by_cuid", (q) => q.eq("id", id)).first(),
-};
-/** One tag read per stock table, on the org-scoped tag index. */
-const STOCK_BY_TAG: { [T in StockTable]: (ctx: QueryCtx, orgId: string, tag: string) => Promise<Doc<T> | null> } = {
-  assets: (ctx, orgId, tag) => ctx.db.query("assets").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first(),
-  bulkAssets: (ctx, orgId, tag) => ctx.db.query("bulkAssets").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first(),
-  kits: (ctx, orgId, tag) => ctx.db.query("kits").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first(),
 };
 
 /** Per-call caches over the global indexes, every row org-checked, drawn from one budget. */
@@ -283,8 +278,7 @@ type Resolved = { identity: SmartScanResult["identity"]; verdict: SmartVerdict; 
 const UNKNOWN: Resolved = { identity: null, verdict: { kind: "unknown" }, here: null, modelId: null };
 
 async function byTag<T extends StockTable>(s: Scan, table: T, tag: string): Promise<Doc<T> | null> {
-  const read: (ctx: QueryCtx, orgId: string, tag: string) => Promise<Doc<T> | null> = STOCK_BY_TAG[table];
-  return read(s.ctx, s.orgId, tag);
+  return findByScanTag(s.ctx, table, s.orgId, tag);
 }
 
 /** What the tag is (case → unit → bin → kit), and the verdict for it in this mode. */

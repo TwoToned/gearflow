@@ -4,6 +4,7 @@ import { requireOrgReadFor } from "./lib/auth";
 import { computeModelAvailability, loadModelAvailabilityBundle } from "./lib/availabilityCore";
 import { getProjectWindow } from "./lib/projectWindow";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { findByScanTag } from "./lib/scanTagRead";
 
 /**
  * What the Equipment `+ Add` popover prints on a result: `2 of 10 free` for this job's dates, and the
@@ -45,10 +46,7 @@ export const resolveAssetTag = query({
     await requireOrgReadFor(ctx, orgId, "asset");
     const wanted = tag.trim();
     if (wanted.length < 2 || wanted.length > 100) return null;
-    const asset = await ctx.db
-      .query("assets")
-      .withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", wanted))
-      .first();
+    const asset = await findByScanTag(ctx, "assets", orgId, wanted);
     if (!asset || asset.isActive === false) return null;
     const model = await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", asset.modelId)).first();
     if (!model || model.organizationId !== orgId) return null;

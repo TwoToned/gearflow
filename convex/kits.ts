@@ -14,6 +14,7 @@ import { nextStatusUnlessRetired } from "./lib/assetRetire";
 import { assetCostGuard, bulkAssetCostGuard, kitCostGuard } from "./lib/gearCostRedact";
 import { costSortAllowed } from "./lib/gearCostFields";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { findByScanTag } from "./lib/scanTagRead";
 
 /**
  * Thin CRUD for Kit (Convex table "kits"). GENERATED — Phase 2/5.
@@ -279,10 +280,8 @@ export const getByAssetTag = query({
   args: { organizationId: v.string(), assetTag: v.string() },
   handler: async (ctx, { organizationId, assetTag }) => {
     await requireOrgReadFor(ctx, organizationId, "kit"); // Phase 5 domain slice (#1001)
-    const kit = await ctx.db
-      .query("kits")
-      .withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", organizationId).eq("assetTag", assetTag))
-      .unique();
+    // A scan lookup: the 12- and 13-digit (and UPC-E) spellings of one UPC match each other.
+    const kit = await findByScanTag(ctx, "kits", organizationId, assetTag);
     return kit && (await kitCostGuard(ctx)).row(kit);
   },
 });

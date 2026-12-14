@@ -51,6 +51,22 @@ describe("scanLookup.resolve", () => {
     expect(res.activity.map((a) => [a.projectNumber, a.state]).sort()).toEqual([["2341", "packed"], ["2342", "out"]]);
   });
 
+  test("a UPC stored in either form is found from the other (camera reads the 13-digit GTIN)", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("bulkAssets", { id: "b1", organizationId: ORG, modelId: "m1", assetTag: "036000291452", isActive: true });
+      await ctx.db.insert("assets", { id: "a1", organizationId: ORG, modelId: "m1", assetTag: "0012345000065", status: "AVAILABLE", isActive: true, createdAt: NOW, updatedAt: NOW });
+      // Same UPC in a foreign org: never matched.
+      await ctx.db.insert("bulkAssets", { id: "bX", organizationId: OTHER, modelId: "m1", assetTag: "0036000291452", isActive: true });
+    });
+    const q = (value: string) => t.withIdentity(asUser(ORG)).query(api.scanLookup.resolve, { orgId: ORG, value });
+    expect((await q("0036000291452")).url).toBe("/assets/registry/b1");
+    expect((await q("036000291452")).url).toBe("/assets/registry/b1");
+    expect((await q("01234565")).url).toBe("/assets/registry/a1");
+    expect((await q("012345000065")).url).toBe("/assets/registry/a1");
+  });
+
   test("cross-tenant: a unit whose line points at a foreign project is never reported", async () => {
     const t = makeT();
     await seed(t);

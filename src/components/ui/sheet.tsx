@@ -62,11 +62,18 @@ const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
 >(({ side = "right", className, children, ...props }, ref) => {
-  // A bottom sheet swipes down to dismiss from its grab handle, like an iOS sheet: the swipe "presses" the sheet's
-  // own Close, so every consumer's onOpenChange runs exactly as for the ✕.
+  // Swipe to dismiss, like an iOS sheet: a bottom sheet goes down (grab handle, or the body once scrolled to its top),
+  // a side drawer toward its own edge. The swipe "presses" the sheet's own Close, so every consumer's onOpenChange runs
+  // exactly as for the ✕. Top sheets have no swipe.
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const bottom = side === "bottom";
-  const { sheetRef, dragProps } = useSwipeToDismiss<HTMLDivElement>(() => closeRef.current?.click(), bottom);
+  const direction = side === "left" ? "left" : side === "right" ? "right" : "down";
+  const { sheetRef, dragProps } = useSwipeToDismiss<HTMLDivElement>(
+    () => closeRef.current?.click(),
+    side !== "top",
+    undefined,
+    direction,
+  );
   const setRefs = React.useCallback(
     (el: HTMLDivElement | null) => {
       sheetRef.current = el;

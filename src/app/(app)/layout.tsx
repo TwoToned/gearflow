@@ -5,6 +5,7 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { TopBar } from "@/components/layout/top-bar";
 import { DynamicFavicon } from "@/components/layout/dynamic-favicon";
 import { MobileNav } from "@/components/layout/mobile-nav";
+import { EdgeSwipeBack } from "@/components/layout/edge-swipe-back";
 import { ScanTargetProvider } from "@/components/scanner/scan-target";
 import { BreadcrumbProvider } from "@/components/layout/breadcrumbs";
 import { BrandingProvider } from "@/components/providers/branding-provider";
@@ -75,6 +76,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </BrandingProvider>
       </SidebarProvider>
       <MobileNav />
+      <EdgeSwipeBack />
      </BreadcrumbProvider>
      </ScanTargetProvider>
     </div>

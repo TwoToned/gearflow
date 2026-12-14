@@ -15,7 +15,7 @@ const SETTLE_MS = 220;
 const EASE = "cubic-bezier(0.32, 0.72, 0, 1)"; // iOS sheet curve
 
 /** Which way the sheet leaves: a bottom sheet goes down, a left drawer left, a right drawer right. */
-export type SwipeDirection = "down" | "left" | "right";
+type SwipeDirection = "down" | "left" | "right";
 
 /** A drag that starts on a control is that control's tap, never a swipe (the header grab zone). */
 const INTERACTIVE = "button, a, input, textarea, select, [role=button], [role=tab], [role=menuitem], [contenteditable=true]";
@@ -42,7 +42,7 @@ function along(direction: SwipeDirection, dx: number, dy: number): number {
  * True when nothing between the touch and the sheet would scroll instead: for a down swipe every vertical scroller is
  * at its top; for a sideways swipe no horizontal scroller is in the way (a chip row, a wide table).
  */
-export function swipeIsFree(target: Element | null, sheet: Element, direction: SwipeDirection): boolean {
+function swipeIsFree(target: Element | null, sheet: Element, direction: SwipeDirection): boolean {
   for (let el: Element | null = target; el; el = el.parentElement) {
     if (el instanceof HTMLElement) {
       const style = window.getComputedStyle(el);

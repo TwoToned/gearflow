@@ -20,7 +20,7 @@ import { ShellScan } from "@/components/scanner/shell-scan";
 const PENDING_NAV_TIMEOUT_MS = 1500;
 
 /** The shell's one scroller (`(app)/layout.tsx`), back to the top. */
-export function scrollMainToTop() {
+function scrollMainToTop() {
   const main = document.querySelector<HTMLElement>("[data-slot=app-main]");
   if (!main) return;
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;

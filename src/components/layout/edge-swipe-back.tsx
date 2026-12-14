@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 
 /** A touch must START this close to the left edge to be a back swipe. */
-export const EDGE_PX = 24;
+const EDGE_PX = 24;
 /** Past this travel (or a flick), a release goes back. */
 const COMMIT_PX = 80;
 const VELOCITY_PX_MS = 0.5;

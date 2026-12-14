@@ -6,16 +6,18 @@ import { mutation, query } from './_generated/server';
 import { api } from './_generated/api';
 import { getAuthContext, requireOrgPermission } from './lib/auth';
 import type { MutationCtx, QueryCtx } from './_generated/server';
+import { assetScanBlock, scanBlockWords } from './lib/smartScan';
 export const agentOps: AgentOpsAnnotations = {
     verifyContext: { agentAccess: 'denied', reason: 'Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected.' },
     commit: { agentAccess: 'denied', reason: 'Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected.' },
 };
-const scopeArgs = { orgId: v.string(), projectId: v.string(), expectedUserId: v.string(), operation: v.union(v.literal('deploy'), v.literal('return')) };
+const scopeArgs = { orgId: v.string(), projectId: v.string(), expectedUserId: v.string(), operation: v.union(v.literal('deploy'), v.literal('return'), v.literal('prep')) };
+type ScanOperation = 'deploy' | 'return' | 'prep';
 async function verify(ctx: MutationCtx | QueryCtx, a: {
     orgId: string;
     projectId: string;
     expectedUserId: string;
-    operation: 'deploy' | 'return';
+    operation: ScanOperation;
 }) {
     const auth = await getAuthContext(ctx);
     // expectedUserId confines replay to its captured identity; it NEVER grants authority.
@@ -23,14 +25,14 @@ async function verify(ctx: MutationCtx | QueryCtx, a: {
         throw new ConvexError('Scan replay requires a browser user identity.');
     if (auth.userId !== a.expectedUserId)
         throw new ConvexError('Scan identity changed. Sign in with the account that captured it.');
-    await requireOrgPermission(ctx, a.orgId, 'warehouse', a.operation === 'deploy' ? 'check_out' : 'check_in');
+    await requireOrgPermission(ctx, a.orgId, 'warehouse', a.operation === 'return' ? 'check_in' : 'check_out');
     const project = await ctx.db.query('projects').withIndex('by_cuid', q => q.eq('id', a.projectId)).unique();
     if (!project || project.organizationId !== a.orgId)
         throw new ConvexError('Project not found');
     return auth.userId;
 }
 export const verifyContext = query({ args: scopeArgs, returns: v.boolean(), handler: async (ctx, a) => { await verify(ctx, a); return true; } });
-const commitArgs = v.object({ ...scopeArgs, expectedVersionId: v.string(), operationId: v.string(), raw: v.string(), condition: v.union(v.literal('GOOD'), v.literal('DAMAGED'), v.literal('MISSING')), notes: v.string(), effect: v.object({ lineItemId: v.optional(v.string()), assetId: v.optional(v.string()), kitId: v.optional(v.string()), accessoryDecision: v.optional(v.union(v.literal("override"), v.literal("verified"), v.literal("all"))), includeAccessoryIds: v.optional(v.array(v.string())), skippedAccessories: v.optional(v.array(v.object({accessoryLineItemId:v.string(),tier:v.union(v.literal("DEFAULT"),v.literal("OPTIONAL")),reason:v.string()}))), kitDecision: v.optional(v.union(v.literal("all"), v.literal("verified"))), verifiedLineItemIds: v.optional(v.array(v.string())) }) });
+const commitArgs = v.object({ ...scopeArgs, expectedVersionId: v.string(), operationId: v.string(), raw: v.string(), condition: v.union(v.literal('GOOD'), v.literal('DAMAGED'), v.literal('MISSING')), notes: v.string(), effect: v.object({ lineItemId: v.optional(v.string()), assetId: v.optional(v.string()), kitId: v.optional(v.string()), accessoryDecision: v.optional(v.union(v.literal("override"), v.literal("verified"), v.literal("all"))), includeAccessoryIds: v.optional(v.array(v.string())), skippedAccessories: v.optional(v.array(v.object({accessoryLineItemId:v.string(),tier:v.union(v.literal("DEFAULT"),v.literal("OPTIONAL")),reason:v.string()}))), kitDecision: v.optional(v.union(v.literal("all"), v.literal("verified"))), verifiedLineItemIds: v.optional(v.array(v.string())), containerId: v.optional(v.union(v.string(), v.null())) }) });
 type CommitArgs = Infer<typeof commitArgs>;
 type Common = { orgId: string; projectId: string; actor: { userId: string; userName: string }; now: number };
 
@@ -40,7 +42,10 @@ function validateScan(a: CommitArgs) {
 }
 
 function scanFingerprint(a: CommitArgs) {
-    return JSON.stringify([a.projectId, a.expectedVersionId, a.operation, a.raw, a.condition, a.notes, a.effect.lineItemId ?? null, a.effect.assetId ?? null, a.effect.kitId ?? null, a.effect.kitDecision ?? null, a.effect.verifiedLineItemIds ?? null, a.effect.accessoryDecision ?? null, a.effect.includeAccessoryIds ?? null, a.effect.skippedAccessories ?? null]);
+    // A prep scan also binds the case it packs into. Deploy / return keep their exact pre-prep shape, so a
+    // receipt written before prep existed still matches its own replay.
+    const base = [a.projectId, a.expectedVersionId, a.operation, a.raw, a.condition, a.notes, a.effect.lineItemId ?? null, a.effect.assetId ?? null, a.effect.kitId ?? null, a.effect.kitDecision ?? null, a.effect.verifiedLineItemIds ?? null, a.effect.accessoryDecision ?? null, a.effect.includeAccessoryIds ?? null, a.effect.skippedAccessories ?? null];
+    return JSON.stringify(a.operation === 'prep' ? [...base, a.effect.containerId ?? null] : base);
 }
 
 async function validateProjectVersion(ctx: MutationCtx, a: CommitArgs) {
@@ -163,6 +168,42 @@ async function commitLine(ctx: MutationCtx, a: CommitArgs, common: Common): Prom
     return advance(res);
 }
 
+/**
+ * An offline Pick scan (the smart scanner, FEATUREDOCS/12): pack ONE unit into the case it was scanned into,
+ * through the same browser-direct write the online pick uses (`checkRecordWrites.completeCheckAndPack`, with
+ * no checks). The unit's block rule is `assetScanBlock` (status, test & tag) — the same rule the camera's card
+ * read — so a scan saved on a phone with no signal can never pack a unit the online scan would have refused;
+ * the prep core still runs its own kit-borrow, conflict and accessory guards. A kit or a borrow needs a
+ * decision on the job list, so it never reaches here.
+ */
+async function commitPrep(ctx: MutationCtx, a: CommitArgs, common: Common): Promise<AutoAdvance> {
+    if (a.effect.kitId || a.effect.accessoryDecision || a.effect.kitDecision)
+        throw new ConvexError('This scan needs a decision on the job list');
+    if (a.effect.assetId) {
+        const asset = await ctx.db.query('assets').withIndex('by_cuid', q => q.eq('id', a.effect.assetId!)).unique();
+        if (!asset || asset.organizationId !== a.orgId)
+            throw new ConvexError('Asset not found');
+        const tt = (await ctx.db.query('testTagAssets').withIndex('by_organizationId_assetId', q => q.eq('organizationId', a.orgId).eq('assetId', asset.id)).take(5))
+            .filter(t => t.isActive !== false).sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0))[0] ?? null;
+        const block = assetScanBlock(asset, tt, null);
+        if (block)
+            throw new ConvexError(`${asset.assetTag}: ${scanBlockWords(block)}`);
+    }
+    if (a.effect.containerId) {
+        const box = await ctx.db.query('projectContainers').withIndex('by_cuid', q => q.eq('id', a.effect.containerId!)).unique();
+        if (!box || box.organizationId !== a.orgId || box.projectId !== a.projectId || box.versionId !== a.expectedVersionId)
+            throw new ConvexError('Case is not on this project version');
+    }
+    const res = await ctx.runMutation(api.checkRecordWrites.completeCheckAndPack, {
+        orgId: a.orgId, projectId: a.projectId, lineItemId: a.effect.lineItemId!,
+        ...(a.effect.assetId ? { assetId: a.effect.assetId } : {}),
+        ...(a.effect.containerId !== undefined ? { containerId: a.effect.containerId } : {}),
+        ...(a.effect.includeAccessoryIds ? { includeAccessoryIds: a.effect.includeAccessoryIds } : {}),
+        checks: [], maintenancePlan: [], incidentPlan: [], auditId: a.operationId, now: common.now, actor: common.actor,
+    });
+    return { autoStatus: res.autoStatus ?? null, autoStatusAuditId: null };
+}
+
 export const commit = mutation({
     args: commitArgs.fields,
     returns: v.object({ confirmed: v.literal(true), autoStatus: v.optional(v.union(v.string(), v.null())), autoStatusAuditId: v.optional(v.union(v.string(), v.null())) }),
@@ -186,7 +227,11 @@ export const commit = mutation({
         // Nested mutations are subtransactions of this transaction. Fulfillment, its
         // permission/conflict gates, audit and the receipt either all commit or roll back.
         let adv: AutoAdvance;
-        if (a.effect.kitId)
+        if (a.operation === 'prep' && a.effect.lineItemId)
+            adv = await commitPrep(ctx, a, common);
+        else if (a.operation === 'prep')
+            throw new ConvexError('Scan requires review before committing');
+        else if (a.effect.kitId)
             adv = await commitKit(ctx, a, common);
         else if (a.effect.lineItemId)
             adv = await commitLine(ctx, a, common);

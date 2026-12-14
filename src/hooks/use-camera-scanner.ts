@@ -15,6 +15,7 @@ import {
 } from "@/lib/barcode/camera";
 import { decodeImageData, loadDecoder } from "@/lib/barcode/decoder";
 import { formatLabel, normaliseScannedValue } from "@/lib/barcode/formats";
+import { takeDecodedValue, type LastHit } from "@/lib/barcode/repeat-gate";
 
 /**
  * Camera lifecycle + decode pump for the in-app barcode scanner.
@@ -52,7 +53,7 @@ const DECODE_INTERVAL_MS = 125;
 /** Fallback pump interval when `requestVideoFrameCallback` is unavailable. */
 const FALLBACK_FRAME_MS = 100;
 
-/** Ignore a repeat of the same value inside this window (one label, many frames). */
+/** A value is taken again only after it has been out of view this long (one label, many frames). */
 const DUPLICATE_WINDOW_MS = 1500;
 
 export type ScannerStatus = "idle" | "starting" | "loading-decoder" | "scanning" | "error";
@@ -111,7 +112,7 @@ export function useCameraScanner({ onResult, continuous = false }: UseCameraScan
   const runningRef = useRef(false);
   const decodingRef = useRef(false);
   const lastDecodeAtRef = useRef(0);
-  const lastHitRef = useRef<{ value: string; at: number } | null>(null);
+  const lastHitRef = useRef<LastHit | null>(null);
   const frameHandleRef = useRef<number | null>(null);
   const timeoutHandleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Set when `start()` is in flight, so a `stop()` that races it wins. */
@@ -217,10 +218,10 @@ export function useCameraScanner({ onResult, continuous = false }: UseCameraScan
       const value = normaliseScannedValue(result.text);
       if (!value) continue;
 
-      const last = lastHitRef.current;
-      if (last && last.value === value && now - last.at < DUPLICATE_WINDOW_MS) continue;
+      const gate = takeDecodedValue(lastHitRef.current, value, now, DUPLICATE_WINDOW_MS);
+      lastHitRef.current = gate.last;
+      if (!gate.take) continue;
 
-      lastHitRef.current = { value, at: now };
       onResultRef.current({ value, format: formatLabel(result.format) });
       return true;
     }

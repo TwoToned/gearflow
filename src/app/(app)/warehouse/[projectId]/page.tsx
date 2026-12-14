@@ -160,7 +160,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
     projectId, lineItems, gates, mutations, warehouseWrites, stageActions, isManagerTier,
     packAccessories: prep.handlePrepAccessoriesOnly, durableRef, setSelectedOut: move.setSelectedOut,
   });
-  const { durable, captureDeployScan, captureReturnScan } = useDurableScans({
+  const { durable, captureDeployScan, captureReturnScan, capturePrepScan } = useDurableScans({
     orgId, userId: scanSession?.user.id, projectId, versionId: project?.liveVersionId || "", lineItems, gates, scanFeedback,
     openAccessoryGateIfNeeded: deploy.openAccessoryGateIfNeeded, returnCheck,
   });
@@ -185,7 +185,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   const filter = { query: find, onlyIds: onlyNeeds ? needsIds : undefined };
   const pick = usePickStage({
     projectId, dockMode, lineItems, equipmentItems: items.equipmentItems, overbookedMap, cases, gates, checkFlow, prep, scanPrep, stageActions,
-    scanFeedback, invalidate: move.invalidate, move, onReportIssue: setReportIssueTarget, filter, extras: rowVerbs.extras,
+    scanFeedback, invalidate: move.invalidate, move, onReportIssue: setReportIssueTarget, filter, extras: rowVerbs.extras, capturePrepScan,
   });
   const stages = useJobStages({
     projectId, stage, dockMode, lineItems, items, cases, gates, move, mutations, stageActions, deploy, scanFeedback,
@@ -209,7 +209,9 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
       checks={{ mode: scanPrep.scanCheckMode, onModeChange: scanPrep.setScanCheckMode, pending: scanPrep.scanBatch.length, onRun: scanPrep.finishScanBatch }}
     />
   );
-  const durableStrip = intakeToStripEntries(durable.entries, durable.retry, { error: durable.error, unsaved: durable.unsaved ? { raw: durable.unsaved } : null });
+  const durableStrip = intakeToStripEntries(durable.entries.filter((e) => e.operation !== "prep"), durable.retry, { error: durable.error, unsaved: durable.unsaved ? { raw: durable.unsaved } : null });
+  // To pick: offline Pick scans saved on this phone (op `prep`) sit above the live pipeline's own entries.
+  const pickStrip = [...intakeToStripEntries(durable.entries.filter((e) => e.operation === "prep"), durable.retry), ...pick.scan.entries];
 
   // --- Header (spec §5.9): the page computes the strings, warehouseHeaderProps shapes them ---
   // Only the job's start is fed (when gear leaves): there is no truck or packer source on the project summary.
@@ -300,7 +302,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
         onScan={(raw) => void (stage === "pick" ? pick.scan.scan(raw) : stage === "returned" ? stages.returnedScan.scan(raw) : stages.movingScan(raw))}
         mode={dockMode}
         onModeChange={setDockMode}
-        entries={stage === "pick" ? pick.scan.entries : stage === "returned" ? stages.returnedScan.entries : durableStrip}
+        entries={stage === "pick" ? pickStrip : stage === "returned" ? stages.returnedScan.entries : durableStrip}
         showDock={stage === "pick" || stage === "prepped" || stage === "out" || stage === "returned"}
         disabledScan={(stage === "prepped" || stage === "out") && durable.busy}
       />

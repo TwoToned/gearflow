@@ -85,6 +85,17 @@ async function addCheckToModel(page: Page, modelUrl: string, label: string) {
   await page.keyboard.press("Escape");
 }
 
+/** A free-text DEFAULT accessory on the model whose page is `modelUrl` (it auto-attaches to new lines). */
+async function addCustomAccessory(page: Page, modelUrl: string, name: string) {
+  await page.goto(modelUrl);
+  await page.getByRole("button", { name: "Add accessories" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Custom accessory name").fill(name);
+  await dialog.getByRole("button", { name: "Add", exact: true }).last().click();
+  await expect(dialog.getByText(name).first()).toBeVisible({ timeout: 20000 });
+  await page.keyboard.press("Escape");
+}
+
 /** Pass every check on the panel's form and pack the item. */
 async function passAndPack(page: Page) {
   const form = page.getByTestId("scanner-check-form");
@@ -242,5 +253,63 @@ test.describe("harness: the scanner run on a phone", () => {
 
     await page.getByRole("button", { name: /close/i }).first().click();
     await expect(page.getByRole("toolbar", { name: "Job stage" }).getByRole("button", { name: /^2 Prepped$/ })).toBeVisible({ timeout: 30000 });
+  });
+
+  test("accessories without closing the camera: the chip answers picks, the deploy gate is a card", async ({ page: desk, browser }) => {
+    test.setTimeout(300_000);
+    const unique = Date.now();
+    const modelS = `Acc Spot ${unique}`;
+
+    await registerNewUser(desk, harnessUser("scanacc"));
+    await createOrgSkipAll(desk, `Scanner Acc ${unique}`);
+    const modelT = `Acc Wash ${unique}`;
+    await createModel(desk, modelS);
+    await addCustomAccessory(desk, desk.url(), "Power lead");
+    await createModel(desk, modelT);
+    await addCustomAccessory(desk, desk.url(), "Power lead");
+    const tag1 = await createAssetTag(desk, modelS);
+    const tag2 = await createAssetTag(desk, modelT);
+    const projectId = await createProject(desk, `Scanner Acc ${unique}`, `SA-${unique}`);
+    await addModelLineItem(desk, projectId, modelS);
+    await addModelLineItem(desk, projectId, modelT);
+
+    const { defaultBrowserType: _webkit, ...iphone } = devices["iPhone 13"];
+    const phone = await browser.newContext({ ...iphone, storageState: await desk.context().storageState() });
+    const page = await phone.newPage();
+    await page.addInitScript(FAKE_CAMERA);
+    await page.goto(`/warehouse/${projectId}?stage=pick`);
+    await page.getByRole("button", { name: "Scan gear to prep" }).click();
+    const cam = page.getByRole("dialog");
+    await expect(cam.getByRole("button", { name: "Accessories: Ask. Change" })).toBeVisible({ timeout: 30000 });
+
+    // Item only: the scan packs the item alone, no card.
+    await cam.getByRole("button", { name: "Accessories: Ask. Change" }).click();
+    await page.getByRole("menuitem", { name: /^Item only/ }).click();
+    await scanTag(page, tag1, `That's 1 of 1 ${modelS}, so the line is done.`);
+    await expect(cam.getByText("Confirm accessories")).toHaveCount(0);
+
+    // Ask: the card, in the panel.
+    await cam.getByRole("button", { name: "Accessories: Item only. Change" }).click();
+    await page.getByRole("menuitem", { name: /^Ask/ }).click();
+    await scanTag(page, tag2, "Confirm accessories");
+    await page.screenshot({ path: "test-results/scanner-acc-1-ask.png" });
+    await cam.getByRole("button", { name: "Prep with 1 accessory" }).click();
+    await expect(cam.getByText("Confirm accessories")).toHaveCount(0, { timeout: 20000 });
+
+    // Prepped: tag1's power lead was left at pick, so load-out asks, as a card in the panel.
+    await cam.getByRole("button", { name: /^Scanning for: / }).click();
+    await page.getByRole("menuitem", { name: /^Load out/ }).click();
+    await expect(cam.getByRole("button", { name: "Accessories: Ask. Change" })).toBeVisible({ timeout: 20000 });
+    await scanTag(page, tag1, "Accessories not packed");
+    const gate = cam.getByRole("region", { name: "Accessories not packed" });
+    await gate.getByRole("button", { name: "Leave" }).click();
+    await gate.getByRole("button", { name: "Still charging" }).click();
+    await page.screenshot({ path: "test-results/scanner-acc-2-gate.png" });
+    await gate.getByRole("button", { name: "Deploy" }).click();
+    await expect(gate).toHaveCount(0, { timeout: 20000 });
+    await scanTag(page, tag2, new RegExp(tag2));
+
+    await page.getByRole("button", { name: /close/i }).first().click();
+    await expect(page.getByRole("toolbar", { name: "Job stage" }).getByRole("button", { name: /^2 Out$/ })).toBeVisible({ timeout: 30000 });
   });
 });

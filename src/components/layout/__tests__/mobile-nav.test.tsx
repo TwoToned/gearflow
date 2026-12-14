@@ -82,16 +82,22 @@ vi.mock("@/hooks/use-native-dashboard", () => ({
 // The camera engine has its own jsdom suite; here it is a stub that proves WHEN it mounts.
 let cameraMounts = 0;
 vi.mock("@/components/scanner/camera-scanner-dialog", () => ({
-  CameraScannerDialog: ({ onScan }: { onScan: (v: string) => void }) => {
+  CameraScannerDialog: ({ onScan, panel, continuous }: { onScan: (v: string) => void; panel?: React.ReactNode; continuous?: boolean }) => {
     React.useEffect(() => {
       cameraMounts += 1;
     }, []);
-    return <button onClick={() => onScan("AURA-01")}>camera-decode</button>;
+    return (
+      <div data-testid="camera" data-continuous={String(!!continuous)}>
+        <button onClick={() => onScan("AURA-01")}>camera-decode</button>
+        {panel}
+      </div>
+    );
   },
 }));
 
 import { MobileNav } from "@/components/layout/mobile-nav";
-import { ScanTargetProvider, useScanTarget } from "@/components/scanner/scan-target";
+import { ScanTargetProvider, useScanPanelHost, useScanTarget } from "@/components/scanner/scan-target";
+import { createPortal } from "react-dom";
 
 beforeAll(() => {
   Element.prototype.hasPointerCapture ??= () => false;
@@ -353,5 +359,37 @@ describe("Scan", () => {
     await act(async () => {});
     expect(query).not.toHaveBeenCalled();
     expect(screen.queryByText("Open asset ›")).toBeNull();
+    // A plain target keeps the one-shot camera.
+    expect(screen.getByTestId("camera").dataset.continuous).toBe("false");
+  });
+
+  it("outside a job the camera keeps scanning and shows the result live under the viewport", async () => {
+    query.mockResolvedValue({ url: "/assets/registry/a1", label: "Asset AURA-01" });
+    renderNav();
+    await scanThenDecode();
+    const camera = screen.getByTestId("camera");
+    expect(camera.dataset.continuous).toBe("true");
+    expect((await screen.findByText("Open asset ›")).closest("[data-testid=camera]")).toBe(camera);
+    // The same tag still in frame is looked up once.
+    fireEvent.click(screen.getByText("camera-decode"));
+    await act(async () => {});
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it("a page whose ScanTarget fills a live panel gets the value and portals its panel into the shell camera", async () => {
+    const handler = vi.fn();
+    function Page() {
+      useScanTarget(handler, { panel: true });
+      const host = useScanPanelHost();
+      return host ? createPortal(<p>smart panel</p>, host) : null;
+    }
+    renderNav(<Page />);
+    expect(screen.queryByText("smart panel")).toBeNull();
+    await scanThenDecode();
+    expect(handler).toHaveBeenCalledWith("AURA-01");
+    const camera = screen.getByTestId("camera");
+    expect(camera.dataset.continuous).toBe("true");
+    expect(screen.getByText("smart panel").closest("[data-testid=camera]")).toBe(camera);
+    expect(query).not.toHaveBeenCalled();
   });
 });

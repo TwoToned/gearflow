@@ -223,7 +223,10 @@ Every screen and every write is classified once (§9.5) into one of three tiers:
 The bar is the Binder rule: anything new must work offline or be unavailable offline **with a visible reason**
 (`Needs a connection`). That reason is shown, not hidden, because being offline is a passing state, not "this
 action doesn't apply"; DESIGN.md's absent-not-disabled rule gets an explicit, documented carve-out for
-connectivity (owner decision, §14).
+connectivity (**decided by the owner 2026-12-14: show them marked `Needs a connection`, never hide them**). When
+phase 3 lands, `ActionMenuSpec` gets one `needsConnection` state (the only non-absent unavailable state), and
+DESIGN.md + CLAUDE.md's ActionMenu rule record the carve-out; an action that does not apply for any other reason
+stays absent.
 
 ### 9.2 Opening with no network: a cached app shell
 
@@ -373,6 +376,8 @@ rather than private endpoints, and gets a row in the matrix, so its parity is ch
 
 ## 14. Open decisions for the owner
 
+Decided: offline-unavailable actions are shown marked `Needs a connection`, not hidden (owner, 2026-12-14; §9.1).
+
 1. First notification events (list in §6.1).
 2. APNs direct + FCM, or FCM for both.
 3. Store listing name / org (RVLT Labs?) and whether Binder should share the shell and bridge later.
@@ -381,8 +386,6 @@ rather than private endpoints, and gets a row in the matrix, so its parity is ch
 6. Oldest shell version we support before forcing an update (suggest: the last two store releases).
 7. Offline: which screens and writes are in each tier (§9.1), the sync window (suggest −7 / +30 days), and the
    maximum offline age before local data locks (suggest 7 days).
-8. Offline: show unavailable actions as `Needs a connection` (a documented carve-out from absent-not-disabled)
-   or hide them.
 
 ## 15. Risks
 

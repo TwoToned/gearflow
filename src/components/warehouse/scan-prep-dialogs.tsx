@@ -1,5 +1,6 @@
 "use client";
 
+import type { ScanCheckTiming } from "@/lib/scan-run-settings";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,8 @@ import type { ScanAccessoryOption } from "./warehouse-types";
 import { PromptFrame, type PromptVariant } from "./prompt-frame";
 
 /** How a scan that needs a check form is handled. `ask` = not chosen yet. */
-export type ScanCheckMode = "ask" | "inline" | "batch";
+/** The check timing (`ScanCheckTiming`, one definition in `@/lib/scan-run-settings`). */
+export type ScanCheckMode = ScanCheckTiming;
 
 export interface ScanAccessoryPromptData {
   parentName: string;

@@ -48,6 +48,6 @@ describe("useLiveScanPanel", () => {
       </ScanTargetProvider>,
     );
     expect(screen.queryByText(/Scanned tags show here/)).toBeNull();
-    expect(screen.getByText(/Point at a tag/)).toBeTruthy();
+    expect(screen.getByText(/Aim at any tag/)).toBeTruthy();
   });
 });

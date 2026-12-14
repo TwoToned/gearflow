@@ -204,3 +204,89 @@ describe("decode → tag normalisation, end to end", () => {
     expect(normaliseScannedValue(results[0]!.text)).toBe("https://example.com/promo");
   }, 30_000);
 });
+
+/**
+ * Colours, backgrounds and camera light. Every format the scanner reads, in ink-on-background pairs seen on real
+ * labels (dark on light, light on dark, coloured on white, black on coloured stock, metallic, kraft) and the pairs
+ * brightness alone cannot separate (red on green, blue on red). Each is read once as a clean render and once as a
+ * camera-like frame: light falling off across the label, sensor noise and a slightly soft focus.
+ */
+type RGB = readonly [number, number, number];
+const COLOUR_SCHEMES: ReadonlyArray<readonly [string, RGB, RGB]> = [
+  ["black on white", [0, 0, 0], [255, 255, 255]], ["white on black", [255, 255, 255], [0, 0, 0]],
+  ["navy on white", [20, 30, 110], [255, 255, 255]], ["red on white", [200, 20, 20], [255, 255, 255]],
+  ["green on white", [20, 120, 40], [255, 255, 255]], ["orange on white", [245, 130, 30], [255, 255, 255]],
+  ["cyan on white", [0, 180, 220], [255, 255, 255]], ["black on yellow", [0, 0, 0], [250, 215, 0]],
+  ["black on orange", [0, 0, 0], [245, 130, 30]], ["black on light blue", [0, 0, 0], [150, 200, 240]],
+  ["black on kraft", [40, 30, 20], [190, 160, 120]], ["white on red", [255, 255, 255], [200, 20, 20]],
+  ["white on blue", [255, 255, 255], [20, 60, 180]], ["white on green", [255, 255, 255], [20, 120, 40]],
+  ["yellow on black", [250, 215, 0], [0, 0, 0]], ["silver on black", [185, 185, 190], [25, 25, 25]],
+  ["grey on light grey", [110, 110, 110], [190, 190, 190]], ["red on green", [210, 40, 40], [40, 150, 60]],
+  ["blue on red", [30, 60, 200], [210, 40, 40]], ["red on blue", [210, 40, 40], [30, 60, 200]],
+];
+
+/** [format, value written, pixels per module, the value it reads back as]. UPC reads back in its 13-digit GTIN form. */
+const COLOUR_FORMATS: ReadonlyArray<readonly [string, string, number, string]> = [
+  ["QRCode", "A-1042", 8, "A-1042"], ["MicroQRCode", "A-1042", 8, "A-1042"], ["RMQRCode", "A-1042", 8, "A-1042"],
+  ["DataMatrix", "A-1042", 8, "A-1042"], ["Aztec", "A-1042", 8, "A-1042"], ["PDF417", "A-1042", 4, "A-1042"],
+  ["Code128", "A-1042", 4, "A-1042"], ["Code39", "A-1042", 4, "A-1042"], ["Code93", "A-1042", 4, "A-1042"],
+  ["ITF", "12345678", 4, "12345678"], ["Codabar", "A1042A", 4, "A1042A"], ["EAN13", "9312345678907", 4, "9312345678907"],
+  ["EAN8", "96385074", 4, "96385074"], ["UPCA", "036000291452", 4, "0036000291452"], ["UPCE", "01234565", 4, "0012345000065"],
+];
+
+/**
+ * The only combinations allowed NOT to read, each a deliberate no-read: in the camera frame the plain read of these
+ * returns a valid but WRONG number, which the retail cross-check (decoder.ts `confirmed`) refuses.
+ */
+const ALLOWED_NO_READ = new Set(["camera EAN13 white on red", "camera EAN13 white on green"]);
+
+function colourFrame(
+  symbol: { data: Uint8ClampedArray; width: number; height: number }, scale: number, ink: RGB, background: RGB, camera: boolean,
+): ImageData {
+  const pad = QUIET_MODULES * scale;
+  const width = symbol.width * scale + pad * 2;
+  const height = symbol.height * scale + pad * 2;
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  let seed = 7;
+  const noise = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5) * 40;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const sy = Math.floor((y - pad) / scale), sx = Math.floor((x - pad) / scale);
+      const inSymbol = sy >= 0 && sy < symbol.height && sx >= 0 && sx < symbol.width;
+      const colour = inSymbol && (symbol.data[sy * symbol.width + sx] ?? 255) < 128 ? ink : background;
+      const light = camera ? 0.65 + 0.35 * (x / width) : 1;
+      const i = (y * width + x) * 4;
+      for (let c = 0; c < 3; c++) rgba[i + c] = colour[c]! * light + (camera ? noise() : 0);
+      rgba[i + 3] = 255;
+    }
+  }
+  if (camera) {
+    const sharp = new Uint8ClampedArray(rgba);
+    for (let y = 1; y < height - 1; y++) for (let x = 1; x < width - 1; x++) for (let c = 0; c < 3; c++) {
+      let total = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) total += sharp[((y + dy) * width + x + dx) * 4 + c]!;
+      rgba[(y * width + x) * 4 + c] = total / 9;
+    }
+  }
+  return { data: rgba, width, height, colorSpace: "srgb" } as ImageData;
+}
+
+describe("decodeImageData — every format, every colour, clean and in camera light", () => {
+  it.each(COLOUR_FORMATS)("%s", async (format, value, scale, expected) => {
+    const written = await writeBarcode(value, { format } as never);
+    expect(written.symbol, `writer failed for ${format}`).toBeTruthy();
+    const wrong: string[] = [];
+    const missed: string[] = [];
+    for (const camera of [false, true]) {
+      for (const [name, ink, background] of COLOUR_SCHEMES) {
+        const label = `${camera ? "camera" : "clean"} ${format} ${name}`;
+        const text = (await decodeImageData(colourFrame(written.symbol!, scale, ink, background, camera)))[0]?.text;
+        if (text === undefined) { if (!ALLOWED_NO_READ.has(label)) missed.push(label); }
+        else if (text !== expected) wrong.push(`${label} -> ${text}`);
+      }
+    }
+    // A wrong value is never acceptable (it scans the wrong thing); a miss only where listed above.
+    expect(wrong).toEqual([]);
+    expect(missed).toEqual([]);
+  }, 120_000);
+});

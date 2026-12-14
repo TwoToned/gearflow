@@ -35,6 +35,7 @@ import {
   type ZXingModuleOverrides,
 } from "zxing-wasm/reader";
 import { SCANNER_FORMATS } from "./formats";
+import { invertedCopy, levelledCopy, strongestChannelCopy } from "./frame-passes";
 
 /** Where `sync-zxing-wasm.mjs` puts the binary, served from `public/`. */
 const ZXING_WASM_PATH = "/wasm/zxing_reader.wasm";
@@ -99,40 +100,64 @@ export function loadDecoder(): Promise<unknown> {
  * - `returnErrors: false` — a checksum-failed read must never reach the caller
  *   as if it were a tag.
  */
-export async function decodeImageData(image: ImageData): Promise<ReadResult[]> {
+export async function decodeImageData(image: ImageData, fallbackTurn?: number): Promise<ReadResult[]> {
   await loadDecoder();
-  const options: ReaderOptions = {
-    formats: [...SCANNER_FORMATS],
-    tryHarder: true,
-    tryRotate: true,
-    // Covers inverted 2D symbols only — see `invertedCopy` for linear codes.
-    tryInvert: true,
-    tryDownscale: true,
-    maxNumberOfSymbols: 1,
-    returnErrors: false,
-  };
-  const direct = await readBarcodes(image, options);
-  if (direct.length > 0) return direct;
+  const direct = await readBarcodes(image, READER_OPTIONS);
+  if (direct.length > 0) return confirmed(direct, image, false);
   // A frame with nothing in it costs a second pass; a white-on-black linear
   // label (flight-case tags) would otherwise never read at all.
-  return readBarcodes(invertedCopy(image), options);
+  const inverted = await readBarcodes(invertedCopy(image), READER_OPTIONS);
+  if (inverted.length > 0) return confirmed(inverted, image, true);
+  // The camera tries ONE fallback per frame, in turn, so an empty frame costs three reads at most; a one-off
+  // caller (no turn) tries them all.
+  const fallbacks = fallbackTurn === undefined ? FALLBACKS : [FALLBACKS[fallbackTurn % FALLBACKS.length]!];
+  for (const fallback of fallbacks) {
+    const results = await fallback(image);
+    if (results.length > 0) return results;
+  }
+  return [];
 }
 
+const READER_OPTIONS: ReaderOptions = {
+  formats: [...SCANNER_FORMATS],
+  tryHarder: true,
+  tryRotate: true,
+  // Covers inverted 2D symbols only — see `invertedCopy` for linear codes.
+  tryInvert: true,
+  tryDownscale: true,
+  maxNumberOfSymbols: 1,
+  returnErrors: false,
+};
+
+/** Retail codes: a short check digit, and the only ones seen to misread (a valid, WRONG number) in uneven light. */
+const RETAIL_FORMATS: ReadonlySet<string> = new Set(["EAN13", "EAN8", "UPCA", "UPCE"]);
+
 /**
- * Luminance-inverted copy of a frame.
- *
- * ZXing's `tryInvert` does not reach linear symbologies in the shipped build:
- * a white-on-black Code 39 / Code 128 label (e.g. the Two Toned tags) decodes
- * fine when inverted by hand and never with `tryInvert` alone — verified by the
- * round-trip tests in `decoder.test.ts`. Hence the explicit second pass.
+ * A retail read is checked against the levelled read of the same frame; if that reads a DIFFERENT number, neither
+ * is trusted and the frame is dropped (a no-read costs a re-aim, a wrong number scans the wrong thing). Agreement,
+ * or no levelled read at all, keeps it. Every other format is returned as read.
  */
-function invertedCopy(image: ImageData): ImageData {
-  const data = new Uint8ClampedArray(image.data);
-  for (let i = 0; i < data.length; i += 4) {
-    data[i] = 255 - data[i];
-    data[i + 1] = 255 - data[i + 1];
-    data[i + 2] = 255 - data[i + 2];
-  }
-  // Node (tests) has no ImageData constructor; the decoder reads only these fields.
-  return { data, width: image.width, height: image.height, colorSpace: image.colorSpace } as ImageData;
+async function confirmed(results: ReadResult[], image: ImageData, inverted: boolean): Promise<ReadResult[]> {
+  const first = results[0];
+  if (!first || !RETAIL_FORMATS.has(first.format)) return results;
+  const check = await readBarcodes(levelledCopy(image, inverted), LEVELLED_OPTIONS);
+  return check[0] && check[0].text !== first.text ? [] : results;
 }
+
+/** A levelled frame is already split round 128, so a fixed threshold is the right one for it. */
+const LEVELLED_OPTIONS: ReaderOptions = { ...READER_OPTIONS, binarizer: "FixedThreshold" };
+
+/**
+ * The reads a frame falls back to (see `frame-passes.ts` for why each exists): uneven light on a soft label,
+ * the same on a white-on-black label, and ink the same brightness as its background (red on green).
+ */
+const FALLBACKS: ReadonlyArray<(image: ImageData) => Promise<ReadResult[]>> = [
+  (image) => readBarcodes(levelledCopy(image), LEVELLED_OPTIONS),
+  (image) => readBarcodes(levelledCopy(image, true), LEVELLED_OPTIONS),
+  async (image) => {
+    const channel = strongestChannelCopy(image);
+    if (!channel) return [];
+    const direct = await readBarcodes(channel, READER_OPTIONS);
+    return direct.length > 0 ? direct : readBarcodes(invertedCopy(channel), READER_OPTIONS);
+  },
+];

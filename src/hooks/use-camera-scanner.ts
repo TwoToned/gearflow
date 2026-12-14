@@ -112,6 +112,8 @@ export function useCameraScanner({ onResult, continuous = false }: UseCameraScan
   const runningRef = useRef(false);
   const decodingRef = useRef(false);
   const lastDecodeAtRef = useRef(0);
+  /** Which fallback read this frame tries (decoder.ts): one per frame, in turn. */
+  const fallbackTurnRef = useRef(0);
   const lastHitRef = useRef<LastHit | null>(null);
   const frameHandleRef = useRef<number | null>(null);
   const timeoutHandleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -240,7 +242,7 @@ export function useCameraScanner({ onResult, continuous = false }: UseCameraScan
     decodingRef.current = true;
     lastDecodeAtRef.current = now;
     try {
-      const results = await decodeImageData(image);
+      const results = await decodeImageData(image, fallbackTurnRef.current++);
       if (!runningRef.current) return;
       if (publishFirstUsable(results, now) && !continuousRef.current) stop();
     } catch {

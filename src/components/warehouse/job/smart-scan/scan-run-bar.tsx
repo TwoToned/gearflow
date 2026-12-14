@@ -8,7 +8,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ContainerChoice } from "@/lib/warehouse-container-choice";
-import { ACCESSORY_CHOICE_WORDS, type ScanAccessoryChoice } from "@/lib/scan-accessory-choice";
+import { ACCESSORY_CHOICE_WORDS, ACCESSORY_PICK_HINTS, SCAN_ACCESSORY_CHOICES, type ScanAccessoryChoice } from "@/lib/scan-accessory-choice";
 import type { ScanCheckMode } from "@/components/warehouse/scan-prep-dialogs";
 import type { CaseChip } from "../case-chips";
 import type { ReturnConditionValue } from "../job-types";
@@ -210,15 +210,12 @@ export function RepackRunBar({ cases, on, target, onChoose, accessories }: {
 export interface AccessoriesControl {
   choice: ScanAccessoryChoice;
   onChoose: (next: ScanAccessoryChoice) => void;
+  /** The org's default and, when the user has their own choice, the way back to it (`Use the office default`). */
+  office?: { choice: ScanAccessoryChoice; onUse?: () => void };
 }
 
 const ACCESSORY_HINTS: Record<"pick" | "prepped", Record<ScanAccessoryChoice, string>> = {
-  pick: {
-    ask: "Ask on each item with accessories",
-    defaults: "Pack the standard ones, leave optional",
-    all: "Pack every accessory",
-    item: "Pack the item alone",
-  },
+  pick: ACCESSORY_PICK_HINTS,
   prepped: {
     ask: "Ask about any not packed",
     defaults: "Leave optional ones without asking",
@@ -237,11 +234,19 @@ function AccessoriesChip({ control, stage }: { control: AccessoriesControl; stag
         <DropdownMenuGroup>
           <DropdownMenuLabel>{stage === "pick" ? "When an item has accessories" : "Accessories not packed at load-out"}</DropdownMenuLabel>
         </DropdownMenuGroup>
-        {(Object.keys(ACCESSORY_CHOICE_WORDS) as ScanAccessoryChoice[]).map((c) => (
+        {SCAN_ACCESSORY_CHOICES.map((c) => (
           <DropdownMenuItem key={c} onClick={() => control.onChoose(c)}>
             <CaseRow title={ACCESSORY_CHOICE_WORDS[c]} hint={ACCESSORY_HINTS[stage][c]} />
           </DropdownMenuItem>
         ))}
+        {control.office?.onUse && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={control.office.onUse}>
+              <CaseRow title="Use the office default" hint={`${ACCESSORY_CHOICE_WORDS[control.office.choice]}, set in Settings`} />
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

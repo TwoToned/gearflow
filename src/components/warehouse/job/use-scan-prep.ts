@@ -41,11 +41,15 @@ export function useScanPrep(deps: {
   scanInputRef: RefObject<HTMLInputElement | null>; prompts: ScanPrompts;
   /** The run bar's Accessories chip (`ask` = the accessories card on every parent). */
   accessoryChoice?: ScanAccessoryChoice;
+  /** The remembered check timing (`useScanRunSettings`); absent = this hook keeps its own, starting on `ask`. */
+  checkTiming?: { mode: ScanCheckMode; onChange: (m: ScanCheckMode) => void };
 }) {
-  const { projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate, clearAccessoryVerification, scanInputRef, prompts, accessoryChoice = "ask" } = deps;
+  const { projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate, clearAccessoryVerification, scanInputRef, prompts, accessoryChoice = "ask", checkTiming } = deps;
   const { selectedContainer, activeContainerId, ensureContainerIfNeeded } = cases;
   const { setCheckFormData, setCheckFormOpen, startCheckQueue, running: checkRunning, inRun, jumpToCheck } = checkFlow;
-  const [scanCheckMode, setScanCheckMode] = useState<ScanCheckMode>("ask");
+  const [ownCheckMode, setOwnCheckMode] = useState<ScanCheckMode>("ask");
+  const scanCheckMode = checkTiming?.mode ?? ownCheckMode;
+  const setScanCheckMode = (m: ScanCheckMode) => { setOwnCheckMode(m); checkTiming?.onChange(m); };
   const [scanBatch, setScanBatch] = useState<Array<CheckQueueItem & { needsCheck: boolean }>>([]);
 
   const scanFocus = () => scanInputRef.current?.focus();

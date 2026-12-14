@@ -50,3 +50,27 @@ describe("ReturnRunBar (Phase 4)", () => {
     expect(onChange).toHaveBeenLastCalledWith({ condition: "DAMAGED", notes: "x" });
   });
 });
+
+describe("Accessories chip: the office default (Phase 5)", () => {
+  const newCase = { open: false, pending: false, start: vi.fn(), cancel: vi.fn(), create: vi.fn() };
+
+  it("offers Use the office default only when the user has their own choice", async () => {
+    const user = userEvent.setup();
+    const onUse = vi.fn();
+    const { rerender } = render(
+      <ScanRunBar cases={cases} choice={undefined} onChoose={vi.fn()} newCase={newCase}
+        accessories={{ choice: "item", onChoose: vi.fn(), office: { choice: "defaults", onUse } }} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Accessories: Item only. Change" }));
+    expect(screen.getByText("Defaults, set in Settings")).toBeTruthy();
+    await user.click(screen.getByText("Use the office default"));
+    expect(onUse).toHaveBeenCalled();
+
+    rerender(
+      <ScanRunBar cases={cases} choice={undefined} onChoose={vi.fn()} newCase={newCase}
+        accessories={{ choice: "defaults", onChoose: vi.fn(), office: { choice: "defaults" } }} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Accessories: Defaults. Change" }));
+    expect(screen.queryByText("Use the office default")).toBeNull();
+  });
+});

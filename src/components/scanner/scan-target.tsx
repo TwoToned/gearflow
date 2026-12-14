@@ -34,15 +34,20 @@ interface PanelSlot {
   /** The open shell camera's panel element, or null while it is closed. */
   host: HTMLElement | null;
   setHost: (el: HTMLElement | null) => void;
+  /** Closes the open shell camera (a no-op while it is closed): a portalled panel's "Open …" button uses it. */
+  close: () => void;
+  /** The shell registers how to close its camera while it is open. */
+  registerClose: (fn: () => void) => () => void;
 }
 
 const ScanTargetContext = createContext<ScanTargetApi | null>(null);
-const PanelSlotContext = createContext<PanelSlot>({ kind: "none", host: null, setHost: () => {} });
+const PanelSlotContext = createContext<PanelSlot>({ kind: "none", host: null, setHost: () => {}, close: () => {}, registerClose: () => () => {} });
 
 export function ScanTargetProvider({ children }: { children: React.ReactNode }) {
   const ref = useRef<{ handler: ScanTargetHandler; panel: boolean } | null>(null);
   const [kind, setKind] = useState<ScanTargetKind>("none");
   const [host, setHost] = useState<HTMLElement | null>(null);
+  const closeRef = useRef<(() => void) | null>(null);
   const api = useMemo<ScanTargetApi>(
     () => ({
       register: (handler, panel) => {
@@ -59,7 +64,21 @@ export function ScanTargetProvider({ children }: { children: React.ReactNode }) 
     }),
     [],
   );
-  const slot = useMemo<PanelSlot>(() => ({ kind, host, setHost }), [kind, host]);
+  const slot = useMemo<PanelSlot>(
+    () => ({
+      kind,
+      host,
+      setHost,
+      close: () => closeRef.current?.(),
+      registerClose: (fn) => {
+        closeRef.current = fn;
+        return () => {
+          if (closeRef.current === fn) closeRef.current = null;
+        };
+      },
+    }),
+    [kind, host],
+  );
   return (
     <ScanTargetContext.Provider value={api}>
       <PanelSlotContext.Provider value={slot}>{children}</PanelSlotContext.Provider>

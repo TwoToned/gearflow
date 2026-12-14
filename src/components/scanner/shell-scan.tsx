@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CameraScannerDialog } from "@/components/scanner/camera-scanner-dialog";
@@ -62,7 +63,7 @@ function LookupPanel({ state, onRetry, onOpen }: { state: ScanLookupState; onRet
  */
 export function ShellScan({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const readTarget = useScanTargetReader();
-  const { kind, setHost } = useScanPanelSlot();
+  const { kind, setHost, registerClose } = useScanPanelSlot();
   const { state, run, reset } = useScanLookup();
 
   const close = (o: boolean) => {
@@ -76,6 +77,8 @@ export function ShellScan({ open, onOpenChange }: { open: boolean; onOpenChange:
     if (state.status !== "idle" && state.status !== "error" && state.value === value) return;
     void run(value);
   };
+  // A page's portalled panel closes this camera through the slot (`useCloseCamera`).
+  useEffect(() => (open ? registerClose(() => onOpenChange(false)) : undefined), [open, registerClose, onOpenChange]);
   if (!open) return null;
 
   const plainTarget = kind === "plain";

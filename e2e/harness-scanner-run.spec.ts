@@ -214,10 +214,10 @@ test.describe("harness: the scanner run on a phone", () => {
     await page.goto(`/warehouse/${projectId}?stage=pick`);
     await page.getByRole("button", { name: "Scan gear to prep" }).click();
     const cam = page.getByRole("dialog");
-    await expect(cam.getByRole("button", { name: "Checks: Ask. Change" })).toBeVisible({ timeout: 30000 });
+    await expect(cam.getByRole("button", { name: /^More settings: Checks Ask/ })).toBeVisible({ timeout: 30000 });
 
     // Bulk after: both scans are held as `n to check`; nothing packs yet.
-    await cam.getByRole("button", { name: "Checks: Ask. Change" }).click();
+    await cam.getByRole("button", { name: /^More settings: Checks Ask/ }).click();
     await page.getByRole("menuitem", { name: /^Bulk after/ }).click();
     await scanTag(page, tagC, "1 to check");
     await scanTag(page, tagD, "2 to check");
@@ -241,7 +241,7 @@ test.describe("harness: the scanner run on a phone", () => {
     await expect(cam.getByText("1 to check")).toBeVisible();
 
     // As I scan: D's check opens at once; reading pauses until it is done.
-    await cam.getByRole("button", { name: /^Checks: / }).click();
+    await cam.getByRole("button", { name: /^More settings: / }).click();
     await page.getByRole("menuitem", { name: /^As I scan/ }).click();
     await cam.getByRole("button", { name: "Run checks ›" }).click();
     await expect(form.getByText(tagD)).toBeVisible({ timeout: 20000 });
@@ -280,19 +280,19 @@ test.describe("harness: the scanner run on a phone", () => {
     await page.goto(`/warehouse/${projectId}?stage=pick`);
     await page.getByRole("button", { name: "Scan gear to prep" }).click();
     const cam = page.getByRole("dialog");
-    await expect(cam.getByRole("button", { name: "Accessories: Ask. Change" })).toBeVisible({ timeout: 30000 });
+    await expect(cam.getByRole("button", { name: /^More settings: .*Accessories Ask/ })).toBeVisible({ timeout: 30000 });
     // The pick list shows each item's accessories under it.
     await expect(cam.getByRole("list", { name: "Accessories" }).first()).toContainText("Power lead", { timeout: 20000 });
     await page.screenshot({ path: "test-results/scanner-acc-0-picklist.png" });
 
     // Item only: the scan packs the item alone, no card.
-    await cam.getByRole("button", { name: "Accessories: Ask. Change" }).click();
+    await cam.getByRole("button", { name: /^More settings: .*Accessories Ask/ }).click();
     await page.getByRole("menuitem", { name: /^Item only/ }).click();
     await scanTag(page, tag1, `That's 1 of 1 ${modelS}, so the line is done.`);
     await expect(cam.getByText("Confirm accessories")).toHaveCount(0);
 
     // Ask: the card, in the panel.
-    await cam.getByRole("button", { name: "Accessories: Item only. Change" }).click();
+    await cam.getByRole("button", { name: /^More settings: .*Accessories Item only/ }).click();
     await page.getByRole("menuitem", { name: /^Ask/ }).click();
     await scanTag(page, tag2, "Confirm accessories");
     await page.screenshot({ path: "test-results/scanner-acc-1-ask.png" });
@@ -302,7 +302,7 @@ test.describe("harness: the scanner run on a phone", () => {
     // Prepped: tag1's power lead was left at pick, so load-out asks, as a card in the panel.
     await cam.getByRole("button", { name: /^Scanning for: / }).click();
     await page.getByRole("menuitem", { name: /^Load out/ }).click();
-    await expect(cam.getByRole("button", { name: "Accessories: Ask. Change" })).toBeVisible({ timeout: 20000 });
+    await expect(cam.getByRole("button", { name: /^More settings: .*Accessories Ask/ })).toBeVisible({ timeout: 20000 });
     await scanTag(page, tag1, "Accessories not packed");
     const gate = cam.getByRole("region", { name: "Accessories not packed" });
     await gate.getByRole("button", { name: "Leave" }).click();
@@ -381,25 +381,25 @@ test.describe("harness: the scanner run on a phone", () => {
     await page.getByRole("button", { name: "Scan gear to prep" }).click();
     let cam = page.getByRole("dialog");
     // No choice of their own yet: the office default, and no way "back" to it.
-    await cam.getByRole("button", { name: "Accessories: Defaults. Change" }).click({ timeout: 30000 });
+    await cam.getByRole("button", { name: /^More settings: .*Accessories Defaults/ }).click({ timeout: 30000 });
     await expect(page.getByText("Use the office default")).toHaveCount(0);
     await page.getByRole("menuitem", { name: /^Item only/ }).click();
-    await cam.getByRole("button", { name: "Checks: Ask. Change" }).click();
+    await cam.getByRole("button", { name: /^More settings: Checks Ask/ }).click();
     await page.getByRole("menuitem", { name: /^Bulk after/ }).click();
-    await expect(cam.getByRole("button", { name: "Checks: Bulk after. Change" })).toBeVisible();
+    await expect(cam.getByRole("button", { name: /^More settings: Checks Bulk after/ })).toBeVisible();
 
     // Remembered across a reload (a fresh page, the same user).
     await page.getByRole("button", { name: /close/i }).first().click();
     await page.reload();
     await page.getByRole("button", { name: "Scan gear to prep" }).click();
     cam = page.getByRole("dialog");
-    await expect(cam.getByRole("button", { name: "Accessories: Item only. Change" })).toBeVisible({ timeout: 30000 });
-    await expect(cam.getByRole("button", { name: "Checks: Bulk after. Change" })).toBeVisible();
+    await expect(cam.getByRole("button", { name: /^More settings: .*Accessories Item only/ })).toBeVisible({ timeout: 30000 });
+    await expect(cam.getByRole("button", { name: /^More settings: Checks Bulk after/ })).toBeVisible();
 
     // Back to the office default.
-    await cam.getByRole("button", { name: "Accessories: Item only. Change" }).click();
+    await cam.getByRole("button", { name: /^More settings: .*Accessories Item only/ }).click();
     await page.getByRole("menuitem", { name: /^Use the office default/ }).click();
-    await expect(cam.getByRole("button", { name: "Accessories: Defaults. Change" })).toBeVisible();
+    await expect(cam.getByRole("button", { name: /^More settings: .*Accessories Defaults/ })).toBeVisible();
     await page.screenshot({ path: "test-results/scanner-mem-phone.png" });
 
     // iPad (portrait, side-by-side layout): the panel column is 360–420px.
@@ -409,7 +409,7 @@ test.describe("harness: the scanner run on a phone", () => {
     await pad.addInitScript(FAKE_CAMERA);
     await pad.goto(`/warehouse/${projectId}?stage=pick`);
     await pad.getByRole("button", { name: "Scan gear to prep" }).click();
-    const panel = pad.getByRole("dialog").getByRole("button", { name: "Accessories: Defaults. Change" });
+    const panel = pad.getByRole("dialog").getByRole("button", { name: /^More settings: .*Accessories Defaults/ });
     await expect(panel).toBeVisible({ timeout: 30000 });
     const width = await panel.evaluate((el) => {
       let n: HTMLElement | null = el as HTMLElement;
@@ -419,5 +419,52 @@ test.describe("harness: the scanner run on a phone", () => {
     expect(width).toBeGreaterThanOrEqual(360);
     expect(width).toBeLessThanOrEqual(421);
     await pad.screenshot({ path: "test-results/scanner-mem-ipad.png" });
+  });
+  test("compact on a phone, and the bottom bar's Scan outside a job is the same scanner", async ({ page: desk, browser }) => {
+    test.setTimeout(300_000);
+    const unique = Date.now();
+    const model = `Nav Spot ${unique}`;
+    await registerNewUser(desk, harnessUser("scanner-nav"));
+    await createOrgSkipAll(desk, `Scanner Nav Org ${unique}`);
+    await createModel(desk, model);
+    const tag = await createAssetTag(desk, model);
+    const projectId = await createProject(desk, `Scanner Nav ${unique}`, `SN-${unique}`);
+    await addModelLineItem(desk, projectId, model);
+
+    const { defaultBrowserType: _webkit, ...iphone } = devices["iPhone 13"];
+    const phone = await browser.newContext({ ...iphone, storageState: await desk.context().storageState() });
+    const page = await phone.newPage();
+    await page.addInitScript(FAKE_CAMERA);
+
+    // The job's scanner: one row of pill · Case · ⋯, no footer, and the camera keeps most of the screen.
+    await page.goto(`/warehouse/${projectId}?stage=pick`);
+    await page.getByRole("button", { name: "Scan gear to prep" }).click();
+    const cam = page.getByRole("dialog");
+    const pill = cam.getByRole("button", { name: /^Scanning for: / });
+    const caseChip = cam.getByRole("button", { name: /^Case: / });
+    const more = cam.getByRole("button", { name: /^More settings: / });
+    await expect(more).toBeVisible({ timeout: 30000 });
+    const [p, c, m] = await Promise.all([pill.boundingBox(), caseChip.boundingBox(), more.boundingBox()]);
+    expect(Math.abs(p!.y - c!.y)).toBeLessThan(4);
+    expect(Math.abs(p!.y - m!.y)).toBeLessThan(4);
+    await expect(cam.getByRole("button", { name: "Done" })).toHaveCount(0);
+    const video = await cam.locator("video").boundingBox();
+    expect(video!.height).toBeGreaterThan((iphone.viewport!.height) * 0.4);
+    await scanTag(page, tag, `That's 1 of 1 ${model}, so the line is done.`);
+    await page.screenshot({ path: "test-results/scanner-compact-job.png" });
+    await page.getByRole("button", { name: /close/i }).first().click();
+
+    // Home: the bottom bar's Scan is the same pill and card; the tag's job offers its next stage.
+    await page.goto("/dashboard");
+    await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Scan" }).click();
+    const nav = page.getByRole("dialog");
+    await expect(nav.getByRole("button", { name: "Scanning for: Look up a tag. Change" })).toBeVisible({ timeout: 30000 });
+    await scanTag(page, tag, `Asset ${tag}`);
+    const loadOut = nav.getByRole("link", { name: "Load out ›" });
+    await expect(loadOut).toBeVisible({ timeout: 20000 });
+    await page.screenshot({ path: "test-results/scanner-compact-nav.png" });
+    await loadOut.click();
+    await page.waitForURL(new RegExp(`/warehouse/${projectId}\\?stage=prepped`), { timeout: 30000 });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 });

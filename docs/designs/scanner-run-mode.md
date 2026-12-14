@@ -84,19 +84,23 @@ answer calls exactly the handler the dialog calls today.
     whole-case verbs), as an action on the live card.
 - **Seal / Unseal** on the case card (the case verdict already shows its rows and what is missing): `Seal LX-04` when
   nothing is missing, through the existing seal write.
-- **Remember the active case** for the job on this device for the length of the run (see Q2).
+- **Sealed case by scan** (decided, Q6): the card offers `Unseal LX-04 and pack` (the existing unseal write, then the
+  pack), never a silent unseal. `Cancel` leaves the item unpacked.
+- **The active case is NOT remembered** (decided, Q2): it lives for this camera session only, and opens on `Planned`.
 
 ## 4. Checks in the scanner
 
-The `ScanCheckMode` already exists (`ask` / `inline` / `batch`, To pick only). It becomes the run bar's **Checks** chip
-with four words:
+The `ScanCheckMode` already exists (`ask` / `inline` / `batch`, To pick only). It becomes the run bar's **Checks** chip.
+Decided (Q3, Q4): there is NO "checks off"; the timings are today's two, and the first check-needing scan still asks.
 
 | Chip | Behaviour |
 |------|-----------|
-| **As I scan** | A scanned item that needs a check opens its check form IN the panel at once; the camera stays live behind it. Pass / fail saves and returns to scanning. |
-| **Hold** | Scans prep without stopping; each item that needs a check joins `n to check`. Nothing is lost if the camera closes (the queue is the page's, shown on the page too). |
-| **Check only** | Scans record a check and write nothing else (today's page ⋯ toggle, moved into the chip). |
-| **Off for this run** | Proposal only, see Q4: needs an owner ruling and a server-side rule, never a client-only skip. |
+| **Ask** (default) | The first check-needing scan asks `Now` or `At the end` as a tray card; the answer becomes the chip's value. |
+| **Now** | A scanned item that needs a check opens its check form IN the panel at once; decoding pauses (see §6a). Pass / fail saves and returns to scanning. |
+| **At the end** | Scans prep without stopping; each item that needs a check joins `n to check`. Nothing is lost if the camera closes (the queue is the page's, shown on the page too). |
+
+`Check only` stays its own toggle (record a check, write nothing else), moved from the page ⋯ into the run bar.
+The chosen timing is remembered for the user (see §6b).
 
 - **Do checks ›** switches the panel into a **check run**: one item at a time, the form inline (the body of
   `ItemCheckForm`, minus the Sheet), `Pass all remaining`, `Skip for now` (back to the queue), and `Back to scanning`.
@@ -104,11 +108,13 @@ with four words:
   anything else is processed normally and queued if it needs a check, so the camera is never "wrong".
 - Leaving the check run never drops the queue (today closing the sheet clears it; that becomes `Back to scanning`).
 - Kit checks (`checkMode` KIT_LEVEL / PER_ITEM) use the same inline form.
-- The first check-needing scan no longer opens `ScanCheckModeDialog`: the chip has a default (see Q3).
+- The first check-needing scan's question (`ScanCheckModeDialog` today) becomes a tray card while the camera is open.
 
 ## 5. Accessories in the scanner
 
-The run bar's **Accessories** chip replaces the per-scan prompt and the in-memory "remember for the next n":
+The run bar's **Accessories** chip replaces the per-scan prompt and the in-memory "remember for the next n". Decided
+(Q5): the org sets the default (`Ask` unless the office changes it, Settings → Warehouse), and a user can change it from
+the chip; the user's choice is remembered for them (§6b) until they change it back.
 
 | Chip | Pick scan of a parent with accessories |
 |------|----------------------------------------|
@@ -118,8 +124,10 @@ The run bar's **Accessories** chip replaces the per-scan prompt and the in-memor
 | **Item only** | Packs the parent alone; its accessories stay to pick. |
 
 - **Deploy gate** (Prepped): the same chip decides it. A DEFAULT left behind still needs a reason; that becomes a card
-  with the reason chips (`LEAVE_REASONS`, prefilled from the office note), never a silent skip. `Verified only / All`
-  and kit confirm become cards.
+  with the reason chips (`LEAVE_REASONS`, prefilled from the office note), never a silent skip. Decided (Q8): after a
+  reason is picked the card offers its scope: `Just this one` · `Every <model> on this job` · `All left behind`. A wider
+  scope writes the same reason through the same `setAccessoryExcludedNative` per accessory (one audit row each, one Undo
+  for the batch). `Verified only / All` and kit confirm become cards.
 - Skipped accessories still go through `setAccessoryExcludedNative` with its reason and Undo; nothing new is written.
 
 ## 6. The other interrupts, as cards
@@ -133,6 +141,41 @@ The run bar's **Accessories** chip replaces the per-scan prompt and the in-memor
 - **Stage verbs**: the Done card already offers the next stage. Add `Deploy all n` / `Receive all n` there when the
   stage is complete, so finishing a stage never needs the page.
 
+## 6a. Pause smartly (decided, Q7)
+
+The camera never stops (no re-acquire, no black frame). What pauses is DECODING: reads are ignored, the reticle greys
+and the viewport shows `Paused · answer below`. It resumes by itself the moment the blocking card is answered or parked.
+
+Decoding pauses only when the next scan's meaning depends on the answer:
+
+| Card | Pauses? | Why |
+|------|---------|-----|
+| Check form (Now) | Yes | You are holding that item. |
+| `Now` / `At the end` question | Yes | It decides what every later scan does. |
+| New case, waiting for its tag | No, the next read IS the answer | The next decode becomes the case's tag. |
+| `Unseal and pack` | Yes | The pack is on hold until you choose. |
+| Not on this job (`Add & prep`) | Yes | A repeat scan of the same tag would ask again. |
+| Accessory choice (Ask), borrow from kit, bin count | No | Queued; the item itself is already handled or held. |
+| Deploy-gate reason | No | Queued; nothing moves until answered. |
+
+Two more rules:
+- **Cap:** at 3 cards waiting, decoding pauses until one is answered (`3 waiting · answer one to keep scanning`), so the
+  tray never grows faster than you can read it.
+- **Re-scan of a waiting item** brings its card to the front instead of processing it again.
+
+A paused read is dropped, never replayed later (a replay would surprise the packer). The pause beep differs from the
+success beep.
+
+## 6b. Remembering the run (decided, Q2 + Q5)
+
+- **Remembered for the user:** check timing (`Now` / `At the end` once chosen; `Ask` until then) and the accessory
+  choice. They follow the user across jobs and devices, so they are a stored per-user setting (a small
+  `userScanPreferences` row keyed by org + user, written through one mutation with its own audit row), not
+  `localStorage`.
+- **Org default:** the accessory default lives in the org's warehouse settings (default `Ask`). A user's own choice wins;
+  `Use the office default` clears it.
+- **Not remembered:** the active case, and `Check only`. Both reset when the camera closes.
+
 ## 7. Delivery in phases
 
 Each phase is shippable alone and keeps every existing dialog working when the camera is closed.
@@ -142,26 +185,39 @@ Each phase is shippable alone and keeps every existing dialog working when the c
 2. **Checks.** The Checks chip, `n to check`, the inline form, the check run with scan-to-jump.
 3. **Accessories and the deploy gate** as chip and cards.
 4. **The rest**: not on job, borrow, bin count, return condition, saved-scan review, stage verbs on the Done card.
-5. **Remembering the run** (per Q2 / Q3) and FEATUREDOCS/12 + CLAUDE.md updates in each phase.
+5. **Remembering the run** (§6b: the per-user row and the org default), plus the iPad wide panel (§9).
+   FEATUREDOCS/12 + CLAUDE.md are updated in every phase, not only this one.
 
 Testing per phase: jsdom smoke tests that open the camera with the panel and drive each card; a Playwright phone run of a
 full To pick → Prepped pass with the camera never closed (a fake decoder feeding tags).
 
-## 8. Open questions for the owner
+## 8. Decisions (owner, 2026-12-14)
 
-1. **Prepped + active case**: should scanning a packed item while a case is active MOVE it into that case? Or should
-   cases on Prepped only be for viewing and sealing?
-2. **Remembering the run**: should the case, check and accessory choices last for this camera session only? For this
-   job on this device until you change them? Or for you, across jobs? Today nothing is remembered, and CLAUDE.md bars a
-   localStorage pick list, so anything beyond the session needs a decision (and, across devices, a stored setting).
-3. **Default check timing** when the scanner opens: `As I scan`, `Hold`, or keep asking on the first check-needing scan?
-4. **"Checks off for this run"**: do you want it at all? If yes, it needs a rule for who may do it, and it should leave a
-   trace (e.g. items packed unchecked are listed in readiness). Today a check-item model always asks.
-5. **Default accessory choice**: `Ask` or `Defaults`? Should the office be able to set the default per org?
-6. **Sealed case by scan**: refuse outright, or offer `Unseal LX-04 and pack` on the card?
-7. **Prompts while scanning fast**: keep decoding and queue the questions (proposed), or pause decoding until the
-   oldest question is answered?
-8. **The deploy-gate reason**: still required per DEFAULT accessory left behind inside the scanner, or one reason for
-   the whole batch?
-9. **Tablet layout**: the right-hand column gets tight with the run bar plus tray. Is a wider panel on an iPad
-   acceptable (viewport narrower)?
+1. **Prepped + active case**: OPEN, explained below for a decision.
+2. Check and accessory settings are remembered; the active case is not (§6b).
+3. The first check-needing scan asks (§4).
+4. No "checks off": only `Now` or `At the end`, as today (§4).
+5. The accessory default is set per org (default `Ask`); a user can change it in the scanner and it is remembered (§5, §6b).
+6. A sealed case scan offers `Unseal and pack` (§3).
+7. Pause smartly (§6a).
+8. The deploy-gate reason can apply to this one, this model, or all (§5).
+9. iPad: a wider panel with a narrower viewport is fine (§9).
+
+### Q1 explained: what a case does on Prepped
+
+On Prepped everything is already packed (each unit sits in a case, or is Loose). The question is what a scan should do
+when a case is active there.
+
+- **A. Scanning moves.** With `LX-04` active, scanning a packed unit moves it into LX-04 (the same Move-to-case write
+  and Undo as dragging a row). On the floor: re-pack by walking a case and scanning what goes in it. Risk: a packer
+  who only wanted to look up a unit moves it by accident; the live card says `Moved to LX-04 · Undo`.
+- **B. Viewing and sealing only.** Scanning a unit on Prepped shows where it is and does nothing else; the active case
+  only lists its contents and offers `Seal`. On the floor: moving still means the page's Move to case, so a re-pack
+  means leaving the scanner.
+- **Middle option.** Scanning a unit that is in ANOTHER case asks `Move to LX-04?` as a card (pauses decoding);
+  a unit already in LX-04 or Loose behaves as in A without asking. Safer than A, still never leaves the scanner.
+
+## 9. Tablet layout
+
+On an iPad the panel widens (about 420px) and the viewport narrows to fit; the run bar and tray stay in the right
+column. A phone is unchanged.

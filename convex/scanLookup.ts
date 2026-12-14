@@ -47,7 +47,7 @@ export const agentOps: AgentOpsAnnotations = {
 const SAFE_TAG = /^[A-Za-z0-9\-_.:/ ]+$/;
 
 /** The scanned value, trimmed, or `null` when it isn't one of our tags. */
-function safeTag(value: string): string | null {
+export function safeTag(value: string): string | null {
   const tag = value.trim();
   return !tag || tag.length > 128 || !SAFE_TAG.test(tag) ? null : tag;
 }

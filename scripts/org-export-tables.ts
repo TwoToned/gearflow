@@ -132,6 +132,8 @@ export const DIRECT_TABLES = [
   "testTagAssets",
   "testTagAuditorTokens",
   "testTagRecords",
+  // Scanner run Phase 5 — a member's remembered scanner chips; own by_organizationId index.
+  "userScanPreferences",
   "warehouseCloses",
   "warehouseDashboardTokens",
   "webhookDeliveries",
@@ -310,7 +312,9 @@ export const CLASSIFIED_TABLES: string[] = [...EXPORTED_TABLES, ...EXCLUDED_TABL
 // Job types: +1 — jobTypes (DIRECT, an org's renamed / removed / added job types; has its own
 // by_organizationId index).
 // PostHog export (#1539): +1 — posthogExportCursors (EXCLUDED/platform, the exporter's cursor).
-export const EXPECTED_TABLE_COUNT = 138;
+// Scanner run Phase 5: +1 — userScanPreferences (DIRECT, a member's remembered scanner chips;
+// has its own by_organizationId index).
+export const EXPECTED_TABLE_COUNT = 139;
 
 /**
  * Assert the classification is internally consistent (no dupes, expected total).

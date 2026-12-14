@@ -96,4 +96,14 @@ describe("SmartScanPanel", () => {
     await user.click(await screen.findByText("Load out"));
     expect(props.onStageChange).toHaveBeenCalledWith("prepped");
   });
+
+  it("Done card: Go to Prepped, and Deploy all n through the page's own verb (Phase 4)", async () => {
+    const user = userEvent.setup();
+    RESULT = { identity: null, verdict: { kind: "unknown" }, progress: { ...progress, packed: 22, toPickLines: 0 }, nextUp: [], pickList: [], short: null, truncated: false };
+    const onDeployAll = vi.fn();
+    renderPanel({ onDeployAll });
+    await user.click(screen.getByRole("button", { name: "Deploy all 22" }));
+    expect(onDeployAll).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Go to Prepped" })).toBeTruthy();
+  });
 });

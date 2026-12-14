@@ -189,6 +189,34 @@ is a tail led by `projects:getById`, which was the crew iCal feed reading each p
 parallel call (now one `projects.listByIds`, `getProjectsByIds`). Separately, the Postgres pool was dropping connections after
 10 s idle (fixed: `buildPgPoolConfig`) — see `docs/convex-observability-runbook.md`.
 
+**2026-12-14 follow-up (after #1507 / #1510):** `SsoProvider.findMany` was still ~1 s p95 at the
+same rate (24 slow calls Mon 14 Dec vs 26 on 7 Dec), in bursts of 4–6 inside ONE second, in hours
+with no page views, next to `Jwks` / `User` / `Organization` finds. Two causes, neither fixable by
+a query plan (the table is a handful of rows; `providerId` is unique): (a) the 60 s cache was
+per MODULE COPY — Next evaluates the same server module in several bundle layers and we run two
+Better Auth instances, so a cold process ran one load per copy, in parallel, which the in-flight
+dedupe could not join; (b) Better Auth also evaluates `trustedProviders` when each instance
+INITIALISES (no request), which is what API-key / agent traffic on a cold process triggered.
+Fixes: (1) `createTtlValueCache({ shareKey })` keeps the state on `globalThis` (one cache and one
+in-flight load per process, like the Prisma client), used by both the SSO and the JWKS caches;
+(2) `getTrustedSsoProviderIds(request)` loads the list only on the paths that read it (OAuth /
+SSO / SAML callbacks, social sign-in, `link-social`, one-tap, the OAuth proxy, `/sso/register`),
+and returns `[]` with no DB read for everything else and for the init-time call
+(`needsTrustedProviders`; `sso-trusted-providers.drift.test.ts` fails if a Better Auth upgrade
+adds a consumer); (3) every load of either cache emits an `auth_cache` PostHog event
+(`src/lib/auth-cache-telemetry.ts`): `cache`, `instance_id` (random per process), `uptime_s`,
+`first_load`, `duration_ms`, and the `hits` / `joined` / `misses` / `errors` / `skipped` counts
+since the previous event (skips also flush at most every 10 min), so a per-instance hit ratio is
+one breakdown away. It also carries `db_provider` / `db_region` / `db_sydney`, parsed from the
+`DATABASE_URL` host only (`src/lib/db-region.ts`), which answers "is Postgres in SYD1?" from
+production (#1507 left it unchecked; the repo and CI cannot see the Coolify env). If it reports
+Neon, note that a Neon compute that scales to zero after idle pays a cold start of roughly
+0.5–1 s on the first query, which matches bursts that only appear in quiet hours: turn
+autosuspend off for the production branch. `apiKeys.authLookupByTokenHash` is already index-only
+(`by_tokenHash` → `by_previousTokenHash` → `orgSettings.by_organizationId`, all `.unique()` point
+reads, now pinned by `convex/apiKeysAuthLookup.test.ts`); its 9 slow calls (≥300 ms, one 1.4 s)
+are round-trip / cold-path cost, not a scan.
+
 ## Vendor cost budget tracking (T-P4, R-9.12/#764, #831)
 
 The `docs/budgets.md` R-0.4 registry registers a $15/mo ceiling each for Resend and Google

@@ -10,7 +10,7 @@ SAML 2.0 and OIDC Single Sign-On via the `@better-auth/sso` plugin. The single o
 ### Plugin Stack
 - **Server**: `sso()` plugin in `src/lib/auth.ts` with `provisionUser` hook
 - **Client**: `ssoClient()` in `src/lib/auth-client.ts`
-- **Account Linking**: `accountLinking: { enabled: true, trustedProviders: getTrustedSsoProviderIds }` — every registered SSO provider id is trusted, so existing users are auto-linked by email. better-auth calls this on EVERY `/api/auth/*` request, so it is a 60s in-process cache (`src/lib/sso-trusted-providers.ts`), invalidated by `deleteSSOProvider` and every `/api/auth/sso/*` POST — never a per-request query again (it was the 2026-12 `slow_query` driver).
+- **Account Linking**: `accountLinking: { enabled: true, trustedProviders: getTrustedSsoProviderIds }` — every registered SSO provider id is trusted, so existing users are auto-linked by email. better-auth calls this on EVERY `/api/auth/*` request and at each instance's init, so only the paths that read it (OAuth / SSO / SAML callbacks, social sign-in, `link-social`, one-tap, OAuth proxy, `/sso/register`; `needsTrustedProviders`) load it, from ONE process-wide 60s cache (`src/lib/sso-trusted-providers.ts`, `shareKey`), invalidated by `deleteSSOProvider` and every `/api/auth/sso/*` POST; every other request gets `[]` with no DB read. Never a per-request query again (it was the 2026-12 `slow_query` driver). A Better Auth upgrade that adds a consumer fails `sso-trusted-providers.drift.test.ts`.
 
 ### Database Tables
 - `sso_provider` — Managed by Better Auth SSO plugin; mapped in Prisma as `SSOProvider` for type-safe queries

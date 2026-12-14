@@ -139,7 +139,11 @@ function validateBusinessFields(operation: string, normalizedArgs: Record<string
   if (!target) return;
 
   const zodSchema = pair.zod as z.ZodObject<z.ZodRawShape>;
-  const partial = typeof zodSchema.partial === "function" ? zodSchema.partial() : zodSchema;
+  // Zod 4 throws on `.partial()` of an object that carries refinements (the client and job
+  // schemas do), which turned every create through those ops into a 500. Partial over the bare
+  // shape instead: a refinement compares fields a partial patch may not send, so it cannot be
+  // judged here anyway, and the Convex guards stay authoritative.
+  const partial = zodSchema.shape ? z.object(zodSchema.shape).partial() : zodSchema;
   const result = partial.safeParse(target);
   if (!result.success) {
     throw new DispatchError(

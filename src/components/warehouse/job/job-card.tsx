@@ -5,7 +5,7 @@ import type * as React from "react";
 /**
  * The warehouse job's ONE card (prototype `#card`, J16): the stage row, the scan dock + result line, both toolbars,
  * the table and the footer all sit inside one bordered, lit surface. On a phone the card drops its border and
- * padding and the page is the surface (prototype `.card` at <= 859px). Not `overflow-hidden`: the sticky action
+ * padding and the page is the surface (prototype `.card` on a phone). Not `overflow-hidden`: the sticky action
  * bar and the portaled menus must not be clipped.
  */
 export function JobCard({ children }: { children: React.ReactNode }) {

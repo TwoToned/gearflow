@@ -23,10 +23,10 @@ import { cn } from "@/lib/utils";
  * the status dot-word and in the `clash` / `would clash` word, never on the bar.
  * Week and Month are the same grid with a different number of columns (D83).
  */
-const LABEL_PX = 264;
+const LABEL_PX = 240;
 /**
- * The narrowest a day column gets before the board scrolls inside its own frame. Week: 64px, so a week (264 + 7 × 64 =
- * 712) fits the 1024px content area beside the full sidebar; the columns still grow with `1fr` on a wider screen.
+ * The narrowest a day column gets before the board scrolls inside its own frame. Week: 64px, so a week (240 + 7 × 64 =
+ * 688) fits an iPad in portrait beside the 72px rail (698px); the columns still grow with `1fr` on a wider screen.
  */
 const WEEK_COL_PX = 64;
 const MONTH_COL_PX = 34;

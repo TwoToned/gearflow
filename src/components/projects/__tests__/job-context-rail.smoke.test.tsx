@@ -4,7 +4,7 @@
 // default, an icon opens it, the active icon closes it, the open panel is
 // remembered per tab, the Readiness dot follows the checks (unknown is never a
 // failure or an all-clear), and a row links to the tab that owns its fix.
-// Below `lg` the old stacked sidebar renders instead.
+// On a phone (below `md`) nothing renders: Overview carries those facts once.
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
@@ -56,7 +56,7 @@ function setup(over: { isTemplate?: boolean; activeTab?: string } = {}) {
 
 function setDesktop(desktop: boolean) {
   window.matchMedia = ((q: string) => ({
-    matches: desktop && q.includes("min-width: 1024px"),
+    matches: desktop && q.includes("min-width: 800px"),
     media: q,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
@@ -159,13 +159,13 @@ describe("JobContextRail (desktop)", () => {
   });
 });
 
-describe("JobContextRail (below lg)", () => {
-  it("keeps the stacked sidebar, with no icon rail", () => {
+describe("JobContextRail (phone, below md)", () => {
+  it("renders nothing: no rail and no stacked Schedule / Location / Team / Activity under the tab", () => {
     setDesktop(false);
     setup();
     expect(screen.queryByRole("navigation", { name: "Job context" })).toBeNull();
-    expect(screen.getByText("Rental")).toBeTruthy();
-    expect(screen.getByText("Grand Ballroom")).toBeTruthy();
-    expect(screen.getByText("activity feed")).toBeTruthy();
+    expect(screen.queryByText("Rental")).toBeNull();
+    expect(screen.queryByText("Grand Ballroom")).toBeNull();
+    expect(screen.queryByText("activity feed")).toBeNull();
   });
 });

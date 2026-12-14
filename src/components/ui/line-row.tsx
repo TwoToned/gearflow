@@ -130,13 +130,13 @@ function ContainerIcon({ kind }: { kind?: ContainerKind }) {
  * (`pl-6`): with only the shared `px-2` the two columns' text met in the middle (`— —` read as one dash, `0 —`).
  */
 const columnClass = (c: FactColumn, prev?: FactColumn) =>
-  cn("px-2", c.align === "end" && "text-right", c.align !== "end" && prev?.align === "end" && "pl-6", c.nowrap && "whitespace-nowrap", c.className);
+  cn("px-2", c.align === "end" && "text-right", c.align !== "end" && prev?.align === "end" && "pl-6", c.nowrap && "whitespace-nowrap", c.hideOnTablet && "max-lg:hidden", c.className);
 
 /**
  * The item (title) cell takes the rest of the row and TRUNCATES (never wraps the row's words): `max-w-0` +
  * `w-full` is the table idiom for "fill, then ellipsise", with a floor so it never collapses.
  */
-const TITLE_CELL = "w-full min-w-40 max-w-0";
+const TITLE_CELL = "w-full min-w-32 max-w-0 lg:min-w-40";
 
 /** `data-depth` only on a nested row (a top-level row carries none). */
 const depthAttr = (depth: number) => (depth > 0 ? depth : undefined);

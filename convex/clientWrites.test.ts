@@ -33,6 +33,20 @@ const getClient = (t: ReturnType<typeof makeT>, id: string) =>
   t.run(async (ctx) => ctx.db.query("clients").withIndex("by_cuid", (q) => q.eq("id", id)).first());
 
 describe("clientWrites", () => {
+  test("a create with no timestamps (the API path) is stamped now, never the epoch", async () => {
+    const t = makeT();
+    await seedMember(t);
+    const before = Date.now();
+    await t.withIdentity(asUser).mutation(api.clientWrites.createNative, {
+      id: "c_api", organizationId: ORG, name: "From the API", actor, auditId: "a_api",
+    });
+    const row = await getClient(t, "c_api");
+    expect(row?.createdAt).toBeGreaterThanOrEqual(before);
+    expect(row?.updatedAt).toBe(row?.createdAt);
+    const audit = await t.run(async (ctx) => ctx.db.query("activityLogs").collect());
+    expect(audit.find((a) => a.entityId === "c_api")?.createdAt).toBe(row?.createdAt);
+  });
+
   test("create → update → notes → archive, with audit", async () => {
     const t = makeT();
     await seedMember(t);

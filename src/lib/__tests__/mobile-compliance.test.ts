@@ -189,6 +189,10 @@ describe("DESIGN.md §15 — hover-reveal controls stay reachable on touch", () 
   // phone unless it also un-hides under `pointer-coarse:`.
   const ALLOWED = new Map<string, string>([
     [
+      "components/projects/line-item-inline-cells.tsx",
+      "`+ Discount` is not rendered at all on a coarse pointer (`pointer-coarse:hidden` on its slot); touch sets a discount in the row's Edit",
+    ],
+    [
       "app/(app)/settings/test-and-tag/profiles/page.tsx",
       "decorative 2px accent bar, not an interactive control",
     ],
@@ -331,7 +335,8 @@ describe("UX Phase 15 — the Crew workspace on a phone (§9h.6)", () => {
     const phone = crew("planner/phone-day-list.tsx");
     expect(phone).toContain("min-h-16");
     expect(phone).toContain("size-[22px]");
-    expect(phone).toMatch(/role="tab"[\s\S]*min-h-11/);
+    expect(phone).toContain("<DayChips"); // the one phone day strip (Schedule shares it)
+    expect(read(path.join(SRC, "components/ui/day-chips.tsx")).text).toMatch(/role="tab"[\s\S]*min-h-11/);
     for (const rel of ["planner/offer-call-sheet.tsx", "planner/call-sheet.tsx"]) expect(crew(rel)).toContain('side={isMobile ? "bottom" : "right"}');
     const offer = crew("planner/offer-call-sheet.tsx");
     expect(offer).not.toMatch(/<input\b/);

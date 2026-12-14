@@ -295,7 +295,7 @@ export default function ProjectDetailPage({
       <PageMeta title={`${project.projectNumber} ${project.name}`} />
       <FadeIn>
         <ProjectVersionProvider value={versionState}>
-        <div className="space-y-6">
+        <div className="space-y-3 md:space-y-6">
           {/* UX Phase 7 (§6b, D92): the calm header replaces the hero card,
               the lifecycle stepper, the lock chip and the lock strip. The
               shell's breadcrumb trail (`PageMeta`) replaces the hero's own. */}
@@ -316,21 +316,21 @@ export default function ProjectDetailPage({
               · Team · Activity) rides along on every tab EXCEPT Overview, which
               composes the same facts itself. On desktop it is a 40px icon rail
               with a closed-by-default 300px drawer, so the tab gets the full
-              width; below `lg` it is the stacked sidebar (`JobContextRail`).
+              width, from `md` (a tablet) up; a phone shows no rail (Overview carries those facts).
               Compare is a read-only SHEET (D20), hosted by `VersionOverlays`
               below, so the tabs stay on screen. */}
-          <DetailLayout>
+          <DetailLayout className="md:flex-row">
             <DetailMain>
               <DesktopOnly>{tabRow}</DesktopOnly>
               {/* D2 (#1106): coaching for the "put that gear on the job"
                   milestone — only on the ONE project it tracks. CoachingTip
                   checks the milestone itself and renders nothing once done. */}
               {activeTab === "equipment" && activationState?.firstProjectId === id && (
-                <div className="pt-4">
+                <div className="pt-4 empty:hidden">
                   <CoachingTip orgId={orgId} milestoneKey="lineItem" fallbackEyebrow="" fallbackTip="" hideWhenInactive />
                 </div>
               )}
-              <div role="tabpanel" id={`job-tabpanel-${activeTab}`} aria-labelledby={`job-tab-${activeTab}`} className="pt-4">
+              <div role="tabpanel" id={`job-tabpanel-${activeTab}`} aria-labelledby={`job-tab-${activeTab}`} className="pt-1 md:pt-4">
                 {panels[activeTab]}
               </div>
             </DetailMain>

@@ -154,12 +154,13 @@ function WizardBody({ orgId }: { orgId: string | undefined }) {
     openTemplates: (mode) => router.push(templatesHref(pathname, search, mode)),
   });
   usePhoneHeader({ identity: draftIdentity(draft.number, step), menu });
-  const actions = (
+  const renderActions = (fill = false) => (
     <WizardActions
-      step={step} creating={creating} named={named}
+      step={step} creating={creating} named={named} fill={fill}
       onEnquiry={() => void run(() => createJob(ctx, true))} onBack={back} onNext={() => void next()}
     />
   );
+  const actions = renderActions();
   const whoStep = (
     <WhoStep
       form={form} state={state} onSubmit={() => void next()}
@@ -195,7 +196,13 @@ function WizardBody({ orgId }: { orgId: string | undefined }) {
 
       {bodies[step]}
 
-      {isMobile && <PinnedAboveBottomNav><div className="flex items-center justify-between rounded-[var(--r-lg)] border border-line bg-elev px-3 py-2">{actions}</div></PinnedAboveBottomNav>}
+      {isMobile && (
+        <PinnedAboveBottomNav>
+          <div className="rounded-[var(--r-lg)] border border-line bg-elev px-3 py-2">
+            {renderActions(true)}
+          </div>
+        </PinnedAboveBottomNav>
+      )}
     </div>
   );
 }
@@ -279,16 +286,18 @@ function WhoStep({
 
 /** The primary pair: `Create as enquiry | Next` on step one, `Back | Next`, then `Back | Create job`. */
 function WizardActions({
-  step, creating, named, onEnquiry, onBack, onNext,
-}: { step: StepKey; creating: boolean; named: boolean; onEnquiry: () => void; onBack: () => void; onNext: () => void }) {
+  step, creating, named, onEnquiry, onBack, onNext, fill = false,
+}: { step: StepKey; creating: boolean; named: boolean; onEnquiry: () => void; onBack: () => void; onNext: () => void; fill?: boolean }) {
+  // `fill` (the phone's pinned bar): the quiet verb keeps its width at the left and the primary takes the rest of the
+  // row, the way every other pinned phone primary spans the screen; left-packed, the pair floated in an empty card.
   return (
-    <div className="flex items-center gap-3">
+    <div className={cn("flex items-center gap-3", fill && "w-full")}>
       {step === "who" ? (
         <TextButton disabled={creating || !named} onClick={onEnquiry}>Create as enquiry</TextButton>
       ) : (
         <TextButton onClick={onBack}>Back</TextButton>
       )}
-      <Button type="button" variant="primary" disabled={creating} onClick={onNext} className="min-h-11 md:min-h-9">
+      <Button type="button" variant="primary" disabled={creating} onClick={onNext} className={cn("min-h-11 md:min-h-9", fill && "flex-1")}>
         {step === "review" ? "Create job" : "Next"}
       </Button>
     </div>

@@ -16,10 +16,19 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 }
 
 describe("D67/D68 — one set of breakpoints", () => {
-  it("phone is max-width 859px and the tablet rail applies at <= 1023px", () => {
-    expect(PHONE_MAX).toBe(859);
+  it("phone is max-width 799px (iPad portrait is a tablet) and the tablet rail applies at <= 1023px", () => {
+    expect(PHONE_MAX).toBe(799);
     expect(TABLET_MAX).toBe(1023);
-    expect(PHONE_MEDIA_QUERY).toBe("(max-width: 859px)");
+    expect(PHONE_MEDIA_QUERY).toBe("(max-width: 799px)");
+  });
+
+  it("the icon rail also covers a touch screen below 1280px (iPad landscape), in TS and CSS alike", async () => {
+    const { RAIL_MEDIA_QUERY, TOUCH_RAIL_MAX } = await import("@/lib/breakpoints");
+    expect(TOUCH_RAIL_MAX).toBe(1279);
+    expect(RAIL_MEDIA_QUERY).toBe("(max-width: 1023px), (max-width: 1279px) and (pointer: coarse)");
+    const css = readFileSync(join(ROOT, "src/app/globals.css"), "utf8");
+    expect(css).toContain("@custom-variant rail");
+    expect(css).toContain("(width < 80rem) and (pointer: coarse)");
   });
 
   it("globals.css moves Tailwind's md breakpoint to PHONE_MAX + 1", () => {

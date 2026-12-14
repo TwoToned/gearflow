@@ -279,7 +279,7 @@ Add `.light` class to `<html>` to switch. Paper uses `--border: var(--ink)` (ful
 ## Layout
 - **Max content width:** 1080px for content zones, full-width for tables and warehouse screens
 - **Grid:** `grid-cols-2` for forms, `grid-cols-4` for stat metrics
-- **Sidebar:** 220px fixed width at >= 1024px (collapsible to a 72px rail with ⌘B, remembered); the 72px icon rail is automatic at <= 1023px (UX unification D67, Phase 0)
+- **Sidebar:** 220px fixed width at >= 1024px (collapsible to a 72px rail with ⌘B, remembered); the 72px icon rail is automatic at <= 1023px (UX unification D67, Phase 0) and on a touch screen up to 1279px (iPad landscape: a 220px sidebar left too little for the job tables; mobile audit 2026-12-13)
 - **Responsive:** See §15 (Mobile Rules)
 
 ## Border Radius
@@ -735,8 +735,8 @@ To add or swap a face, follow `src/fonts/README.md`.
 ### Responsive Breakpoints
 | Breakpoint | Width | Behavior |
 |-----------|-------|---------|
-| Mobile | <= 859px (`max-width: 859px`) | Bottom nav, card lists, single column. Tailwind `md` = 860px; one constant in `src/lib/breakpoints.ts` (D68) — iPad portrait gets this layout |
-| Tablet | 860px–1023px | Sidebar is the automatic 72px icon rail (icon + 10.5px label, flyouts for sub-pages), 2-column content (D67) |
+| Mobile | <= 799px (`max-width: 799px`) | Bottom nav, card lists, single column. Tailwind `md` = 800px; one constant in `src/lib/breakpoints.ts` (D68, moved below iPad portrait 2026-12-13) — an iPad mini in portrait (744px) gets this layout, with the pinned dock capped at 560px and centred from `sm` |
+| Tablet | 800px–1023px (and a touch screen to 1279px) | Sidebar is the automatic 72px icon rail (icon + 10.5px label, flyouts for sub-pages), 2-column content (D67); the `rail:` variant covers both. An iPad in portrait (820/834px) is here; list columns marked `hideOnTablet` drop below `lg` |
 | Desktop | >= 1024px | Full 220px sidebar (⌘B collapses to the rail, remembered), data tables, 2-column detail pages |
 
 ### Viewport Behavior
@@ -747,7 +747,7 @@ To add or swap a face, follow `src/fonts/README.md`.
 ## §16 Mobile Navigation (Bottom Nav)
 
 ### Bottom Nav Structure
-5-item fixed bottom navigation bar for mobile (<= 859px). Desktop uses the sidebar.
+5-item fixed bottom navigation bar for mobile (<= 799px). Desktop uses the sidebar.
 
 ```
 [ Home ] [ Jobs ] [ Scan ] [ Warehouse ] [ More ]
@@ -889,3 +889,5 @@ Login / register / onboarding use expressive decorative chrome; app controls, ty
 | 2026-12-10 | The owner's UI/UX standard: a surface answers, it never dumps (one headline, one next step, each fact once, detail folded) | Owner direction after the Finance tab info dump; the Ledger layout (#1503) is the reference |
 | 2026-12-11 | Job Overview is "Verdict and one next step": a Now card, Before the gear leaves, four facts, Recent folded | Owner picked mockup direction A (`Overview-A` / `Overview-Phone`) for the standard's named example; FEATUREDOCS/69 |
 | 2026-12-11 | Record pages on the card kit, one size smaller: ONE kit (`src/components/ui/record-cards/`) for every card surface; 22px headline, 28px figure, 14px body, 16–20px padding, 1px border | Owner: the Finance tab is "so much easier to read" than the flat asset page, but the cards were "a bit too big"; the scale is set once, Home / Overview / Finance / Logistics shrank with it ("Record cards, one size smaller" above) |
+| 2026-12-13 | iPad portrait is a tablet (owner pick, option B of the mobile audit): phone is <= 799px, `md` = 800px, so 820/834px gets the 72px rail and two columns; the iPad mini (744px) keeps the phone layout. Lists drop a secondary column below `lg` (`hideOnTablet`); text fields are 16px on any touch screen | Supersedes D68's 859; `docs/audits/2026-12-13-mobile-audit.md` |
+| 2026-12-13 | Mobile audit: touch screens to 1279px get the 72px rail; the phone dock caps at 560px from `sm`; one `DayChips` strip; the job context rail is absent on a phone; FormSheet on a phone stops below the status bar and never raises the keyboard on open; every bottom sheet swipes down to dismiss from its handle and header (`useSwipeToDismiss`) | `docs/audits/2026-12-13-mobile-audit.md` |

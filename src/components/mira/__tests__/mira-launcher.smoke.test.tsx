@@ -217,7 +217,7 @@ describe("MiraLauncher + MiraPanel", () => {
   });
 
   it("on a phone it is a full-height sheet that Esc also closes", async () => {
-    const mql = (q: string) => ({ matches: q.includes("859"), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false });
+    const mql = (q: string) => ({ matches: q.includes("799"), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false });
     vi.stubGlobal("matchMedia", mql);
     const prev = window.innerWidth;
     Object.defineProperty(window, "innerWidth", { value: 390, configurable: true, writable: true });

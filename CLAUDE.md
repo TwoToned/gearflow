@@ -1289,9 +1289,10 @@ row changed.
 
 **The job context (Readiness/Schedule/Location/Team/Activity) renders on every tab
 EXCEPT Overview** (#1063) as `JobContextRail` (`components/projects/job-context-rail.tsx`):
-at `lg`+ a sticky icon rail plus a 300px drawer that is CLOSED by default (the tab keeps
-the full width), the open panel remembered per tab in component state, never storage; below
-`lg` it is the old stacked sidebar. Its Readiness panel reads the SAME `useProjectReadiness`
+from `md` (800px) a sticky icon rail plus a 300px drawer that is CLOSED by default (the tab keeps
+the full width), the open panel remembered per tab in component state, never storage; on a
+PHONE it renders nothing (the stacked sidebar under every tab was a dump: Overview already
+carries those facts, and readiness fixes are one tab away). Its Readiness panel reads the SAME `useProjectReadiness`
 + `readinessVerdict` as Overview (red dot only for a blocking/warning check; `unknown` is
 neither a failure nor clear) and routes fixes through `useReadinessFix`; never a second
 derivation. The phone job header is compact (`DetailHeader`'s opt-in `phone` prop: back,
@@ -1389,8 +1390,13 @@ Module names and stage words come from `vocabulary.ts` (`MODULE_NAMES`, `GEAR_ST
 `OUT_LABEL`, `LOOSE_LABEL`); stage colours come from the one `gearStage` table in
 `status-colors.ts` — never an inline `bg-*-soft` stage override. Convex-authored error and
 activity text still says "project"/"deployed" (known residue). The phone breakpoint is
-`PHONE_MAX` = 859 (`src/lib/breakpoints.ts`; Tailwind `md` = 860); the 72px tablet rail at
-<= 1023px is a CSS (`max-lg`) swap in `app-sidebar.tsx`, ⌘B collapse is desktop-only.
+`PHONE_MAX` = 799 (`src/lib/breakpoints.ts`; Tailwind `md` = 800; owner decision 2026-12-13: an iPad in
+portrait, 820/834px, is a TABLET, so it gets the rail and two columns; an iPad mini, 744px, stays phone); the 72px tablet rail at
+<= 1023px, AND up to 1279px on a touch screen (an iPad in landscape), is a CSS swap in `app-sidebar.tsx`
+through the `rail:` custom variant (`globals.css`; `RAIL_MEDIA_QUERY` in `breakpoints.ts` for JS); ⌘B
+collapse is desktop-only. In that rail range a list column that doesn't fit sets `hideOnTablet` (`FactColumn`, below
+`lg`), never the money or the status; every text field is 16px on a touch screen (`globals.css`), so iOS never zooms
+on focus. The phone's pinned dock (`PinnedAboveBottomNav`) is capped at 560px and centred from `sm`.
 
 ### ActionMenu — one row menu, absent-not-disabled, builders in `src/lib/row-actions`
 `ActionMenu` (`src/components/ui/action-menu.tsx`) is the ONLY row/overflow menu: a Radix

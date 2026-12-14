@@ -50,13 +50,16 @@ describe("FormSheet", () => {
     expect(document.querySelector('[data-slot="form-sheet"]')?.getAttribute("data-variant")).toBe("desktop");
   });
 
-  it("is a full-height bottom sheet with a pinned footer on phone", () => {
+  it("is a bottom sheet clear of the status bar, with a pinned footer, that does not focus a field on phone", () => {
     mobile.value = true;
     open();
     const sheet = document.querySelector('[data-slot="form-sheet"]') as HTMLElement;
     expect(sheet.getAttribute("data-variant")).toBe("phone");
-    expect(sheet.className).toContain("h-[100dvh]");
+    expect(sheet.className).toContain("bottom-0");
+    expect(sheet.style.top).toContain("safe-area-inset-top");
     expect(document.querySelector('[data-slot="form-sheet-footer"]')).toBeTruthy();
+    // No input takes focus on open (iOS would raise the keyboard over the form).
+    expect(document.activeElement?.tagName).not.toBe("INPUT");
   });
 
   it("submits through the one onSubmit, from the button and from Enter", async () => {

@@ -250,11 +250,12 @@ export interface InlineEditablePercentProps {
 /**
  * The empty discount's `+ Discount`, revealed on row hover. It hangs under the price OUT of the flow (a zero-height
  * slot): an invisible affordance that took a line pushed every single-line price above its row's centre, out of line
- * with Qty and Total.
+ * with Qty and Total. A touch screen has no hover, so it is not rendered there at all (an always-on copy spilled
+ * under every row into the next one): a touch user adds a discount through the row's Edit, which holds the field.
  */
 function AddDiscountAffordance({ disabled, className, onOpen }: { disabled?: boolean; className?: string; onOpen: () => void }) {
   return (
-    <span className="relative block h-0 w-full">
+    <span className="relative block h-0 w-full pointer-coarse:hidden">
       <button
         type="button"
         disabled={disabled}
@@ -263,7 +264,7 @@ function AddDiscountAffordance({ disabled, className, onOpen }: { disabled?: boo
           onOpen();
         }}
         className={cn(
-          "absolute right-0 top-0 whitespace-nowrap rounded-sm px-1 -mx-1 text-micro text-muted opacity-0 pointer-coarse:opacity-100 transition-opacity md:group-hover/row:opacity-100 md:group-focus-within/row:opacity-100",
+          "absolute right-0 top-0 whitespace-nowrap rounded-sm px-1 -mx-1 text-micro text-muted opacity-0 transition-opacity md:group-hover/row:opacity-100 md:group-focus-within/row:opacity-100",
           !disabled && "cursor-text hover:bg-elev hover:text-muted",
           focusRing,
           className,

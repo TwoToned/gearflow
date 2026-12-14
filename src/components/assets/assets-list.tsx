@@ -27,6 +27,7 @@ import { StatusWord } from "@/components/ui/status-word";
 import { useRetireAssets } from "@/hooks/use-retire-assets";
 import { useMemberRoster } from "@/hooks/use-member-roster";
 import { ownerText } from "@/lib/asset-owner";
+import { DESKTOP_MEDIA_QUERY } from "@/lib/breakpoints";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useCategories } from "@/hooks/use-categories";
 import { useListUrlState } from "@/hooks/use-list-url-state";
@@ -454,7 +455,7 @@ function assetsBulk(
     onAddTag: perms.update ? open("tags") : undefined,
     onScheduleService: perms.maint ? open("service") : undefined,
     // Browser print is a desktop job: the phone has no label sheet.
-    onPrintLabels: window.matchMedia("(min-width: 860px)").matches ? open("labels") : undefined,
+    onPrintLabels: window.matchMedia(DESKTOP_MEDIA_QUERY).matches ? open("labels") : undefined,
     forceReturnCount: deployed.length,
     onForceReturn: perms.checkIn ? open("force", deployed) : undefined,
     onRetire: perms.update ? open("retire", ids) : undefined,

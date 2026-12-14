@@ -2,6 +2,12 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* The sidebar's icon-rail range (src/lib/breakpoints.ts RAIL_MEDIA_QUERY): any screen < lg, or a touch screen < 1280px
+   (an iPad in landscape). */
+@custom-variant rail {
+  @media (width < 64rem) { @slot; }
+  @media (width < 80rem) and (pointer: coarse) { @slot; }
+}
 
 /* ----------------------------------------------------------------------------
  * @rvlt/flow-theme — adopted tokens plus Flow-local extensions.
@@ -160,9 +166,9 @@
 }
 
 @theme inline {
-  /* D68: phone is max-width 859px, so Tailwind's `md` starts at 860px. The TS
+  /* Phone is max-width 799px (D68, moved below iPad portrait 2026-12-13), so Tailwind's `md` starts at 800px. The TS
      constant (src/lib/breakpoints.ts) is held in step by breakpoints.test.ts. */
-  --breakpoint-md: 860px;
+  --breakpoint-md: 800px;
   /* brand palette → bg-paper, text-ink, border-line-2, text-ok, bg-ok-soft, bg-red… */
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
@@ -563,11 +569,12 @@ body {
 
 @layer utilities { .t-reading-body { font-size: 16px; line-height: 1.5; font-weight: 400; } }
 
-/* D67: tablet icon rail. At <= 1023px the sidebar is the 72px rail regardless of
-   the manual collapse preference; the layout's inline --sidebar-width is
-   overridden here so the SSR first paint is already correct (no JS flash). The
-   rail/full views swap via `max-lg` in app-sidebar.tsx. */
-@media (width < theme(--breakpoint-lg)) {
+/* D67: tablet icon rail. At <= 1023px, and on a touch screen < 1280px (an iPad in
+   landscape), the sidebar is the 72px rail regardless of the manual collapse
+   preference; the layout's inline --sidebar-width is overridden here so the SSR
+   first paint is already correct (no JS flash). The rail/full views swap via the
+   `rail:` variant in app-sidebar.tsx (RAIL_MEDIA_QUERY in src/lib/breakpoints.ts). */
+@media (width < theme(--breakpoint-lg)), (width < 80rem) and (pointer: coarse) {
   [data-slot="sidebar-wrapper"] {
     --sidebar-width: var(--sidebar-width-icon) !important;
   }
@@ -586,8 +593,19 @@ body {
 /* Phone: a pinned dock (`PinnedAboveBottomNav`: a list's + New, a job tab's add bar, BulkBar, the warehouse stage bar)
    floats over the end of the page. It publishes its height as --pinned-dock-h, and the shell's scroll area adds it to
    its bottom padding so the last row always scrolls clear of the bar. Unset = the plain 1rem. */
-@media (max-width: 859px) {
+@media (width < theme(--breakpoint-md)) {
   main[data-slot="app-main"] {
     padding-bottom: calc(1rem + var(--pinned-dock-h, 0px));
+  }
+}
+
+/* Touch screens: iOS zooms the page into any focused field set below 16px. The phone layout already uses 16px
+   fields; from `md` (an iPad in portrait or landscape) the desktop toolbars step down to 14px, so on a touch
+   screen every text field stays at 16px. Unlayered on purpose, so it outranks the `md:text-*` utilities. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select {
+    font-size: max(16px, 1em);
   }
 }

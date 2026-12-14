@@ -11,6 +11,7 @@ import { formatWeekday } from "@/lib/formatters";
 import { cellWord, shortOnDay, type GearData, type GearRow } from "@/lib/schedule-gear";
 import { intentStyles } from "@/lib/status-colors";
 import { cn } from "@/lib/utils";
+import { DayChips } from "@/components/ui/day-chips";
 
 /**
  * The Gear view on a phone (spec §9o.6): day chips for the week (`Wed 12 · 1 short`
@@ -28,29 +29,13 @@ interface Props {
 }
 
 function Chips({ data, rows, day, onDay }: Pick<Props, "data" | "rows" | "day" | "onDay">) {
-  return (
-    <div role="tablist" aria-label="Days" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-      {data.dayStarts.map((ms, i) => {
-        const key = keyOfMs(ms);
-        const d = displayDate(key);
-        const short = shortOnDay(rows, i);
-        const on = key === day;
-        return (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={on}
-            onClick={() => onDay(key)}
-            className={cn("flex min-h-11 shrink-0 flex-col items-center justify-center rounded-[var(--r)] border px-3 text-caption", on ? "border-ink text-ink" : "border-line-2 text-muted")}
-          >
-            <span className="font-medium">{`${formatWeekday(d)} ${d.getDate()}`}</span>
-            <span className={cn("font-mono", short > 0 ? intentStyles.error.text : "")}>{short > 0 ? `${short} short` : ""}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
+  const days = data.dayStarts.map((ms, i) => {
+    const key = keyOfMs(ms);
+    const d = displayDate(key);
+    const short = shortOnDay(rows, i);
+    return { key, label: `${formatWeekday(d)} ${d.getDate()}`, word: short > 0 ? `${short} short` : "", wordClassName: intentStyles.error.text };
+  });
+  return <DayChips days={days} value={day} onChange={onDay} />;
 }
 
 /** `short 2`, or `9 free`; a cell that was not checked says so. */

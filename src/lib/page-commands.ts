@@ -255,7 +255,7 @@ const RAW_PAGE_COMMANDS: PageCommand[] = [
     ],
   },
   {
-    label: "Activity Log",
+    label: "Activity log",
     href: "/activity",
     aliases: ["activity", "activitylog", "audit", "auditlog", "log", "history", "trail"],
     icon: "ScrollText",

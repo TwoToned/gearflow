@@ -121,12 +121,17 @@ export const createNative = mutation({
     const dup = await ctx.db.query("clients").withIndex("by_cuid", (q) => q.eq("id", fields.id)).first();
     if (dup) throw new ConvexError("Client already exists");
     assertClientFields(fields);
+    // A caller that sends no timestamps (the API / MCP path) still gets a real one: the audit row and
+    // Recent read this, and `?? 0` printed "1 Jan 1970".
+    const stamp = Date.now();
+    fields.createdAt ??= fields.updatedAt ?? stamp;
+    fields.updatedAt ??= fields.createdAt;
 
     await ctx.db.insert("clients", fields);
 
     // The audit row is also what the sheet's create Undo reads (`peopleCreateUndo.undoCreateNative`).
     await recordRowOp(ctx, {
-      orgId: fields.organizationId, entityType: "client", entityId: fields.id, entityName: fields.name, auditId, actor, now: fields.createdAt ?? fields.updatedAt ?? 0,
+      orgId: fields.organizationId, entityType: "client", entityId: fields.id, entityName: fields.name, auditId, actor, now: fields.createdAt,
       action: "CREATE", summary: `Created client ${fields.name}`, op: { op: "add", table: "clients", rowId: fields.id, snapshot: null },
     });
 

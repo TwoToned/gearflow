@@ -163,6 +163,21 @@ describe("dispatch — writes require idempotency", () => {
     expect(idempotencyClient.mutation.mock.calls[1][1]).toMatchObject({ result: { id: "a1" } });
   });
 
+  test.each(["clientWrites.createNative", "projectWrites.createNative"])(
+    "%s validates against a refined Zod schema without a 500 (Zod 4 refuses .partial() of a refined object)",
+    async (operation) => {
+      idempotencyClient.mutation.mockResolvedValueOnce({ status: "CLAIMED" }).mockResolvedValueOnce(null);
+      mockClient.mutation.mockResolvedValueOnce({ id: "x1" });
+      const result = await dispatch(
+        operation,
+        { args: { name: "Harbourlight", projectNumber: "2601" }, idempotencyKey: "idem-key-refined" },
+        auth(),
+        "req_refined",
+      );
+      expect(result.status).toBe(201);
+    },
+  );
+
   test("a replayed idempotency key returns the stored result WITHOUT calling Convex again", async () => {
     idempotencyClient.mutation.mockResolvedValueOnce({ status: "REPLAYED", result: { id: "a1", already: true } });
 

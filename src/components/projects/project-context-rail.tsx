@@ -111,36 +111,6 @@ export function LocationSection({ project }: { project: ProjectContextRailProjec
   );
 }
 
-/**
- * Schedule · Location · Team · Activity — the project's standing context, as
- * the page SIDEBAR (#1061, revised by #1063).
- *
- * Rendered on every tab EXCEPT Overview. On Overview this same content is the
- * point of the page, so it's woven into that tab's own card language instead
- * (`overview/context-cards.tsx`) rather than bolted on as a rail — which is
- * why the facts themselves are shaped once in `@/lib/project-context` and only
- * the presentation differs here.
- *
- */
-export function ProjectContextRail({
-  projectId,
-  orgId,
-  project,
-}: {
-  projectId: string;
-  orgId: string | undefined;
-  project: ProjectContextRailProject;
-}) {
-  return (
-    <>
-      {!project.isTemplate && <ScheduleSection project={project} />}
-      <LocationSection project={project} />
-      <TeamSection projectId={projectId} project={project} />
-      {orgId && !project.isTemplate && <ActivitySection projectId={projectId} orgId={orgId} />}
-    </>
-  );
-}
-
 /** Team — client + project managers (drop the nested PM panel's own divider so only the section rule shows). */
 export function TeamSection({ projectId, project }: { projectId: string; project: ProjectContextRailProject }) {
   return (

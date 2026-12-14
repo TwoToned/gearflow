@@ -143,7 +143,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   },
   {
     id: "global-activity",
-    label: "Activity Log",
+    label: "Activity log",
     command: "activity",
     aliases: ["audit", "log", "history"],
     description: "View activity log",

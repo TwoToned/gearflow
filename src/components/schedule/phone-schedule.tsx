@@ -14,6 +14,7 @@ import { clientUnderJob } from "@/lib/row-names";
 import { projectStatusLabels } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
 import type { JobSelection } from "./jobs-timeline";
+import { DayChips } from "@/components/ui/day-chips";
 
 /**
  * The Schedule on a phone (spec §9o.6, D82): day mode IS the agenda. Day chips
@@ -33,31 +34,16 @@ interface Props {
 }
 
 function Chips({ jobs, range, day, onDay }: Pick<Props, "jobs" | "range" | "day" | "onDay">) {
-  return (
-    <div role="tablist" aria-label="Days" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-      {dayFacts(jobs, range.days).map((f) => {
-        const d = displayDate(f.day);
-        const on = f.day === day;
-        const word = f.clash ? "clash" : f.wouldClash ? "would clash" : f.count > 0 ? jobsWord(f.count) : "";
-        return (
-          <button
-            key={f.day}
-            type="button"
-            role="tab"
-            aria-selected={on}
-            onClick={() => onDay(f.day)}
-            className={cn(
-              "flex min-h-11 shrink-0 flex-col items-center justify-center rounded-[var(--r)] border px-3 text-caption",
-              on ? "border-ink text-ink" : "border-line-2 text-muted",
-            )}
-          >
-            <span className="font-medium">{`${formatWeekday(d)} ${d.getDate()}`}</span>
-            <span className={cn("font-mono", f.clash ? intentStyles.error.text : f.wouldClash ? intentStyles.warning.text : "")}>{word}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
+  const days = dayFacts(jobs, range.days).map((f) => {
+    const d = displayDate(f.day);
+    return {
+      key: f.day,
+      label: `${formatWeekday(d)} ${d.getDate()}`,
+      word: f.clash ? "clash" : f.wouldClash ? "would clash" : f.count > 0 ? jobsWord(f.count) : "",
+      wordClassName: f.clash ? intentStyles.error.text : f.wouldClash ? intentStyles.warning.text : undefined,
+    };
+  });
+  return <DayChips days={days} value={day} onChange={onDay} />;
 }
 
 function Card({ job, onOpen, menu, ticked, onTick }: { job: ScheduleJob; onOpen: () => void; menu: ActionMenuSpec; ticked: boolean; onTick: () => void }) {

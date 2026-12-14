@@ -4,11 +4,9 @@
 import * as React from "react";
 import { Activity, CalendarDays, CircleCheck, MapPin, Users } from "lucide-react";
 
-import { DetailSidebar } from "@/components/layout/page-layouts";
 import {
   ActivitySection,
   LocationSection,
-  ProjectContextRail,
   ScheduleSection,
   TeamSection,
   type ProjectContextRailProject,
@@ -18,6 +16,7 @@ import { useReadinessFix } from "@/components/projects/use-readiness-fix";
 import type { JobTabTarget } from "@/lib/job-tabs";
 import { useProjectReadiness } from "@/hooks/use-project-readiness";
 import { readinessVerdict } from "@/lib/job-readiness-verdict";
+import { DESKTOP_MEDIA_QUERY } from "@/lib/breakpoints";
 import { RAIL_LABELS, railPanelsFor, readinessDot, type RailPanel } from "@/lib/job-rail";
 import type { ReadinessCheck, ReadinessFix } from "@/lib/project-readiness-checks";
 import { cn, focusRing } from "@/lib/utils";
@@ -31,9 +30,11 @@ const ICONS: Record<RailPanel, LucideIcon> = {
   activity: Activity,
 };
 
-const DESKTOP_QUERY = "(min-width: 1024px)";
+const DESKTOP_QUERY = DESKTOP_MEDIA_QUERY;
 
-/** `lg` and up: the icon rail. Below it the page keeps its stacked sidebar. Defaults to desktop where `matchMedia` is absent (SSR, jsdom). */
+/** `md` and up (a tablet included): the icon rail. On a phone there is no rail at all: Overview already says
+ *  When · Where · Who and Recent, so stacking them again under every tab was the same facts twice and an
+ *  unbounded activity feed at the bottom of each one. Defaults to desktop where `matchMedia` is absent (SSR, jsdom). */
 function useIsDesktop(): boolean {
   return React.useSyncExternalStore(
     (notify) => {
@@ -140,8 +141,8 @@ function RailButton({ panel, on, dot, onToggle }: { panel: RailPanel; on: boolea
  * a check fails · Schedule · Location · Team · Activity) and a 300px drawer that
  * opens beside it. The drawer is CLOSED by default, so the tab keeps the full
  * width; clicking the active icon closes it. The open panel is remembered per
- * tab in component state (never storage). Below `lg` it is the old stacked
- * sidebar, unchanged.
+ * tab in component state (never storage). From `md` (a tablet) up; on a phone it
+ * renders nothing (Overview carries the same facts once).
  *
  * Readiness reads the SAME hook and verdict words the Overview uses, and every
  * row links to the tab that owns its fix (`onFix`, `useReadinessFix`).
@@ -170,13 +171,7 @@ export function JobContextRail({
   const isTemplate = !!project.isTemplate;
   const { checks } = useProjectReadiness(projectId, orgId, isDesktop && !isTemplate, status);
 
-  if (!isDesktop) {
-    return (
-      <DetailSidebar>
-        <ProjectContextRail projectId={projectId} orgId={orgId} project={project} />
-      </DetailSidebar>
-    );
-  }
+  if (!isDesktop) return null;
 
   const toggle = (panel: RailPanel) => setOpenByTab((m) => ({ ...m, [activeTab]: m[activeTab] === panel ? null : panel }));
   return (

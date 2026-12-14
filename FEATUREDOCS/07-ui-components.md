@@ -54,8 +54,8 @@ Shared layout components live in `src/components/layout/page-layouts.tsx`:
 
 - **ListPageLayout** / **FormPageLayout** / **DetailPageLayout** — page-level shells (header + content).
 - **SettingsCard** (`children`, `className?`) — the surface-ringed card wrapper (`rounded-lg bg-bg-surface p-5 surface-ring sm:p-6`) used to group settings/admin page sections; `FormPageLayout` is built on it. Single source of truth for that style (POLICY.md R-8.7.3) — never hand-write the class string, use `<SettingsCard>` instead, passing `className` for any extra layout classes (e.g. `flex items-center justify-between`).
-- **DetailLayout** + **DetailMain** + **DetailSidebar** — the two-column body of a detail page: a flexible main column beside a fixed-width (`lg:w-[340px]`) sticky sidebar, stacking below `lg`. All 10 detail pages use these — never hand-roll the `flex flex-col gap-6 lg:flex-row` shell.
-- **SidebarSection** (`title`, `divider?`) — one block inside a `DetailSidebar`: a `SectionHeader` plus content with a bottom divider. Pass `divider={false}` on the last section to drop the trailing rule.
+- **DetailLayout** + **DetailMain** — the two-column body of a detail page: a flexible main column beside the page's own side column (the job's `JobContextRail`, md and up). `DetailSidebar` (the 340px stacking sidebar) is gone: its last consumer, the job's stacked context, no longer renders on a phone (mobile audit 2026-12-13).
+- **SidebarSection** (`title`, `divider?`) — one block of a detail page's side column: a `SectionHeader` plus content with a bottom divider. Pass `divider={false}` on the last section to drop the trailing rule.
 - **SectionHeader** — teal overline label chip.
 
 Motion components in `src/components/ui/motion.tsx` (`FadeIn`, `StaggerList`, `StaggerItem`, `AnimatedNumber`, `SurfaceLift`, `TabFade`) read the OS reduced-motion preference from a shared **ReducedMotionProvider** context (mounted once in the root layout) rather than each calling `useReducedMotion()` independently.
@@ -95,7 +95,7 @@ ran off the top/bottom with no scrollbar, forcing users to zoom out).
 
 ## UX unification row primitives (Phase 1a, 2026-11)
 Spec: `docs/designs/ux-unification-2026-10.md` §5.1–§5.4; shared types in `src/lib/primitives/types.ts`.
-- **`LineRow` / `LineRowList`** (`ui/line-row.tsx`) — table row on desktop, 60-64px card on phone; `useRowSelection(visibleIds)` (`src/lib/primitives/use-row-selection.ts`, shift-range in DOM order) feeds the select-page header box. Fact formatting in `src/lib/primitives/facts.ts` (blank money prints `—`, never `$0`).
+- **`LineRow` / `LineRowList`** (`ui/line-row.tsx`) — table row on desktop, 60-64px card on phone; `useRowSelection(visibleIds)` (`src/lib/primitives/use-row-selection.ts`, shift-range in DOM order) feeds the select-page header box. Fact formatting in `src/lib/primitives/facts.ts` (blank money prints `—`, never `$0`). A `FactColumn` with `hideOnTablet` drops below `lg` (the 72px-rail range, an iPad in portrait), for a secondary fact only, never the money or the status (Jobs `Type`; Assets `Serial`, `Condition`, `Next due`, `On job`; Crew `Phone`).
 - **`ActionMenu`** (`ui/action-menu.tsx`) — dropdown / `BottomSheet` (`ui/bottom-sheet.tsx`, Radix Sheet, not vaul) from an `ActionMenuSpec`; builders in `src/lib/row-actions/` (`buildGearLineActions`). Replaced `RowActionsMenu`. `ConfirmActionMenuItem` is legacy.
 - **`StatusWord`** (`ui/status-word.tsx`, D91) — dot + word; `gearStageValue(stage)`; `StatusIndicator`'s dot variant delegates to it, its pill variant is deprecated.
 - **`StageFilter`** (`ui/stage-filter.tsx`) — controlled underlined-word counts; `clearable` opt-in.

@@ -2,17 +2,10 @@
 
 import { useState } from "react";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { ScanAccessoryOption } from "./warehouse-types";
+import { PromptFrame, type PromptVariant } from "./prompt-frame";
 
 /** How a scan that needs a check form is handled. `ask` = not chosen yet. */
 export type ScanCheckMode = "ask" | "inline" | "batch";
@@ -41,8 +34,10 @@ export function ScanAccessoryDialog({
   prompt,
   onDecide,
   onDiscard,
+  variant = "dialog",
 }: {
   prompt: ScanAccessoryPromptData;
+  variant?: PromptVariant;
   /** `remember`: the operator ticked "Remember for the next n" (only ever true for with / without). */
   onDecide: (d: ScanAccessoryDecision, remember: boolean) => void;
   onDiscard: () => void;
@@ -55,16 +50,43 @@ export function ScanAccessoryDialog({
   const accessoryIds =
     selected.length === prompt.options.length ? undefined : selected.flatMap((o) => o.assetIds);
 
+  const footer = (
+    <>
+      <Button variant="line" size="sm" onClick={onDiscard}>
+        Discard scan
+      </Button>
+      {prompt.parentPrepped ? (
+        <Button
+          size="sm"
+          disabled={selected.length === 0}
+          onClick={() => onDecide({ kind: "accessoriesOnly", accessoryIds }, false)}
+        >
+          Prep accessories only ({selected.length})
+        </Button>
+      ) : (
+        <>
+          <Button variant="line" size="sm" onClick={() => onDecide({ kind: "without" }, remember)}>
+            Prep without accessories
+          </Button>
+          <Button
+            size="sm"
+            disabled={selected.length === 0}
+            onClick={() => onDecide({ kind: "with", accessoryIds }, remember)}
+          >
+            Prep with {selected.length} accessor{selected.length === 1 ? "y" : "ies"}
+          </Button>
+        </>
+      )}
+    </>
+  );
   return (
-    <Dialog open onOpenChange={(open) => !open && onDiscard()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Confirm accessories</DialogTitle>
-          <DialogDescription>
-            <span className="font-medium text-ink">{prompt.parentName}</span> has accessories on this job.
-            Tick the ones that are with it.
-          </DialogDescription>
-        </DialogHeader>
+    <PromptFrame
+      variant={variant}
+      title="Confirm accessories"
+      description={<><span className="font-medium text-ink">{prompt.parentName}</span> has accessories on this job. Tick the ones that are with it.</>}
+      footer={footer}
+      onDismiss={onDiscard}
+    >
         <ul className="space-y-2">
           {prompt.options.map((o) => (
             <li key={o.id}>
@@ -90,35 +112,7 @@ export function ScanAccessoryDialog({
             <span>Remember for the next {rememberCount} unit{rememberCount === 1 ? "" : "s"} on this job</span>
           </label>
         )}
-        <DialogFooter className="flex-col sm:flex-row gap-2">
-          <Button variant="line" size="sm" onClick={onDiscard}>
-            Discard scan
-          </Button>
-          {prompt.parentPrepped ? (
-            <Button
-              size="sm"
-              disabled={selected.length === 0}
-              onClick={() => onDecide({ kind: "accessoriesOnly", accessoryIds }, false)}
-            >
-              Prep accessories only ({selected.length})
-            </Button>
-          ) : (
-            <>
-              <Button variant="line" size="sm" onClick={() => onDecide({ kind: "without" }, remember)}>
-                Prep without accessories
-              </Button>
-              <Button
-                size="sm"
-                disabled={selected.length === 0}
-                onClick={() => onDecide({ kind: "with", accessoryIds }, remember)}
-              >
-                Prep with {selected.length} accessor{selected.length === 1 ? "y" : "ies"}
-              </Button>
-            </>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </PromptFrame>
   );
 }
 
@@ -127,22 +121,21 @@ export function ScanCheckModeDialog({
   itemName,
   onChoose,
   onDiscard,
+  variant = "dialog",
 }: {
   itemName: string;
+  variant?: PromptVariant;
   onChoose: (mode: "inline" | "batch") => void;
   onDiscard: () => void;
 }) {
   return (
-    <Dialog open onOpenChange={(open) => !open && onDiscard()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Run checks as you scan?</DialogTitle>
-          <DialogDescription>
-            <span className="font-medium text-ink">{itemName}</span> has checks to complete. Do them as you
-            go, or keep scanning and run all the checks in one go afterwards.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter className="flex-col sm:flex-row gap-2">
+    <PromptFrame
+      variant={variant}
+      title="Run checks as you scan?"
+      description={<><span className="font-medium text-ink">{itemName}</span> has checks to complete. Do them as you go, or keep scanning and run all the checks in one go afterwards.</>}
+      onDismiss={onDiscard}
+      footer={
+        <>
           <Button variant="line" size="sm" onClick={onDiscard}>
             Discard scan
           </Button>
@@ -152,9 +145,9 @@ export function ScanCheckModeDialog({
           <Button size="sm" onClick={() => onChoose("inline")}>
             Check as I go
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    />
   );
 }
 
@@ -202,34 +195,33 @@ export interface KitBorrowPromptData {
  * leaves its kit's contents unchanged, so this is a deliberate, confirmed step (the server still guards it).
  */
 export function KitBorrowDialog({
-  prompt, onDecide, onCancel,
+  prompt, onDecide, onCancel, variant = "dialog",
 }: {
   prompt: KitBorrowPromptData;
+  variant?: PromptVariant;
   onDecide: (remember: boolean) => void;
   onCancel: () => void;
 }) {
   const [remember, setRemember] = useState(false);
   return (
-    <Dialog open onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{`Take from kit ${prompt.kitTag}?`}</DialogTitle>
-          <DialogDescription>
-            <span className="font-medium text-ink">{prompt.assetName}</span> belongs to kit {prompt.kitTag}, which is not on this job.
-            The kit keeps it in its contents; it comes back to the kit when this job returns it.
-          </DialogDescription>
-        </DialogHeader>
+    <PromptFrame
+      variant={variant}
+      title={`Take from kit ${prompt.kitTag}?`}
+      description={<><span className="font-medium text-ink">{prompt.assetName}</span> belongs to kit {prompt.kitTag}, which is not on this job. The kit keeps it in its contents; it comes back to the kit when this job returns it.</>}
+      onDismiss={onCancel}
+      footer={
+        <>
+          <Button variant="line" size="sm" onClick={onCancel}>Cancel</Button>
+          <Button size="sm" onClick={() => onDecide(remember)}>Take it</Button>
+        </>
+      }
+    >
         {prompt.rememberCount > 0 && (
           <label className="flex items-center gap-2 text-ui-text text-ink cursor-pointer">
             <Checkbox checked={remember} onCheckedChange={(v) => setRemember(v === true)} aria-label={`Remember for the next ${prompt.rememberCount}`} />
             <span>Remember for the next {prompt.rememberCount} unit{prompt.rememberCount === 1 ? "" : "s"} on this job</span>
           </label>
         )}
-        <DialogFooter className="flex-col sm:flex-row gap-2">
-          <Button variant="line" size="sm" onClick={onCancel}>Cancel</Button>
-          <Button size="sm" onClick={() => onDecide(remember)}>Take it</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </PromptFrame>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useScanPanelHost } from "@/components/scanner/scan-target";
 import { useLiveScanPanel } from "@/components/scanner/use-live-scan-panel";
 import type { ScanStripEntry } from "@/components/ui/scan-strip";
@@ -17,6 +17,12 @@ const SMART_STAGES: readonly string[] = ["pick", "prepped", "out", "returned"];
  *
  * The page also claims the shell's Scan (the bottom bar's centre button) with the same `onScan`, so that camera shows
  * the same live panel: `shellPanel` portals it into the shell camera's slot while that camera is open.
+ *
+ * The run (docs/designs/scanner-run-mode.md): `runBar` and `tray` (the head of the page's prompt queue as a card) sit
+ * in the panel, so a question is answered without closing the camera. While `paused` is set the camera keeps running
+ * but reads are dropped (never replayed later) until the question is answered; `intercept` lets a run-bar form take
+ * the next read (a new case's tag) before the page's pipeline sees it. `cameraOpen` tells the page to render its
+ * questions in the panel rather than as dialogs over the camera.
  */
 export function useSmartScanner(d: {
   orgId: string | undefined;
@@ -30,9 +36,22 @@ export function useSmartScanner(d: {
   saved: readonly SavedScan[];
   scan: (raw: string) => void;
   setStage: (stage: JobStageKey) => void;
+  runBar?: ReactNode;
+  tray?: ReactNode;
+  /** The words shown while reads are dropped, or null while the camera reads. */
+  paused?: string | null;
+  /** A read dropped while paused (the page plays its own pause sound). */
+  onPausedRead?: () => void;
+  /** True when the read was taken by the run bar (and must not reach the pipeline). */
+  intercept?: (raw: string) => boolean;
+  /** Prepped re-pack is on (the card shows the move's own entry). */
+  repacking?: boolean;
 }) {
   const [lastTag, setLastTag] = useState("");
+  const [dockOpen, setDockOpen] = useState(false);
   const onScan = (raw: string) => {
+    if (d.intercept?.(raw)) return;
+    if (d.paused) { d.onPausedRead?.(); return; }
     setLastTag(raw.trim());
     d.scan(raw);
   };
@@ -54,11 +73,19 @@ export function useSmartScanner(d: {
       lastTag={lastTag}
       latest={d.entries[0] ?? null}
       savedOffline={d.saved.filter((e) => e.state === "pending").length}
+      runBar={d.runBar}
+      tray={d.tray}
+      paused={d.paused ?? null}
+      repacking={d.repacking}
       onScan={onScan}
       onDismiss={() => setLastTag("")}
       onStageChange={(s) => { setLastTag(""); d.setStage(s); }}
     />
   ) : undefined;
   const shellPanel = useLiveScanPanel(onScan, panel, { enabled: stage != null });
-  return { onScan, panel, shellPanel, onCameraOpenChange: (open: boolean) => { if (!open) setLastTag(""); } };
+  const onCameraOpenChange = (open: boolean) => {
+    setDockOpen(open);
+    if (!open) setLastTag("");
+  };
+  return { onScan, panel, shellPanel, onCameraOpenChange, cameraOpen: stage != null && (dockOpen || host != null) };
 }

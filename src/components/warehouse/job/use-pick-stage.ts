@@ -1,6 +1,6 @@
 "use client";
 
-import { useWarehouseScan } from "@/hooks/use-warehouse-scan";
+import { useWarehouseScan, type ScanActOutcome } from "@/hooks/use-warehouse-scan";
 import { rowMenus } from "./row-menus";
 import type { RowExtras } from "./use-row-verbs";
 import type { useMoveToCase } from "./use-move-to-case";
@@ -35,6 +35,8 @@ export function usePickStage(deps: {
   extras: RowExtras;
   /** Offline: save the scan durably with the active case (`useDurableScans.capturePrepScan`). */
   capturePrepScan?: (raw: string, containerId: string | null | undefined) => boolean;
+  /** A scanned case tag: activate it, or ask first when it is sealed (`useCaseScan`). */
+  setCase?: (containerId: string) => ScanActOutcome | void;
 }) {
   const { capturePrepScan } = deps;
   const { projectId, dockMode, lineItems, equipmentItems, overbookedMap, cases, gates, checkFlow, prep, scanPrep, stageActions, scanFeedback, invalidate, move, onReportIssue, filter, extras } = deps;
@@ -112,7 +114,7 @@ export function usePickStage(deps: {
       batchKeys: new Set(scanPrep.scanBatch.map((b) => `${b.lineItemId}:${b.assetId}`)),
       kitOnJob: (kitId) => !!kitLine(kitId),
     }),
-    setCase: cases.handleSelectContainer,
+    setCase: deps.setCase ?? cases.handleSelectContainer,
     verifyKitMember,
     actKit,
     act: (p) => scanPrep.routeScanPrep({ lineItemId: p.lineItemId, assetId: p.assetId, assetName: p.name }),

@@ -42,7 +42,6 @@ import { CheckFlowSheet } from "@/components/warehouse/job/check-flow-sheet";
 import { DeployGateDialog } from "@/components/warehouse/job/deploy-gate-dialog";
 import { KitConfirmDialog } from "@/components/warehouse/job/kit-confirm-dialog";
 import { AccessoryVerifyDialog } from "@/components/warehouse/job/accessory-verify-dialog";
-import { AddToJobDialog } from "@/components/warehouse/job/add-to-job-dialog";
 import { AddInternalDialog } from "@/components/warehouse/job/add-internal-dialog";
 import { useAddInternal } from "@/components/warehouse/job/use-add-internal";
 import { AssetPickerDialog } from "@/components/warehouse/job/asset-picker-dialog";
@@ -72,7 +71,13 @@ import { relocateAccessories } from "@/components/warehouse/relocate-accessories
 import { ReportIssueDialog } from "@/components/warehouse/report-issue-dialog";
 import { PullSheetDialog } from "@/components/warehouse/pull-sheet-dialog";
 import { useJobDocs } from "@/components/warehouse/job/use-job-docs";
-import { KitBorrowDialog, ScanAccessoryDialog, ScanCheckModeDialog } from "@/components/warehouse/scan-prep-dialogs";
+import { useScanPrompts } from "@/components/warehouse/job/use-scan-prompts";
+import { useCaseScan } from "@/components/warehouse/job/use-case-scan";
+import { useNewCaseByScan } from "@/components/warehouse/job/use-new-case-by-scan";
+import { ScanPromptHost } from "@/components/warehouse/job/scan-prompt-host";
+import { RepackRunBar, ScanRunBar } from "@/components/warehouse/job/smart-scan/scan-run-bar";
+import { useRepack } from "@/components/warehouse/job/use-repack";
+import { PAUSE_WORDS } from "@/lib/scan-prompt-queue";
 import { CloseOutTab } from "@/components/warehouse/close-out-tab";
 import { NewContainerSheet } from "@/components/warehouse/new-container-sheet";
 import { MoveToContainerDialog } from "@/components/warehouse/move-to-container-dialog";
@@ -166,9 +171,15 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
     openAccessoryGateIfNeeded: deploy.openAccessoryGateIfNeeded, returnCheck,
   });
   useEffect(() => { durableRef.current = durable; });
+  // The page's ONE prompt queue: every question a scan raises waits here (a dialog, or a card in the scanner's panel).
+  const prompts = useScanPrompts();
+  // Prepped re-pack: its own switch (the run bar's Scans chip), never the To pick case.
+  const repack = useRepack({ stage, lineItems, cases, prompts, checkOnly: dockMode === CHECK_ONLY_MODE, play: (kind) => scanFeedback.play(kind) });
+  const caseScan = useCaseScan(cases, prompts, repack.setTarget);
+  const newCase = useNewCaseByScan(projectId, cases, (id) => void caseScan.setCaseByScan(id));
   const scanPrep = useScanPrep({
     projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate: move.invalidate,
-    clearAccessoryVerification: gates.clearAccessoryVerification, scanInputRef,
+    clearAccessoryVerification: gates.clearAccessoryVerification, scanInputRef, prompts,
   });
   const addInternal = useAddInternal(projectId, move.invalidate);
   const overbookedMap = useWarehouseOverbooked(orgId, projectId, lineItems);
@@ -187,6 +198,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   const pick = usePickStage({
     projectId, dockMode, lineItems, equipmentItems: items.equipmentItems, overbookedMap, cases, gates, checkFlow, prep, scanPrep, stageActions,
     scanFeedback, invalidate: move.invalidate, move, onReportIssue: setReportIssueTarget, filter, extras: rowVerbs.extras, capturePrepScan,
+    setCase: caseScan.setCaseByScan,
   });
   const stages = useJobStages({
     projectId, stage, dockMode, lineItems, items, cases, gates, move, mutations, stageActions, deploy, scanFeedback,
@@ -213,12 +225,21 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   const durableStrip = intakeToStripEntries(durable.entries.filter((e) => e.operation !== "prep"), durable.retry, { error: durable.error, unsaved: durable.unsaved ? { raw: durable.unsaved } : null });
   // To pick: offline Pick scans saved on this phone (op `prep`) sit above the live pipeline's own entries.
   const pickStrip = [...intakeToStripEntries(durable.entries.filter((e) => e.operation === "prep"), durable.retry), ...pick.scan.entries];
-  const stageEntries = stage === "pick" ? pickStrip : stage === "returned" ? stages.returnedScan.entries : durableStrip;
+  const stageEntries = stage === "pick" ? pickStrip : stage === "returned" ? stages.returnedScan.entries : repack.on ? repack.entries : durableStrip;
   // The smart scanner: the camera's live panel over the SAME scan path the dock uses (FEATUREDOCS/12).
   const smart = useSmartScanner({
     orgId, projectId, projectNumber: project?.projectNumber ? String(project.projectNumber).replace(/^#/, "") : null,
     projectName: project?.name ?? null, stage, entries: stageEntries, saved: durable.entries, setStage,
-    scan: (raw) => void (stage === "pick" ? pick.scan.scan(raw) : stage === "returned" ? stages.returnedScan.scan(raw) : stages.movingScan(raw)),
+    scan: (raw) => void (stage === "pick" ? pick.scan.scan(raw) : stage === "returned" ? stages.returnedScan.scan(raw) : repack.on ? repack.scan(raw) : stages.movingScan(raw)),
+    // The run bar's Case chip is the toolbar's own choice (To pick); a sealed case asks first, as a scan of it does.
+    runBar: stage === "pick"
+      ? <ScanRunBar cases={caseChips} choice={cases.activeContainerId} onChoose={(next) => (next ? void caseScan.setCaseByScan(next) : cases.handleSelectContainer(next))} newCase={newCase} />
+      : stage === "prepped" ? <RepackRunBar cases={caseChips} on={repack.on} target={repack.target} onChoose={repack.choose} /> : undefined,
+    repacking: repack.on,
+    tray: <ScanPromptHost variant="card" prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} repack={repack} />,
+    paused: prompts.paused ? PAUSE_WORDS[prompts.paused] : null,
+    onPausedRead: () => scanFeedback.play("info", { label: "Paused", outcome: "Answer the question to keep scanning" }),
+    intercept: (raw) => stage === "pick" && newCase.takeTag(raw),
   });
 
   // --- Header (spec §5.9): the page computes the strings, warehouseHeaderProps shapes them ---
@@ -398,48 +419,8 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
       {gates.accessoryVerifyConfirm && (
         <AccessoryVerifyDialog confirm={gates.accessoryVerifyConfirm} onClose={() => gates.setAccessoryVerifyConfirm(null)} durable={durable} runCheckOut={deploy.runCheckOut} />
       )}
-      {scanPrep.scanAccessoryPrompt && (
-        <ScanAccessoryDialog
-          key={scanPrep.scanAccessoryPrompt.target.lineItemId + (scanPrep.scanAccessoryPrompt.target.assetId ?? "")}
-          prompt={scanPrep.scanAccessoryPrompt.data}
-          onDecide={(d, remember) => scanPrep.decideScanAccessories(scanPrep.scanAccessoryPrompt!, d, remember)}
-          onDiscard={() => {
-            scanFeedback.play("info", { label: scanPrep.scanAccessoryPrompt!.data.parentName, outcome: "Scan discarded" });
-            scanPrep.setScanAccessoryPrompt(null);
-            scanPrep.scanFocus();
-          }}
-        />
-      )}
-      {scanPrep.borrowPrompt && (
-        <KitBorrowDialog
-          key={scanPrep.borrowPrompt.target.assetId}
-          prompt={scanPrep.borrowPrompt.data}
-          onDecide={(remember) => scanPrep.decideBorrow(scanPrep.borrowPrompt!, remember)}
-          onCancel={() => { scanPrep.setBorrowPrompt(null); scanPrep.scanFocus(); }}
-        />
-      )}
-      {scanPrep.scanModePrompt && (
-        <ScanCheckModeDialog
-          itemName={scanPrep.scanModePrompt.name}
-          onChoose={(mode) => {
-            const { target, opts } = scanPrep.scanModePrompt!;
-            scanPrep.setScanModePrompt(null);
-            scanPrep.setScanCheckMode(mode);
-            void scanPrep.proceedScanPrep(target, opts, mode);
-          }}
-          onDiscard={() => { scanPrep.setScanModePrompt(null); scanPrep.scanFocus(); }}
-        />
-      )}
-      <AddToJobDialog
-        open={scanPrep.addPromptOpen}
-        assetName={scanPrep.addPromptData?.assetName}
-        pending={scanPrep.quickAddMutation.isPending}
-        onCancel={() => { scanPrep.setAddPromptOpen(false); scanPrep.setAddPromptData(null); scanPrep.scanFocus(); }}
-        onAdd={() => {
-          const d = scanPrep.addPromptData;
-          if (d) scanPrep.quickAddMutation.mutate({ modelId: d.modelId, assetId: d.assetId || undefined, bulkAssetId: d.bulkAssetId || undefined, quantity: 1 });
-        }}
-      />
+      {/* With the camera open the same question is a card in its panel (`smart.tray`), never a dialog over it. */}
+      {!smart.cameraOpen && <ScanPromptHost variant="dialog" prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} repack={repack} />}
       <AddInternalDialog
         open={addInternal.open} onOpenChange={addInternal.setOpen} categories={project.internalCategories ?? []}
         search={addInternal.search} pending={addInternal.pending} onSubmit={async (input) => { await addInternal.submit(input); }}

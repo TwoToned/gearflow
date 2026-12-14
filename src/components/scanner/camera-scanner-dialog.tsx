@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { markCameraOpen } from "@/lib/camera-open-store";
 import { CameraCloseContext } from "@/components/scanner/camera-close";
 import { Camera, Flashlight, FlashlightOff, Loader2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -90,6 +91,8 @@ export function CameraScannerDialog({
     stop();
     setLastFormat(null);
   }, [open, start, stop]);
+  // While open, toasts move to the top on a phone so they never cover the panel's buttons.
+  useEffect(() => (open ? markCameraOpen() : undefined), [open]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

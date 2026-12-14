@@ -322,6 +322,18 @@ linear symbologies in the shipped build (the Two Toned Code 39 tags are white ba
 `decoder.test.ts` pin Code 39 and Code 128; don't drop the second pass because `tryInvert` "looks
 sufficient".
 
+**Colours, backgrounds and camera light: one fallback read per frame** (`src/lib/barcode/frame-passes.ts`). A
+frame neither read reads clean is tried ONE more way, in turn per frame (`decodeImageData(image, turn)`; with no turn,
+a one-off caller tries all): *levelled* (the local average subtracted, read with a fixed threshold: light falling off
+across a soft label skewed ZXing's per-line threshold, and EAN / UPC / Codabar stopped reading), the same *inverted*,
+and the *strongest colour channel* (only when a channel beats brightness 2×: red on green, blue on red are one grey to
+the decoder). Worst case is three reads a frame. A retail read (EAN / UPC: a short check digit) is cross-checked against
+the levelled read and dropped if they disagree: in uneven light the plain read returned a valid but WRONG number, and a
+wrong scan is worse than a no-read. `decoder.test.ts` reads every format in 20 ink / background pairs, clean and as a
+camera-like frame (uneven light, noise, soft focus), and allows no wrong value and only the two listed no-reads.
+UPC-A / UPC-E read back in their 13-digit GTIN form (`036000291452` → `0036000291452`); a tag stored in the 12-digit
+form will not match a scan of it.
+
 **The decoder binary is self-hosted.** `zxing-wasm` would otherwise fetch ~930
 KiB from jsDelivr at first decode — a scanner that opens the camera and silently
 never decodes, on flaky warehouse wifi or behind an egress proxy. `pnpm run

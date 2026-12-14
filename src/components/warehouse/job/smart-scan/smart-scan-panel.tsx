@@ -46,7 +46,7 @@ const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.on
  * entry's own `undo` / `action` unchanged, or moves the page to another stage.
  */
 export function SmartScanPanel({
-  orgId, projectId, projectNumber, projectName, stage, lastTag, latest, savedOffline, onScan, onDismiss, onStageChange, runBar, tray, paused,
+  orgId, projectId, projectNumber, projectName, stage, lastTag, latest, savedOffline, onScan, onDismiss, onStageChange, runBar, tray, paused, repacking,
 }: {
   orgId: string | undefined;
   projectId: string;
@@ -67,6 +67,8 @@ export function SmartScanPanel({
   tray?: ReactNode;
   /** Reads are dropped until the question is answered: the words that say so. */
   paused?: string | null;
+  /** Prepped re-pack is on: a scan moves gear, so the card is the move's own entry, not the load-out read. */
+  repacking?: boolean;
 }) {
   const mode = STAGE_MODE[stage];
   const online = useOnline();
@@ -96,7 +98,7 @@ export function SmartScanPanel({
       ) : (
         <PanelBody
           result={result} mode={mode} lastTag={lastTag} latest={latest} projectNumber={projectNumber}
-          card={stale ? (online ? "none" : "saved") : "live"}
+          card={cardKind(!!repacking, stale, online)}
           onScan={onScan} onDismiss={onDismiss} onNext={() => onStageChange("prepped")}
           fullList={fullList || !isMobile} onToggleList={isMobile ? () => setFullList((v) => !v) : undefined}
         />
@@ -124,20 +126,40 @@ function RunHeader({ runBar, tray, paused }: { runBar?: ReactNode; tray?: ReactN
 
 function PanelBody({ result, mode, lastTag, latest, projectNumber, card, onScan, onDismiss, onNext, fullList, onToggleList }: {
   result: SmartScanResult; mode: SmartScanMode; lastTag: string; latest: ScanStripEntry | null; projectNumber: string | null;
-  /** `live`: this tag's own read. `saved`: no signal, the scan is saved on this phone. `none`: the read is on its way. */
-  card: "live" | "saved" | "none";
+  /** `live`: this tag's own read. `saved`: no signal, the scan is saved on this phone. `none`: the read is on its way.
+   *  `entry`: the write's own strip entry (a re-pack move, which the load-out read can't word). */
+  card: CardKind;
   onScan: (tag: string) => void; onDismiss: () => void; onNext: () => void; fullList: boolean; onToggleList?: () => void;
 }) {
   return (
     <>
-      {card === "live" && <LiveCard result={result} lastTag={lastTag} latest={latest} projectNumber={projectNumber} onScan={onScan} onDismiss={onDismiss} />}
-      {card === "saved" && lastTag && <SavedCard tag={lastTag} own={latest && latest.text.includes(lastTag) ? latest : null} />}
+      <ScanCard card={card} result={result} lastTag={lastTag} latest={latest} projectNumber={projectNumber} onScan={onScan} onDismiss={onDismiss} />
       {result.short && <p className="text-caption text-warn">Short {result.short.by} {result.short.modelName} for these dates.</p>}
       {pickDone(result, mode) ? <DoneCard result={result} onNext={onNext} /> : <Progress result={result} mode={mode} />}
       {mode === "pick" && <PickList result={result} full={fullList} onToggle={onToggleList} />}
       {result.truncated && <p className="text-caption text-muted">Some places weren&apos;t looked up (big job).</p>}
     </>
   );
+}
+
+type CardKind = "live" | "saved" | "none" | "entry";
+
+/** Which card the last scan gets: a re-pack's own entry, its live read, or (no read yet) saved / nothing. */
+function cardKind(repacking: boolean, stale: boolean, online: boolean): CardKind {
+  if (repacking) return "entry";
+  if (!stale) return "live";
+  return online ? "none" : "saved";
+}
+
+function ScanCard({ card, result, lastTag, latest, projectNumber, onScan, onDismiss }: {
+  card: CardKind; result: SmartScanResult; lastTag: string; latest: ScanStripEntry | null; projectNumber: string | null;
+  onScan: (tag: string) => void; onDismiss: () => void;
+}) {
+  if (!lastTag) return null;
+  if (card === "live") return <LiveCard result={result} lastTag={lastTag} latest={latest} projectNumber={projectNumber} onScan={onScan} onDismiss={onDismiss} />;
+  if (card === "saved") return <SavedCard tag={lastTag} own={latest && latest.text.includes(lastTag) ? latest : null} />;
+  if (card === "entry" && latest) return <EntryCard entry={latest} />;
+  return null;
 }
 
 function ModeChip({ mode, projectNumber, projectName, onStageChange }: {
@@ -224,6 +246,20 @@ function SavedCard({ tag, own }: { tag: string; own: ScanStripEntry | null }) {
       <p className={cn("text-caption font-semibold", TONE_KICKER.neutral)}>No signal</p>
       <p className="text-reading-body font-semibold text-ink">{tag}</p>
       <p className="text-ui-text text-ink-2">{own?.text ?? "Saving on this phone…"}</p>
+    </section>
+  );
+}
+
+/** A re-pack scan: the write's own words, tone and Undo (the toast's closure, fired unchanged). */
+function EntryCard({ entry }: { entry: ScanStripEntry }) {
+  const undo = entry.undo;
+  return (
+    <section className={cn("flex flex-col gap-3 rounded-[var(--r)] border p-4", TONE_CARD[entry.tone])} aria-live="polite">
+      <div className="flex flex-col gap-1">
+        <p className={cn("text-caption font-semibold", TONE_KICKER[entry.tone])}>Re-pack</p>
+        <p className="text-reading-body font-semibold text-ink">{entry.text}</p>
+      </div>
+      {undo && <div className="flex gap-2"><Button variant="line" size="sm" onClick={() => void undo()}>Undo</Button></div>}
     </section>
   );
 }

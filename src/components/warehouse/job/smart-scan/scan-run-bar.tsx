@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentPropsWithoutRef } from "react";
 import { ChevronDown, Lock, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,15 +34,7 @@ export function ScanRunBar({ cases, choice, onChoose, newCase }: {
       <div className="flex flex-wrap gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-2 bg-paper px-3 text-caption font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
-              aria-label={`Case: ${caseChoiceWords(choice, cases)}. Change`}
-            >
-              <span className="text-muted">Case</span>
-              <span className="truncate">{caseChoiceWords(choice, cases)}</span>
-              <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
-            </button>
+            <RunChip name="Case" value={caseChoiceWords(choice, cases)} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-64">
             <DropdownMenuGroup>
@@ -67,6 +59,75 @@ export function ScanRunBar({ cases, choice, onChoose, newCase }: {
         </DropdownMenu>
       </div>
       {newCase.open && <NewCaseForm control={newCase} />}
+    </div>
+  );
+}
+
+/** One run-bar chip: `Name  value ▾`, a 44px target (DropdownMenuTrigger `asChild` passes the props through). */
+function RunChip({ name, value, ...rest }: { name: string; value: string } & ComponentPropsWithoutRef<"button">) {
+  return (
+    <button
+      type="button"
+      className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-line-2 bg-paper px-3 text-caption font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+      aria-label={`${name}: ${value}. Change`}
+      {...rest}
+    >
+      <span className="text-muted">{name}</span>
+      <span className="truncate">{value}</span>
+      <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** A re-pack choice: off, on waiting for a case (`undefined`), Loose (`null`) or a case id. */
+export type RepackChoice = "off" | string | null | undefined;
+
+/** The Scans chip's words on Prepped. */
+function repackWords(on: boolean, target: string | null | undefined, cases: readonly CaseChip[]): string {
+  if (!on) return "Load out";
+  if (target === undefined) return "Re-pack · scan a case";
+  if (target === null) return "Re-pack to Loose";
+  return `Re-pack into ${cases.find((c) => c.id === target)?.label ?? "case"}`;
+}
+
+/**
+ * The Prepped run bar (docs/designs/scanner-run-mode.md Phase 1b): the Scans chip is re-pack's OWN switch. `Load out`
+ * (the default) keeps a scan sending gear out; a re-pack choice makes a scan move it into that case instead. It never
+ * reads the To pick case, so a case left chosen there can't turn load-out scans into moves.
+ */
+export function RepackRunBar({ cases, on, target, onChoose }: {
+  cases: readonly CaseChip[];
+  on: boolean;
+  target: string | null | undefined;
+  onChoose: (next: RepackChoice) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <RunChip name="Scans" value={repackWords(on, target, cases)} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-64">
+          <DropdownMenuItem onClick={() => onChoose("off")}>
+            <CaseRow title="Load out" hint="A scan sends it out" />
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Re-pack into</DropdownMenuLabel>
+          </DropdownMenuGroup>
+          <DropdownMenuItem onClick={() => onChoose(undefined)}>
+            <CaseRow title="Scan a case" hint="The next case tag you scan" />
+          </DropdownMenuItem>
+          {cases.map((c) => (
+            <DropdownMenuItem key={c.id} onClick={() => onChoose(c.id)}>
+              <CaseRow title={c.label} hint={`${c.packed} packed${c.sealed ? " · sealed" : ""}`} sealed={c.sealed} />
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuItem onClick={() => onChoose(null)}>
+            <CaseRow title="Loose" hint="Take it out of its case" />
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

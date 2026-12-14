@@ -44,6 +44,8 @@ export function useSmartScanner(d: {
   onPausedRead?: () => void;
   /** True when the read was taken by the run bar (and must not reach the pipeline). */
   intercept?: (raw: string) => boolean;
+  /** Prepped re-pack is on (the card shows the move's own entry). */
+  repacking?: boolean;
 }) {
   const [lastTag, setLastTag] = useState("");
   const [dockOpen, setDockOpen] = useState(false);
@@ -74,6 +76,7 @@ export function useSmartScanner(d: {
       runBar={d.runBar}
       tray={d.tray}
       paused={d.paused ?? null}
+      repacking={d.repacking}
       onScan={onScan}
       onDismiss={() => setLastTag("")}
       onStageChange={(s) => { setLastTag(""); d.setStage(s); }}

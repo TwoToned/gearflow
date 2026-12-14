@@ -75,7 +75,8 @@ import { useScanPrompts } from "@/components/warehouse/job/use-scan-prompts";
 import { useCaseScan } from "@/components/warehouse/job/use-case-scan";
 import { useNewCaseByScan } from "@/components/warehouse/job/use-new-case-by-scan";
 import { ScanPromptHost } from "@/components/warehouse/job/scan-prompt-host";
-import { ScanRunBar } from "@/components/warehouse/job/smart-scan/scan-run-bar";
+import { RepackRunBar, ScanRunBar } from "@/components/warehouse/job/smart-scan/scan-run-bar";
+import { useRepack } from "@/components/warehouse/job/use-repack";
 import { PAUSE_WORDS } from "@/lib/scan-prompt-queue";
 import { CloseOutTab } from "@/components/warehouse/close-out-tab";
 import { NewContainerSheet } from "@/components/warehouse/new-container-sheet";
@@ -172,7 +173,9 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   useEffect(() => { durableRef.current = durable; });
   // The page's ONE prompt queue: every question a scan raises waits here (a dialog, or a card in the scanner's panel).
   const prompts = useScanPrompts();
-  const caseScan = useCaseScan(cases, prompts);
+  // Prepped re-pack: its own switch (the run bar's Scans chip), never the To pick case.
+  const repack = useRepack({ stage, lineItems, cases, prompts, checkOnly: dockMode === CHECK_ONLY_MODE, play: (kind) => scanFeedback.play(kind) });
+  const caseScan = useCaseScan(cases, prompts, repack.setTarget);
   const newCase = useNewCaseByScan(projectId, cases, (id) => void caseScan.setCaseByScan(id));
   const scanPrep = useScanPrep({
     projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate: move.invalidate,
@@ -222,17 +225,18 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   const durableStrip = intakeToStripEntries(durable.entries.filter((e) => e.operation !== "prep"), durable.retry, { error: durable.error, unsaved: durable.unsaved ? { raw: durable.unsaved } : null });
   // To pick: offline Pick scans saved on this phone (op `prep`) sit above the live pipeline's own entries.
   const pickStrip = [...intakeToStripEntries(durable.entries.filter((e) => e.operation === "prep"), durable.retry), ...pick.scan.entries];
-  const stageEntries = stage === "pick" ? pickStrip : stage === "returned" ? stages.returnedScan.entries : durableStrip;
+  const stageEntries = stage === "pick" ? pickStrip : stage === "returned" ? stages.returnedScan.entries : repack.on ? repack.entries : durableStrip;
   // The smart scanner: the camera's live panel over the SAME scan path the dock uses (FEATUREDOCS/12).
   const smart = useSmartScanner({
     orgId, projectId, projectNumber: project?.projectNumber ? String(project.projectNumber).replace(/^#/, "") : null,
     projectName: project?.name ?? null, stage, entries: stageEntries, saved: durable.entries, setStage,
-    scan: (raw) => void (stage === "pick" ? pick.scan.scan(raw) : stage === "returned" ? stages.returnedScan.scan(raw) : stages.movingScan(raw)),
+    scan: (raw) => void (stage === "pick" ? pick.scan.scan(raw) : stage === "returned" ? stages.returnedScan.scan(raw) : repack.on ? repack.scan(raw) : stages.movingScan(raw)),
     // The run bar's Case chip is the toolbar's own choice (To pick); a sealed case asks first, as a scan of it does.
     runBar: stage === "pick"
       ? <ScanRunBar cases={caseChips} choice={cases.activeContainerId} onChoose={(next) => (next ? void caseScan.setCaseByScan(next) : cases.handleSelectContainer(next))} newCase={newCase} />
-      : undefined,
-    tray: <ScanPromptHost variant="card" prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} />,
+      : stage === "prepped" ? <RepackRunBar cases={caseChips} on={repack.on} target={repack.target} onChoose={repack.choose} /> : undefined,
+    repacking: repack.on,
+    tray: <ScanPromptHost variant="card" prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} repack={repack} />,
     paused: prompts.paused ? PAUSE_WORDS[prompts.paused] : null,
     onPausedRead: () => scanFeedback.play("info", { label: "Paused", outcome: "Answer the question to keep scanning" }),
     intercept: (raw) => stage === "pick" && newCase.takeTag(raw),
@@ -416,7 +420,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
         <AccessoryVerifyDialog confirm={gates.accessoryVerifyConfirm} onClose={() => gates.setAccessoryVerifyConfirm(null)} durable={durable} runCheckOut={deploy.runCheckOut} />
       )}
       {/* With the camera open the same question is a card in its panel (`smart.tray`), never a dialog over it. */}
-      {!smart.cameraOpen && <ScanPromptHost variant="dialog" prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} />}
+      {!smart.cameraOpen && <ScanPromptHost variant="dialog" prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} repack={repack} />}
       <AddInternalDialog
         open={addInternal.open} onOpenChange={addInternal.setOpen} categories={project.internalCategories ?? []}
         search={addInternal.search} pending={addInternal.pending} onSubmit={async (input) => { await addInternal.submit(input); }}

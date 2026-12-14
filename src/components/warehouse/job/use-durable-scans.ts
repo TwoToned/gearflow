@@ -4,7 +4,7 @@ import { useConvex, useConvexAuth } from "convex/react";
 import { ReviewScanError, type SavedScan } from "@/lib/scan-intake";
 import { useDurableScanIntake } from "@/hooks/use-durable-scan-intake";
 import { lookupAssetForScan } from "@/server/warehouse";
-import { collectAllVerifiableIds, type LineItem } from "@/components/warehouse/warehouse-types";
+import { collectAllVerifiableIds, scanAccessoryOptions, type LineItem } from "@/components/warehouse/warehouse-types";
 import type { useScanFeedback } from "@/hooks/use-scan-feedback";
 import { api as convexApi } from "../../../../convex/_generated/api";
 import type { JobGates } from "./use-job-gates";
@@ -47,8 +47,29 @@ export function useDurableScans(deps: {
   const { isAuthenticated } = useConvexAuth();
   const { verifiedKitItems, setKitConfirm } = gates;
 
+  /**
+   * An offline Pick scan (the smart scanner): the same lookup the online pick uses (`pick` stage), resolved to ONE
+   * unit and the case captured with the scan. Anything that needs a person's decision (a kit, a borrow, a line
+   * with accessories to choose) is kept for review on the job list rather than guessed.
+   */
+  const resolvePrepEffect = async (entry: SavedScan, assertCurrent: () => void): Promise<NonNullable<SavedScan["effect"]>> => {
+    const result = await lookupAssetForScan(entry.projectId, entry.raw.trim(), "checkout", "pick");
+    assertCurrent();
+    if (!result.found) throw new Error("Asset not found. Saved for review.");
+    if (result.type === "kit") throw new ReviewScanError("Kit: prep it on the job list, where its contents are checked.");
+    if (result.type === "kit_member") refuseKitMember(result as { assetId: string | null; kitId: string | null; assetName: string; refuseText?: string }, "prep", lineItems, gates);
+    if (result.type === "asset_child") throw new Error("Accessory: scan its parent barcode. Saved for review.");
+    if ("borrowFromKit" in result && result.borrowFromKit) throw new ReviewScanError("Kit unit: confirm taking it from its kit on the job list.");
+    if (!result.lineItemId || result.reason) throw new Error(result.reason || "Item is not on this job");
+    const matched = lineItems.find((l) => l.id === result.lineItemId);
+    if (!matched) throw new Error("Job data unavailable. Reconnect and review this saved scan.");
+    if (scanAccessoryOptions(matched).length > 0) throw new ReviewScanError("Choose its accessories on the job list.");
+    return { lineItemId: result.lineItemId, assetId: result.assetId || undefined, ...(entry.containerId !== undefined ? { containerId: entry.containerId } : {}) };
+  };
+
   /** Resolve a raw scan to the effect the commit will carry (throws a reviewable error when it cannot). */
   const resolveEffect = async (entry: SavedScan, assertCurrent: () => void): Promise<NonNullable<SavedScan["effect"]>> => {
+    if (entry.operation === "prep") return resolvePrepEffect(entry, assertCurrent);
     const result = await lookupAssetForScan(entry.projectId, entry.raw.trim(), entry.operation === "deploy" ? "checkout" : "checkin");
     assertCurrent();
     if (!result.found) throw new Error("Asset not found. Saved for review.");
@@ -103,12 +124,14 @@ export function useDurableScans(deps: {
       if (!ack.confirmed) throw new Error("Server acknowledgement missing");
       try {
         assertCurrent();
-        scanFeedback.play("success", { label: entry.raw, outcome: entry.operation === "deploy" ? "Deployed — confirmed" : "Returned — confirmed" });
+        scanFeedback.play("success", { label: entry.raw, outcome: entry.operation === "deploy" ? "Deployed — confirmed" : entry.operation === "prep" ? "Packed — confirmed" : "Returned — confirmed" });
       } catch { /* the server acknowledgement stays true even if the displayed scope or feedback changes */ }
     },
   );
 
   const captureDeployScan = (raw: string) => { durable.capture("deploy", raw, "GOOD", ""); };
   const captureReturnScan = (raw: string) => { durable.capture("return", raw, returnCheck.condition, returnCheck.notes); };
-  return { durable, captureDeployScan, captureReturnScan };
+  /** A Pick scan with no signal: saved on this phone with the active case, packed when the connection is back. */
+  const capturePrepScan = (raw: string, containerId: string | null | undefined) => durable.capture("prep", raw, "GOOD", "", containerId);
+  return { durable, captureDeployScan, captureReturnScan, capturePrepScan };
 }

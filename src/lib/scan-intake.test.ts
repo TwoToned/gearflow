@@ -34,3 +34,13 @@ it('F15 transport failures stay pending for reconnect; server conflicts stay fai
  await q.replay(scope,async()=>true,async()=>{throw new PendingScanError('Waiting for connection');});
  expect(q.list(scope)[0].state).toBe('pending');await q.replay(scope,async()=>true,async()=>{});expect(q.list(scope)[0].state).toBe('confirmed');
 });
+
+it('a prep scan keeps the case it was scanned into; other operations never carry one',()=>{
+ localStorage.clear();
+ const scope={orgId:'o',userId:'u',projectId:'p',expectedVersionId:'v'};
+ const q=new ScanIntake(localStorage);
+ expect(q.capture(scope,'prep','A','GOOD','','c1').containerId).toBe('c1');
+ expect(q.capture(scope,'prep','B','GOOD','',null).containerId).toBeNull();
+ expect('containerId' in q.capture(scope,'prep','C','GOOD','')).toBe(false);
+ expect('containerId' in q.capture(scope,'deploy','D','GOOD','','c1')).toBe(false);
+});

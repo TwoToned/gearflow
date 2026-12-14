@@ -1,7 +1,8 @@
 import type { ScanStripEntry } from "@/components/ui/scan-strip";
 import type { SavedScan } from "@/lib/scan-intake";
 
-const VERB = { deploy: "deploy", return: "receive" } as const;
+const VERB = { deploy: "deploy", return: "receive", prep: "pack" } as const;
+const CONFIRM_BEFORE = { deploy: "deploys", receive: "is received", pack: "packs" } as const;
 
 /**
  * The durable intake's saved scans as scan-strip entries (spec §5.7/§13): the strip is the ONE place a scan's
@@ -23,7 +24,7 @@ export function intakeToStripEntries(
     const verb = VERB[e.operation];
     // A pending scan keeps its Retry: after a lost acknowledgement it stays pending with a "waiting" note.
     if (e.state === "pending") out.push({ id: e.id, tone: "neutral", text: `${e.raw}: saved on device, syncing`, detail: e.error, action: { label: "Retry saved scan", onSelect: () => retry(e.id) } });
-    else if (e.state === "review") out.push({ id: e.id, tone: "warning", text: `${e.raw}: confirm before it ${verb === "deploy" ? "deploys" : "is received"}`, action: { label: "Review saved scan", onSelect: () => retry(e.id) } });
+    else if (e.state === "review") out.push({ id: e.id, tone: "warning", text: `${e.raw}: confirm before it ${CONFIRM_BEFORE[verb]}`, detail: e.error, action: { label: "Review saved scan", onSelect: () => retry(e.id) } });
     else out.push({ id: e.id, tone: "error", text: `${e.raw}: ${e.error ?? "scan failed"}`, action: { label: "Retry saved scan", onSelect: () => retry(e.id) } });
   }
   return out;

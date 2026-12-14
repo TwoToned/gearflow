@@ -233,6 +233,18 @@ camera's slot (`shellPanel`), so either camera gives the same live card. Rules:
   A single check on the form pauses reading; a run through several keeps reading. The form names the unit by the
   scanned tag (`act` plans carry `tag`). With any camera open, a phone's toasts sit at the top, below the title row
   (`src/lib/camera-open-store.ts`, read by the Toaster), so they never cover the panel's buttons.
+- **Run bar: accessories** (the plan's Phase 3). `Accessories ▾` (To pick AND Prepped, one setting: `Ask` · `Defaults`
+  · `All` · `Item only`) answers a pick scan of a parent with no card (`Defaults` packs the DEFAULT accessories, `Item
+  only` the parent alone; `Ask` keeps the card and D10's "remember for the next n"); a parent already packed still asks.
+  On Prepped it pre-decides the deploy gate's rows (`All` → Pack now, `Defaults` → DEFAULT Pack now / OPTIONAL Leave,
+  `Item only` → Leave); the gate settles itself only when every row is an OPTIONAL left behind, otherwise its card shows
+  with the rows pre-set and a DEFAULT left behind still needs its reason. The one rule is `src/lib/scan-accessory-choice.ts`.
+  With a camera open the deploy gate, `Deploy Verified Only` and the kit confirm are cards in the panel (`GateHost`,
+  one body each on `PromptFrame`), dialogs with it closed. A reason's scope (decision Q8): `Just this one`, `All left
+  behind` (the same reason on every DEFAULT left on the card) and `Every <model> on this job` (with
+  `project:manage_line_items`: once the gate settles, the same accessory is skipped with that reason on every other line
+  of the model still to pick it, through `setAccessoryExcludedNative` per line, ONE toast whose Undo reverses exactly
+  those writes; `src/lib/warehouse-leave-scope.ts` decides which lines, `use-leave-scope.ts` writes).
 
 ## Lifecycle Flow
 

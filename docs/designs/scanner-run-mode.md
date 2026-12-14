@@ -195,7 +195,12 @@ Each phase is shippable alone and keeps every existing dialog working when the c
    jumps to its form); a single check on the form (As I scan) pauses reading. A check-needing scan while a form is open
    is held, never replaces it. With a camera open, toasts sit at the top on a phone (below the title row), off the
    panel's buttons.
-3. **Accessories and the deploy gate** as chip and cards.
+3. **Accessories and the deploy gate** as chip and cards (built). As built: the chip lives on To pick and Prepped (one
+   setting). On Prepped, `All` starts each gate row on `Pack now` and still shows the card (packing at load-out is a
+   physical act, so it is never silent); the gate settles itself only when every row is an OPTIONAL left behind. The
+   Ask card keeps its tick boxes (ticking the DEFAULT ones is `Defaults`). `All left behind` applies a reason to every
+   DEFAULT left on the same card; `Every <model> on this job` skips the same accessory on the model's other lines still
+   to pick it, once the gate settles.
 4. **The rest**: not on job, borrow, bin count, return condition, saved-scan review, stage verbs on the Done card.
 5. **Remembering the run** (§6b: the per-user row and the org default), plus the iPad wide panel (§9).
    FEATUREDOCS/12 + CLAUDE.md are updated in every phase, not only this one.

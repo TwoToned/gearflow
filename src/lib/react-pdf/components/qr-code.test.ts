@@ -9,8 +9,13 @@ import { resolve } from "node:path";
 import { configureDecoderModule, decodeImageData } from "@/lib/barcode/decoder";
 import { qrPathData } from "./qr-code";
 
+/** zxing-wasm 3.1.9 types `wasmBinary` as a plain ArrayBuffer; a Node Buffer is a view, so copy its bytes out. */
+function toArrayBuffer(buf: Buffer): ArrayBuffer {
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+}
+
 beforeAll(() => {
-  configureDecoderModule({ wasmBinary: readFileSync(resolve(process.cwd(), "public/wasm/zxing_reader.wasm")) });
+  configureDecoderModule({ wasmBinary: toArrayBuffer(readFileSync(resolve(process.cwd(), "public/wasm/zxing_reader.wasm"))) });
 });
 
 /** Paint the path's dark modules into an RGBA buffer the way the pump hands frames over. */

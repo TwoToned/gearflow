@@ -44,7 +44,7 @@ The camera stays the ONE `CameraScannerDialog`, and every decode still goes to t
 │            (reticle, torch)           │
 └───────────────────────────────────────┘
  Picking · #2360 Smith wedding ▾            ← stage chip (exists)
- [Case: LX-04 ▾] [Checks: Hold ▾] [Acc: Defaults ▾]   ← run bar (new)
+ [Case: LX-04 ▾] [Checks: At the end ▾] [Acc: Ask ▾] ← run bar (new)
  ┌ live card ──────────────────────────┐   ← what the last scan did (exists)
  │ AURA-01 · Packed into LX-04  [Undo] │
  └─────────────────────────────────────┘

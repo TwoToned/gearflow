@@ -78,8 +78,9 @@ answer calls exactly the handler the dialog calls today.
   "scan its tag" (the next decode becomes the case's tag).
 - **Scan a case tag = make it active**, on every stage where it means something:
   - To pick: as today, and it now respects the seal (a sealed case is refused with the server's own wording, naming Unseal).
-  - Prepped: makes it the target for **Move to case** (proposal: while a case is active on Prepped, scanning a packed
-    item moves it into that case, using `useMoveToCase`'s own write and its exact Undo).
+  - Prepped: makes it the target for **Move to case** (decided, Q1): scanning a Loose unit moves it straight in;
+    a unit in another case asks `Move to LX-04?` (pauses decoding); a unit already in it only shows. All through
+    `useMoveToCase`'s own write and its exact Undo.
   - Out / Returned: shows the case's contents and offers `Receive the case` / `De-prep the case` (the existing
     whole-case verbs), as an action on the live card.
 - **Seal / Unseal** on the case card (the case verdict already shows its rows and what is missing): `Seal LX-04` when
@@ -155,6 +156,7 @@ Decoding pauses only when the next scan's meaning depends on the answer:
 | New case, waiting for its tag | No, the next read IS the answer | The next decode becomes the case's tag. |
 | `Unseal and pack` | Yes | The pack is on hold until you choose. |
 | Not on this job (`Add & prep`) | Yes | A repeat scan of the same tag would ask again. |
+| `Move to LX-04?` (Prepped) | Yes | You are holding that unit. |
 | Accessory choice (Ask), borrow from kit, bin count | No | Queued; the item itself is already handled or held. |
 | Deploy-gate reason | No | Queued; nothing moves until answered. |
 
@@ -193,7 +195,8 @@ full To pick → Prepped pass with the camera never closed (a fake decoder feedi
 
 ## 8. Decisions (owner, 2026-12-14)
 
-1. **Prepped + active case**: OPEN, explained below for a decision.
+1. **Prepped + active case**: the middle option. A Loose unit moves straight into the active case (Undo); a unit in
+   another case asks `Move to LX-04?` and pauses decoding until answered (§3, §6a).
 2. Check and accessory settings are remembered; the active case is not (§6b).
 3. The first check-needing scan asks (§4).
 4. No "checks off": only `Now` or `At the end`, as today (§4).

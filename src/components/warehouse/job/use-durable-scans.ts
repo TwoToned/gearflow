@@ -3,6 +3,7 @@
 import { useConvex, useConvexAuth } from "convex/react";
 import { ReviewScanError, type SavedScan } from "@/lib/scan-intake";
 import { useDurableScanIntake } from "@/hooks/use-durable-scan-intake";
+import { useLastKnown } from "@/hooks/use-last-known";
 import { lookupAssetForScan } from "@/server/warehouse";
 import { collectAllVerifiableIds, scanAccessoryOptions, type LineItem } from "@/components/warehouse/warehouse-types";
 import type { useScanFeedback } from "@/hooks/use-scan-feedback";
@@ -42,10 +43,12 @@ export function useDurableScans(deps: {
   openAccessoryGateIfNeeded: (items: CheckOutItem[], durableOperationId?: string) => boolean;
   returnCheck: { condition: ReturnConditionValue; notes: string };
 }) {
-  const { orgId, userId, projectId, versionId, lineItems, gates, scanFeedback, openAccessoryGateIfNeeded, returnCheck } = deps;
+  const { orgId, userId, projectId, lineItems, gates, scanFeedback, openAccessoryGateIfNeeded, returnCheck } = deps;
   const wConvex = useConvex();
   const { isAuthenticated } = useConvexAuth();
   const { verifiedKitItems, setKitConfirm } = gates;
+  // The job read drops to undefined with no signal: a saved scan must still carry the version it was captured on.
+  const versionId = useLastKnown(deps.versionId, projectId) ?? "";
 
   /** What an offline Pick scan cannot pack on its own: a kit, a kit member, an accessory, a borrow, a line it isn't on. */
   const refuseUnpackable = (result: Awaited<ReturnType<typeof lookupAssetForScan>>) => {
@@ -102,7 +105,7 @@ export function useDurableScans(deps: {
   };
 
   const durable = useDurableScanIntake(
-    isAuthenticated && orgId && userId ? { orgId, userId, projectId, expectedVersionId: versionId } : null,
+    isAuthenticated && orgId && userId && versionId ? { orgId, userId, projectId, expectedVersionId: versionId } : null,
     async (operation) => {
       if (!orgId || !userId) throw new Error("Sign in again before replaying scans");
       return wConvex.query(convexApi.scanIntake.verifyContext, { orgId, projectId, expectedUserId: userId, operation });

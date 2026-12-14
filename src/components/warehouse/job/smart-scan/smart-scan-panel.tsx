@@ -1,12 +1,10 @@
 "use client";
 
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import Link from "next/link";
-import { ChevronDown, CloudOff, MapPin, Pause } from "lucide-react";
+import { CloudOff, MapPin, Pause } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { ScanModeMenu, ScanModeRow } from "@/components/scanner/scan-mode-menu";
 import type { ScanStripEntry } from "@/components/ui/scan-strip";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { useLastKnown } from "@/hooks/use-last-known";
@@ -14,6 +12,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { pickDone, progressWords, smartCard, type CardTone, type SmartScanMode, type SmartScanResult } from "@/lib/smart-scan-card";
 import { cn } from "@/lib/utils";
 import { api } from "../../../../../convex/_generated/api";
+import { RunBarLead } from "./scan-run-bar";
 
 /** The page stages the scanner can run as (Pick / Load out / Returns); the other modes are links. */
 export type SmartStage = "pick" | "prepped" | "out" | "returned";
@@ -82,9 +81,11 @@ export function SmartScanPanel({
   const stale = live === undefined;
 
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <ModeChip mode={mode} projectNumber={projectNumber} projectName={projectName} onStageChange={onStageChange} />
-      <RunHeader runBar={runBar} tray={tray} paused={paused} />
+    <div className="flex flex-col gap-3 p-3">
+      <RunHeader
+        lead={<ModeChip mode={mode} projectNumber={projectNumber} projectName={projectName} onStageChange={onStageChange} />}
+        runBar={runBar} tray={tray} paused={paused}
+      />
 
       {!online && (
         <div className="flex items-start gap-2 rounded-[var(--r)] border border-line-2 bg-elev px-3 py-2 text-caption text-ink-2" role="status">
@@ -106,16 +107,16 @@ export function SmartScanPanel({
         />
       )}
 
-      <p className="text-caption text-muted">Aim at any tag. It keeps scanning until you stop.</p>
     </div>
   );
 }
 
-/** The run bar, the pause line and the question waiting (docs/designs/scanner-run-mode.md §2). */
-function RunHeader({ runBar, tray, paused }: { runBar?: ReactNode; tray?: ReactNode; paused?: string | null }) {
+/** The run bar, the pause line and the question waiting (docs/designs/scanner-run-mode.md §2). The mode pill leads the
+ *  run bar's own chip row (one line: what you're scanning for, then the run's settings), or stands alone without one. */
+function RunHeader({ lead, runBar, tray, paused }: { lead: ReactNode; runBar?: ReactNode; tray?: ReactNode; paused?: string | null }) {
   return (
     <>
-      {runBar}
+      {runBar ? <RunBarLead.Provider value={lead}>{runBar}</RunBarLead.Provider> : <div className="flex">{lead}</div>}
       {paused && (
         <p className="flex items-center gap-2 rounded-[var(--r)] border border-warn/60 bg-warn-soft px-3 py-2 text-caption font-medium text-ink" role="status">
           <Pause className="size-4 shrink-0 text-warn" aria-hidden="true" />{paused}
@@ -168,52 +169,25 @@ function ModeChip({ mode, projectNumber, projectName, onStageChange }: {
   mode: SmartScanMode; projectNumber: string | null; projectName: string | null; onStageChange: (s: SmartStage) => void;
 }) {
   const job = projectNumber ? `#${projectNumber}${projectName ? ` ${projectName}` : ""}` : "this job";
+  const short = projectNumber ? `#${projectNumber}` : "this job";
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="inline-flex min-h-11 max-w-full items-center gap-1.5 self-start rounded-full border border-line-2 bg-elev px-3 text-caption font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
-          aria-label={`Scanning for: ${MODE_LABEL[mode]}, ${job}. Change`}
-        >
-          <span className="truncate">{MODE_LABEL[mode]} · {job}</span>
-          <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-72">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>What are you scanning for?</DropdownMenuLabel>
-        </DropdownMenuGroup>
-        <DropdownMenuItem onClick={() => onStageChange("pick")}>
-          <ModeRow title={`Pick for ${job}`} hint="Checks against its pick list, packs into cases" />
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onStageChange("prepped")}>
-          <ModeRow title="Load out" hint="Prepped gear onto the truck; flags anything not prepped" />
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onStageChange("out")}>
-          <ModeRow title="Returns" hint="Back from this job; flags missing and damaged" />
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href="/locations"><ModeRow title="Stocktake a location" hint="Count a shelf from its page" /></Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/scan"><ModeRow title="Check or test & tag" hint="The Scan page" /></Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/warehouse?mode=returning"><ModeRow title="Returns from any job" hint="Works out which job each tag came back from" /></Link>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function ModeRow({ title, hint }: { title: string; hint: string }) {
-  return (
-    <span className="flex flex-col">
-      <span className="text-ui-text text-ink">{title}</span>
-      <span className="text-caption text-muted">{hint}</span>
-    </span>
+    <ScanModeMenu
+      pill={`${MODE_LABEL[mode]} · ${short}`}
+      label={`Scanning for: ${MODE_LABEL[mode]}, ${job}. Change`}
+      stages={(
+        <>
+          <DropdownMenuItem onClick={() => onStageChange("pick")}>
+            <ScanModeRow title={`Pick for ${job}`} hint="Checks against its pick list, packs into cases" />
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onStageChange("prepped")}>
+            <ScanModeRow title="Load out" hint="Prepped gear onto the truck; flags anything not prepped" />
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onStageChange("out")}>
+            <ScanModeRow title="Returns" hint="Back from this job; flags missing and damaged" />
+          </DropdownMenuItem>
+        </>
+      )}
+    />
   );
 }
 

@@ -261,6 +261,13 @@ camera's slot (`shellPanel`), so either camera gives the same live card. Rules:
   clears the member's own. A change shows at once and saves in the background (`useScanRunSettings`); a failed save
   only means it isn't remembered. The active case and `Check only` are deliberately not remembered. On an iPad (the
   side-by-side camera layout, from 800px) the panel column is 360–420px.
+- **A compact phone layout** (owner 2026-12-14: "the scanning window is so small"). The panel's head is ONE row:
+  the short mode pill (`Picking · #261203`, `ScanModeMenu` in `src/components/scanner/scan-mode-menu.tsx`, the job's
+  name only in its accessible name and menu), the stage's main chip (`Case ▾` on To pick, `Scans ▾` on Prepped,
+  `Condition ▾` on Out) and a `⋯` (`More settings: …`) holding the rest: `Checks` (with `Check only`) and
+  `Accessories` (with `Use the office default`), each group marking its current choice. `Check only` on shows a line
+  under the row with `Turn off`. On a phone with a panel the camera dialog has no title row and no footer
+  (`dialogLayout`'s `compact`): the status line and torch sit on the picture and the close ✕ floats over it.
 
 ## Lifecycle Flow
 

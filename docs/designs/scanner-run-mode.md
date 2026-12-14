@@ -212,6 +212,9 @@ Each phase is shippable alone and keeps every existing dialog working when the c
    Scanner, `Use the office default` on the Accessories chip; the iPad panel column is 360–420px. The check timing
    uses the toolbar's own words (`Ask` / `As I scan` / `Bulk after`) and has no org default (none was decided).
    FEATUREDOCS/12 + CLAUDE.md are updated in every phase, not only this one.
+6. **Compact phone layout** (owner feedback after Phase 5, built). One head row: a short mode pill, the stage's main
+   chip (Case / Scans / Condition) and a `⋯` with Checks and Accessories; no title row or footer on a phone (status and
+   torch on the picture). The bottom bar's Scan outside a job uses the same pill and card (`ShellScan`).
 
 Testing per phase: jsdom smoke tests that open the camera with the panel and drive each card; a Playwright phone run of a
 full To pick → Prepped pass with the camera never closed (a fake decoder feeding tags).

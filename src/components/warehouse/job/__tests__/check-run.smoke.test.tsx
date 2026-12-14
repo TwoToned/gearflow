@@ -80,7 +80,7 @@ function Host() {
 }
 
 async function chooseTiming(word: string) {
-  fireEvent.pointerDown(screen.getByRole("button", { name: /^Checks: / }), { button: 0, ctrlKey: false });
+  fireEvent.pointerDown(screen.getByRole("button", { name: /^More settings: / }), { button: 0, ctrlKey: false });
   fireEvent.click(await screen.findByText(word));
 }
 
@@ -89,9 +89,9 @@ beforeEach(() => completeCheckAndPack.mockReset().mockResolvedValue({}));
 describe("checks in the scanner", () => {
   it("Bulk after: holds scans, runs them in the panel, Skip / scan-to-jump reorder, Back keeps the rest", async () => {
     render(<Host />);
-    expect(screen.getByRole("button", { name: "Checks: Ask. Change" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^More settings: Checks Ask/ })).toBeTruthy();
     await chooseTiming("Bulk after");
-    expect(screen.getByRole("button", { name: "Checks: Bulk after. Change" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^More settings: Checks Bulk after/ })).toBeTruthy();
     for (const n of ["Aura", "Spot", "Fan"]) fireEvent.click(screen.getByText(`scan ${n}`));
     await screen.findByText("3 to check");
     fireEvent.click(screen.getByRole("button", { name: "Run checks ›" }));

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type ComponentPropsWithoutRef } from "react";
-import { ChevronDown, Lock, Plus } from "lucide-react";
+import { createContext, useContext, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { Check, ChevronDown, Lock, MoreHorizontal, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -12,6 +12,16 @@ import { ACCESSORY_CHOICE_WORDS, ACCESSORY_PICK_HINTS, SCAN_ACCESSORY_CHOICES, t
 import type { ScanCheckMode } from "@/components/warehouse/scan-prep-dialogs";
 import type { CaseChip } from "../case-chips";
 import type { ReturnConditionValue } from "../job-types";
+
+/** The scanner's mode pill, which leads the run bar's chip row (provided by the smart scan panel): one line holds
+ *  what you're scanning for and the run's main setting, so the camera keeps its height. */
+export const RunBarLead = createContext<ReactNode>(null);
+
+/** The run bar's one line: the mode pill, the stage's main chip, then the ⋯ of everything else. */
+function RunRow({ children }: { children: ReactNode }) {
+  const lead = useContext(RunBarLead);
+  return <div className="flex min-w-0 items-center gap-2">{lead}{children}</div>;
+}
 
 /** The chip's word for a choice: nothing chosen means the PM's plan decides each line's case. */
 export function caseChoiceWords(choice: ContainerChoice, cases: readonly CaseChip[]): string {
@@ -31,31 +41,31 @@ export function ScanRunBar({ cases, choice, onChoose, newCase, checks, accessori
   choice: ContainerChoice;
   onChoose: (next: ContainerChoice) => void;
   newCase: NewCaseControl;
-  /** The Checks chip (Phase 2): the page's own check timing and Check only. */
+  /** Checks (Phase 2, in the ⋯): the page's own check timing and Check only. */
   checks?: ChecksControl;
-  /** The Accessories chip (Phase 3). */
+  /** Accessories (Phase 3, in the ⋯). */
   accessories?: AccessoriesControl;
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap gap-2">
+      <RunRow>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <RunChip name="Case" value={caseChoiceWords(choice, cases)} />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-64">
+          <DropdownMenuContent align="start" collisionPadding={8} className="w-64 max-h-[min(60dvh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto">
             <DropdownMenuGroup>
               <DropdownMenuLabel>Pack into</DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuItem onClick={() => onChoose(undefined)}>
-              <CaseRow title="Planned" hint="Each line goes where the plan says" />
+              <CaseRow title="Planned" hint="Each line goes where the plan says" chosen={choice === undefined} />
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => onChoose(null)}>
-              <CaseRow title="Loose" hint="Not in a case" />
+              <CaseRow title="Loose" hint="Not in a case" chosen={choice === null} />
             </DropdownMenuItem>
             {cases.map((c) => (
               <DropdownMenuItem key={c.id} onClick={() => onChoose(c.id)}>
-                <CaseRow title={c.label} hint={`${c.packed} packed${c.sealed ? " · sealed" : ""}`} sealed={c.sealed} />
+                <CaseRow title={c.label} hint={`${c.packed} packed${c.sealed ? " · sealed" : ""}`} sealed={c.sealed} chosen={choice === c.id} />
               </DropdownMenuItem>
             ))}
             <DropdownMenuSeparator />
@@ -64,9 +74,9 @@ export function ScanRunBar({ cases, choice, onChoose, newCase, checks, accessori
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        {checks && <ChecksChip checks={checks} />}
-        {accessories && <AccessoriesChip control={accessories} stage="pick" />}
-      </div>
+        {(checks || accessories) && <RunSettingsMenu checks={checks} accessories={accessories} stage="pick" />}
+      </RunRow>
+      {checks?.checkOnly.on && <CheckOnlyLine toggle={checks.checkOnly.toggle} />}
       {newCase.open && <NewCaseForm control={newCase} />}
       {checks && <HeldLine checks={checks} />}
     </div>
@@ -90,29 +100,59 @@ export interface ChecksControl {
   onRun: () => void;
 }
 
-function ChecksChip({ checks }: { checks: ChecksControl }) {
-  const value = checks.checkOnly.on ? "Check only" : TIMING_WORDS[checks.mode];
+/** The ⋯ beside the main chip: the run's other settings (checks, accessories), each group marking its current choice. */
+function RunSettingsMenu({ checks, accessories, stage }: { checks?: ChecksControl; accessories?: AccessoriesControl; stage: "pick" | "prepped" }) {
+  const words = [
+    checks ? `Checks ${checks.checkOnly.on ? "Check only" : TIMING_WORDS[checks.mode]}` : null,
+    accessories ? `Accessories ${ACCESSORY_CHOICE_WORDS[accessories.choice]}` : null,
+  ].filter(Boolean).join(", ");
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <RunChip name="Checks" value={value} />
+        <button
+          type="button"
+          className="ml-auto grid size-11 shrink-0 place-items-center rounded-full border border-line-2 bg-paper text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+          aria-label={`More settings: ${words}`}
+        >
+          <MoreHorizontal className="size-4" aria-hidden="true" />
+        </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>When an item needs a check</DropdownMenuLabel>
-        </DropdownMenuGroup>
-        <DropdownMenuItem onClick={() => checks.onMode("inline")}>
-          <CaseRow title="As I scan" hint="Its check opens here as you scan it" />
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => checks.onMode("batch")}>
-          <CaseRow title="Bulk after" hint="Keep scanning; run the checks after" />
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={checks.checkOnly.toggle}>
-          <CaseRow title={checks.checkOnly.on ? "Turn off Check only" : "Check only"} hint="Record a check, move nothing" />
-        </DropdownMenuItem>
+      <DropdownMenuContent align="end" collisionPadding={8} className="max-h-[min(60dvh,var(--radix-dropdown-menu-content-available-height))] w-72 overflow-y-auto">
+        {checks && <ChecksItems checks={checks} />}
+        {checks && accessories && <DropdownMenuSeparator />}
+        {accessories && <AccessoriesItems control={accessories} stage={stage} />}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function ChecksItems({ checks }: { checks: ChecksControl }) {
+  const current = checks.checkOnly.on ? null : checks.mode;
+  return (
+    <>
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>When an item needs a check</DropdownMenuLabel>
+      </DropdownMenuGroup>
+      <DropdownMenuItem onClick={() => checks.onMode("inline")}>
+        <CaseRow title="As I scan" hint="Its check opens here as you scan it" chosen={current === "inline"} />
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => checks.onMode("batch")}>
+        <CaseRow title="Bulk after" hint="Keep scanning; run the checks after" chosen={current === "batch"} />
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={checks.checkOnly.toggle}>
+        <CaseRow title={checks.checkOnly.on ? "Turn off Check only" : "Check only"} hint="Record a check, move nothing" chosen={checks.checkOnly.on} />
+      </DropdownMenuItem>
+    </>
+  );
+}
+
+/** Check only moves nothing, so it never hides in the ⋯: one quiet line says it is on, and turns it off. */
+function CheckOnlyLine({ toggle }: { toggle: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-[var(--r)] border border-warn/60 bg-warn-soft px-3 py-1">
+      <p className="text-caption font-medium text-ink">Check only: scans record a check, nothing moves</p>
+      <Button type="button" variant="line" size="sm" onClick={toggle}>Turn off</Button>
+    </div>
   );
 }
 
@@ -139,11 +179,11 @@ function RunChip({ name, value, ...rest }: { name: string; value: string } & Com
   return (
     <button
       type="button"
-      className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-line-2 bg-paper px-3 text-caption font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+      className="inline-flex min-h-11 min-w-0 shrink items-center gap-1 rounded-full border border-line-2 bg-paper px-3 text-caption font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
       aria-label={`${name}: ${value}. Change`}
       {...rest}
     >
-      <span className="text-muted">{name}</span>
+      <span className="shrink-0 text-muted">{name}</span>
       <span className="truncate">{value}</span>
       <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
     </button>
@@ -175,12 +215,12 @@ export function RepackRunBar({ cases, on, target, onChoose, accessories }: {
   accessories?: AccessoriesControl;
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <RunRow>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <RunChip name="Scans" value={repackWords(on, target, cases)} />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-64">
+        <DropdownMenuContent align="start" collisionPadding={8} className="w-64 max-h-[min(60dvh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto">
           <DropdownMenuItem onClick={() => onChoose("off")}>
             <CaseRow title="Load out" hint="A scan sends it out" />
           </DropdownMenuItem>
@@ -201,8 +241,8 @@ export function RepackRunBar({ cases, on, target, onChoose, accessories }: {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {accessories && <AccessoriesChip control={accessories} stage="prepped" />}
-    </div>
+      {accessories && <RunSettingsMenu accessories={accessories} stage="prepped" />}
+    </RunRow>
   );
 }
 
@@ -224,35 +264,27 @@ const ACCESSORY_HINTS: Record<"pick" | "prepped", Record<ScanAccessoryChoice, st
   },
 };
 
-function AccessoriesChip({ control, stage }: { control: AccessoriesControl; stage: "pick" | "prepped" }) {
+function AccessoriesItems({ control, stage }: { control: AccessoriesControl; stage: "pick" | "prepped" }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <RunChip name="Accessories" value={ACCESSORY_CHOICE_WORDS[control.choice]} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{stage === "pick" ? "When an item has accessories" : "Accessories not packed at load-out"}</DropdownMenuLabel>
-        </DropdownMenuGroup>
-        {SCAN_ACCESSORY_CHOICES.map((c) => (
-          <DropdownMenuItem key={c} onClick={() => control.onChoose(c)}>
-            <CaseRow title={ACCESSORY_CHOICE_WORDS[c]} hint={ACCESSORY_HINTS[stage][c]} />
-          </DropdownMenuItem>
-        ))}
-        {control.office?.onUse && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={control.office.onUse}>
-              <CaseRow title="Use the office default" hint={`${ACCESSORY_CHOICE_WORDS[control.office.choice]}, set in Settings`} />
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>{stage === "pick" ? "When an item has accessories" : "Accessories not packed at load-out"}</DropdownMenuLabel>
+      </DropdownMenuGroup>
+      {SCAN_ACCESSORY_CHOICES.map((c) => (
+        <DropdownMenuItem key={c} onClick={() => control.onChoose(c)}>
+          <CaseRow title={ACCESSORY_CHOICE_WORDS[c]} hint={ACCESSORY_HINTS[stage][c]} chosen={control.choice === c} />
+        </DropdownMenuItem>
+      ))}
+      {control.office?.onUse && (
+        <DropdownMenuItem onClick={control.office.onUse}>
+          <CaseRow title="Use the office default" hint={`${ACCESSORY_CHOICE_WORDS[control.office.choice]}, set in Settings`} />
+        </DropdownMenuItem>
+      )}
+    </>
   );
 }
 
-function CaseRow({ title, hint, sealed }: { title: string; hint: string; sealed?: boolean }) {
+function CaseRow({ title, hint, sealed, chosen }: { title: string; hint: string; sealed?: boolean; chosen?: boolean }) {
   return (
     <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
       <span className="flex min-w-0 flex-col">
@@ -260,6 +292,7 @@ function CaseRow({ title, hint, sealed }: { title: string; hint: string; sealed?
         <span className="text-caption text-muted">{hint}</span>
       </span>
       {sealed && <Lock className="size-4 shrink-0 text-muted" aria-label="Sealed" />}
+      {chosen && <Check className="size-4 shrink-0 text-ink" aria-label="Current" />}
     </span>
   );
 }
@@ -284,12 +317,12 @@ export function ReturnRunBar({ control }: { control: ConditionControl }) {
   const { condition, notes } = control.value;
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap gap-2">
+      <RunRow>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <RunChip name="Condition" value={CONDITION_WORDS[condition].title} />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-64">
+          <DropdownMenuContent align="start" collisionPadding={8} className="w-64 max-h-[min(60dvh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto">
             <DropdownMenuGroup>
               <DropdownMenuLabel>Received scans save as</DropdownMenuLabel>
             </DropdownMenuGroup>
@@ -300,7 +333,7 @@ export function ReturnRunBar({ control }: { control: ConditionControl }) {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
+      </RunRow>
       {condition !== "GOOD" && (
         <Input
           aria-label="Return note" placeholder="What's wrong? (optional)" value={notes} maxLength={500}

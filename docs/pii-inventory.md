@@ -55,7 +55,11 @@ query strings from URLs before send. Only events explicitly emitted via
 names/emails/notes) or, for the D4 (#1108) onboarding-funnel events
 (`onboarding_fork_chosen`/`setup_step_*`/`activation_milestone`/`activation_checklist_dismissed`),
 enum-ish strings and counts only — no ids at all, since a step/milestone/choice name and a
-count are already the least-identifying properties this schema supports. Person profiles are
+count are already the least-identifying properties this schema supports. The server-side
+`auth_cache` event (`src/lib/auth-cache-telemetry.ts`) carries only labels and counts: the
+cache name, hit / miss / skip counts, durations, a random per-process `instance_id`, and the
+database provider / region LABEL parsed from the `DATABASE_URL` host (`src/lib/db-region.ts`,
+never the host, user, password or database name). Person profiles are
 `identified_only`.
 
 **PostHog Error Tracking** (migrated off Sentry, #650) captures exceptions client-side

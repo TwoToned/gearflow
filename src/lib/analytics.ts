@@ -26,6 +26,13 @@ export const AnalyticsEvent = {
   SlowQuery: "slow_query",
   ConvexOpLatency: "convex_op_latency",
   QueueLag: "queue_lag",
+  // AuthCache -> T-9 follow-up (2026-12-14): one event per load of a
+  // process-wide auth cache (SSO trusted providers, JWT keyring) plus an
+  // interval flush, carrying hit / miss / skip counts, a per-process
+  // instance id and the DB region label. Emitted by
+  // src/lib/auth-cache-telemetry.ts. No identifiers beyond the random
+  // instance id.
+  AuthCache: "auth_cache",
   // VendorUsage -> T-P4 (metered vendor cost budget, R-9.12/#764): one event per
   // billable unit against a metered vendor (Resend send, Google Maps
   // autocomplete/place-details request), emitted by

@@ -13,7 +13,8 @@ import { api } from "../../../convex/_generated/api";
 import { AssetCard } from "@/components/assets/asset-card";
 import { BulkLabelsDialog, BulkServiceDialog } from "@/components/assets/assets-bulk-dialogs";
 import { PrintLabelDialog } from "@/components/assets/detail/asset-dialogs";
-import { useScanTarget } from "@/components/scanner/scan-target";
+import { useLiveScanPanel } from "@/components/scanner/use-live-scan-panel";
+import { ScanFindPanel } from "@/components/scanner/scan-find-panel";
 import { JobLink, OneLineText, ToneText, TwoLineCell } from "@/components/ui/list-cells";
 import { BulkAddTagsDialog, BulkEditDialog } from "@/components/assets/bulk-asset-dialogs";
 import { CSVImportDialog } from "@/components/assets/csv-import-dialog";
@@ -284,7 +285,11 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
     icon: ScanLine,
     onSelect: () => document.querySelector<HTMLInputElement>('input[type="search"][aria-label="Search"]')?.focus(),
   };
-  useScanTarget((value) => setState(withPatch(state, { q: value, page: 1 })));
+  // The phone's Scan: the decoded tag becomes the search, and the camera's live panel says what it found.
+  const scanShellPanel = useLiveScanPanel(
+    (value) => setState(withPatch(state, { q: value, page: 1 })),
+    <ScanFindPanel query={state.q} loading={isLoading} count={total} first={items.slice(0, 3).map((a) => a.assetTag)} />,
+  );
   const menuHandlers: MenuHandlers = {
     openImport: () => setImportOpen(true),
     push: router.push,
@@ -295,6 +300,7 @@ function AssetsListInner({ orgId }: { orgId: string | undefined }) {
 
   return (
     <>
+      {scanShellPanel}
       <ListPage
         spec={ASSETS_SPEC}
         title="Assets"

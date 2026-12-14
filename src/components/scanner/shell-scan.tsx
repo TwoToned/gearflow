@@ -1,11 +1,11 @@
 "use client";
 
+import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { CameraScannerDialog } from "@/components/scanner/camera-scanner-dialog";
 import { NavLink } from "@/components/layout/nav-link";
-import { useScanTargetReader } from "@/components/scanner/scan-target";
+import { useScanPanelSlot, useScanTargetReader } from "@/components/scanner/scan-target";
 import { useScanLookup, type ScanLookupState } from "@/hooks/use-scan-lookup";
 
 const MESSAGE = {
@@ -41,41 +41,53 @@ function ResultBody({ state, onRetry }: { state: ScanLookupState; onRetry: (valu
   );
 }
 
+function LookupPanel({ state, onRetry, onOpen }: { state: ScanLookupState; onRetry: (value: string) => void; onOpen: () => void }) {
+  if (state.status === "idle") {
+    return <p className="px-4 py-4 text-[14px] text-muted">Point at a tag. What it is shows here, and the camera keeps scanning.</p>;
+  }
+  return (
+    // A click on "Open asset ›" navigates; close the camera with it.
+    <div onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) onOpen(); }}>
+      <ResultBody state={state} onRetry={onRetry} />
+    </div>
+  );
+}
+
 /**
- * The shell's Scan: the camera (mounted ONLY while open, so every teardown path in
- * CLAUDE.md's five iOS rules is the dialog's own unmount) plus the lookup result
- * sheet. A page's registered ScanTarget handler (if any) receives the decoded value
- * and the lookup is skipped.
+ * The shell's Scan (the bottom bar's centre button and the palette's "Scan a tag"): ONE camera, mounted ONLY while
+ * open (so every teardown path in CLAUDE.md's five iOS rules is the dialog's own unmount), and it keeps scanning.
+ * - A page whose ScanTarget fills a live panel (the warehouse job's smart scanner): the decoded value goes to the
+ *   page's handler and the page portals its own panel into the slot rendered here.
+ * - A page with a plain ScanTarget: the value goes to its handler and the camera closes (one-shot, as before).
+ * - No target: the live panel shows the outside-a-job lookup result (`useScanLookup`) under the viewport.
  */
 export function ShellScan({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const readTarget = useScanTargetReader();
+  const { kind, setHost, registerClose } = useScanPanelSlot();
   const { state, run, reset } = useScanLookup();
 
+  const close = (o: boolean) => {
+    if (!o) reset();
+    onOpenChange(o);
+  };
   const onScan = (value: string) => {
     const handler = readTarget();
-    if (handler) handler(value);
-    else void run(value);
+    if (handler) return handler(value);
+    // The camera keeps reading the same tag while it is in frame: one lookup per tag.
+    if (state.status !== "idle" && state.status !== "error" && state.value === value) return;
+    void run(value);
   };
+  // A page's portalled panel closes this camera through the slot (`useCloseCamera`).
+  useEffect(() => (open ? registerClose(() => onOpenChange(false)) : undefined), [open, registerClose, onOpenChange]);
+  if (!open) return null;
 
+  const plainTarget = kind === "plain";
+  const panel = kind === "panel" ? (
+    <div ref={setHost} data-testid="shell-scan-panel-host" />
+  ) : plainTarget ? undefined : (
+    <LookupPanel state={state} onRetry={(v) => void run(v)} onOpen={() => close(false)} />
+  );
   return (
-    <>
-      {open && <CameraScannerDialog open onOpenChange={onOpenChange} onScan={onScan} title="Scan a tag" />}
-      <BottomSheet
-        open={state.status !== "idle"}
-        onOpenChange={(o) => {
-          if (!o) reset();
-        }}
-        title="Scan result"
-      >
-        <ResultBody state={state} onRetry={(v) => void run(v)} />
-        {state.status !== "idle" && state.status !== "loading" && (
-          <div className="px-4 pb-2">
-            <Button variant="ghost" className="min-h-11 w-full" onClick={() => { reset(); onOpenChange(true); }}>
-              Scan another
-            </Button>
-          </div>
-        )}
-      </BottomSheet>
-    </>
+    <CameraScannerDialog open onOpenChange={close} onScan={onScan} title="Scan a tag" continuous={!plainTarget} panel={panel} />
   );
 }

@@ -164,7 +164,9 @@ once before paint, so an out job opens on Out rather than an empty To pick. The 
 The dock's camera on `/warehouse/[projectId]` opens the ONE `CameraScannerDialog` with a live panel beside
 the viewport (`panel` prop: under it on a phone, a right-hand column from a tablet up), so results show while
 the camera keeps scanning. The panel is `src/components/warehouse/job/smart-scan/smart-scan-panel.tsx`, wired by
-`use-smart-scanner.tsx`. Rules:
+`use-smart-scanner.tsx`. The page also claims the shell's Scan (the phone bottom bar's centre button) with
+`useScanTarget(onScan, { panel: true })` on the four scanning stages, and portals the same panel into the shell
+camera's slot (`shellPanel`), so either camera gives the same live card. Rules:
 
 - **It is a READ model, never a second pipeline.** Every decode goes to the page's existing scan path
   (`pick.scan.scan` / `movingScan` / `returnedScan`) unchanged; the panel's buttons only hand a tag back to
@@ -666,7 +668,11 @@ have room for a job's name.
   once. `Receive` switches to Returning mode.
 - **Phone** (D28): stage strip, sticky dock, 64 px rows, portaled BulkBar. The
   6a raised Scan delivers its decoded value to whichever mode is open (each
-  mode registers a `useScanTarget` handler).
+  mode claims it with `useLiveScanPanel`, `src/components/scanner/`).
+- **Live camera panel.** Both modes' camera (the dock's and the raised Scan's)
+  keeps scanning and shows the mode's own strip (`Look up` / `Receive` entries)
+  under the viewport through `LiveScanList`: the same entries, never a second
+  result model.
 
 ## Returning mode — `/warehouse?mode=returning`
 

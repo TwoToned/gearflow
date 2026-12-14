@@ -104,7 +104,7 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
   const [newLike, setNewLike] = useState<AssetSheetState | null>(null);
   const tag = asset.assetTag;
   const places = useLocations(orgId);
-  const { scan } = useAssetScan(tag, { orgId, assetId: asset.id, where: placePath(places ?? [], asset.locationId, asset.location?.name), canConfirm: may.checkIn });
+  const { scan, livePanel: scanPanel, shellPanel: scanShellPanel } = useAssetScan(tag, { orgId, assetId: asset.id, where: placePath(places ?? [], asset.locationId, asset.location?.name), canConfirm: may.checkIn });
   const counts = useAssetTabCounts(orgId, asset.id);
 
   // The URL is the state: `?tab=` and `?edit=1` (the old /edit route redirects here).
@@ -189,7 +189,8 @@ function AssetView({ asset, health, orgId }: { asset: Asset; health: AssetHealth
         </div>
       )}
       {isMobile ? <PinnedAboveBottomNav><Button className="h-11 w-full" onClick={open("scan")}>Scan</Button></PinnedAboveBottomNav> : null}
-      <AssetDialogsHost asset={asset} dialog={dialog} setDialog={setDialog} onScan={scan} />
+      <AssetDialogsHost asset={asset} dialog={dialog} setDialog={setDialog} onScan={scan} scanPanel={scanPanel} />
+      {scanShellPanel}
       <AssetSheet
         state={editing ? { mode: "edit", kind: "serialized", values: assetEditValues(asset) } : newLike}
         onClose={() => { if (editing) setParam("edit", null); setNewLike(null); }}

@@ -31,7 +31,8 @@ import {
 } from "@/lib/scan-page";
 import { useCanDo, useCurrentRole } from "@/lib/use-permissions";
 import { cn } from "@/lib/utils";
-import { useScanTarget } from "@/components/scanner/scan-target";
+import { useLiveScanPanel } from "@/components/scanner/use-live-scan-panel";
+import { ScanLivePanel } from "@/components/scan/scan-live-panel";
 import { PageMeta } from "@/components/layout/page-meta";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { PinnedAboveBottomNav } from "@/components/ui/bulk-bar";
@@ -103,8 +104,6 @@ function useScanPageModel(session: Session, mode: ScanMode) {
   const tt = useTtMode({ ...shared, card: testCard });
   const dirty = mode === "check" ? check.dirty : tt.dirty;
   useEffect(() => setDirty(dirty), [setDirty, dirty]);
-  // The bottom-nav Scan lands in this page's pipeline, not the shell's lookup.
-  useScanTarget((value) => session.scan(value));
   useReportUnreadable(session, mode, feedback.play);
   useTtKeys(session, mode, tt);
   useLogExceptions({ card: mode === "check" ? checkCard : testCard, tag, mode, play: feedback.play, add: lastScans.add });
@@ -194,6 +193,15 @@ function ScanHeader({ isMobile, subtitle, primary, pageMenu }: { isMobile: boole
   );
 }
 
+/** The Scan page camera's live panel, for the dock's camera and (claimed through the registry) the phone's Scan. */
+function useScanCameraPanel(session: Session, mode: ScanMode, model: Model) {
+  const check = mode === "check";
+  const livePanel = (
+    <ScanLivePanel tag={session.tag} card={check ? model.checkCard : model.testCard} verb={check ? "Check" : "Test"} pendingNoun={session.pending ? DISCARD_NOUN[mode] : null} />
+  );
+  return { livePanel, scanShellPanel: useLiveScanPanel((value) => session.scan(value), livePanel) };
+}
+
 function ScanPageBody({ session, held, mode }: { session: Session; held: ScanMode[]; mode: ScanMode }) {
   const router = useRouter();
   const isMobile = useIsMobile();
@@ -224,10 +232,14 @@ function ScanPageBody({ session, held, mode }: { session: Session; held: ScanMod
     session.clear();
     focusDock();
   };
+  // The camera keeps scanning and names the loaded tag live; the bottom-nav Scan lands in this page's pipeline too,
+  // with the same panel.
+  const { livePanel, scanShellPanel } = useScanCameraPanel(session, mode, model);
 
   return (
     <div className={cn("mx-auto flex w-full max-w-[640px] flex-col gap-4", isMobile && "pb-28")}>
       <PageMeta title="Scan" />
+      {scanShellPanel}
       <ScanHeader
         isMobile={isMobile}
         subtitle={phoneSubtitle(mode, model.tt.tester?.name, (mode === "check" ? model.checkCard : model.testCard)?.location?.name)}
@@ -243,7 +255,7 @@ function ScanPageBody({ session, held, mode }: { session: Session; held: ScanMod
           modes={[]}
           mode={mode}
           onModeChange={() => {}}
-          cameraContinuous={false}
+          cameraPanel={livePanel}
           inputRef={inputRef}
           cameraTitle="Scan a tag with the camera"
           placeholder={DOCK_PLACEHOLDER[mode]}

@@ -1058,8 +1058,11 @@ name through `createGroupNative` (exact Undo).
 **ScanTarget registry:** the bottom-nav Scan is global chrome; what a scan MEANS is the
 page's call. A page registers `useScanTarget(handler)` (`components/scanner/scan-target.tsx`)
 and receives the decoded value; with none registered the shell does the one-shot
-`scanLookup.resolve` lookup. Never mount a second camera or decoder for this — the shell
-uses `CameraScannerDialog`, mounted only while open.
+`scanLookup.resolve` lookup, shown live in the camera's panel while it keeps scanning. A page
+with live results claims it with `useLiveScanPanel(handler, panel)` (registers `{ panel: true }`
+and portals into the shell camera's slot); a continuous dock camera passes the SAME panel as
+`cameraPanel` (`LiveScanList` over the surface's own strip), so both cameras show one result model. Never mount
+a second camera or decoder for this — the shell uses `CameraScannerDialog`, mounted only while open.
 
 **The bell reads ONE feed (`useShellFeed`):** the derived scan (minus dismissals, via
 `selectVisibleNotifications` in `src/lib/notification-feed.ts`, shared with

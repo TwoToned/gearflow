@@ -169,7 +169,9 @@ is no archived state; no Undo). Bulk: `Move contents n` and `Print bin labels n`
   here` (units out on that job now). `+ Add bin…` is the Location sheet given the parent (`?new=1&parent=<id>`, stays on the
   page). `Scan to put away…` (and the phone's sticky `Scan`, via the ScanTarget registry; no second camera) resolves the tag with
   `scanLookup.resolve` and moves a serialised unit in with the unit's own audited Move (its exact `undoUpdate`); a kit member,
-  accessory, bulk bin or kit is refused with the reason (`src/lib/put-away.ts`).
+  accessory, bulk bin or kit is refused with the reason (`src/lib/put-away.ts`). Put away and the count each keep what their last
+  few scans said (`useScanLog`, client state; the toasts stay the record and carry each Undo), and their camera (the dialog's and
+  the phone's Scan) shows it live under the viewport (`LiveScanList`; the count adds its `n of m seen` tally).
   **`Start a count…` (BK-A2, a SIMPLE count, owner decision 2026-12-01)** (⋯ and the Contents tab's `Start a count ›`): a dialog,
   `location-count-dialog.tsx` over `use-location-count.tsx` and the pure `src/lib/location-count.ts`. The count is CLIENT STATE: no
   count record exists, the activity log (each resolved line is its own audited write) is the record, and closing the dialog discards

@@ -19,7 +19,7 @@ vi.mock("@/hooks/use-server-query", () => ({
     data: o.enabled ? { units: [{ id: "a1", assetTag: "A1", name: "Aura", binId: null, binName: null }, { id: "a2", assetTag: "A2", name: "Aura", binId: "b2", binName: "B2" }], truncated: false, cap: 500 } : undefined,
   }),
 }));
-vi.mock("@/components/scanner/scan-target", () => ({ useScanTarget: (fn: (v: string) => void) => { h.scanTarget.current = fn; } }));
+vi.mock("@/components/scanner/scan-target", () => ({ useScanTarget: (fn: (v: string) => void) => { h.scanTarget.current = fn; }, useScanPanelHost: () => null }));
 vi.mock("@/hooks/use-asset-writes", () => ({ useAssetWrites: () => ({ move: h.move, undoUpdate: h.undoUpdate }) }));
 vi.mock("@/hooks/use-incident-writes", () => ({ useIncidentWrites: () => ({ reportIssue: h.reportIssue, undoReport: h.undoReport }) }));
 vi.mock("@/lib/list-write-toast", async (orig) => ({ ...(await orig<typeof import("@/lib/list-write-toast")>()), announceListWrite: h.announce }));

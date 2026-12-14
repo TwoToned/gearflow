@@ -56,12 +56,14 @@ async function attempt(fn: () => Promise<unknown>, fallbackTitle: string) {
  * reversible ones hand their ONE closure to `announceListWrite`.
  */
 export function AssetDialogsHost({
-  asset, dialog, setDialog, onScan,
+  asset, dialog, setDialog, onScan, scanPanel,
 }: {
   asset: NativeAssetDetail;
   dialog: AssetDialog;
   setDialog: (d: AssetDialog) => void;
   onScan: (value: string) => void;
+  /** The camera's live panel (what each scan did); the camera keeps scanning. */
+  scanPanel?: React.ReactNode;
 }) {
   const router = useRouter();
   const { data: org } = useActiveOrganization();
@@ -78,7 +80,7 @@ export function AssetDialogsHost({
 
   return (
     <>
-      <CameraScannerDialog open={dialog === "scan"} onOpenChange={close("scan")} onScan={onScan} title={`Scan a tag from ${tag}`} />
+      <CameraScannerDialog open={dialog === "scan"} onOpenChange={close("scan")} onScan={onScan} title={`Scan a tag from ${tag}`} continuous panel={scanPanel} />
       <RetireDialog
         open={dialog === "retire"}
         onOpenChange={close("retire")}

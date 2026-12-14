@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { CameraCloseContext } from "@/components/scanner/camera-close";
 import { Camera, Flashlight, FlashlightOff, Loader2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -148,7 +149,7 @@ export function CameraScannerDialog({
         </div>
         {panel ? (
           <div className={layout.panel}>
-            {panel}
+            <CameraCloseContext.Provider value={() => onOpenChange(false)}>{panel}</CameraCloseContext.Provider>
           </div>
         ) : null}
         </div>

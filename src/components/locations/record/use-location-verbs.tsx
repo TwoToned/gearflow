@@ -195,7 +195,7 @@ export function useLocationVerbs(orgId: string | undefined, location: LocationDe
   // After usePutAway: the later ScanTarget registration wins, and the count hands a scan back to put-away while it is closed.
   const count = useLocationCount({
     orgId, placeId: location.id, placeName: location.name, bins: location.children.map((b) => ({ id: b.id, name: b.name })),
-    fallbackScan: (raw) => void putAway.putAway(raw), onChanged: refetch, mayMove: may.asset, mayReport: may.maint,
+    fallbackScan: (raw) => void putAway.putAway(raw), fallbackPanel: putAway.livePanel, onChanged: refetch, mayMove: may.asset, mayReport: may.maint,
   });
   const isBin = location.parent != null;
   const stored = location._count.assets + location._count.bulkAssets + location._count.kits;
@@ -237,8 +237,8 @@ export function useLocationVerbs(orgId: string | undefined, location: LocationDe
     onPrintLabels: may.update ? () => setLabels(binsOf(ids).map(binLabel)) : undefined,
     onMoveContents: may.move ? () => setMoveFrom(binsOf(ids).map(source)) : undefined,
   });
-  const dialogs = <VerbDialogs location={location} all={all} moveFrom={moveFrom} setMoveFrom={setMoveFrom} labels={labels} setLabels={setLabels} pending={pending} setPending={setPending} byId={byId} moves={moves} refetch={refetch} />;
-  const putAwayDialog = <PutAwayDialog open={putAway.dialogOpen} onClose={putAway.closeDialog} placeName={location.name} bins={location.children.map((b) => ({ id: b.id, name: b.name }))} binId={putAway.binId} onBin={putAway.setBinId} onScan={(raw) => void putAway.putAway(raw)} />;
+  const dialogs = <><VerbDialogs location={location} all={all} moveFrom={moveFrom} setMoveFrom={setMoveFrom} labels={labels} setLabels={setLabels} pending={pending} setPending={setPending} byId={byId} moves={moves} refetch={refetch} />{count.shellPanel}</>;
+  const putAwayDialog = <PutAwayDialog open={putAway.dialogOpen} onClose={putAway.closeDialog} placeName={location.name} bins={location.children.map((b) => ({ id: b.id, name: b.name }))} binId={putAway.binId} onBin={putAway.setBinId} onScan={(raw) => void putAway.putAway(raw)} cameraPanel={putAway.livePanel} />;
   const countDialog = <LocationCountDialog v={count} placeName={location.name} bins={location.children.map((b) => ({ id: b.id, name: b.name }))} />;
   return { countDialog, startCount: count.openCount, putAwayDialog, putAwayOpen: may.asset ? putAway.openDialog : undefined, pageMenu, openEdit, contentsMenu, contentsBulk, binMenu, binBulk, printLabels: may.update ? ownLabels : undefined, dialogs };
 }

@@ -9,7 +9,10 @@ import { toast } from "sonner";
 import { api } from "../../../../convex/_generated/api";
 import { useSession } from "@/lib/auth-client";
 import { useScanLookup } from "@/hooks/use-scan-lookup";
-import { useScanTarget } from "@/components/scanner/scan-target";
+import { useLiveScanPanel } from "@/components/scanner/use-live-scan-panel";
+import { LiveScanList } from "@/components/scanner/live-scan-list";
+import { useScanLog } from "@/hooks/use-scan-log";
+import type { ScanStripEntry } from "@/components/ui/scan-strip";
 import { announceListWrite } from "@/lib/list-write-toast";
 import { showError } from "@/lib/show-error";
 
@@ -30,6 +33,12 @@ export interface AssetScanConfirm {
  * bar's global Scan lands here too; `scan` is also what the in-page camera calls. One
  * camera, the shell's: this hook never opens one.
  */
+/** The camera's live panel (the page's own and the phone's Scan): what each scan did. A found tag opens its page. */
+function useAssetScanPanel(scan: (value: string) => void, entries: ScanStripEntry[]) {
+  const livePanel = <LiveScanList entries={entries} />;
+  return { livePanel, shellPanel: useLiveScanPanel(scan, livePanel) };
+}
+
 export function useAssetScan(assetTag: string, confirm?: AssetScanConfirm) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -37,6 +46,8 @@ export function useAssetScan(assetTag: string, confirm?: AssetScanConfirm) {
   const undoM = useMutation(api.assetScanWrites.undoConfirmNative);
   const { state, run, reset } = useScanLookup();
   const [last, setLast] = useState<string | null>(null);
+  const log = useScanLog();
+  const { push } = log;
 
   const confirmHere = async (c: AssetScanConfirm & { orgId: string }) => {
     const actor = { userId: session?.user.id ?? "", userName: session?.user.name ?? "" };
@@ -44,9 +55,11 @@ export function useAssetScan(assetTag: string, confirm?: AssetScanConfirm) {
     try {
       await confirmM({ orgId: c.orgId, assetId: c.assetId, scanId: createId(), auditId, location: c.where ?? undefined, now: Date.now(), actor });
     } catch (e) {
+      push("error", `Couldn't record the scan of ${assetTag}`);
       showError(e, { fallbackTitle: "Couldn't record the scan" });
       return;
     }
+    push("success", `${assetTag} confirmed. Last scan is now.`);
     announceListWrite({
       title: `${assetTag} confirmed. Last scan is now.`,
       undoneTitle: "Scan removed",
@@ -59,13 +72,14 @@ export function useAssetScan(assetTag: string, confirm?: AssetScanConfirm) {
     if (!v) return;
     if (v.toLowerCase() === assetTag.toLowerCase()) {
       if (confirm?.canConfirm && confirm.orgId) void confirmHere({ ...confirm, orgId: confirm.orgId });
-      else toast.success(`That's ${assetTag}`);
+      else { push("info", `That's ${assetTag}`); toast.success(`That's ${assetTag}`); }
       return;
     }
     setLast(v);
+    push("neutral", `Looking up ${v}…`);
     void run(v);
   };
-  useScanTarget(scan);
+  const { livePanel, shellPanel } = useAssetScanPanel(scan, log.entries);
 
   useEffect(() => {
     if (state.status === "found" && last === state.value) {
@@ -73,15 +87,18 @@ export function useAssetScan(assetTag: string, confirm?: AssetScanConfirm) {
       setLast(null);
       router.push(state.url);
     } else if (state.status === "notFound" && last === state.value) {
+      push("warning", `No asset or kit is tagged "${state.value}"`);
       toast.error(`No asset or kit is tagged "${state.value}"`);
       reset();
       setLast(null);
     } else if ((state.status === "error" || state.status === "noPermission") && last === state.value) {
-      toast.error(state.status === "noPermission" ? "You can't look up tags" : "Couldn't look that tag up");
+      const said = state.status === "noPermission" ? "You can't look up tags" : "Couldn't look that tag up";
+      push("error", said);
+      toast.error(said);
       reset();
       setLast(null);
     }
-  }, [state, last, reset, router]);
+  }, [state, last, reset, router, push]);
 
-  return { scan };
+  return { scan, livePanel, shellPanel };
 }

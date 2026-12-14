@@ -80,10 +80,28 @@ model", "Export CSV") went missing until the DataTable toolbar was made to wrap.
   without warehouse loses Scan and Warehouse.
 - **Scan entry** (`src/components/scanner/shell-scan.tsx`): a page may register a
   handler with `useScanTarget(handler)` (`scan-target.tsx`); the decoded value goes
-  to it and nothing else happens. With none registered, the one-shot
-  `convex/scanLookup.resolve` runs (`use-scan-lookup.ts`) with four states: found
-  (`Open asset ›` / `Open kit ›` / `Open test record ›`), not found, error/offline,
-  no permission. Phase 3 adopts the registry on the warehouse job page. Phase 4's
+  to it and the camera closes (one-shot). A page that shows live results registers
+  `useScanTarget(handler, { panel: true })`: the shell's camera then keeps scanning and
+  renders an empty panel slot that the page portals its own panel into
+  (`useScanPanelHost`; `useLiveScanPanel` does both). The warehouse job's smart scanner,
+  the floor's Look up and Receive, and a location's Put away / count do this, so the
+  centre Scan there shows the same live results as the page's own camera.
+  **Every scanner entry point keeps scanning with a live panel** (audited 2026-12-14): the
+  centre Scan and the palette's `Scan a tag` (`ShellScan`; on these pages it shows the page's
+  own panel), the warehouse job dock (smart scanner), the floor and Returning docks (their
+  strips), Put away and the location count (their last scans, the count's tally), the Scan
+  page (`ScanLivePanel`: names the loaded tag; `Check AURA-01 ›` closes onto the card, and an
+  unsaved check waiting on Keep / Discard says `Review`), an asset's `Scan a tag from …`
+  (what each scan did: confirmed / opened / not found), the Assets list (`ScanFindPanel`: how
+  many rows the tag matches, `Show them`), and every tag field's camera (`AssetTagInput`:
+  each read goes into the field at once and the panel lists the reads). A
+  panel button closes the camera it sits in with `useCloseCamera` (the dialog's own, or the
+  shell camera's through the registry for a portalled panel). Only a host passing
+  `continuous={false}` to `AssetTagInput` / `ScanButton` still closes on the first read. With none registered, the camera keeps
+  scanning and its live panel shows the `convex/scanLookup.resolve` lookup
+  (`use-scan-lookup.ts`, once per tag in frame) with four states: found
+  (`Open asset ›` / `Open kit ›` / `Open test record ›`, which closes the camera), not
+  found, error/offline, no permission. Phase 3 adopts the registry on the warehouse job page. Phase 4's
   floor registers one per mode: on the board the scan goes to `Look up` (rings the
   card / names the tag's job), in Returning mode to `Receive` (returns it, with the
   toast's Undo). The floor's mode is the URL (`?mode=`), so the contract is "the
@@ -437,7 +455,7 @@ with Add & prep, neutral saved on device · syncing). The strip's Undo is the ex
 
 Three additive props serve the **Scan page** (`/scan`, Phase 16): `ScanDock.cameraContinuous`
 (default `true`; `false` passes the existing `continuous` flag through so the camera sheet
-closes on a read — one item per scan), `modes={[]}` (no mode row; the page's
+closes on a read; since 2026-12-14 the Scan page keeps it live with `ScanLivePanel` instead), `modes={[]}` (no mode row; the page's
 `Check · Test & tag` words sit above the dock), and `ScanStripEntry.onSelect` (the row's
 text becomes a button — the Scan page re-scans that tag). The Scan page registers
 `useScanTarget`, so the bottom-nav Scan lands in its ONE `scan(tag)` pipeline (the same one

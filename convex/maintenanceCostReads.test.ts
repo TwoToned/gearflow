@@ -17,6 +17,8 @@ const USER = "user_1";
 const asUser = { subject: USER, orgId: ORG };
 const asAgent = { subject: USER, orgId: ORG, akid: "key_1" };
 const LABOUR = 4321;
+/** The payload as JSON, minus Convex's own `_creationTime` stamps, whose digits can contain LABOUR by chance (one did). */
+const payloadText = (v: unknown) => JSON.stringify(v, (k, val) => (k === "_creationTime" ? undefined : val));
 
 async function seed(): Promise<T> {
   const t = convexTest(schema, modules);
@@ -44,7 +46,7 @@ describe("asset page bundle: maintenance labour", () => {
     expect(theirs?.maintenanceRecords).toHaveLength(1);
     expect(theirs?.maintenanceRecords[0].title).toBe("Fix desk");
     expect("cost" in theirs!.maintenanceRecords[0]).toBe(false);
-    expect(JSON.stringify(theirs)).not.toContain(String(LABOUR));
+    expect(payloadText(theirs)).not.toContain(String(LABOUR));
   });
 
   test("a role without invoice:read (not a key) also loses it: the rule is job cost, not gear cost", async () => {
@@ -79,10 +81,10 @@ describe("maintenanceRecords reads", () => {
     const t = await seed();
     const a = t.withIdentity(asAgent);
     const list = await a.query(api.maintenanceRecords.list, { orgId: ORG });
-    expect(JSON.stringify(list)).not.toContain(String(LABOUR));
+    expect(payloadText(list)).not.toContain(String(LABOUR));
     const one = await a.query(api.maintenanceRecords.getById, { id: "r1" });
     expect(one && "cost" in one).toBe(false);
     const detail = await a.query(api.maintenanceRecords.recordDetail, { orgId: ORG, id: "r1" });
-    expect(JSON.stringify(detail)).not.toContain(String(LABOUR));
+    expect(payloadText(detail)).not.toContain(String(LABOUR));
   });
 });

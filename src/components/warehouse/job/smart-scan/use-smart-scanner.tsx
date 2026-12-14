@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useScanPanelHost } from "@/components/scanner/scan-target";
+import { useLiveScanPanel } from "@/components/scanner/use-live-scan-panel";
 import type { ScanStripEntry } from "@/components/ui/scan-strip";
 import type { SavedScan } from "@/lib/scan-intake";
 import type { JobStageKey } from "../stage-card";
@@ -12,6 +14,9 @@ const SMART_STAGES: readonly string[] = ["pick", "prepped", "out", "returned"];
  * Wires the smart scanner into the warehouse job page without a second pipeline: `onScan` remembers the last tag
  * (the live card's subscription key) and hands the raw value to the page's ONE scan path unchanged; `panel` is the
  * live panel the camera shows beside its viewport. Closing the camera forgets the last tag.
+ *
+ * The page also claims the shell's Scan (the bottom bar's centre button) with the same `onScan`, so that camera shows
+ * the same live panel: `shellPanel` portals it into the shell camera's slot while that camera is open.
  */
 export function useSmartScanner(d: {
   orgId: string | undefined;
@@ -32,6 +37,13 @@ export function useSmartScanner(d: {
     d.scan(raw);
   };
   const stage = SMART_STAGES.includes(d.stage) ? (d.stage as SmartStage) : null;
+  const host = useScanPanelHost();
+  // The shell camera closing forgets the last tag, like the dock camera's own close.
+  const [prevHost, setPrevHost] = useState(host);
+  if (prevHost !== host) {
+    setPrevHost(host);
+    if (!host) setLastTag("");
+  }
   const panel = stage ? (
     <SmartScanPanel
       orgId={d.orgId}
@@ -47,5 +59,6 @@ export function useSmartScanner(d: {
       onStageChange={(s) => { setLastTag(""); d.setStage(s); }}
     />
   ) : undefined;
-  return { onScan, panel, onCameraOpenChange: (open: boolean) => { if (!open) setLastTag(""); } };
+  const shellPanel = useLiveScanPanel(onScan, panel, { enabled: stage != null });
+  return { onScan, panel, shellPanel, onCameraOpenChange: (open: boolean) => { if (!open) setLastTag(""); } };
 }

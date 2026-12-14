@@ -343,6 +343,7 @@ import type * as savedTableViewsWrites from "../savedTableViewsWrites.js";
 import type * as scanIntake from "../scanIntake.js";
 import type * as scanLookup from "../scanLookup.js";
 import type * as scheduleBoard from "../scheduleBoard.js";
+import type * as posthogExport from "../posthogExport.js";
 import type * as scheduledJobs from "../scheduledJobs.js";
 import type * as search from "../search.js";
 import type * as serviceSchedules from "../serviceSchedules.js";
@@ -745,6 +746,7 @@ declare const fullApi: ApiFromModules<{
   scanIntake: typeof scanIntake;
   scanLookup: typeof scanLookup;
   scheduleBoard: typeof scheduleBoard;
+  posthogExport: typeof posthogExport;
   scheduledJobs: typeof scheduledJobs;
   search: typeof search;
   serviceSchedules: typeof serviceSchedules;

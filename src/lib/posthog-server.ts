@@ -37,17 +37,40 @@ function getClient(): PostHog | null {
 }
 
 /**
+ * Who a server-side event belongs to, when the request had a session: the
+ * Better Auth user id (the browser identifies the same person) and the active
+ * org as the `organization` group. Absent = the fixed `"server"` person.
+ */
+export interface ServerEventActor {
+  userId?: string;
+  orgId?: string;
+}
+
+function actorFields(actor: ServerEventActor | undefined) {
+  return {
+    distinctId: actor?.userId || "server",
+    ...(actor?.orgId ? { groups: { organization: actor.orgId } } : {}),
+  };
+}
+
+/**
  * Capture a server-side exception to PostHog. Fire-and-forget and never throws —
- * error reporting must not itself crash a handler.
+ * error reporting must not itself crash a handler. With an `actor`, the error
+ * lands on that user's person timeline (next to their replay) and their org.
  */
 export async function captureServerException(
   error: unknown,
   context?: Record<string, string | number | boolean>,
+  actor?: ServerEventActor,
 ): Promise<void> {
   const ph = getClient();
   if (!ph) return;
   try {
-    ph.captureException(error, { distinctId: "server", properties: context });
+    const { distinctId, groups } = actorFields(actor);
+    ph.captureException(error, {
+      distinctId,
+      properties: { ...context, ...(groups ? { $groups: groups } : {}) },
+    });
     await ph.flush();
   } catch (err) {
     logger.warn("[posthog] failed to capture server exception", { err });

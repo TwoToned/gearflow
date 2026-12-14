@@ -7,23 +7,33 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useReportWebVitals } from "next/web-vitals";
 import { logger } from "@/lib/logger";
 import { capture, AnalyticsEvent } from "@/lib/analytics";
+import { redactSensitiveUrl, URL_PROPERTIES } from "@/lib/analytics-url";
+import { installUserErrorCapture } from "@/lib/user-error-capture";
+import type { PostHogConfig } from "posthog-js";
 
 /**
  * PostHog analytics provider.
  *
  * Inert unless NEXT_PUBLIC_POSTHOG_KEY is set (dev/local without the key sends
- * nothing). Deliberately hardened for an internal, PII-heavy back-office app:
+ * nothing). Full capture for bug reports and feature requests (owner decision
+ * 2026-12-14, registered as the R-8.12.4 exception in docs/exceptions.md: Flow
+ * is an internal tool and PostHog is a trusted processor):
  *
- * - `autocapture: false` + `capture_pageview: false` — we never blanket-capture
- *   clicks/inputs (they'd carry names, emails, notes). Pageviews are sent
- *   manually below with the cuid-only path, never query strings that could leak.
- * - `disable_session_recording: true` — no replay, no DOM/PII capture.
- * - `mask_all_text` / `mask_all_element_attributes` — belt-and-braces if any
- *   capture path is ever enabled.
- * - `person_profiles: "identified_only"` — no anonymous person bloat.
- *
- * PII rule (R-8.12.4): event properties must stay cuid-only — enforced by
- * convention at emit sites (see src/lib/analytics.ts), not by the SDK.
+ * - **Session replay ON**, text and inputs visible, except password inputs
+ *   (always masked by the recorder) and anything marked `data-ph-mask` /
+ *   `.ph-no-capture`. Console logs ride the replay (project setting). Network
+ *   requests are recorded as TIMINGS only, never headers or bodies: those carry
+ *   Better Auth cookies, Convex JWTs and API keys, which are credentials, not
+ *   analytics data.
+ * - **Autocapture ON** (clicks, form submits, rage and dead clicks, heatmaps),
+ *   plus manual `$pageview`s on every SPA navigation and Core Web Vitals.
+ * - Every event carries `app_release` (the deployed commit) and `app_env`, so a
+ *   report pins to a deploy and matches the uploaded sourcemaps.
+ * - URLs keep their query string (it is the app's state) with credential
+ *   parameters blanked (`redactSensitiveUrl`).
+ * - `toast.error` is captured as `user_error_shown`, so "it said X" reports
+ *   can be found ({@link installUserErrorCapture}).
+ * - Identity: person = the user's id, org = a PostHog group (PostHogIdentify).
  */
 const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 // `||`, not `??`: an unset GitHub Actions repo variable is inlined at build
@@ -38,6 +48,40 @@ const posthogHost =
 // chunk, NOT the entry-route First Load JS (keeps the bundle-ratchet gate green).
 let initState: "idle" | "loading" | "ready" | "inert" = "idle";
 let initPromise: Promise<boolean> | null = null;
+
+/** posthog-js init options: full capture under the docs/exceptions.md R-8.12.4 row. */
+function initOptions(): Partial<PostHogConfig> {
+  return {
+    api_host: posthogHost,
+    autocapture: true,
+    capture_pageview: false,
+    capture_pageleave: true,
+    capture_dead_clicks: true,
+    enable_heatmaps: true,
+    // PostHog Error Tracking: uncaught errors + unhandled rejections (#650).
+    capture_exceptions: true,
+    // Network timings for replay and web vitals; never headers or bodies.
+    capture_performance: { network_timing: true, web_vitals: true },
+    disable_session_recording: false,
+    enable_recording_console_log: true,
+    session_recording: {
+      maskAllInputs: false,
+      maskInputOptions: { password: true },
+      maskTextSelector: "[data-ph-mask]",
+      recordHeaders: false,
+      recordBody: false,
+      maskCapturedNetworkRequestFn: (request) => ({ ...request, name: redactSensitiveUrl(request.name) }),
+    },
+    person_profiles: "identified_only",
+    sanitize_properties: (props) => {
+      for (const k of URL_PROPERTIES) {
+        const v = props[k];
+        if (typeof v === "string") props[k] = redactSensitiveUrl(v);
+      }
+      return props;
+    },
+  };
+}
 
 /**
  * Exported so other client components (PostHogIdentify) can await SDK readiness
@@ -63,30 +107,12 @@ export function ensureInit(): Promise<boolean> {
   initState = "loading";
   initPromise = import("posthog-js")
     .then(({ default: posthog }) => {
-      posthog.init(posthogKey, {
-        api_host: posthogHost,
-        autocapture: false,
-        capture_pageview: false,
-        capture_pageleave: true,
-        // PostHog Error Tracking: capture uncaught errors + unhandled rejections
-        // (client half of #650). Stack only — no DOM/PII (mask_all_* below).
-        capture_exceptions: true,
-        disable_session_recording: true,
-        mask_all_text: true,
-        mask_all_element_attributes: true,
-        person_profiles: "identified_only",
-        // Strip query strings before any event leaves the browser — URLs use
-        // opaque cuids, but a stray ?email=… must never be sent.
-        sanitize_properties: (props) => {
-          for (const k of ["$current_url", "$referrer", "$pathname"]) {
-            const v = props[k];
-            if (typeof v === "string" && v.includes("?")) {
-              props[k] = v.split("?")[0];
-            }
-          }
-          return props;
-        },
+      posthog.init(posthogKey, initOptions());
+      posthog.register({
+        app_release: process.env.NEXT_PUBLIC_APP_RELEASE || "dev",
+        app_env: process.env.NODE_ENV,
       });
+      installUserErrorCapture();
       // Expose for the isomorphic capture() helper (src/lib/analytics.ts).
       window.posthog = posthog;
       initState = "ready";

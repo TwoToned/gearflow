@@ -11,6 +11,7 @@ import type { ContainerChoice } from "@/lib/warehouse-container-choice";
 import { ACCESSORY_CHOICE_WORDS, type ScanAccessoryChoice } from "@/lib/scan-accessory-choice";
 import type { ScanCheckMode } from "@/components/warehouse/scan-prep-dialogs";
 import type { CaseChip } from "../case-chips";
+import type { ReturnConditionValue } from "../job-types";
 
 /** The chip's word for a choice: nothing chosen means the PM's plan decides each line's case. */
 export function caseChoiceWords(choice: ContainerChoice, cases: readonly CaseChip[]): string {
@@ -255,6 +256,53 @@ function CaseRow({ title, hint, sealed }: { title: string; hint: string; sealed?
       </span>
       {sealed && <Lock className="size-4 shrink-0 text-muted" aria-label="Sealed" />}
     </span>
+  );
+}
+
+/** The return condition received scans save as: the SAME state the Out list's link sets (one source). */
+export interface ConditionControl {
+  value: { condition: ReturnConditionValue; notes: string };
+  onChange: (next: { condition: ReturnConditionValue; notes: string }) => void;
+}
+
+const CONDITION_WORDS: Record<ReturnConditionValue, { title: string; hint: string }> = {
+  GOOD: { title: "Good", hint: "Back on the shelf" },
+  DAMAGED: { title: "Damaged", hint: "Comes off stock until repaired" },
+  MISSING: { title: "Missing", hint: "Comes off stock until found" },
+};
+
+/**
+ * The Out run bar (docs/designs/scanner-run-mode.md §6): `Condition ▾` is what the next received scans save as, so a
+ * bad return never means closing the camera. A bad condition offers a note, kept for the scans that follow.
+ */
+export function ReturnRunBar({ control }: { control: ConditionControl }) {
+  const { condition, notes } = control.value;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <RunChip name="Condition" value={CONDITION_WORDS[condition].title} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-64">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Received scans save as</DropdownMenuLabel>
+            </DropdownMenuGroup>
+            {(Object.keys(CONDITION_WORDS) as ReturnConditionValue[]).map((c) => (
+              <DropdownMenuItem key={c} onClick={() => control.onChange({ condition: c, notes: c === "GOOD" ? "" : notes })}>
+                <CaseRow title={CONDITION_WORDS[c].title} hint={CONDITION_WORDS[c].hint} />
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      {condition !== "GOOD" && (
+        <Input
+          aria-label="Return note" placeholder="What's wrong? (optional)" value={notes} maxLength={500}
+          onChange={(e) => control.onChange({ condition, notes: e.target.value })}
+        />
+      )}
+    </div>
   );
 }
 

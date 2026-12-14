@@ -46,6 +46,8 @@ export function useSmartScanner(d: {
   intercept?: (raw: string) => boolean;
   /** Prepped re-pack is on (the card shows the move's own entry). */
   repacking?: boolean;
+  /** The To pick Done card's `Deploy all n`. */
+  onDeployAll?: () => void;
 }) {
   const [lastTag, setLastTag] = useState("");
   const [dockOpen, setDockOpen] = useState(false);
@@ -77,6 +79,7 @@ export function useSmartScanner(d: {
       tray={d.tray}
       paused={d.paused ?? null}
       repacking={d.repacking}
+      onDeployAll={d.onDeployAll}
       onScan={onScan}
       onDismiss={() => setLastTag("")}
       onStageChange={(s) => { setLastTag(""); d.setStage(s); }}

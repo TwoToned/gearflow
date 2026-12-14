@@ -46,7 +46,7 @@ const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.on
  * entry's own `undo` / `action` unchanged, or moves the page to another stage.
  */
 export function SmartScanPanel({
-  orgId, projectId, projectNumber, projectName, stage, lastTag, latest, savedOffline, onScan, onDismiss, onStageChange, runBar, tray, paused, repacking,
+  orgId, projectId, projectNumber, projectName, stage, lastTag, latest, savedOffline, onScan, onDismiss, onStageChange, runBar, tray, paused, repacking, onDeployAll,
 }: {
   orgId: string | undefined;
   projectId: string;
@@ -69,6 +69,8 @@ export function SmartScanPanel({
   paused?: string | null;
   /** Prepped re-pack is on: a scan moves gear, so the card is the move's own entry, not the load-out read. */
   repacking?: boolean;
+  /** The Done card's `Deploy all n` (the Prepped stage's own verb, gate included); absent when nothing backs it. */
+  onDeployAll?: () => void;
 }) {
   const mode = STAGE_MODE[stage];
   const online = useOnline();
@@ -99,7 +101,7 @@ export function SmartScanPanel({
         <PanelBody
           result={result} mode={mode} lastTag={lastTag} latest={latest} projectNumber={projectNumber}
           card={cardKind(!!repacking, stale, online)}
-          onScan={onScan} onDismiss={onDismiss} onNext={() => onStageChange("prepped")}
+          onScan={onScan} onDismiss={onDismiss} onNext={() => onStageChange("prepped")} onDeployAll={onDeployAll}
           fullList={fullList || !isMobile} onToggleList={isMobile ? () => setFullList((v) => !v) : undefined}
         />
       )}
@@ -124,18 +126,18 @@ function RunHeader({ runBar, tray, paused }: { runBar?: ReactNode; tray?: ReactN
   );
 }
 
-function PanelBody({ result, mode, lastTag, latest, projectNumber, card, onScan, onDismiss, onNext, fullList, onToggleList }: {
+function PanelBody({ result, mode, lastTag, latest, projectNumber, card, onScan, onDismiss, onNext, onDeployAll, fullList, onToggleList }: {
   result: SmartScanResult; mode: SmartScanMode; lastTag: string; latest: ScanStripEntry | null; projectNumber: string | null;
   /** `live`: this tag's own read. `saved`: no signal, the scan is saved on this phone. `none`: the read is on its way.
    *  `entry`: the write's own strip entry (a re-pack move, which the load-out read can't word). */
   card: CardKind;
-  onScan: (tag: string) => void; onDismiss: () => void; onNext: () => void; fullList: boolean; onToggleList?: () => void;
+  onScan: (tag: string) => void; onDismiss: () => void; onNext: () => void; onDeployAll?: () => void; fullList: boolean; onToggleList?: () => void;
 }) {
   return (
     <>
       <ScanCard card={card} result={result} lastTag={lastTag} latest={latest} projectNumber={projectNumber} onScan={onScan} onDismiss={onDismiss} />
       {result.short && <p className="text-caption text-warn">Short {result.short.by} {result.short.modelName} for these dates.</p>}
-      {pickDone(result, mode) ? <DoneCard result={result} onNext={onNext} /> : <Progress result={result} mode={mode} />}
+      {pickDone(result, mode) ? <DoneCard result={result} onNext={onNext} onDeployAll={onDeployAll} /> : <Progress result={result} mode={mode} />}
       {mode === "pick" && <PickList result={result} full={fullList} onToggle={onToggleList} />}
       {result.truncated && <p className="text-caption text-muted">Some places weren&apos;t looked up (big job).</p>}
     </>
@@ -371,14 +373,16 @@ function Progress({ result, mode }: { result: SmartScanResult; mode: SmartScanMo
   );
 }
 
-function DoneCard({ result, onNext }: { result: SmartScanResult; onNext: () => void }) {
+/** To pick is done: scan the load-out on Prepped (the checked path), or send it all out now through the same gate. */
+function DoneCard({ result, onNext, onDeployAll }: { result: SmartScanResult; onNext: () => void; onDeployAll?: () => void }) {
   return (
     <section className="flex flex-col gap-2 rounded-[var(--r)] border border-ok/60 bg-ok-soft p-4">
       <p className="text-caption font-semibold text-ok">Ready to prep</p>
       <p className="text-reading-body font-semibold text-ink">All {result.progress.total} packed.</p>
       <p className="text-ui-text text-ink-2">{result.progress.cases > 0 ? `${result.progress.cases} cases. ` : ""}Nothing left to pick.</p>
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button variant="primary" size="sm" onClick={onNext}>Go to Prepped</Button>
+        {onDeployAll && result.progress.packed > 0 && <Button variant="line" size="sm" onClick={onDeployAll}>Deploy all {result.progress.packed}</Button>}
       </div>
     </section>
   );

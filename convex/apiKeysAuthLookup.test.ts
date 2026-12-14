@@ -4,6 +4,8 @@
 // round trip: the key (current secret or the old one in its rotation grace
 // window) plus the key's own org kill switch. It must answer exactly what the
 // two queries it replaced answered, read live, and stay service-only.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { convexTest, type TestConvex } from "convex-test";
 import { describe, test, expect } from "vitest";
 import schema from "./schema";
@@ -77,5 +79,47 @@ describe("apiKeys.authLookupByTokenHash", () => {
         { tokenHash: "hash-current" },
       ),
     ).rejects.toThrow();
+  });
+});
+
+// Perf follow-up (2026-12-14): `authLookupByTokenHash` showed p95 ~1.1 s on a
+// handful of slow calls. Each read it makes must be a point lookup on an index
+// whose FIRST field is the equality it filters by — never a scan or a filter
+// over the table — so its cost stays O(1) in the number of keys / orgs.
+function functionSource(src: string, startMarker: string): string {
+  const start = src.indexOf(startMarker);
+  expect(start, startMarker).toBeGreaterThanOrEqual(0);
+  // Up to the next top-level declaration.
+  const rest = src.slice(start + startMarker.length);
+  const end = rest.search(/\n(export |async function |function |const )/);
+  return src.slice(start, start + startMarker.length + (end === -1 ? rest.length : end));
+}
+
+describe("authLookupByTokenHash is index-only", () => {
+  const src = readFileSync(fileURLToPath(new URL("./apiKeys.ts", import.meta.url)), "utf8");
+  const bodies = [
+    functionSource(src, "async function findKeyByTokenHash("),
+    functionSource(src, "export const authLookupByTokenHash = query("),
+  ];
+
+  test("every table read goes through withIndex(...).unique(), with no scan, filter or collect", () => {
+    for (const body of bodies) {
+      const reads = body.match(/ctx\.db\s*\.query\(/g) ?? [];
+      const indexed = body.match(/\.withIndex\("by_[A-Za-z]+", \(q\) => q\.eq\(/g) ?? [];
+      expect(reads.length).toBeGreaterThan(0);
+      expect(indexed.length).toBe(reads.length);
+      expect(body).not.toMatch(/\.filter\(|\.collect\(|\.paginate\(|\.take\(/);
+    }
+  });
+
+  test("the indexes it names exist and lead with the field it looks up", () => {
+    const exported = JSON.parse((schema as unknown as { export(): string }).export()) as {
+      tables: { tableName: string; indexes: { indexDescriptor: string; fields: string[] }[] }[];
+    };
+    const idx = (table: string, name: string) =>
+      exported.tables.find((t) => t.tableName === table)?.indexes.find((i) => i.indexDescriptor === name)?.fields;
+    expect(idx("apiKeys", "by_tokenHash")?.[0]).toBe("tokenHash");
+    expect(idx("apiKeys", "by_previousTokenHash")?.[0]).toBe("previousTokenHash");
+    expect(idx("orgSettings", "by_organizationId")?.[0]).toBe("organizationId");
   });
 });

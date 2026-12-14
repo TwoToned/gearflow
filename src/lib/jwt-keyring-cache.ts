@@ -2,6 +2,7 @@ import "server-only";
 import type { Jwk } from "better-auth/plugins";
 import { prisma } from "@/lib/prisma";
 import { createTtlValueCache } from "@/lib/ttl-value-cache";
+import { reportAuthCacheLoad } from "@/lib/auth-cache-telemetry";
 
 /**
  * The JWT plugin's keyring (`jwt({ adapter })` in `src/lib/auth.ts`), served
@@ -45,9 +46,13 @@ export function toJwk(row: StoredJwk): Jwk {
   };
 }
 
+// One cache per PROCESS: both Better Auth instances (`auth`, `convexServiceSigner`)
+// and every Next module copy share it (`shareKey`, see ttl-value-cache.ts).
 const cache = createTtlValueCache<Jwk[]>({
   ttlMs: JWT_KEYRING_TTL_MS,
+  shareKey: "jwt-keyring",
   load: async () => (await prisma.jwks.findMany()).map(toJwk),
+  onLoad: reportAuthCacheLoad("jwt_keyring"),
 });
 
 export const cachedJwtKeyring = {

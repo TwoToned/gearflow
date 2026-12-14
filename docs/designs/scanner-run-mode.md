@@ -201,7 +201,12 @@ Each phase is shippable alone and keeps every existing dialog working when the c
    Ask card keeps its tick boxes (ticking the DEFAULT ones is `Defaults`). `All left behind` applies a reason to every
    DEFAULT left on the same card; `Every <model> on this job` skips the same accessory on the model's other lines still
    to pick it, once the gate settles.
-4. **The rest**: not on job, borrow, bin count, return condition, saved-scan review, stage verbs on the Done card.
+4. **The rest**: not on job, borrow, bin count, return condition, saved-scan review, stage verbs on the Done card. (built).
+   As built: the Out run bar's `Condition ▾` sets the page's one return check; the bin count is a stepper card; the To
+   pick Done card offers `Deploy all n` (secondary to `Go to Prepped`, which keeps the scanned load-out the checked
+   path). `Receive all n` is NOT on a Done card: the only "complete" moment before Out is "everything is out", where
+   receiving it all would undo the load-out; the floor's own `Receive all` stays the way to do that. Not on job, borrow
+   and saved-scan review were cards already (the queue in Phase 1, `GateHost` in Phase 3).
 5. **Remembering the run** (§6b: the per-user row and the org default), plus the iPad wide panel (§9).
    FEATUREDOCS/12 + CLAUDE.md are updated in every phase, not only this one.
 

@@ -239,15 +239,50 @@ by an `actions` field on the catalogue row.
 Phase 0 is useful on its own and is required by every later phase (the server side of notifications is the
 same whatever delivers them).
 
-## 12. Open decisions for the owner
+## 12. Keeping the web app and the phone app in parity
+
+**The default is parity by construction.** The app loads the live site (§3), so every screen, form, list
+and write is the SAME code on web, PWA, iOS and Android, shipped by the same deploy. There is no second UI to
+keep in step. What CAN drift is narrower, and each gets a mechanical guard rather than a reminder:
+
+| What can drift | Guard |
+|---|---|
+| A feature branches on platform | Lint: `@capacitor/*` imports and platform / user-agent checks are errors outside `src/lib/native/`. Features ask `useCapability(key)`, never "am I in the app?" |
+| A hardware feature with no web path | Every registry row declares `web`, `pwa`, `ios`, `android` support and either a `webFallback` or `absentOnWeb: { reason }`. A unit test fails on a row with neither (same pattern as the registry generator refusing an unreasoned `agentAccess: "denied"`) |
+| Nobody can see what works where | `pnpm run native:matrix` generates `docs/native-capabilities.generated.md` (capability × platform × min shell version × fallback) from the registry; CI fails if it is stale, like `api:registry:check` |
+| A new notification only reaches one channel | Events live only in the catalogue (§6.1); the bell, email, web push and native push all read it, and Settings → Notifications is built from it. A test asserts every event has copy, a deep link and a `resource` gate |
+| A deep link opens the site but not the app | `apple-app-site-association` / `assetlinks.json` path patterns are generated from `NAV` + record routes; the existing `nav.test.ts` drift test is extended so a new static route must match a link pattern or be listed as web-only with a reason |
+| The installed shell is older than the site | Bridge protocol is semver'd. `GET /api/native/config` returns `minShellVersion` and `recommendedShellVersion`; below min, the app shows one "Update Flow" screen; below recommended, capabilities that need newer plugins report unavailable and fall back (§5). A contract test runs the web app against a fake shell at the oldest supported version |
+| A phone-only layout bug | Already covered: the mobile compliance test and Playwright `mobile-chrome` / `mobile-safari` / `tablet` projects. Add a `shell` Playwright project (`?__shell=ios|android`, non-prod only) so shell-only UI (update screen, push prompt, native scan button) runs in CI |
+| Real-device behaviour (camera, push, NFC) | Per native release: a short scripted device smoke (Maestro, later a device farm) covering sign-in, push tap → deep link, scan, one write. Native releases are rare (only when plugins change), so this is cheap |
+| Silent breakage in the field | PostHog super-properties `platform` + `shellVersion`; capability calls log `capability_unavailable` / `capability_error`; a dashboard of feature use by platform and an alert on error spikes after a release |
+
+**Process, in the same PR as the feature** (R-5.2, added to the FEATUREDOCS/29 integration checklist when
+phase 1 lands):
+
+1. Does it touch phone hardware? Add or reuse a capability row with its fallback; regenerate the matrix.
+2. Does it notify anyone? Add a catalogue row (copy, audience, deep link, default channels).
+3. Does it add a route people will link to? Confirm the link-pattern test passes or mark it web-only.
+4. Does it need a newer shell? Set `minShellVersion` on the capability (never on the feature), and bump
+   `recommendedShellVersion` only when the store build is live.
+5. Phone layout: the existing mobile rules (DESIGN.md §15) already apply; nothing extra.
+
+**Two release trains, one contract.** Web ships continuously; the shell ships only when the native layer
+changes. The bridge protocol version and `docs/native-capabilities.generated.md` are the contract between
+them, so neither train waits on the other. If Flow ever adds a truly native screen (widgets, Live Activities,
+a watch app, an Expo companion), it reads the SAME API/MCP registry operations (`src/lib/api/registry.generated.ts`)
+rather than private endpoints, and gets a row in the matrix, so its parity is checked the same way.
+
+## 13. Open decisions for the owner
 
 1. First notification events (list in §6.1).
 2. APNs direct + FCM, or FCM for both.
 3. Store listing name / org (RVLT Labs?) and whether Binder should share the shell and bridge later.
 4. Native scanner engine: ZXing-C++ (recommended, keeps the one-engine rule) or ML Kit with an exception.
 5. One shell per environment, or one shell with a dev-only origin switch.
+6. Oldest shell version we support before forcing an update (suggest: the last two store releases).
 
-## 13. Risks
+## 14. Risks
 
 | Risk | Mitigation |
 |---|---|

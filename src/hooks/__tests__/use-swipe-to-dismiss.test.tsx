@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { shouldDismiss } from "@/hooks/use-swipe-to-dismiss";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 describe("shouldDismiss", () => {
   it("dismisses past 25% of the height (capped at 140px) or on a fast flick, never upward", () => {
@@ -53,24 +54,44 @@ function bodySwipe(el: Element, dy: number) {
 }
 
 describe("BottomSheet body swipe", () => {
-  it("a swipe down starting on a row in the middle of the sheet closes it, and does not tap the row", () => {
+  it("a swipe down starting on a row in the middle of the sheet closes it", () => {
+    // (That the lifted finger's REAL click is swallowed is proven with real touches in e2e/harness-mobile-gestures.)
     vi.useFakeTimers();
     const onOpenChange = vi.fn();
-    const onRow = vi.fn();
     render(
       <BottomSheet open onOpenChange={onOpenChange} title="More">
-        <button type="button" onClick={onRow}>
-          Assets
-        </button>
+        <button type="button">Assets</button>
       </BottomSheet>,
     );
-    const row = screen.getByRole("button", { name: "Assets" });
-    bodySwipe(row, 300);
-    fireEvent.click(row); // the lifted finger's click is swallowed
+    bodySwipe(screen.getByRole("button", { name: "Assets" }), 300);
     act(() => void vi.runAllTimers());
     expect(onOpenChange).toHaveBeenCalledWith(false);
-    expect(onRow).not.toHaveBeenCalled();
     vi.useRealTimers();
+  });
+
+  it("SheetContent (bottom and side) closes on a body swipe: its programmatic Close click is never swallowed", () => {
+    for (const [side, dx, dy] of [["bottom", 0, 300], ["right", 300, 0]] as const) {
+      vi.useFakeTimers();
+      const onOpenChange = vi.fn();
+      const { unmount } = render(
+        <Sheet open onOpenChange={onOpenChange}>
+          <SheetContent side={side}>
+            <SheetTitle>New container</SheetTitle>
+            <p>body</p>
+          </SheetContent>
+        </Sheet>,
+      );
+      const el = screen.getByText("body");
+      const t = (x: number, y: number) => ({ identifier: 1, clientX: x, clientY: y, target: el });
+      fireEvent.touchStart(el, { touches: [t(50, 100)] });
+      fireEvent.touchMove(el, { touches: [t(50 + Math.sign(dx) * 12, 100 + Math.sign(dy) * 12)] });
+      fireEvent.touchMove(el, { touches: [t(62 + dx, 112 + dy)] });
+      fireEvent.touchEnd(el, { touches: [] });
+      act(() => void vi.runAllTimers());
+      expect(onOpenChange, side).toHaveBeenCalledWith(false);
+      unmount();
+      vi.useRealTimers();
+    }
   });
 
   it("a short touch is still a tap, and a swipe that starts in a text field never drags", () => {

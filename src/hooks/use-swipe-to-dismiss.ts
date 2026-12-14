@@ -93,13 +93,18 @@ function follow(el: HTMLElement | null, direction: SwipeDirection, d: Drag, x: n
   if (el) setOffset(el, direction, d.d, false);
 }
 
-/** The lifted finger must not also tap whatever row the drag ended on. */
+/**
+ * The lifted finger must not also tap whatever row the drag ended on. Only a REAL (trusted) click is swallowed: the
+ * dismiss itself may be a programmatic `.click()` on the sheet's own Close (`SheetContent`), which must go through.
+ */
 function swallowNextClick() {
   const swallow = (ev: Event) => {
+    if (!ev.isTrusted) return;
     ev.stopPropagation();
     ev.preventDefault();
+    window.removeEventListener("click", swallow, { capture: true });
   };
-  window.addEventListener("click", swallow, { capture: true, once: true });
+  window.addEventListener("click", swallow, { capture: true });
   window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 400);
 }
 

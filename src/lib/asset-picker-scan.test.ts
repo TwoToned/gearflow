@@ -39,6 +39,12 @@ describe("resolvePickerScan — assigning", () => {
     expect(r.kind === "assigned" && r.assetTag).toBe("HS-002");
   });
 
+  it("matches a 12-digit UPC tag from the camera's 13-digit read", () => {
+    const slots: PickerSlot[] = [{ modelName: "Cable", availableAssets: [{ id: "u1", assetTag: "036000291452" }], selectedAssetId: "" }];
+    const r = resolvePickerScan(slots, "0036000291452");
+    expect(r.kind === "assigned" && r.assetTag).toBe("036000291452");
+  });
+
   it("tolerates the CR/LF an HID wedge appends", () => {
     expect(resolvePickerScan(headsetSlots(), "HS-001\r\n").kind).toBe("assigned");
   });

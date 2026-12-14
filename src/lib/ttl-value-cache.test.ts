@@ -62,3 +62,45 @@ describe("createTtlValueCache", () => {
     expect(await cache.get()).toEqual(["later"]);
   });
 });
+
+describe("createTtlValueCache shareKey + stats", () => {
+  it("returns the SAME cache for the same shareKey (one per process)", async () => {
+    const { resetSharedTtlValueCaches } = await import("./ttl-value-cache");
+    resetSharedTtlValueCaches();
+    const load = vi.fn().mockResolvedValue(1);
+    const a = createTtlValueCache({ ttlMs: 1000, load, shareKey: "k" });
+    const b = createTtlValueCache({ ttlMs: 1000, load: vi.fn(), shareKey: "k" });
+    expect(a).toBe(b);
+    await Promise.all([a.get(), b.get()]);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(createTtlValueCache({ ttlMs: 1000, load, shareKey: "other" })).not.toBe(a);
+    resetSharedTtlValueCaches();
+  });
+
+  it("counts hits, misses, joins and errors, and reports each load with the counts since the last", async () => {
+    const c = clock();
+    const onLoad = vi.fn();
+    let fail = false;
+    const cache = createTtlValueCache({
+      ttlMs: 10,
+      now: c.now,
+      onLoad,
+      load: () => (fail ? Promise.reject(new Error("x")) : Promise.resolve("v")),
+    });
+    await Promise.all([cache.get(), cache.get()]); // miss + joined
+    await cache.get(); // hit
+    await cache.get(); // hit
+    c.advance(10);
+    fail = true;
+    await cache.get(); // miss, error -> stale value
+    expect(cache.stats()).toEqual({ hits: 2, misses: 2, joined: 1, errors: 1 });
+    expect(onLoad).toHaveBeenCalledTimes(2);
+    expect(onLoad.mock.calls[0][0]).toMatchObject({ ok: true, first: true, since: { misses: 1, joined: 1, hits: 0 } });
+    expect(onLoad.mock.calls[1][0]).toMatchObject({ ok: false, first: false, since: { hits: 2, misses: 1, errors: 1 } });
+  });
+
+  it("a throwing onLoad never breaks the read", async () => {
+    const cache = createTtlValueCache({ ttlMs: 10, load: async () => 1, onLoad: () => { throw new Error("telemetry"); } });
+    expect(await cache.get()).toBe(1);
+  });
+});

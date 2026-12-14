@@ -54,6 +54,36 @@ const lookup = (t: T, value: string, mode: "pick" | "loadout" | "returns" | "loo
   t.withIdentity(asUser(orgId)).query(api.smartScan.lookup, { orgId, projectId: "p1", value, mode });
 
 describe("smartScan.lookup", () => {
+  test("the pick list shows each item's accessories under it, with their own counts", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("models", { id: "psu", organizationId: ORG, name: "Power lead", createdAt: NOW, updatedAt: NOW });
+      await ctx.db.insert("projectLineItems", line("lpsu", { modelId: "psu", quantity: 2, isKitChild: true, childKind: "ACCESSORY", parentLineItemId: "lxb", packedQuantity: 1 }));
+      await ctx.db.insert("projectLineItems", line("lgone", { modelId: "psu", quantity: 1, isKitChild: true, childKind: "ACCESSORY", parentLineItemId: "lxb", status: "CANCELLED" }));
+    });
+    const res = await lookup(t, "NOPE");
+    const xb = res.pickList.find((r) => r.lineItemId === "lxb");
+    expect(xb?.accessories).toEqual([{ lineItemId: "lpsu", name: "Power lead", done: 1, of: 2 }]);
+    expect(res.pickList.find((r) => r.lineItemId === "lcbl")?.accessories).toBeUndefined();
+    expect(res.pickList.some((r) => r.lineItemId === "lpsu")).toBe(false);
+  });
+
+  test("a kit's extras get one row named for the kit", async () => {
+    const t = makeT();
+    await seed(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("kits", { id: "k1", organizationId: ORG, name: "Foh rig", assetTag: "K-1", status: "AVAILABLE", createdAt: NOW, updatedAt: NOW } as never);
+      await ctx.db.insert("projectLineItems", line("lkit", { kitId: "k1", quantity: 1, sortOrder: 2 }));
+      await ctx.db.insert("projectLineItems", line("lmem", { modelId: "xb", quantity: 1, isKitChild: true, childKind: "KIT", parentLineItemId: "lkit", kitId: "k1" }));
+      await ctx.db.insert("projectLineItems", line("lext", { quantity: 1, isKitChild: true, childKind: "ACCESSORY", parentLineItemId: "lkit", description: "Spare clamp" }));
+    });
+    const res = await lookup(t, "NOPE");
+    const extras = res.pickList.find((r) => r.lineItemId === "lkit:extras");
+    expect(extras).toMatchObject({ name: "Foh rig extras", done: 0, of: 1 });
+    expect(extras?.accessories?.[0]).toMatchObject({ lineItemId: "lext", done: 0, of: 1 });
+  });
+
   test("a free unit of a wanted model packs, with progress and next up", async () => {
     const t = makeT();
     await seed(t);

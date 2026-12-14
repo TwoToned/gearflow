@@ -151,3 +151,13 @@ export function mostCommon(values: readonly (string | null | undefined)[]): stri
   }
   return best;
 }
+
+interface AccessoryLine { childKind?: string | null; parentLineItemId?: string | null; status?: string | null; quantity?: number | null }
+
+/** Live ACCESSORY child lines grouped under their parent line's id (a kit's extras sit under the kit line), bounded. */
+export function accessoriesByParent<L extends AccessoryLine>(lines: readonly L[], cap: number): Map<string, L[]> {
+  const by = new Map<string, L[]>();
+  const live = lines.filter((l) => l.childKind === "ACCESSORY" && l.parentLineItemId && l.status !== "CANCELLED" && (l.quantity ?? 0) > 0);
+  for (const l of live.slice(0, cap)) by.set(l.parentLineItemId!, [...(by.get(l.parentLineItemId!) ?? []), l]);
+  return by;
+}

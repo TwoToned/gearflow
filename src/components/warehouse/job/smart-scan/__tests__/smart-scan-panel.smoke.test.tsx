@@ -38,6 +38,15 @@ describe("SmartScanPanel", () => {
     expect(screen.getByText("Warehouse A / B2")).toBeTruthy();
   });
 
+  it("an item's accessories show under it in the pick list, each with its own count", () => {
+    const withAcc = [{ ...nextUp[0], accessories: [{ lineItemId: "a1", name: "Power lead", done: 1, of: 4 }] }];
+    RESULT = { identity: null, verdict: { kind: "unknown" }, progress, nextUp: withAcc, pickList: withAcc, short: null, truncated: false };
+    renderPanel();
+    const list = screen.getByRole("list", { name: "Accessories" });
+    expect(list.textContent).toContain("Power lead");
+    expect(list.textContent).toContain("1 of 4");
+  });
+
   it("Blocked: a swap hands its tag to the pipeline; Undo is the strip entry's own closure", async () => {
     const user = userEvent.setup();
     RESULT = {

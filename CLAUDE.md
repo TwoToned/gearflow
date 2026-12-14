@@ -1584,6 +1584,10 @@ once per click and adds no guard of its own; never derive a second reverse mutat
   `inline` in the panel; `Back to scanning` is `useCheckQueue.handBack` → `useScanPrep.holdBack` (the rest go back to
   `n to check`), `Skip` / scan-to-jump are the pure reorderings in `src/lib/check-run.ts`. A check-needing scan while a
   form is open is HELD, never replaces it. Toast position while a camera is open comes from `camera-open-store`.
+- **The scanner's Accessories chip is ONE rule** (plan Phase 3, `src/lib/scan-accessory-choice.ts`): it answers a pick
+  scan and pre-decides the deploy gate; never a second "which accessories" switch. The gate's `Every <model> on this
+  job` scope writes the existing `setAccessoryExcludedNative` per line (`use-leave-scope.ts`, one batch Undo), never a
+  new write. The deploy gate, `Deploy Verified Only` and kit confirm render through `GateHost` (card with a camera open).
 - **`page.tsx` must stay ≤ 800 lines** (`page-size.test.ts`, a real assertion, no ratchet): put logic in
   `components/warehouse/job/use-*` hooks and dialogs.
 - Phone: `StageActionBar` + `JobRowSheet`; the pinned dock is `PinnedAboveBottomNav` (shared with `BulkBar`); it publishes `--pinned-dock-h` and the shell `main` pads by it on a phone, so no page adds its own spacer.

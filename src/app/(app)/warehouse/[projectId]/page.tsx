@@ -39,9 +39,9 @@ import { truckLine } from "@/lib/warehouse-job-header";
 import { useRowVerbs } from "@/components/warehouse/job/use-row-verbs";
 import { needsYouIds } from "@/lib/warehouse-job-needs";
 import { CheckFlowSheet } from "@/components/warehouse/job/check-flow-sheet";
-import { DeployGateDialog } from "@/components/warehouse/job/deploy-gate-dialog";
-import { KitConfirmDialog } from "@/components/warehouse/job/kit-confirm-dialog";
-import { AccessoryVerifyDialog } from "@/components/warehouse/job/accessory-verify-dialog";
+import { GateHost } from "@/components/warehouse/job/gate-host";
+import { useLeaveScope } from "@/components/warehouse/job/use-leave-scope";
+import type { ScanAccessoryChoice } from "@/lib/scan-accessory-choice";
 import { AddInternalDialog } from "@/components/warehouse/job/add-internal-dialog";
 import { useAddInternal } from "@/components/warehouse/job/use-add-internal";
 import { AssetPickerDialog } from "@/components/warehouse/job/asset-picker-dialog";
@@ -116,6 +116,8 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
     window.history.replaceState(null, "", url);
   }, []);
   const [dockMode, setDockMode] = useState("prep");
+  // The run bar's Accessories chip: what a pick scan packs and what the deploy gate pre-decides (§5).
+  const [accessoryChoice, setAccessoryChoice] = useState<ScanAccessoryChoice>("ask");
   const scanInputRef = useRef<HTMLInputElement>(null);
   const deployScanInputRef = useRef<HTMLInputElement>(null);
   const returnScanInputRef = useRef<HTMLInputElement>(null);
@@ -164,8 +166,9 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   const durableRef = useRef<ReturnType<typeof useDurableScans>["durable"] | null>(null);
   const deploy = useDeployGate({
     projectId, lineItems, gates, mutations, warehouseWrites, stageActions, isManagerTier,
-    packAccessories: prep.handlePrepAccessoriesOnly, durableRef, setSelectedOut: move.setSelectedOut,
+    packAccessories: prep.handlePrepAccessoriesOnly, durableRef, setSelectedOut: move.setSelectedOut, accessoryChoice,
   });
+  const leaveScope = useLeaveScope(lineItems);
   const { durable, captureDeployScan, captureReturnScan, capturePrepScan } = useDurableScans({
     orgId, userId: scanSession?.user.id, projectId, versionId: project?.liveVersionId || "", lineItems, gates, scanFeedback,
     openAccessoryGateIfNeeded: deploy.openAccessoryGateIfNeeded, returnCheck,
@@ -179,7 +182,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   const newCase = useNewCaseByScan(projectId, cases, (id) => void caseScan.setCaseByScan(id));
   const scanPrep = useScanPrep({
     projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate: move.invalidate,
-    clearAccessoryVerification: gates.clearAccessoryVerification, scanInputRef, prompts,
+    clearAccessoryVerification: gates.clearAccessoryVerification, scanInputRef, prompts, accessoryChoice,
   });
   const addInternal = useAddInternal(projectId, move.invalidate);
   const overbookedMap = useWarehouseOverbooked(orgId, projectId, lineItems);
@@ -234,6 +237,13 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   // To pick: offline Pick scans saved on this phone (op `prep`) sit above the live pipeline's own entries.
   const pickStrip = [...intakeToStripEntries(durable.entries.filter((e) => e.operation === "prep"), durable.retry), ...pick.scan.entries];
   const stageEntries = stage === "pick" ? pickStrip : stage === "returned" ? stages.returnedScan.entries : repack.on ? repack.entries : durableStrip;
+  // The deploy-side questions: dialogs with the camera closed, cards in its panel with it open.
+  const gateHost = (variant: "dialog" | "card") => (
+    <GateHost
+      variant={variant} gates={gates} deploy={deploy} leaveScope={leaveScope} accessoryChoice={accessoryChoice} durable={durable}
+      kit={{ projectId, lineItems, mutations, checkFlow, check: returnCheck, invalidate: move.invalidate }}
+    />
+  );
   // The smart scanner: the camera's live panel over the SAME scan path the dock uses (FEATUREDOCS/12).
   const smart = useSmartScanner({
     orgId, projectId, projectNumber: project?.projectNumber ? String(project.projectNumber).replace(/^#/, "") : null,
@@ -245,6 +255,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
         <ScanRunBar
           cases={caseChips} choice={cases.activeContainerId} newCase={newCase}
           onChoose={(next) => (next ? void caseScan.setCaseByScan(next) : cases.handleSelectContainer(next))}
+          accessories={{ choice: accessoryChoice, onChoose: setAccessoryChoice }}
           checks={{
             mode: scanPrep.scanCheckMode, onMode: scanPrep.setScanCheckMode, toCheck: scanPrep.toCheck, held: scanPrep.scanBatch.length,
             running: checkFlow.running, onRun: scanPrep.finishScanBatch,
@@ -252,9 +263,9 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
           }}
         />
       )
-      : stage === "prepped" ? <RepackRunBar cases={caseChips} on={repack.on} target={repack.target} onChoose={repack.choose} /> : undefined,
+      : stage === "prepped" ? <RepackRunBar cases={caseChips} on={repack.on} target={repack.target} onChoose={repack.choose} accessories={{ choice: accessoryChoice, onChoose: setAccessoryChoice }} /> : undefined,
     repacking: repack.on,
-    tray: <>{checkForm(true)}<ScanPromptHost variant="card" prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} repack={repack} /></>,
+    tray: <>{checkForm(true)}{gateHost("card")}<ScanPromptHost variant="card" prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} repack={repack} /></>,
     paused: pauseWords(prompts.paused, checkFlow.running ? (checkFlow.inRun ? "run" : "single") : null),
     onPausedRead: () => scanFeedback.play("info", { label: "Paused", outcome: "Answer the question to keep scanning" }),
     intercept: (raw) => stage === "pick" && newCase.takeTag(raw),
@@ -332,7 +343,6 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
     pick: unitsIn(items.pickPrepItems, "pick"), prepped: unitsIn(items.preppedItems, "prepped"), out: unitsIn(items.checkedOutItems, "out"),
     returned: unitsIn(items.returnedItems, "returned"), deprepped: unitsIn(items.deprepedItems, "deprepped"),
   };
-  const gate = gates.accessoryGate;
   return (
     <RequirePermission resource="warehouse" action="read">
     <PackIntoContext.Provider value={packInto}>
@@ -419,24 +429,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
       )}
       </JobCard>
 
-      {gates.kitConfirm && (
-        <KitConfirmDialog
-          kit={gates.kitConfirm} onClose={gates.closeKitConfirm} durable={durable} projectId={projectId} lineItems={lineItems}
-          mutations={mutations} checkFlow={checkFlow} check={returnCheck} invalidate={move.invalidate}
-        />
-      )}
-      {gate && (
-        <DeployGateDialog
-          rows={[...gate.missingDefaults, ...gate.missingOptionals].map((m) => ({
-            id: m.accessoryLineItemId, name: m.accessoryName, parentName: m.parentName, tier: m.tier, officeNote: m.officeNote,
-          }))}
-          onConfirm={deploy.confirmAccessoryGate}
-          onCancel={() => gates.setAccessoryGate(null)}
-        />
-      )}
-      {gates.accessoryVerifyConfirm && (
-        <AccessoryVerifyDialog confirm={gates.accessoryVerifyConfirm} onClose={() => gates.setAccessoryVerifyConfirm(null)} durable={durable} runCheckOut={deploy.runCheckOut} />
-      )}
+      {!smart.cameraOpen && gateHost("dialog")}
       {/* With the camera open the same question is a card in its panel (`smart.tray`), never a dialog over it. */}
       {!smart.cameraOpen && <ScanPromptHost variant="dialog" prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} repack={repack} />}
       <AddInternalDialog

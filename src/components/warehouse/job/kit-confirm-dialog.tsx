@@ -2,7 +2,7 @@
 
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PromptFrame, type PromptVariant } from "@/components/warehouse/prompt-frame";
 import { showError } from "@/lib/show-error";
 import { prepItemsBatch, prepKitsBatch } from "@/server/check-records";
 import type { LineItem } from "@/components/warehouse/warehouse-types";
@@ -16,8 +16,9 @@ type Durable = ReturnType<typeof useDurableScanIntake>;
  * durable (scan) operation reviews instead of writing, so the saved scan's payload stays the one source.
  */
 export function KitConfirmDialog({
-  kit, onClose, durable, projectId, lineItems, mutations, checkFlow, check, invalidate,
+  kit, onClose, durable, projectId, lineItems, mutations, checkFlow, check, invalidate, variant = "dialog",
 }: {
+  variant?: PromptVariant;
   kit: KitConfirmState;
   onClose: () => void;
   durable: Durable;
@@ -65,22 +66,20 @@ export function KitConfirmDialog({
     onClose();
   };
   return (
-    <Dialog open onOpenChange={() => onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{kit.action === "deploy" ? "Prep without full verification?" : "Return without full verification?"}</DialogTitle>
-        </DialogHeader>
-        <p className="text-ui-text text-muted">
-          <span className="font-medium text-ink">{kit.kitName}</span> has{" "}
-          <span className="font-medium text-ink tabular-nums">{kit.verifiedCount}/{kit.totalCount}</span>{" "}
-          items verified. You can {verb.toLowerCase()} only the verified items, or {verb.toLowerCase()} everything.
-        </p>
-        <DialogFooter className="flex-col sm:flex-row gap-2">
+    <PromptFrame
+      variant={variant}
+      title={kit.action === "deploy" ? "Prep without full verification?" : "Return without full verification?"}
+      description={<><span className="font-medium text-ink">{kit.kitName}</span> has{" "}
+        <span className="font-medium text-ink tabular-nums">{kit.verifiedCount}/{kit.totalCount}</span>{" "}
+        items verified. You can {verb.toLowerCase()} only the verified items, or {verb.toLowerCase()} everything.</>}
+      onDismiss={onClose}
+      footer={
+        <>
           <Button variant="line" size="sm" onClick={() => onClose()}>Cancel</Button>
           {kit.verifiedCount > 0 && <Button variant="line" size="sm" onClick={verifiedOnly}>{verb} Verified ({kit.verifiedCount})</Button>}
           <Button size="sm" onClick={everything}>{verb} All ({kit.totalCount})</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    />
   );
 }

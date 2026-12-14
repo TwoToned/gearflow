@@ -8,6 +8,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ContainerChoice } from "@/lib/warehouse-container-choice";
+import { ACCESSORY_CHOICE_WORDS, type ScanAccessoryChoice } from "@/lib/scan-accessory-choice";
 import type { ScanCheckMode } from "@/components/warehouse/scan-prep-dialogs";
 import type { CaseChip } from "../case-chips";
 
@@ -24,13 +25,15 @@ export function caseChoiceWords(choice: ContainerChoice, cases: readonly CaseChi
  * job's cases and their packed counts, sealed cases locked (choosing one asks to unseal), and `+ New case`: a name, or
  * the next scan of a case's tag.
  */
-export function ScanRunBar({ cases, choice, onChoose, newCase, checks }: {
+export function ScanRunBar({ cases, choice, onChoose, newCase, checks, accessories }: {
   cases: readonly CaseChip[];
   choice: ContainerChoice;
   onChoose: (next: ContainerChoice) => void;
   newCase: NewCaseControl;
   /** The Checks chip (Phase 2): the page's own check timing and Check only. */
   checks?: ChecksControl;
+  /** The Accessories chip (Phase 3). */
+  accessories?: AccessoriesControl;
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -61,6 +64,7 @@ export function ScanRunBar({ cases, choice, onChoose, newCase, checks }: {
           </DropdownMenuContent>
         </DropdownMenu>
         {checks && <ChecksChip checks={checks} />}
+        {accessories && <AccessoriesChip control={accessories} stage="pick" />}
       </div>
       {newCase.open && <NewCaseForm control={newCase} />}
       {checks && <HeldLine checks={checks} />}
@@ -161,11 +165,13 @@ function repackWords(on: boolean, target: string | null | undefined, cases: read
  * (the default) keeps a scan sending gear out; a re-pack choice makes a scan move it into that case instead. It never
  * reads the To pick case, so a case left chosen there can't turn load-out scans into moves.
  */
-export function RepackRunBar({ cases, on, target, onChoose }: {
+export function RepackRunBar({ cases, on, target, onChoose, accessories }: {
   cases: readonly CaseChip[];
   on: boolean;
   target: string | null | undefined;
   onChoose: (next: RepackChoice) => void;
+  /** The SAME Accessories chip as To pick: on Prepped it pre-decides the deploy gate. */
+  accessories?: AccessoriesControl;
 }) {
   return (
     <div className="flex flex-wrap gap-2">
@@ -194,7 +200,49 @@ export function RepackRunBar({ cases, on, target, onChoose }: {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {accessories && <AccessoriesChip control={accessories} stage="prepped" />}
     </div>
+  );
+}
+
+/** The run's Accessories chip (docs/designs/scanner-run-mode.md §5): one setting for picking AND the deploy gate. */
+export interface AccessoriesControl {
+  choice: ScanAccessoryChoice;
+  onChoose: (next: ScanAccessoryChoice) => void;
+}
+
+const ACCESSORY_HINTS: Record<"pick" | "prepped", Record<ScanAccessoryChoice, string>> = {
+  pick: {
+    ask: "Ask on each item with accessories",
+    defaults: "Pack the standard ones, leave optional",
+    all: "Pack every accessory",
+    item: "Pack the item alone",
+  },
+  prepped: {
+    ask: "Ask about any not packed",
+    defaults: "Leave optional ones without asking",
+    all: "Start every one on Pack now",
+    item: "Start every one on Leave",
+  },
+};
+
+function AccessoriesChip({ control, stage }: { control: AccessoriesControl; stage: "pick" | "prepped" }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <RunChip name="Accessories" value={ACCESSORY_CHOICE_WORDS[control.choice]} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-64">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{stage === "pick" ? "When an item has accessories" : "Accessories not packed at load-out"}</DropdownMenuLabel>
+        </DropdownMenuGroup>
+        {(Object.keys(ACCESSORY_CHOICE_WORDS) as ScanAccessoryChoice[]).map((c) => (
+          <DropdownMenuItem key={c} onClick={() => control.onChoose(c)}>
+            <CaseRow title={ACCESSORY_CHOICE_WORDS[c]} hint={ACCESSORY_HINTS[stage][c]} />
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

@@ -198,7 +198,9 @@ export const EXCLUDED = {
   // registered MCP OAuth clients (RFC 7591) — no `organizationId` column at
   // all, same posture as Better Auth's own client/session tables: platform
   // infrastructure a single org export cannot meaningfully restore or scope.
-  platform: ["siteSettings", "sentEmails", "organizations", "systemFlags", "oauthClients"],
+  // posthogExportCursors is the audit-log → PostHog exporter's own cursor
+  // (convex/posthogExport.ts): one platform-global row, no organizationId.
+  platform: ["siteSettings", "sentEmails", "organizations", "systemFlags", "oauthClients", "posthogExportCursors"],
   // Ephemeral / live-only presence + preferences — no restore value.
   // apiIdempotency is the API/MCP replay ledger: short-lived dedup rows whose
   // `result` blobs are cached copies of data the real tables already hold.
@@ -307,7 +309,8 @@ export const CLASSIFIED_TABLES: string[] = [...EXPORTED_TABLES, ...EXCLUDED_TABL
 // requires; has its own by_organizationId index).
 // Job types: +1 — jobTypes (DIRECT, an org's renamed / removed / added job types; has its own
 // by_organizationId index).
-export const EXPECTED_TABLE_COUNT = 137;
+// PostHog export (#1539): +1 — posthogExportCursors (EXCLUDED/platform, the exporter's cursor).
+export const EXPECTED_TABLE_COUNT = 138;
 
 /**
  * Assert the classification is internally consistent (no dupes, expected total).

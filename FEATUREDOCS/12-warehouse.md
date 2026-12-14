@@ -253,6 +253,14 @@ camera's slot (`shellPanel`), so either camera gives the same live card. Rules:
   The To pick Done card adds `Deploy all n` beside `Go to Prepped`: the Prepped stage's own `Deploy all` (the accessory
   gate, as cards, included), nothing new behind it. Not on this job, borrow from a kit and the deploy gate's saved-scan
   review were already cards (Phases 1 and 3).
+- **Remembering the run** (the plan's Phase 5). The Checks chip and the Accessories chip are remembered per member per org
+  in `userScanPreferences` (one row, ids from the verified token; `convex/userScanPreferences.ts`, `get` / `setNative`,
+  one audit row per change with before / after), never `localStorage`. Which value a chip starts on is ONE pure rule,
+  `src/lib/scan-run-settings.ts`: check timing = the member's own, else `Ask`; Accessories = the member's own, else the
+  org's `scanAccessoryDefault` (Settings → Assets → Scanner, absent = `Ask`), and the chip's `Use the office default`
+  clears the member's own. A change shows at once and saves in the background (`useScanRunSettings`); a failed save
+  only means it isn't remembered. The active case and `Check only` are deliberately not remembered. On an iPad (the
+  side-by-side camera layout, from 800px) the panel column is 360–420px.
 
 ## Lifecycle Flow
 

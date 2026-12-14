@@ -207,7 +207,10 @@ Each phase is shippable alone and keeps every existing dialog working when the c
    path). `Receive all n` is NOT on a Done card: the only "complete" moment before Out is "everything is out", where
    receiving it all would undo the load-out; the floor's own `Receive all` stays the way to do that. Not on job, borrow
    and saved-scan review were cards already (the queue in Phase 1, `GateHost` in Phase 3).
-5. **Remembering the run** (§6b: the per-user row and the org default), plus the iPad wide panel (§9).
+5. **Remembering the run** (§6b: the per-user row and the org default), plus the iPad wide panel (§9) (built). As built:
+   `userScanPreferences` (one row per org + user, an audit row per change), the org default in Settings → Assets →
+   Scanner, `Use the office default` on the Accessories chip; the iPad panel column is 360–420px. The check timing
+   uses the toolbar's own words (`Ask` / `As I scan` / `Bulk after`) and has no org default (none was decided).
    FEATUREDOCS/12 + CLAUDE.md are updated in every phase, not only this one.
 
 Testing per phase: jsdom smoke tests that open the camera with the panel and drive each card; a Playwright phone run of a

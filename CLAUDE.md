@@ -1596,6 +1596,9 @@ once per click and adds no guard of its own; never derive a second reverse mutat
   scan and pre-decides the deploy gate; never a second "which accessories" switch. The gate's `Every <model> on this
   job` scope writes the existing `setAccessoryExcludedNative` per line (`use-leave-scope.ts`, one batch Undo), never a
   new write. The deploy gate, `Deploy Verified Only` and kit confirm render through `GateHost` (card with a camera open).
+- **The scanner's remembered chips are ONE row and ONE rule** (plan Phase 5): `userScanPreferences` (per org + user, ids from
+  the token, audited) and `src/lib/scan-run-settings.ts` (own choice, else the org's `scanAccessoryDefault`, else `Ask`).
+  Never `localStorage`; the active case and `Check only` are not remembered.
 - **`page.tsx` must stay ≤ 800 lines** (`page-size.test.ts`, a real assertion, no ratchet): put logic in
   `components/warehouse/job/use-*` hooks and dialogs.
 - Phone: `StageActionBar` + `JobRowSheet`; the pinned dock is `PinnedAboveBottomNav` (shared with `BulkBar`); it publishes `--pinned-dock-h` and the shell `main` pads by it on a phone, so no page adds its own spacer.

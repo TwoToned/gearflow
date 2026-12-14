@@ -354,4 +354,70 @@ test.describe("harness: the scanner run on a phone", () => {
     await expect(page.getByRole("toolbar", { name: "Job stage" }).getByRole("button", { name: /^1 Returned$/ })).toBeVisible({ timeout: 30000 });
     await expect(page.getByText(/Received scans save as/)).toContainText("damaged");
   });
+
+  test("the run's chips are remembered for the user, start on the office default, and the iPad panel is wider", async ({ page: desk, browser }) => {
+    test.setTimeout(300_000);
+    const unique = Date.now();
+    const modelR = `Mem Spot ${unique}`;
+
+    await registerNewUser(desk, harnessUser("scanmem"));
+    await createOrgSkipAll(desk, `Scanner Mem ${unique}`);
+    // The office default: Settings → Assets → Scanner.
+    await desk.goto("/settings/assets");
+    await desk.getByLabel("Accessories on a pick scan").click();
+    await desk.getByRole("option", { name: /^Defaults/ }).click();
+    await desk.getByRole("button", { name: "Save changes" }).click();
+    await expect(desk.getByText("Settings saved")).toBeVisible({ timeout: 20000 });
+    await createModel(desk, modelR);
+    await createAssetTag(desk, modelR);
+    const projectId = await createProject(desk, `Scanner Mem ${unique}`, `SM-${unique}`);
+    await addModelLineItem(desk, projectId, modelR);
+
+    const { defaultBrowserType: _webkit, ...iphone } = devices["iPhone 13"];
+    const phone = await browser.newContext({ ...iphone, storageState: await desk.context().storageState() });
+    const page = await phone.newPage();
+    await page.addInitScript(FAKE_CAMERA);
+    await page.goto(`/warehouse/${projectId}?stage=pick`);
+    await page.getByRole("button", { name: "Scan gear to prep" }).click();
+    let cam = page.getByRole("dialog");
+    // No choice of their own yet: the office default, and no way "back" to it.
+    await cam.getByRole("button", { name: "Accessories: Defaults. Change" }).click({ timeout: 30000 });
+    await expect(page.getByText("Use the office default")).toHaveCount(0);
+    await page.getByRole("menuitem", { name: /^Item only/ }).click();
+    await cam.getByRole("button", { name: "Checks: Ask. Change" }).click();
+    await page.getByRole("menuitem", { name: /^Bulk after/ }).click();
+    await expect(cam.getByRole("button", { name: "Checks: Bulk after. Change" })).toBeVisible();
+
+    // Remembered across a reload (a fresh page, the same user).
+    await page.getByRole("button", { name: /close/i }).first().click();
+    await page.reload();
+    await page.getByRole("button", { name: "Scan gear to prep" }).click();
+    cam = page.getByRole("dialog");
+    await expect(cam.getByRole("button", { name: "Accessories: Item only. Change" })).toBeVisible({ timeout: 30000 });
+    await expect(cam.getByRole("button", { name: "Checks: Bulk after. Change" })).toBeVisible();
+
+    // Back to the office default.
+    await cam.getByRole("button", { name: "Accessories: Item only. Change" }).click();
+    await page.getByRole("menuitem", { name: /^Use the office default/ }).click();
+    await expect(cam.getByRole("button", { name: "Accessories: Defaults. Change" })).toBeVisible();
+    await page.screenshot({ path: "test-results/scanner-mem-phone.png" });
+
+    // iPad (portrait, side-by-side layout): the panel column is 360–420px.
+    const { defaultBrowserType: _w2, ...ipad } = devices["iPad Pro 11"];
+    const tablet = await browser.newContext({ ...ipad, storageState: await desk.context().storageState() });
+    const pad = await tablet.newPage();
+    await pad.addInitScript(FAKE_CAMERA);
+    await pad.goto(`/warehouse/${projectId}?stage=pick`);
+    await pad.getByRole("button", { name: "Scan gear to prep" }).click();
+    const panel = pad.getByRole("dialog").getByRole("button", { name: "Accessories: Defaults. Change" });
+    await expect(panel).toBeVisible({ timeout: 30000 });
+    const width = await panel.evaluate((el) => {
+      let n: HTMLElement | null = el as HTMLElement;
+      while (n && !(n.parentElement && getComputedStyle(n.parentElement).display === "grid")) n = n.parentElement;
+      return n ? n.getBoundingClientRect().width : 0;
+    });
+    expect(width).toBeGreaterThanOrEqual(360);
+    expect(width).toBeLessThanOrEqual(421);
+    await pad.screenshot({ path: "test-results/scanner-mem-ipad.png" });
+  });
 });

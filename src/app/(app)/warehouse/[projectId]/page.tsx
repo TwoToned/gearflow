@@ -41,7 +41,7 @@ import { needsYouIds } from "@/lib/warehouse-job-needs";
 import { CheckFlowSheet } from "@/components/warehouse/job/check-flow-sheet";
 import { GateHost } from "@/components/warehouse/job/gate-host";
 import { useLeaveScope } from "@/components/warehouse/job/use-leave-scope";
-import type { ScanAccessoryChoice } from "@/lib/scan-accessory-choice";
+import { useScanRunSettings } from "@/components/warehouse/job/use-scan-run-settings";
 import { AddInternalDialog } from "@/components/warehouse/job/add-internal-dialog";
 import { useAddInternal } from "@/components/warehouse/job/use-add-internal";
 import { AssetPickerDialog } from "@/components/warehouse/job/asset-picker-dialog";
@@ -116,8 +116,6 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
     window.history.replaceState(null, "", url);
   }, []);
   const [dockMode, setDockMode] = useState("prep");
-  // The run bar's Accessories chip: what a pick scan packs and what the deploy gate pre-decides (§5).
-  const [accessoryChoice, setAccessoryChoice] = useState<ScanAccessoryChoice>("ask");
   const scanInputRef = useRef<HTMLInputElement>(null);
   const deployScanInputRef = useRef<HTMLInputElement>(null);
   const returnScanInputRef = useRef<HTMLInputElement>(null);
@@ -128,6 +126,14 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   const { data: activeOrg } = useActiveOrganization();
   const { data: scanSession } = useSession();
   const orgId = activeOrg?.id;
+  // The run's remembered chips (§6b): check timing and Accessories (what a pick scan packs and what the deploy gate
+  // pre-decides), per user; the accessory default per org.
+  const runSettings = useScanRunSettings(orgId);
+  const accessoryChoice = runSettings.accessoryChoice;
+  const accessoriesControl = {
+    choice: accessoryChoice, onChoose: runSettings.setAccessoryChoice,
+    office: { choice: runSettings.officeDefault, onUse: runSettings.ownAccessoryChoice ? runSettings.useOfficeDefault : undefined },
+  };
   const { isAuthenticated: authed } = useConvexAuth();
   const canUndoPrep = useCanDo("warehouse", "check_out"); // de-prep (the reverse of a prep) needs check_out
   const { role: currentRole } = useCurrentRole();
@@ -183,6 +189,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   const scanPrep = useScanPrep({
     projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate: move.invalidate,
     clearAccessoryVerification: gates.clearAccessoryVerification, scanInputRef, prompts, accessoryChoice,
+    checkTiming: { mode: runSettings.checkMode, onChange: runSettings.setCheckMode },
   });
   const addInternal = useAddInternal(projectId, move.invalidate);
   const overbookedMap = useWarehouseOverbooked(orgId, projectId, lineItems);
@@ -258,7 +265,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
         <ScanRunBar
           cases={caseChips} choice={cases.activeContainerId} newCase={newCase}
           onChoose={(next) => (next ? void caseScan.setCaseByScan(next) : cases.handleSelectContainer(next))}
-          accessories={{ choice: accessoryChoice, onChoose: setAccessoryChoice }}
+          accessories={accessoriesControl}
           checks={{
             mode: scanPrep.scanCheckMode, onMode: scanPrep.setScanCheckMode, toCheck: scanPrep.toCheck, held: scanPrep.scanBatch.length,
             running: checkFlow.running, onRun: scanPrep.finishScanBatch,
@@ -267,7 +274,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
         />
       )
       : stage === "out" ? <ReturnRunBar control={{ value: returnCheck, onChange: setReturnCheck }} />
-      : stage === "prepped" ? <RepackRunBar cases={caseChips} on={repack.on} target={repack.target} onChoose={repack.choose} accessories={{ choice: accessoryChoice, onChoose: setAccessoryChoice }} /> : undefined,
+      : stage === "prepped" ? <RepackRunBar cases={caseChips} on={repack.on} target={repack.target} onChoose={repack.choose} accessories={accessoriesControl} /> : undefined,
     repacking: repack.on,
     // The Prepped stage's own `Deploy all` (accessory gate included): nothing new behind it.
     onDeployAll: () => stages.preppedActions.find((a) => a.key === "deploy")?.run(),

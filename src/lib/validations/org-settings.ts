@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SCAN_ACCESSORY_CHOICES } from "@/lib/scan-accessory-choice";
 
 import { QUOTE_VALIDITY_BOUNDS } from "@/lib/quote-validity";
 import { isCountryEnabled } from "@/lib/countries";
@@ -97,3 +98,5 @@ export const crewTimeSettingsSchema = z.object({
   callReminderEnabled: z.boolean().optional(),
 }).strict();
 
+/** Scanner run (plan §6b): the org's default for the scanner's Accessories chip. One list, `SCAN_ACCESSORY_CHOICES`. */
+export const scanAccessoryDefaultSchema = z.enum(SCAN_ACCESSORY_CHOICES);

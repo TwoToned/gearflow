@@ -1,4 +1,5 @@
 import type { ProjectStatusAutomationSettings } from "@/lib/project-status-automation";
+import type { ScanAccessoryChoice } from "@/lib/scan-accessory-choice";
 import type { OrgSSOSettings } from "@/lib/sso-types";
 import type { IncrementReset } from "@/lib/project-number";
 import type { OrgJoinPolicy } from "@/lib/org-join-policy";
@@ -133,4 +134,7 @@ export interface OrgSettings {
   projectStatusAutomation?: ProjectStatusAutomationSettings;
   /** Work-layer Phase 4 (#1246) — crew planner confirmation-layer settings. */
   crewTime?: CrewTimeSettings;
+  /** Scanner run (plan §6b): what the scanner's Accessories chip starts on for a member who has not chosen.
+   *  Absent = `ask`. A member's own choice (`userScanPreferences`) wins. */
+  scanAccessoryDefault?: ScanAccessoryChoice;
 }

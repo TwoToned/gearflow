@@ -25,7 +25,7 @@ import {
   DEFAULT_INVOICE_NUMBER_INCREMENT_RESET,
   DEFAULT_INVOICE_NUMBER_INCREMENT_PADDING,
 } from "@/lib/invoice-number";
-import { orgDocumentSettingsSchema, projectStatusAutomationSchema, crewTimeSettingsSchema } from "@/lib/validations/org-settings";
+import { orgDocumentSettingsSchema, projectStatusAutomationSchema, crewTimeSettingsSchema, scanAccessoryDefaultSchema } from "@/lib/validations/org-settings";
 import { DEFAULT_QUOTE_VALIDITY_DAYS } from "@/lib/quote-validity";
 import { DEFAULT_PAYMENT_TERMS_DAYS } from "@/lib/invoice-terms";
 import type { OrgSettings, TestTagSettings } from "@/lib/org-settings-types";
@@ -105,6 +105,10 @@ export async function updateOrganization(data: {
     if (!parsed.success) {
       throw new Error(`Crew & time settings: ${parsed.error.issues[0]?.message ?? "invalid"}`);
     }
+  }
+
+  if (data.settings.scanAccessoryDefault !== undefined && !scanAccessoryDefaultSchema.safeParse(data.settings.scanAccessoryDefault).success) {
+    throw new Error("Scanner accessories default: choose Ask, Defaults, All or Item only");
   }
 
   const existingSettings = await readOrgSettingsBlob(organizationId);

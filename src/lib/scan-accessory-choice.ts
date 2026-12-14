@@ -3,13 +3,22 @@
  * accessories packs, and what the deploy gate pre-decides on Prepped. Pure, so the chip, the pick path and the gate
  * read ONE rule. `ask` keeps today's question.
  */
-export type ScanAccessoryChoice = "ask" | "defaults" | "all" | "item";
+export const SCAN_ACCESSORY_CHOICES = ["ask", "defaults", "all", "item"] as const;
+export type ScanAccessoryChoice = (typeof SCAN_ACCESSORY_CHOICES)[number];
 
 export const ACCESSORY_CHOICE_WORDS: Record<ScanAccessoryChoice, string> = {
   ask: "Ask",
   defaults: "Defaults",
   all: "All",
   item: "Item only",
+};
+
+/** What each choice means on a pick scan: the chip's hints, and the office default's in Settings → Assets. */
+export const ACCESSORY_PICK_HINTS: Record<ScanAccessoryChoice, string> = {
+  ask: "Ask on each item with accessories",
+  defaults: "Pack the standard ones, leave optional",
+  all: "Pack every accessory",
+  item: "Pack the item alone",
 };
 
 interface PickOption { optional: boolean; assetIds: string[] }

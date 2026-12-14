@@ -186,8 +186,8 @@ importers:
         specifier: ^1.453.0
         version: 1.455.4(@types/react@19.3.3)(react@19.3.1)
       posthog-node:
-        specifier: ^5.52.1
-        version: 5.52.1
+        specifier: ^6.9.0
+        version: 6.9.0
       qrcode:
         specifier: ^1.5.4
         version: 1.5.4
@@ -2418,6 +2418,9 @@ packages:
   '@posthog/core@1.69.2':
     resolution: {integrity: sha512-toMfPKklwLW+a4ZY3/EzM3GNMVXmk2ylGb8NPJXRH4igXMoI8wgNL2jqXOiglWAXqFBLZGYFN1oQx6LVmUTxTg==}
 
+  '@posthog/core@1.73.0':
+    resolution: {integrity: sha512-6yTdmJndp9E5xWzjOeuLErAFlxvEdQQGwgnmXcZKx/lAwrULKVYNLYGmVtYU1oaCQystfnP92lUdxHDANlQc0A==}
+
   '@posthog/nextjs-config@1.12.2':
     resolution: {integrity: sha512-U5aZcbUn7onR87MWyAaET52HZtOiMWWIMNYZPsPGzOx8nslCdXyMpQId2B98kkrJN0J7KzXThjKZgEXVr/fPDA==}
     engines: {node: ^20.20.0 || >=22.22.0}
@@ -2430,6 +2433,9 @@ packages:
 
   '@posthog/types@1.427.2':
     resolution: {integrity: sha512-86GJtdFt7zkk6tDpCFKfxyTtuXyLpiWPmTn5nlLDGlxGeky4s4l2fiWSRvYi6Lfn5MRrjiHE24RgKR4A75K+xA==}
+
+  '@posthog/types@1.428.2':
+    resolution: {integrity: sha512-Kq5nLcQ6BZIaDms7hvKYBePVopuCaivYCVu0OWxjRetjav0jjoiYGLMJkRYd5rNDnmYhEoeQ3GWdVdK9z3u0pw==}
 
   '@posthog/webpack-plugin@1.8.1':
     resolution: {integrity: sha512-dV91fUcS41iAKXLiP1Dk/H9qHwE2v+RflfoMT6HVZ69pBY2aoLiW53DcKy1r75cx2KXWEpQhstUiy3G0w4kJwg==}
@@ -3860,6 +3866,11 @@ packages:
 
   acorn@8.19.1:
     resolution: {integrity: sha512-mInUbZ0iZgx5X8kwOZ+LK7J5K/B4Ykb9KSZ63JVNFtbyFH2k7yj+dsjntynqwms6O3q9ck37mK22aDRoqi7+KA==}
+    engines: {node: '>=0.4.0'}
+    hasBin: true
+
+  acorn@8.19.2:
+    resolution: {integrity: sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==}
     engines: {node: '>=0.4.0'}
     hasBin: true
 
@@ -6555,12 +6566,18 @@ packages:
       react:
         optional: true
 
-  posthog-node@5.52.1:
-    resolution: {integrity: sha512-Xt0xazhAR1Bf2DEnPPZETkWx19jckKeMkJ4qMMTv1xuyKSNjy8AXREEkiuDbJWWr3k6KpgoYH6sURWBROpRKlA==}
-    engines: {node: ^20.20.0 || >=22.22.0}
+  posthog-node@6.9.0:
+    resolution: {integrity: sha512-I8q83yJofzI/dRCEO02T4oW6OTYGBfDi3psjTKOfupHzH7CaSD27oaw0Rk9BIw8d2J3U3Z0zef4xtODDZWSYZQ==}
+    engines: {node: '>=22.22.0'}
     peerDependencies:
+      '@opentelemetry/api': ^1.2.0
+      '@react-email/render': ^2.1.0
       rxjs: ^7.0.0
     peerDependenciesMeta:
+      '@opentelemetry/api':
+        optional: true
+      '@react-email/render':
+        optional: true
       rxjs:
         optional: true
 
@@ -9857,6 +9874,10 @@ snapshots:
     dependencies:
       '@posthog/types': 1.427.2
 
+  '@posthog/core@1.73.0':
+    dependencies:
+      '@posthog/types': 1.428.2
+
   '@posthog/nextjs-config@1.12.2(next@16.4.6(@babel/core@7.29.7)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(posthog-js@1.455.4(@types/react@19.3.3)(react@19.3.1))(webpack@5.108.4(esbuild@0.28.2)(sharp@0.35.5(@types/node@26.6.12)))':
     dependencies:
       '@posthog/cli': 0.19.4
@@ -9874,10 +9895,12 @@ snapshots:
 
   '@posthog/types@1.427.2': {}
 
+  '@posthog/types@1.428.2': {}
+
   '@posthog/webpack-plugin@1.8.1(webpack@5.108.4(esbuild@0.28.2)(sharp@0.35.5(@types/node@26.6.12)))':
     dependencies:
       '@posthog/cli': 0.19.4
-      '@posthog/core': 1.69.2
+      '@posthog/core': 1.73.0
       '@posthog/plugin-utils': 2.0.1
       webpack: 5.108.4(esbuild@0.28.2)(sharp@0.35.5(@types/node@26.6.12))
 
@@ -11397,9 +11420,9 @@ snapshots:
       mime-types: 3.0.2
       negotiator: 1.1.0
 
-  acorn-import-phases@1.0.4(acorn@8.19.1):
+  acorn-import-phases@1.0.4(acorn@8.19.2):
     dependencies:
-      acorn: 8.19.1
+      acorn: 8.19.2
 
   acorn-jsx-walk@2.0.0: {}
 
@@ -11422,6 +11445,8 @@ snapshots:
   acorn@8.19.0: {}
 
   acorn@8.19.1: {}
+
+  acorn@8.19.2: {}
 
   air-datepicker@3.6.0: {}
 
@@ -14349,9 +14374,9 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
-  posthog-node@5.52.1:
+  posthog-node@6.9.0:
     dependencies:
-      '@posthog/core': 1.69.2
+      '@posthog/core': 1.73.0
 
   powershell-utils@0.1.0: {}
 
@@ -15172,7 +15197,7 @@ snapshots:
   terser@5.51.4:
     dependencies:
       '@jridgewell/source-map': 0.3.11
-      acorn: 8.19.1
+      acorn: 8.19.2
       commander: 2.20.3
       source-map-support: 0.5.21
 
@@ -15572,8 +15597,8 @@ snapshots:
       '@webassemblyjs/ast': 1.14.1
       '@webassemblyjs/wasm-edit': 1.14.1
       '@webassemblyjs/wasm-parser': 1.14.1
-      acorn: 8.19.1
-      acorn-import-phases: 1.0.4(acorn@8.19.1)
+      acorn: 8.19.2
+      acorn-import-phases: 1.0.4(acorn@8.19.2)
       browserslist: 4.29.6
       chrome-trace-event: 1.0.4
       enhanced-resolve: 5.27.2

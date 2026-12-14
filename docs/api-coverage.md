@@ -22,11 +22,11 @@ convention:
 
 | | Total public | Agent-reachable | SERVICE-only | Org-read (fails closed for agents) | Unclassified |
 |---|---|---|---|---|---|
-| Queries | 517 | 377 | 134 | 2 | 4 |
+| Queries | 518 | 378 | 134 | 2 | 4 |
 | Mutations | 992 | 483 | 486 | 0 | 23 |
-| **Total** | **1509** | **860** | **620** | **2** | **27** |
+| **Total** | **1510** | **861** | **620** | **2** | **27** |
 
-<!-- reachability-floor: 860 -->
+<!-- reachability-floor: 861 -->
 
 The reachability floor above is a CI gate: the agent-reachable count may not drop
 below it. Lowering it is allowed but must be a visible, explained line in a PR

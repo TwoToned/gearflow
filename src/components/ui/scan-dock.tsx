@@ -54,8 +54,8 @@ export interface ScanDockProps {
   cameraTitle?: string;
   /**
    * Keep the camera live after a read (batch scanning, the default). `false` closes
-   * the sheet on the first read, for a surface that loads one item per scan (the Scan
-   * page, spec §9i.5). Only passes the existing `continuous` flag through.
+   * the sheet on the first read. Every surface today keeps it live and passes a
+   * `cameraPanel` instead. Only passes the existing `continuous` flag through.
    */
   cameraContinuous?: boolean;
   disabled?: boolean;

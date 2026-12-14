@@ -36,7 +36,8 @@ import { FloorFilters } from "./floor-filters";
 import { PackerDialog } from "./packer-dialog";
 import { PullSheetDialog } from "@/components/warehouse/pull-sheet-dialog";
 import { useMemberRoster } from "@/hooks/use-member-roster";
-import { useScanTarget } from "@/components/scanner/scan-target";
+import { useLiveScanPanel } from "@/components/scanner/use-live-scan-panel";
+import { LiveScanList } from "@/components/scanner/live-scan-list";
 import type { FloorUrlState } from "@/lib/warehouse-floor";
 import { plural } from "@/lib/plural";
 
@@ -167,8 +168,11 @@ function FloorBoardMode({ now, isMobile, state, update }: {
     [visibleIds, update],
   );
   const lookup = useFloorScan({ orgId, jobs, onRing });
-  // The phone's raised Scan sends its decoded value to Look up while the board is open (6a ScanTarget).
-  useScanTarget((value) => void lookup.scan(value));
+  // The camera's live panel is the Look up strip; the phone's raised Scan sends its decoded value to Look up while the board
+  // is open (6a ScanTarget), with the same panel.
+  const lookupEntries = lookup.entries.map((e) => stripEntry(e, lookup.dismiss));
+  const livePanel = <LiveScanList entries={lookupEntries} />;
+  const shellPanel = useLiveScanPanel((value) => void lookup.scan(value), livePanel);
   const toReturning = () => update({ mode: "returning" });
 
   useEffect(() => {
@@ -238,8 +242,10 @@ function FloorBoardMode({ now, isMobile, state, update }: {
           inputRef={inputRef}
           inputId="q"
           onValueChange={(q) => update({ q })}
+          cameraPanel={livePanel}
         />
-        <ScanStrip entries={lookup.entries.map((e) => stripEntry(e, lookup.dismiss))} />
+        <ScanStrip entries={lookupEntries} />
+        {shellPanel}
       </div>
       {isMobile ? (
         <ScopeStrip scope={state.scope} counts={scopeCounts} returningWord={returningWord} onScope={(scope) => update({ scope })} onReturning={toReturning} filters={filters} />

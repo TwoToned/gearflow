@@ -11,7 +11,8 @@ import { ScanDock } from "@/components/ui/scan-dock";
 import { ScanStrip, type ScanStripEntry } from "@/components/ui/scan-strip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StageFilter } from "@/components/ui/stage-filter";
-import { useScanTarget } from "@/components/scanner/scan-target";
+import { useLiveScanPanel } from "@/components/scanner/use-live-scan-panel";
+import { LiveScanList } from "@/components/scanner/live-scan-list";
 import { useReturningBoard } from "@/hooks/use-returns";
 import { useRowSelection } from "@/lib/primitives/use-row-selection";
 import type { ActionMenuSpec } from "@/lib/primitives/types";
@@ -80,8 +81,6 @@ export function ReturningMode({ orgId, now, isMobile, state, update }: {
   const receive = useReceiveScan(orgId);
   const [expanded, setExpanded] = useState<string | null>(null);
 
-  // The phone's raised Scan sends its decoded value here while this mode is open (6a ScanTarget).
-  useScanTarget((value) => void receive.scan(value));
 
   const visible = useMemo(() => filterReturning(groups, { outcome: state.outcome, job: state.job, now }), [groups, state.outcome, state.job, now]);
   const lines = useMemo(() => visible.flatMap((g) => g.lines), [visible]);
@@ -123,6 +122,11 @@ export function ReturningMode({ orgId, now, isMobile, state, update }: {
     ),
   }));
 
+  // The camera's live panel: the same strip, under the viewport. The phone's raised Scan sends its decoded value here too
+  // while this mode is open (6a ScanTarget), with the same panel.
+  const livePanel = <LiveScanList entries={stripEntries} />;
+  const shellPanel = useLiveScanPanel((value) => void receive.scan(value), livePanel);
+
   const overdue = groups.filter((g) => overdueDays(g, now) > 0).length;
   const pageMenu: ActionMenuSpec = {
     items: [
@@ -160,9 +164,11 @@ export function ReturningMode({ orgId, now, isMobile, state, update }: {
           onModeChange={(m) => m === "lookup" && update({ mode: "floor" })}
           placeholder="Scan what came back"
           cameraTitle="Receive with camera"
+          cameraPanel={livePanel}
           inputId="q"
         />
         <ScanStrip entries={stripEntries} />
+        {shellPanel}
       </div>
       {data?.truncated ? <p className="text-caption text-warn">Showing the first jobs and lines only; narrow by outcome or job to see the rest.</p> : null}
       <ReturningBody isLoading={isLoading} total={groups.length} visible={visible.length} onClear={() => update({ outcome: null, job: null })}>

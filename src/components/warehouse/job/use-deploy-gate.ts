@@ -14,6 +14,7 @@ import {
   type GroupEntry,
   type LineItem,
 } from "@/components/warehouse/warehouse-types";
+import { gatePrefill, gateSettlesItself, type ScanAccessoryChoice } from "@/lib/scan-accessory-choice";
 import type { GateDecision } from "./deploy-gate-dialog";
 import type { StageActions } from "./use-stage-actions";
 import type { JobGates } from "./use-job-gates";
@@ -53,8 +54,10 @@ export function useDeployGate(deps: {
   packAccessories: PackAccessories;
   durableRef: MutableRefObject<Durable | null>;
   setSelectedOut: (s: Set<string>) => void;
+  /** The run bar's Accessories chip: pre-decides the gate's rows (`ask` decides none). */
+  accessoryChoice?: ScanAccessoryChoice;
 }) {
-  const { projectId, lineItems, gates, mutations, warehouseWrites, stageActions, isManagerTier, packAccessories, durableRef, setSelectedOut } = deps;
+  const { projectId, lineItems, gates, mutations, warehouseWrites, stageActions, isManagerTier, packAccessories, durableRef, setSelectedOut, accessoryChoice = "ask" } = deps;
   const { verifiedKitItems, accessoryGate, setAccessoryGate, setAccessoryVerifyConfirm } = gates;
 
   function computeMissingAccessories(parentLineItemIds: string[]) {
@@ -112,7 +115,12 @@ export function useDeployGate(deps: {
     const lineIds = items.map((i) => i.lineItemId);
     const { missingDefaults, missingOptionals } = computeMissingAccessories(lineIds);
     if (missingDefaults.length > 0 || missingOptionals.length > 0) {
-      setAccessoryGate({ durableOperationId, pendingCheckOutItems: items, missingDefaults, missingOptionals });
+      const gate = { durableOperationId, pendingCheckOutItems: items, missingDefaults, missingOptionals };
+      // The chip may answer it outright (only OPTIONAL accessories, left behind): no card, the same confirm path.
+      const rows = [...missingDefaults, ...missingOptionals].map((m) => ({ id: m.accessoryLineItemId, tier: m.tier }));
+      const prefill = gatePrefill(accessoryChoice, rows);
+      if (gateSettlesItself(rows, prefill)) void confirmGate(gate, rows.map((r) => ({ id: r.id, action: "leave" as const, reason: "" })));
+      else setAccessoryGate(gate);
       return true;
     }
     const partial = findPartiallyVerifiedAccessoryParent(lineIds);
@@ -185,7 +193,8 @@ export function useDeployGate(deps: {
   };
 
   /** Hand the final items to the durable review (scan deploy) or deploy them now. */
-  const finishGate = (gate: NonNullable<typeof accessoryGate>, items: CheckOutItem[], decision: { accessoryDecision: "all" } | { accessoryDecision: "override"; skipped: Array<{ accessoryLineItemId: string; tier: "DEFAULT" | "OPTIONAL"; reason: string }> }) => {
+  type Gate = NonNullable<typeof accessoryGate>;
+  const finishGate = (gate: Gate, items: CheckOutItem[], decision: { accessoryDecision: "all" } | { accessoryDecision: "override"; skipped: Array<{ accessoryLineItemId: string; tier: "DEFAULT" | "OPTIONAL"; reason: string }> }) => {
     setAccessoryGate(null);
     if (!gate.durableOperationId) {
       // A kit deploys as a whole (no per-item narrowing), so its Leave extras travel as an explicit leave list.
@@ -216,26 +225,27 @@ export function useDeployGate(deps: {
   /**
    * `pack` rows are packed now (exactly those) and deploy with their parent; `leave` rows are logged with
    * the operator's own reason. Anything the server did not pack keeps the gate open: it is never turned
-   * into "all" and never given an invented reason.
+   * into "all" and never given an invented reason. Resolves true once the gate is settled (deployed or handed to review).
    */
-  const confirmAccessoryGate = async (decisions: GateDecision[]) => {
-    if (!accessoryGate) return;
-    const { pendingCheckOutItems, missingDefaults, missingOptionals } = accessoryGate;
+  const confirmGate = async (gate: Gate, decisions: GateDecision[]): Promise<boolean> => {
+    const { pendingCheckOutItems, missingDefaults, missingOptionals } = gate;
     const byId = new Map([...missingDefaults, ...missingOptionals].map((m) => [m.accessoryLineItemId, m]));
     const decided = new Map(decisions.filter((d) => byId.has(d.id)).map((d) => [d.id, d]));
-    if (decided.size !== byId.size) { toast.error("Decide every accessory (Pack now or Leave) before deploying"); return; }
+    if (decided.size !== byId.size) { toast.error("Decide every accessory (Pack now or Leave) before deploying"); return false; }
     const packIds = new Set([...decided.values()].filter((d) => d.action === "pack").map((d) => d.id));
-    if (!(await packMarked(packIds, byId))) return;
+    if (!(await packMarked(packIds, byId))) return false;
 
     const skipped = [...decided.values()].filter((d) => d.action === "leave")
       .map((d) => ({ accessoryLineItemId: d.id, tier: byId.get(d.id)!.tier, reason: d.reason.trim() || "No reason recorded" }));
-    if (skipped.length === 0) { finishGate(accessoryGate, pendingCheckOutItems, { accessoryDecision: "all" }); return; }
-    if (!accessoryGate.durableOperationId) {
+    if (skipped.length === 0) { finishGate(gate, pendingCheckOutItems, { accessoryDecision: "all" }); return true; }
+    if (!gate.durableOperationId) {
       const parentName = missingDefaults[0]?.parentName ?? missingOptionals[0]?.parentName ?? "line item";
       try { await warehouseWrites.logAccessoryCheckoutOverride(projectId, parentName, skipped); } catch { /* the audit write never blocks the deploy */ }
     }
-    finishGate(accessoryGate, narrowItems(pendingCheckOutItems, new Set(skipped.map((s) => s.accessoryLineItemId))), { accessoryDecision: "override", skipped });
+    finishGate(gate, narrowItems(pendingCheckOutItems, new Set(skipped.map((s) => s.accessoryLineItemId))), { accessoryDecision: "override", skipped });
+    return true;
   };
+  const confirmAccessoryGate = async (decisions: GateDecision[]): Promise<boolean> => (accessoryGate ? confirmGate(accessoryGate, decisions) : false);
 
   return { openAccessoryGateIfNeeded, runCheckOut, handleCheckOutSelected, handleDeployContainer, confirmAccessoryGate };
 }

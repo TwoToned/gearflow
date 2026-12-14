@@ -281,6 +281,9 @@ test.describe("harness: the scanner run on a phone", () => {
     await page.getByRole("button", { name: "Scan gear to prep" }).click();
     const cam = page.getByRole("dialog");
     await expect(cam.getByRole("button", { name: "Accessories: Ask. Change" })).toBeVisible({ timeout: 30000 });
+    // The pick list shows each item's accessories under it.
+    await expect(cam.getByRole("list", { name: "Accessories" }).first()).toContainText("Power lead", { timeout: 20000 });
+    await page.screenshot({ path: "test-results/scanner-acc-0-picklist.png" });
 
     // Item only: the scan packs the item alone, no card.
     await cam.getByRole("button", { name: "Accessories: Ask. Change" }).click();

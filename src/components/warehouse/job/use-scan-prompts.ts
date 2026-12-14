@@ -4,7 +4,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { bringToFront, enqueue, later, pauseReason, removePrompt, type QueuedPrompt } from "@/lib/scan-prompt-queue";
 import type { KitBorrowPromptData, ScanAccessoryPromptData } from "@/components/warehouse/scan-prep-dialogs";
 
-export type PrepTarget = { lineItemId: string; assetId?: string | null; assetName?: string | null };
+/** `assetTag`: the scanned tag, so a check form names the unit (a model line has no tag of its own). */
+export type PrepTarget = { lineItemId: string; assetId?: string | null; assetName?: string | null; assetTag?: string };
 export type PrepOpts = { includeAccessoryIds?: string[]; accessoriesOnly?: boolean; borrowFromKit?: boolean };
 export type BorrowTarget = { lineItemId: string; assetId: string; assetName: string; kitTag: string };
 export type AddOffer = { assetName: string; modelId: string; assetId: string | null; bulkAssetId: string | null; isBulk: boolean };

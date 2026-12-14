@@ -78,12 +78,12 @@ describe("SmartScanPanel", () => {
     );
     RESULT = undefined; // the connection (and the read) is gone
     rerender(
-      <SmartScanPanel orgId="org" projectId="p1" projectNumber="2341" projectName="Hilton gala" stage="pick" lastTag="AURA-05" latest={null}
+      <SmartScanPanel orgId="org" projectId="p1" projectNumber="2341" projectName="Hilton gala" stage="pick" lastTag="AURA-05" latest={{ id: "e", tone: "neutral", text: "AURA-05 saved on this phone · syncs when back online" }}
         savedOffline={1} onScan={vi.fn()} onDismiss={vi.fn()} onStageChange={vi.fn()} />,
     );
     expect(screen.getByText("13 of 22 packed")).toBeTruthy();
-    expect(screen.getByText("Saved on this phone")).toBeTruthy();
-    expect(screen.getByText("AURA-05")).toBeTruthy();
+    expect(screen.getByText("No signal")).toBeTruthy();
+    expect(screen.getByText("AURA-05 saved on this phone · syncs when back online")).toBeTruthy();
     expect(screen.queryByText("Loading the job…")).toBeNull();
     Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
   });

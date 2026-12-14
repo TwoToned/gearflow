@@ -109,7 +109,7 @@ function PanelBody({ result, mode, lastTag, latest, projectNumber, card, onScan,
   return (
     <>
       {card === "live" && <LiveCard result={result} lastTag={lastTag} latest={latest} projectNumber={projectNumber} onScan={onScan} onDismiss={onDismiss} />}
-      {card === "saved" && lastTag && <SavedCard tag={lastTag} />}
+      {card === "saved" && lastTag && <SavedCard tag={lastTag} own={latest && latest.text.includes(lastTag) ? latest : null} />}
       {result.short && <p className="text-caption text-warn">Short {result.short.by} {result.short.modelName} for these dates.</p>}
       {pickDone(result, mode) ? <DoneCard result={result} onNext={onNext} /> : <Progress result={result} mode={mode} />}
       {mode === "pick" && <PickList result={result} full={fullList} onToggle={onToggleList} />}
@@ -194,13 +194,14 @@ function LiveCard({ result, lastTag, latest, projectNumber, onScan, onDismiss }:
   );
 }
 
-/** A scan taken with no signal: the page saved it on this phone, and it is checked and written when the signal is back. */
-function SavedCard({ tag }: { tag: string }) {
+/** A scan taken with no signal. Its words are the write's own strip entry (saved on this phone, or not saved), so the
+ *  card can never claim a scan was kept that wasn't. */
+function SavedCard({ tag, own }: { tag: string; own: ScanStripEntry | null }) {
   return (
     <section className={cn("flex flex-col gap-1 rounded-[var(--r)] border p-4", TONE_CARD.neutral)} aria-live="polite">
-      <p className={cn("text-caption font-semibold", TONE_KICKER.neutral)}>Saved on this phone</p>
+      <p className={cn("text-caption font-semibold", TONE_KICKER.neutral)}>No signal</p>
       <p className="text-reading-body font-semibold text-ink">{tag}</p>
-      <p className="text-ui-text text-ink-2">It&apos;s checked and synced when you&apos;re back online.</p>
+      <p className="text-ui-text text-ink-2">{own?.text ?? "Saving on this phone…"}</p>
     </section>
   );
 }

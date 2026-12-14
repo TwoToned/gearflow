@@ -223,6 +223,16 @@ camera's slot (`shellPanel`), so either camera gives the same live card. Rules:
   Loose gear moves straight in; gear packed in ANOTHER case asks `Move to LX-04?` (a blocking prompt, so reading
   pauses); a sealed target asks `Unseal and pack` and then becomes the re-pack target. Check only describes, never
   moves; no signal says not moved. Leaving Prepped switches re-pack off; it is never remembered.
+- **Run bar: checks** (the plan's Phase 2). On To pick the panel's `Checks ▾` chip is the toolbar's own check timing
+  (`Ask` until the first check-needing scan is answered, then `As I scan` / `Bulk after`; never off) plus `Check only`.
+  Held scans show as `n to check · n to pack` with `Run checks ›`. With the camera open the check form (`ItemCheckForm`
+  `inline`, the same body as the Sheet) renders IN the panel: `Skip for now` sends the item to the back, a scan of an
+  item still to check jumps to its form (the one in your hand), and `Back to scanning` hands every check still to do
+  back to the held list (the Sheet's Cancel dropped them). The run's reorderings are pure (`src/lib/check-run.ts`); kit,
+  de-prep and return checks keep Cancel (one flow). A check-needing scan while a form is open is held, never replaces it.
+  A single check on the form pauses reading; a run through several keeps reading. The form names the unit by the
+  scanned tag (`act` plans carry `tag`). With any camera open, a phone's toasts sit at the top, below the title row
+  (`src/lib/camera-open-store.ts`, read by the Toaster), so they never cover the panel's buttons.
 
 ## Lifecycle Flow
 

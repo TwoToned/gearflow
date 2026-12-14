@@ -117,7 +117,7 @@ export function usePickStage(deps: {
     setCase: deps.setCase ?? cases.handleSelectContainer,
     verifyKitMember,
     actKit,
-    act: (p) => scanPrep.routeScanPrep({ lineItemId: p.lineItemId, assetId: p.assetId, assetName: p.name }),
+    act: (p) => scanPrep.routeScanPrep({ lineItemId: p.lineItemId, assetId: p.assetId, assetName: p.name, assetTag: p.tag }),
     borrow: (p) => scanPrep.routeBorrow({ lineItemId: p.lineItemId, assetId: p.assetId, assetName: p.name, kitTag: p.kitTag }),
     describe: (p) => ({ text: `${p.name}: on this job (check only, nothing prepped)`, tone: "neutral" }),
     addAndAct: async (offer) => {

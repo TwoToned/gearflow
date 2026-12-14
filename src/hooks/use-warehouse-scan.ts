@@ -35,7 +35,7 @@ export interface WarehouseScanDeps {
   setCase: (containerId: string) => ScanActOutcome | void;
   verifyKitMember: (p: { kitId: string; assetId: string; name: string }) => void;
   actKit: (p: { kitId: string; lineItemId: string; name: string }) => Promise<ScanActOutcome>;
-  act: (p: { lineItemId: string; assetId: string | null; name: string }) => Promise<ScanActOutcome>;
+  act: (p: { lineItemId: string; assetId: string | null; name: string; tag: string }) => Promise<ScanActOutcome>;
   /** Check-only: describe the item (flags, `Run check`) without writing. */
   describe: (p: { lineItemId: string; assetId: string | null; name: string }) => ScanActOutcome;
   /** A kit unit scanned at pick onto a loose line: the host confirms before anything is written. */

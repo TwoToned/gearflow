@@ -7,6 +7,7 @@ import { transitionNeedsCheck, lineHasModelChecks, kitHasChecks } from "@/lib/wa
 import { containerArgs, type ContainerChoice } from "@/lib/warehouse-container-choice";
 import { modelDisplayName, type LineItem } from "@/components/warehouse/warehouse-types";
 import { pullItem, prepItemsBatch, deprepKit, prepKitChildren, unpackItem } from "@/server/check-records";
+import { canHandBack, jumpTo, skipCurrent, stillToCheck } from "@/lib/check-run";
 
 type ReturnCondition = "GOOD" | "DAMAGED" | "MISSING";
 
@@ -32,6 +33,9 @@ export type CheckQueueItem = {
 };
 
 export type CheckFormData = CheckQueueItem;
+
+/** A check that waits until the queue runs (no form): prepped in one batch at the end. */
+export type DirectCheckItem = { lineItemId: string; assetId?: string; quantity?: number; returnCondition?: string; notes?: string; includeAccessoryIds?: string[]; borrowFromKit?: boolean };
 
 export interface CheckQueueDeps {
   projectId: string;
@@ -70,12 +74,58 @@ export function useCheckQueue(deps: CheckQueueDeps) {
   const [checkQueue, setCheckQueue] = useState<CheckQueueItem[]>([]);
   const [checkQueueIndex, setCheckQueueIndex] = useState(0);
   // Items that don't need checks — processed after queue completes
-  const [checkQueueDirectItems, setCheckQueueDirectItems] = useState<
-    Array<{ lineItemId: string; assetId?: string; quantity?: number; returnCondition?: string; notes?: string; includeAccessoryIds?: string[]; borrowFromKit?: boolean }>
-  >([]);
+  const [checkQueueDirectItems, setCheckQueueDirectItems] = useState<DirectCheckItem[]>([]);
+
+  /** Pull (prep) / unpack (return) the item now on the form; kit and de-prep items move as one at the end. */
+  function pullForForm(item: CheckQueueItem) {
+    if (item.kitId || item.kitQueueKitId || item.fromDeprep) return;
+    if (item.context === "PREP") pullItem(projectId, item.lineItemId).catch(() => {});
+    else unpackItem(projectId, item.lineItemId).catch(() => {});
+  }
+
+  /** `Skip for now` (the scanner's check run): the current item goes to the back of the queue. */
+  function skipCheck() {
+    if (checkQueue.length < 2 || checkQueueIndex >= checkQueue.length - 1) return;
+    const next = skipCurrent(checkQueue, checkQueueIndex);
+    setCheckQueue(next);
+    setCheckFormData(next[checkQueueIndex]);
+    pullForForm(next[checkQueueIndex]);
+  }
+
+  /** A scan during a check run: true (and the form shows that item) when it is one still to check. */
+  function jumpToCheck(target: { lineItemId: string; assetId?: string | null }): boolean {
+    if (!checkFormOpen || checkQueue.length === 0) return false;
+    const next = jumpTo(checkQueue, checkQueueIndex, target);
+    if (!next) return false;
+    setCheckQueue(next);
+    if (next[checkQueueIndex] !== checkFormData) {
+      setCheckFormData(next[checkQueueIndex]);
+      pullForForm(next[checkQueueIndex]);
+    }
+    return true;
+  }
+
+  /** Every item still to check (with the batch's no-check items), when all can go back to the held list; else null. */
+  function handBackable(): { items: CheckQueueItem[]; direct: DirectCheckItem[] } | null {
+    const items = checkQueue.length > 0 ? stillToCheck(checkQueue, checkQueueIndex) : checkFormData ? [checkFormData] : [];
+    if (items.length === 0 || !items.every(canHandBack)) return null;
+    return { items, direct: checkQueueDirectItems };
+  }
+
+  /** `Back to scanning`: closes the form WITHOUT dropping the queue: the caller holds what is handed back. */
+  function handBack(): { items: CheckQueueItem[]; direct: DirectCheckItem[] } | null {
+    const back = handBackable();
+    if (!back) return null;
+    setCheckFormOpen(false);
+    setCheckFormData(null);
+    setCheckQueue([]);
+    setCheckQueueIndex(0);
+    setCheckQueueDirectItems([]);
+    return back;
+  }
 
   // Start processing a check queue — opens the form for the first item
-  function startCheckQueue(queue: CheckQueueItem[], directItems: Array<{ lineItemId: string; assetId?: string; quantity?: number; returnCondition?: string; notes?: string; includeAccessoryIds?: string[]; borrowFromKit?: boolean }> = []) {
+  function startCheckQueue(queue: CheckQueueItem[], directItems: DirectCheckItem[] = []) {
     if (queue.length === 0) return false;
     setCheckQueue(queue);
     setCheckQueueIndex(0);
@@ -83,16 +133,9 @@ export function useCheckQueue(deps: CheckQueueDeps) {
     const first = queue[0];
     setCheckFormData(first);
     setCheckFormOpen(true);
-    // Call pullItem/unpackItem for non-kit items (kit items are deployed atomically at the end).
-    // Skip for fromDeprep queues — the item is already returned; we just need to run the check
-    // and then reset prepStatus in completeCheckAndDeprep.
-    if (!first.kitId && !first.kitQueueKitId && !first.fromDeprep) {
-      if (first.context === "PREP") {
-        pullItem(projectId, first.lineItemId).catch(() => {});
-      } else {
-        unpackItem(projectId, first.lineItemId).catch(() => {});
-      }
-    }
+    // Pull / unpack it now; kit items deploy as one at the end, and a de-prep's item is already returned
+    // (completeCheckAndDeprep resets its prepStatus).
+    pullForForm(first);
     return true;
   }
 
@@ -103,15 +146,7 @@ export function useCheckQueue(deps: CheckQueueDeps) {
       setCheckQueueIndex(nextIndex);
       const next = checkQueue[nextIndex];
       setCheckFormData(next);
-      // Pull/unpack non-kit items (kit items are deployed atomically at the end).
-      // Skip for fromDeprep — item is already returned.
-      if (!next.kitId && !next.kitQueueKitId && !next.fromDeprep) {
-        if (next.context === "PREP") {
-          pullItem(projectId, next.lineItemId).catch(() => {});
-        } else {
-          unpackItem(projectId, next.lineItemId).catch(() => {});
-        }
-      }
+      pullForForm(next); // kit items deploy as one at the end; a de-prep item is already returned
       // Keep form open — it will reset via the modelId/assetTag change
     } else {
       // Queue complete — process any direct (no-check) items
@@ -295,6 +330,11 @@ export function useCheckQueue(deps: CheckQueueDeps) {
     checkFormOpen, setCheckFormOpen, checkFormData, setCheckFormData, checkFormSubmitting, setCheckFormSubmitting,
     checkQueue, setCheckQueue, checkQueueIndex, setCheckQueueIndex,
     startCheckQueue, advanceCheckQueue, finishCheckQueue, startKitCheckFlow,
+    skipCheck, jumpToCheck, handBackable, handBack,
+    /** A check is on the form (a single `Now` check, or a run through the held ones). */
+    running: checkFormOpen && checkFormData != null,
+    /** A run through more than one held check (a scan jumps to the item; a single `Now` check pauses reading instead). */
+    inRun: checkFormOpen && checkQueue.length > 1,
   };
 }
 

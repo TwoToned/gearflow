@@ -13,7 +13,7 @@ import { pullItem, prepItemDirect, prepItemsBatch, deprepItemsBatch } from "@/se
 import { rememberBorrow, rememberScanChoice, takeRememberedBorrow, takeRememberedScanChoice } from "@/lib/warehouse-scan-memory";
 import { bulkUnpackedRemaining, modelDisplayName, prepActionAvailability, scanAccessoryOptions, type LineItem } from "@/components/warehouse/warehouse-types";
 import type { ScanAccessoryDecision, ScanCheckMode } from "@/components/warehouse/scan-prep-dialogs";
-import type { CheckQueueItem } from "./use-check-queue";
+import type { CheckQueueItem, DirectCheckItem } from "./use-check-queue";
 import { promptKey, type AddOffer, type BorrowTarget, type PrepOpts, type PrepTarget, type ScanPrompt, type ScanPrompts } from "./use-scan-prompts";
 import type { CaseSelection } from "./use-case-selection";
 import type { CheckFlow, WarehouseWrites } from "./job-types";
@@ -41,7 +41,7 @@ export function useScanPrep(deps: {
 }) {
   const { projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate, clearAccessoryVerification, scanInputRef, prompts } = deps;
   const { selectedContainer, activeContainerId, ensureContainerIfNeeded } = cases;
-  const { setCheckFormData, setCheckFormOpen, startCheckQueue } = checkFlow;
+  const { setCheckFormData, setCheckFormOpen, startCheckQueue, running: checkRunning, inRun, jumpToCheck } = checkFlow;
   const [scanCheckMode, setScanCheckMode] = useState<ScanCheckMode>("ask");
   const [scanBatch, setScanBatch] = useState<Array<CheckQueueItem & { needsCheck: boolean }>>([]);
 
@@ -51,7 +51,7 @@ export function useScanPrep(deps: {
   const queueItem = (target: Target, name: string, opts: Opts): CheckQueueItem => {
     const li = lineItems.find((l) => l.id === target.lineItemId);
     return {
-      ...identity(li), context: "PREP", assetName: name, lineItemId: target.lineItemId, assetId: target.assetId || li?.assetId || "",
+      ...identity(li), ...(target.assetTag ? { assetTag: target.assetTag } : {}), context: "PREP", assetName: name, lineItemId: target.lineItemId, assetId: target.assetId || li?.assetId || "",
       ...(opts.includeAccessoryIds ? { includeAccessoryIds: opts.includeAccessoryIds } : {}),
       ...(opts.borrowFromKit ? { borrowFromKit: true } : {}),
     };
@@ -86,7 +86,8 @@ export function useScanPrep(deps: {
   const deferPrep = (target: Target, name: string, opts: Opts, needsCheck: boolean, mode: ScanCheckMode) => {
     if (needsCheck && mode === "ask") { prompts.push({ kind: "checkMode", key: promptKey(target), target, opts, name }); return true; }
     const q = queueItem(target, name, opts);
-    if (mode === "batch") {
+    // A check already on the form is never replaced: a second one waits in `n to check`.
+    if (mode === "batch" || (needsCheck && checkRunning)) {
       setScanBatch((prev) => [...prev, { ...q, needsCheck }]);
       scanFeedback.play("info", { label: name, outcome: needsCheck ? "Queued for checks" : "Queued" });
       return true;
@@ -124,15 +125,24 @@ export function useScanPrep(deps: {
     }
   };
 
+  /** A scan that must not prep: an item still to check in a running check run (its form shows), or one already held. */
+  const heldOutcome = (target: Target, name: string): ScanActOutcome | null => {
+    if (inRun && jumpToCheck(target)) {
+      scanFeedback.play("info", { label: name, outcome: "Checking now" });
+      return { text: `${name}: checking now`, tone: "neutral" };
+    }
+    if (!target.assetId || !scanBatch.some((b) => b.lineItemId === target.lineItemId && b.assetId === target.assetId)) return null;
+    scanFeedback.play("exception", { label: name, outcome: "Already scanned" });
+    toast.info(`${name} is already in this scan batch`);
+    scanFocus();
+    return { text: `${name} is already in this scan batch`, tone: "warning" };
+  };
+
   const routeScanPrep = async (target: Target): Promise<ScanActOutcome> => {
     const li = lineItems.find((l) => l.id === target.lineItemId);
     const name = nameOf(target, li);
-    if (target.assetId && scanBatch.some((b) => b.lineItemId === target.lineItemId && b.assetId === target.assetId)) {
-      scanFeedback.play("exception", { label: name, outcome: "Already scanned" });
-      toast.info(`${name} is already in this scan batch`);
-      scanFocus();
-      return { text: `${name} is already in this scan batch`, tone: "warning" };
-    }
+    const held = heldOutcome(target, name);
+    if (held) return held;
     const options = li ? scanAccessoryOptions(li) : [];
     if (li && options.length > 0) {
       const parentPrepped = prepActionAvailability([li.id], [li]).canPrepAccessoriesOnly;
@@ -183,6 +193,22 @@ export function useScanPrep(deps: {
   const discardPrompt = (prompt: ScanPrompt, label: string) => {
     scanFeedback.play("info", { label, outcome: "Scan discarded" });
     prompts.resolve(prompt.id);
+    scanFocus();
+  };
+
+  /**
+   * `Back to scanning` from the scanner's check run: what was still to check goes back to the held list (`n to check`),
+   * with the batch's no-check scans, so nothing queued is lost.
+   */
+  const holdBack = (back: { items: CheckQueueItem[]; direct: DirectCheckItem[] }) => {
+    const direct = back.direct.map((d) => {
+      const li = lineItems.find((l) => l.id === d.lineItemId);
+      return {
+        ...queueItem({ lineItemId: d.lineItemId, assetId: d.assetId }, li ? modelDisplayName(li) : "Item", { includeAccessoryIds: d.includeAccessoryIds, borrowFromKit: d.borrowFromKit }),
+        needsCheck: false,
+      };
+    });
+    setScanBatch((prev) => [...back.items.map((q) => ({ ...q, needsCheck: true })), ...direct, ...prev]);
     scanFocus();
   };
 
@@ -242,7 +268,9 @@ export function useScanPrep(deps: {
 
   return {
     scanCheckMode, setScanCheckMode, scanBatch, setScanBatch, routeBorrow, decideBorrow, quickAddMutation, offerAdd,
-    scanFocus, routeScanPrep, proceedScanPrep, decideScanAccessories, chooseCheckMode, discardPrompt, finishScanBatch,
+    scanFocus, routeScanPrep, proceedScanPrep, decideScanAccessories, chooseCheckMode, discardPrompt, finishScanBatch, holdBack,
+    /** Held scans that still need their check (the run bar's `n to check`). */
+    toCheck: scanBatch.filter((b) => b.needsCheck).length,
   };
 }
 export type ScanPrep = ReturnType<typeof useScanPrep>;

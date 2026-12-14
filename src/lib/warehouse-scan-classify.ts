@@ -36,7 +36,8 @@ export type ScanPlan =
   | { kind: "verifyKitMember"; kitId: string; assetId: string; name: string }
   | { kind: "borrow"; lineItemId: string; assetId: string; kitId: string; kitTag: string; name: string }
   | { kind: "kit"; kitId: string; lineItemId: string; name: string }
-  | { kind: "act"; lineItemId: string; assetId: string | null; name: string }
+  /** `tag`: the value scanned (a check form names the unit by it; a model line has no tag of its own). */
+  | { kind: "act"; lineItemId: string; assetId: string | null; name: string; tag: string }
   | { kind: "offerAdd"; name: string; modelId: string; assetId: string | null; bulkAssetId: string | null; isBulk: boolean }
   | { kind: "refuse"; tone: ScanTone; text: string }
   | { kind: "duplicate"; name: string };
@@ -98,10 +99,10 @@ function accessoryPlan(r: ScanLookup): ScanPlan {
   return refuse("warning", `${r.assetName ?? "Item"} is an accessory${of} — scan the parent; accessories move with it.`);
 }
 
-function linePlan(r: ScanLookup, lineItemId: string, stage: ScanStage, ctx: ScanContext): ScanPlan {
+function linePlan(r: ScanLookup, lineItemId: string, stage: ScanStage, ctx: ScanContext, tag: string): ScanPlan {
   const name = r.assetName ?? "Asset";
   const queued = stage === "pick" && r.assetId && ctx.batchKeys?.has(`${lineItemId}:${r.assetId}`);
-  return queued ? { kind: "duplicate", name } : { kind: "act", lineItemId, assetId: r.assetId ?? null, name };
+  return queued ? { kind: "duplicate", name } : { kind: "act", lineItemId, assetId: r.assetId ?? null, name, tag };
 }
 
 function unactionablePlan(r: ScanLookup, stage: ScanStage): ScanPlan {
@@ -124,6 +125,6 @@ export function classifyScan(raw: string, result: ScanLookup | null, stage: Scan
   if (borrow) return borrow;
   if (result.type === "kit_member") return memberPlan(result, ctx);
   if (result.type === "asset_child") return accessoryPlan(result);
-  if (result.lineItemId) return linePlan(result, result.lineItemId, stage, ctx);
+  if (result.lineItemId) return linePlan(result, result.lineItemId, stage, ctx, raw.trim());
   return unactionablePlan(result, stage);
 }

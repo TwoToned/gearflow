@@ -47,6 +47,13 @@ async function scanTag(page: Page, tag: string, expectText: string | RegExp) {
   await page.waitForTimeout(1200);
 }
 
+/** Show a tag (or nothing) to the fake camera. */
+async function showTag(page: Page, tag: string | null) {
+  const url = tag ? await QRCode.toDataURL(tag, { margin: 4, width: 240 }) : null;
+  await page.evaluate((u) => (window as unknown as { __showTag: (u: string | null) => Promise<void> }).__showTag(u), url);
+  if (!tag) await page.waitForTimeout(1200);
+}
+
 async function createAssetTag(page: Page, modelName: string): Promise<string> {
   await page.goto("/assets/registry/new");
   await page.getByRole("button", { name: "Select a model" }).click();
@@ -58,6 +65,31 @@ async function createAssetTag(page: Page, modelName: string): Promise<string> {
   await page.getByRole("button", { name: "Create asset" }).click();
   await page.waitForURL(/\/assets\/registry\/(?!new$)[^/]+$/, { timeout: 20000 });
   return tag;
+}
+
+/** A pass/fail check in the library. */
+async function createCheckItem(page: Page, label: string) {
+  await page.goto("/settings/check-items");
+  await page.getByRole("button", { name: "Add check item" }).click();
+  await page.getByPlaceholder("e.g. Power cable intact").fill(label);
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByText(label).first()).toBeVisible({ timeout: 20000 });
+}
+
+/** Assigns a library check to the model whose page is `modelUrl`. */
+async function addCheckToModel(page: Page, modelUrl: string, label: string) {
+  await page.goto(`${modelUrl}?tab=checks`);
+  await page.getByRole("button", { name: "+ Add check" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: new RegExp(label) }).click();
+  await expect(page.getByText("Check added").first()).toBeVisible({ timeout: 20000 });
+  await page.keyboard.press("Escape");
+}
+
+/** Pass every check on the panel's form and pack the item. */
+async function passAndPack(page: Page) {
+  const form = page.getByTestId("scanner-check-form");
+  await form.getByRole("button", { name: "Pass", exact: true }).first().click();
+  await form.getByRole("button", { name: "Pack item" }).click();
 }
 
 test.describe("harness: the scanner run on a phone", () => {
@@ -141,5 +173,74 @@ test.describe("harness: the scanner run on a phone", () => {
     // The camera closes only now; the table agrees: both were in LX-04, B went out.
     await page.getByRole("button", { name: /close/i }).first().click();
     await expect(page.getByRole("toolbar", { name: "Job stage" }).getByRole("button", { name: /^1 Out$/ })).toBeVisible({ timeout: 30000 });
+  });
+
+  test("checks without closing the camera: held, run in the panel, skip, scan to jump, back, as I scan", async ({ page: desk, browser }) => {
+    test.setTimeout(300_000);
+    const unique = Date.now();
+    const modelC = `Chk Spot ${unique}`;
+    const modelD = `Chk Wash ${unique}`;
+
+    await registerNewUser(desk, harnessUser("scanchk"));
+    await createOrgSkipAll(desk, `Scanner Checks ${unique}`);
+    await createModel(desk, modelC);
+    const urlC = desk.url();
+    await createModel(desk, modelD);
+    const urlD = desk.url();
+    await createCheckItem(desk, `Lens clean ${unique}`);
+    await addCheckToModel(desk, urlC, `Lens clean ${unique}`);
+    await addCheckToModel(desk, urlD, `Lens clean ${unique}`);
+    const tagC = await createAssetTag(desk, modelC);
+    const tagD = await createAssetTag(desk, modelD);
+    const projectId = await createProject(desk, `Scanner Checks ${unique}`, `SC-${unique}`);
+    await addModelLineItem(desk, projectId, modelC);
+    await addModelLineItem(desk, projectId, modelD);
+
+    const { defaultBrowserType: _webkit, ...iphone } = devices["iPhone 13"];
+    const phone = await browser.newContext({ ...iphone, storageState: await desk.context().storageState() });
+    const page = await phone.newPage();
+    await page.addInitScript(FAKE_CAMERA);
+    await page.goto(`/warehouse/${projectId}?stage=pick`);
+    await page.getByRole("button", { name: "Scan gear to prep" }).click();
+    const cam = page.getByRole("dialog");
+    await expect(cam.getByRole("button", { name: "Checks: Ask. Change" })).toBeVisible({ timeout: 30000 });
+
+    // Bulk after: both scans are held as `n to check`; nothing packs yet.
+    await cam.getByRole("button", { name: "Checks: Ask. Change" }).click();
+    await page.getByRole("menuitem", { name: /^Bulk after/ }).click();
+    await scanTag(page, tagC, "1 to check");
+    await scanTag(page, tagD, "2 to check");
+    await page.screenshot({ path: "test-results/scanner-checks-1-held.png" });
+
+    // The check run, in the panel: C first; Skip sends it back; scanning C (in your hand) jumps to it.
+    await cam.getByRole("button", { name: "Run checks ›" }).click();
+    const form = page.getByTestId("scanner-check-form");
+    await expect(form.getByText(tagC)).toBeVisible({ timeout: 20000 });
+    await form.getByRole("button", { name: "Skip for now" }).click();
+    await expect(form.getByText(tagD)).toBeVisible();
+    await showTag(page, tagC);
+    await expect(form.getByText(tagC)).toBeVisible({ timeout: 30000 });
+    await showTag(page, null);
+    await page.screenshot({ path: "test-results/scanner-checks-2-run.png" });
+    await passAndPack(page);
+    await expect(form.getByText(tagD)).toBeVisible({ timeout: 20000 });
+
+    // Back to scanning keeps D's check.
+    await form.getByRole("button", { name: "Back to scanning" }).click();
+    await expect(cam.getByText("1 to check")).toBeVisible();
+
+    // As I scan: D's check opens at once; reading pauses until it is done.
+    await cam.getByRole("button", { name: /^Checks: / }).click();
+    await page.getByRole("menuitem", { name: /^As I scan/ }).click();
+    await cam.getByRole("button", { name: "Run checks ›" }).click();
+    await expect(form.getByText(tagD)).toBeVisible({ timeout: 20000 });
+    await expect(cam.getByText(/Paused · finish the check below/)).toBeVisible();
+    await page.screenshot({ path: "test-results/scanner-checks-3-single.png" });
+    await passAndPack(page);
+    await expect(form).toHaveCount(0, { timeout: 20000 });
+    await expect(cam.getByText(/Paused/)).toHaveCount(0);
+
+    await page.getByRole("button", { name: /close/i }).first().click();
+    await expect(page.getByRole("toolbar", { name: "Job stage" }).getByRole("button", { name: /^2 Prepped$/ })).toBeVisible({ timeout: 30000 });
   });
 });

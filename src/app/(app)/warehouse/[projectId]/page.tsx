@@ -77,7 +77,7 @@ import { useNewCaseByScan } from "@/components/warehouse/job/use-new-case-by-sca
 import { ScanPromptHost } from "@/components/warehouse/job/scan-prompt-host";
 import { RepackRunBar, ScanRunBar } from "@/components/warehouse/job/smart-scan/scan-run-bar";
 import { useRepack } from "@/components/warehouse/job/use-repack";
-import { PAUSE_WORDS } from "@/lib/scan-prompt-queue";
+import { pauseWords } from "@/lib/scan-prompt-queue";
 import { CloseOutTab } from "@/components/warehouse/close-out-tab";
 import { NewContainerSheet } from "@/components/warehouse/new-container-sheet";
 import { MoveToContainerDialog } from "@/components/warehouse/move-to-container-dialog";
@@ -222,6 +222,14 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
       checks={{ mode: scanPrep.scanCheckMode, onModeChange: scanPrep.setScanCheckMode, pending: scanPrep.scanBatch.length, onRun: scanPrep.finishScanBatch }}
     />
   );
+  // The scanner's check run: `Back to scanning` hands what is still to check back to the held list.
+  const checkBack = checkFlow.handBackable() ? () => { const back = checkFlow.handBack(); if (back) scanPrep.holdBack(back); } : undefined;
+  const checkForm = (inline: boolean) => (
+    <CheckFlowSheet
+      flow={checkFlow} projectId={projectId} orgId={orgId} selectedContainer={cases.selectedContainer}
+      activeContainerId={cases.activeContainerId} invalidate={move.invalidate} inline={inline} onBack={inline ? checkBack : undefined}
+    />
+  );
   const durableStrip = intakeToStripEntries(durable.entries.filter((e) => e.operation !== "prep"), durable.retry, { error: durable.error, unsaved: durable.unsaved ? { raw: durable.unsaved } : null });
   // To pick: offline Pick scans saved on this phone (op `prep`) sit above the live pipeline's own entries.
   const pickStrip = [...intakeToStripEntries(durable.entries.filter((e) => e.operation === "prep"), durable.retry), ...pick.scan.entries];
@@ -233,11 +241,21 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
     scan: (raw) => void (stage === "pick" ? pick.scan.scan(raw) : stage === "returned" ? stages.returnedScan.scan(raw) : repack.on ? repack.scan(raw) : stages.movingScan(raw)),
     // The run bar's Case chip is the toolbar's own choice (To pick); a sealed case asks first, as a scan of it does.
     runBar: stage === "pick"
-      ? <ScanRunBar cases={caseChips} choice={cases.activeContainerId} onChoose={(next) => (next ? void caseScan.setCaseByScan(next) : cases.handleSelectContainer(next))} newCase={newCase} />
+      ? (
+        <ScanRunBar
+          cases={caseChips} choice={cases.activeContainerId} newCase={newCase}
+          onChoose={(next) => (next ? void caseScan.setCaseByScan(next) : cases.handleSelectContainer(next))}
+          checks={{
+            mode: scanPrep.scanCheckMode, onMode: scanPrep.setScanCheckMode, toCheck: scanPrep.toCheck, held: scanPrep.scanBatch.length,
+            running: checkFlow.running, onRun: scanPrep.finishScanBatch,
+            checkOnly: { on: dockMode === CHECK_ONLY_MODE, toggle: () => setDockMode((m) => (m === CHECK_ONLY_MODE ? "prep" : CHECK_ONLY_MODE)) },
+          }}
+        />
+      )
       : stage === "prepped" ? <RepackRunBar cases={caseChips} on={repack.on} target={repack.target} onChoose={repack.choose} /> : undefined,
     repacking: repack.on,
-    tray: <ScanPromptHost variant="card" prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} repack={repack} />,
-    paused: prompts.paused ? PAUSE_WORDS[prompts.paused] : null,
+    tray: <>{checkForm(true)}<ScanPromptHost variant="card" prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} repack={repack} /></>,
+    paused: pauseWords(prompts.paused, checkFlow.running ? (checkFlow.inRun ? "run" : "single") : null),
     onPausedRead: () => scanFeedback.play("info", { label: "Paused", outcome: "Answer the question to keep scanning" }),
     intercept: (raw) => stage === "pick" && newCase.takeTag(raw),
   });
@@ -448,14 +466,8 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
       {stages.binCount && (
         <BinCountDialog name={stages.binCount.name} remaining={stages.binCount.remaining} onConfirm={stages.confirmBinCount} onCancel={() => stages.setBinCount(null)} />
       )}
-      <CheckFlowSheet
-        flow={checkFlow}
-        projectId={projectId}
-        orgId={orgId}
-        selectedContainer={cases.selectedContainer}
-        activeContainerId={cases.activeContainerId}
-        invalidate={move.invalidate}
-      />
+      {/* With the camera open the check form is in its panel (`checkForm(true)` in the tray). */}
+      {!smart.cameraOpen && checkForm(false)}
       <ReportIssueDialog
         open={reportIssueTarget !== null}
         onOpenChange={(open) => { if (!open) setReportIssueTarget(null); }}

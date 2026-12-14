@@ -189,7 +189,12 @@ Each phase is shippable alone and keeps every existing dialog working when the c
 1b. **Prepped re-pack** (Q1, the middle option) (built): a case tag on Prepped sets a re-pack target; a Loose unit scanned moves
    in, a unit in another case asks `Move to LX-04?`. Today a Prepped scan deploys, so this needs a tag-to-unit read and
    its own run-bar state (never the toolbar's pick case, so a case left chosen from To pick can't turn deploys into moves).
-2. **Checks.** The Checks chip, `n to check`, the inline form, the check run with scan-to-jump.
+2. **Checks** (built). The Checks chip, `n to check`, the inline form, the check run with scan-to-jump. As built: the
+   chip says the page toolbar's own words (`As I scan` / `Bulk after`, not `Now` / `At the end`) so one setting has one
+   vocabulary, and the verb is `Run checks ›`. A run through several held checks keeps reading (a scan of a queued item
+   jumps to its form); a single check on the form (As I scan) pauses reading. A check-needing scan while a form is open
+   is held, never replaces it. With a camera open, toasts sit at the top on a phone (below the title row), off the
+   panel's buttons.
 3. **Accessories and the deploy gate** as chip and cards.
 4. **The rest**: not on job, borrow, bin count, return condition, saved-scan review, stage verbs on the Done card.
 5. **Remembering the run** (§6b: the per-user row and the org default), plus the iPad wide panel (§9).

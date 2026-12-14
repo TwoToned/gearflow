@@ -52,6 +52,12 @@ export interface ItemCheckFormProps {
   queueTotal?: number;
   /** Callback to pass all remaining items in the queue */
   onPassAllRemaining?: () => void;
+  /** In the scanner's panel (camera open): the form without its Sheet (docs/designs/scanner-run-mode.md §4). */
+  inline?: boolean;
+  /** `Skip for now`: this item goes to the back of the run. */
+  onSkip?: () => void;
+  /** `Back to scanning`: closes the form and keeps every check still to do (replaces Cancel). */
+  onBack?: () => void;
 }
 
 /** A model's (or kit's) check items, read browser-direct once the sheet is open. */
@@ -106,6 +112,9 @@ export function ItemCheckForm({
   queuePosition,
   queueTotal,
   onPassAllRemaining,
+  inline = false,
+  onSkip,
+  onBack,
 }: ItemCheckFormProps) {
   const { items, isLoading } = useCheckItems(open, modelId, kitId);
 
@@ -217,39 +226,31 @@ export function ItemCheckForm({
 
   const showPassFail = hasPassFail(items);
 
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle className="flex items-center gap-2">
-            {queueTotal && queueTotal > 1 ? (
-              <span className="shrink-0 rounded-[var(--r)] bg-red-soft px-1.5 py-0.5 text-caption font-semibold text-red-text tabular-nums">
-                {queuePosition}/{queueTotal}
-              </span>
-            ) : null}
-            <span className="t-mono text-red-text">{assetTag || "—"}</span>
-            <span className="text-muted">—</span>
-            <span className="truncate text-ink">{assetName}</span>
-          </SheetTitle>
-          <div className="flex items-center gap-2">
-            <Badge status="neutral">{CONTEXT_LABEL[context]}</Badge>
-            <span className="text-caption text-muted">
-              {items.length} check{items.length !== 1 ? "s" : ""}
-            </span>
-            {onPassAllRemaining && queueTotal && queuePosition && queueTotal > 1 && (
-              <Button
-                variant="line"
-                size="sm"
-                onClick={onPassAllRemaining}
-                disabled={isSubmitting}
-                className="ml-auto h-9 text-ok hover:bg-ok-soft hover:text-ok hover:border-ok/40"
-              >
-                <CheckCircle2 className="mr-1 h-3 w-3" />
-                Pass all {queueTotal - queuePosition + 1} items
-              </Button>
-            )}
-          </div>
-        </SheetHeader>
+  const header = (
+    <FormHeader inline={inline} assetTag={assetTag} assetName={assetName} queuePosition={queuePosition} queueTotal={queueTotal}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge status="neutral">{CONTEXT_LABEL[context]}</Badge>
+        <span className="text-caption text-muted">
+          {items.length} check{items.length !== 1 ? "s" : ""}
+        </span>
+        {onPassAllRemaining && queueTotal && queuePosition && queueTotal > 1 && (
+          <Button
+            variant="line"
+            size="sm"
+            onClick={onPassAllRemaining}
+            disabled={isSubmitting}
+            className="ml-auto h-9 text-ok hover:bg-ok-soft hover:text-ok hover:border-ok/40"
+          >
+            <CheckCircle2 className="mr-1 h-3 w-3" />
+            Pass all {queueTotal - queuePosition + 1} items
+          </Button>
+        )}
+      </div>
+    </FormHeader>
+  );
+  const body = (
+    <>
+        {header}
         <ItemList
           isLoading={isLoading}
           items={items}
@@ -284,11 +285,17 @@ export function ItemCheckForm({
             />
           )}
 
-          <div className="flex gap-2">
-            <Button variant="line" className="flex-1" onClick={onCancel} disabled={isSubmitting}>
-              Cancel
+          <div className="flex flex-wrap gap-2">
+            <Button variant="line" className="flex-1" onClick={onBack ?? onCancel} disabled={isSubmitting}>
+              {onBack ? "Back to scanning" : "Cancel"}
             </Button>
-            <Button className="flex-1" onClick={handleSubmit} disabled={!allComplete || isSubmitting} loading={isSubmitting}>
+            {onSkip && (
+              <Button variant="line" className="flex-1" onClick={onSkip} disabled={isSubmitting}>
+                Skip for now
+              </Button>
+            )}
+            {/* In the scanner's panel the verb leads on its own row (three buttons don't fit a phone side by side). */}
+            <Button className={cn("flex-1", inline && "order-first basis-full")} onClick={handleSubmit} disabled={!allComplete || isSubmitting} loading={isSubmitting}>
               {submitLabelFor(context, failCount, returnCondition)}
             </Button>
           </div>
@@ -304,8 +311,51 @@ export function ItemCheckForm({
             </div>
           )}
         </div>
-      </SheetContent>
+    </>
+  );
+  if (inline) {
+    return open ? (
+      <section className="rounded-[var(--r)] border border-line-2 bg-paper p-4" aria-label={`${CONTEXT_LABEL[context]}: ${assetName}`} data-testid="scanner-check-form">
+        {body}
+      </section>
+    ) : null;
+  }
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto">{body}</SheetContent>
     </Sheet>
+  );
+}
+
+/** The form's title row: a Sheet header, or plain text in the scanner's panel (no Dialog around it there). */
+function FormHeader({ inline, assetTag, assetName, queuePosition, queueTotal, children }: {
+  inline: boolean; assetTag: string; assetName: string; queuePosition?: number; queueTotal?: number; children: React.ReactNode;
+}) {
+  const title = (
+    <>
+      {queueTotal && queueTotal > 1 ? (
+        <span className="shrink-0 rounded-[var(--r)] bg-red-soft px-1.5 py-0.5 text-caption font-semibold text-red-text tabular-nums">
+          {queuePosition}/{queueTotal}
+        </span>
+      ) : null}
+      <span className="t-mono text-red-text">{assetTag || "—"}</span>
+      <span className="text-muted">—</span>
+      <span className="truncate text-ink">{assetName}</span>
+    </>
+  );
+  if (inline) {
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="flex items-center gap-2 text-reading-body font-semibold">{title}</p>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <SheetHeader>
+      <SheetTitle className="flex items-center gap-2">{title}</SheetTitle>
+      {children}
+    </SheetHeader>
   );
 }
 

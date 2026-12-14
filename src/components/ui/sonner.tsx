@@ -1,13 +1,21 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { isCameraOpen, subscribeCameraOpen } from "@/lib/camera-open-store";
 
 function Toaster(props: ToasterProps) {
+  const cameraOpen = useSyncExternalStore(subscribeCameraOpen, isCameraOpen, () => false);
+  const isMobile = useIsMobile();
   return (
     <Sonner
-      // bottom-center stacks above the mobile tab bar / safe-area (§15.5/§16.10).
+      // bottom-center stacks above the mobile tab bar / safe-area (§15.5/§16.10). With a camera open on a phone the
+      // scanner panel's buttons sit at the bottom, so toasts go to the top, over the viewport (camera-open-store).
       // theme is left to the consumer (e.g. next-themes) so light mode works.
-      position="bottom-center"
+      position={cameraOpen && isMobile ? "top-center" : "bottom-center"}
+      // Below the camera dialog's title row, so a toast never covers its close button.
+      mobileOffset={cameraOpen ? { top: "calc(env(safe-area-inset-top, 0px) + 72px)" } : undefined}
       className="toaster group"
       toastOptions={{
         classNames: {

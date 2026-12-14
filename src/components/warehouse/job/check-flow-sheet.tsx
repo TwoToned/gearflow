@@ -12,10 +12,16 @@ import type { CheckRecordFormValues } from "@/lib/validations/check-item";
 import { containerArgs, type ContainerChoice } from "@/lib/warehouse-container-choice";
 import { pullItem, prepItemDirect, prepItemsBatch, unpackItem } from "@/server/check-records";
 
-/** The check form sheet + its submit / pass-all handlers (moved out of the page unchanged). */
+/**
+ * The check form + its submit / pass-all handlers. A Sheet with the camera closed; `inline` in the scanner's panel
+ * with it open (docs/designs/scanner-run-mode.md §4), where `Skip for now` sends the item to the back of the run and
+ * `onBack` (`Back to scanning`) keeps every check still to do instead of dropping them.
+ */
 export function CheckFlowSheet({
-  flow, projectId, orgId, selectedContainer, activeContainerId, invalidate,
+  flow, projectId, orgId, selectedContainer, activeContainerId, invalidate, inline = false, onBack,
 }: {
+  inline?: boolean;
+  onBack?: () => void;
   flow: CheckQueueFlow;
   projectId: string;
   orgId: string | undefined;
@@ -44,6 +50,9 @@ export function CheckFlowSheet({
             setCheckQueueIndex(0);
           }
         }}
+        inline={inline}
+        onBack={onBack}
+        onSkip={inline && checkQueue.length > 1 && checkQueueIndex < checkQueue.length - 1 ? flow.skipCheck : undefined}
         modelId={checkFormData.modelId}
         kitId={checkFormData.kitId}
         assetTag={checkFormData.assetTag}

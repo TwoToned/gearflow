@@ -1580,6 +1580,10 @@ once per click and adds no guard of its own; never derive a second reverse mutat
 - **Prepped re-pack is its OWN switch** (the panel's `Scans ▾`, `useRepack`), never the To pick case: off, a Prepped scan
   loads out as before; on, a scan moves gear through the existing `moveUnits` + `announceUnitMove` Undo, what one tag
   moves is ONE pure rule (`planRepackScan`), and gear in another case asks first. Never a second move write.
+- **The scanner's check run never drops a check** (plan Phase 2): with the camera open the check form is `ItemCheckForm`
+  `inline` in the panel; `Back to scanning` is `useCheckQueue.handBack` → `useScanPrep.holdBack` (the rest go back to
+  `n to check`), `Skip` / scan-to-jump are the pure reorderings in `src/lib/check-run.ts`. A check-needing scan while a
+  form is open is HELD, never replaces it. Toast position while a camera is open comes from `camera-open-store`.
 - **`page.tsx` must stay ≤ 800 lines** (`page-size.test.ts`, a real assertion, no ratchet): put logic in
   `components/warehouse/job/use-*` hooks and dialogs.
 - Phone: `StageActionBar` + `JobRowSheet`; the pinned dock is `PinnedAboveBottomNav` (shared with `BulkBar`); it publishes `--pinned-dock-h` and the shell `main` pads by it on a phone, so no page adds its own spacer.

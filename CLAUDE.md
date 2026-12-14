@@ -1599,6 +1599,9 @@ once per click and adds no guard of its own; never derive a second reverse mutat
 - **The scanner's remembered chips are ONE row and ONE rule** (plan Phase 5): `userScanPreferences` (per org + user, ids from
   the token, audited) and `src/lib/scan-run-settings.ts` (own choice, else the org's `scanAccessoryDefault`, else `Ask`).
   Never `localStorage`; the active case and `Check only` are not remembered.
+- **The scanner's head is ONE row on a phone**: the short mode pill (`ScanModeMenu`, shared with the shell's Scan outside a
+  job), the stage's main chip, and a `⋯` holding Checks and Accessories. Put a new run setting in the `⋯`
+  (`RunSettingsMenu`), never a new chip row; the phone camera with a panel has no title or footer (`dialogLayout` `compact`).
 - **`page.tsx` must stay ≤ 800 lines** (`page-size.test.ts`, a real assertion, no ratchet): put logic in
   `components/warehouse/job/use-*` hooks and dialogs.
 - Phone: `StageActionBar` + `JobRowSheet`; the pinned dock is `PinnedAboveBottomNav` (shared with `BulkBar`); it publishes `--pinned-dock-h` and the shell `main` pads by it on a phone, so no page adds its own spacer.

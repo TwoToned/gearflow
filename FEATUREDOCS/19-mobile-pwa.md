@@ -99,9 +99,11 @@ model", "Export CSV") went missing until the DataTable toolbar was made to wrap.
   shell camera's through the registry for a portalled panel). Only a host passing
   `continuous={false}` to `AssetTagInput` / `ScanButton` still closes on the first read. With none registered, the camera keeps
   scanning and its live panel shows the `convex/scanLookup.resolve` lookup
-  (`use-scan-lookup.ts`, once per tag in frame) with four states: found
-  (`Open asset ›` / `Open kit ›` / `Open test record ›`, which closes the camera), not
-  found, error/offline, no permission. Phase 3 adopts the registry on the warehouse job page. Phase 4's
+  (`use-scan-lookup.ts`, once per tag in frame) in the smart scanner's look: the same mode pill
+  (`Look up a tag`, its menu links to the scans that live on their own pages) and a card with four states: found
+  (`Open asset ›` / `Open kit ›` / `Open test record ›`, plus one row per job the tag is on now, from the lookup's
+  `activity`, with the stage that moves it on: `Pick ›` / `Load out ›` / `Receive ›` to that job's warehouse page;
+  every link closes the camera), not found, error/offline, no permission. Phase 3 adopts the registry on the warehouse job page. Phase 4's
   floor registers one per mode: on the board the scan goes to `Look up` (rings the
   card / names the tag's job), in Returning mode to `Receive` (returns it, with the
   toast's Undo). The floor's mode is the URL (`?mode=`), so the contract is "the

@@ -213,6 +213,16 @@ camera's slot (`shellPanel`), so either camera gives the same live card. Rules:
   sealed case silently: it asks `Unseal and pack` (`useCaseScan`, the existing `unsealNative`). `+ New case` takes a
   name, or the next scan of a case's tag (`useNewCaseByScan`, which takes that read before the pipeline), through the
   same `projectContainersWrites.createNative` and schema as the New container sheet; the new case becomes active.
+- **Run bar: re-pack on Prepped** (`useRepack`, the plan's Phase 1b). The Prepped panel's `Scans ▾` chip is re-pack's
+  OWN switch, never the To pick case (so a case left chosen there can't turn load-out scans into moves). `Load out` (the
+  default) keeps a scan sending gear out. A re-pack choice (a case, `Loose`, or `Scan a case`: the next case tag scanned)
+  makes a scan MOVE the gear instead: `planRepackScan` (`src/lib/warehouse-repack-scan.ts`, pure, over the page's own
+  live lines) decides what one tag moves (a serial unit with the accessories travelling with it, never a relocated one;
+  a kit whole, a member's own tag refuses; a bulk bin's prepped units; a scan matches either UPC form) and the write is
+  the existing `moveUnits` with its exact Undo (`announceUnitMove`, ONE closure for the toast and the panel's card).
+  Loose gear moves straight in; gear packed in ANOTHER case asks `Move to LX-04?` (a blocking prompt, so reading
+  pauses); a sealed target asks `Unseal and pack` and then becomes the re-pack target. Check only describes, never
+  moves; no signal says not moved. Leaving Prepped switches re-pack off; it is never remembered.
 
 ## Lifecycle Flow
 

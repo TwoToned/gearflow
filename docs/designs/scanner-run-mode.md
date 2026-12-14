@@ -186,7 +186,7 @@ Each phase is shippable alone and keeps every existing dialog working when the c
    own). Add the run bar with the Case chip, seal-aware case scans and new-case-by-scan.
    Built: the queue for every To pick question, the cards with `Later`, pause smartly, the Case chip, seal-aware case
    scans, new case by name or tag. Not yet: Prepped re-pack (Q1), below.
-1b. **Prepped re-pack** (Q1, the middle option): a case tag on Prepped sets a re-pack target; a Loose unit scanned moves
+1b. **Prepped re-pack** (Q1, the middle option) (built): a case tag on Prepped sets a re-pack target; a Loose unit scanned moves
    in, a unit in another case asks `Move to LX-04?`. Today a Prepped scan deploys, so this needs a tag-to-unit read and
    its own run-bar state (never the toolbar's pick case, so a case left chosen from To pick can't turn deploys into moves).
 2. **Checks.** The Checks chip, `n to check`, the inline form, the check run with scan-to-jump.

@@ -95,8 +95,8 @@ export const SETTINGS: readonly SettingsEntry[] = [
   },
   {
     key: "assets", title: "Assets", href: "/settings/assets", group: "operations", gate: "orgSettings",
-    description: "Asset tag format, which categories are containers, and your categories, suppliers and locations.",
-    parts: ["asset tags", "tag format", "prefix", "containers", "cases", "category", "categories", "subcategories", "suppliers", "vendors", "locations", "warehouses", "venues"],
+    description: "Asset tag format, the scanner's accessory default, which categories are containers, and your categories, suppliers and locations.",
+    parts: ["asset tags", "tag format", "prefix", "scanner", "accessories", "containers", "cases", "category", "categories", "subcategories", "suppliers", "vendors", "locations", "warehouses", "venues"],
   },
   {
     key: "custom-fields", title: "Custom fields", href: "/settings/custom-fields", group: "operations", gate: "orgSettings",

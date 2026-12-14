@@ -19,6 +19,8 @@ import { useActiveOrganization } from "@/lib/auth-client";
 import { useServerMutation } from "@/hooks/use-server-mutation";
 import { useOrganization, refreshOrganization } from "@/hooks/use-organization";
 import { FadeIn } from "@/components/ui/motion";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ACCESSORY_CHOICE_WORDS, ACCESSORY_PICK_HINTS, SCAN_ACCESSORY_CHOICES, type ScanAccessoryChoice } from "@/lib/scan-accessory-choice";
 
 export default function AssetsSettingsPage() {
   const canEdit = useCanDo("orgSettings", "update");
@@ -99,6 +101,26 @@ export default function AssetsSettingsPage() {
               <p className="text-xs text-muted">
                 Next tag: <span className="font-mono font-medium">{(settings.assetTagPrefix || "")}{String((settings.assetTagCounter ?? 0) + 1).padStart(settings.assetTagDigits ?? 4, "0")}</span>
               </p>
+            </div>
+          </FormSection>
+
+          <FormSection title="Scanner" description="What the scanner's Accessories chip starts on for someone who hasn't chosen. Anyone can change it in the scanner, and their own choice is remembered for them.">
+            <div className="space-y-2">
+              <Label htmlFor="scanAccessoryDefault">Accessories on a pick scan</Label>
+              <Select
+                value={settings.scanAccessoryDefault ?? "ask"}
+                onValueChange={(v) => setSettings((prev) => ({ ...prev, scanAccessoryDefault: v as ScanAccessoryChoice }))}
+                disabled={!canEdit}
+              >
+                <SelectTrigger id="scanAccessoryDefault" className="w-full sm:w-96">
+                  <SelectValue>{ACCESSORY_CHOICE_WORDS[settings.scanAccessoryDefault ?? "ask"]}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {SCAN_ACCESSORY_CHOICES.map((c) => (
+                    <SelectItem key={c} value={c}>{ACCESSORY_CHOICE_WORDS[c]} · {ACCESSORY_PICK_HINTS[c]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </FormSection>
 

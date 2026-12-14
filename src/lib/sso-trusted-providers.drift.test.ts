@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 
@@ -24,10 +24,10 @@ function distDir(pkg: string): string {
 function filesReading(dir: string, needle: RegExp): string[] {
   const out: string[] = [];
   const walk = (d: string) => {
-    for (const name of readdirSync(d)) {
-      const p = join(d, name);
-      if (statSync(p).isDirectory()) walk(p);
-      else if (name.endsWith(".mjs") && needle.test(readFileSync(p, "utf8"))) out.push(relative(dir, p));
+    for (const entry of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, entry.name);
+      if (entry.isDirectory()) walk(p);
+      else if (entry.isFile() && entry.name.endsWith(".mjs") && needle.test(readFileSync(p, "utf8"))) out.push(relative(dir, p));
     }
   };
   walk(dir);

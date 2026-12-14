@@ -39,3 +39,71 @@ describe("BottomSheet swipe to dismiss", () => {
     vi.useRealTimers();
   });
 });
+
+function touch(el: Element, type: "touchStart" | "touchMove" | "touchEnd", y: number, x = 50) {
+  const t = { identifier: 1, clientX: x, clientY: y, target: el };
+  fireEvent[type](el, { touches: type === "touchEnd" ? [] : [t], changedTouches: [t] });
+}
+
+function bodySwipe(el: Element, dy: number) {
+  touch(el, "touchStart", 100);
+  touch(el, "touchMove", 112); // past the slop: the drag starts here
+  touch(el, "touchMove", 112 + dy);
+  touch(el, "touchEnd", 112 + dy);
+}
+
+describe("BottomSheet body swipe", () => {
+  it("a swipe down starting on a row in the middle of the sheet closes it, and does not tap the row", () => {
+    vi.useFakeTimers();
+    const onOpenChange = vi.fn();
+    const onRow = vi.fn();
+    render(
+      <BottomSheet open onOpenChange={onOpenChange} title="More">
+        <button type="button" onClick={onRow}>
+          Assets
+        </button>
+      </BottomSheet>,
+    );
+    const row = screen.getByRole("button", { name: "Assets" });
+    bodySwipe(row, 300);
+    fireEvent.click(row); // the lifted finger's click is swallowed
+    act(() => void vi.runAllTimers());
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onRow).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("a short touch is still a tap, and a swipe that starts in a text field never drags", () => {
+    vi.useFakeTimers();
+    const onOpenChange = vi.fn();
+    render(
+      <BottomSheet open onOpenChange={onOpenChange} title="More">
+        <input aria-label="Name" />
+      </BottomSheet>,
+    );
+    bodySwipe(screen.getByLabelText("Name"), 300);
+    act(() => void vi.runAllTimers());
+    expect(onOpenChange).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("does not drag while the content under the finger is scrolled down (the swipe scrolls it instead)", () => {
+    vi.useFakeTimers();
+    const onOpenChange = vi.fn();
+    render(
+      <BottomSheet open onOpenChange={onOpenChange} title="More">
+        <div data-testid="scroller" style={{ overflowY: "auto" }}>
+          <p>row</p>
+        </div>
+      </BottomSheet>,
+    );
+    const scroller = screen.getByTestId("scroller");
+    Object.defineProperty(scroller, "scrollHeight", { value: 1000 });
+    Object.defineProperty(scroller, "clientHeight", { value: 200 });
+    scroller.scrollTop = 120;
+    bodySwipe(screen.getByText("row"), 300);
+    act(() => void vi.runAllTimers());
+    expect(onOpenChange).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+});

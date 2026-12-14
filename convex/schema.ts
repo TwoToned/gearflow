@@ -4020,6 +4020,19 @@ export default defineSchema({
     .index("by_organizationId", ["organizationId"])
     .index("by_organizationId_userId", ["organizationId", "userId"]),
 
+  // The scanner run's remembered settings, one row per (org, user): scanner plan §6b. Absent = not chosen.
+  userScanPreferences: defineTable({
+    id: v.string(),
+    organizationId: v.string(),
+    userId: v.string(),
+    checkMode: v.optional(v.union(v.literal("ask"), v.literal("inline"), v.literal("batch"))),
+    accessoryChoice: v.optional(v.union(v.literal("ask"), v.literal("defaults"), v.literal("all"), v.literal("item"))),
+    updatedAt: v.number(),
+  })
+    .index("by_cuid", ["id"])
+    .index("by_organizationId", ["organizationId"])
+    .index("by_organizationId_userId", ["organizationId", "userId"]),
+
   // ─── Collaboration substrate ───────────────────────────────────────────────
 
   // Comment threads. Each thread belongs to an entity (e.g. project) and

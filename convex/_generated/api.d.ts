@@ -381,6 +381,7 @@ import type * as testTagRecords from "../testTagRecords.js";
 import type * as testTagRecordsWrites from "../testTagRecordsWrites.js";
 import type * as userNotificationPreferences from "../userNotificationPreferences.js";
 import type * as users from "../users.js";
+import type * as userScanPreferences from "../userScanPreferences.js";
 import type * as versions from "../versions.js";
 import type * as versionsPreview from "../versionsPreview.js";
 import type * as versionsRead from "../versionsRead.js";
@@ -784,6 +785,7 @@ declare const fullApi: ApiFromModules<{
   testTagRecordsWrites: typeof testTagRecordsWrites;
   userNotificationPreferences: typeof userNotificationPreferences;
   users: typeof users;
+  userScanPreferences: typeof userScanPreferences;
   versions: typeof versions;
   versionsPreview: typeof versionsPreview;
   versionsRead: typeof versionsRead;

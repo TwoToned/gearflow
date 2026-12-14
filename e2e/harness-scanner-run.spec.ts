@@ -312,4 +312,43 @@ test.describe("harness: the scanner run on a phone", () => {
     await page.getByRole("button", { name: /close/i }).first().click();
     await expect(page.getByRole("toolbar", { name: "Job stage" }).getByRole("button", { name: /^2 Out$/ })).toBeVisible({ timeout: 30000 });
   });
+
+  test("finish a pick and send it out from the Done card, then receive it damaged, all in the camera", async ({ page: desk, browser }) => {
+    test.setTimeout(300_000);
+    const unique = Date.now();
+    const modelE = `Done Spot ${unique}`;
+
+    await registerNewUser(desk, harnessUser("scandone"));
+    await createOrgSkipAll(desk, `Scanner Done ${unique}`);
+    await createModel(desk, modelE);
+    const tagE = await createAssetTag(desk, modelE);
+    const projectId = await createProject(desk, `Scanner Done ${unique}`, `SD-${unique}`);
+    await addModelLineItem(desk, projectId, modelE);
+
+    const { defaultBrowserType: _webkit, ...iphone } = devices["iPhone 13"];
+    const phone = await browser.newContext({ ...iphone, storageState: await desk.context().storageState() });
+    const page = await phone.newPage();
+    await page.addInitScript(FAKE_CAMERA);
+    await page.goto(`/warehouse/${projectId}?stage=pick`);
+    await page.getByRole("button", { name: "Scan gear to prep" }).click();
+    const cam = page.getByRole("dialog");
+    await scanTag(page, tagE, `That's 1 of 1 ${modelE}, so the line is done.`);
+
+    // The Done card: Deploy all 1 runs the Prepped stage's own verb without leaving the camera.
+    await cam.getByRole("button", { name: "Deploy all 1" }).click();
+    await page.screenshot({ path: "test-results/scanner-done-1-deploy.png" });
+
+    // Returns: the Condition chip sets what received scans save as.
+    await cam.getByRole("button", { name: /^Scanning for: / }).click();
+    await page.getByRole("menuitem", { name: /^Returns Back from this job/ }).click();
+    await cam.getByRole("button", { name: "Condition: Good. Change" }).click();
+    await page.getByRole("menuitem", { name: /^Damaged/ }).click();
+    await cam.getByLabel("Return note").fill("Cracked lens");
+    await page.screenshot({ path: "test-results/scanner-done-2-condition.png" });
+    await scanTag(page, tagE, new RegExp(tagE));
+
+    await page.getByRole("button", { name: /close/i }).first().click();
+    await expect(page.getByRole("toolbar", { name: "Job stage" }).getByRole("button", { name: /^1 Returned$/ })).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText(/Received scans save as/)).toContainText("damaged");
+  });
 });

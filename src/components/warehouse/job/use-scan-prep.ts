@@ -6,6 +6,7 @@ import { showError } from "@/lib/show-error";
 import { containerArgs } from "@/lib/warehouse-container-choice";
 import { transitionNeedsCheck, lineHasModelChecks } from "@/lib/warehouse-check-policy";
 import { announcePrepWrite } from "@/lib/warehouse-prep-announce";
+import { pickNarrowing, type ScanAccessoryChoice } from "@/lib/scan-accessory-choice";
 import { useServerMutation } from "@/hooks/use-server-mutation";
 import type { ScanActOutcome } from "@/hooks/use-warehouse-scan";
 import type { useScanFeedback } from "@/hooks/use-scan-feedback";
@@ -38,8 +39,10 @@ export function useScanPrep(deps: {
   projectId: string; lineItems: LineItem[]; cases: CaseSelection; checkFlow: CheckFlow; warehouseWrites: WarehouseWrites;
   scanFeedback: Feedback; canUndoPrep: boolean; invalidate: () => void; clearAccessoryVerification: (ids: string[]) => void;
   scanInputRef: RefObject<HTMLInputElement | null>; prompts: ScanPrompts;
+  /** The run bar's Accessories chip (`ask` = the accessories card on every parent). */
+  accessoryChoice?: ScanAccessoryChoice;
 }) {
-  const { projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate, clearAccessoryVerification, scanInputRef, prompts } = deps;
+  const { projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate, clearAccessoryVerification, scanInputRef, prompts, accessoryChoice = "ask" } = deps;
   const { selectedContainer, activeContainerId, ensureContainerIfNeeded } = cases;
   const { setCheckFormData, setCheckFormOpen, startCheckQueue, running: checkRunning, inRun, jumpToCheck } = checkFlow;
   const [scanCheckMode, setScanCheckMode] = useState<ScanCheckMode>("ask");
@@ -138,6 +141,15 @@ export function useScanPrep(deps: {
     return { text: `${name} is already in this scan batch`, tone: "warning" };
   };
 
+  /** The run bar's Accessories chip answers a pick scan of a parent; under `Ask`, D10's "Remember for the next n" may. */
+  const answeredAccessories = (li: LineItem, options: ReturnType<typeof scanAccessoryOptions>): Opts | null => {
+    const chip = pickNarrowing(accessoryChoice, options);
+    if (chip) return chip;
+    const remembered = takeRememberedScanChoice(projectId, li.id);
+    if (!remembered || remembered.kind === "borrow") return null;
+    return { includeAccessoryIds: remembered.kind === "without" ? [] : remembered.accessoryIds };
+  };
+
   const routeScanPrep = async (target: Target): Promise<ScanActOutcome> => {
     const li = lineItems.find((l) => l.id === target.lineItemId);
     const name = nameOf(target, li);
@@ -146,9 +158,8 @@ export function useScanPrep(deps: {
     const options = li ? scanAccessoryOptions(li) : [];
     if (li && options.length > 0) {
       const parentPrepped = prepActionAvailability([li.id], [li]).canPrepAccessoriesOnly;
-      // D10: "Remember for the next n" answers this line's following scans on this job without the sheet.
-      const remembered = parentPrepped ? null : takeRememberedScanChoice(projectId, li.id);
-      if (remembered && remembered.kind !== "borrow") return proceedScanPrep(target, { includeAccessoryIds: remembered.kind === "without" ? [] : remembered.accessoryIds });
+      const answered = parentPrepped ? null : answeredAccessories(li, options);
+      if (answered) return proceedScanPrep(target, answered);
       prompts.push({ kind: "accessory", key: promptKey(target), target, data: { parentName: modelDisplayName(li), parentPrepped, options, rememberCount: Math.max(0, bulkUnpackedRemaining(li) - 1) } });
       return { text: `${name}: choose which accessories`, tone: "neutral" };
     }

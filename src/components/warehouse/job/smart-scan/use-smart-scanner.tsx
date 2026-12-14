@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { createPortal } from "react-dom";
-import { useScanPanelHost, useScanTarget } from "@/components/scanner/scan-target";
+import { useScanPanelHost } from "@/components/scanner/scan-target";
+import { useLiveScanPanel } from "@/components/scanner/use-live-scan-panel";
 import type { ScanStripEntry } from "@/components/ui/scan-strip";
 import type { SavedScan } from "@/lib/scan-intake";
 import type { JobStageKey } from "../stage-card";
@@ -37,7 +37,6 @@ export function useSmartScanner(d: {
     d.scan(raw);
   };
   const stage = SMART_STAGES.includes(d.stage) ? (d.stage as SmartStage) : null;
-  useScanTarget(onScan, { panel: true, enabled: stage != null });
   const host = useScanPanelHost();
   // The shell camera closing forgets the last tag, like the dock camera's own close.
   const [prevHost, setPrevHost] = useState(host);
@@ -60,6 +59,6 @@ export function useSmartScanner(d: {
       onStageChange={(s) => { setLastTag(""); d.setStage(s); }}
     />
   ) : undefined;
-  const shellPanel = host && panel ? createPortal(panel, host) : null;
+  const shellPanel = useLiveScanPanel(onScan, panel, { enabled: stage != null });
   return { onScan, panel, shellPanel, onCameraOpenChange: (open: boolean) => { if (!open) setLastTag(""); } };
 }

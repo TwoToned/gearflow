@@ -80,6 +80,21 @@ export interface SmartScanResult {
 
 type Line = Doc<"projectLineItems">;
 
+type StockTable = "assets" | "bulkAssets" | "kits";
+type StockRow = Doc<"assets"> | Doc<"bulkAssets"> | Doc<"kits">;
+/** One point read per stock table (`by_cuid` is global: the caller org-checks). */
+const STOCK_BY_CUID: Record<StockTable, (ctx: QueryCtx, id: string) => Promise<StockRow | null>> = {
+  assets: (ctx, id) => ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", id)).first(),
+  bulkAssets: (ctx, id) => ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", id)).first(),
+  kits: (ctx, id) => ctx.db.query("kits").withIndex("by_cuid", (q) => q.eq("id", id)).first(),
+};
+/** One tag read per stock table, on the org-scoped tag index. */
+const STOCK_BY_TAG: Record<StockTable, (ctx: QueryCtx, orgId: string, tag: string) => Promise<StockRow | null>> = {
+  assets: (ctx, orgId, tag) => ctx.db.query("assets").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first(),
+  bulkAssets: (ctx, orgId, tag) => ctx.db.query("bulkAssets").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first(),
+  kits: (ctx, orgId, tag) => ctx.db.query("kits").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first(),
+};
+
 /** Per-call caches over the global indexes, every row org-checked, drawn from one budget. */
 class Reader {
   private places = new Map<string, Place | null>();
@@ -116,11 +131,10 @@ class Reader {
     return ok;
   }
 
-  async byCuid<T extends "assets" | "bulkAssets" | "kits">(table: T, id: string | null | undefined): Promise<Doc<T> | null> {
+  async byCuid<T extends StockTable>(table: T, id: string | null | undefined): Promise<Doc<T> | null> {
     if (!id || !this.budget.take(1)) return null;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- three tables sharing the by_cuid index shape
-    const row = (await (this.ctx.db.query(table) as any).withIndex("by_cuid", (q: any) => q.eq("id", id)).first()) as Doc<T> | null;
-    return row && (row as unknown as { organizationId: string }).organizationId === this.orgId ? row : null;
+    const row = await STOCK_BY_CUID[table](this.ctx, id);
+    return row && row.organizationId === this.orgId ? (row as Doc<T>) : null;
   }
 }
 
@@ -268,9 +282,8 @@ async function caseCard(s: Scan, c: Doc<"projectContainers">): Promise<SmartVerd
 type Resolved = { identity: SmartScanResult["identity"]; verdict: SmartVerdict; here: string | null; modelId: string | null };
 const UNKNOWN: Resolved = { identity: null, verdict: { kind: "unknown" }, here: null, modelId: null };
 
-async function byTag<T extends "assets" | "bulkAssets" | "kits">(s: Scan, table: T, tag: string): Promise<Doc<T> | null> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- three tables sharing the by_organizationId_assetTag index shape
-  return (await (s.ctx.db.query(table) as any).withIndex("by_organizationId_assetTag", (q: any) => q.eq("organizationId", s.orgId).eq("assetTag", tag)).first()) as Doc<T> | null;
+async function byTag<T extends StockTable>(s: Scan, table: T, tag: string): Promise<Doc<T> | null> {
+  return (await STOCK_BY_TAG[table](s.ctx, s.orgId, tag)) as Doc<T> | null;
 }
 
 /** What the tag is (case → unit → bin → kit), and the verdict for it in this mode. */

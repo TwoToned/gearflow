@@ -92,6 +92,15 @@ describe("BinCountDialog (opened)", () => {
     fireEvent.click(screen.getByRole("button", { name: /De-prep/ }));
     expect(onConfirm).toHaveBeenCalledWith(4);
   });
+  it("as a panel card: the stepper counts within 1..remaining (no keyboard over the camera)", () => {
+    const onConfirm = vi.fn();
+    render(<BinCountDialog variant="card" name="XLR" remaining={3} onConfirm={onConfirm} onCancel={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "One more" }));
+    fireEvent.click(screen.getByRole("button", { name: "One fewer" }));
+    fireEvent.click(screen.getByRole("button", { name: "One fewer" }));
+    fireEvent.click(screen.getByRole("button", { name: "De-prep 1" }));
+    expect(onConfirm).toHaveBeenCalledWith(1);
+  });
   it("validBinCount takes whole numbers 1..remaining only", () => {
     expect([validBinCount("0", 5), validBinCount("2.5", 5), validBinCount("5", 5), validBinCount("", 5)]).toEqual([null, null, 5, null]);
   });

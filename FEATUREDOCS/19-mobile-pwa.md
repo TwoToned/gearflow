@@ -505,6 +505,21 @@ rubber-band; a drag that starts on a control is a tap. `SheetContent`'s swipe pr
 goes through `requestClose`, so unsaved changes spring back and ask. A new bottom sheet built on these gets it for
 free; never hand-roll a bottom panel.
 
+**Swipe from the body, too (2026-12-14).** On touch the WHOLE panel drags, not just the header: once the finger moves
+8px toward dismiss, and only when nothing under it would scroll instead (a down swipe needs every scroller between the
+finger and the sheet at its top; the hook's `swipeIsFree`). It may start on a row or button (a still tap is still a
+tap; the click a drag ends on is swallowed), never in a text field, select, slider, or anything marked
+`data-no-swipe`. Side drawers (`SheetContent side="left" | "right"`, incl. the mobile sidebar and the full-width
+right sheets on a phone) swipe toward their own edge with the same thresholds (no horizontal scroller in the way).
+
+**Other phone gestures.** Tapping the bottom-nav tab you are already on scrolls the page (`[data-slot=app-main]`) to
+the top (`scrollMainToTop`, `mobile-nav.tsx`). The installed iOS app (`navigator.standalone`) has no browser back
+swipe, so `EdgeSwipeBack` (`src/components/layout/edge-swipe-back.tsx`, mounted in `(app)/layout.tsx`) adds one:
+a swipe right from the left 24px goes `router.back()` past 80px or a flick, with a chevron that follows the finger.
+It never runs in a browser tab or on Android (both have their own back gesture) and never while a modal is open.
+Controls carry `touch-action: manipulation` (`globals.css`), so a fast second tap never double-tap zooms; the tab
+bar has no long-press link preview.
+
 ## One phone breakpoint (D68) and the tablet rail (D67)
 
 Phone is `max-width: 799px`; Tailwind's `md` is moved to 800px (`--breakpoint-md` in `globals.css`), so every `md:` class and `useIsMobile()` agree. The constants live in `src/lib/breakpoints.ts` (`PHONE_MAX` 799, `TABLET_MAX` 1023, `DESKTOP_MEDIA_QUERY` for JS) and `breakpoints.test.ts` fails on a hard-coded 767/768. An iPad in portrait (820/834px) is therefore a TABLET (owner decision 2026-12-13, option B of the mobile audit; it was the phone layout under D68's 859): the rail, two columns, the top-bar ⌘K search; an iPad mini (744px) keeps the phone layout. In the rail range a list column that doesn't fit beside the rail sets `hideOnTablet` (below `lg`), and the Schedule's label column is 240px so a week fits at 820px. Every text field is 16px on a touch screen (`(hover: none) and (pointer: coarse)` in `globals.css`), so iOS never zooms on focus where the desktop toolbars use 14px. At 800-1023px the sidebar is an automatic 72px icon rail (flyouts carry every sub-page), and so is any touch screen up to 1279px (`(pointer: coarse)`: an iPad in landscape), through the `rail:` custom variant in `globals.css` and `RAIL_MEDIA_QUERY` in `breakpoints.ts` (`TOUCH_RAIL_MAX` 1279); `⌘B` is a no-op there and collapses to the rail otherwise. The phone dock (`PinnedAboveBottomNav`) is capped at 560px and centred from `sm` (an iPad in portrait, a phone on its side). The phone day strips (Schedule Jobs / Gear, crew planner) are ONE `DayChips` (`src/components/ui/day-chips.tsx`).

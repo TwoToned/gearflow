@@ -188,7 +188,7 @@ function dialogLayout(isMobile: boolean, hasPanel: boolean) {
   return {
     content,
     header: hasPanel ? "px-4 pb-2 pt-3 text-left" : "px-4 pb-3 pt-4 text-left",
-    body: side ? "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(320px,400px)] grid-rows-[minmax(0,1fr)]" : "flex min-h-0 flex-1 flex-col",
+    body: side ? "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(360px,420px)] grid-rows-[minmax(0,1fr)]" : "flex min-h-0 flex-1 flex-col",
     panel: isMobile ? "max-h-[58dvh] min-h-0 shrink-0 overflow-y-auto border-t border-line" : "min-h-0 overflow-y-auto border-l border-line",
   };
 }

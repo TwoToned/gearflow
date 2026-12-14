@@ -15,6 +15,10 @@ owner named:
    scan, hardware scanners).
 2. **Notifications that arrive reliably**, on iPhone as well as Android, without asking anyone to "add to Home
    Screen" first.
+3. **Mostly works offline.** Warehouses, venues and trucks have bad signal. The app opens, shows the work in
+   front of you, and lets you keep scanning and recording with no connection; it syncs when the signal comes
+   back. Only steps that genuinely need the server right now (money, issuing documents, availability-gated
+   bookings) wait for a connection, and say so.
 
 And do it so that **any later phone capability** (NFC, label printers, location, widgets, a watch, a desktop
 app, offline work) slots in without re-architecting. Flexibility is the main requirement: every choice below
@@ -28,7 +32,8 @@ keeps the web app as the one product and makes native a set of optional, swappab
 | Scanning | ZXing-C++ WASM (`src/lib/barcode/`), one engine on every platform; works in iOS standalone; **torch and zoom absent on iOS** (WebKit exposes neither) |
 | Scan routing | `useScanTarget` registry (`src/components/scanner/scan-target.tsx`); shell falls back to `scanLookup.resolve` |
 | Push | Plumbing only: VAPID sender `src/lib/web-push.ts`, SW handler `worker/index.ts`, `pushSubscriptions` table, `usePushSubscription`. **No feature sends a push** (the follow-up push was removed with the follow-up engine) |
-| RVLT Binder | Same model as Flow: an installable PWA (`vite-plugin-pwa`, PowerSync offline). Not a store app |
+| Offline | Narrow: the service worker caches build assets + the `/offline` page only (documents are `NetworkOnly` on purpose, for auth). The warehouse scan intake is already durable on the device (`src/lib/scan-intake.ts` + `convex/scanIntake.ts`: deploy / return / prep scans saved locally, replayed and reviewed later). Every other screen needs a connection |
+| RVLT Binder | Same model as Flow: an installable PWA (`vite-plugin-pwa`) that is offline-first via PowerSync (local SQLite synced from Postgres). Not a store app |
 
 Limits of the PWA we cannot code around:
 
@@ -46,7 +51,7 @@ Limits of the PWA we cannot code around:
 | A. Harden the PWA (Binder model) | Weak | Today's, no iOS torch | Little on iOS | Lowest | **Keep regardless**; not enough alone |
 | B. Android TWA (Bubblewrap) | n/a | Today's | Android only | Low | Superseded by C on Android |
 | **C. Capacitor shell over the live site** | **Native APNs/FCM** | Native + torch + hardware scanners | Everything via plugins | Medium | **Chosen** |
-| D. Expo / React Native rewrite | Native | Native | Everything | Very high (whole UI again) | Not now; see §11 companion |
+| D. Expo / React Native rewrite | Native | Native | Everything | Very high (whole UI again) | Not now; see §12 phase 6+ companion |
 | E. Tauri 2 mobile | Possible | Possible | Smaller plugin ecosystem | Medium | Watch; the bridge (§5) keeps the door open |
 
 **Why C.** It keeps ONE product (the web app every desktop user already uses), adds real native push and
@@ -56,7 +61,8 @@ interface, moving later from Capacitor to Tauri or to a React Native host is a s
 **Why remote URL mode, not a bundled build.** Flow uses server actions, server routes and SSR; it cannot be
 `next export`ed into the app bundle. The shell loads `https://flow.rvlt.app` (or the dev / preview origin, §7).
 Upside: every web deploy reaches the app instantly, no store release for UI changes. The store build changes
-only when the native layer changes.
+only when the native layer changes. Remote mode does NOT mean "online only": §9 makes the app open and work
+from a cached app shell and a local data store when there is no network.
 
 ## 4. Architecture
 
@@ -202,7 +208,96 @@ by an `actions` field on the catalogue row.
 - **Integration.** Every source feeds the existing ScanTarget registry: one `scan(value, { source })` entry,
   so pages never learn where a scan came from. The WASM scanner stays the web fallback.
 
-## 9. Later capabilities (each = one capability folder + one registry row)
+## 9. Offline: mostly works with no signal (phases 3–4)
+
+### 9.1 What "mostly" means
+
+Every screen and every write is classified once (§9.5) into one of three tiers:
+
+| Tier | Meaning | Initial set (owner to confirm) |
+|---|---|---|
+| **Offline: full** | Opens and works with no network, from the local store | Home "today", Jobs list for the sync window, job Overview / Equipment / Logistics (read), the warehouse job page and floor, Scan, asset / kit / model / location lookup by tag or search, my crew calls and call sheets, my tasks, already-stored PDFs |
+| **Offline: queued** | The write is saved on the phone, shown as `Saved on this phone · syncs when online`, and replayed through the SAME server write when the connection returns | Warehouse prep / deploy / return / de-prep scans (today's scan intake, generalised), checks and test & tag records with photos, reporting an issue / maintenance, task create / complete, notes and comments, crew time entries and offer replies, moving an asset to a location, packing into cases |
+| **Online only** | Needs the server's answer before it can be true | Quotes, invoices, payments, pricing, Make live / versions, adding gear that needs an availability check, sub-hire covers, status changes with gates, settings, team and roles, Xero, Mira |
+
+The bar is the Binder rule: anything new must work offline or be unavailable offline **with a visible reason**
+(`Needs a connection`). That reason is shown, not hidden, because being offline is a passing state, not "this
+action doesn't apply"; DESIGN.md's absent-not-disabled rule gets an explicit, documented carve-out for
+connectivity (owner decision, §14).
+
+### 9.2 Opening with no network: a cached app shell
+
+- **Native shell:** the shell bundles a small offline launcher; if `flow.rvlt.app` is unreachable it loads the
+  last cached build of the app shell instead of an error page.
+- **Service worker (shell and PWA):** precaches the app's JS/CSS chunks for each build and the client-rendered
+  shells of the offline-capable routes. Authenticated HTML / RSC payloads are still never stored (today's
+  security rule holds): offline routes render client-side from the local store, not from cached server HTML.
+- Builds are versioned; a cached shell older than the bridge's `minShellVersion` (§13) asks for a connection
+  rather than running against a newer data format.
+
+### 9.3 Local data: a scoped, synced store on the device
+
+- **Store:** SQLite on the device (Capacitor SQLite in the shell, `wa-sqlite` on OPFS in the PWA), behind one
+  `offline.store` capability (§5), so the web and app share the same code. Plain browser tabs stay online only.
+- **Why not PowerSync (Binder's engine):** PowerSync syncs from Postgres; Flow's business data lives in Convex.
+  We build a thin sync on Convex instead, behind an interface, so a vendor engine can replace it later.
+- **Sync streams, one registry** (`src/lib/offline/streams.ts`): each row names a table, its scope (e.g. jobs in
+  the window today − 7 days … + 30 days that I can read, their line items / units / cases, the assets, kits,
+  models and locations they reference, my crew calls, my tasks), the fields it carries, and the server read
+  that serves it. Streams are delta reads by `updatedAt` with tombstones for deletes, paged through a
+  `ReadBudget`, resumable by cursor.
+- **The server decides what lands on the phone.** Every stream read runs the same guards as the live read it
+  mirrors: org check, `requireOrgReadFor`, `callerMayRead`, `canSeeCrewPay` / `canSeeJobCost`, `noFinancials`
+  redaction. A field the caller cannot see is absent from the stream and therefore never stored on the device.
+  Crew documents, API keys, tokens and secrets are never synced. The cross-tenant exhaustive test is extended to
+  every stream.
+- **Reads go through one seam:** `useFlowQuery(op, args)` resolves from Convex when online and from the local
+  store when offline, for reads backed by a stream. Screens marked "offline: full" use it; others keep
+  `useAuthedQuery` and show `Needs a connection` offline.
+
+### 9.4 Queued writes: an outbox of real operations
+
+- **One outbox**, generalising today's scan intake (`src/lib/scan-intake.ts`): each entry is
+  `{ operation, args, idempotencyKey, userId, orgId, createdAt, basis }`, where `operation` is an existing
+  operation from the API registry (`src/lib/api/registry.generated.ts`). Replay goes through the same server
+  writes the app uses online: no offline-only mutations, so offline can never bypass a gate.
+- **The server is still the authority** (R-9.3). On replay every gate runs again (permissions, locks, stock,
+  sealed cases). A refusal lands in an `Outbox · needs a look` list with the server's own words and a way to fix
+  or discard it, the way the scan strip's review state works today. No client-side last-write-wins, and nothing
+  money-related is ever queued.
+- **`basis`** records what the phone saw (e.g. the version id, the unit's state), so the server can refuse a
+  write whose world changed instead of applying it to something else (same idea as `expectedVersionId` on
+  scan intake and the exact-Undo compare-and-set).
+- **Undo offline:** before it syncs, Undo just removes the entry from the outbox. After it syncs, the online
+  exact Undo applies as today.
+- Photos and files queue as local blobs and upload first; the write that references them replays after.
+- The outbox is tied to one user and org: switching org or signing out with unsynced entries warns first, and
+  entries are never replayed as another user.
+
+### 9.5 Classification is enforced, not remembered
+
+- Every registry operation gets an `offline: "queue" | "never"` field in its colocated `agentOps` annotation;
+  `pnpm run api:registry` fails on a write with no classification, the same way it fails on a missing `danger`.
+  `danger: "high"` operations can never be `queue`.
+- Every route in `NAV` gets an offline tier; `nav.test.ts` fails on a route without one.
+- Both feed the generated capability matrix (§13), so "what works offline" is a document CI keeps current.
+
+### 9.6 Security of data on the phone
+
+- Local store encrypted at rest (SQLCipher or the platform's data protection, key in Keychain / Keystore; in the
+  PWA, OPFS plus a per-session key).
+- Wiped on sign-out, org switch, account removal and remote revoke (the server marks the device; the next
+  sync wipes it).
+- Maximum offline age (suggest 7 days): after that the local data is locked until the user signs in online again.
+- `docs/pii-inventory.md` lists what each stream stores on the device.
+
+### 9.7 Sync status in the UI
+
+One quiet status in the shell header: `Offline · 3 waiting` / `Syncing…` / nothing when all is sent. Each
+queued write's toast says `Saved on this phone`; the existing announce / toast helpers gain that state rather
+than each screen inventing its own.
+
+## 10. Later capabilities (each = one capability folder + one registry row)
 
 | Capability | Use in Flow | Notes |
 |---|---|---|
@@ -212,10 +307,9 @@ by an `actions` field on the catalogue row.
 | Location | Delivery / collection check-in, crew arrival | Opt-in, foreground first |
 | Widgets / Live Activities | Today's jobs, a load-out in progress | Native UI, fed by an API read |
 | Share in / out | Share a PDF into a job's Files | Share target |
-| Offline floor | Warehouse scanning with no signal | Builds on the existing `scanIntake` durable ops |
 | Watch / desktop shell | Wrist alerts; Electron/Tauri desktop app | New channel adapter / new shell, same bridge |
 
-## 10. Build, release, operations
+## 11. Build, release, operations
 
 - Repo layout: `native/` (Capacitor config, `ios/`, `android/`, custom plugins) in this repo, so web and shell
   version together. pnpm workspace package; no change to the web build.
@@ -226,20 +320,22 @@ by an `actions` field on the catalogue row.
 - Telemetry: PostHog with a `platform` / `shellVersion` super-property (no new PII).
 - Policy: privacy manifest + data-safety form (device token, camera); update `docs/pii-inventory.md`.
 
-## 11. Phases
+## 12. Phases
 
 | Phase | Ships | Rough effort |
 |---|---|---|
 | 0 | PWA hardening: first real push events over web push, notification settings, catalogue + `deliveryTargets` | 1–2 weeks |
 | 1 | Capacitor shell (iOS + Android), bridge, deep links, auth fixes, APNs/FCM adapters, TestFlight / internal track | 2–3 weeks |
 | 2 | Native ZXing-C++ scanner plugin, torch, hardware scanners | 2 weeks |
-| 3 | NFC, label printing, badge | 1–2 weeks each |
-| 4+ | Widgets, location, offline floor, optional focused native companion (Expo) for the warehouse | per item |
+| 3 | Offline core: cached app shell, local store, sync streams for the warehouse + Scan + lookups, the outbox (generalising scan intake), offline classification gates | 4–6 weeks |
+| 4 | Offline broadened: jobs read, crew calls / call sheets, tasks, checks with photos, notes, time entries | 3–4 weeks |
+| 5 | NFC, label printing, badge | 1–2 weeks each |
+| 6+ | Widgets, location, optional focused native companion (Expo) for the warehouse | per item |
 
 Phase 0 is useful on its own and is required by every later phase (the server side of notifications is the
-same whatever delivers them).
+same whatever delivers them). Phase 3 can start in parallel with phase 2: offline works in the PWA too.
 
-## 12. Keeping the web app and the phone app in parity
+## 13. Keeping the web app and the phone app in parity
 
 **The default is parity by construction.** The app loads the live site (§3), so every screen, form, list
 and write is the SAME code on web, PWA, iOS and Android, shipped by the same deploy. There is no second UI to
@@ -265,7 +361,9 @@ phase 1 lands):
 3. Does it add a route people will link to? Confirm the link-pattern test passes or mark it web-only.
 4. Does it need a newer shell? Set `minShellVersion` on the capability (never on the feature), and bump
    `recommendedShellVersion` only when the store build is live.
-5. Phone layout: the existing mobile rules (DESIGN.md §15) already apply; nothing extra.
+5. Offline: classify any new write (`queue` / `never`) and give any new route an offline tier; if it is
+   offline-capable, add or extend its sync stream (with its server-side redaction test).
+6. Phone layout: the existing mobile rules (DESIGN.md §15) already apply; nothing extra.
 
 **Two release trains, one contract.** Web ships continuously; the shell ships only when the native layer
 changes. The bridge protocol version and `docs/native-capabilities.generated.md` are the contract between
@@ -273,7 +371,7 @@ them, so neither train waits on the other. If Flow ever adds a truly native scre
 a watch app, an Expo companion), it reads the SAME API/MCP registry operations (`src/lib/api/registry.generated.ts`)
 rather than private endpoints, and gets a row in the matrix, so its parity is checked the same way.
 
-## 13. Open decisions for the owner
+## 14. Open decisions for the owner
 
 1. First notification events (list in §6.1).
 2. APNs direct + FCM, or FCM for both.
@@ -281,8 +379,12 @@ rather than private endpoints, and gets a row in the matrix, so its parity is ch
 4. Native scanner engine: ZXing-C++ (recommended, keeps the one-engine rule) or ML Kit with an exception.
 5. One shell per environment, or one shell with a dev-only origin switch.
 6. Oldest shell version we support before forcing an update (suggest: the last two store releases).
+7. Offline: which screens and writes are in each tier (§9.1), the sync window (suggest −7 / +30 days), and the
+   maximum offline age before local data locks (suggest 7 days).
+8. Offline: show unavailable actions as `Needs a connection` (a documented carve-out from absent-not-disabled)
+   or hide them.
 
-## 14. Risks
+## 15. Risks
 
 | Risk | Mitigation |
 |---|---|
@@ -290,4 +392,7 @@ rather than private endpoints, and gets a row in the matrix, so its parity is ch
 | Web app newer than installed shell | Capability versioning (§5): missing plugin = unavailable, web fallback |
 | Two notification paths drift | One catalogue, one sender, channel adapters only |
 | WebView quirks vs Safari | Existing iOS rules already target WKWebView; Playwright + a device smoke list per release |
+| Offline replay applies a stale write | `basis` on every outbox entry; server gates re-run; refusals go to `Outbox · needs a look`, never silently dropped or forced |
+| Sensitive data on a lost phone | Server-side redaction before sync, encryption at rest, remote wipe, maximum offline age |
+| Offline scope creep makes the sync heavy | Streams are scoped to a window and to what the user can read, paged under a `ReadBudget`; the matrix shows the cost of each new stream |
 | Lock-in to Capacitor | All shell access behind `src/lib/native/`; swapping shells touches only that folder |

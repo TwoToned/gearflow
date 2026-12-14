@@ -1,5 +1,5 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
+import { query, mutation, type MutationCtx } from "./_generated/server";
 import { getAuthContext, isMemberAuth, requireSelfScope, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
@@ -24,6 +24,21 @@ function assertSameOrg(clientOrgId: string | undefined, tokenOrgId: string): voi
   if (clientOrgId !== undefined && clientOrgId !== tokenOrgId) {
     throw new ConvexError("Forbidden: organization mismatch.");
   }
+}
+
+/** A field's next value: left out = unchanged, `null` = cleared. */
+function nextValue<T>(current: T | undefined, given: T | null | undefined): T | undefined {
+  return given === undefined ? current : (given ?? undefined);
+}
+
+/** The verified member writing their own row: both ids from the token, the client-named org checked against it. */
+async function requireMember(ctx: MutationCtx, clientOrgId: string | undefined): Promise<{ organizationId: string; userId: string }> {
+  const auth = await getAuthContext(ctx);
+  if (!isMemberAuth(auth)) throw new ConvexError("Unauthorized: a signed-in user is required.");
+  if (!auth.orgId) throw new ConvexError("Forbidden: no active organization.");
+  assertSameOrg(clientOrgId, auth.orgId);
+  await requireSelfScope(ctx, "write");
+  return { organizationId: auth.orgId, userId: auth.userId };
 }
 
 /** The caller's own remembered scanner settings in their ACTIVE org, or `null` before any is saved. */
@@ -61,22 +76,13 @@ export const setNative = mutation({
   handler: async (ctx, a) => {
     await assertWritesEnabled(ctx, "user-scan-preferences");
     await enforceBrowserWriteLimit(ctx);
-    const auth = await getAuthContext(ctx);
-    if (!isMemberAuth(auth)) throw new ConvexError("Unauthorized: a signed-in user is required.");
-    if (!auth.orgId) throw new ConvexError("Forbidden: no active organization.");
-    assertSameOrg(a.orgId, auth.orgId);
-    await requireSelfScope(ctx, "write");
-    const organizationId = auth.orgId;
-    const userId = auth.userId;
+    const { organizationId, userId } = await requireMember(ctx, a.orgId);
     const existing = await ctx.db
       .query("userScanPreferences")
       .withIndex("by_organizationId_userId", (q) => q.eq("organizationId", organizationId).eq("userId", userId))
       .first();
     const before = { checkMode: existing?.checkMode, accessoryChoice: existing?.accessoryChoice };
-    const after = {
-      checkMode: a.checkMode === undefined ? before.checkMode : (a.checkMode ?? undefined),
-      accessoryChoice: a.accessoryChoice === undefined ? before.accessoryChoice : (a.accessoryChoice ?? undefined),
-    };
+    const after = { checkMode: nextValue(before.checkMode, a.checkMode), accessoryChoice: nextValue(before.accessoryChoice, a.accessoryChoice) };
     if (after.checkMode === before.checkMode && after.accessoryChoice === before.accessoryChoice) return { ok: true };
     if (existing) {
       await ctx.db.replace(existing._id, { id: existing.id, organizationId, userId, ...after, updatedAt: a.now });

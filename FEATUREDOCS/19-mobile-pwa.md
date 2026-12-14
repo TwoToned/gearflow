@@ -313,7 +313,7 @@ differently on the platform nobody tested.
 | `src/lib/barcode/decoder.ts` | The one ZXing-C++ WASM decode entry point. |
 | `src/lib/barcode/camera.ts` | Constraints, capability probing, ROI, error classification — all pure. |
 | `src/hooks/use-camera-scanner.ts` | Camera lifecycle + frame pump. |
-| `src/components/scanner/camera-scanner-dialog.tsx` | The full-screen viewport UI. |
+| `src/components/scanner/camera-scanner-dialog.tsx` | The full-screen viewport UI. Optional `panel`: live results beside the viewport (under it on a phone, a right-hand column from a tablet up) while it keeps scanning — the warehouse job's smart scanner (FEATUREDOCS/12). Same camera, decoder and iOS rules; never a second camera. |
 | `src/components/scanner/scan-button.tsx` | The trigger; the ONE "open camera, hand back a value". |
 
 **White-on-black linear labels need the explicit invert pass.** ZXing's `tryInvert` does not reach

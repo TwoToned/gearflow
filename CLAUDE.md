@@ -1559,6 +1559,13 @@ once per click and adds no guard of its own; never derive a second reverse mutat
 - **The dock draws no mode words**; `Check only` is the page ⋯ toggle + an in-input chip (`CHECK_ONLY_MODE`). The page is
   ONE `JobCard`. Kit member verify circles on To pick use `ctx.kitVerify`, never `ctx.verify` (that would make
   accessories selectable there); both write the one `verifiedKitItems` set.
+- **The smart scanner (the dock camera's live panel) is a READ model, never a second pipeline.** Every decode
+  goes to the page's own scan path; the card reads ONE lookup, `smartScan.lookup` (rules in the pure
+  `convex/lib/smartScan.ts`: `assetScanBlock`, `checkoutLineFor`, `nearestFirst`); its buttons only re-scan a
+  tag (a swap), fire the strip entry's own `undo` / `action`, or change the stage. The panel is the one
+  `CameraScannerDialog`'s `panel` slot, never a second camera. Offline To pick scans save durably as
+  `scanIntake` op `prep` (replayed through `completeCheckAndPack` after the same `assetScanBlock`); the prep
+  fingerprint adds the case, deploy/return fingerprints never change. FEATUREDOCS/12 "Smart scanner".
 - **`page.tsx` must stay ≤ 800 lines** (`page-size.test.ts`, a real assertion, no ratchet): put logic in
   `components/warehouse/job/use-*` hooks and dialogs.
 - Phone: `StageActionBar` + `JobRowSheet`; the pinned dock is `PinnedAboveBottomNav` (shared with `BulkBar`); it publishes `--pinned-dock-h` and the shell `main` pads by it on a phone, so no page adds its own spacer.

@@ -386,3 +386,30 @@ describe("ItemCheckForm with zero check items", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });
+
+describe("ItemCheckForm inline (the scanner's panel, scanner-run-mode Phase 2)", () => {
+  afterEach(() => cleanup());
+
+  it("renders without its Sheet, with Back to scanning and Skip for now in place of Cancel", async () => {
+    const onBack = vi.fn();
+    const onSkip = vi.fn();
+    await renderForm({ inline: true, onBack, onSkip, queuePosition: 1, queueTotal: 3 });
+    expect(screen.queryByTestId("sheet")).toBeNull();
+    expect(screen.getByTestId("scanner-check-form")).toBeTruthy();
+    expect(screen.getByText("Power on")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to scanning" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(onSkip).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders nothing when closed, and keeps Cancel when there is nothing to hand back", async () => {
+    const { onCancel } = await renderForm({ inline: true });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancel).toHaveBeenCalled();
+    cleanup();
+    await renderForm({ inline: true, open: false });
+    expect(screen.queryByTestId("scanner-check-form")).toBeNull();
+  });
+});

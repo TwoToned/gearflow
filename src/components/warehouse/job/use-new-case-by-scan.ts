@@ -60,4 +60,3 @@ export function useNewCaseByScan(projectId: string, cases: CaseSelection, setCas
     create: (label: string) => void run({ kind: "CUSTOM", label }),
   };
 }
-export type NewCaseByScan = ReturnType<typeof useNewCaseByScan>;

@@ -11,7 +11,7 @@
 /** Questions waiting before the camera stops reading until one is answered. */
 export const PROMPT_CAP = 3;
 
-export type PromptKind = "accessory" | "checkMode" | "borrow" | "add" | "unseal";
+type PromptKind = "accessory" | "checkMode" | "borrow" | "add" | "unseal";
 
 const BLOCKING: Record<PromptKind, boolean> = {
   accessory: false,
@@ -29,7 +29,7 @@ export interface QueuedPrompt {
   key: string;
 }
 
-export const isBlocking = (p: QueuedPrompt) => BLOCKING[p.kind];
+const isBlocking = (p: QueuedPrompt) => BLOCKING[p.kind];
 
 /** Appends a prompt; a prompt about the same thing that is already waiting is brought to the front instead. */
 export function enqueue<P extends QueuedPrompt>(queue: readonly P[], prompt: P): P[] {

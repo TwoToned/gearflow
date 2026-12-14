@@ -15,6 +15,7 @@ vi.mock("@/lib/show-error", () => ({ showError: vi.fn() }));
 
 import { rememberBorrow } from "@/lib/warehouse-scan-memory";
 import { useScanPrep } from "../use-scan-prep";
+import { useScanPrompts } from "../use-scan-prompts";
 import { KitBorrowDialog } from "@/components/warehouse/scan-prep-dialogs";
 
 const line = { id: "L1", quantity: 3, units: [], modelId: "m1" };
@@ -24,24 +25,26 @@ const checkFlow = { setCheckFormData: vi.fn(), setCheckFormOpen: vi.fn(), startC
 const checkedLine = { ...line, model: { _count: { modelCheckItems: 2 } } };
 
 function Host({ checks = false }: { checks?: boolean }) {
+  const prompts = useScanPrompts();
+  const head = prompts.head;
   const scanPrep = useScanPrep({
     projectId: "P1", lineItems: [checks ? checkedLine : line] as never, cases: { selectedContainer: "", activeContainerId: undefined, ensureContainerIfNeeded: async () => {} } as never,
     checkFlow: checkFlow as never, warehouseWrites: {} as never,
     scanFeedback: { play: vi.fn() } as never, canUndoPrep: true, invalidate: vi.fn(), clearAccessoryVerification: vi.fn(),
-    scanInputRef: { current: null },
+    scanInputRef: { current: null }, prompts,
   });
   return (
     <>
       <button onClick={() => void scanPrep.routeBorrow(target)}>scan</button>
-      {scanPrep.scanModePrompt && (
+      {head?.kind === "checkMode" && (
         <>
-          <button onClick={() => { const p = scanPrep.scanModePrompt!; scanPrep.setScanModePrompt(null); void scanPrep.proceedScanPrep(p.target, p.opts, "inline"); }}>inline</button>
-          <button onClick={() => { const p = scanPrep.scanModePrompt!; scanPrep.setScanModePrompt(null); void scanPrep.proceedScanPrep(p.target, p.opts, "batch"); }}>batch</button>
+          <button onClick={() => scanPrep.chooseCheckMode(head, "inline")}>inline</button>
+          <button onClick={() => scanPrep.chooseCheckMode(head, "batch")}>batch</button>
         </>
       )}
       <button onClick={() => scanPrep.finishScanBatch()}>finish</button>
-      {scanPrep.borrowPrompt && (
-        <KitBorrowDialog prompt={scanPrep.borrowPrompt.data} onDecide={(r) => scanPrep.decideBorrow(scanPrep.borrowPrompt!, r)} onCancel={() => scanPrep.setBorrowPrompt(null)} />
+      {head?.kind === "borrow" && (
+        <KitBorrowDialog prompt={head.data} onDecide={(r) => scanPrep.decideBorrow(head, r)} onCancel={() => prompts.resolve(head.id)} />
       )}
     </>
   );

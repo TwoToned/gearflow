@@ -12,15 +12,15 @@ import type { useScanFeedback } from "@/hooks/use-scan-feedback";
 import { pullItem, prepItemDirect, prepItemsBatch, deprepItemsBatch } from "@/server/check-records";
 import { rememberBorrow, rememberScanChoice, takeRememberedBorrow, takeRememberedScanChoice } from "@/lib/warehouse-scan-memory";
 import { bulkUnpackedRemaining, modelDisplayName, prepActionAvailability, scanAccessoryOptions, type LineItem } from "@/components/warehouse/warehouse-types";
-import type { KitBorrowPromptData, ScanAccessoryDecision, ScanAccessoryPromptData, ScanCheckMode } from "@/components/warehouse/scan-prep-dialogs";
+import type { ScanAccessoryDecision, ScanCheckMode } from "@/components/warehouse/scan-prep-dialogs";
 import type { CheckQueueItem } from "./use-check-queue";
+import { promptKey, type AddOffer, type BorrowTarget, type PrepOpts, type PrepTarget, type ScanPrompt, type ScanPrompts } from "./use-scan-prompts";
 import type { CaseSelection } from "./use-case-selection";
 import type { CheckFlow, WarehouseWrites } from "./job-types";
 
-type Target = { lineItemId: string; assetId?: string | null; assetName?: string | null };
-type Opts = { includeAccessoryIds?: string[]; accessoriesOnly?: boolean; borrowFromKit?: boolean };
-type BorrowTarget = { lineItemId: string; assetId: string; assetName: string; kitTag: string };
-type AddPrompt = { assetName: string; modelId: string; assetId: string | null; bulkAssetId: string | null; isBulk: boolean };
+type Target = PrepTarget;
+type Opts = PrepOpts;
+type PromptOf<K extends ScanPrompt["kind"]> = Extract<ScanPrompt, { kind: K }>;
 type Feedback = ReturnType<typeof useScanFeedback>;
 
 const identity = (li: LineItem | undefined) => ({
@@ -31,23 +31,19 @@ const identity = (li: LineItem | undefined) => ({
 
 /**
  * The To-pick scan writer: a scan resolves to one prep, held for a check form, queued for the "bulk after
- * scanning" batch, or routed through the accessories prompt. Also the "add to this job?" quick-add flow.
+ * scanning" batch, or routed through the accessories prompt. Also the "add to this job?" quick-add flow. Every question
+ * it raises goes into the page's ONE prompt queue (`useScanPrompts`), so a fast second scan never replaces an open one.
  */
 export function useScanPrep(deps: {
   projectId: string; lineItems: LineItem[]; cases: CaseSelection; checkFlow: CheckFlow; warehouseWrites: WarehouseWrites;
   scanFeedback: Feedback; canUndoPrep: boolean; invalidate: () => void; clearAccessoryVerification: (ids: string[]) => void;
-  scanInputRef: RefObject<HTMLInputElement | null>;
+  scanInputRef: RefObject<HTMLInputElement | null>; prompts: ScanPrompts;
 }) {
-  const { projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate, clearAccessoryVerification, scanInputRef } = deps;
+  const { projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate, clearAccessoryVerification, scanInputRef, prompts } = deps;
   const { selectedContainer, activeContainerId, ensureContainerIfNeeded } = cases;
   const { setCheckFormData, setCheckFormOpen, startCheckQueue } = checkFlow;
   const [scanCheckMode, setScanCheckMode] = useState<ScanCheckMode>("ask");
-  const [scanAccessoryPrompt, setScanAccessoryPrompt] = useState<{ target: Target; data: ScanAccessoryPromptData } | null>(null);
-  const [scanModePrompt, setScanModePrompt] = useState<{ target: Target; opts: Opts; name: string } | null>(null);
   const [scanBatch, setScanBatch] = useState<Array<CheckQueueItem & { needsCheck: boolean }>>([]);
-  const [addPromptData, setAddPromptData] = useState<AddPrompt | null>(null);
-  const [addPromptOpen, setAddPromptOpen] = useState(false);
-  const [borrowPrompt, setBorrowPrompt] = useState<{ target: BorrowTarget; data: KitBorrowPromptData } | null>(null);
 
   const scanFocus = () => scanInputRef.current?.focus();
   const nameOf = (target: Target, li: LineItem | undefined) => target.assetName || (li ? modelDisplayName(li) : "Asset");
@@ -88,7 +84,7 @@ export function useScanPrep(deps: {
 
   /** True when the scan was fully handled by a dialog/queue/batch; false when it should be prepped directly. */
   const deferPrep = (target: Target, name: string, opts: Opts, needsCheck: boolean, mode: ScanCheckMode) => {
-    if (needsCheck && mode === "ask") { setScanModePrompt({ target, opts, name }); return true; }
+    if (needsCheck && mode === "ask") { prompts.push({ kind: "checkMode", key: promptKey(target), target, opts, name }); return true; }
     const q = queueItem(target, name, opts);
     if (mode === "batch") {
       setScanBatch((prev) => [...prev, { ...q, needsCheck }]);
@@ -143,7 +139,7 @@ export function useScanPrep(deps: {
       // D10: "Remember for the next n" answers this line's following scans on this job without the sheet.
       const remembered = parentPrepped ? null : takeRememberedScanChoice(projectId, li.id);
       if (remembered && remembered.kind !== "borrow") return proceedScanPrep(target, { includeAccessoryIds: remembered.kind === "without" ? [] : remembered.accessoryIds });
-      setScanAccessoryPrompt({ target, data: { parentName: modelDisplayName(li), parentPrepped, options, rememberCount: Math.max(0, bulkUnpackedRemaining(li) - 1) } });
+      prompts.push({ kind: "accessory", key: promptKey(target), target, data: { parentName: modelDisplayName(li), parentPrepped, options, rememberCount: Math.max(0, bulkUnpackedRemaining(li) - 1) } });
       return { text: `${name}: choose which accessories`, tone: "neutral" };
     }
     return proceedScanPrep(target, {});
@@ -156,24 +152,38 @@ export function useScanPrep(deps: {
   const routeBorrow = async (t: BorrowTarget): Promise<ScanActOutcome> => {
     const li = lineItems.find((l) => l.id === t.lineItemId);
     if (takeRememberedBorrow(projectId, t.lineItemId)) return proceedBorrow(t);
-    setBorrowPrompt({ target: t, data: { kitTag: t.kitTag, assetName: t.assetName, rememberCount: li ? Math.max(0, bulkUnpackedRemaining(li) - 1) : 0 } });
+    prompts.push({ kind: "borrow", key: promptKey(t), target: t, data: { kitTag: t.kitTag, assetName: t.assetName, rememberCount: li ? Math.max(0, bulkUnpackedRemaining(li) - 1) : 0 } });
     return { text: `${t.assetName}: confirm taking from kit ${t.kitTag}`, tone: "neutral" };
   };
 
-  const decideBorrow = (prompt: { target: BorrowTarget; data: KitBorrowPromptData }, remember: boolean) => {
-    setBorrowPrompt(null);
+  const decideBorrow = (prompt: PromptOf<"borrow">, remember: boolean) => {
+    prompts.resolve(prompt.id);
     if (remember) rememberBorrow(projectId, prompt.target.lineItemId, prompt.data.rememberCount);
     void proceedBorrow(prompt.target);
   };
 
-  const decideScanAccessories = (prompt: { target: Target; data: ScanAccessoryPromptData }, d: ScanAccessoryDecision, remember = false) => {
-    setScanAccessoryPrompt(null);
+  const decideScanAccessories = (prompt: PromptOf<"accessory">, d: ScanAccessoryDecision, remember = false) => {
+    prompts.resolve(prompt.id);
     if (remember && (d.kind === "with" || d.kind === "without")) {
       rememberScanChoice(projectId, prompt.target.lineItemId, d.kind === "with" ? { kind: "with", accessoryIds: d.accessoryIds } : { kind: "without" }, prompt.data.rememberCount ?? 0);
     }
     if (d.kind === "without") void proceedScanPrep(prompt.target, { includeAccessoryIds: [] });
     else if (d.kind === "with") void proceedScanPrep(prompt.target, { includeAccessoryIds: d.accessoryIds });
     else void proceedScanPrep(prompt.target, { includeAccessoryIds: d.accessoryIds, accessoriesOnly: true });
+  };
+
+  /** The first check-needing scan's question: the answer becomes the run's check timing, then this scan goes on. */
+  const chooseCheckMode = (prompt: PromptOf<"checkMode">, mode: "inline" | "batch") => {
+    prompts.resolve(prompt.id);
+    setScanCheckMode(mode);
+    void proceedScanPrep(prompt.target, prompt.opts, mode);
+  };
+
+  /** `Discard scan` / `Cancel` on any To pick question: nothing was written, so dropping it is the whole answer. */
+  const discardPrompt = (prompt: ScanPrompt, label: string) => {
+    scanFeedback.play("info", { label, outcome: "Scan discarded" });
+    prompts.resolve(prompt.id);
+    scanFocus();
   };
 
   /** "Bulk after scanning": run every held check, then prep the no-check scans. */
@@ -213,27 +223,26 @@ export function useScanPrep(deps: {
     scanFocus();
   };
   const quickAddMutation = useServerMutation({
-    mutationFn: async (data: { modelId: string; assetId?: string; bulkAssetId?: string; quantity?: number }) => {
+    mutationFn: async (prompt: PromptOf<"add">) => {
+      const { offer } = prompt;
+      const data = { modelId: offer.modelId, assetId: offer.assetId || undefined, bulkAssetId: offer.bulkAssetId || undefined, quantity: 1 };
       await ensureContainerIfNeeded();
       // quickAddCore inserts a bare line with no unit row, so it stays on the label-only path; the next prep step gets the real containerId.
       return warehouseWrites.quickAddAndCheckOut(projectId, { ...data, prepContainer: selectedContainer || null });
     },
-    onSuccess: (result) => {
-      const assetName = addPromptData?.assetName || "Asset";
-      setAddPromptOpen(false);
-      setAddPromptData(null);
+    onSuccess: (result, prompt) => {
+      const assetName = prompt.offer.assetName || "Asset";
+      prompts.resolve(prompt.id);
       invalidate();
       afterQuickAdd(result as unknown as LineItem & { id: string }, assetName);
     },
     onError: (e) => showError(e),
   });
-  const offerAdd = (offer: AddPrompt) => { setAddPromptData(offer); setAddPromptOpen(true); };
+  const offerAdd = (offer: AddOffer) => prompts.push({ kind: "add", key: offer.assetId ?? offer.bulkAssetId ?? offer.assetName, offer });
 
   return {
-    scanCheckMode, setScanCheckMode, scanAccessoryPrompt, setScanAccessoryPrompt, scanModePrompt, setScanModePrompt, scanBatch, setScanBatch,
-    borrowPrompt, setBorrowPrompt, routeBorrow, decideBorrow,
-    addPromptData, setAddPromptData, addPromptOpen, setAddPromptOpen, quickAddMutation, offerAdd,
-    scanFocus, routeScanPrep, proceedScanPrep, decideScanAccessories, finishScanBatch,
+    scanCheckMode, setScanCheckMode, scanBatch, setScanBatch, routeBorrow, decideBorrow, quickAddMutation, offerAdd,
+    scanFocus, routeScanPrep, proceedScanPrep, decideScanAccessories, chooseCheckMode, discardPrompt, finishScanBatch,
   };
 }
 export type ScanPrep = ReturnType<typeof useScanPrep>;

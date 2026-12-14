@@ -54,7 +54,7 @@ export function dockConfigFor(stage: JobStage) {
 
 /** The strip + dock + result strip at the top of the one card (§9.2); toolbars come in as children. */
 export function StageCard({
-  stage, counts, unitCounts, closeoutFlags, onStageChange, onScan, mode, onModeChange, caseTarget, entries, disabledScan, showDock = true, children,
+  stage, counts, unitCounts, closeoutFlags, onStageChange, onScan, mode, onModeChange, caseTarget, entries, disabledScan, showDock = true, children, cameraPanel, onCameraOpenChange,
 }: {
   /** Units (not lines) per stage: the progress bar counts these when given, so a 20-unit line weighs 20. */
   unitCounts?: Record<JobStage, number>;
@@ -71,6 +71,9 @@ export function StageCard({
   entries: ScanStripEntry[];
   disabledScan?: boolean;
   children?: React.ReactNode;
+  /** The smart scanner's live panel beside the camera (`ScanDock`'s `cameraPanel`). */
+  cameraPanel?: React.ReactNode;
+  onCameraOpenChange?: (open: boolean) => void;
 }) {
   const cfg = dockConfigFor(stage === "closeout" ? "deprepped" : stage);
   return (
@@ -93,6 +96,8 @@ export function StageCard({
             placeholder={cfg.placeholder}
             cameraTitle={`Scan gear to ${VERB[stage].word.toLowerCase()}`}
             disabled={disabledScan}
+            cameraPanel={cameraPanel}
+            onCameraOpenChange={onCameraOpenChange}
           />
           <ScanStrip entries={entries} />
         </>

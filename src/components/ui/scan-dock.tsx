@@ -74,6 +74,9 @@ export interface ScanDockProps {
    * draws no mode words (the warehouse job, J15). Absent in the default mode, so the dock stays input + camera.
    */
   modeChip?: { label: string; onClear: () => void };
+  /** Live results beside the camera while it keeps scanning (the warehouse job's smart scanner). */
+  cameraPanel?: React.ReactNode;
+  onCameraOpenChange?: (open: boolean) => void;
 }
 
 export function ScanDock({
@@ -91,6 +94,8 @@ export function ScanDock({
   inputRef,
   inputId,
   modeChip,
+  cameraPanel,
+  onCameraOpenChange,
 }: ScanDockProps) {
   const [value, setValueState] = React.useState("");
   const setValue = (next: string) => {
@@ -159,7 +164,7 @@ export function ScanDock({
             }
           }}
         />
-        <ScanButton onScan={onScan} scannerTitle={cameraTitle} continuous={cameraContinuous !== false} disabled={disabled} />
+        <ScanButton onScan={onScan} scannerTitle={cameraTitle} continuous={cameraContinuous !== false} disabled={disabled} panel={cameraPanel} onOpenChange={onCameraOpenChange} />
       </div>
       <ModeWords modes={modes} mode={mode} onModeChange={onModeChange} />
     </div>

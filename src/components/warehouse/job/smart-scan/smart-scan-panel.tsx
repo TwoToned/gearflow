@@ -405,7 +405,7 @@ function PickList({ result, full, onToggle }: { result: SmartScanResult; full: b
         {rows.map((r) => {
           const done = r.done >= r.of;
           return (
-            <li key={r.lineItemId} className="flex items-center justify-between gap-3 px-3 py-2">
+            <li key={r.lineItemId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2">
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-ui-text text-ink">{r.name}</span>
                 {r.place && <PlaceText place={r.place} />}
@@ -414,10 +414,25 @@ function PickList({ result, full, onToggle }: { result: SmartScanResult; full: b
                 {full && <span className={cn("text-caption", done ? "text-ok" : "text-muted")}>{done ? "Done" : "To pick"}</span>}
                 <span className="text-caption text-ink-2">{r.done} of {r.of}</span>
               </span>
+              {r.accessories && <AccessoryRows rows={r.accessories} />}
             </li>
           );
         })}
       </ul>
     </div>
+  );
+}
+
+/** An item's accessories under its row, so the packer sees what goes with it (each with its own count). */
+function AccessoryRows({ rows }: { rows: NonNullable<SmartScanResult["pickList"][number]["accessories"]> }) {
+  return (
+    <ul className="flex w-full flex-col gap-0.5 border-l-2 border-line pl-3" aria-label="Accessories">
+      {rows.map((a) => (
+        <li key={a.lineItemId} className="flex items-center justify-between gap-3">
+          <span className="truncate text-caption text-ink-2">{a.name}</span>
+          <span className={cn("shrink-0 text-caption", a.done >= a.of ? "text-ok" : "text-muted")}>{a.done} of {a.of}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

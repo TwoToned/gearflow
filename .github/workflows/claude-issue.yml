@@ -1,0 +1,57 @@
+name: Claude (approved issues)
+
+# Starts a Claude Code session (in Jayden's Claude app) for an issue once he
+# approves it by adding the `claude` label. Issues arrive from Peter (and
+# Jayden) via Gerry, labelled `from-peter` / `from-jayden` + `bug` / `feature`;
+# Gerry can never add `claude`.
+#
+# The approval gate is the `if:` below: only the `claude` label, and only when
+# @qubered applied it. Anyone else adding the label (including Gerry's token)
+# does nothing, and @claude mentions don't trigger this workflow at all.
+#
+# This job doesn't run Claude itself: it POSTs the issue number to a Claude
+# Code scheduled task's API trigger (claude.ai/code/routines), which starts a
+# cloud session on Jayden's plan. The task's saved prompt does the work.
+# Needs repo secrets CLAUDE_ROUTINE_FIRE_URL and CLAUDE_ROUTINE_FIRE_TOKEN.
+
+on:
+  issues:
+    types: [labeled]
+
+concurrency:
+  group: claude-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+# Least-privilege: the job only calls an external endpoint.
+permissions:
+  contents: read
+
+jobs:
+  start-session:
+    if: github.event.label.name == 'claude' && github.event.sender.login == 'qubered'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # One attempt only: the endpoint has no idempotency key, so a retry
+      # would start a second session for the same issue.
+      - name: Start Claude Code session
+        env:
+          FIRE_URL: ${{ secrets.CLAUDE_ROUTINE_FIRE_URL }}
+          FIRE_TOKEN: ${{ secrets.CLAUDE_ROUTINE_FIRE_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+        run: |
+          if [ -z "$FIRE_URL" ] || [ -z "$FIRE_TOKEN" ]; then
+            echo "::error::CLAUDE_ROUTINE_FIRE_URL / CLAUDE_ROUTINE_FIRE_TOKEN secrets are not set"
+            exit 1
+          fi
+          body=$(jq -n --arg r "$GITHUB_REPOSITORY" --arg n "$ISSUE_NUMBER" --arg u "$ISSUE_URL" \
+            '{text: ("Approved issue: \($r)#\($n) \($u)")}')
+          resp=$(curl -sS --fail-with-body -X POST "$FIRE_URL" \
+            -H "Authorization: Bearer $FIRE_TOKEN" \
+            -H "anthropic-version: 2026-10-21" \
+            -H "Content-Type: application/json" \
+            -d "$body")
+          session=$(echo "$resp" | jq -r '.claude_code_session_url // empty')
+          echo "Started Claude Code session for #$ISSUE_NUMBER" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$session" ]; then echo "Session: $session" >> "$GITHUB_STEP_SUMMARY"; fi

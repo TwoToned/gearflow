@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (861 agent-reachable)
+## Operations (863 agent-reachable)
 
 ### (uncategorised)
 - `assetsMixed.listPage` (query, scope: asset:read,bulkAsset:read)
@@ -738,6 +738,8 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `savedTableViewsWrites.updateNative` (mutation, scope: self:write)
 - `userNotificationPreferences.mine` (query, scope: self:read)
 - `userNotificationPreferences.upsertMine` (mutation, scope: self:write)
+- `userScanPreferences.get` (query, scope: self:read)
+- `userScanPreferences.setNative` (mutation, scope: self:write)
 
 ### subHire
 - `dashboardSubHire.bundle` (query, scope: subHire:read)

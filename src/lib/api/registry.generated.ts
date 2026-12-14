@@ -72041,6 +72041,95 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "userScanPreferences.get",
+    "module": "userScanPreferences",
+    "fn": "get",
+    "kind": "query",
+    "guard": "self",
+    "resource": "self",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "self",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": true,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "c2eec38dc033e953",
+    "returnsSha": "c4c99f9f8717abbc",
+    "stability": "tracks-app",
+    "summary": "Get the caller's own remembered scanner settings (check timing, accessory choice).",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "userScanPreferences.setNative",
+    "module": "userScanPreferences",
+    "fn": "setNative",
+    "kind": "mutation",
+    "guard": "self",
+    "resource": "self",
+    "action": "write",
+    "scopePairs": [
+      {
+        "resource": "self",
+        "action": "write"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "accessoryChoice",
+        "optional": true,
+        "type": "union"
+      },
+      {
+        "name": "auditId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "checkMode",
+        "optional": true,
+        "type": "union"
+      },
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "now",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "orgId",
+        "optional": true,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "006372e5016f1c68",
+    "returnsSha": "efde83ecf2efd768",
+    "stability": "tracks-app",
+    "summary": "Remember the caller's own scanner settings (check timing, accessory choice); null clears one.",
+    "danger": "low",
+    "mcpTier": 3,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
     "operation": "versions.createNative",
     "module": "versions",
     "fn": "createNative",
@@ -78716,10 +78805,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1510,
-  agentReachable: 861,
-  queries: 518,
-  mutations: 992,
-  agentReachableQueries: 378,
-  agentReachableMutations: 483,
+  total: 1512,
+  agentReachable: 863,
+  queries: 519,
+  mutations: 993,
+  agentReachableQueries: 379,
+  agentReachableMutations: 484,
 } as const;

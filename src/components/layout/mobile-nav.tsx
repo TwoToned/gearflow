@@ -19,6 +19,14 @@ import { ShellScan } from "@/components/scanner/shell-scan";
 // bar never gets stuck.
 const PENDING_NAV_TIMEOUT_MS = 1500;
 
+/** The shell's one scroller (`(app)/layout.tsx`), back to the top. */
+export function scrollMainToTop() {
+  const main = document.querySelector<HTMLElement>("[data-slot=app-main]");
+  if (!main) return;
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  main.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+}
+
 /** See PENDING_NAV_TIMEOUT_MS above for why this exists. */
 function useSingleFlightNavClick(pathname: string) {
   const router = useRouter();
@@ -47,9 +55,13 @@ function useSingleFlightNavClick(pathname: string) {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       e.preventDefault();
 
-      // A tap on the currently-pending destination (impatient double-tap) or on
-      // the current tab is a no-op either way.
-      if (pendingHrefRef.current === href || pathname === href) return;
+      // A tap on the tab you are already on scrolls it back to the top (the iOS
+      // tab-bar convention); an impatient double-tap on a pending one is a no-op.
+      if (pathname === href) {
+        scrollMainToTop();
+        return;
+      }
+      if (pendingHrefRef.current === href) return;
       // A tap on a DIFFERENT tab while one navigation is already in flight is the
       // race precondition — ignore it and let the in-flight one land.
       if (pendingHrefRef.current) return;
@@ -135,7 +147,8 @@ export function MobileNav() {
   return (
     <nav
       aria-label="Primary"
-      className="relative z-20 shrink-0 border-t border-line bg-paper md:hidden"
+      // No long-press link preview or text selection on the tab bar: it is chrome, not content.
+      className="relative z-20 shrink-0 select-none border-t border-line bg-paper [-webkit-touch-callout:none] md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
       <div className="flex items-stretch justify-around px-1">

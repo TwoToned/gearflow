@@ -5,13 +5,17 @@ import { useConvex, useConvexAuth } from "convex/react";
 import { toast } from "sonner";
 
 import { api } from "../../../../convex/_generated/api";
-import { useScanTarget } from "@/components/scanner/scan-target";
+import type { ReactNode } from "react";
+import { LiveScanList } from "@/components/scanner/live-scan-list";
+import { useLiveScanPanel } from "@/components/scanner/use-live-scan-panel";
+import { useScanLog } from "@/hooks/use-scan-log";
+import type { ScanStripEntry } from "@/components/ui/scan-strip";
 import { useAssetWrites } from "@/hooks/use-asset-writes";
 import { useIncidentWrites } from "@/hooks/use-incident-writes";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { runBulk } from "@/lib/bulk-run";
 import { announceListWrite, listWriteTitle, plural } from "@/lib/list-write-toast";
-import { countOps, emptyCount, tally, type CountState, type CountUnit, type SeenUnit } from "@/lib/location-count";
+import { countOps, emptyCount, tally, type CountResult, type CountState, type CountUnit, type SeenUnit } from "@/lib/location-count";
 import { putAwayTarget } from "@/lib/put-away";
 import { showError } from "@/lib/show-error";
 
@@ -23,6 +27,18 @@ import { showError } from "@/lib/show-error";
  * `Move here` is the unit's audited Move (`assets.move` / `undoUpdate`), `Report missing` is Report issue as `Lost / missing`
  * (`incidents.reportIssue` / `undoReport`).
  */
+/** The count's live panel: the tally (as the dialog words it), then what the last few scans did. */
+function countLivePanel(result: CountResult | null, entries: ScanStripEntry[]): ReactNode {
+  if (!result) return null;
+  const unexpected = result.unexpected.length > 0 ? ` · ${result.unexpected.length} not recorded here` : "";
+  return <LiveScanList summary={`${result.seen} of ${plural(result.total, "unit")} seen${unexpected}`} entries={entries} />;
+}
+
+/** The phone's Scan lands on the count's scan (the count while it is open, else put away), with the matching live panel. */
+function useCountShellPanel(scan: (raw: string) => Promise<void>, open: boolean, livePanel: ReactNode, fallbackPanel: ReactNode): ReactNode {
+  return useLiveScanPanel((value) => void scan(value), open ? livePanel : fallbackPanel);
+}
+
 export function useLocationCount(args: {
   orgId: string | undefined;
   placeId: string;
@@ -31,6 +47,8 @@ export function useLocationCount(args: {
   bins: { id: string; name: string }[];
   /** What a phone scan does while the count is closed (Scan to put away). */
   fallbackScan: (raw: string) => void;
+  /** The live panel the shell camera shows while the count is closed (Scan to put away's). */
+  fallbackPanel?: ReactNode;
   onChanged: () => void;
   mayMove: boolean;
   mayReport: boolean;
@@ -45,6 +63,8 @@ export function useLocationCount(args: {
   const [session, setSession] = useState(0);
   const [state, setState] = useState<CountState | null>(null);
   const [binId, setBinId] = useState<string | null>(null);
+  const log = useScanLog();
+  const { push } = log;
   const stateRef = useRef<CountState | null>(null);
   stateRef.current = state;
 
@@ -67,16 +87,27 @@ export function useLocationCount(args: {
     try {
       const found = await convex.query(api.scanLookup.resolve, { orgId, value: raw });
       const verdict = putAwayTarget(found, raw);
-      if (verdict.kind !== "unit") return void toast(verdict.message);
-      if (stateRef.current?.scanned.has(verdict.assetId)) return void toast(`${verdict.label} is already counted`);
+      if (verdict.kind !== "unit") {
+        push("warning", verdict.message);
+        return void toast(verdict.message);
+      }
+      if (stateRef.current?.scanned.has(verdict.assetId)) {
+        push("info", `${verdict.label} is already counted`);
+        return void toast(`${verdict.label} is already counted`);
+      }
       const u = await convex.query(api.locationCount.unit, { orgId, assetId: verdict.assetId });
       const seen: SeenUnit = { id: u.id, tag: u.assetTag, name: u.name, binId: null, binName: null, recordedIn: u.recordedIn };
       patch((st) => countOps.scan(st, seen));
+      push("success", `${u.assetTag} counted`);
     } catch (e) {
+      push("error", `Could not read ${raw}`);
       showError(e, { fallbackTitle: "Could not read that tag" });
     }
-  }, [convex, fallbackScan, open, orgId, patch]);
-  useScanTarget((value) => void scan(value));
+  }, [convex, fallbackScan, open, orgId, patch, push]);
+  const result = state ? tally(state) : null;
+  /** The camera's live panel while counting: the tally, then what the last few scans did. */
+  const livePanel = countLivePanel(result, log.entries);
+  const shellPanel = useCountShellPanel(scan, open, livePanel, args.fallbackPanel);
 
   const moveHere = useCallback(async (u: SeenUnit) => {
     try {
@@ -118,7 +149,7 @@ export function useLocationCount(args: {
     });
   }, [incidents, onChanged, patch, placeName]);
 
-  const close = () => { setOpen(false); setState(null); setBinId(null); };
+  const close = () => { setOpen(false); setState(null); setBinId(null); log.clear(); };
   return {
     open,
     openCount: () => { setSession((n) => n + 1); setState(null); setOpen(true); },
@@ -128,7 +159,9 @@ export function useLocationCount(args: {
     tooBig: expected.data?.truncated === true,
     cap: expected.data?.cap ?? 0,
     state,
-    result: state ? tally(state) : null,
+    result,
+    livePanel,
+    shellPanel,
     toggleTick: (id: string) => patch((s) => countOps.toggleTick(s, id)),
     tickAll: (ids: string[]) => patch((s) => countOps.tickAll(s, ids)),
     scan: (raw: string) => void scan(raw),

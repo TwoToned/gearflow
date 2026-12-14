@@ -18,7 +18,7 @@ vi.mock("@/lib/use-permissions", () => ({ useCanDo: () => true }));
 vi.mock("@/hooks/use-server-query", () => ({ useServerQuery: () => ({ data: h.location, isLoading: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/use-keyboard-shortcut", () => ({ useKeyboardShortcut: () => undefined }));
 vi.mock("@/hooks/use-location-writes", () => ({ useLocationWrites: () => ({}) }));
-vi.mock("@/components/scanner/scan-target", () => ({ useScanTarget: () => undefined }));
+vi.mock("@/components/scanner/scan-target", () => ({ useScanTarget: () => undefined, useScanPanelHost: () => null }));
 vi.mock("@/hooks/use-asset-writes", () => ({ useAssetWrites: () => ({}) }));
 vi.mock("@/hooks/use-media-writes", () => ({ useMediaWrites: () => ({}) }));
 vi.mock("@/hooks/use-locations", () => ({ useLocations: () => [] }));

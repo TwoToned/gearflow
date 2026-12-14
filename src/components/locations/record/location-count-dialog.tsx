@@ -25,6 +25,8 @@ export interface LocationCountView {
   toggleTick: (id: string) => void;
   tickAll: (ids: string[]) => void;
   scan: (raw: string) => void;
+  /** The dock camera's live panel (the tally and the last few scans). */
+  livePanel?: React.ReactNode;
   binId: string | null;
   setBinId: (id: string | null) => void;
   moveHere?: (u: SeenUnit) => Promise<void>;
@@ -53,7 +55,7 @@ function Counting({ v, onFinish }: { v: LocationCountView; onFinish: () => void 
   const groups = groupByBin(v.state!.expected);
   return (
     <div className="space-y-3">
-      <ScanDock onScan={v.scan} mode="count" onModeChange={() => {}} modes={[]} placeholder="Scan or type a tag" />
+      <ScanDock onScan={v.scan} mode="count" onModeChange={() => {}} modes={[]} placeholder="Scan or type a tag" cameraPanel={v.livePanel} />
       <p className="text-caption text-muted" aria-live="polite">
         {r.seen} of {plural(r.total, "unit")} seen{r.unexpected.length > 0 ? ` · ${r.unexpected.length} not recorded here` : ""}
       </p>

@@ -75,6 +75,10 @@ ENV DATABASE_URL=$DATABASE_URL \
 ARG POSTHOG_CLI_ENV_ID
 ARG POSTHOG_RELEASE_VERSION
 ARG POSTHOG_SOURCEMAPS_REQUIRED=true
+# The same commit, inlined into the browser bundle as every event's
+# `app_release` super-property (posthog-provider.tsx), so a bug report pins to
+# the deploy whose sourcemaps were uploaded above. Not a secret.
+ENV NEXT_PUBLIC_APP_RELEASE=$POSTHOG_RELEASE_VERSION
 
 # Prisma client (codegen only — no DB access) + Next production build.
 RUN --mount=type=secret,id=posthog_cli_token \

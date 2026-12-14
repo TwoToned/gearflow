@@ -232,8 +232,16 @@ env vars are no longer read. `UPLOAD_MAX_SIZE_MB` (default 50) caps upload size.
   fails the build loudly rather than silently skipping the upload (R-8.9.2).
 - Registered budgets/SLOs (`docs/budgets.md` registry, R-0.4) are alerted through PostHog
   where the underlying event exists today — Core Web Vitals (T-7) has three p75 alerts
-  ("CWV p75 — LCP/INP/CLS" insights, R-8.1.5). The provider is PII-hardened (no
-  autocapture/replay; cuid-only event props) — see `docs/pii-inventory.md`.
+  ("CWV p75 — LCP/INP/CLS" insights, R-8.1.5). PostHog runs FULL capture (replay unmasked
+  but passwords, autocapture, identify by Better Auth user id + `organization` group) under a
+  registered exception (`docs/exceptions.md`, R-8.12.4, expires 2027-06-14) — see
+  `docs/pii-inventory.md`. Secret-looking URL params go through `redactSensitiveUrl`.
+- `NEXT_PUBLIC_APP_RELEASE` — build id sent as the `app_release` super property (the Dockerfile
+  sets it from the sourcemap release; unset = `dev`).
+- Convex `POSTHOG_KEY` (Convex env, not the app's) — also feeds `convex/posthogExport.ts`, the
+  one-minute cron that turns new audit rows into PostHog product events
+  (`convex/lib/productEvents.ts`). Unset = no product events. Never `capture()` a write the
+  audit log already records.
 
 **Other:**
 - `PASSKEY_RP_ID` — WebAuthn relying party ID (default: `localhost`)

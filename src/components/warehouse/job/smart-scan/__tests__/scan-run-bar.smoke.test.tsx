@@ -6,7 +6,7 @@ import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ScanRunBar, caseChoiceWords } from "../scan-run-bar";
+import { ReturnRunBar, ScanRunBar, caseChoiceWords } from "../scan-run-bar";
 
 const cases = [{ id: "c1", label: "LX-04", packed: 3, sealed: true }, { id: "c2", label: "LX-05", packed: 0 }];
 
@@ -33,5 +33,20 @@ describe("ScanRunBar", () => {
     await user.type(screen.getByLabelText("Case name"), "Cable trunk");
     await user.click(screen.getByRole("button", { name: "Create and pack into it" }));
     expect(newCase.create).toHaveBeenCalledWith("Cable trunk");
+  });
+});
+
+describe("ReturnRunBar (Phase 4)", () => {
+  it("the Condition chip sets what received scans save as; a bad condition offers a note", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(<ReturnRunBar control={{ value: { condition: "GOOD", notes: "" }, onChange }} />);
+    expect(screen.queryByLabelText("Return note")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Condition: Good. Change" }));
+    await user.click(screen.getByText("Damaged"));
+    expect(onChange).toHaveBeenCalledWith({ condition: "DAMAGED", notes: "" });
+    rerender(<ReturnRunBar control={{ value: { condition: "DAMAGED", notes: "" }, onChange }} />);
+    await user.type(screen.getByLabelText("Return note"), "x");
+    expect(onChange).toHaveBeenLastCalledWith({ condition: "DAMAGED", notes: "x" });
   });
 });

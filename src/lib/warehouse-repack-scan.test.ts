@@ -55,7 +55,7 @@ describe("planRepackScan", () => {
     const lines = [line("L1", { units: [serial("u1", "P-1", { prepStatus: null }), serial("u2", "O-1", { status: "CHECKED_OUT" })] })];
     expect(planRepackScan("P-1", lines, "c1", labelOf)).toMatchObject({ kind: "refuse", text: expect.stringContaining("isn't prepped") });
     expect(planRepackScan("O-1", lines, "c1", labelOf)).toMatchObject({ kind: "refuse", text: expect.stringContaining("is out") });
-    expect(planRepackScan("NOPE", lines, "c1", labelOf)).toEqual({ kind: "refuse", tone: "error", text: "NOPE is not on this job" });
+    expect(planRepackScan("NOPE", lines, "c1", labelOf)).toEqual({ kind: "refuse", tone: "warning", text: "NOPE isn't prepped on this job" });
   });
 
   it("matches a UPC tag in either form", () => {

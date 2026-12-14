@@ -115,5 +115,6 @@ export function planRepackScan(
     const unit = unitsOf(found.line).find((u) => { const t = unitTag(u); return t != null && sameScanTag(tag, t); });
     if (unit) return unitPlan(found, unit, unitTag(unit) ?? tag, target, labelOf);
   }
-  return { kind: "refuse", tone: "error", text: `${tag} is not on this job` };
+  // No unit carries the tag: not on the job, or a serial line not prepped yet (its unit and tag only exist once prepped).
+  return { kind: "refuse", tone: "warning", text: `${tag} isn't prepped on this job` };
 }

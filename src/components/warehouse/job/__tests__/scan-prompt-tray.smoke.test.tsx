@@ -23,6 +23,7 @@ import { pauseReason } from "@/lib/scan-prompt-queue";
 import { useScanPrep } from "../use-scan-prep";
 import { useScanPrompts } from "../use-scan-prompts";
 import { useCaseScan } from "../use-case-scan";
+import { useRepack } from "../use-repack";
 import { ScanPromptHost } from "../scan-prompt-host";
 
 const lines = [{ id: "L1", quantity: 3, units: [], modelId: "m1" }, { id: "L2", quantity: 3, units: [], modelId: "m2" }];
@@ -34,7 +35,8 @@ const cases = {
 
 function Host({ variant }: { variant: "dialog" | "card" }) {
   const prompts = useScanPrompts();
-  const caseScan = useCaseScan(cases as never, prompts);
+  const repack = useRepack({ stage: "pick", lineItems: lines as never, cases: cases as never, prompts, checkOnly: false, play: vi.fn() });
+  const caseScan = useCaseScan(cases as never, prompts, repack.setTarget);
   const scanPrep = useScanPrep({
     projectId: "P1", lineItems: lines as never, cases: cases as never, checkFlow: { setCheckFormData: vi.fn(), setCheckFormOpen: vi.fn(), startCheckQueue: vi.fn() } as never,
     warehouseWrites: {} as never, scanFeedback: { play: vi.fn() } as never, canUndoPrep: true, invalidate: vi.fn(), clearAccessoryVerification: vi.fn(),
@@ -47,7 +49,7 @@ function Host({ variant }: { variant: "dialog" | "card" }) {
       <button onClick={() => void caseScan.setCaseByScan("c1")}>scan sealed case</button>
       <button onClick={() => void caseScan.setCaseByScan("c2")}>scan open case</button>
       <p data-testid="paused">{pauseReason(prompts.queue) ?? "reading"}</p>
-      <ScanPromptHost variant={variant} prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} />
+      <ScanPromptHost variant={variant} prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} repack={repack} />
     </>
   );
 }

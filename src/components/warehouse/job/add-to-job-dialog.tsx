@@ -54,3 +54,31 @@ export function UnsealCasePrompt({
     />
   );
 }
+
+/** A re-pack scan of gear packed in another case (Prepped): moved only on a yes, so a stray scan never empties a case. */
+export function RepackMovePrompt({
+  name, from, to, pending, onMove, onLeave, variant = "dialog",
+}: {
+  name: string;
+  from: string;
+  to: string;
+  pending: boolean;
+  onMove: () => void;
+  onLeave: () => void;
+  variant?: PromptVariant;
+}) {
+  return (
+    <PromptFrame
+      variant={variant}
+      title={to === "Loose" ? `Take ${name} out of ${from}?` : `Move ${name} to ${to}?`}
+      description={`It's packed in ${from}.`}
+      onDismiss={onLeave}
+      footer={
+        <>
+          <Button variant="line" size="sm" onClick={onLeave}>Leave it in {from}</Button>
+          <Button size="sm" disabled={pending} loading={pending} onClick={onMove}>{to === "Loose" ? "Take it out" : `Move to ${to}`}</Button>
+        </>
+      }
+    />
+  );
+}

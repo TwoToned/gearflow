@@ -4,14 +4,14 @@
  * functions only say what the next array is and whether the camera should stop reading.
  *
  * A prompt is BLOCKING when its answer changes what the next scan would do (the check-timing question, adding an item
- * to the job, unsealing a case); the rest queue while scanning continues. Reading also
+ * to the job, unsealing a case, taking gear out of another case on a re-pack); the rest queue while scanning continues. Reading also
  * pauses once `PROMPT_CAP` questions are waiting, so the tray never grows faster than anyone can read it.
  */
 
 /** Questions waiting before the camera stops reading until one is answered. */
 export const PROMPT_CAP = 3;
 
-type PromptKind = "accessory" | "checkMode" | "borrow" | "add" | "unseal";
+type PromptKind = "accessory" | "checkMode" | "borrow" | "add" | "unseal" | "repack";
 
 const BLOCKING: Record<PromptKind, boolean> = {
   accessory: false,
@@ -19,6 +19,7 @@ const BLOCKING: Record<PromptKind, boolean> = {
   checkMode: true,
   add: true,
   unseal: true,
+  repack: true,
 };
 
 export interface QueuedPrompt {

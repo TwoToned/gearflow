@@ -10,9 +10,10 @@ import type { ScanPrompt, ScanPrompts } from "./use-scan-prompts";
 /**
  * A case tag scanned on To pick (docs/designs/scanner-run-mode.md §3): an open case becomes the active case at once; a
  * SEALED one asks `Unseal and pack` first (the seal locks the plan, so packing into it silently would break it). The
- * answer runs the existing `unsealNative` (its own audit row) and then makes the case active; nothing else is new.
+ * answer runs the existing `unsealNative` (its own audit row) and then makes the case active (or, for a Prepped re-pack,
+ * the re-pack target); nothing else is new.
  */
-export function useCaseScan(cases: CaseSelection, prompts: ScanPrompts) {
+export function useCaseScan(cases: CaseSelection, prompts: ScanPrompts, setRepackTarget?: (id: string) => void) {
   const writes = useProjectContainerWrites();
   const [pending, setPending] = useState(false);
 
@@ -29,7 +30,9 @@ export function useCaseScan(cases: CaseSelection, prompts: ScanPrompts) {
     setPending(true);
     try {
       await writes.unseal(prompt.containerId);
-      cases.handleSelectContainer(prompt.containerId);
+      // The case becomes what the question was about: the To pick case, or the Prepped re-pack target.
+      if (prompt.then === "repack" && setRepackTarget) setRepackTarget(prompt.containerId);
+      else cases.handleSelectContainer(prompt.containerId);
       prompts.resolve(prompt.id);
     } catch (e) {
       showError(e, { fallbackTitle: "Could not unseal" });

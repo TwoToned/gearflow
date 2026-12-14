@@ -2,8 +2,9 @@
 
 import type { PromptVariant } from "@/components/warehouse/prompt-frame";
 import { KitBorrowDialog, ScanAccessoryDialog, ScanCheckModeDialog } from "@/components/warehouse/scan-prep-dialogs";
-import { AddToJobDialog, UnsealCasePrompt } from "./add-to-job-dialog";
+import { AddToJobDialog, RepackMovePrompt, UnsealCasePrompt } from "./add-to-job-dialog";
 import type { CaseScan } from "./use-case-scan";
+import type { Repack } from "./use-repack";
 import type { ScanPrep } from "./use-scan-prep";
 import type { ScanPrompt, ScanPrompts } from "./use-scan-prompts";
 
@@ -12,15 +13,16 @@ import type { ScanPrompt, ScanPrompts } from "./use-scan-prompts";
  * closed, a card in the scanner's panel with it open. Every answer calls the same handler the dialog always called.
  * The card version adds `n waiting` and `Later` (the head goes to the back of the queue).
  */
-export function ScanPromptHost({ prompts, scanPrep, caseScan, variant }: {
+export function ScanPromptHost({ prompts, scanPrep, caseScan, repack, variant }: {
   prompts: ScanPrompts;
   scanPrep: ScanPrep;
   caseScan: CaseScan;
+  repack: Repack;
   variant: PromptVariant;
 }) {
   const head = prompts.head;
   if (!head) return null;
-  const body = <PromptBody key={head.id} prompt={head} scanPrep={scanPrep} caseScan={caseScan} variant={variant} />;
+  const body = <PromptBody key={head.id} prompt={head} scanPrep={scanPrep} caseScan={caseScan} repack={repack} variant={variant} />;
   if (variant === "dialog") return body;
   return (
     <div className="flex flex-col gap-2" data-testid="scan-prompt-tray">
@@ -37,8 +39,8 @@ export function ScanPromptHost({ prompts, scanPrep, caseScan, variant }: {
   );
 }
 
-function PromptBody({ prompt, scanPrep, caseScan, variant }: {
-  prompt: ScanPrompt; scanPrep: ScanPrep; caseScan: CaseScan; variant: PromptVariant;
+function PromptBody({ prompt, scanPrep, caseScan, repack, variant }: {
+  prompt: ScanPrompt; scanPrep: ScanPrep; caseScan: CaseScan; repack: Repack; variant: PromptVariant;
 }) {
   switch (prompt.kind) {
     case "accessory":
@@ -86,6 +88,18 @@ function PromptBody({ prompt, scanPrep, caseScan, variant }: {
           pending={caseScan.unsealPending}
           onUnseal={() => void caseScan.unsealAndPack(prompt)}
           onCancel={() => scanPrep.discardPrompt(prompt, prompt.label)}
+        />
+      );
+    case "repack":
+      return (
+        <RepackMovePrompt
+          variant={variant}
+          name={prompt.name}
+          from={prompt.from}
+          to={prompt.to}
+          pending={repack.pending}
+          onMove={() => void repack.confirm(prompt)}
+          onLeave={() => repack.leave(prompt)}
         />
       );
   }

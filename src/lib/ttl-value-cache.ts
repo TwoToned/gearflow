@@ -28,7 +28,7 @@
  * Plain module (no `server-only`): it holds no secrets itself and is unit
  * tested directly.
  */
-export interface TtlValueCacheStats {
+interface TtlValueCacheStats {
   /** Reads served from memory. */
   hits: number;
   /** Reads that started a load (a shared in-flight load counts once). */

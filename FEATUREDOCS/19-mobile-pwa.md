@@ -83,8 +83,16 @@ model", "Export CSV") went missing until the DataTable toolbar was made to wrap.
   to it and the camera closes (one-shot). A page that shows live results registers
   `useScanTarget(handler, { panel: true })`: the shell's camera then keeps scanning and
   renders an empty panel slot that the page portals its own panel into
-  (`useScanPanelHost`); the warehouse job's smart scanner does this, so the centre Scan
-  there is the same live card as the dock camera. With none registered, the camera keeps
+  (`useScanPanelHost`; `useLiveScanPanel` does both). The warehouse job's smart scanner,
+  the floor's Look up and Receive, and a location's Put away / count do this, so the
+  centre Scan there shows the same live results as the page's own camera.
+  **Every scanner entry point** (audited 2026-12-14): continuous with a live panel = the
+  centre Scan and the palette's `Scan a tag` (`ShellScan`), the warehouse job dock, the
+  floor and Returning docks, Put away and the location count docks. One-shot on purpose
+  (a read loads ONE thing, so the camera closes onto it): the Scan page dock (opens the
+  check), an asset's `Scan a tag from …` (confirms that unit, or opens the scanned one), and every tag field's camera
+  (`AssetTagInput`: fills the field), plus the shell Scan on a page with a plain
+  `useScanTarget` (Assets list, the Scan page, the asset page). With none registered, the camera keeps
   scanning and its live panel shows the `convex/scanLookup.resolve` lookup
   (`use-scan-lookup.ts`, once per tag in frame) with four states: found
   (`Open asset ›` / `Open kit ›` / `Open test record ›`, which closes the camera), not

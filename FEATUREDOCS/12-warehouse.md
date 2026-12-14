@@ -668,7 +668,11 @@ have room for a job's name.
   once. `Receive` switches to Returning mode.
 - **Phone** (D28): stage strip, sticky dock, 64 px rows, portaled BulkBar. The
   6a raised Scan delivers its decoded value to whichever mode is open (each
-  mode registers a `useScanTarget` handler).
+  mode claims it with `useLiveScanPanel`, `src/components/scanner/`).
+- **Live camera panel.** Both modes' camera (the dock's and the raised Scan's)
+  keeps scanning and shows the mode's own strip (`Look up` / `Receive` entries)
+  under the viewport through `LiveScanList`: the same entries, never a second
+  result model.
 
 ## Returning mode — `/warehouse?mode=returning`
 

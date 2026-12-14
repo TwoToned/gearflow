@@ -80,10 +80,15 @@ model", "Export CSV") went missing until the DataTable toolbar was made to wrap.
   without warehouse loses Scan and Warehouse.
 - **Scan entry** (`src/components/scanner/shell-scan.tsx`): a page may register a
   handler with `useScanTarget(handler)` (`scan-target.tsx`); the decoded value goes
-  to it and nothing else happens. With none registered, the one-shot
-  `convex/scanLookup.resolve` runs (`use-scan-lookup.ts`) with four states: found
-  (`Open asset ›` / `Open kit ›` / `Open test record ›`), not found, error/offline,
-  no permission. Phase 3 adopts the registry on the warehouse job page. Phase 4's
+  to it and the camera closes (one-shot). A page that shows live results registers
+  `useScanTarget(handler, { panel: true })`: the shell's camera then keeps scanning and
+  renders an empty panel slot that the page portals its own panel into
+  (`useScanPanelHost`); the warehouse job's smart scanner does this, so the centre Scan
+  there is the same live card as the dock camera. With none registered, the camera keeps
+  scanning and its live panel shows the `convex/scanLookup.resolve` lookup
+  (`use-scan-lookup.ts`, once per tag in frame) with four states: found
+  (`Open asset ›` / `Open kit ›` / `Open test record ›`, which closes the camera), not
+  found, error/offline, no permission. Phase 3 adopts the registry on the warehouse job page. Phase 4's
   floor registers one per mode: on the board the scan goes to `Look up` (rings the
   card / names the tag's job), in Returning mode to `Receive` (returns it, with the
   toast's Undo). The floor's mode is the URL (`?mode=`), so the contract is "the

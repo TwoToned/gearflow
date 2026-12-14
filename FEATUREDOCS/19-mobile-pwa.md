@@ -331,8 +331,14 @@ the decoder). Worst case is three reads a frame. A retail read (EAN / UPC: a sho
 the levelled read and dropped if they disagree: in uneven light the plain read returned a valid but WRONG number, and a
 wrong scan is worse than a no-read. `decoder.test.ts` reads every format in 20 ink / background pairs, clean and as a
 camera-like frame (uneven light, noise, soft focus), and allows no wrong value and only the two listed no-reads.
-UPC-A / UPC-E read back in their 13-digit GTIN form (`036000291452` → `0036000291452`); a tag stored in the 12-digit
-form will not match a scan of it.
+UPC-A / UPC-E read back in their 13-digit GTIN form (`036000291452` → `0036000291452`, `01234565` →
+`0012345000065`), and a hand scanner usually sends the 12-digit UPC-A. Every scan lookup therefore reads through
+`findByScanTag` (`convex/lib/scanTagRead.ts`): the exact value first, then its other UPC spellings from the pure
+`scanTagForms` (`convex/lib/upcTagForms.ts`: 13-digit GTIN ↔ 12-digit UPC-A ↔ 8-digit UPC-E, only for a valid GS1 check
+digit, so an ordinary numeric tag grows no lookalikes). Client-side matching uses `sameScanTag` from the same module.
+Sites: `scanLookup.resolve`, `returnsLookup`, `scanCard`, `smartScan.lookup`, `{assets,bulkAssets,kits}.getByAssetTag`
+(the warehouse page's server actions) and `equipmentAddAvailability.resolveAssetTag`. A write's uniqueness check still
+compares the exact tag; never add a third lookup that reads the tag index directly for a scan.
 
 **The decoder binary is self-hosted.** `zxing-wasm` would otherwise fetch ~930
 KiB from jsDelivr at first decode — a scanner that opens the camera and silently

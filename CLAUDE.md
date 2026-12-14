@@ -1377,6 +1377,10 @@ reticle uses — don't hand-tune one of the two. The `.wasm` is self-hosted in
 `public/wasm/` (committed; `pnpm run wasm:sync:check` gates it), never the jsDelivr
 default, or the scanner silently stops decoding on warehouse wifi.
 
+**A scanned value is looked up through `findByScanTag`** (`convex/lib/scanTagRead.ts`), never a bare
+`by_organizationId_assetTag` read: the camera reads UPC as its 13-digit GTIN while a tag may be stored as the 12-digit
+UPC-A or 8-digit UPC-E, and `scanTagForms` (`convex/lib/upcTagForms.ts`) maps between them. FEATUREDOCS/19.
+
 **Any change to formats or reader options needs a round-trip test** in
 `src/lib/barcode/decoder.test.ts` — encode a real symbol, render it to `ImageData`
 the way the pump does, decode it back. The absence of exactly that test is how

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronDown, CloudOff, MapPin } from "lucide-react";
+import { ChevronDown, CloudOff, MapPin, Pause } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -46,7 +46,7 @@ const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.on
  * entry's own `undo` / `action` unchanged, or moves the page to another stage.
  */
 export function SmartScanPanel({
-  orgId, projectId, projectNumber, projectName, stage, lastTag, latest, savedOffline, onScan, onDismiss, onStageChange,
+  orgId, projectId, projectNumber, projectName, stage, lastTag, latest, savedOffline, onScan, onDismiss, onStageChange, runBar, tray, paused,
 }: {
   orgId: string | undefined;
   projectId: string;
@@ -61,6 +61,12 @@ export function SmartScanPanel({
   onScan: (tag: string) => void;
   onDismiss: () => void;
   onStageChange: (stage: SmartStage) => void;
+  /** The run's settings (the Case chip), beside the camera. */
+  runBar?: ReactNode;
+  /** The question waiting for an answer, as a card. */
+  tray?: ReactNode;
+  /** Reads are dropped until the question is answered: the words that say so. */
+  paused?: string | null;
 }) {
   const mode = STAGE_MODE[stage];
   const online = useOnline();
@@ -74,6 +80,7 @@ export function SmartScanPanel({
   return (
     <div className="flex flex-col gap-4 p-4">
       <ModeChip mode={mode} projectNumber={projectNumber} projectName={projectName} onStageChange={onStageChange} />
+      <RunHeader runBar={runBar} tray={tray} paused={paused} />
 
       {!online && (
         <div className="flex items-start gap-2 rounded-[var(--r)] border border-line-2 bg-elev px-3 py-2 text-caption text-ink-2" role="status">
@@ -97,6 +104,21 @@ export function SmartScanPanel({
 
       <p className="text-caption text-muted">Aim at any tag. It keeps scanning until you stop.</p>
     </div>
+  );
+}
+
+/** The run bar, the pause line and the question waiting (docs/designs/scanner-run-mode.md §2). */
+function RunHeader({ runBar, tray, paused }: { runBar?: ReactNode; tray?: ReactNode; paused?: string | null }) {
+  return (
+    <>
+      {runBar}
+      {paused && (
+        <p className="flex items-center gap-2 rounded-[var(--r)] border border-warn/60 bg-warn-soft px-3 py-2 text-caption font-medium text-ink" role="status">
+          <Pause className="size-4 shrink-0 text-warn" aria-hidden="true" />{paused}
+        </p>
+      )}
+      {tray}
+    </>
   );
 }
 

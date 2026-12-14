@@ -78,7 +78,7 @@ export function useCaseSelection(deps: {
 
   return {
     selectedContainer, activeContainerId, newContainerSheetOpen, setNewContainerSheetOpen,
-    realContainers, containerLabelById, handleSelectContainer, handleContainerCreated, ensureContainerIfNeeded,
+    realContainers, containerLabelById, handleSelectContainer, handleContainerCreated, ensureContainerIfNeeded, containerOptions,
   };
 }
 export type CaseSelection = ReturnType<typeof useCaseSelection>;

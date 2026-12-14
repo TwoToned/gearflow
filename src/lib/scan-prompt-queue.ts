@@ -67,7 +67,16 @@ export function pauseReason(queue: readonly QueuedPrompt[]): PauseReason | null 
   return queue.length >= PROMPT_CAP ? "cap" : null;
 }
 
-export const PAUSE_WORDS: Record<PauseReason, string> = {
+const PAUSE_WORDS: Record<PauseReason, string> = {
   answer: "Paused · answer below to keep scanning",
   cap: `${PROMPT_CAP} waiting · answer one to keep scanning`,
 };
+
+/**
+ * The panel's pause line: a question first, then a single check on the form (`Now`: you are holding that item). A run
+ * through several held checks keeps reading, so scanning the item in your hand jumps to its form (§4).
+ */
+export function pauseWords(reason: PauseReason | null, checking: "single" | "run" | null): string | null {
+  if (reason) return PAUSE_WORDS[reason];
+  return checking === "single" ? "Paused · finish the check below to keep scanning" : null;
+}

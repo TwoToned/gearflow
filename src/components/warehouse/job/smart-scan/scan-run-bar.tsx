@@ -8,6 +8,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ContainerChoice } from "@/lib/warehouse-container-choice";
+import type { ScanCheckMode } from "@/components/warehouse/scan-prep-dialogs";
 import type { CaseChip } from "../case-chips";
 
 /** The chip's word for a choice: nothing chosen means the PM's plan decides each line's case. */
@@ -23,11 +24,13 @@ export function caseChoiceWords(choice: ContainerChoice, cases: readonly CaseChi
  * job's cases and their packed counts, sealed cases locked (choosing one asks to unseal), and `+ New case`: a name, or
  * the next scan of a case's tag.
  */
-export function ScanRunBar({ cases, choice, onChoose, newCase }: {
+export function ScanRunBar({ cases, choice, onChoose, newCase, checks }: {
   cases: readonly CaseChip[];
   choice: ContainerChoice;
   onChoose: (next: ContainerChoice) => void;
   newCase: NewCaseControl;
+  /** The Checks chip (Phase 2): the page's own check timing and Check only. */
+  checks?: ChecksControl;
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -57,8 +60,71 @@ export function ScanRunBar({ cases, choice, onChoose, newCase }: {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        {checks && <ChecksChip checks={checks} />}
       </div>
       {newCase.open && <NewCaseForm control={newCase} />}
+      {checks && <HeldLine checks={checks} />}
+    </div>
+  );
+}
+
+/** The run's check timing: `ask` until the first check-needing scan is answered. Never "off" (Q4). */
+const TIMING_WORDS: Record<ScanCheckMode, string> = { ask: "Ask", inline: "As I scan", batch: "Bulk after" };
+
+/** What the Checks chip reads and sets: the SAME state the page toolbar's checks control uses (one source). */
+export interface ChecksControl {
+  mode: ScanCheckMode;
+  onMode: (mode: "inline" | "batch") => void;
+  checkOnly: { on: boolean; toggle: () => void };
+  /** Held scans still needing their check. */
+  toCheck: number;
+  /** Every held scan (checks and the ones that only wait to be packed). */
+  held: number;
+  /** A check is on the form (the verb would start a second run, so it waits). */
+  running: boolean;
+  onRun: () => void;
+}
+
+function ChecksChip({ checks }: { checks: ChecksControl }) {
+  const value = checks.checkOnly.on ? "Check only" : TIMING_WORDS[checks.mode];
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <RunChip name="Checks" value={value} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-64">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>When an item needs a check</DropdownMenuLabel>
+        </DropdownMenuGroup>
+        <DropdownMenuItem onClick={() => checks.onMode("inline")}>
+          <CaseRow title="As I scan" hint="Its check opens here as you scan it" />
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => checks.onMode("batch")}>
+          <CaseRow title="Bulk after" hint="Keep scanning; run the checks after" />
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={checks.checkOnly.toggle}>
+          <CaseRow title={checks.checkOnly.on ? "Turn off Check only" : "Check only"} hint="Record a check, move nothing" />
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** `4 to check · Run checks ›`: the held scans, and the one verb that runs them in the panel. */
+function HeldLine({ checks }: { checks: ChecksControl }) {
+  if (checks.held === 0) return null;
+  const toPack = checks.held - checks.toCheck;
+  const words = [checks.toCheck > 0 ? `${checks.toCheck} to check` : null, toPack > 0 ? `${toPack} to pack` : null].filter(Boolean).join(" · ");
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-[var(--r)] border border-line-2 bg-elev px-3 py-1">
+      <p className="text-caption font-medium text-ink">{words}</p>
+      {/* While a check is on the form the verb waits (it would start a second run). */}
+      {!checks.running && (
+        <Button type="button" variant="line" size="sm" onClick={checks.onRun}>
+          {checks.toCheck > 0 ? "Run checks ›" : `Pack ${toPack} ›`}
+        </Button>
+      )}
     </div>
   );
 }

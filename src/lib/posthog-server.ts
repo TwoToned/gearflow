@@ -47,7 +47,7 @@ export async function captureServerException(
   const ph = getClient();
   if (!ph) return;
   try {
-    ph.captureException(error, "server", context);
+    ph.captureException(error, { distinctId: "server", properties: context });
     await ph.flush();
   } catch (err) {
     logger.warn("[posthog] failed to capture server exception", { err });

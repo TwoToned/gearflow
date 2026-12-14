@@ -12,6 +12,7 @@ import { useScanLookup } from "@/hooks/use-scan-lookup";
 import { useLiveScanPanel } from "@/components/scanner/use-live-scan-panel";
 import { LiveScanList } from "@/components/scanner/live-scan-list";
 import { useScanLog } from "@/hooks/use-scan-log";
+import type { ScanStripEntry } from "@/components/ui/scan-strip";
 import { announceListWrite } from "@/lib/list-write-toast";
 import { showError } from "@/lib/show-error";
 
@@ -32,6 +33,12 @@ export interface AssetScanConfirm {
  * bar's global Scan lands here too; `scan` is also what the in-page camera calls. One
  * camera, the shell's: this hook never opens one.
  */
+/** The camera's live panel (the page's own and the phone's Scan): what each scan did. A found tag opens its page. */
+function useAssetScanPanel(scan: (value: string) => void, entries: ScanStripEntry[]) {
+  const livePanel = <LiveScanList entries={entries} />;
+  return { livePanel, shellPanel: useLiveScanPanel(scan, livePanel) };
+}
+
 export function useAssetScan(assetTag: string, confirm?: AssetScanConfirm) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -65,19 +72,14 @@ export function useAssetScan(assetTag: string, confirm?: AssetScanConfirm) {
     if (!v) return;
     if (v.toLowerCase() === assetTag.toLowerCase()) {
       if (confirm?.canConfirm && confirm.orgId) void confirmHere({ ...confirm, orgId: confirm.orgId });
-      else {
-        push("info", `That's ${assetTag}`);
-        toast.success(`That's ${assetTag}`);
-      }
+      else { push("info", `That's ${assetTag}`); toast.success(`That's ${assetTag}`); }
       return;
     }
     setLast(v);
     push("neutral", `Looking up ${v}…`);
     void run(v);
   };
-  /** The camera's live panel (the page's own and the phone's Scan): what each scan did. A found tag opens its page. */
-  const livePanel = <LiveScanList entries={log.entries} />;
-  const shellPanel = useLiveScanPanel(scan, livePanel);
+  const { livePanel, shellPanel } = useAssetScanPanel(scan, log.entries);
 
   useEffect(() => {
     if (state.status === "found" && last === state.value) {
@@ -90,8 +92,9 @@ export function useAssetScan(assetTag: string, confirm?: AssetScanConfirm) {
       reset();
       setLast(null);
     } else if ((state.status === "error" || state.status === "noPermission") && last === state.value) {
-      push("error", state.status === "noPermission" ? "You can't look up tags" : `Couldn't look ${state.value} up`);
-      toast.error(state.status === "noPermission" ? "You can't look up tags" : "Couldn't look that tag up");
+      const said = state.status === "noPermission" ? "You can't look up tags" : "Couldn't look that tag up";
+      push("error", said);
+      toast.error(said);
       reset();
       setLast(null);
     }

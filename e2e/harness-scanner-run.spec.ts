@@ -37,7 +37,12 @@ const FAKE_CAMERA = () => {
 async function scanTag(page: Page, tag: string, expectText: string | RegExp) {
   const url = await QRCode.toDataURL(tag, { margin: 4, width: 240 });
   await page.evaluate((u) => (window as unknown as { __showTag: (u: string) => Promise<void> }).__showTag(u), url);
-  await expect(page.getByRole("dialog").getByText(expectText).first()).toBeVisible({ timeout: 30000 });
+  try {
+    await expect(page.getByRole("dialog").getByText(expectText).first()).toBeVisible({ timeout: 30000 });
+  } catch (e) {
+    await page.screenshot({ path: `test-results/scanner-run-failed-${tag}.png` });
+    throw e;
+  }
   await page.evaluate(() => (window as unknown as { __showTag: (u: null) => Promise<void> }).__showTag(null));
   await page.waitForTimeout(1200);
 }
@@ -90,13 +95,13 @@ test.describe("harness: the scanner run on a phone", () => {
     await cam.getByLabel("Case name").fill("LX-02");
     await cam.getByRole("button", { name: "Create and pack into it" }).click();
     await expect(cam.getByRole("button", { name: "Case: LX-02. Change" })).toBeVisible({ timeout: 20000 });
-    await scanTag(page, tagA, /Into case LX-02|Packed/);
+    await scanTag(page, tagA, `Into case LX-02. That's 1 of 1 ${modelA}, so the line is done.`);
     await page.screenshot({ path: "test-results/scanner-run-1-pick.png" });
 
     // B goes Loose; then a second case for the re-pack.
     await cam.getByRole("button", { name: /^Case: / }).click();
     await page.getByRole("menuitem", { name: /^Loose/ }).click();
-    await scanTag(page, tagB, /Packed/);
+    await scanTag(page, tagB, `That's 1 of 1 ${modelB}, so the line is done.`);
     await cam.getByRole("button", { name: /^Case: / }).click();
     await page.getByRole("menuitem", { name: "New case" }).click();
     await cam.getByLabel("Case name").fill("LX-04");
@@ -130,7 +135,7 @@ test.describe("harness: the scanner run on a phone", () => {
     // Back to Load out: a scan sends it out again.
     await cam.getByRole("button", { name: /^Scans: Re-pack/ }).click();
     await page.getByRole("menuitem", { name: /^Load out/ }).click();
-    await scanTag(page, tagB, /Loading out|out/i);
+    await scanTag(page, tagB, `${tagB} · ${modelB}`);
     await page.screenshot({ path: "test-results/scanner-run-4-loadout.png" });
 
     // The camera closes only now; the table agrees: both were in LX-04, B went out.

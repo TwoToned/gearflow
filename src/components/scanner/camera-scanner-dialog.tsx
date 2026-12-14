@@ -15,6 +15,7 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useCameraScanner, type ScanResult, type ScannerStatus } from "@/hooks/use-camera-scanner";
 import { ROI_FRACTION, type CameraError } from "@/lib/barcode/camera";
+import { cn } from "@/lib/utils";
 import { useScanFeedback } from "@/hooks/use-scan-feedback";
 
 interface CameraScannerDialogProps {
@@ -78,6 +79,7 @@ export function CameraScannerDialog({
   const layout = dialogLayout(!!isMobile, panel != null);
   const { status, error, capabilities, torchOn, videoRef, start, stop, toggleTorch } =
     useCameraScanner({ onResult: handleResult, continuous });
+  const statusRow = { text: statusLine(status, lastFormat), compact: layout.compact, torch: capabilities.torch ? { on: torchOn, toggle: () => void toggleTorch() } : null };
 
   // `start()` runs off the dialog's open transition, which is inside the click
   // that opened it — the user-gesture attribution Safari needs for the
@@ -149,6 +151,7 @@ export function CameraScannerDialog({
 
           {status === "scanning" && <ScanReticle />}
           <ViewportOverlay status={status} error={error} onRetry={() => void start()} />
+          <StatusRow at="picture" {...statusRow} />
         </div>
         {panel ? (
           <div className={layout.panel}>
@@ -157,19 +160,7 @@ export function CameraScannerDialog({
         ) : null}
         </div>
 
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
-          <p className="text-ui-text text-muted" aria-live="polite">
-            {statusLine(status, lastFormat)}
-          </p>
-          <div className="flex items-center gap-2">
-            {/* iOS exposes no torch control at all, so this button simply
-                doesn't exist there rather than existing and doing nothing. */}
-            {capabilities.torch && <TorchToggle on={torchOn} onToggle={() => void toggleTorch()} />}
-            <Button variant="line" onClick={() => onOpenChange(false)}>
-              Done
-            </Button>
-          </div>
-        </div>
+        <StatusRow at="footer" {...statusRow} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
@@ -181,19 +172,58 @@ export function CameraScannerDialog({
  * box it sits in. With a panel, a phone stacks it under the viewport and a tablet puts it in a right-hand column.
  */
 function dialogLayout(isMobile: boolean, hasPanel: boolean) {
+  // A phone with a panel is COMPACT: no title row and no footer (the status line and torch sit on the picture, the
+  // close ✕ floats over it), so the panel's height comes out of chrome, never out of the camera.
+  const compact = isMobile && hasPanel;
   const content = isMobile
-    ? "flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col gap-0 overflow-hidden rounded-none border-0 p-0"
+    ? cn(
+        "flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col gap-0 overflow-hidden rounded-none border-0 p-0",
+        compact && "[&>button:last-child]:z-10 [&>button:last-child]:bg-black/55 [&>button:last-child]:text-white",
+      )
     : hasPanel ? "flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl" : "flex flex-col gap-0 overflow-hidden p-0 sm:max-w-xl";
   const side = hasPanel && !isMobile;
   return {
+    compact,
     content,
-    header: hasPanel ? "px-4 pb-2 pt-3 text-left" : "px-4 pb-3 pt-4 text-left",
+    header: compact ? "sr-only" : hasPanel ? "px-4 pb-2 pt-3 text-left" : "px-4 pb-3 pt-4 text-left",
     body: side ? "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(360px,420px)] grid-rows-[minmax(0,1fr)]" : "flex min-h-0 flex-1 flex-col",
-    panel: isMobile ? "max-h-[58dvh] min-h-0 shrink-0 overflow-y-auto border-t border-line" : "min-h-0 overflow-y-auto border-l border-line",
+    panel: isMobile ? "max-h-[55dvh] min-h-0 shrink-0 overflow-y-auto border-t border-line" : "min-h-0 overflow-y-auto border-l border-line",
   };
 }
 
 /** The footer's one line of state. A non-breaking space holds the row's height. */
+/**
+ * The status line and torch: on the picture for a compact phone (the panel needs the height), else a footer with Done.
+ * iOS exposes no torch control at all, so the torch button simply doesn't exist there rather than doing nothing.
+ */
+function StatusRow({ at, compact, text, torch, onDone }: {
+  at: "picture" | "footer";
+  compact: boolean;
+  text: string;
+  torch: { on: boolean; toggle: () => void } | null;
+  onDone?: () => void;
+}) {
+  if ((at === "picture") !== compact) return null;
+  const button = torch && <TorchToggle on={torch.on} onToggle={torch.toggle} />;
+  if (compact) {
+    return (
+      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-3 pb-2">
+        <p className="rounded-full bg-black/55 px-2.5 py-1 text-caption text-white" aria-live="polite">{text}</p>
+        {button}
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <p className="text-ui-text text-muted" aria-live="polite">{text}</p>
+      <div className="flex items-center gap-2">
+        {button}
+        <Button variant="line" onClick={onDone}>Done</Button>
+      </div>
+    </div>
+  );
+}
+
 function statusLine(status: ScannerStatus, lastFormat: string | null): string {
   if (status !== "scanning") return " ";
   return lastFormat ? `Scanned ${lastFormat} — keep going` : "Searching for a code…";

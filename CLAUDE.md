@@ -1573,6 +1573,10 @@ once per click and adds no guard of its own; never derive a second reverse mutat
   `CameraScannerDialog`'s `panel` slot, never a second camera. Offline To pick scans save durably as
   `scanIntake` op `prep` (replayed through `completeCheckAndPack` after the same `assetScanBlock`); the prep
   fingerprint adds the case, deploy/return fingerprints never change. FEATUREDOCS/12 "Smart scanner".
+- **A scan's question goes into the ONE prompt queue (`useScanPrompts`), never a new single-slot state.** The head is a
+  dialog with the camera closed and a card in the panel with it open (`ScanPromptHost`, one body in `PromptFrame`),
+  so answering never closes the camera; a blocking head drops reads until answered (`src/lib/scan-prompt-queue.ts`).
+  The panel's Case chip is the toolbar's own choice; a sealed case asks `Unseal and pack`. `docs/designs/scanner-run-mode.md`.
 - **`page.tsx` must stay ≤ 800 lines** (`page-size.test.ts`, a real assertion, no ratchet): put logic in
   `components/warehouse/job/use-*` hooks and dialogs.
 - Phone: `StageActionBar` + `JobRowSheet`; the pinned dock is `PinnedAboveBottomNav` (shared with `BulkBar`); it publishes `--pinned-dock-h` and the shell `main` pads by it on a phone, so no page adds its own spacer.

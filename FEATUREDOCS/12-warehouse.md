@@ -199,6 +199,20 @@ camera's slot (`shellPanel`), so either camera gives the same live card. Rules:
   accessories to choose is kept for review on the job list, never guessed. The fingerprint binds the case for
   `prep` only, so deploy/return receipts written before it still match. Check only never queues a write. The
   To pick strip shows saved prep scans above the live entries; the panel's banner counts them.
+- **The run: questions never mean closing the camera** (`docs/designs/scanner-run-mode.md`, Phase 1). Every
+  question a To pick scan raises (accessories, check timing, borrow from a kit, add to this job, unseal a case) goes
+  into the page's ONE prompt queue (`useScanPrompts`, pure rules in `src/lib/scan-prompt-queue.ts`), oldest first,
+  so a fast second scan never replaces an open question (the old single slots did). The head renders through ONE
+  body and two frames (`PromptFrame`): a dialog with the camera closed, a card in the panel with it open
+  (`ScanPromptHost`; `n waiting` and `Later` on the card). Every answer calls the handler the dialog always called;
+  nothing new is written. **Pause smartly:** a blocking head (check timing, add to job, unseal) or 3 questions
+  waiting drops reads (never replayed) with a different sound, and the panel says `Paused · answer below`; the
+  camera itself stays on. A re-asked unit brings its card to the front instead of a second card.
+- **Run bar: the Case chip** (To pick). The panel's `Case ▾` is the toolbar's own choice (`Planned` / `Loose` / a
+  case with its packed count; sealed ones locked). A scanned case tag, or choosing a sealed case, never packs into a
+  sealed case silently: it asks `Unseal and pack` (`useCaseScan`, the existing `unsealNative`). `+ New case` takes a
+  name, or the next scan of a case's tag (`useNewCaseByScan`, which takes that read before the pipeline), through the
+  same `projectContainersWrites.createNative` and schema as the New container sheet; the new case becomes active.
 
 ## Lifecycle Flow
 

@@ -51,7 +51,7 @@ describe("ReturnRunBar (Phase 4)", () => {
   });
 });
 
-describe("Accessories chip: the office default (Phase 5)", () => {
+describe("Accessories in the ⋯: the office default (Phase 5)", () => {
   const newCase = { open: false, pending: false, start: vi.fn(), cancel: vi.fn(), create: vi.fn() };
 
   it("offers Use the office default only when the user has their own choice", async () => {
@@ -61,7 +61,7 @@ describe("Accessories chip: the office default (Phase 5)", () => {
       <ScanRunBar cases={cases} choice={undefined} onChoose={vi.fn()} newCase={newCase}
         accessories={{ choice: "item", onChoose: vi.fn(), office: { choice: "defaults", onUse } }} />,
     );
-    await user.click(screen.getByRole("button", { name: "Accessories: Item only. Change" }));
+    await user.click(screen.getByRole("button", { name: "More settings: Accessories Item only" }));
     expect(screen.getByText("Defaults, set in Settings")).toBeTruthy();
     await user.click(screen.getByText("Use the office default"));
     expect(onUse).toHaveBeenCalled();
@@ -70,7 +70,7 @@ describe("Accessories chip: the office default (Phase 5)", () => {
       <ScanRunBar cases={cases} choice={undefined} onChoose={vi.fn()} newCase={newCase}
         accessories={{ choice: "defaults", onChoose: vi.fn(), office: { choice: "defaults" } }} />,
     );
-    await user.click(screen.getByRole("button", { name: "Accessories: Defaults. Change" }));
+    await user.click(screen.getByRole("button", { name: "More settings: Accessories Defaults" }));
     expect(screen.queryByText("Use the office default")).toBeNull();
   });
 });

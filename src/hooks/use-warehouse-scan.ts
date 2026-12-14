@@ -31,7 +31,8 @@ export interface WarehouseScanDeps {
   mode: "prep" | "check";
   lookup: (raw: string, stage: ScanStage) => Promise<ScanLookup>;
   context: () => ScanContext;
-  setCase: (containerId: string) => void;
+  /** Make a scanned case active. An outcome replaces the default `Active case: X` line (a sealed case asks first). */
+  setCase: (containerId: string) => ScanActOutcome | void;
   verifyKitMember: (p: { kitId: string; assetId: string; name: string }) => void;
   actKit: (p: { kitId: string; lineItemId: string; name: string }) => Promise<ScanActOutcome>;
   act: (p: { lineItemId: string; assetId: string | null; name: string }) => Promise<ScanActOutcome>;
@@ -83,7 +84,10 @@ export function useWarehouseScan(deps: WarehouseScanDeps) {
   }, [push]);
 
   const handlers: Record<ScanPlan["kind"], (p: never) => void | Promise<void>> = {
-    setCase: (p: Extract<ScanPlan, { kind: "setCase" }>) => { d.current.setCase(p.containerId); push({ text: `Active case: ${p.label}`, tone: "neutral" }); },
+    setCase: (p: Extract<ScanPlan, { kind: "setCase" }>) => {
+      const o = d.current.setCase(p.containerId);
+      push(o ? { ...o, tone: o.tone ?? "neutral" } : { text: `Active case: ${p.label}`, tone: "neutral" });
+    },
     verifyKitMember: (p: Extract<ScanPlan, { kind: "verifyKitMember" }>) => { d.current.verifyKitMember(p); push({ text: `Verified: ${p.name}`, tone: "success" }); },
     borrow: (p: Extract<ScanPlan, { kind: "borrow" }>) => guarded(() => (d.current.mode === "check" ? Promise.resolve(d.current.describe(p)) : d.current.borrow(p)), "Scan failed"),
     kit: (p: Extract<ScanPlan, { kind: "kit" }>) => guarded(() => d.current.actKit(p), "Failed to prep kit"),

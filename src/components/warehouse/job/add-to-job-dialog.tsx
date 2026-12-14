@@ -1,31 +1,56 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PromptFrame, type PromptVariant } from "@/components/warehouse/prompt-frame";
 
 /** "Add to job?" for a scanned asset that is not on the job (adds it, then preps it). */
 export function AddToJobDialog({
-  open, assetName, pending, onCancel, onAdd,
+  assetName, pending, onCancel, onAdd, variant = "dialog",
 }: {
-  open: boolean;
   assetName: string | undefined;
   pending: boolean;
   onCancel: () => void;
   onAdd: () => void;
+  variant?: PromptVariant;
 }) {
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader><DialogTitle>Add to job?</DialogTitle></DialogHeader>
-        <p className="text-ui-text text-muted">
-          <span className="font-medium text-ink">{assetName}</span> is not on this project. Would you like to add it and check it out?
-          It is added as Internal gear (not billed).
-        </p>
-        <DialogFooter>
-          <Button variant="line" onClick={onCancel}>Cancel</Button>
-          <Button disabled={pending} loading={pending} onClick={onAdd}>Add &amp; deploy</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <PromptFrame
+      variant={variant}
+      title="Add to job?"
+      description={<><span className="font-medium text-ink">{assetName}</span> is not on this project. Add it and prep it? It is added as Internal gear (not billed).</>}
+      onDismiss={onCancel}
+      footer={
+        <>
+          <Button variant="line" size="sm" onClick={onCancel}>Leave it off</Button>
+          <Button size="sm" disabled={pending} loading={pending} onClick={onAdd}>Add &amp; prep</Button>
+        </>
+      }
+    />
+  );
+}
+
+/** A sealed case scanned as the active case: unseal it (its own write and audit row) and pack into it, or leave it. */
+export function UnsealCasePrompt({
+  label, pending, onUnseal, onCancel, variant = "dialog",
+}: {
+  label: string;
+  pending: boolean;
+  onUnseal: () => void;
+  onCancel: () => void;
+  variant?: PromptVariant;
+}) {
+  return (
+    <PromptFrame
+      variant={variant}
+      title={`${label} is sealed`}
+      description="Unseal it to pack more into it. Anything already in it stays."
+      onDismiss={onCancel}
+      footer={
+        <>
+          <Button variant="line" size="sm" onClick={onCancel}>Leave it sealed</Button>
+          <Button size="sm" disabled={pending} loading={pending} onClick={onUnseal}>Unseal and pack</Button>
+        </>
+      }
+    />
   );
 }

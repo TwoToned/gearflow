@@ -4,47 +4,71 @@ import { useEffect, useRef } from "react";
 import { authClient, useActiveOrganization } from "@/lib/auth-client";
 import { useCurrentRoleResource } from "@/hooks/use-current-role";
 import { ensureInit } from "@/components/providers/posthog-provider";
-import { identify, resetAnalyticsIdentity } from "@/lib/analytics";
+import { identify, resetAnalyticsIdentity, setAnalyticsOrganization } from "@/lib/analytics";
 
 /**
- * Identifies the PostHog person once a session + org membership resolve
- * (POLICY.md R-8.9.4 — errors/sessions must carry an opaque internal user ID).
+ * Identifies the PostHog person once a session resolves, and attaches the active
+ * organization as a PostHog group.
  *
- * Uses the org-membership cuid (`RoleData.memberId`, `/api/current-role`), never
- * the raw Better Auth user id or any name/email — see the PII rule in
- * `analytics.ts`. Resets the identity on sign-out so a shared/kiosk device
- * (e.g. the warehouse floor PWA) doesn't carry the previous member's identity
- * into the next session.
+ * - **Person = the Better Auth user id**, the same id `instrumentation.ts` puts on
+ *   server-side errors and the Convex product-event export (`convex/posthogExport.ts`)
+ *   uses, so one human's replay, clicks, product events and server errors are one
+ *   timeline across orgs. Person properties: name, email, role, member id.
+ * - **Org = group `organization`** keyed by the org id, with its name and slug,
+ *   re-sent on an org switch.
  *
- * Mounted once in the authenticated app shell (`(app)/layout.tsx`), alongside
- * `OrgActivator` — both need a resolved session + active org.
+ * Owner-approved full capture (docs/exceptions.md, R-8.12.4). Resets the identity
+ * on sign-out so a shared/kiosk device (the warehouse floor PWA) doesn't carry
+ * the previous person into the next session.
+ *
+ * Mounted once in the authenticated app shell (`(app)/layout.tsx`).
  */
 export function PostHogIdentify() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const { data: activeOrg } = useActiveOrganization();
   const { data: roleData } = useCurrentRoleResource(activeOrg?.id);
-  const identifiedMemberId = useRef<string | null>(null);
+  const identified = useRef<string | null>(null);
+  const grouped = useRef<string | null>(null);
+
+  const user = session?.user;
+  const role = roleData?.role ?? null;
+  const memberId = roleData?.memberId ?? null;
 
   useEffect(() => {
     if (sessionPending) return;
 
-    if (!session) {
-      if (identifiedMemberId.current) {
+    if (!user) {
+      if (identified.current) {
         resetAnalyticsIdentity();
-        identifiedMemberId.current = null;
+        identified.current = null;
+        grouped.current = null;
       }
       return;
     }
 
-    const memberId = roleData?.memberId;
-    if (!memberId || identifiedMemberId.current === memberId) return;
+    // Re-identify when the role / member id arrive or change (org switch), so the
+    // person's properties follow; PostHog merges, it never forks the person.
+    const signature = `${user.id}|${role ?? ""}|${memberId ?? ""}`;
+    const orgSignature = activeOrg ? `${activeOrg.id}|${activeOrg.name}` : null;
+    if (identified.current === signature && grouped.current === orgSignature) return;
 
     void ensureInit().then((ready) => {
       if (!ready) return;
-      identify(memberId);
-      identifiedMemberId.current = memberId;
+      if (identified.current !== signature) {
+        identify(user.id, {
+          email: user.email,
+          name: user.name,
+          ...(role ? { role } : {}),
+          ...(memberId ? { member_id: memberId } : {}),
+        });
+        identified.current = signature;
+      }
+      if (activeOrg && grouped.current !== orgSignature) {
+        setAnalyticsOrganization(activeOrg.id, { name: activeOrg.name, slug: activeOrg.slug });
+        grouped.current = orgSignature;
+      }
     });
-  }, [session, sessionPending, roleData?.memberId]);
+  }, [user, sessionPending, role, memberId, activeOrg]);
 
   return null;
 }

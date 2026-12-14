@@ -4266,4 +4266,15 @@ export default defineSchema({
   // boolean + `projectPricingLockWrites.ts`'s `lockPricingNative`/
   // `unlockPricingNative`. See FEATUREDOCS/78's Phase 4 section.
 
+
+  // PostHog product-event export cursor (convex/posthogExport.ts): ONE row per
+  // export stream, holding the `_creationTime` of the last `activityLogs` row
+  // sent. Platform-scoped (no organizationId): it is the export job's own
+  // bookkeeping, never read by a user-facing query.
+  posthogExportCursors: defineTable({
+    name: v.string(),
+    lastCreationTime: v.number(),
+    updatedAt: v.number(),
+  }).index("by_name", ["name"]),
+
 });

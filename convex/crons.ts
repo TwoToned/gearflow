@@ -75,4 +75,13 @@ crons.daily(
   {},
 );
 
+// Audit log → PostHog product events (convex/posthogExport.ts). Every minute,
+// batched, cursor-driven; inert until POSTHOG_KEY is set on the deployment.
+crons.interval(
+  "posthog-product-events",
+  { minutes: 1 },
+  internal.posthogExport.run,
+  {},
+);
+
 export default crons;

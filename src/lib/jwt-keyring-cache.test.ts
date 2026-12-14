@@ -1,10 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { resetSharedTtlValueCaches } from "./ttl-value-cache";
 
 const findMany = vi.fn();
 const create = vi.fn();
 vi.mock("@/lib/prisma", () => ({
   prisma: { jwks: { findMany: (...a: unknown[]) => findMany(...a), create: (...a: unknown[]) => create(...a) } },
 }));
+
+vi.mock("@/lib/posthog-server", () => ({ captureServerEvent: vi.fn() }));
 
 const row = (over: Record<string, unknown> = {}) => ({
   id: "k1",
@@ -20,6 +23,7 @@ const row = (over: Record<string, unknown> = {}) => ({
 describe("cachedJwtKeyring", () => {
   beforeEach(() => {
     vi.resetModules();
+    resetSharedTtlValueCaches();
     findMany.mockReset();
     create.mockReset();
   });
@@ -57,5 +61,15 @@ describe("cachedJwtKeyring", () => {
       data: expect.objectContaining({ alg: "ES256", crv: "P-256", expiresAt: null }),
     });
     expect((await cachedJwtKeyring.getJwks()).map((k) => k.id)).toEqual(["k2"]);
+  });
+
+  it("is ONE keyring per process: a second module copy does not reload", async () => {
+    findMany.mockResolvedValue([row()]);
+    const a = (await import("./jwt-keyring-cache")).cachedJwtKeyring;
+    vi.resetModules();
+    const b = (await import("./jwt-keyring-cache")).cachedJwtKeyring;
+    await Promise.all([a.getJwks(), b.getJwks()]);
+    await b.getJwks();
+    expect(findMany).toHaveBeenCalledTimes(1);
   });
 });

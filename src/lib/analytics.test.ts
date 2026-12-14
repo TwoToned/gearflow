@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { capture, identify, resetAnalyticsIdentity, AnalyticsEvent } from "./analytics";
+import { capture, identify, resetAnalyticsIdentity, setAnalyticsOrganization, AnalyticsEvent } from "./analytics";
 
 describe("analytics.capture", () => {
   afterEach(() => {
@@ -59,6 +59,20 @@ describe("analytics.identify / resetAnalyticsIdentity (R-8.9.4)", () => {
     window.posthog = { capture: vi.fn(), identify: spy };
     identify("member_abc123");
     expect(spy).toHaveBeenCalledExactlyOnceWith("member_abc123");
+  });
+
+  it("forwards person properties when given", () => {
+    const spy = vi.fn();
+    window.posthog = { capture: vi.fn(), identify: spy };
+    identify("user_1", { email: "a@b.co", role: "admin" });
+    expect(spy).toHaveBeenCalledExactlyOnceWith("user_1", { email: "a@b.co", role: "admin" });
+  });
+
+  it("attaches the org as the `organization` group", () => {
+    const spy = vi.fn();
+    window.posthog = { capture: vi.fn(), group: spy };
+    setAnalyticsOrganization("org_1", { name: "Acme" });
+    expect(spy).toHaveBeenCalledExactlyOnceWith("organization", "org_1", { name: "Acme" });
   });
 
   it("no-ops identify() when PostHog is not initialised", () => {

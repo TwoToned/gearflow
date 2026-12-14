@@ -22,20 +22,23 @@ export async function register() {
 import type { Instrumentation } from "next";
 
 /**
- * Best-effort opaque actor id for error context (POLICY.md R-8.9.4 — "opaque
- * internal user ID ... never name/email/phone"). `getSession()` reads
- * `next/headers` `headers()` internally, which Next.js keeps available inside
- * `onRequestError` for exactly this purpose. Never throws: an anonymous/public
- * request, or a session lookup racing process shutdown, must not block error
- * reporting.
+ * Best-effort actor for error context: the Better Auth user id (the person the
+ * browser identifies as, posthog-identify.tsx) and the session's active org (the
+ * `organization` group), so a server error lands on the user's timeline next to
+ * their replay. `getSession()` reads `next/headers` `headers()` internally, which
+ * Next.js keeps available inside `onRequestError` for exactly this purpose.
+ * Never throws: an anonymous/public request, or a session lookup racing process
+ * shutdown, must not block error reporting.
  */
-async function resolveActorIdForErrorContext(): Promise<string | undefined> {
+async function resolveActorForErrorContext(): Promise<{ userId?: string; orgId?: string }> {
   try {
     const { getSession } = await import("./src/lib/auth-server");
     const session = await getSession();
-    return session?.user.id;
+    if (!session) return {};
+    const orgId = (session.session as { activeOrganizationId?: string | null }).activeOrganizationId;
+    return { userId: session.user.id, ...(orgId ? { orgId } : {}) };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
@@ -51,15 +54,22 @@ export const onRequestError: Instrumentation.onRequestError = async (
   if (process.env.NEXT_RUNTIME === "nodejs") {
     try {
       const { captureServerException } = await import("./src/lib/posthog-server");
+      const { redactSensitiveUrl } = await import("./src/lib/analytics-url");
       const rawRequestId = request.headers["x-request-id"];
       const requestId = Array.isArray(rawRequestId) ? rawRequestId[0] : rawRequestId;
-      const actorId = await resolveActorIdForErrorContext();
-      await captureServerException(err, {
-        route: context.routePath ?? "",
-        method: request.method ?? "",
-        ...(requestId ? { requestId } : {}),
-        ...(actorId ? { actorId } : {}),
-      });
+      const actor = await resolveActorForErrorContext();
+      await captureServerException(
+        err,
+        {
+          route: context.routePath ?? "",
+          route_type: context.routeType ?? "",
+          method: request.method ?? "",
+          path: redactSensitiveUrl(request.path ?? ""),
+          ...(requestId ? { requestId } : {}),
+          ...(actor.userId ? { actorId: actor.userId } : {}),
+        },
+        actor,
+      );
     } catch {
       // reporting must never crash the handler
     }

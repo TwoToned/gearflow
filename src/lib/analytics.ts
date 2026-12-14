@@ -26,6 +26,13 @@ export const AnalyticsEvent = {
   SlowQuery: "slow_query",
   ConvexOpLatency: "convex_op_latency",
   QueueLag: "queue_lag",
+  // AuthCache -> T-9 follow-up (2026-12-14): one event per load of a
+  // process-wide auth cache (SSO trusted providers, JWT keyring) plus an
+  // interval flush, carrying hit / miss / skip counts, a per-process
+  // instance id and the DB region label. Emitted by
+  // src/lib/auth-cache-telemetry.ts. No identifiers beyond the random
+  // instance id.
+  AuthCache: "auth_cache",
   // VendorUsage -> T-P4 (metered vendor cost budget, R-9.12/#764): one event per
   // billable unit against a metered vendor (Resend send, Google Maps
   // autocomplete/place-details request), emitted by
@@ -33,8 +40,12 @@ export const AnalyticsEvent = {
   // computed in-app (see that module for why) — this is the raw per-unit signal
   // the monthly PostHog insight aggregates.
   VendorUsage: "vendor_usage",
-  // Product usage (extend as needed — keep PII out of properties).
+  // Product usage.
   PageView: "$pageview",
+  // An error toast the user saw (src/lib/user-error-capture.ts) — for "it said
+  // X" bug reports. Carries the rendered message (owner-approved full capture,
+  // docs/exceptions.md R-8.12.4).
+  UserErrorShown: "user_error_shown",
   // D4 (#1108) — the onboarding/activation funnel (docs/designs/
   // onboarding-and-activation.md §8): signup -> fork -> org created ->
   // setup complete -> four activation milestones. R-8.12.4 applies without
@@ -76,7 +87,8 @@ declare global {
     /** Set by posthog-provider.tsx after init; undefined until then / when unconfigured. */
     posthog?: {
       capture: (event: string, properties?: Props) => void;
-      identify?: (distinctId: string) => void;
+      identify?: (distinctId: string, personProps?: Props) => void;
+      group?: (groupType: string, groupKey: string, groupProps?: Props) => void;
       reset?: () => void;
     };
   }
@@ -95,15 +107,29 @@ export function capture(event: AnalyticsEventName, properties?: Props): void {
 }
 
 /**
- * Identify the current PostHog person (POLICY.md R-8.9.4 — opaque actor id in
- * error/observability context). `distinctId` MUST be an opaque cuid, never a
- * name/email/phone (R-8.12.4) — see PostHogIdentify, the only call site.
+ * Identify the current PostHog person: the Better Auth user id, the same id the
+ * server tags its errors with (`instrumentation.ts`), so a user's replay, events
+ * and server-side errors land on ONE person. Person properties (name, email,
+ * role) are sent too: owner-approved full capture, registered as the R-8.12.4
+ * exception in docs/exceptions.md. PostHogIdentify is the only call site.
  */
-export function identify(distinctId: string): void {
+export function identify(distinctId: string, personProps?: Props): void {
   if (typeof window === "undefined") return;
   const ph = window.posthog;
   if (!ph || typeof ph.identify !== "function") return;
-  ph.identify(distinctId);
+  if (personProps) ph.identify(distinctId, personProps);
+  else ph.identify(distinctId);
+}
+
+/** PostHog group type for an organization (tenant). One definition (R-3.1): browser and server both use it. */
+const ORG_GROUP_TYPE = "organization";
+
+/** Attach the active organization as a PostHog group: every later event carries it. */
+export function setAnalyticsOrganization(orgId: string, orgProps?: Props): void {
+  if (typeof window === "undefined") return;
+  const ph = window.posthog;
+  if (!ph || typeof ph.group !== "function") return;
+  ph.group(ORG_GROUP_TYPE, orgId, orgProps);
 }
 
 /** Clear the identified person (sign-out) so a shared device doesn't carry the identity forward. */

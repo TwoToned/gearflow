@@ -170,6 +170,14 @@ Where the remaining time goes:
    a long-haul round trip per query. It should be on the droplet or a SYD1 managed cluster in the
    same VPC.
 
+   **2026-12-14:** the region is now reported from production on every `auth_cache` PostHog
+   event (`db_provider` / `db_region` / `db_sydney`, parsed from the host only by
+   `src/lib/db-region.ts`). Query it once after the deploy:
+   `SELECT properties.db_provider, properties.db_region, count() FROM events WHERE event = 'auth_cache' AND timestamp > now() - INTERVAL 1 DAY GROUP BY 1, 2`.
+   If it is Neon, also check the production branch's autosuspend: a compute that scales to zero
+   pays a ~0.5–1 s cold start on the first query after idle, the same shape as the quiet-hour
+   `SsoProvider` / `Jwks` bursts.
+
 Then keep cutting serial round trips per request (batch reads into one query, as
 `apiKeys.authLookupByTokenHash` now does for API-key auth).
 

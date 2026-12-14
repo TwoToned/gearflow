@@ -43,26 +43,42 @@ redacted for non-service callers via `convex/lib/auth.ts` `redactFields()`.
 
 ## Not logged / not leaked (R-8.12.4)
 
-URLs use opaque cuids, not names/emails — enforced by `sanitize_properties` (below) and by
-convention at every emit site.
+URLs use opaque cuids, not names/emails. Logs and every non-PostHog sink stay under
+R-8.12.4; PostHog is the one registered exception (below).
 
-**PostHog (analytics processor).** The browser SDK (`src/components/providers/posthog-provider.tsx`)
-is configured to send **no PII**: `autocapture: false` and `capture_pageview: false` (no
-blanket click/input/pageview capture), `disable_session_recording: true` (no replay),
-`mask_all_text` + `mask_all_element_attributes`, and a `sanitize_properties` hook that strips
-query strings from URLs before send. Only events explicitly emitted via
-`src/lib/analytics.ts` reach PostHog, and by convention their properties are cuid-only (no
-names/emails/notes) or, for the D4 (#1108) onboarding-funnel events
-(`onboarding_fork_chosen`/`setup_step_*`/`activation_milestone`/`activation_checklist_dismissed`),
-enum-ish strings and counts only — no ids at all, since a step/milestone/choice name and a
-count are already the least-identifying properties this schema supports. Person profiles are
-`identified_only`.
+**PostHog (analytics processor), under exception.** Since 2026-12-14 PostHog runs full
+capture under a registered §15 exception (`docs/exceptions.md`, R-8.12.4 / R-8.9.4 / R-8.9.5,
+expires 2027-06-14; owner decision: Flow is internal-only and PostHog is a trusted processor).
+What the browser SDK (`src/components/providers/posthog-provider.tsx`) sends:
+- **Session replay**, inputs and text unmasked except password inputs and anything marked
+  `data-ph-mask`; console logs; network timing with no headers or bodies.
+- **Autocapture** clicks, dead clicks, heatmaps, page views / leaves, web vitals, exceptions.
+- **Identity**: `identify(user.id, { email, name, role, member_id })` and the `organization`
+  group (`{ name, slug }`) from `posthog-identify.tsx`; person profiles are `identified_only`.
+- **`user_error_shown`** (`src/lib/user-error-capture.ts`): the text of every error toast a user saw.
+- `app_release` / `app_env` super properties.
+
+URL properties and replay network names go through `redactSensitiveUrl`
+(`src/lib/analytics-url.ts`): a query param or fragment whose name looks like a secret
+(token, key, code, state, signature, session, …) is replaced by `[redacted]`. The rest of the
+query is kept.
+
+Server side: the **audit-log export** (`convex/posthogExport.ts`, a one-minute cron, inert
+without the Convex `POSTHOG_KEY`) sends each new `activityLogs` row as a product event
+(`convex/lib/productEvents.ts`: `job_*`, `quote_*`, `invoice_*`, `payment_*`, `gear_*`,
+`write_undone`, else `flow_audit`) with the actor's user id, the org group, entity
+type / id / name and the audit summary. The `auth_cache` event
+(`src/lib/auth-cache-telemetry.ts`) carries only labels and counts: the cache name, hit / miss
+/ skip counts, durations, a random per-process `instance_id`, and the database provider /
+region LABEL parsed from the `DATABASE_URL` host (`src/lib/db-region.ts`, never the host,
+user, password or database name).
 
 **PostHog Error Tracking** (migrated off Sentry, #650) captures exceptions client-side
 (`capture_exceptions`) and server-side (`src/lib/posthog-server.ts`, `posthog-node`). Server
-exceptions are captured against a fixed `"server"` distinctId — never a real user identity —
-so no name/email/ip is attached. Error *messages* and stacks are sent as-is (they may
-occasionally contain user input), but no locals, cookies, or auth headers.
+exceptions from `onRequestError` are captured against the signed-in user's id (and their
+active org as the `organization` group) when a session resolves, else a fixed `"server"`
+distinctId; the request path goes through `redactSensitiveUrl`. Error *messages* and stacks
+are sent as-is (they may contain user input), but no locals, cookies, or auth headers.
 
 ## Retention periods (T-P2)
 

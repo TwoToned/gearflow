@@ -10,64 +10,49 @@ vendor SDK to keep PII-hardened.
 
 `src/components/providers/posthog-provider.tsx` dynamically imports `posthog-js` (own async
 chunk, not entry First Load JS) and initializes it only if `NEXT_PUBLIC_POSTHOG_KEY` is set —
-inert (no-op) in dev/local without it. PII-hardened for an internal, PII-heavy app:
+inert (no-op) in dev/local without it. **Full capture, under a registered exception**
+(`docs/exceptions.md`, R-8.12.4/R-8.9.4, owner decision 2026-12-14, expires 2027-06-14): Flow is
+internal-only and the goal is a data foundation for PostHog-backed bug reports and feature
+requests, so a replay must show what the user saw.
 
-- `autocapture: false`, `capture_pageview: false` — no blanket click/input/pageview capture.
-  Pageviews are sent manually (cuid-only path, never query strings).
-- `disable_session_recording: true` — no replay.
-- `mask_all_text` / `mask_all_element_attributes` — belt-and-braces.
+- **Session replay ON**: `disable_session_recording: false`, inputs and text unmasked except
+  `password` inputs and `[data-ph-mask]`; console logs recorded; network timing recorded with
+  NO headers or bodies, request names through `redactSensitiveUrl`.
+- `autocapture: true`, `capture_dead_clicks`, `enable_heatmaps`, `capture_pageleave`, web vitals
+  + network timing (`capture_performance`).
+- `capture_pageview: false`: page views are still sent manually on App Router navigation.
+- `capture_exceptions: true`: uncaught errors and unhandled rejections.
 - `person_profiles: "identified_only"`.
-- `sanitize_properties` strips query strings from `$current_url`/`$referrer`/`$pathname`
-  before any event leaves the browser.
-- `capture_exceptions: true` — uncaught errors + unhandled promise rejections (stack only).
+- `sanitize_properties` runs `redactSensitiveUrl` (`src/lib/analytics-url.ts`) over
+  `$current_url` / `$referrer` / `$initial_*`: a param or fragment whose name looks like a secret
+  (token, key, code, state, signature, session, …) becomes `[redacted]`; the rest is kept.
+- Super properties `app_release` (`NEXT_PUBLIC_APP_RELEASE`, the Dockerfile sets it from the
+  sourcemap release) and `app_env`, so a replay or error is tied to a build.
+- `installUserErrorCapture()` (`src/lib/user-error-capture.ts`) wraps sonner's `toast.error`
+  once: every error a user is SHOWN becomes a `user_error_shown` event (message, description,
+  path), so "it said X" is searchable next to the replay.
 
 Emit events only through `src/lib/analytics.ts` (`capture()` + `AnalyticsEvent` enum) — the
-single source of truth for event names, isomorphic and no-op-safe. Event properties must stay
-cuid-only (R-8.12.4) — enforced by convention at emit sites, not by the SDK.
+single source of truth for event names, isomorphic and no-op-safe.
 
-`src/lib/analytics.ts` also exposes `identify()`/`resetAnalyticsIdentity()`, called from
-`src/components/providers/posthog-identify.tsx` (mounted once in `(app)/layout.tsx`, alongside
-`OrgActivator`). It identifies the PostHog person as the **org-membership cuid**
-(`RoleData.memberId` from `/api/current-role` — the Prisma `Member.id`, not the raw Better Auth
-user id or any name/email) once a session + org resolve, and resets on sign-out so a shared
-device (e.g. the warehouse floor PWA) doesn't carry the previous member's identity into the next
-session (POLICY.md R-8.9.4 — errors/sessions must carry an opaque internal user ID).
-
-## Request correlation (`x-request-id`)
-
-`src/middleware.ts` mints/reuses an `x-request-id` on **every** branch — including the
-public/token early-returns (`/api/calendar/*`, `/api/crew/respond/*`, `/api/cron/*`, etc.) and
-the login-redirect response, not just the authenticated path. It's forwarded both as a response
-header and into the downstream request headers.
-
-Rather than threading a `requestId` argument through every `logger.*` call site,
-`src/lib/request-context.ts` exposes an ambient `AsyncLocalStorage` (mirroring
-`request-actor.ts`'s `ActorContext` seam) — `runWithRequestId()` / `getAmbientRequestId()`.
-`src/lib/logger.ts` reads the ambient value automatically via a getter registered from
-`instrumentation.ts` at process start (kept as a **registered function**, not a static import,
-because `logger.ts` is isomorphic — imported by client components — and `request-context.ts`
-pulls in `node:async_hooks`, which can't land in the browser bundle).
-
-Wired at two entry points today:
-- **`src/lib/api-validation.ts`'s `withValidatedBody`** wraps handler execution in
-  `runWithRequestId`, so any `logger.*` call a JSON-body API route makes auto-carries the
-  correlation id.
-- **`instrumentation.ts`'s `onRequestError`** reads `x-request-id` directly off the error
-  request and passes it (plus a best-effort opaque actor id from `getSession()`) into
-  `captureServerException`'s PostHog context.
-
-**Scope note:** this covers the JSON-body API route surface and the error-reporting path, not
-every session-based server action or GET route — there's no single choke point for those today
-(the same gap `runWithActor`'s `ActorContext` has for the non-API-key path). Extend by wrapping
-another entry point in `runWithRequestId` if a gap surfaces.
+**Identity** (`src/components/providers/posthog-identify.tsx`, mounted once in
+`(app)/layout.tsx`): the PostHog person is the **Better Auth user id** (`identify(user.id, {
+email, name, role, member_id })`), so one person spans every org they belong to; the active org
+is the `organization` group (`setAnalyticsOrganization(org.id, { name, slug })`,
+`ORG_GROUP_TYPE`). It re-identifies when the role or membership changes, re-groups on an org
+switch, and resets on sign-out so a shared device (the warehouse floor PWA) doesn't carry the
+previous user into the next session. The server uses the same keys (below), so client events,
+server errors and the audit export join on one person and one group.
 
 ## Server
 
 `src/lib/posthog-server.ts` — a `posthog-node` singleton authenticated with the same public
-`phc_` key (no runtime secret). `captureServerException()` never throws and captures against a
-fixed `"server"` distinctId (no user PII). `instrumentation.ts`'s `onRequestError` and
-`src/lib/process-safety.ts`'s uncaught-exception/unhandled-rejection net both report through
-it. Dynamically imported so it never loads in the edge runtime (posthog-node is Node-only).
+`phc_` key (no runtime secret). `captureServerException(error, context, actor?)` never throws;
+with an `actor` it captures against the user id with `$groups.organization` = the org id, else a
+fixed `"server"` distinctId. `instrumentation.ts`'s `onRequestError` resolves the actor from the
+request's session (best effort) and adds `route_type` + the redacted path;
+`src/lib/process-safety.ts`'s uncaught-exception/unhandled-rejection net reports as `"server"`.
+Dynamically imported so it never loads in the edge runtime (posthog-node is Node-only).
 
 **A peer hanging up is not a fault.** The `uncaughtException` net exits(1) so the container
 restarts clean rather than serving from a corrupt process — but it makes an exception for
@@ -91,6 +76,27 @@ was still compiling threw a bare `Error: aborted` carrying `ECONNRESET`, this ne
 every later test got `ERR_CONNECTION_REFUSED`. That is the #725 crash class
 `playwright.config.ts` separately works around by serving the harness suite from a prebuilt
 `next start`.
+
+## Product events (audit-log export)
+
+Product events are NOT hand-emitted at each write: the audit log already records every
+meaningful write once, server-side, with the actor. `convex/posthogExport.ts` (`run`, a
+one-minute cron in `convex/crons.ts`) reads `activityLogs` newer than its cursor
+(`posthogExportCursors`, by `_creationTime`, ≤ 10 pages of 200 per run) and POSTs them to
+PostHog's `/batch/` endpoint. The first run only sets the cursor to now (no back-fill); the
+cursor advances after each page PostHog accepts, so a failure resends that page on the next
+run rather than dropping it. Inert without the Convex `POSTHOG_KEY` env var
+(same one `convex/lib/errorReporting.ts` reads; `POSTHOG_HOST` optional).
+
+`convex/lib/productEvents.ts` is the ONE mapping (`toPostHogEvent`): job created / status changed
+/ version created / made live, quote created / sent / accepted / declined / recalled, invoice
+created / issued / voided / credit, payment recorded / voided, gear deployed / returned / force
+returned / scan verified, write undone; every other audit row is `flow_audit` with its
+`entity_type` + `action`. Each carries `distinct_id` = the actor's user id (`"server"` for a
+system write), `$groups.organization`, `actor` (`agent` for an API key), entity id / name,
+`project_id` / `asset_id` where known, `from_status` / `to_status`, the summary and `audit_id`.
+To add a named event, add a rule there; never `capture()` the same write from the client too.
+Prep / pack writes no audit row today, so there is no prep event.
 
 ## Test Fake
 
@@ -188,6 +194,34 @@ floor: that event is only emitted past 300 ms. App and Convex are both in Sydney
 is a tail led by `projects:getById`, which was the crew iCal feed reading each project with its own
 parallel call (now one `projects.listByIds`, `getProjectsByIds`). Separately, the Postgres pool was dropping connections after
 10 s idle (fixed: `buildPgPoolConfig`) — see `docs/convex-observability-runbook.md`.
+
+**2026-12-14 follow-up (after #1507 / #1510):** `SsoProvider.findMany` was still ~1 s p95 at the
+same rate (24 slow calls Mon 14 Dec vs 26 on 7 Dec), in bursts of 4–6 inside ONE second, in hours
+with no page views, next to `Jwks` / `User` / `Organization` finds. Two causes, neither fixable by
+a query plan (the table is a handful of rows; `providerId` is unique): (a) the 60 s cache was
+per MODULE COPY — Next evaluates the same server module in several bundle layers and we run two
+Better Auth instances, so a cold process ran one load per copy, in parallel, which the in-flight
+dedupe could not join; (b) Better Auth also evaluates `trustedProviders` when each instance
+INITIALISES (no request), which is what API-key / agent traffic on a cold process triggered.
+Fixes: (1) `createTtlValueCache({ shareKey })` keeps the state on `globalThis` (one cache and one
+in-flight load per process, like the Prisma client), used by both the SSO and the JWKS caches;
+(2) `getTrustedSsoProviderIds(request)` loads the list only on the paths that read it (OAuth /
+SSO / SAML callbacks, social sign-in, `link-social`, one-tap, the OAuth proxy, `/sso/register`),
+and returns `[]` with no DB read for everything else and for the init-time call
+(`needsTrustedProviders`; `sso-trusted-providers.drift.test.ts` fails if a Better Auth upgrade
+adds a consumer); (3) every load of either cache emits an `auth_cache` PostHog event
+(`src/lib/auth-cache-telemetry.ts`): `cache`, `instance_id` (random per process), `uptime_s`,
+`first_load`, `duration_ms`, and the `hits` / `joined` / `misses` / `errors` / `skipped` counts
+since the previous event (skips also flush at most every 10 min), so a per-instance hit ratio is
+one breakdown away. It also carries `db_provider` / `db_region` / `db_sydney`, parsed from the
+`DATABASE_URL` host only (`src/lib/db-region.ts`), which answers "is Postgres in SYD1?" from
+production (#1507 left it unchecked; the repo and CI cannot see the Coolify env). If it reports
+Neon, note that a Neon compute that scales to zero after idle pays a cold start of roughly
+0.5–1 s on the first query, which matches bursts that only appear in quiet hours: turn
+autosuspend off for the production branch. `apiKeys.authLookupByTokenHash` is already index-only
+(`by_tokenHash` → `by_previousTokenHash` → `orgSettings.by_organizationId`, all `.unique()` point
+reads, now pinned by `convex/apiKeysAuthLookup.test.ts`); its 9 slow calls (≥300 ms, one 1.4 s)
+are round-trip / cold-path cost, not a scan.
 
 ## Vendor cost budget tracking (T-P4, R-9.12/#764, #831)
 

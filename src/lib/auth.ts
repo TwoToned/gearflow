@@ -94,8 +94,9 @@ export const auth = betterAuth({
     accountLinking: {
       enabled: true,
       // Trust all SSO providers dynamically so account linking works with random
-      // provider IDs. Better Auth calls this on EVERY /api/auth/* request, so it
-      // is served from a 60s in-process cache — see sso-trusted-providers.ts.
+      // provider IDs. Better Auth calls this on EVERY /api/auth/* request (and at
+      // init): only the linking paths read the list (one process-wide 60s cache),
+      // every other request gets [] with no DB read — see sso-trusted-providers.ts.
       trustedProviders: getTrustedSsoProviderIds,
     },
   },

@@ -80,12 +80,7 @@ test.describe("harness: the scanner run on a phone", () => {
     const page = await phone.newPage();
     await page.addInitScript(FAKE_CAMERA);
     await page.goto(`/warehouse/${projectId}?stage=pick`);
-    if (process.env.SCANNER_RUN_DEBUG) {
-      await page.waitForTimeout(15000);
-      await page.screenshot({ path: "test-results/scanner-run-0-page.png" });
-      console.log(await page.locator("body").ariaSnapshot());
-    }
-    await page.getByRole("button", { name: "Scan with camera" }).first().click();
+    await page.getByRole("button", { name: "Scan gear to prep" }).click();
     const cam = page.getByRole("dialog");
     await expect(cam.getByRole("button", { name: /^Case: Planned/ })).toBeVisible({ timeout: 30000 });
 

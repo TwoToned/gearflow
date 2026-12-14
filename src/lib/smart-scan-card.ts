@@ -7,7 +7,7 @@ import type { api } from "../../convex/_generated/api";
  * WORDS the server's verdict; what a scan did is the scan pipeline's own strip entry (its tone wins when present).
  */
 export type SmartScanResult = FunctionReturnType<typeof api.smartScan.lookup>;
-export type SmartVerdict = SmartScanResult["verdict"];
+type SmartVerdict = SmartScanResult["verdict"];
 export type SmartScanMode = "pick" | "loadout" | "returns" | "lookup";
 export type CardTone = "success" | "warning" | "error" | "neutral" | "info";
 

@@ -81,15 +81,14 @@ export interface SmartScanResult {
 type Line = Doc<"projectLineItems">;
 
 type StockTable = "assets" | "bulkAssets" | "kits";
-type StockRow = Doc<"assets"> | Doc<"bulkAssets"> | Doc<"kits">;
 /** One point read per stock table (`by_cuid` is global: the caller org-checks). */
-const STOCK_BY_CUID: Record<StockTable, (ctx: QueryCtx, id: string) => Promise<StockRow | null>> = {
+const STOCK_BY_CUID: { [T in StockTable]: (ctx: QueryCtx, id: string) => Promise<Doc<T> | null> } = {
   assets: (ctx, id) => ctx.db.query("assets").withIndex("by_cuid", (q) => q.eq("id", id)).first(),
   bulkAssets: (ctx, id) => ctx.db.query("bulkAssets").withIndex("by_cuid", (q) => q.eq("id", id)).first(),
   kits: (ctx, id) => ctx.db.query("kits").withIndex("by_cuid", (q) => q.eq("id", id)).first(),
 };
 /** One tag read per stock table, on the org-scoped tag index. */
-const STOCK_BY_TAG: Record<StockTable, (ctx: QueryCtx, orgId: string, tag: string) => Promise<StockRow | null>> = {
+const STOCK_BY_TAG: { [T in StockTable]: (ctx: QueryCtx, orgId: string, tag: string) => Promise<Doc<T> | null> } = {
   assets: (ctx, orgId, tag) => ctx.db.query("assets").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first(),
   bulkAssets: (ctx, orgId, tag) => ctx.db.query("bulkAssets").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first(),
   kits: (ctx, orgId, tag) => ctx.db.query("kits").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first(),
@@ -133,8 +132,9 @@ class Reader {
 
   async byCuid<T extends StockTable>(table: T, id: string | null | undefined): Promise<Doc<T> | null> {
     if (!id || !this.budget.take(1)) return null;
-    const row = await STOCK_BY_CUID[table](this.ctx, id);
-    return row && row.organizationId === this.orgId ? (row as Doc<T>) : null;
+    const read: (ctx: QueryCtx, id: string) => Promise<Doc<T> | null> = STOCK_BY_CUID[table];
+    const row = await read(this.ctx, id);
+    return row && row.organizationId === this.orgId ? row : null;
   }
 }
 
@@ -283,7 +283,8 @@ type Resolved = { identity: SmartScanResult["identity"]; verdict: SmartVerdict; 
 const UNKNOWN: Resolved = { identity: null, verdict: { kind: "unknown" }, here: null, modelId: null };
 
 async function byTag<T extends StockTable>(s: Scan, table: T, tag: string): Promise<Doc<T> | null> {
-  return (await STOCK_BY_TAG[table](s.ctx, s.orgId, tag)) as Doc<T> | null;
+  const read: (ctx: QueryCtx, orgId: string, tag: string) => Promise<Doc<T> | null> = STOCK_BY_TAG[table];
+  return read(s.ctx, s.orgId, tag);
 }
 
 /** What the tag is (case → unit → bin → kit), and the verdict for it in this mode. */

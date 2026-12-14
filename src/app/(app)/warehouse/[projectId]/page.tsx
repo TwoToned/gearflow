@@ -64,6 +64,7 @@ import { useScanPrep } from "@/components/warehouse/job/use-scan-prep";
 import { useJobItems } from "@/components/warehouse/job/use-job-items";
 import { useJobStages } from "@/components/warehouse/job/use-job-stages";
 import { usePickStage } from "@/components/warehouse/job/use-pick-stage";
+import { useSmartScanner } from "@/components/warehouse/job/smart-scan/use-smart-scanner";
 import { usePickExtras } from "@/components/warehouse/job/use-pick-extras";
 import { modelDisplayName, type LineItem } from "@/components/warehouse/warehouse-types";
 import { stageQuantity, type JobStage } from "@/lib/warehouse-job-rows";
@@ -212,6 +213,13 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   const durableStrip = intakeToStripEntries(durable.entries.filter((e) => e.operation !== "prep"), durable.retry, { error: durable.error, unsaved: durable.unsaved ? { raw: durable.unsaved } : null });
   // To pick: offline Pick scans saved on this phone (op `prep`) sit above the live pipeline's own entries.
   const pickStrip = [...intakeToStripEntries(durable.entries.filter((e) => e.operation === "prep"), durable.retry), ...pick.scan.entries];
+  const stageEntries = stage === "pick" ? pickStrip : stage === "returned" ? stages.returnedScan.entries : durableStrip;
+  // The smart scanner: the camera's live panel over the SAME scan path the dock uses (FEATUREDOCS/12).
+  const smart = useSmartScanner({
+    orgId, projectId, projectNumber: project?.projectNumber ? String(project.projectNumber).replace(/^#/, "") : null,
+    projectName: project?.name ?? null, stage, entries: stageEntries, saved: durable.entries, setStage,
+    scan: (raw) => void (stage === "pick" ? pick.scan.scan(raw) : stage === "returned" ? stages.returnedScan.scan(raw) : stages.movingScan(raw)),
+  });
 
   // --- Header (spec §5.9): the page computes the strings, warehouseHeaderProps shapes them ---
   // Only the job's start is fed (when gear leaves): there is no truck or packer source on the project summary.
@@ -299,10 +307,12 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
         counts={stageCounts}
         unitCounts={unitCounts}
         onStageChange={setStage}
-        onScan={(raw) => void (stage === "pick" ? pick.scan.scan(raw) : stage === "returned" ? stages.returnedScan.scan(raw) : stages.movingScan(raw))}
+        onScan={smart.onScan}
+        cameraPanel={smart.panel}
+        onCameraOpenChange={smart.onCameraOpenChange}
         mode={dockMode}
         onModeChange={setDockMode}
-        entries={stage === "pick" ? pickStrip : stage === "returned" ? stages.returnedScan.entries : durableStrip}
+        entries={stageEntries}
         showDock={stage === "pick" || stage === "prepped" || stage === "out" || stage === "returned"}
         disabledScan={(stage === "prepped" || stage === "out") && durable.busy}
       />

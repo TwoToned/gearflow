@@ -69,6 +69,25 @@ describe("SmartScanPanel", () => {
     Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
   });
 
+  it("no signal: the job's last progress stays and the scan reads as saved on this phone", () => {
+    RESULT = { identity: null, verdict: { kind: "unknown" }, progress, nextUp, pickList: nextUp, short: null, truncated: false };
+    Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+    const { rerender } = render(
+      <SmartScanPanel orgId="org" projectId="p1" projectNumber="2341" projectName="Hilton gala" stage="pick" lastTag="" latest={null}
+        savedOffline={0} onScan={vi.fn()} onDismiss={vi.fn()} onStageChange={vi.fn()} />,
+    );
+    RESULT = undefined; // the connection (and the read) is gone
+    rerender(
+      <SmartScanPanel orgId="org" projectId="p1" projectNumber="2341" projectName="Hilton gala" stage="pick" lastTag="AURA-05" latest={null}
+        savedOffline={1} onScan={vi.fn()} onDismiss={vi.fn()} onStageChange={vi.fn()} />,
+    );
+    expect(screen.getByText("13 of 22 packed")).toBeTruthy();
+    expect(screen.getByText("Saved on this phone")).toBeTruthy();
+    expect(screen.getByText("AURA-05")).toBeTruthy();
+    expect(screen.queryByText("Loading the job…")).toBeNull();
+    Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+  });
+
   it("the mode chip opens and moves the page to Load out", async () => {
     const user = userEvent.setup();
     RESULT = { identity: null, verdict: { kind: "unknown" }, progress, nextUp: [], pickList: [], short: null, truncated: false };

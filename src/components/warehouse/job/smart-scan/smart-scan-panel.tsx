@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { ScanStripEntry } from "@/components/ui/scan-strip";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
+import { useLastKnown } from "@/hooks/use-last-known";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { pickDone, progressWords, smartCard, type CardTone, type SmartScanMode, type SmartScanResult } from "@/lib/smart-scan-card";
 import { cn } from "@/lib/utils";
@@ -65,7 +66,10 @@ export function SmartScanPanel({
   const online = useOnline();
   const isMobile = useIsMobile();
   const [fullList, setFullList] = useState(false);
-  const result = useAuthedQuery(api.smartScan.lookup, orgId ? { orgId, projectId, value: lastTag, mode } : "skip");
+  const live = useAuthedQuery(api.smartScan.lookup, orgId ? { orgId, projectId, value: lastTag, mode } : "skip");
+  // With no signal the read drops to undefined: keep the job's last progress, never the previous tag's card.
+  const result = useLastKnown(live, `${projectId}|${mode}`);
+  const stale = live === undefined;
 
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -85,6 +89,7 @@ export function SmartScanPanel({
       ) : (
         <PanelBody
           result={result} mode={mode} lastTag={lastTag} latest={latest} projectNumber={projectNumber}
+          card={stale ? (online ? "none" : "saved") : "live"}
           onScan={onScan} onDismiss={onDismiss} onNext={() => onStageChange("prepped")}
           fullList={fullList || !isMobile} onToggleList={isMobile ? () => setFullList((v) => !v) : undefined}
         />
@@ -95,13 +100,16 @@ export function SmartScanPanel({
   );
 }
 
-function PanelBody({ result, mode, lastTag, latest, projectNumber, onScan, onDismiss, onNext, fullList, onToggleList }: {
+function PanelBody({ result, mode, lastTag, latest, projectNumber, card, onScan, onDismiss, onNext, fullList, onToggleList }: {
   result: SmartScanResult; mode: SmartScanMode; lastTag: string; latest: ScanStripEntry | null; projectNumber: string | null;
+  /** `live`: this tag's own read. `saved`: no signal, the scan is saved on this phone. `none`: the read is on its way. */
+  card: "live" | "saved" | "none";
   onScan: (tag: string) => void; onDismiss: () => void; onNext: () => void; fullList: boolean; onToggleList?: () => void;
 }) {
   return (
     <>
-      <LiveCard result={result} lastTag={lastTag} latest={latest} projectNumber={projectNumber} onScan={onScan} onDismiss={onDismiss} />
+      {card === "live" && <LiveCard result={result} lastTag={lastTag} latest={latest} projectNumber={projectNumber} onScan={onScan} onDismiss={onDismiss} />}
+      {card === "saved" && lastTag && <SavedCard tag={lastTag} />}
       {result.short && <p className="text-caption text-warn">Short {result.short.by} {result.short.modelName} for these dates.</p>}
       {pickDone(result, mode) ? <DoneCard result={result} onNext={onNext} /> : <Progress result={result} mode={mode} />}
       {mode === "pick" && <PickList result={result} full={fullList} onToggle={onToggleList} />}
@@ -182,6 +190,17 @@ function LiveCard({ result, lastTag, latest, projectNumber, onScan, onDismiss }:
       </div>
       <VerdictExtras verdict={result.verdict} onScan={onScan} />
       <CardActions verdict={result.verdict} own={own} onDismiss={onDismiss} />
+    </section>
+  );
+}
+
+/** A scan taken with no signal: the page saved it on this phone, and it is checked and written when the signal is back. */
+function SavedCard({ tag }: { tag: string }) {
+  return (
+    <section className={cn("flex flex-col gap-1 rounded-[var(--r)] border p-4", TONE_CARD.neutral)} aria-live="polite">
+      <p className={cn("text-caption font-semibold", TONE_KICKER.neutral)}>Saved on this phone</p>
+      <p className="text-reading-body font-semibold text-ink">{tag}</p>
+      <p className="text-ui-text text-ink-2">It&apos;s checked and synced when you&apos;re back online.</p>
     </section>
   );
 }

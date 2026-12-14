@@ -13,6 +13,22 @@ import {
 } from "@/components/warehouse/warehouse-types";
 
 type MoveFor = "deploy" | "deprep" | "return";
+type ContainerWrites = ReturnType<typeof useProjectContainerWrites>;
+
+/**
+ * ONE toast with the exact Undo of a `moveUnits` write (`undoMoveUnitsNative`, ids only): shared by a drag,
+ * `Move to case…` and a re-pack scan. Returns the toast's own Undo closure, for a scan strip to hand on unchanged.
+ */
+export function announceUnitMove(writes: ContainerWrites, title: string, auditId: string) {
+  return announceListWrite({
+    title,
+    undoneTitle: "Move undone",
+    performUndo: async () => {
+      const { restored, skipped } = await writes.undoMoveUnits(auditId);
+      return skipped > 0 ? `${plural(restored, "item")} put back, ${skipped} had moved again and stayed` : undefined;
+    },
+  });
+}
 const none = () => new Set<string>();
 
 /**
@@ -36,17 +52,7 @@ export function useMoveToCase(placed: ReturnType<typeof relocateAccessories>) {
     return [...new Set([...unitIds, ...resolveSelectionToUnitIds(new Set(rest), placed.items, isRelevant)])];
   }, [placed]);
 
-  /** ONE toast with the exact Undo (`undoMoveUnitsNative`, ids only): shared by a drag and `Move to case…`. */
-  const announceMove = (moved: number, auditId: string) => {
-    announceListWrite({
-      title: `Moved ${plural(moved, "item")}`,
-      undoneTitle: "Move undone",
-      performUndo: async () => {
-        const { restored, skipped } = await containerWrites.undoMoveUnits(auditId);
-        return skipped > 0 ? `${plural(restored, "item")} put back, ${skipped} had moved again and stayed` : undefined;
-      },
-    });
-  };
+  const announceMove = (moved: number, auditId: string) => announceUnitMove(containerWrites, `Moved ${plural(moved, "item")}`, auditId);
 
   /**
    * A drop on a Prepped case head (or the Loose head): the SAME `moveUnits` write the dialog runs, resolved

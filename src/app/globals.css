@@ -293,6 +293,10 @@
     line-height: 1.55;
     -webkit-tap-highlight-color: transparent;
   }
+  /* App feel on touch: a fast second tap on a control is a tap, never a double-tap zoom. */
+  a, button, label, summary, select, input, textarea, [role=button], [role=tab], [role=menuitem] {
+    touch-action: manipulation;
+  }
 }
 
 /* ═══════════════════════════════════════════════════════

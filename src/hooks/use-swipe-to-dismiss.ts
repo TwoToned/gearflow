@@ -59,7 +59,117 @@ export function swipeIsFree(target: Element | null, sheet: Element, direction: S
   return true;
 }
 
-type Drag = { id: number; x0: number; y0: number; last: number; t: number; v: number; d: number };
+type Drag = { id: number; x0: number; y0: number; t: number; v: number; d: number };
+type Opts = { onDismiss: () => void; canDismiss: () => boolean; direction: SwipeDirection };
+
+function setOffset(el: HTMLElement, direction: SwipeDirection, d: number, animate: boolean) {
+  el.style.transition = animate ? `transform ${SETTLE_MS}ms ${EASE}` : "none";
+  if (d === 0) el.style.transform = "";
+  else if (direction === "down") el.style.transform = `translate3d(0, ${d}px, 0)`;
+  else el.style.transform = `translate3d(${direction === "right" ? d : -d}px, 0, 0)`;
+}
+
+/** Slide out and dismiss, spring back, or (unsaved changes) spring back and ask. */
+function release(el: HTMLElement | null, opts: Opts, d: number, v: number) {
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const size = opts.direction === "down" ? rect.height : rect.width;
+  if (!shouldDismiss(d, v, size)) return setOffset(el, opts.direction, 0, true);
+  if (!opts.canDismiss()) {
+    setOffset(el, opts.direction, 0, true);
+    return opts.onDismiss();
+  }
+  el.style.animation = "none";
+  setOffset(el, opts.direction, size + 24, true);
+  window.setTimeout(opts.onDismiss, SETTLE_MS);
+}
+
+/** Move the panel with the finger, tracking velocity along the dismiss axis. */
+function follow(el: HTMLElement | null, direction: SwipeDirection, d: Drag, x: number, y: number, t: number) {
+  const travel = along(direction, x - d.x0, y - d.y0);
+  d.v = (travel - d.d) / Math.max(1, t - d.t);
+  d.t = t;
+  d.d = travel >= 0 ? travel : travel * BACKWARD_RESISTANCE;
+  if (el) setOffset(el, direction, d.d, false);
+}
+
+/** The lifted finger must not also tap whatever row the drag ended on. */
+function swallowNextClick() {
+  const swallow = (ev: Event) => {
+    ev.stopPropagation();
+    ev.preventDefault();
+  };
+  window.addEventListener("click", swallow, { capture: true, once: true });
+  window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 400);
+}
+
+/** Past the slop, is this touch a swipe toward dismiss (true), or a scroll / sideways move (false)? */
+function claimsSwipe(el: HTMLElement, direction: SwipeDirection, dx: number, dy: number, target: Element): boolean {
+  const travel = along(direction, dx, dy);
+  const cross = direction === "down" ? Math.abs(dx) : Math.abs(dy);
+  return travel > 0 && travel >= cross && swipeIsFree(target, el, direction);
+}
+
+/**
+ * Body swipe on touch, attached natively: a non-passive touchmove is the only way to stop the scroll once the sheet
+ * has claimed the gesture. Returns the detach.
+ */
+function attachBodySwipe(el: HTMLElement, opts: () => Opts): () => void {
+  let state: "idle" | "pending" | "dragging" = "idle";
+  let body: Drag | null = null;
+
+  const onStart = (e: TouchEvent) => {
+    state = "idle";
+    const target = e.target as Element | null;
+    if (e.touches.length !== 1 || !target) return;
+    // The grab zone drives itself through pointer events.
+    if (target.closest("[data-slot=sheet-drag-zone]") || target.closest(BODY_NO_DRAG)) return;
+    const t = e.touches[0];
+    body = { id: t.identifier, x0: t.clientX, y0: t.clientY, t: e.timeStamp, v: 0, d: 0 };
+    state = "pending";
+  };
+
+  const onMove = (e: TouchEvent) => {
+    const d = body;
+    const t = d && state !== "idle" ? Array.from(e.touches).find((x) => x.identifier === d.id) : undefined;
+    if (!d || !t) return;
+    const { direction } = opts();
+    if (state === "pending") {
+      const dx = t.clientX - d.x0;
+      const dy = t.clientY - d.y0;
+      if (Math.abs(dx) < SLOP_PX && Math.abs(dy) < SLOP_PX) return;
+      if (!claimsSwipe(el, direction, dx, dy, e.target as Element)) {
+        state = "idle";
+        return;
+      }
+      state = "dragging";
+      // Start from here, so the sheet does not jump by the slop.
+      Object.assign(d, { x0: t.clientX, y0: t.clientY, t: e.timeStamp });
+    }
+    if (e.cancelable) e.preventDefault();
+    follow(el, direction, d, t.clientX, t.clientY, e.timeStamp);
+  };
+
+  const onEnd = () => {
+    const d = state === "dragging" ? body : null;
+    state = "idle";
+    body = null;
+    if (!d) return;
+    swallowNextClick();
+    release(el, opts(), d.d, d.v);
+  };
+
+  el.addEventListener("touchstart", onStart, { passive: true });
+  el.addEventListener("touchmove", onMove, { passive: false });
+  el.addEventListener("touchend", onEnd);
+  el.addEventListener("touchcancel", onEnd);
+  return () => {
+    el.removeEventListener("touchstart", onStart);
+    el.removeEventListener("touchmove", onMove);
+    el.removeEventListener("touchend", onEnd);
+    el.removeEventListener("touchcancel", onEnd);
+  };
+}
 
 /**
  * Native-iOS-style swipe to dismiss for a sheet. `sheetRef` is the moving panel.
@@ -79,8 +189,13 @@ export function useSwipeToDismiss<T extends HTMLElement>(
   canDismiss: () => boolean = () => true,
   direction: SwipeDirection = "down",
 ) {
-  // An object ref whose setter tells the body listeners the panel (re)mounted: Radix mounts it lazily, on open.
-  const onPanel = React.useRef<(el: T | null) => void>(() => {});
+  // The latest callbacks, so the native listeners never go stale.
+  const latest = React.useRef<Opts>({ onDismiss, canDismiss, direction });
+  React.useLayoutEffect(() => {
+    latest.current = { onDismiss, canDismiss, direction };
+  });
+  const [panel, setPanel] = React.useState<T | null>(null);
+  // An object ref whose setter records the panel: Radix mounts it lazily (on open), and the body listeners follow it.
   const sheetRef = React.useMemo(() => {
     let current: T | null = null;
     return {
@@ -89,160 +204,37 @@ export function useSwipeToDismiss<T extends HTMLElement>(
       },
       set current(el: T | null) {
         current = el;
-        onPanel.current(el);
+        setPanel(el);
       },
     } as React.MutableRefObject<T | null>;
   }, []);
   const drag = React.useRef<Drag | null>(null);
-  // The latest callbacks, so the native listeners below never go stale.
-  const latest = React.useRef({ onDismiss, canDismiss, enabled, direction });
-  latest.current = { onDismiss, canDismiss, enabled, direction };
 
-  const setOffset = React.useCallback((d: number, animate: boolean) => {
-    const el = sheetRef.current;
-    if (!el) return;
-    const dir = latest.current.direction;
-    el.style.transition = animate ? `transform ${SETTLE_MS}ms ${EASE}` : "none";
-    if (d === 0) el.style.transform = "";
-    else if (dir === "down") el.style.transform = `translate3d(0, ${d}px, 0)`;
-    else el.style.transform = `translate3d(${dir === "right" ? d : -d}px, 0, 0)`;
-  }, []);
-
-  const release = React.useCallback(
-    (d: number, v: number) => {
-      const el = sheetRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const size = latest.current.direction === "down" ? rect.height : rect.width;
-      if (!shouldDismiss(d, v, size)) return setOffset(0, true);
-      if (!latest.current.canDismiss()) {
-        setOffset(0, true);
-        return latest.current.onDismiss();
-      }
-      el.style.animation = "none";
-      setOffset(size + 24, true);
-      window.setTimeout(() => latest.current.onDismiss(), SETTLE_MS);
-    },
-    [setOffset],
-  );
-
-  const follow = (d: Drag, x: number, y: number, t: number) => {
-    const travel = along(latest.current.direction, x - d.x0, y - d.y0);
-    const dt = Math.max(1, t - d.t);
-    d.v = (travel - d.d) / dt;
-    d.t = t;
-    d.d = travel >= 0 ? travel : travel * BACKWARD_RESISTANCE;
-    setOffset(d.d, false);
-  };
+  React.useEffect(() => {
+    if (!enabled || !panel) return;
+    return attachBodySwipe(panel, () => latest.current);
+  }, [enabled, panel]);
 
   // ── Grab zone (pointer: mouse and touch) ──────────────────────────────────
   const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (!enabled || e.button !== 0) return;
     if ((e.target as HTMLElement).closest(INTERACTIVE)) return;
-    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, last: e.clientY, t: e.timeStamp, v: 0, d: 0 };
+    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t: e.timeStamp, v: 0, d: 0 };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
-    follow(d, e.clientX, e.clientY, e.timeStamp);
+    follow(panel, direction, d, e.clientX, e.clientY, e.timeStamp);
   };
 
   const end = (e: React.PointerEvent<HTMLElement>) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     drag.current = null;
-    release(d.d, d.v);
+    release(panel, latest.current, d.d, d.v);
   };
-
-  // ── Body (touch): attached natively, because a non-passive touchmove is the only way to stop the scroll ────────
-  React.useEffect(() => {
-    if (!enabled) return;
-    let attached: T | null = null;
-    let state: "idle" | "pending" | "dragging" | "ignore" = "idle";
-    let body: Drag | null = null;
-
-    const onStart = (e: TouchEvent) => {
-      const el = attached;
-      const target = e.target as Element | null;
-      state = "idle";
-      if (!el || e.touches.length !== 1 || !target) return;
-      // The grab zone drives itself through pointer events.
-      if (target.closest("[data-slot=sheet-drag-zone]") || target.closest(BODY_NO_DRAG)) return;
-      const t = e.touches[0];
-      body = { id: t.identifier, x0: t.clientX, y0: t.clientY, last: t.clientY, t: e.timeStamp, v: 0, d: 0 };
-      state = "pending";
-    };
-
-    const onMove = (e: TouchEvent) => {
-      const el = attached;
-      if (!el || !body || state === "idle" || state === "ignore") return;
-      const t = Array.from(e.touches).find((x) => x.identifier === body!.id);
-      if (!t) return;
-      if (state === "pending") {
-        const dx = t.clientX - body.x0;
-        const dy = t.clientY - body.y0;
-        if (Math.abs(dx) < SLOP_PX && Math.abs(dy) < SLOP_PX) return;
-        const dir = latest.current.direction;
-        const travel = along(dir, dx, dy);
-        const cross = dir === "down" ? Math.abs(dx) : Math.abs(dy);
-        if (travel <= 0 || travel < cross || !swipeIsFree(e.target as Element, el, dir)) {
-          state = "ignore";
-          return;
-        }
-        state = "dragging";
-        // Start from here, so the sheet does not jump by the slop.
-        body.x0 = t.clientX;
-        body.y0 = t.clientY;
-        body.t = e.timeStamp;
-      }
-      if (e.cancelable) e.preventDefault();
-      follow(body, t.clientX, t.clientY, e.timeStamp);
-    };
-
-    const onEnd = () => {
-      const wasDragging = state === "dragging";
-      const d = body;
-      state = "idle";
-      body = null;
-      if (!wasDragging || !d) return;
-      // The lifted finger must not also tap whatever row it ended on.
-      const swallow = (ev: Event) => {
-        ev.stopPropagation();
-        ev.preventDefault();
-      };
-      window.addEventListener("click", swallow, { capture: true, once: true });
-      window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 400);
-      release(d.d, d.v);
-    };
-
-    const detach = () => {
-      if (!attached) return;
-      attached.removeEventListener("touchstart", onStart);
-      attached.removeEventListener("touchmove", onMove);
-      attached.removeEventListener("touchend", onEnd);
-      attached.removeEventListener("touchcancel", onEnd);
-      attached = null;
-    };
-    const attach = (el: T | null) => {
-      if (el === attached) return;
-      detach();
-      if (!el) return;
-      el.addEventListener("touchstart", onStart, { passive: true });
-      el.addEventListener("touchmove", onMove, { passive: false });
-      el.addEventListener("touchend", onEnd);
-      el.addEventListener("touchcancel", onEnd);
-      attached = el;
-    };
-
-    onPanel.current = attach;
-    attach(sheetRef.current);
-    return () => {
-      onPanel.current = () => {};
-      detach();
-    };
-  }, [enabled, release, sheetRef]);
 
   return {
     sheetRef,

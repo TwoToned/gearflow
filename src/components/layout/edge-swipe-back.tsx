@@ -31,6 +31,71 @@ function overlayOpen(): boolean {
   return document.body.style.pointerEvents === "none" || !!document.querySelector("[role=dialog][data-state=open]");
 }
 
+function paint(el: HTMLElement | null, dx: number, y: number) {
+  if (!el) return;
+  const pull = Math.min(dx, MAX_PULL_PX * 1.6) / 1.6;
+  el.style.opacity = dx > 0 ? String(Math.min(1, dx / COMMIT_PX)) : "0";
+  el.style.transform = `translate3d(${pull - 44}px, ${y - 22}px, 0)`;
+  el.dataset.ready = shouldGoBack(dx, 0) ? "true" : "false";
+}
+
+function hide(el: HTMLElement | null) {
+  if (!el) return;
+  el.style.transition = "opacity 160ms ease, transform 160ms ease";
+  el.style.opacity = "0";
+  window.setTimeout(() => (el.style.transition = "none"), 170);
+}
+
+type Track = { id: number; x0: number; y0: number; t: number; v: number; dx: number; on: boolean };
+
+/** Document-level touch listeners for the back swipe. Returns the detach. */
+function attachEdgeSwipe(indicator: () => HTMLElement | null, onBack: () => void): () => void {
+  let track: Track | null = null;
+
+  const onStart = (e: TouchEvent) => {
+    track = null;
+    const t = e.touches[0];
+    if (e.touches.length !== 1 || t.clientX > EDGE_PX || overlayOpen()) return;
+    if ((e.target as Element | null)?.closest("[data-no-swipe]")) return;
+    track = { id: t.identifier, x0: t.clientX, y0: t.clientY, t: e.timeStamp, v: 0, dx: 0, on: false };
+  };
+  const onMove = (e: TouchEvent) => {
+    const tr = track;
+    const t = tr ? Array.from(e.touches).find((x) => x.identifier === tr.id) : undefined;
+    if (!tr || !t) return;
+    const dx = t.clientX - tr.x0;
+    const dy = t.clientY - tr.y0;
+    if (!tr.on) {
+      if (Math.abs(dx) < SLOP_PX && Math.abs(dy) < SLOP_PX) return;
+      if (dx <= 0 || Math.abs(dy) > dx) return void (track = null); // a scroll, not a back swipe
+      tr.on = true;
+    }
+    if (e.cancelable) e.preventDefault();
+    tr.v = (dx - tr.dx) / Math.max(1, e.timeStamp - tr.t);
+    tr.t = e.timeStamp;
+    tr.dx = dx;
+    paint(indicator(), dx, t.clientY);
+  };
+  const onEnd = () => {
+    const tr = track;
+    track = null;
+    if (!tr?.on) return;
+    hide(indicator());
+    if (shouldGoBack(tr.dx, tr.v) && window.history.length > 1) onBack();
+  };
+
+  document.addEventListener("touchstart", onStart, { passive: true });
+  document.addEventListener("touchmove", onMove, { passive: false });
+  document.addEventListener("touchend", onEnd);
+  document.addEventListener("touchcancel", onEnd);
+  return () => {
+    document.removeEventListener("touchstart", onStart);
+    document.removeEventListener("touchmove", onMove);
+    document.removeEventListener("touchend", onEnd);
+    document.removeEventListener("touchcancel", onEnd);
+  };
+}
+
 /**
  * Swipe right from the left edge to go back (iOS standalone only). A chevron follows the finger and fills in once a
  * release would commit; a short or vertical drag does nothing. Navigation is `router.back()`, only when there is
@@ -42,74 +107,7 @@ export function EdgeSwipeBack() {
 
   useEffect(() => {
     if (!isIosStandalone()) return;
-    let track: { id: number; x0: number; y0: number; t: number; v: number; dx: number; on: boolean } | null = null;
-
-    const paint = (dx: number, y: number) => {
-      const el = indicator.current;
-      if (!el) return;
-      const pull = Math.min(dx, MAX_PULL_PX * 1.6) / 1.6;
-      const ready = shouldGoBack(dx, 0);
-      el.style.opacity = dx > 0 ? String(Math.min(1, dx / COMMIT_PX)) : "0";
-      el.style.transform = `translate3d(${pull - 44}px, ${y - 22}px, 0)`;
-      el.dataset.ready = ready ? "true" : "false";
-    };
-    const hide = () => {
-      const el = indicator.current;
-      if (!el) return;
-      el.style.transition = "opacity 160ms ease, transform 160ms ease";
-      el.style.opacity = "0";
-      window.setTimeout(() => {
-        if (indicator.current) indicator.current.style.transition = "none";
-      }, 170);
-    };
-
-    const onStart = (e: TouchEvent) => {
-      track = null;
-      if (e.touches.length !== 1) return;
-      const t = e.touches[0];
-      if (t.clientX > EDGE_PX || overlayOpen()) return;
-      if ((e.target as Element | null)?.closest("[data-no-swipe]")) return;
-      track = { id: t.identifier, x0: t.clientX, y0: t.clientY, t: e.timeStamp, v: 0, dx: 0, on: false };
-    };
-    const onMove = (e: TouchEvent) => {
-      if (!track) return;
-      const t = Array.from(e.touches).find((x) => x.identifier === track!.id);
-      if (!t) return;
-      const dx = t.clientX - track.x0;
-      const dy = t.clientY - track.y0;
-      if (!track.on) {
-        if (Math.abs(dx) < SLOP_PX && Math.abs(dy) < SLOP_PX) return;
-        if (dx <= 0 || Math.abs(dy) > dx) {
-          track = null; // a scroll, not a back swipe
-          return;
-        }
-        track.on = true;
-      }
-      if (e.cancelable) e.preventDefault();
-      const dt = Math.max(1, e.timeStamp - track.t);
-      track.v = (dx - track.dx) / dt;
-      track.t = e.timeStamp;
-      track.dx = dx;
-      paint(dx, t.clientY);
-    };
-    const onEnd = () => {
-      const tr = track;
-      track = null;
-      if (!tr?.on) return;
-      hide();
-      if (shouldGoBack(tr.dx, tr.v) && window.history.length > 1) router.back();
-    };
-
-    document.addEventListener("touchstart", onStart, { passive: true });
-    document.addEventListener("touchmove", onMove, { passive: false });
-    document.addEventListener("touchend", onEnd);
-    document.addEventListener("touchcancel", onEnd);
-    return () => {
-      document.removeEventListener("touchstart", onStart);
-      document.removeEventListener("touchmove", onMove);
-      document.removeEventListener("touchend", onEnd);
-      document.removeEventListener("touchcancel", onEnd);
-    };
+    return attachEdgeSwipe(() => indicator.current, () => router.back());
   }, [router]);
 
   return (

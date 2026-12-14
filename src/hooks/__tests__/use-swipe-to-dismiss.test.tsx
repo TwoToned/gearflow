@@ -83,10 +83,14 @@ describe("BottomSheet body swipe", () => {
       );
       const el = screen.getByText("body");
       const t = (x: number, y: number) => ({ identifier: 1, clientX: x, clientY: y, target: el });
-      fireEvent.touchStart(el, { touches: [t(50, 100)] });
-      fireEvent.touchMove(el, { touches: [t(50 + Math.sign(dx) * 12, 100 + Math.sign(dy) * 12)] });
-      fireEvent.touchMove(el, { touches: [t(62 + dx, 112 + dy)] });
-      fireEvent.touchEnd(el, { touches: [] });
+      // changedTouches too: Radix's scroll lock (react-remove-scroll) reads it.
+      const a = t(50, 100);
+      const b = t(50 + Math.sign(dx) * 12, 100 + Math.sign(dy) * 12);
+      const c = t(62 + dx, 112 + dy);
+      fireEvent.touchStart(el, { touches: [a], changedTouches: [a] });
+      fireEvent.touchMove(el, { touches: [b], changedTouches: [b] });
+      fireEvent.touchMove(el, { touches: [c], changedTouches: [c] });
+      fireEvent.touchEnd(el, { touches: [], changedTouches: [c] });
       act(() => void vi.runAllTimers());
       expect(onOpenChange, side).toHaveBeenCalledWith(false);
       unmount();

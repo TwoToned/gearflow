@@ -19,6 +19,7 @@ import type { QueryCtx } from "../_generated/server";
 import { requireOrgReadFor } from "./auth";
 import type { Resource } from "./permissionsCore";
 import { getProjectWindow } from "./projectWindow";
+import { findByScanTag } from "./scanTagRead";
 import { activityFromUnits, projectFor, unitsFor, type Activity } from "./scanActivity";
 
 /** Newest check records read to find the last check (its items share one `performedAt`). */
@@ -228,22 +229,13 @@ async function testTagCard(ctx: Ctx, orgId: string, tag: string, tt: Doc<"testTa
 
 /** Resolve an already-validated tag to its card. */
 export async function loadScanCard(ctx: Ctx, orgId: string, tag: string): Promise<ScanCard> {
-  const asset = await ctx.db
-    .query("assets")
-    .withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag))
-    .first();
+  const asset = await findByScanTag(ctx, "assets", orgId, tag);
   if (asset) return await assetCard(ctx, orgId, tag, asset, null);
 
-  const kit = await ctx.db
-    .query("kits")
-    .withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag))
-    .first();
+  const kit = await findByScanTag(ctx, "kits", orgId, tag);
   if (kit) return { ...unknownCard(tag), kind: "kit", kit: { id: kit.id, assetTag: kit.assetTag, name: kit.name } };
 
-  const bulk = await ctx.db
-    .query("bulkAssets")
-    .withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag))
-    .first();
+  const bulk = await findByScanTag(ctx, "bulkAssets", orgId, tag);
   if (bulk) {
     return { ...unknownCard(tag), kind: "bulk", bulk: { id: bulk.id, assetTag: bulk.assetTag, modelName: await modelName(ctx, orgId, bulk.modelId) } };
   }

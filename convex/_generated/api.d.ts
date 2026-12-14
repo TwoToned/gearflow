@@ -349,6 +349,7 @@ import type * as serviceSchedules from "../serviceSchedules.js";
 import type * as serviceSchedulesWrites from "../serviceSchedulesWrites.js";
 import type * as serviceTemplates from "../serviceTemplates.js";
 import type * as siteSettings from "../siteSettings.js";
+import type * as smartScan from "../smartScan.js";
 import type * as subHireGroups from "../subHireGroups.js";
 import type * as subHireItems from "../subHireItems.js";
 import type * as subHireMedia from "../subHireMedia.js";
@@ -750,6 +751,7 @@ declare const fullApi: ApiFromModules<{
   serviceSchedulesWrites: typeof serviceSchedulesWrites;
   serviceTemplates: typeof serviceTemplates;
   siteSettings: typeof siteSettings;
+  smartScan: typeof smartScan;
   subHireGroups: typeof subHireGroups;
   subHireItems: typeof subHireItems;
   subHireMedia: typeof subHireMedia;

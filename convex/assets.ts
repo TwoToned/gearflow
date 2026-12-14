@@ -13,6 +13,7 @@ import { returnDueAt } from "./lib/overdueReturns";
 import { nextServiceFor } from "./lib/assetNextService";
 import { placeParentName } from "./lib/placeShelf";
 import { loadOrgCatalog } from "./lib/orgCatalog";
+import { findByScanTag } from "./lib/scanTagRead";
 
 /**
  * Thin CRUD for Asset (Convex table "assets"). GENERATED — Phase 2/5.
@@ -335,10 +336,8 @@ export const getByAssetTag = query({
   args: { organizationId: v.string(), assetTag: v.string() },
   handler: async (ctx, { organizationId, assetTag }) => {
     await requireOrgReadFor(ctx, organizationId, "asset"); // Phase 5 domain slice (#1001)
-    const doc = await ctx.db
-      .query("assets")
-      .withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", organizationId).eq("assetTag", assetTag))
-      .unique();
+    // A scan lookup: the 12- and 13-digit (and UPC-E) spellings of one UPC match each other.
+    const doc = await findByScanTag(ctx, "assets", organizationId, assetTag);
     return doc ? (await assetCostGuard(ctx)).row(doc) : doc;
   },
 });

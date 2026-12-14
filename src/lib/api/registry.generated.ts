@@ -58614,7 +58614,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "f290c133ff54ff06",
+    "argsSha": "aa5c4e0bde9a54ad",
     "returnsSha": "88a4dad047dca264",
     "stability": "tracks-app",
     "summary": null,
@@ -58656,7 +58656,7 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
       }
     ],
     "privilegedArgs": [],
-    "argsSha": "22ebadd4a1a4e62d",
+    "argsSha": "b768daaf42177e69",
     "returnsSha": "7cb541e84f226754",
     "stability": "tracks-app",
     "summary": null,
@@ -60178,6 +60178,53 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "summary": null,
     "danger": null,
     "mcpTier": null,
+    "agentAccess": null,
+    "deniedReason": null
+  },
+  {
+    "operation": "smartScan.lookup",
+    "module": "smartScan",
+    "fn": "lookup",
+    "kind": "query",
+    "guard": "orgReadFor",
+    "resource": "warehouse",
+    "action": "read",
+    "scopePairs": [
+      {
+        "resource": "warehouse",
+        "action": "read"
+      }
+    ],
+    "agentReachable": true,
+    "args": [
+      {
+        "name": "mode",
+        "optional": false,
+        "type": "union"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "value",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "f2ce8c0bf39a9b58",
+    "returnsSha": "74234e98afe7498f",
+    "stability": "tracks-app",
+    "summary": "Smart scanner card for a scanned tag on a job: the verdict (pack, already packed/out, not on this job, blocked with same-model swaps, a case's contents, deploy/return), the job's pick progress, the next lines to pick nearest first and whether the scanned model is short.",
+    "danger": "low",
+    "mcpTier": 2,
     "agentAccess": null,
     "deniedReason": null
   },
@@ -78669,10 +78716,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1509,
-  agentReachable: 860,
-  queries: 517,
+  total: 1510,
+  agentReachable: 861,
+  queries: 518,
   mutations: 992,
-  agentReachableQueries: 377,
+  agentReachableQueries: 378,
   agentReachableMutations: 483,
 } as const;

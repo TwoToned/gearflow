@@ -17,7 +17,7 @@
  * `findAssetConflict` mirrors the dated asset double-booking check in
  * `src/server/line-items.ts:107-158`, bounded to the asset's referenced projects.
  */
-import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { QueryCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { getProjectWindow } from "./projectWindow";
 import { stockBackedQty } from "./stockBackedQty";
@@ -271,7 +271,8 @@ export function computeModelAvailability(
  * by `conflictSet.has(assetLine.projectId)`).
  */
 export async function findAssetConflict(
-  ctx: MutationCtx,
+  // Reads only: a query's ctx serves too (the smart scanner's swap suggestions).
+  ctx: Pick<QueryCtx, "db">,
   opts: {
     assetId: string;
     orgId: string;

@@ -73,12 +73,12 @@ export function useDurableScanIntake(scope: ScanScope | null, verify: (operation
             window.removeEventListener('online', replay);
         };
     }, [scopeKey, refresh, replay]);
-    const capture = useCallback((operation: SavedScan['operation'], raw: string, condition: SavedScan['condition'], notes: string) => {
+    const capture = useCallback((operation: SavedScan['operation'], raw: string, condition: SavedScan['condition'], notes: string, containerId?: string | null) => {
         try {
             const s = current.current.scope;
             if (!s || !store.current)
                 throw new Error('Verified account required. Keep your scan in the field.');
-            store.current.capture(s, operation, raw, condition, notes);
+            store.current.capture(s, operation, raw, condition, notes, containerId);
             setError(null);
             setUnsaved(null);
             refresh();

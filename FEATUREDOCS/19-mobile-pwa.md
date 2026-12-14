@@ -313,7 +313,7 @@ differently on the platform nobody tested.
 | `src/lib/barcode/decoder.ts` | The one ZXing-C++ WASM decode entry point. |
 | `src/lib/barcode/camera.ts` | Constraints, capability probing, ROI, error classification — all pure. |
 | `src/hooks/use-camera-scanner.ts` | Camera lifecycle + frame pump. |
-| `src/components/scanner/camera-scanner-dialog.tsx` | The full-screen viewport UI. |
+| `src/components/scanner/camera-scanner-dialog.tsx` | The full-screen viewport UI. Optional `panel`: live results beside the viewport (under it on a phone, a right-hand column from a tablet up) while it keeps scanning — the warehouse job's smart scanner (FEATUREDOCS/12). Same camera, decoder and iOS rules; never a second camera. |
 | `src/components/scanner/scan-button.tsx` | The trigger; the ONE "open camera, hand back a value". |
 
 **White-on-black linear labels need the explicit invert pass.** ZXing's `tryInvert` does not reach
@@ -321,6 +321,24 @@ linear symbologies in the shipped build (the Two Toned Code 39 tags are white ba
 `decodeImageData` retries a no-result frame on a luminance-inverted copy. Round-trip tests in
 `decoder.test.ts` pin Code 39 and Code 128; don't drop the second pass because `tryInvert` "looks
 sufficient".
+
+**Colours, backgrounds and camera light: one fallback read per frame** (`src/lib/barcode/frame-passes.ts`). A
+frame neither read reads clean is tried ONE more way, in turn per frame (`decodeImageData(image, turn)`; with no turn,
+a one-off caller tries all): *levelled* (the local average subtracted, read with a fixed threshold: light falling off
+across a soft label skewed ZXing's per-line threshold, and EAN / UPC / Codabar stopped reading), the same *inverted*,
+and the *strongest colour channel* (only when a channel beats brightness 2×: red on green, blue on red are one grey to
+the decoder). Worst case is three reads a frame. A retail read (EAN / UPC: a short check digit) is cross-checked against
+the levelled read and dropped if they disagree: in uneven light the plain read returned a valid but WRONG number, and a
+wrong scan is worse than a no-read. `decoder.test.ts` reads every format in 20 ink / background pairs, clean and as a
+camera-like frame (uneven light, noise, soft focus), and allows no wrong value and only the two listed no-reads.
+UPC-A / UPC-E read back in their 13-digit GTIN form (`036000291452` → `0036000291452`, `01234565` →
+`0012345000065`), and a hand scanner usually sends the 12-digit UPC-A. Every scan lookup therefore reads through
+`findByScanTag` (`convex/lib/scanTagRead.ts`): the exact value first, then its other UPC spellings from the pure
+`scanTagForms` (`convex/lib/upcTagForms.ts`: 13-digit GTIN ↔ 12-digit UPC-A ↔ 8-digit UPC-E, only for a valid GS1 check
+digit, so an ordinary numeric tag grows no lookalikes). Client-side matching uses `sameScanTag` from the same module.
+Sites: `scanLookup.resolve`, `returnsLookup`, `scanCard`, `smartScan.lookup`, `{assets,bulkAssets,kits}.getByAssetTag`
+(the warehouse page's server actions) and `equipmentAddAvailability.resolveAssetTag`. A write's uniqueness check still
+compares the exact tag; never add a third lookup that reads the tag index directly for a scan.
 
 **The decoder binary is self-hosted.** `zxing-wasm` would otherwise fetch ~930
 KiB from jsDelivr at first decode — a scanner that opens the camera and silently

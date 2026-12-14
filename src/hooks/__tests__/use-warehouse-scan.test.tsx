@@ -56,6 +56,20 @@ describe("useWarehouseScan: one pipeline", () => {
     await act(async () => { await hook.result.current.scan("SM-1"); });
     expect(hook.result.current.entries[0]).toMatchObject({ tone: "neutral", text: "SM-1 not saved — needs signal" });
   });
+  it("offline with a durable queue: saved on this phone, no lookup is attempted", async () => {
+    const lookup = vi.fn();
+    const saveOffline = vi.fn().mockReturnValue(true);
+    const { hook } = setup({ lookup, isOffline: () => true, saveOffline });
+    await act(async () => { await hook.result.current.scan("SM-1"); });
+    expect(lookup).not.toHaveBeenCalled();
+    expect(saveOffline).toHaveBeenCalledWith("SM-1");
+    expect(hook.result.current.entries[0]).toMatchObject({ tone: "neutral", text: "SM-1 saved on this phone · syncs when back online" });
+  });
+  it("a durable save that fails still says not saved", async () => {
+    const { hook } = setup({ lookup: vi.fn(), isOffline: () => true, saveOffline: () => false });
+    await act(async () => { await hook.result.current.scan("SM-1"); });
+    expect(hook.result.current.entries[0]).toMatchObject({ text: "SM-1 not saved — needs signal" });
+  });
   it("a foreign tag offers Add & prep, which writes through the same guard", async () => {
     const { deps, hook } = setup({ lookup: vi.fn().mockResolvedValue({ found: true, type: "serialized", reason: "not_on_project", modelId: "m", assetName: "X" }) });
     await act(async () => { await hook.result.current.scan("X-1"); });

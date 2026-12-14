@@ -42,6 +42,11 @@ export interface WarehouseScanDeps {
   addAndAct: (offer: Offer) => Promise<ScanActOutcome>;
   /** Neutral "not saved, needs signal" for the online-direct stages when offline. */
   isOffline?: () => boolean;
+  /**
+   * Offline: save the raw scan durably instead (the Pick stage's prep queue, `scanIntake` op `prep`). Returns
+   * whether it was saved; the strip then says so. Without it an offline scan is only reported as not saved.
+   */
+  saveOffline?: (tag: string) => boolean;
   play: (kind: ScanFeedbackKind) => void;
 }
 
@@ -91,14 +96,19 @@ export function useWarehouseScan(deps: WarehouseScanDeps) {
   const scan = useCallback(async (raw: string) => {
     const tag = raw.trim();
     if (!tag) return;
-    const { stage, lookup, context, isOffline } = d.current;
+    const { stage, lookup, context, isOffline, saveOffline } = d.current;
     let result: ScanLookup | null = null;
     const ctx = context();
+    const offlineSave = () => saveOffline?.(tag)
+      ? push({ text: `${tag} saved on this phone · syncs when back online`, tone: "neutral" })
+      : push({ text: `${tag} not saved — needs signal`, tone: "neutral" });
     if (!ctx.containersByTag.has(tag)) {
+      // No signal: the lookup is a server call that cannot answer, so save the scan durably straight away.
+      if (saveOffline && isOffline?.()) { offlineSave(); return; }
       try {
         result = await lookup(tag, stage);
       } catch (e) {
-        if (isOffline?.()) push({ text: `${tag} not saved — needs signal`, tone: "neutral" });
+        if (isOffline?.()) offlineSave();
         else push({ text: errorText(e, "Scan failed"), tone: "error" });
         return;
       }

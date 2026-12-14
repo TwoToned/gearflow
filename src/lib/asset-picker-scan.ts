@@ -12,6 +12,7 @@
  */
 
 import { normaliseScannedValue } from "@/lib/barcode/formats";
+import { sameScanTag } from "../../convex/lib/upcTagForms";
 
 /** The subset of the dialog's picker rows this resolver needs. */
 export interface PickerSlot {
@@ -49,7 +50,7 @@ export function resolvePickerScan(
   const tag = normaliseScannedValue(rawTag);
   if (!tag) return { kind: "unknown", assetTag: rawTag.trim() };
 
-  const matches = (assetTag: string) => assetTag.toLowerCase() === tag.toLowerCase();
+  const matches = (assetTag: string) => sameScanTag(tag, assetTag);
 
   // 1. Already chosen somewhere? Report where, don't reassign.
   const takenIndex = slots.findIndex((slot) =>

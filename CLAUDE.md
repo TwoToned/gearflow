@@ -1377,6 +1377,10 @@ reticle uses — don't hand-tune one of the two. The `.wasm` is self-hosted in
 `public/wasm/` (committed; `pnpm run wasm:sync:check` gates it), never the jsDelivr
 default, or the scanner silently stops decoding on warehouse wifi.
 
+**A scanned value is looked up through `findByScanTag`** (`convex/lib/scanTagRead.ts`), never a bare
+`by_organizationId_assetTag` read: the camera reads UPC as its 13-digit GTIN while a tag may be stored as the 12-digit
+UPC-A or 8-digit UPC-E, and `scanTagForms` (`convex/lib/upcTagForms.ts`) maps between them. FEATUREDOCS/19.
+
 **Any change to formats or reader options needs a round-trip test** in
 `src/lib/barcode/decoder.test.ts` — encode a real symbol, render it to `ImageData`
 the way the pump does, decode it back. The absence of exactly that test is how
@@ -1559,6 +1563,13 @@ once per click and adds no guard of its own; never derive a second reverse mutat
 - **The dock draws no mode words**; `Check only` is the page ⋯ toggle + an in-input chip (`CHECK_ONLY_MODE`). The page is
   ONE `JobCard`. Kit member verify circles on To pick use `ctx.kitVerify`, never `ctx.verify` (that would make
   accessories selectable there); both write the one `verifiedKitItems` set.
+- **The smart scanner (the dock camera's live panel) is a READ model, never a second pipeline.** Every decode
+  goes to the page's own scan path; the card reads ONE lookup, `smartScan.lookup` (rules in the pure
+  `convex/lib/smartScan.ts`: `assetScanBlock`, `checkoutLineFor`, `nearestFirst`); its buttons only re-scan a
+  tag (a swap), fire the strip entry's own `undo` / `action`, or change the stage. The panel is the one
+  `CameraScannerDialog`'s `panel` slot, never a second camera. Offline To pick scans save durably as
+  `scanIntake` op `prep` (replayed through `completeCheckAndPack` after the same `assetScanBlock`); the prep
+  fingerprint adds the case, deploy/return fingerprints never change. FEATUREDOCS/12 "Smart scanner".
 - **`page.tsx` must stay ≤ 800 lines** (`page-size.test.ts`, a real assertion, no ratchet): put logic in
   `components/warehouse/job/use-*` hooks and dialogs.
 - Phone: `StageActionBar` + `JobRowSheet`; the pinned dock is `PinnedAboveBottomNav` (shared with `BulkBar`); it publishes `--pinned-dock-h` and the shell `main` pads by it on a phone, so no page adds its own spacer.

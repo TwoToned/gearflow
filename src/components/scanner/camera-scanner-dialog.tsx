@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Camera, Flashlight, FlashlightOff, Loader2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +24,12 @@ interface CameraScannerDialogProps {
   title?: string;
   /** Keep the camera live after a hit, for batch scanning. */
   continuous?: boolean;
+  /**
+   * Live results beside the camera while it keeps scanning (the warehouse job's smart scanner): under the
+   * viewport on a phone, a column to its right from a tablet up. The SAME camera, decoder and iOS rules; the
+   * panel only renders what the caller's own pipeline answered.
+   */
+  panel?: ReactNode;
 }
 
 /**
@@ -46,6 +52,7 @@ export function CameraScannerDialog({
   onScan,
   title = "Scan barcode",
   continuous = false,
+  panel,
 }: CameraScannerDialogProps) {
   const isMobile = useIsMobile();
   const { play } = useScanFeedback();
@@ -66,6 +73,7 @@ export function CameraScannerDialog({
     [continuous, onOpenChange, onScan, play],
   );
 
+  const layout = dialogLayout(!!isMobile, panel != null);
   const { status, error, capabilities, torchOn, videoRef, start, stop, toggleTorch } =
     useCameraScanner({ onResult: handleResult, continuous });
 
@@ -85,15 +93,7 @@ export function CameraScannerDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={
-          isMobile
-            ? "flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col gap-0 overflow-hidden rounded-none border-0 p-0"
-            // Desktop needs `flex flex-col` too: without it the viewport's
-            // `flex-1` resolves against nothing, the video falls back to its
-            // intrinsic size, and the square reticle ends up taller than the
-            // short, wide box it sits in — poking out top and bottom.
-            : "flex flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"
-        }
+        className={layout.content}
         style={
           isMobile
             ? {
@@ -103,13 +103,15 @@ export function CameraScannerDialog({
             : undefined
         }
       >
-        <DialogHeader className="px-4 pb-3 pt-4 text-left">
+        <DialogHeader className={layout.header}>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className={panel ? "sr-only" : undefined}>
             Hold the code inside the frame, about 20 cm away so the camera can focus. Works with QR,
             Micro QR, rMQR, Data Matrix, and standard barcodes.
           </DialogDescription>
         </DialogHeader>
+
+        <div className={layout.body}>
 
         {/* Two explicitly different boxes rather than one clever responsive
             class: on a phone the viewport FILLS the remaining column height
@@ -144,6 +146,12 @@ export function CameraScannerDialog({
           {status === "scanning" && <ScanReticle />}
           <ViewportOverlay status={status} error={error} onRetry={() => void start()} />
         </div>
+        {panel ? (
+          <div className={layout.panel}>
+            {panel}
+          </div>
+        ) : null}
+        </div>
 
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <p className="text-ui-text text-muted" aria-live="polite">
@@ -161,6 +169,24 @@ export function CameraScannerDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/**
+ * The dialog's boxes. Desktop needs `flex flex-col` too: without it the viewport's `flex-1` resolves against
+ * nothing, the video falls back to its intrinsic size, and the square reticle ends up taller than the short, wide
+ * box it sits in. With a panel, a phone stacks it under the viewport and a tablet puts it in a right-hand column.
+ */
+function dialogLayout(isMobile: boolean, hasPanel: boolean) {
+  const content = isMobile
+    ? "flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col gap-0 overflow-hidden rounded-none border-0 p-0"
+    : hasPanel ? "flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl" : "flex flex-col gap-0 overflow-hidden p-0 sm:max-w-xl";
+  const side = hasPanel && !isMobile;
+  return {
+    content,
+    header: hasPanel ? "px-4 pb-2 pt-3 text-left" : "px-4 pb-3 pt-4 text-left",
+    body: side ? "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(320px,400px)] grid-rows-[minmax(0,1fr)]" : "flex min-h-0 flex-1 flex-col",
+    panel: isMobile ? "max-h-[58dvh] min-h-0 shrink-0 overflow-y-auto border-t border-line" : "min-h-0 overflow-y-auto border-l border-line",
+  };
 }
 
 /** The footer's one line of state. A non-breaking space holds the row's height. */

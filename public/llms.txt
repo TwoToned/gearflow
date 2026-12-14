@@ -14,7 +14,7 @@ Auth: `Authorization: Bearer <api key>` (Settings → API keys). Bearer-only —
 
 An operation absent from `/operations` is a 404 at `/ops/{operation}` — the surface is closed by default.
 
-## Operations (860 agent-reachable)
+## Operations (861 agent-reachable)
 
 ### (uncategorised)
 - `assetsMixed.listPage` (query, scope: asset:read,bulkAsset:read)
@@ -879,6 +879,7 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `returnsWrites.unreturnBulkNative` (mutation, scope: warehouse:check_out)
 - `scanLookup.checkCard` (query, scope: warehouse:read)
 - `scanLookup.resolve` (query, scope: warehouse:read)
+- `smartScan.lookup` (query, scope: warehouse:read)
 - `warehouseCloses.closeOutSummary` (query, scope: warehouse:close)
 - `warehouseCloses.getById` (query, scope: warehouse:read)
 - `warehouseCloses.getByProject` (query, scope: warehouse:read)

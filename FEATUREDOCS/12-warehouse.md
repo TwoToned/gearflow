@@ -1,6 +1,6 @@
 # Warehouse Operations
 
-> _Owner: Jayden Nawotka · Last reviewed: 2026-11-19 (review quarterly — POLICY.md R-5.5)_
+> _Owner: Jayden Nawotka · Last reviewed: 2026-12-14 (review quarterly — POLICY.md R-5.5)_
 
 > **#1160** — deploying and checking in now advance the PROJECT's status too:
 > the last packed line leaving the dock moves the job to `CHECKED_OUT`, the last
@@ -28,7 +28,8 @@ same name. `?stage=` selects a stage; the old `?tab=` links (emails, bookmarks) 
 once before paint, so an out job opens on Out rather than an empty To pick. The page (`page.tsx`) stays **≤ 800 lines**, a hard test
 (`page-size.test.ts`); logic lives in `src/components/warehouse/job/use-*` hooks and dialogs.
 
-- **One scan pipeline.** Every stage's scan goes through `useWarehouseScan`: prep scans via `useScanPrep`,
+- **One scan pipeline.** Every stage's scan goes through `useWarehouseScan`: prep scans via `useScanPrep`
+  (offline: saved durably as a `prep` scan, see "Smart scanner" below),
   Prepped/Out writes via the durable intake (`durableScans.capture`, offline-safe, reviewed in the strip),
   and the Returned dock resolves on the SERVER (`lookupDeprepScan`, `src/server/warehouse-deprep-scan.ts`,
   gated by `warehouse:check_out`, refuses anything not RETURNED+PACKED on this job). Each outcome is a
@@ -157,6 +158,45 @@ once before paint, so an out job opens on Out rather than an empty To pick. The 
   - `projectContainers.listForProject` returns `typeLabel` (the model of the asset that is the case: `Road case`).
 - **No localStorage pick list.** The online pick list and its tick persistence are deleted; "picked" is the
   `To pick → Prepped` move (the pull sheet document remains under Documents).
+
+## Smart scanner (the camera on the job page)
+
+The dock's camera on `/warehouse/[projectId]` opens the ONE `CameraScannerDialog` with a live panel beside
+the viewport (`panel` prop: under it on a phone, a right-hand column from a tablet up), so results show while
+the camera keeps scanning. The panel is `src/components/warehouse/job/smart-scan/smart-scan-panel.tsx`, wired by
+`use-smart-scanner.tsx`. Rules:
+
+- **It is a READ model, never a second pipeline.** Every decode goes to the page's existing scan path
+  (`pick.scan.scan` / `movingScan` / `returnedScan`) unchanged; the panel's buttons only hand a tag back to
+  that path (`Swap to AURA-06` is a scan of AURA-06), fire the newest strip entry's own `undo` / `action`
+  (`Add & prep` reads `Add as extra` on a not-on-this-job card), or move the page's stage.
+- **The card reads ONE lookup, `smartScan.lookup`** (`convex/smartScan.ts`, `warehouse` read, agent-reachable,
+  `danger: low`), a subscription keyed on the last tag (no clock in the args), so it flips to `Packed · into
+  LX-02` the moment the pipeline's write lands. It returns: the tag's identity and place; a verdict (`pack` ·
+  `already` packed/out/back · `not_on_job` with what the job asks for in the same category and the nearest free
+  unit of it · `blocked` with up to 3 same-model swaps · `guard` kit member/accessory · `kit` · `case` with
+  its rows and what is still missing · `deploy` / `not_ready` / `return` · `info`); the job's progress
+  (`floorCounts`); the pick list and `nextUp` (3 lines still to pick, nearest first); and `short` for the
+  scanned model (`computeModelAvailability`, booked over stock for the job's dates). Bounded by one
+  `ReadBudget`; a cut sets `truncated` and leaves a place absent. Every global-index read is org-checked.
+- **The rules are pure and shared** (`convex/lib/smartScan.ts`): `assetScanBlock` (status, then test & tag
+  FAILED/OVERDUE, then a dated booking elsewhere via `findAssetConflict`) — the SAME rule the offline prep
+  replay enforces; `checkoutLineFor` (the job page lookup's candidate rule); `nearestFirst` (same place, then
+  a sibling under the same parent, i.e. the next shelf over, then by name; places from `locationId` only, never
+  stored); `placeLabel` (`Warehouse A / B2`). A swap candidate is AVAILABLE, not a kit member or accessory, on no
+  job at all and not blocked. Words live in `src/lib/smart-scan-card.ts` (pure, one function per verdict).
+- **Modes are the page's stages**: Pick = To pick, Load out = Prepped, Returns = Out (the chip menu moves
+  the stage). Stocktake, Check / test & tag and Returns from any job are links (`/locations`, `/scan`,
+  `/warehouse?mode=returning`). Done (`To pick` with nothing left) offers `Go to Prepped`; it never marks
+  anything itself.
+- **Offline in every mode.** Prepped/Out already save durably; **To pick now does too**: with no signal
+  `useWarehouseScan`'s `saveOffline` captures a `prep` scan (`useDurableScans.capturePrepScan`, with the case
+  that was active, absent = planned case, `null` = loose) instead of "not saved — needs signal". Replay commits
+  through `scanIntake.commit` op `prep` → nested `checkRecordWrites.completeCheckAndPack` (no checks), after
+  `assetScanBlock` and a check that the case is on the captured version. A kit, a borrow or a line with
+  accessories to choose is kept for review on the job list, never guessed. The fingerprint binds the case for
+  `prep` only, so deploy/return receipts written before it still match. Check only never queues a write. The
+  To pick strip shows saved prep scans above the live entries; the panel's banner counts them.
 
 ## Lifecycle Flow
 

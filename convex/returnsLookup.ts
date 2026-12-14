@@ -3,6 +3,7 @@ import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { findByScanTag } from "./lib/scanTagRead";
 
 export const agentOps: AgentOpsAnnotations = {
   resolve: { summary: "Resolve a scanned tag to the CHECKED_OUT unit(s)/line(s)/project(s) it needs to flip for a return.", danger: "low", mcpTier: 2 },
@@ -200,13 +201,13 @@ async function resolveKit(ctx: QueryCtx, orgId: string, kit: NonNullable<Awaited
 }
 
 function loadAssetByTag(ctx: QueryCtx, orgId: string, tag: string) {
-  return ctx.db.query("assets").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first();
+  return findByScanTag(ctx, "assets", orgId, tag);
 }
 function loadBulkByTag(ctx: QueryCtx, orgId: string, tag: string) {
-  return ctx.db.query("bulkAssets").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first();
+  return findByScanTag(ctx, "bulkAssets", orgId, tag);
 }
 function loadKitByTag(ctx: QueryCtx, orgId: string, tag: string) {
-  return ctx.db.query("kits").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first();
+  return findByScanTag(ctx, "kits", orgId, tag);
 }
 
 export const resolve = query({

@@ -33,7 +33,10 @@ export function usePickStage(deps: {
   filter: { query: string; onlyIds?: ReadonlySet<string> };
   /** Derived server facts + the verbs / overlays built over them (`use-row-verbs`). */
   extras: RowExtras;
+  /** Offline: save the scan durably with the active case (`useDurableScans.capturePrepScan`). */
+  capturePrepScan?: (raw: string, containerId: string | null | undefined) => boolean;
 }) {
+  const { capturePrepScan } = deps;
   const { projectId, dockMode, lineItems, equipmentItems, overbookedMap, cases, gates, checkFlow, prep, scanPrep, stageActions, scanFeedback, invalidate, move, onReportIssue, filter, extras } = deps;
   const sections: JobSection[] = buildJobSections(equipmentItems, {
     stage: "pick",
@@ -120,6 +123,8 @@ export function usePickStage(deps: {
       return { text: `Confirm adding ${offer.name} to this job`, tone: "neutral" };
     },
     isOffline: () => typeof navigator !== "undefined" && !navigator.onLine,
+    // Check only never writes, so it never queues a write either.
+    saveOffline: capturePrepScan && dockMode !== "check" ? (tag) => capturePrepScan(tag, cases.activeContainerId) : undefined,
     play: (kind) => scanFeedback.play(kind),
   });
   return { sections, selection, prepHandlers, scan };

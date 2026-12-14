@@ -14,11 +14,15 @@ export type ScanEffect = {
     skippedAccessories?: Array<{ accessoryLineItemId: string; tier: "DEFAULT" | "OPTIONAL"; reason: string }>;
     kitDecision?: "all" | "verified";
     verifiedLineItemIds?: string[];
+    /** Prep only: the case the unit packs into (absent = its planned case, null = loose). */
+    containerId?: string | null;
 };
 export interface SavedScan extends ScanScope {
     id: string;
     raw: string;
-    operation: 'deploy' | 'return';
+    operation: 'deploy' | 'return' | 'prep';
+    /** Prep only: the case that was active when the unit was scanned, captured with the scan (absent = planned case). */
+    containerId?: string | null;
     condition: 'GOOD' | 'DAMAGED' | 'MISSING';
     notes: string;
     state: 'pending' | 'review' | 'failed' | 'confirmed';
@@ -47,10 +51,10 @@ export class ScanIntake {
             throw new Error('Scan not saved on this device. Keep the barcode in the field and retry; do not close this page.');
         }
     }
-    capture(scope: ScanScope, operation: SavedScan['operation'], raw: string, condition: SavedScan['condition'], notes: string) {
+    capture(scope: ScanScope, operation: SavedScan['operation'], raw: string, condition: SavedScan['condition'], notes: string, containerId?: string | null) {
         if (!scope.orgId || !scope.userId || !scope.projectId)
             throw new Error('Sign in to the job before saving a scan.');
-        const e: SavedScan = { ...scope, id: crypto.randomUUID(), operation, raw, condition, notes, state: 'pending', createdAt: Date.now() };
+        const e: SavedScan = { ...scope, id: crypto.randomUUID(), operation, raw, condition, notes, state: 'pending', createdAt: Date.now(), ...(operation === 'prep' && containerId !== undefined ? { containerId } : {}) };
         this.save(e);
         return e;
     }

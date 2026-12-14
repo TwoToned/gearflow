@@ -361,3 +361,63 @@ describe("durable scan-deploy of a kit runs the deploy gate's decision on its ex
     expect(await t.run((ctx) => ctx.db.query("scanReceipts").collect())).toHaveLength(0);
   });
 });
+
+describe("offline Pick: a saved prep scan packs through the online pick's write", () => {
+  async function seedPick(t: T, status: "AVAILABLE" | "IN_MAINTENANCE" = "AVAILABLE") {
+    await member(t, "member");
+    await seedProject(t);
+    await seedModelAsset(t, ORG, status);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("projectLineItems", baseLine("li1", { modelId: "m1" }));
+      await ctx.db.insert("projectLineItems", baseLine("case-li", { modelId: "m1", isContainerLineItem: true, sortOrder: 1 }));
+      await ctx.db.insert("projectContainers", {
+        id: "c1", organizationId: ORG, projectId: "p1", versionId: versionIdFor("p1", ORG), lineageId: "c1", kind: "CUSTOM",
+        label: "LX-02", lineItemId: "case-li", createdAt: NOW, updatedAt: NOW,
+      });
+    });
+  }
+  const prepArgs = (extra: Record<string, unknown> = {}) => ({
+    orgId: ORG, projectId: "p1", expectedUserId: USER, expectedVersionId: versionIdFor("p1", ORG), operationId: "prep-op",
+    raw: "A-1", operation: "prep" as const, condition: "GOOD" as const, notes: "",
+    effect: { lineItemId: "li1", assetId: "a1", containerId: "c1" }, ...extra,
+  });
+  const unitsOf = (t: T) => t.run((ctx) => ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", "li1")).collect());
+
+  test("packs the unit into its case once; a replay is acknowledged without a second effect", async () => {
+    const t = makeT();
+    await seedPick(t);
+    const user = t.withIdentity(asUser(ORG));
+    expect((await user.mutation(api.scanIntake.commit, prepArgs())).confirmed).toBe(true);
+    expect(await user.mutation(api.scanIntake.commit, prepArgs())).toEqual({ confirmed: true });
+    const units = await unitsOf(t);
+    expect(units).toHaveLength(1);
+    expect(units[0]).toMatchObject({ assetId: "a1", containerId: "c1" });
+    expect(await logById(t, "prep-op")).not.toBeNull();
+    // A different case under the same operation id is a different scan.
+    await expect(user.mutation(api.scanIntake.commit, prepArgs({ effect: { lineItemId: "li1", assetId: "a1", containerId: null } }))).rejects.toThrow(/different scan/);
+  });
+
+  test("a unit the online scan would refuse is refused on replay too, with no receipt", async () => {
+    const t = makeT();
+    await seedPick(t, "IN_MAINTENANCE");
+    await expect(t.withIdentity(asUser(ORG)).mutation(api.scanIntake.commit, prepArgs())).rejects.toThrow(/maintenance/i);
+    expect(await unitsOf(t)).toHaveLength(0);
+    expect(await t.run((ctx) => ctx.db.query("scanReceipts").collect())).toHaveLength(0);
+  });
+
+  test("a case from another project, a kit, or a viewer never packs", async () => {
+    const t = makeT();
+    await seedPick(t);
+    const user = t.withIdentity(asUser(ORG));
+    await t.run(async (ctx) => {
+      await ctx.db.insert("projectContainers", {
+        id: "cX", organizationId: ORG, projectId: "p9", versionId: "v-p9", lineageId: "cX", kind: "CUSTOM", label: "X", lineItemId: "x", createdAt: NOW, updatedAt: NOW,
+      });
+    });
+    await expect(user.mutation(api.scanIntake.commit, prepArgs({ operationId: "o2", effect: { lineItemId: "li1", assetId: "a1", containerId: "cX" } }))).rejects.toThrow(/Case/);
+    await expect(user.mutation(api.scanIntake.commit, prepArgs({ operationId: "o3", effect: { lineItemId: "li1", kitId: "k1" } }))).rejects.toThrow(/decision/);
+    await t.run(async (ctx) => { const m = await ctx.db.query("members").first(); await ctx.db.patch(m!._id, { role: "viewer" }); });
+    await expect(user.mutation(api.scanIntake.commit, prepArgs({ operationId: "o4" }))).rejects.toThrow(/permissions/i);
+    expect(await unitsOf(t)).toHaveLength(0);
+  });
+});

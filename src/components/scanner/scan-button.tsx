@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CameraScannerDialog } from "@/components/scanner/camera-scanner-dialog";
@@ -15,6 +15,10 @@ interface ScanButtonProps {
   continuous?: boolean;
   disabled?: boolean;
   className?: string;
+  /** Live results beside the camera (`CameraScannerDialog`'s `panel`). Rendered only while the camera is open. */
+  panel?: ReactNode;
+  /** The camera opened or closed (a surface that tracks the session, e.g. to clear its last scan). */
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -37,8 +41,11 @@ export function ScanButton({
   continuous = false,
   disabled,
   className,
+  panel,
+  onOpenChange,
 }: ScanButtonProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  const setOpen = (next: boolean) => { setOpenState(next); onOpenChange?.(next); };
 
   return (
     <>
@@ -62,6 +69,7 @@ export function ScanButton({
           onScan={onScan}
           title={scannerTitle}
           continuous={continuous}
+          panel={panel}
         />
       )}
     </>

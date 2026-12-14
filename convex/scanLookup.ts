@@ -3,6 +3,7 @@ import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { findByScanTag } from "./lib/scanTagRead";
 import { ACTIVE_UNIT_STATUSES, activityFromUnits, projectFor, stateOf, unitsFor, type Activity } from "./lib/scanActivity";
 import { loadScanCard, orNull, redactForTestTagOnly, scanCardFields, unknownCard, type ScanCard } from "./lib/scanCard";
 import type { Doc } from "./_generated/dataModel";
@@ -47,7 +48,7 @@ export const agentOps: AgentOpsAnnotations = {
 const SAFE_TAG = /^[A-Za-z0-9\-_.:/ ]+$/;
 
 /** The scanned value, trimmed, or `null` when it isn't one of our tags. */
-function safeTag(value: string): string | null {
+export function safeTag(value: string): string | null {
   const tag = value.trim();
   return !tag || tag.length > 128 || !SAFE_TAG.test(tag) ? null : tag;
 }
@@ -120,10 +121,7 @@ export const resolve = query({
     const tag = safeTag(value);
     if (!tag) return NONE;
 
-    const asset = await ctx.db
-      .query("assets")
-      .withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag))
-      .first();
+    const asset = await findByScanTag(ctx, "assets", orgId, tag);
     if (asset) {
       const [activity, guard] = await Promise.all([
         unitsFor(ctx, orgId, "assetId", asset.id).then((u) => activityFromUnits(ctx, orgId, u)),
@@ -132,16 +130,10 @@ export const resolve = query({
       return { url: `/assets/registry/${asset.id}`, label: `Asset ${asset.assetTag}`, activity, guard };
     }
 
-    const kit = await ctx.db
-      .query("kits")
-      .withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag))
-      .first();
+    const kit = await findByScanTag(ctx, "kits", orgId, tag);
     if (kit) return { url: `/kits/${kit.id}`, label: `Kit ${kit.assetTag}`, activity: await kitActivity(ctx, orgId, kit.id), guard: null };
 
-    const bulk = await ctx.db
-      .query("bulkAssets")
-      .withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag))
-      .first();
+    const bulk = await findByScanTag(ctx, "bulkAssets", orgId, tag);
     if (bulk) {
       const activity = await activityFromUnits(ctx, orgId, await unitsFor(ctx, orgId, "bulkAssetId", bulk.id));
       return { url: `/assets/registry/${bulk.id}`, label: `Bulk Asset ${bulk.assetTag}`, activity, guard: null };

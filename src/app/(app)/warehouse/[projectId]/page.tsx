@@ -316,6 +316,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
         showDock={stage === "pick" || stage === "prepped" || stage === "out" || stage === "returned"}
         disabledScan={(stage === "prepped" || stage === "out") && durable.busy}
       />
+      {smart.shellPanel}
       {stage === "returned" && <MovingStage sections={sections.returned} selection={selection.returned} actions={stages.returnedActions} empty={emptyFor.returned} toolbar={toolbar} />}
       {stage === "deprepped" && <MovingStage sections={sections.deprepped} selection={selection.deprepped} actions={stages.depreppedActions} empty={emptyFor.deprepped} toolbar={toolbar} />}
       {stage === "prepped" && (

@@ -41,10 +41,14 @@ function validateScan(a: CommitArgs) {
         throw new ConvexError('Invalid scan');
 }
 
+function baseFingerprint(a: CommitArgs) {
+    return [a.projectId, a.expectedVersionId, a.operation, a.raw, a.condition, a.notes, a.effect.lineItemId ?? null, a.effect.assetId ?? null, a.effect.kitId ?? null, a.effect.kitDecision ?? null, a.effect.verifiedLineItemIds ?? null, a.effect.accessoryDecision ?? null, a.effect.includeAccessoryIds ?? null, a.effect.skippedAccessories ?? null];
+}
+
 function scanFingerprint(a: CommitArgs) {
     // A prep scan also binds the case it packs into. Deploy / return keep their exact pre-prep shape, so a
     // receipt written before prep existed still matches its own replay.
-    const base = [a.projectId, a.expectedVersionId, a.operation, a.raw, a.condition, a.notes, a.effect.lineItemId ?? null, a.effect.assetId ?? null, a.effect.kitId ?? null, a.effect.kitDecision ?? null, a.effect.verifiedLineItemIds ?? null, a.effect.accessoryDecision ?? null, a.effect.includeAccessoryIds ?? null, a.effect.skippedAccessories ?? null];
+    const base = baseFingerprint(a);
     return JSON.stringify(a.operation === 'prep' ? [...base, a.effect.containerId ?? null] : base);
 }
 
@@ -176,24 +180,33 @@ async function commitLine(ctx: MutationCtx, a: CommitArgs, common: Common): Prom
  * the prep core still runs its own kit-borrow, conflict and accessory guards. A kit or a borrow needs a
  * decision on the job list, so it never reaches here.
  */
+/** The scanned unit may be packed: ours, and not blocked by its status or test & tag (`assetScanBlock`). */
+async function assertPrepUnitAllowed(ctx: MutationCtx, orgId: string, assetId: string) {
+    const asset = await ctx.db.query('assets').withIndex('by_cuid', q => q.eq('id', assetId)).unique();
+    if (!asset || asset.organizationId !== orgId)
+        throw new ConvexError('Asset not found');
+    const tt = (await ctx.db.query('testTagAssets').withIndex('by_organizationId_assetId', q => q.eq('organizationId', orgId).eq('assetId', asset.id)).take(5))
+        .filter(t => t.isActive !== false).sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0))[0] ?? null;
+    const block = assetScanBlock(asset, tt, null);
+    if (block)
+        throw new ConvexError(`${asset.assetTag}: ${scanBlockWords(block)}`);
+}
+
+/** The captured case is on the captured version of this project (`by_cuid` is global). */
+async function assertCaseOnVersion(ctx: MutationCtx, a: CommitArgs, containerId: string) {
+    const box = await ctx.db.query('projectContainers').withIndex('by_cuid', q => q.eq('id', containerId)).unique();
+    const onVersion = box && box.organizationId === a.orgId && box.projectId === a.projectId && box.versionId === a.expectedVersionId;
+    if (!onVersion)
+        throw new ConvexError('Case is not on this project version');
+}
+
 async function commitPrep(ctx: MutationCtx, a: CommitArgs, common: Common): Promise<AutoAdvance> {
     if (a.effect.kitId || a.effect.accessoryDecision || a.effect.kitDecision)
         throw new ConvexError('This scan needs a decision on the job list');
-    if (a.effect.assetId) {
-        const asset = await ctx.db.query('assets').withIndex('by_cuid', q => q.eq('id', a.effect.assetId!)).unique();
-        if (!asset || asset.organizationId !== a.orgId)
-            throw new ConvexError('Asset not found');
-        const tt = (await ctx.db.query('testTagAssets').withIndex('by_organizationId_assetId', q => q.eq('organizationId', a.orgId).eq('assetId', asset.id)).take(5))
-            .filter(t => t.isActive !== false).sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0))[0] ?? null;
-        const block = assetScanBlock(asset, tt, null);
-        if (block)
-            throw new ConvexError(`${asset.assetTag}: ${scanBlockWords(block)}`);
-    }
-    if (a.effect.containerId) {
-        const box = await ctx.db.query('projectContainers').withIndex('by_cuid', q => q.eq('id', a.effect.containerId!)).unique();
-        if (!box || box.organizationId !== a.orgId || box.projectId !== a.projectId || box.versionId !== a.expectedVersionId)
-            throw new ConvexError('Case is not on this project version');
-    }
+    if (a.effect.assetId)
+        await assertPrepUnitAllowed(ctx, a.orgId, a.effect.assetId);
+    if (a.effect.containerId)
+        await assertCaseOnVersion(ctx, a, a.effect.containerId);
     const res = await ctx.runMutation(api.checkRecordWrites.completeCheckAndPack, {
         orgId: a.orgId, projectId: a.projectId, lineItemId: a.effect.lineItemId!,
         ...(a.effect.assetId ? { assetId: a.effect.assetId } : {}),

@@ -133,21 +133,40 @@ async function lineName(r: Reader, line: Line): Promise<string> {
   return model?.name ?? line.description ?? "Item";
 }
 
-/** Where a line's gear sits: its own unit or bin, its kit, else where most free units of its model live. */
-async function linePlaceId(ctx: QueryCtx, r: Reader, orgId: string, line: Line): Promise<string | null> {
-  if (line.assetId) return (await r.byCuid("assets", line.assetId))?.locationId ?? null;
-  if (line.bulkAssetId) return (await r.byCuid("bulkAssets", line.bulkAssetId))?.locationId ?? null;
-  if (line.kitId) return (await r.byCuid("kits", line.kitId))?.locationId ?? null;
-  if (!line.modelId) return null;
-  const want = r.budget.take(40);
+/** Everything one lookup reads once and every rule below shares. */
+interface Scan {
+  ctx: QueryCtx;
+  r: Reader;
+  orgId: string;
+  project: Doc<"projects">;
+  lines: Line[];
+  lineIds: ReadonlySet<string>;
+  caseLabels: ReadonlyMap<string, string>;
+}
+
+const NOT_ON_JOB: SmartVerdict = { kind: "not_on_job", reason: "model", asks: null, suggestion: null };
+const isLive = (l: Line) => !l.isKitChild && l.status !== "CANCELLED";
+
+/** Where most free units of a model live (its own stock rows, bounded). */
+async function modelPlaceId(s: Scan, modelId: string): Promise<string | null> {
+  const want = s.r.budget.take(40);
   if (!want) return null;
   const [assets, bulks] = await Promise.all([
-    ctx.db.query("assets").withIndex("by_modelId", (q) => q.eq("modelId", line.modelId!)).take(Math.ceil(want / 2)),
-    ctx.db.query("bulkAssets").withIndex("by_modelId", (q) => q.eq("modelId", line.modelId!)).take(Math.floor(want / 2) || 1),
+    s.ctx.db.query("assets").withIndex("by_modelId", (q) => q.eq("modelId", modelId)).take(Math.ceil(want / 2)),
+    s.ctx.db.query("bulkAssets").withIndex("by_modelId", (q) => q.eq("modelId", modelId)).take(Math.max(1, Math.floor(want / 2))),
   ]);
-  const free = assets.filter((a) => a.organizationId === orgId && a.isActive !== false && a.status === "AVAILABLE");
-  const ours = bulks.filter((b) => b.organizationId === orgId && b.isActive !== false);
+  const free = assets.filter((a) => a.organizationId === s.orgId && a.isActive !== false && a.status === "AVAILABLE");
+  const ours = bulks.filter((b) => b.organizationId === s.orgId && b.isActive !== false);
   return mostCommon([...free.map((a) => a.locationId), ...ours.map((b) => b.locationId)]);
+}
+
+/** Where a line's gear sits: its own unit or bin, its kit, else where most free units of its model live. */
+async function linePlaceId(s: Scan, line: Line): Promise<string | null> {
+  const own = line.assetId ? await s.r.byCuid("assets", line.assetId)
+    : line.bulkAssetId ? await s.r.byCuid("bulkAssets", line.bulkAssetId)
+    : line.kitId ? await s.r.byCuid("kits", line.kitId) : undefined;
+  if (own !== undefined) return own?.locationId ?? null;
+  return line.modelId ? modelPlaceId(s, line.modelId) : null;
 }
 
 async function newestTestTag(ctx: QueryCtx, orgId: string, assetId: string) {
@@ -158,87 +177,166 @@ async function newestTestTag(ctx: QueryCtx, orgId: string, assetId: string) {
   return rows.filter((t) => t.isActive !== false).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0] ?? null;
 }
 
-/** "Booked on #2341 Hilton gala" when a dated booking on another job overlaps this one, else null. */
-async function outElsewhere(ctx: QueryCtx, orgId: string, project: Doc<"projects">, assetId: string): Promise<string | null> {
-  const w = getProjectWindow(project);
+/** "#2341 Hilton gala" when a dated booking on another job overlaps this one, else null. */
+async function outElsewhere(s: Scan, assetId: string): Promise<string | null> {
+  const w = getProjectWindow(s.project);
   if (w.start == null || w.end == null) return null;
-  const other = await findAssetConflict(ctx, { assetId, orgId, excludeProjectId: project.id, rentalStart: w.start, rentalEnd: w.end });
+  const other = await findAssetConflict(s.ctx, { assetId, orgId: s.orgId, excludeProjectId: s.project.id, rentalStart: w.start, rentalEnd: w.end });
   return other ? `#${other.projectNumber} ${other.name}` : null;
 }
 
+/** A candidate unit is free to go instead: on no job at all, and not blocked. */
+async function freeToSwap(s: Scan, a: Doc<"assets">): Promise<boolean> {
+  const [units, tt, elsewhere] = await Promise.all([
+    unitsFor(s.ctx, s.orgId, "assetId", a.id),
+    newestTestTag(s.ctx, s.orgId, a.id),
+    outElsewhere(s, a.id),
+  ]);
+  // Any live unit row means it is already on a job (this one or another).
+  return units.length === 0 && !assetScanBlock(a, tt, elsewhere);
+}
+
 /** Up to `limit` free units of `modelId` that could go instead, nearest to `here` first. */
-async function swapsFor(
-  ctx: QueryCtx, r: Reader, orgId: string, project: Doc<"projects">, modelId: string, excludeAssetId: string | null,
-  here: string | null, limit: number,
-): Promise<Swap[]> {
-  if (!r.budget.take(30)) return [];
-  const bundle = await loadModelAvailabilityBundle(ctx, modelId, orgId);
-  const pool = bundle.activeAssets.filter(
-    (a) => a.id !== excludeAssetId && a.status === "AVAILABLE" && !a.kitId && !a.parentAssetId,
-  );
-  for (const a of pool.slice(0, 40)) await r.place(a.locationId);
-  const ordered = nearestFirst(pool.map((a) => ({ a, locationId: a.locationId ?? null })), here, r.placeMap);
+async function swapsFor(s: Scan, modelId: string, excludeAssetId: string | null, here: string | null, limit: number): Promise<Swap[]> {
+  if (!s.r.budget.take(30)) return [];
+  const bundle = await loadModelAvailabilityBundle(s.ctx, modelId, s.orgId);
+  const pool = bundle.activeAssets.filter((a) => a.id !== excludeAssetId && a.status === "AVAILABLE" && !a.kitId && !a.parentAssetId);
+  for (const a of pool.slice(0, 40)) await s.r.place(a.locationId);
+  const ordered = nearestFirst(pool.map((a) => ({ a, locationId: a.locationId ?? null })), here, s.r.placeMap);
   const out: Swap[] = [];
   for (const { a } of ordered.slice(0, MAX_SWAP_CANDIDATES)) {
-    if (out.length >= limit || !r.budget.take(8)) break;
-    const [units, tt, elsewhere] = await Promise.all([
-      unitsFor(ctx, orgId, "assetId", a.id),
-      newestTestTag(ctx, orgId, a.id),
-      outElsewhere(ctx, orgId, project, a.id),
-    ]);
-    // Any live unit row means it is already on a job (this one or another): not free to swap in.
-    if (units.length > 0) continue;
-    if (assetScanBlock(a, tt, elsewhere)) continue;
-    out.push({ assetId: a.id, tag: a.assetTag, place: placeLabel(a.locationId, r.placeMap) });
+    if (out.length >= limit || !s.r.budget.take(8)) break;
+    if (await freeToSwap(s, a)) out.push({ assetId: a.id, tag: a.assetTag, place: placeLabel(a.locationId, s.r.placeMap) });
   }
   return out;
 }
 
-/** The scanned unit's row on THIS job (live statuses and returned), if any. */
-async function unitOnJob(ctx: QueryCtx, orgId: string, lineIds: ReadonlySet<string>, field: "assetId" | "bulkAssetId", id: string) {
-  const rows = await ctx.db
+/** The scanned unit's row on THIS job (live statuses and returned), if any, with its line. */
+async function unitOnJob(s: Scan, field: "assetId" | "bulkAssetId", id: string) {
+  const rows = await s.ctx.db
     .query("projectLineItemUnits")
     .withIndex(field === "assetId" ? "by_assetId" : "by_bulkAssetId", (q) => q.eq(field, id))
     .take(50);
-  return rows.find((u) => u.organizationId === orgId && lineIds.has(u.lineItemId) && u.status !== "CANCELLED") ?? null;
+  const unit = rows.find((u) => u.organizationId === s.orgId && s.lineIds.has(u.lineItemId) && u.status !== "CANCELLED");
+  const line = unit ? s.lines.find((l) => l.id === unit.lineItemId) : undefined;
+  return unit && line ? { unit, line } : null;
 }
 
-function unitState(u: Doc<"projectLineItemUnits">): "packed" | "out" | "back" | "to_pick" {
+type UnitState = "packed" | "out" | "back" | "to_pick";
+function unitState(u: Doc<"projectLineItemUnits">): UnitState {
   if (u.status === "RETURNED" || u.returnedAt) return "back";
   if (u.status === "CHECKED_OUT") return "out";
   if (u.containerId || u.status === "PREPPED" || u.prepStatus === "PACKED") return "packed";
   return "to_pick";
 }
 
-async function caseCard(ctx: QueryCtx, r: Reader, orgId: string, c: Doc<"projectContainers">, lines: Line[]): Promise<SmartVerdict> {
-  const units = (await ctx.db.query("projectLineItemUnits").withIndex("by_containerId", (q) => q.eq("containerId", c.id)).take(MAX_CASE_UNITS))
-    .filter((u) => u.organizationId === orgId && u.status !== "CANCELLED");
+/** Units packed into a case, per line, with the serial tags among them. */
+async function unitsByLine(s: Scan, containerId: string) {
+  const units = (await s.ctx.db.query("projectLineItemUnits").withIndex("by_containerId", (q) => q.eq("containerId", containerId)).take(MAX_CASE_UNITS))
+    .filter((u) => u.organizationId === s.orgId && u.status !== "CANCELLED");
   const byLine = new Map<string, { packed: number; tags: string[] }>();
   for (const u of units) {
     const row = byLine.get(u.lineItemId) ?? { packed: 0, tags: [] };
     row.packed += u.quantity ?? 1;
-    if (u.assetId) {
-      const a = await r.byCuid("assets", u.assetId);
-      if (a) row.tags.push(a.assetTag);
-    }
+    const a = u.assetId ? await s.r.byCuid("assets", u.assetId) : null;
+    if (a) row.tags.push(a.assetTag);
     byLine.set(u.lineItemId, row);
   }
-  const lineById = new Map(lines.map((l) => [l.id, l]));
-  const ids = new Set([...lines.filter((l) => l.plannedContainerId === c.id && l.status !== "CANCELLED").map((l) => l.id), ...byLine.keys()]);
+  return byLine;
+}
+
+/** A scanned case: what is planned into it and what is in it, and what is still missing. */
+async function caseCard(s: Scan, c: Doc<"projectContainers">): Promise<SmartVerdict> {
+  const byLine = await unitsByLine(s, c.id);
+  const planned = s.lines.filter((l) => l.plannedContainerId === c.id && l.status !== "CANCELLED").map((l) => l.id);
   const rows: CaseRow[] = [];
-  for (const id of ids) {
-    const line = lineById.get(id);
+  for (const id of new Set([...planned, ...byLine.keys()])) {
+    const line = s.lines.find((l) => l.id === id);
     if (!line) continue;
     const got = byLine.get(id) ?? { packed: 0, tags: [] };
     const of = line.plannedContainerId === c.id ? Math.max(line.quantity ?? 0, got.packed) : got.packed;
-    rows.push({ lineItemId: id, name: await lineName(r, line), packed: got.packed, of, tags: got.tags });
+    rows.push({ lineItemId: id, name: await lineName(s.r, line), packed: got.packed, of, tags: got.tags });
   }
   return {
     kind: "case", containerId: c.id, label: c.label, sealed: c.sealedAt != null,
-    packed: rows.reduce((s, x) => s + Math.min(x.packed, x.of), 0),
-    expected: rows.reduce((s, x) => s + x.of, 0),
+    packed: rows.reduce((n, x) => n + Math.min(x.packed, x.of), 0),
+    expected: rows.reduce((n, x) => n + x.of, 0),
     rows,
   };
+}
+
+type Resolved = { identity: SmartScanResult["identity"]; verdict: SmartVerdict; here: string | null; modelId: string | null };
+const UNKNOWN: Resolved = { identity: null, verdict: { kind: "unknown" }, here: null, modelId: null };
+
+async function byTag<T extends "assets" | "bulkAssets" | "kits">(s: Scan, table: T, tag: string): Promise<Doc<T> | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- three tables sharing the by_organizationId_assetTag index shape
+  return (await (s.ctx.db.query(table) as any).withIndex("by_organizationId_assetTag", (q: any) => q.eq("organizationId", s.orgId).eq("assetTag", tag)).first()) as Doc<T> | null;
+}
+
+/** What the tag is (case → unit → bin → kit), and the verdict for it in this mode. */
+async function resolveTag(s: Scan, containers: Doc<"projectContainers">[], tag: string | null, mode: SmartScanMode): Promise<Resolved> {
+  if (!tag) return UNKNOWN;
+  const asset = await byTag(s, "assets", tag);
+  const bulk = asset ? null : await byTag(s, "bulkAssets", tag);
+  const box = containers.find((c) => (asset && c.assetId === asset.id) || (bulk && c.bulkAssetId === bulk.id));
+  if (box) return { identity: { tag, name: box.label, kind: "case", place: null }, verdict: await caseCard(s, box), here: null, modelId: null };
+  if (asset) return resolveAsset(s, asset, mode);
+  if (bulk) return resolveBulk(s, bulk, mode);
+  const kit = await byTag(s, "kits", tag);
+  if (kit) return resolveKit(s, kit);
+  return { ...UNKNOWN, identity: { tag, name: tag, kind: "unknown", place: null } };
+}
+
+async function resolveAsset(s: Scan, asset: Doc<"assets">, mode: SmartScanMode): Promise<Resolved> {
+  const here = asset.locationId ?? null;
+  const name = asset.customName ?? (await s.r.model(asset.modelId))?.name ?? asset.assetTag;
+  const identity = { tag: asset.assetTag, name, kind: "asset" as const, place: await s.r.label(here) };
+  return { identity, verdict: await assetVerdict(s, asset, mode), here, modelId: asset.modelId };
+}
+
+async function resolveBulk(s: Scan, bulk: Doc<"bulkAssets">, mode: SmartScanMode): Promise<Resolved> {
+  const here = bulk.locationId ?? null;
+  const name = (await s.r.model(bulk.modelId))?.name ?? bulk.assetTag;
+  const identity = { tag: bulk.assetTag, name, kind: "bulk" as const, place: await s.r.label(here) };
+  return { identity, verdict: await bulkVerdict(s, bulk, mode), here, modelId: bulk.modelId };
+}
+
+async function resolveKit(s: Scan, kit: Doc<"kits">): Promise<Resolved> {
+  const here = kit.locationId ?? null;
+  const line = s.lines.find((l) => l.kitId === kit.id && isLive(l));
+  return {
+    identity: { tag: kit.assetTag, name: kit.name, kind: "kit", place: await s.r.label(here) },
+    verdict: { kind: "kit", onJob: line != null, lineItemId: line?.id ?? null }, here, modelId: null,
+  };
+}
+
+type PlacedRow = PickRow & { locationId: string | null };
+const stripPlace = (row: PlacedRow): PickRow => ({ lineItemId: row.lineItemId, name: row.name, place: row.place, done: row.done, of: row.of });
+
+/** The job's pick list (leaf gear lines) with places for the ones still to pick, bounded. */
+async function pickRows(s: Scan): Promise<PlacedRow[]> {
+  const wrappers = new Set(s.lines.filter((l) => l.parentLineItemId && l.childKind !== "ACCESSORY").map((l) => l.parentLineItemId!));
+  const leaves = s.lines
+    .filter((l) => isFloorLeaf(l, wrappers))
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+    .slice(0, MAX_PICK_LIST);
+  const placed = new Set(leaves.filter((l) => leftToPick(l) > 0).slice(0, MAX_PLACED_LINES).map((l) => l.id));
+  const rows: PlacedRow[] = [];
+  for (const line of leaves) {
+    const locationId = placed.has(line.id) ? await linePlaceId(s, line) : null;
+    rows.push({ lineItemId: line.id, name: await lineName(s.r, line), place: await s.r.label(locationId), locationId, done: doneOf(line), of: line.quantity ?? 0 });
+  }
+  return rows;
+}
+
+/** Short for the job's dates: the scanned model only (one availability bundle per scan). */
+async function shortFor(s: Scan, modelId: string | null): Promise<SmartScanResult["short"]> {
+  if (!modelId || !s.lines.some((l) => l.modelId === modelId && l.status !== "CANCELLED") || !s.r.budget.take(50)) return null;
+  const bundle = await loadModelAvailabilityBundle(s.ctx, modelId, s.orgId);
+  const w = getProjectWindow(s.project);
+  const a = computeModelAvailability(bundle, { rentalStart: w.start, rentalEnd: w.end, excludeProjectId: s.project.id });
+  const by = a.booked - a.effectiveStock;
+  return by > 0 && bundle.model ? { modelName: bundle.model.name, by } : null;
 }
 
 export const lookup = query({
@@ -254,176 +352,112 @@ export const lookup = query({
     if (!project || project.organizationId !== orgId || project.isTemplate) throw new ConvexError("Project not found");
 
     const budget = new ReadBudget(READ_BUDGET);
-    const r = new Reader(ctx, orgId, budget);
     const [lines, containers] = await Promise.all([liveRows(ctx, project, "projectLineItems"), liveRows(ctx, project, "projectContainers")]);
-    const lineIds = new Set(lines.map((l) => l.id));
-    const counts = floorCounts(lines);
-    const progress = {
-      packed: counts.packed, total: counts.items, out: counts.out, back: counts.back,
-      cases: containers.length, toPickLines: counts.linesToPick,
+    const s: Scan = {
+      ctx, r: new Reader(ctx, orgId, budget), orgId, project, lines,
+      lineIds: new Set(lines.map((l) => l.id)), caseLabels: new Map(containers.map((c) => [c.id, c.label])),
     };
-
-    // --- what the tag is -------------------------------------------------------------
-    const tag = safeTag(value);
-    let identity: SmartScanResult["identity"] = null;
-    let verdict: SmartVerdict = { kind: "unknown" };
-    let here: string | null = null;
-    let scannedModelId: string | null = null;
-
-    const asset = tag
-      ? await ctx.db.query("assets").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first()
-      : null;
-    const bulk = tag && !asset
-      ? await ctx.db.query("bulkAssets").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first()
-      : null;
-    const kit = tag && !asset && !bulk
-      ? await ctx.db.query("kits").withIndex("by_organizationId_assetTag", (q) => q.eq("organizationId", orgId).eq("assetTag", tag)).first()
-      : null;
-    const container = asset
-      ? containers.find((c) => c.assetId === asset.id)
-      : bulk ? containers.find((c) => c.bulkAssetId === bulk.id) : undefined;
-
-    if (tag && container) {
-      identity = { tag, name: container.label, kind: "case", place: null };
-      verdict = await caseCard(ctx, r, orgId, container, lines);
-    } else if (asset) {
-      here = asset.locationId ?? null;
-      scannedModelId = asset.modelId;
-      const model = await r.model(asset.modelId);
-      identity = { tag: asset.assetTag, name: asset.customName ?? model?.name ?? asset.assetTag, kind: "asset", place: await r.label(here) };
-      verdict = await assetVerdict(ctx, r, orgId, project, lines, lineIds, asset, mode, new Map(containers.map((c) => [c.id, c.label])));
-    } else if (bulk) {
-      here = bulk.locationId ?? null;
-      scannedModelId = bulk.modelId;
-      const model = await r.model(bulk.modelId);
-      identity = { tag: bulk.assetTag, name: model?.name ?? bulk.assetTag, kind: "bulk", place: await r.label(here) };
-      verdict = await bulkVerdict(ctx, r, orgId, project, lines, lineIds, bulk, mode);
-    } else if (kit) {
-      here = kit.locationId ?? null;
-      identity = { tag: kit.assetTag, name: kit.name, kind: "kit", place: await r.label(here) };
-      const line = lines.find((l) => l.kitId === kit.id && !l.isKitChild && l.status !== "CANCELLED") ?? null;
-      verdict = { kind: "kit", onJob: line != null, lineItemId: line?.id ?? null };
-    } else if (tag) {
-      identity = { tag, name: tag, kind: "unknown", place: null };
-    }
-
-    // --- pick list and next up, nearest first ----------------------------------------
-    const wrappers = new Set(lines.filter((l) => l.parentLineItemId && l.childKind !== "ACCESSORY").map((l) => l.parentLineItemId!));
-    const leaves = lines
-      .filter((l) => isFloorLeaf(l, wrappers))
-      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
-      .slice(0, MAX_PICK_LIST);
-    const placed = new Set(leaves.filter((l) => leftToPick(l) > 0).slice(0, MAX_PLACED_LINES).map((l) => l.id));
-    const pickRows: (PickRow & { locationId: string | null })[] = [];
-    for (const line of leaves) {
-      const locationId = placed.has(line.id) ? await linePlaceId(ctx, r, orgId, line) : null;
-      pickRows.push({
-        lineItemId: line.id, name: await lineName(r, line), place: await r.label(locationId), locationId,
-        done: doneOf(line), of: line.quantity ?? 0,
-      });
-    }
-    const strip = ({ locationId: _l, ...row }: PickRow & { locationId: string | null }): PickRow => row;
-    const nextUp = nearestFirst(pickRows.filter((p) => p.done < p.of), here, r.placeMap).slice(0, NEXT_UP).map(strip);
-
-    // --- short for the job's dates (the scanned model only: one bundle per scan) ------
-    let short: SmartScanResult["short"] = null;
-    if (scannedModelId && lines.some((l) => l.modelId === scannedModelId && l.status !== "CANCELLED") && budget.take(50)) {
-      const bundle = await loadModelAvailabilityBundle(ctx, scannedModelId, orgId);
-      const w = getProjectWindow(project);
-      const a = computeModelAvailability(bundle, { rentalStart: w.start, rentalEnd: w.end, excludeProjectId: project.id });
-      const by = a.booked - a.effectiveStock;
-      if (by > 0 && bundle.model) short = { modelName: bundle.model.name, by };
-    }
-
-    return { identity, verdict, progress, nextUp, pickList: pickRows.map(strip), short, truncated: budget.truncated };
+    const counts = floorCounts(lines);
+    const progress = { packed: counts.packed, total: counts.items, out: counts.out, back: counts.back, cases: containers.length, toPickLines: counts.linesToPick };
+    const { identity, verdict, here, modelId } = await resolveTag(s, containers, safeTag(value), mode);
+    const rows = await pickRows(s);
+    const nextUp = nearestFirst(rows.filter((p) => p.done < p.of), here, s.r.placeMap).slice(0, NEXT_UP).map(stripPlace);
+    const short = await shortFor(s, modelId);
+    return { identity, verdict, progress, nextUp, pickList: rows.map(stripPlace), short, truncated: budget.truncated };
   },
 });
 
-async function assetVerdict(
-  ctx: QueryCtx, r: Reader, orgId: string, project: Doc<"projects">, lines: Line[], lineIds: ReadonlySet<string>,
-  asset: Doc<"assets">, mode: SmartScanMode, caseLabels: ReadonlyMap<string, string>,
-): Promise<SmartVerdict> {
-  if (mode === "lookup") return { kind: "info", activity: await activityFromUnits(ctx, orgId, await unitsFor(ctx, orgId, "assetId", asset.id)) };
+const activityFor = async (s: Scan, field: "assetId" | "bulkAssetId", id: string): Promise<SmartVerdict> =>
+  ({ kind: "info", activity: await activityFromUnits(s.ctx, s.orgId, await unitsFor(s.ctx, s.orgId, field, id)) });
 
-  if (asset.kitId) return { kind: "guard", guard: "kit_member", parentTag: (await r.byCuid("kits", asset.kitId))?.assetTag ?? null };
-  if (asset.parentAssetId) return { kind: "guard", guard: "accessory", parentTag: (await r.byCuid("assets", asset.parentAssetId))?.assetTag ?? null };
-
-  const unit = await unitOnJob(ctx, orgId, lineIds, "assetId", asset.id);
-  const line = unit ? lines.find((l) => l.id === unit.lineItemId) ?? null : null;
-  if (unit && line) {
-    const state = unitState(unit);
-    const name = await lineName(r, line);
-    if (mode === "loadout") return state === "packed" ? { kind: "deploy", lineName: name } : state === "to_pick" ? { kind: "not_ready", lineName: name } : already(unit, line, name, state, caseLabels);
-    if (mode === "returns") return state === "out" ? { kind: "return", lineName: name } : already(unit, line, name, state === "to_pick" ? "packed" : state, caseLabels);
-    if (state !== "to_pick") return already(unit, line, name, state, caseLabels);
-  }
-  if (mode === "returns") return { kind: "info", activity: await activityFromUnits(ctx, orgId, await unitsFor(ctx, orgId, "assetId", asset.id)) };
-  if (mode === "loadout") return { kind: "not_on_job", reason: "model", asks: null, suggestion: null };
-
-  // pick
-  const wanted = lines.some((l) => l.modelId === asset.modelId && !l.isKitChild && l.status !== "CANCELLED" && leftToPick(l) > 0);
-  const [tt, elsewhere] = await Promise.all([newestTestTag(ctx, orgId, asset.id), outElsewhere(ctx, orgId, project, asset.id)]);
-  const block = assetScanBlock(asset, tt, elsewhere);
-  if (block) {
-    const swaps = wanted ? await swapsFor(ctx, r, orgId, project, asset.modelId, asset.id, asset.locationId ?? null, MAX_SWAPS) : [];
-    return { kind: "blocked", block, words: scanBlockWords(block), wanted, swaps };
-  }
-  const target = checkoutLineFor(lines, asset.modelId, "serialized");
-  if (target && leftToPick(target) > 0) {
-    return { kind: "pack", lineItemId: target.id, lineName: await lineName(r, target), done: doneOf(target), of: target.quantity ?? 0 };
-  }
-  if (lines.some((l) => l.modelId === asset.modelId && !l.isKitChild && l.status !== "CANCELLED")) {
-    return { kind: "not_on_job", reason: "full", asks: null, suggestion: null };
-  }
-  return notOnJob(ctx, r, orgId, project, lines, asset.modelId, asset.locationId ?? null);
-}
-
-async function bulkVerdict(
-  ctx: QueryCtx, r: Reader, orgId: string, project: Doc<"projects">, lines: Line[], lineIds: ReadonlySet<string>,
-  bulk: Doc<"bulkAssets">, mode: SmartScanMode,
-): Promise<SmartVerdict> {
-  if (mode === "lookup" || mode === "returns") {
-    const unit = mode === "returns" ? await unitOnJob(ctx, orgId, lineIds, "bulkAssetId", bulk.id) : null;
-    const line = unit ? lines.find((l) => l.id === unit.lineItemId) : null;
-    if (unit && line && unitState(unit) === "out") return { kind: "return", lineName: await lineName(r, line) };
-    return { kind: "info", activity: await activityFromUnits(ctx, orgId, await unitsFor(ctx, orgId, "bulkAssetId", bulk.id)) };
-  }
-  const line = checkoutLineFor(lines, bulk.modelId, "bulk");
-  if (!line) return mode === "pick" ? notOnJob(ctx, r, orgId, project, lines, bulk.modelId, bulk.locationId ?? null) : { kind: "not_on_job", reason: "model", asks: null, suggestion: null };
-  const name = await lineName(r, line);
-  if (mode === "loadout") return leftToPick(line) > 0 ? { kind: "not_ready", lineName: name } : { kind: "deploy", lineName: name };
-  if (leftToPick(line) > 0) return { kind: "pack", lineItemId: line.id, lineName: name, done: doneOf(line), of: line.quantity ?? 0 };
-  return { kind: "already", state: "packed", lineItemId: line.id, lineName: name, caseLabel: null, done: doneOf(line), of: line.quantity ?? 0 };
-}
-
-function already(
-  unit: Doc<"projectLineItemUnits">, line: Line, name: string, state: "packed" | "out" | "back" | "to_pick",
-  caseLabels: ReadonlyMap<string, string>,
-): SmartVerdict {
+function already(s: Scan, unit: Doc<"projectLineItemUnits">, line: Line, name: string, state: UnitState): SmartVerdict {
   return {
     kind: "already", state: state === "to_pick" ? "packed" : state, lineItemId: line.id, lineName: name,
-    caseLabel: unit.containerId ? caseLabels.get(unit.containerId) ?? null : null, done: doneOf(line), of: line.quantity ?? 0,
+    caseLabel: unit.containerId ? s.caseLabels.get(unit.containerId) ?? null : null, done: doneOf(line), of: line.quantity ?? 0,
   };
+}
+
+/** A unit that is already on this job, by mode: Load out deploys a packed one, Returns receives an out one. */
+function onJobVerdict(s: Scan, hit: { unit: Doc<"projectLineItemUnits">; line: Line }, name: string, mode: SmartScanMode): SmartVerdict | null {
+  const state = unitState(hit.unit);
+  if (mode === "loadout" && state === "packed") return { kind: "deploy", lineName: name };
+  if (mode === "loadout" && state === "to_pick") return { kind: "not_ready", lineName: name };
+  if (mode === "returns" && state === "out") return { kind: "return", lineName: name };
+  if (mode === "pick" && state === "to_pick") return null;
+  return already(s, hit.unit, hit.line, name, state);
+}
+
+async function guardVerdict(s: Scan, asset: Doc<"assets">): Promise<SmartVerdict | null> {
+  if (asset.kitId) return { kind: "guard", guard: "kit_member", parentTag: (await s.r.byCuid("kits", asset.kitId))?.assetTag ?? null };
+  if (asset.parentAssetId) return { kind: "guard", guard: "accessory", parentTag: (await s.r.byCuid("assets", asset.parentAssetId))?.assetTag ?? null };
+  return null;
+}
+
+async function assetVerdict(s: Scan, asset: Doc<"assets">, mode: SmartScanMode): Promise<SmartVerdict> {
+  if (mode === "lookup") return activityFor(s, "assetId", asset.id);
+  const guard = await guardVerdict(s, asset);
+  if (guard) return guard;
+  const hit = await unitOnJob(s, "assetId", asset.id);
+  const onJob = hit ? onJobVerdict(s, hit, await lineName(s.r, hit.line), mode) : null;
+  if (onJob) return onJob;
+  if (mode === "returns") return activityFor(s, "assetId", asset.id);
+  if (mode === "loadout") return NOT_ON_JOB;
+  return pickVerdict(s, asset);
+}
+
+/** To pick: blocked (with swaps), pack, the job already has enough, or not on this job. */
+async function pickVerdict(s: Scan, asset: Doc<"assets">): Promise<SmartVerdict> {
+  const ofModel = s.lines.filter((l) => l.modelId === asset.modelId && isLive(l));
+  const wanted = ofModel.some((l) => leftToPick(l) > 0);
+  const [tt, elsewhere] = await Promise.all([newestTestTag(s.ctx, s.orgId, asset.id), outElsewhere(s, asset.id)]);
+  const block = assetScanBlock(asset, tt, elsewhere);
+  if (block) {
+    const swaps = wanted ? await swapsFor(s, asset.modelId, asset.id, asset.locationId ?? null, MAX_SWAPS) : [];
+    return { kind: "blocked", block, words: scanBlockWords(block), wanted, swaps };
+  }
+  const target = checkoutLineFor(s.lines, asset.modelId, "serialized");
+  if (target && leftToPick(target) > 0) {
+    return { kind: "pack", lineItemId: target.id, lineName: await lineName(s.r, target), done: doneOf(target), of: target.quantity ?? 0 };
+  }
+  if (ofModel.length > 0) return { kind: "not_on_job", reason: "full", asks: null, suggestion: null };
+  return notOnJob(s, asset.modelId, asset.locationId ?? null);
+}
+
+async function bulkVerdict(s: Scan, bulk: Doc<"bulkAssets">, mode: SmartScanMode): Promise<SmartVerdict> {
+  if (mode === "lookup" || mode === "returns") return bulkReturnVerdict(s, bulk, mode);
+  const line = checkoutLineFor(s.lines, bulk.modelId, "bulk");
+  if (!line) return mode === "pick" ? notOnJob(s, bulk.modelId, bulk.locationId ?? null) : NOT_ON_JOB;
+  return bulkLineVerdict(line, await lineName(s.r, line), mode);
+}
+
+function bulkLineVerdict(line: Line, name: string, mode: SmartScanMode): SmartVerdict {
+  const left = leftToPick(line) > 0;
+  const counts = { lineItemId: line.id, lineName: name, done: doneOf(line), of: line.quantity ?? 0 };
+  if (mode === "loadout") return left ? { kind: "not_ready", lineName: name } : { kind: "deploy", lineName: name };
+  return left ? { kind: "pack", ...counts } : { kind: "already", state: "packed", caseLabel: null, ...counts };
+}
+
+async function bulkReturnVerdict(s: Scan, bulk: Doc<"bulkAssets">, mode: SmartScanMode): Promise<SmartVerdict> {
+  const hit = mode === "returns" ? await unitOnJob(s, "bulkAssetId", bulk.id) : null;
+  if (hit && unitState(hit.unit) === "out") return { kind: "return", lineName: await lineName(s.r, hit.line) };
+  return activityFor(s, "bulkAssetId", bulk.id);
+}
+
+/** The first line still to pick whose model shares the scanned model's category. */
+async function sameCategoryAsk(s: Scan, categoryId: string): Promise<Line | null> {
+  for (const l of s.lines) {
+    if (!l.modelId || !isLive(l) || leftToPick(l) === 0) continue;
+    if ((await s.r.model(l.modelId))?.categoryId === categoryId) return l;
+  }
+  return null;
 }
 
 /** Not on this job: what the job asks for in the same category, and the nearest free unit of it. */
-async function notOnJob(
-  ctx: QueryCtx, r: Reader, orgId: string, project: Doc<"projects">, lines: Line[], modelId: string, here: string | null,
-): Promise<SmartVerdict> {
-  const scanned = await r.model(modelId);
-  let asks: Line | null = null;
-  if (scanned?.categoryId) {
-    for (const l of lines) {
-      if (!l.modelId || l.isKitChild || l.status === "CANCELLED" || leftToPick(l) === 0) continue;
-      const m = await r.model(l.modelId);
-      if (m?.categoryId === scanned.categoryId) { asks = l; break; }
-    }
-  }
-  if (!asks?.modelId) return { kind: "not_on_job", reason: "model", asks: null, suggestion: null };
-  const askModel = await r.model(asks.modelId);
-  const [swap] = await swapsFor(ctx, r, orgId, project, asks.modelId, null, here, 1);
-  return {
-    kind: "not_on_job", reason: "model", asks: askModel?.name ?? null,
-    suggestion: swap && askModel ? { ...swap, modelName: askModel.name } : null,
-  };
+async function notOnJob(s: Scan, modelId: string, here: string | null): Promise<SmartVerdict> {
+  const categoryId = (await s.r.model(modelId))?.categoryId;
+  const asks = categoryId ? await sameCategoryAsk(s, categoryId) : null;
+  const askModel = asks?.modelId ? await s.r.model(asks.modelId) : null;
+  if (!askModel) return NOT_ON_JOB;
+  const [swap] = await swapsFor(s, askModel.id, null, here, 1);
+  return { kind: "not_on_job", reason: "model", asks: askModel.name, suggestion: swap ? { ...swap, modelName: askModel.name } : null };
 }

@@ -47,6 +47,16 @@ export function useDurableScans(deps: {
   const { isAuthenticated } = useConvexAuth();
   const { verifiedKitItems, setKitConfirm } = gates;
 
+  /** What an offline Pick scan cannot pack on its own: a kit, a kit member, an accessory, a borrow, a line it isn't on. */
+  const refuseUnpackable = (result: Awaited<ReturnType<typeof lookupAssetForScan>>) => {
+    if (!result.found) throw new Error("Asset not found. Saved for review.");
+    if (result.type === "kit") throw new ReviewScanError("Kit: prep it on the job list, where its contents are checked.");
+    if (result.type === "kit_member") refuseKitMember(result as { assetId: string | null; kitId: string | null; assetName: string; refuseText?: string }, "prep", lineItems, gates);
+    if (result.type === "asset_child") throw new Error("Accessory: scan its parent barcode. Saved for review.");
+    if ("borrowFromKit" in result && result.borrowFromKit) throw new ReviewScanError("Kit unit: confirm taking it from its kit on the job list.");
+    if (result.reason) throw new Error(result.reason);
+  };
+
   /**
    * An offline Pick scan (the smart scanner): the same lookup the online pick uses (`pick` stage), resolved to ONE
    * unit and the case captured with the scan. Anything that needs a person's decision (a kit, a borrow, a line
@@ -55,12 +65,8 @@ export function useDurableScans(deps: {
   const resolvePrepEffect = async (entry: SavedScan, assertCurrent: () => void): Promise<NonNullable<SavedScan["effect"]>> => {
     const result = await lookupAssetForScan(entry.projectId, entry.raw.trim(), "checkout", "pick");
     assertCurrent();
-    if (!result.found) throw new Error("Asset not found. Saved for review.");
-    if (result.type === "kit") throw new ReviewScanError("Kit: prep it on the job list, where its contents are checked.");
-    if (result.type === "kit_member") refuseKitMember(result as { assetId: string | null; kitId: string | null; assetName: string; refuseText?: string }, "prep", lineItems, gates);
-    if (result.type === "asset_child") throw new Error("Accessory: scan its parent barcode. Saved for review.");
-    if ("borrowFromKit" in result && result.borrowFromKit) throw new ReviewScanError("Kit unit: confirm taking it from its kit on the job list.");
-    if (!result.lineItemId || result.reason) throw new Error(result.reason || "Item is not on this job");
+    refuseUnpackable(result);
+    if (!result.lineItemId) throw new Error("Item is not on this job");
     const matched = lineItems.find((l) => l.id === result.lineItemId);
     if (!matched) throw new Error("Job data unavailable. Reconnect and review this saved scan.");
     if (scanAccessoryOptions(matched).length > 0) throw new ReviewScanError("Choose its accessories on the job list.");

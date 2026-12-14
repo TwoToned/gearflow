@@ -178,7 +178,9 @@ camera's slot (`shellPanel`), so either camera gives the same live card. Rules:
   `already` packed/out/back · `not_on_job` with what the job asks for in the same category and the nearest free
   unit of it · `blocked` with up to 3 same-model swaps · `guard` kit member/accessory · `kit` · `case` with
   its rows and what is still missing · `deploy` / `not_ready` / `return` · `info`); the job's progress
-  (`floorCounts`); the pick list and `nextUp` (3 lines still to pick, nearest first); and `short` for the
+  (`floorCounts`); the pick list and `nextUp` (3 lines still to pick, nearest first), each row carrying its live
+  ACCESSORY child lines under it as `accessories` (name + their own done / of; a kit's extras get one `<kit> extras`
+  row, since the kit line itself is not a pick row); and `short` for the
   scanned model (`computeModelAvailability`, booked over stock for the job's dates). Bounded by one
   `ReadBudget`; a cut sets `truncated` and leaves a place absent. Every global-index read is org-checked.
 - **The rules are pure and shared** (`convex/lib/smartScan.ts`): `assetScanBlock` (status, then test & tag

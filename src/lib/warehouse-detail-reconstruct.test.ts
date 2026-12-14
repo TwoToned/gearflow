@@ -46,6 +46,12 @@ describe("reconstructWarehouseProject", () => {
     expect(res.lineItems).toEqual([]);
   });
 
+  it("carries the live version id (durable scans are refused without it)", () => {
+    const withVersion = makeBundle({ project: d({ id: PROJ, organizationId: ORG, projectNumber: "P-1", name: "Gig", status: "PREPPING", createdAt: 1000, liveVersionId: "v1" }) });
+    expect(reconstructWarehouseProject(withVersion).liveVersionId).toBe("v1");
+    expect(reconstructWarehouseProject(makeBundle({})).liveVersionId).toBeNull();
+  });
+
   it("builds the EQUIPMENT tree with model/kit check counts + asset on line AND unit", () => {
     const res = reconstructWarehouseProject(
       makeBundle({

@@ -210,6 +210,8 @@ export type NativeWarehouseProject = ReturnType<typeof mapProject> & {
   internalCategories: WarehouseBundleData["internalCategories"];
   client: WarehouseBundleData["client"];
   location: WarehouseBundleData["location"];
+  /** The version the warehouse works on: every durable (offline) scan carries it, and the server refuses a mismatch. */
+  liveVersionId: string | null;
 };
 
 /**
@@ -227,5 +229,6 @@ export function reconstructWarehouseProject(
     internalCategories: bundle.internalCategories,
     client: bundle.client,
     location: bundle.location,
+    liveVersionId: bundle.project.liveVersionId ?? null,
   };
 }

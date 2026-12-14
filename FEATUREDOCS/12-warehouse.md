@@ -245,6 +245,12 @@ camera's slot (`shellPanel`), so either camera gives the same live card. Rules:
   `project:manage_line_items`: once the gate settles, the same accessory is skipped with that reason on every other line
   of the model still to pick it, through `setAccessoryExcludedNative` per line, ONE toast whose Undo reverses exactly
   those writes; `src/lib/warehouse-leave-scope.ts` decides which lines, `use-leave-scope.ts` writes).
+- **Run bar: the rest** (the plan's Phase 4). On Out, `Condition ▾` (Good / Damaged / Missing, a note under a bad one) is
+  the SAME `returnCheck` the Out list's `Received scans save as` link sets, so a bad return never closes the camera.
+  The bulk bin count (De-prep) is a card with a − n + stepper while the camera is open (`BinCountDialog` `variant`).
+  The To pick Done card adds `Deploy all n` beside `Go to Prepped`: the Prepped stage's own `Deploy all` (the accessory
+  gate, as cards, included), nothing new behind it. Not on this job, borrow from a kit and the deploy gate's saved-scan
+  review were already cards (Phases 1 and 3).
 
 ## Lifecycle Flow
 

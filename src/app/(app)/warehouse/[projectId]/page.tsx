@@ -75,7 +75,7 @@ import { useScanPrompts } from "@/components/warehouse/job/use-scan-prompts";
 import { useCaseScan } from "@/components/warehouse/job/use-case-scan";
 import { useNewCaseByScan } from "@/components/warehouse/job/use-new-case-by-scan";
 import { ScanPromptHost } from "@/components/warehouse/job/scan-prompt-host";
-import { RepackRunBar, ScanRunBar } from "@/components/warehouse/job/smart-scan/scan-run-bar";
+import { RepackRunBar, ReturnRunBar, ScanRunBar } from "@/components/warehouse/job/smart-scan/scan-run-bar";
 import { useRepack } from "@/components/warehouse/job/use-repack";
 import { pauseWords } from "@/lib/scan-prompt-queue";
 import { CloseOutTab } from "@/components/warehouse/close-out-tab";
@@ -244,6 +244,9 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
       kit={{ projectId, lineItems, mutations, checkFlow, check: returnCheck, invalidate: move.invalidate }}
     />
   );
+  const binCount = (variant: "dialog" | "card") => stages.binCount && (
+    <BinCountDialog variant={variant} name={stages.binCount.name} remaining={stages.binCount.remaining} onConfirm={stages.confirmBinCount} onCancel={() => stages.setBinCount(null)} />
+  );
   // The smart scanner: the camera's live panel over the SAME scan path the dock uses (FEATUREDOCS/12).
   const smart = useSmartScanner({
     orgId, projectId, projectNumber: project?.projectNumber ? String(project.projectNumber).replace(/^#/, "") : null,
@@ -263,9 +266,12 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
           }}
         />
       )
+      : stage === "out" ? <ReturnRunBar control={{ value: returnCheck, onChange: setReturnCheck }} />
       : stage === "prepped" ? <RepackRunBar cases={caseChips} on={repack.on} target={repack.target} onChoose={repack.choose} accessories={{ choice: accessoryChoice, onChoose: setAccessoryChoice }} /> : undefined,
     repacking: repack.on,
-    tray: <>{checkForm(true)}{gateHost("card")}<ScanPromptHost variant="card" prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} repack={repack} /></>,
+    // The Prepped stage's own `Deploy all` (accessory gate included): nothing new behind it.
+    onDeployAll: () => stages.preppedActions.find((a) => a.key === "deploy")?.run(),
+    tray: <>{checkForm(true)}{gateHost("card")}{binCount("card")}<ScanPromptHost variant="card" prompts={prompts} scanPrep={scanPrep} caseScan={caseScan} repack={repack} /></>,
     paused: pauseWords(prompts.paused, checkFlow.running ? (checkFlow.inRun ? "run" : "single") : null),
     onPausedRead: () => scanFeedback.play("info", { label: "Paused", outcome: "Answer the question to keep scanning" }),
     intercept: (raw) => stage === "pick" && newCase.takeTag(raw),
@@ -456,9 +462,7 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
           }}
         />
       )}
-      {stages.binCount && (
-        <BinCountDialog name={stages.binCount.name} remaining={stages.binCount.remaining} onConfirm={stages.confirmBinCount} onCancel={() => stages.setBinCount(null)} />
-      )}
+      {!smart.cameraOpen && binCount("dialog")}
       {/* With the camera open the check form is in its panel (`checkForm(true)` in the tray). */}
       {!smart.cameraOpen && checkForm(false)}
       <ReportIssueDialog

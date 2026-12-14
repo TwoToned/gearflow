@@ -12,9 +12,14 @@ import { scanTagForms } from "../../../convex/lib/upcTagForms";
 // these tests exercise the exact binary that ships — which, together with the
 // `wasm:sync:check` CI gate, is what makes "the committed wasm actually
 // decodes" a tested property rather than an assumption.
+/** zxing-wasm 3.1.9 types `wasmBinary` as a plain ArrayBuffer; a Node Buffer is a view, so copy its bytes out. */
+function toArrayBuffer(buf: Buffer): ArrayBuffer {
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+}
+
 beforeAll(() => {
   configureDecoderModule({
-    wasmBinary: readFileSync(resolve(process.cwd(), "public/wasm/zxing_reader.wasm")),
+    wasmBinary: toArrayBuffer(readFileSync(resolve(process.cwd(), "public/wasm/zxing_reader.wasm"))),
   });
 });
 

@@ -67,7 +67,10 @@ export async function captureServerException(
   if (!ph) return;
   try {
     const { distinctId, groups } = actorFields(actor);
-    ph.captureException(error, distinctId, { ...context, ...(groups ? { $groups: groups } : {}) });
+    ph.captureException(error, {
+      distinctId,
+      properties: { ...context, ...(groups ? { $groups: groups } : {}) },
+    });
     await ph.flush();
   } catch (err) {
     logger.warn("[posthog] failed to capture server exception", { err });

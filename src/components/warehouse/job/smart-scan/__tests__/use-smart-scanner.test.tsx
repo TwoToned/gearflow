@@ -16,7 +16,7 @@ describe("useSmartScanner read gate", () => {
   it("drops a read while paused, and passes it through once the question is answered", () => {
     const scan = vi.fn();
     const onPausedRead = vi.fn();
-    const { result, rerender } = renderHook((p: { paused: string | null }) => useSmartScanner({ ...base, scan, onPausedRead, paused: p.paused }), { initialProps: { paused: "Paused" } });
+    const { result, rerender } = renderHook((p: { paused: string | null }) => useSmartScanner({ ...base, scan, onPausedRead, paused: p.paused }), { initialProps: { paused: "Paused" as string | null } });
     act(() => result.current.onScan("AURA-01"));
     expect(scan).not.toHaveBeenCalled();
     expect(onPausedRead).toHaveBeenCalledTimes(1);

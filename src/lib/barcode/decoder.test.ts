@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { writeBarcode } from "zxing-wasm/writer";
 import { configureDecoderModule, decodeImageData } from "./decoder";
 import { SCANNER_FORMATS, formatLabel, normaliseScannedValue } from "./formats";
+import { scanTagForms } from "../../../convex/lib/upcTagForms";
 
 // In the browser the decoder fetches `/wasm/zxing_reader.wasm` from our own
 // origin; under Node there is no origin to fetch from, so hand emscripten the
@@ -289,4 +290,18 @@ describe("decodeImageData — every format, every colour, clean and in camera li
     expect(wrong).toEqual([]);
     expect(missed).toEqual([]);
   }, 120_000);
+});
+
+describe("UPC read-back form", () => {
+  // The decoder hands UPC back as its 13-digit GTIN; the scan lookups try `scanTagForms`, so a tag stored as the
+  // printed 12-digit UPC-A or 8-digit UPC-E still matches what the camera reads.
+  it.each([
+    ["UPCA", "036000291452"],
+    ["UPCE", "01234565"],
+    ["UPCE", "04252614"],
+  ])("a %s stored as %s is found from the camera's read", async (format, stored) => {
+    const results = await roundTrip(format, stored, 4);
+    expect(results[0]?.text).toHaveLength(13);
+    expect(scanTagForms(results[0]!.text)).toContain(stored);
+  }, 30_000);
 });

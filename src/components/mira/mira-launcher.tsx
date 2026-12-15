@@ -49,7 +49,7 @@ export function MiraLauncher() {
       className={cn(
         "flex h-9 cursor-pointer items-center gap-1.5 rounded-[var(--r)] px-2 text-[13px] font-medium transition-colors max-md:size-11 max-md:justify-center",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red",
-        mira.open ? "bg-elev text-ink" : "text-muted hover:bg-elev hover:text-ink",
+        mira.open ? "bg-elev text-ink" : "text-ink hover:bg-elev",
       )}
     >
       <Bot className="size-4 shrink-0 max-md:size-5" aria-hidden />

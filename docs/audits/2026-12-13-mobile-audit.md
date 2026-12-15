@@ -72,6 +72,11 @@ stacks its figure over its label, and the label/value `dl`s (call sheet, schedul
 reported clipped heading did not reproduce at 375, 393 or 820px: the top bar pads `env(safe-area-inset-top)`, and a
 heading under it is only ever one scrolled past.
 
+**Follow-up, 2026-12-15 (owner report): faded header icons.** The phone top bar's search, Mira and bell were `muted`
+next to an `ink` title and ⋯, and the bell's `0` was also at 50% opacity, so the right side read as faded. All three are
+now `ink`; a phone hides the bell's count at zero (`header-icons.jpg`, before | after). The only other muted glyph in a
+phone header is the job page's lock, a quiet status marker kept on purpose; record heads' ⋯ was already `ink`.
+
 ## Checked and passing (no change)
 
 - **Sideways overflow:** the document never scrolls sideways (`scrollWidth − clientWidth` = 0) on any of the 41

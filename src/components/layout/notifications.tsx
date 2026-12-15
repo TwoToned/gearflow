@@ -96,13 +96,14 @@ function BellButton({ unread, ...props }: { unread: number | undefined } & React
       aria-haspopup="menu"
       {...props}
       className={cn(
-        "flex h-9 cursor-pointer items-center gap-1 rounded-[var(--r)] px-2 text-muted transition-colors hover:bg-elev hover:text-ink max-md:size-11 max-md:justify-center",
+        "flex h-9 cursor-pointer items-center gap-1 rounded-[var(--r)] px-2 text-ink transition-colors hover:bg-elev hover:text-ink max-md:size-11 max-md:justify-center",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red",
         props.className,
       )}
     >
       <Bell className="size-4 max-md:size-5" aria-hidden />
-      {unread === undefined ? null : <span className={cn("font-mono text-[11px] tabular-nums", unread === 0 && "opacity-50")}>{unread}</span>}
+      {/* A phone shows the count only when there is something unread: a faded `0` beside the bell read as a dead icon. */}
+      {unread === undefined ? null : <span className={cn("font-mono text-[11px] tabular-nums", unread === 0 && "text-muted max-md:hidden")}>{unread}</span>}
     </button>
   );
 }

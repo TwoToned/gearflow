@@ -76,7 +76,7 @@ export function CommandSearch() {
       </button>
       <button
         onClick={() => openWith("")}
-        className="flex h-11 w-11 items-center justify-center rounded-md text-muted transition-colors hover:bg-accent hover:text-accent-foreground md:hidden"
+        className="flex h-11 w-11 items-center justify-center rounded-md text-ink transition-colors hover:bg-accent hover:text-accent-foreground md:hidden"
         aria-label="Search"
       >
         <Search className="h-5 w-5" />

@@ -63,6 +63,15 @@ Before / after ([`2026-12-13-mobile-audit/`](./2026-12-13-mobile-audit/)): F1 `f
 `slide-in-from-bottom` outside `src/components/ui/` finds none). `ActionMenu`'s phone sheet is `BottomSheetItem`, so
 it inherits the icon-slot fix; no other sheet puts an avatar in an icon slot. The vaul `Drawer` has no consumers.
 
+**Follow-up, 2026-12-15 (owner report): Home count rows.** On a phone, Out now and Waiting on printed each count
+right-aligned in its own 40px gutter, centred against a two-line label, so `2` floated away from `offers with no
+answer`. `CompactRow` now leads the first line of words with the count, in the same line box and in its tone
+(`2 offers with no answer`), with the fact under it on the same left edge (`home-count-rows.jpg`, before | after). The
+sweep found no other count in a gutter column: list quantities are the `LineRow` right-hand fact by design, `Stat`
+stacks its figure over its label, and the label/value `dl`s (call sheet, schedule sheets) carry words, not counts. The
+reported clipped heading did not reproduce at 375, 393 or 820px: the top bar pads `env(safe-area-inset-top)`, and a
+heading under it is only ever one scrolled past.
+
 ## Checked and passing (no change)
 
 - **Sideways overflow:** the document never scrolls sideways (`scrollWidth − clientWidth` = 0) on any of the 41

@@ -55,8 +55,8 @@ new and bounded). The words are ONE pure module, `src/lib/home-words.ts`; every 
    booked tile's figure) and `9 returns in the last 3 days ›` (opens Activity, which labels a `CHECK_IN`
    audit row "Return").
 4. **Phone** (`useIsMobile`): the same blocks in the same order, one column. Out now and Waiting on use
-   the compact row (`CompactRow` in `home-parts.tsx`): a big figure, one line of words with its fact
-   under it, and `›` when the row opens something; the whole row is the 44px target. Next keeps its dated
+   the compact row (`CompactRow` in `home-parts.tsx`): the count leads its first line of words, in the same
+   line box (`2 items late back`, the count bold in its tone), the fact under it on the same left edge, and `›` when the row opens something; the whole row is the 44px target. Next keeps its dated
    rows, smaller. The footer stacks. `+ New job` is the sticky bar above the bottom nav
    (`PinnedAboveBottomNav`), not a header button.
 

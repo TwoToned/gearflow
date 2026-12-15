@@ -480,7 +480,9 @@ widget board, Customise mode and the page ⋯ are gone.
 - **Footer.** Quiet 14px muted words on a hairline: `Finish setup · 6 of 8 ›` (unfolds the setup rows in
   place), `6 crew booked`, `9 returns in the last 3 days ›`. Each is absent with nothing to say.
 - **Phone.** The same blocks in the same order, one column; Out now and Waiting on rows become compact rows
-  (a 24px display figure in a 48px column, the words and their fact stacked, `›`), each row a 44px link.
+  (the count leads the first line of words in the same line box, bold in its tone: `2 items late back`, the fact
+  under it on the same left edge, `›`), each row a 44px link. Never a count in its own gutter column beside a
+  stacked label: centred against two lines it floats away from its row (owner, 2026-12-15).
 - Quiet links are `text-link` 14px with `tap-area`. No tiles, no stat grids, no badges, no per-row buttons.
 
 **2026-09-18 decision — "no widget boards" is SUPERSEDED.** This section

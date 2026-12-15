@@ -395,7 +395,7 @@ describe("Home B — Home's rows and quiet words are 44px tap targets on a phone
   });
 
   it("every Home row link is at least 44px tall (compact rows, Next rows, Waiting on rows, setup rows)", () => {
-    expect(src(`${HOME}/home-parts.tsx`)).toMatch(/grid min-h-11 grid-cols-\[40px_/);
+    expect(src(`${HOME}/home-parts.tsx`)).toMatch(/grid min-h-11 grid-cols-\[minmax\(0,1fr\)_12px\]/);
     expect(src(`${HOME}/home-next.tsx`)).toMatch(/\("group flex min-h-11 /);
     expect(src(`${HOME}/home-waiting-on.tsx`)).toMatch(/"grid min-h-11 /);
     expect(src(`${HOME}/setup-panel.tsx`)).toMatch(/className=\{cn\("flex min-h-11 /);

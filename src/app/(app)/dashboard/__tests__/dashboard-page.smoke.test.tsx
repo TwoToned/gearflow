@@ -240,13 +240,16 @@ describe("Home B (smoke)", () => {
     expect(m.reads).not.toContain("dashboardActivity:recentReturns");
   });
 
-  it("phone: the same blocks in the same order as compact rows (figure, words, ›) and a sticky + New job", () => {
+  it("phone: the same blocks in the same order as compact rows (the count leading its words, ›) and a sticky + New job", () => {
     m.isMobile = true;
     render(<DashboardPage />);
     const out = section("Out now");
     const late = within(out).getByText("items late back").closest("a")!;
     expect(late.getAttribute("href")).toBe("/projects?overdue=1");
-    expect(late.textContent).toMatch(/^57items late back/);
+    expect(late.textContent).toMatch(/^57 items late back/);
+    // The count sits in the noun's own line box, never in a gutter column of its own beside a stacked label.
+    const nounLine = within(out).getByText("items late back");
+    expect(within(nounLine).getByText("57")).toBeTruthy();
     const w = section("Waiting on");
     expect(within(w).getByText("quote with a client").closest("a")?.getAttribute("href")).toBe("/finance?tab=quotes&seg=sent");
     // One + New job (the sticky bar), not a second in the header.

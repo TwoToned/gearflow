@@ -8,6 +8,8 @@ function Skeleton({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
+      // data-slot: page-load timing treats a page as ready once none are left (src/lib/page-load-timing.ts).
+      data-slot="skeleton"
       className={cn("motion-safe:animate-pulse rounded-[8px] bg-elev", className)}
       {...props}
     />

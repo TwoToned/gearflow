@@ -28,6 +28,14 @@ const withPWA = withPWAInit({
 const nextConfig: NextConfig = {
   // Turbopack config (Next.js 16 default bundler)
   turbopack: {},
+  experimental: {
+    // Instant navigation (FEATUREDOCS/06): reuse a prefetched or visited dynamic
+    // route's payload for 3 minutes instead of a server round trip on every tap
+    // (default 0). Safe because (app) pages render no tenant data on the server:
+    // their data comes from Convex on the client. The org switch calls
+    // router.refresh(), which drops this cache.
+    staleTimes: { dynamic: 180 },
+  },
   // Dev-only: allow HMR / dev-resource access when the app is reached via the
   // box hostname (not just localhost). Next 16 blocks cross-origin dev requests
   // by default. Has no effect on production builds. "host.docker.internal" is

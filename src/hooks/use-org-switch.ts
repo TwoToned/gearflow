@@ -69,6 +69,9 @@ export function useOrgSwitch(): OrgSwitch {
       // Always land on a tenant-neutral root: never carry an id belonging to the
       // previous org into the new one (design doc §4.3.1).
       router.push("/dashboard");
+      // Drop the client router cache (staleTimes.dynamic, next.config.ts) so no
+      // page payload fetched under the previous org is reused under the new one.
+      router.refresh();
     },
     [router],
   );

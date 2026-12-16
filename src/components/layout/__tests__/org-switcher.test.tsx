@@ -10,7 +10,8 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
  */
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }) }));
 
 const setActive = vi.fn(async (..._a: unknown[]) => ({}));
 let activeId = "org_1";
@@ -36,6 +37,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   push.mockClear();
+  refresh.mockClear();
   setActive.mockClear();
   toastFn.mockClear();
   activeId = "org_1";
@@ -71,6 +73,8 @@ describe("OrgSwitcher", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: /Hire Co/ }));
     await waitFor(() => expect(setActive).toHaveBeenCalledWith({ organizationId: "org_2" }));
     expect(push).toHaveBeenCalledWith("/dashboard");
+    // Drops the router cache (staleTimes.dynamic) so no page from the old org is reused.
+    expect(refresh).toHaveBeenCalled();
 
     await waitFor(() => expect(toastFn).toHaveBeenCalled());
     const [title, opts] = toastFn.mock.calls[0] as [string, { action: { label: string; onClick: () => Promise<void> } }];

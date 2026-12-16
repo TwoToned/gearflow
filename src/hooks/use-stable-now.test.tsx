@@ -2,9 +2,12 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 
-import { useStableNow } from "./use-stable-now";
+import { resetStableNowForTests, STABLE_NOW_REUSE_MS, useStableNow } from "./use-stable-now";
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  resetStableNowForTests();
+});
 
 describe("useStableNow", () => {
   it("returns the same timestamp across re-renders even as the clock advances", () => {
@@ -24,11 +27,22 @@ describe("useStableNow", () => {
     expect(result.current).toBe(first);
   });
 
-  it("takes a fresh snapshot per mount", () => {
+  it("reuses the snapshot for a remount inside the window, so a revisit hits the query cache", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-09-19T09:00:00.000Z"));
     const a = renderHook(() => useStableNow());
-    vi.setSystemTime(new Date("2026-09-19T10:00:00.000Z"));
+    a.unmount();
+    vi.setSystemTime(new Date("2026-09-19T09:03:00.000Z"));
+    const b = renderHook(() => useStableNow());
+
+    expect(b.result.current).toBe(a.result.current);
+  });
+
+  it("takes a fresh snapshot once the window has passed", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-09-19T09:00:00.000Z"));
+    const a = renderHook(() => useStableNow());
+    vi.setSystemTime(new Date(Date.parse("2026-09-19T09:00:00.000Z") + STABLE_NOW_REUSE_MS));
     const b = renderHook(() => useStableNow());
 
     expect(b.result.current).toBeGreaterThan(a.result.current);

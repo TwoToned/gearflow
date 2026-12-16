@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useQuery } from "convex/react";
+// Cached hook: the subscription outlives unmount briefly, so a revisit renders at once (FEATUREDOCS/54).
+import { useQuery } from "convex-helpers/react/cache/hooks";
 import { Download } from "lucide-react";
 
 import { api } from "../../../../convex/_generated/api";

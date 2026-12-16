@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  currentServerQueryScope,
+  readServerQueryCache,
+  writeServerQueryCache,
+} from "@/lib/server-query-cache";
 
 /**
  * One-shot, non-reactive server-action read (Phase 6 of the Convex migration —
@@ -27,6 +32,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * ignored, so an inline arrow is fine). `data` is cleared on key change so a
  * value fetched under a previous key (e.g. a previous org) is never surfaced
  * under a new one. `enabled: false` skips the fetch and yields `undefined` data.
+ *
+ * Cached across mounts: the last result per key (scoped to the signed-in user
+ * and active org, `src/lib/server-query-cache.ts`) is shown at once when a
+ * component mounts again, and the read re-runs in the background and swaps the
+ * fresh result in. So a page you come back to doesn't blank while it refetches.
  *
  * Lives in src/hooks (NOT convex/) like the other migration hooks. See
  * FEATUREDOCS/54.
@@ -55,6 +65,25 @@ export interface ServerQueryResult<T> {
 
 function toError(e: unknown): Error {
   return e instanceof Error ? e : new Error(String(e));
+}
+
+/**
+ * A result fetched under a different key is stale. Until this mount's own read
+ * lands, show the key's cached result (if any) so a revisit renders at once; the
+ * read then swaps the fresh one in. The cache is user/org scoped, see its module.
+ */
+function deriveView<T>(
+  result: { fetchedKey: string | null; data: T | undefined; error: Error | null },
+  keyStr: string,
+  enabled: boolean,
+): Pick<ServerQueryResult<T>, "data" | "error" | "isLoading"> {
+  const isCurrent = result.fetchedKey === keyStr;
+  const cached = enabled && !isCurrent ? readServerQueryCache<T>(keyStr) : undefined;
+  return {
+    data: isCurrent ? result.data : cached?.data,
+    error: isCurrent ? result.error : null,
+    isLoading: enabled && !isCurrent && !cached,
+  };
 }
 
 export function useServerQuery<T>({
@@ -93,9 +122,12 @@ export function useServerQuery<T>({
     if (!enabled) return;
 
     let cancelled = false;
+    // Scope at the START of the read: a late result never lands in a new scope.
+    const forScope = currentServerQueryScope();
     queryFnRef
       .current()
       .then((next) => {
+        writeServerQueryCache(forScope, keyStr, next);
         if (!cancelled) setResult({ fetchedKey: keyStr, data: next, error: null });
       })
       .catch((e) => {
@@ -135,12 +167,7 @@ export function useServerQuery<T>({
     };
   }, [enabled, refetchInterval]);
 
-  // Derive during render: a result fetched under a different key is stale.
-  const isCurrent = result.fetchedKey === keyStr;
-  const data = isCurrent ? result.data : undefined;
-  const error = isCurrent ? result.error : null;
-  const isLoading = enabled && !isCurrent;
-
+  const { data, error, isLoading } = deriveView(result, keyStr, enabled);
   const refetch = useCallback(() => setReloadNonce((n) => n + 1), []);
 
   return { data, isLoading, error, refetch };

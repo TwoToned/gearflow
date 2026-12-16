@@ -6,6 +6,7 @@ const io=vi.hoisted(()=>({tab:'check-in',user:'u',lookup:vi.fn(),commit:vi.fn(),
 vi.mock('next/navigation',()=>({useSearchParams:()=>new URLSearchParams('tab='+io.tab),useRouter:()=>({push:()=>{}})}));
 vi.mock('@/lib/auth-client',()=>({useActiveOrganization:()=>({data:{id:'o'}}),useSession:()=>({data:{user:{id:io.user}}})}));
 vi.mock('convex/react',()=>({useConvex:()=>({query:async()=>true,mutation:io.commit}),useConvexAuth:()=>({isAuthenticated:true}),useQuery:()=>undefined,useMutation:()=>io.ordinary}));
+vi.mock('convex-helpers/react/cache/hooks',()=>({useQuery:()=>undefined}));
 vi.mock('@/lib/use-permissions',()=>({useCurrentRole:()=>({role:'owner',permissions:{warehouse:['read','check_in','check_out','update']},isLoading:false}),useCanDo:()=>true}));
 vi.mock('@/hooks/use-native-warehouse',()=>({useNativeWarehouseProject:()=>({data:io.project,isLoading:false})}));
 vi.mock('@/hooks/use-warehouse-overbooked',()=>({useWarehouseOverbooked:()=>({})}));

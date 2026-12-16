@@ -38,9 +38,12 @@ type TestContainer = { id: string; label: string; kind?: string; parentContainer
 const containers = vi.hoisted(() => ({ value: [] as TestContainer[] }));
 // The REAL NewContainerSheet renders here (it reads the same `useQuery`): its asset search
 // carries a `query` arg and answers `[]`, the job's containers query answers `containers`.
-vi.mock("convex/react", () => ({
-  useQuery: vi.fn((_ref: unknown, args: unknown) => (args && typeof args === "object" && "query" in args ? [] : containers.value)),
-}));
+const useQueryMock = vi.hoisted(() =>
+  vi.fn((_ref: unknown, args: unknown) => (args && typeof args === "object" && "query" in args ? [] : containers.value)),
+);
+vi.mock("convex/react", () => ({ useQuery: useQueryMock }));
+// The packing tab reads through the cached hook (same signature).
+vi.mock("convex-helpers/react/cache/hooks", () => ({ useQuery: useQueryMock }));
 vi.mock("@/lib/auth-client", () => ({ useActiveOrganization: () => ({ data: { id: "org1" } }) }));
 
 // Radix Select / Popover / Dialog need these in jsdom.

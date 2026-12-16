@@ -1,6 +1,8 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
+// Cached hook: the subscription outlives unmount briefly, so a revisit renders at once (FEATUREDOCS/54).
+import { useQuery } from "convex-helpers/react/cache/hooks";
 import { createId } from "@paralleldrive/cuid2";
 import { useSession } from "@/lib/auth-client";
 import { mapNativeWriteError } from "@/lib/native-writes";

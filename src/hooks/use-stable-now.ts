@@ -35,15 +35,44 @@ import { useState } from "react";
  * `Date.now()` evaluated inside a `useQuery`/`useAuthedQuery` call, so the
  * mistake is a lint error rather than a discipline lapse.
  *
+ * ## Shared across mounts (revisit = cache hit)
+ *
+ * The snapshot is shared by every mount for up to `STABLE_NOW_REUSE_MS` (the
+ * same window the Convex query cache keeps an unmounted subscription alive, see
+ * `convex-provider.tsx`). A per-mount `Date.now()` gave every revisit a new
+ * `now`, so every `now`-keyed query (the Jobs list, segment counts, dashboard
+ * lists, …) missed the cache and reloaded from scratch on each page switch.
+ * Reusing the snapshot means "click out, click back in" lands on the same
+ * subscription key and renders the kept-alive result at once; Convex keeps
+ * pushing live changes into it. Once the window passes, the next mount takes a
+ * fresh snapshot.
+ *
  * ## When NOT to use it
  *
- * This is deliberately a *snapshot*, matching the several existing
- * `const [now] = useState(() => Date.now())` call sites it generalises — "what
- * time is it" as a stable query input. A surface that must tick (a live
- * countdown, a relative-time label that has to age) needs its own interval and
- * must keep that ticking value OUT of any query's args.
+ * This is deliberately a *snapshot*: "what time is it" as a stable query input,
+ * at most a few minutes old. A surface that must tick (a live countdown, a
+ * relative-time label that has to age) needs its own interval and must keep that
+ * ticking value OUT of any query's args.
  */
+
+/** How long a snapshot is reused across mounts. Matches the query cache's keep-alive. */
+export const STABLE_NOW_REUSE_MS = 5 * 60 * 1000;
+
+let shared: number | undefined;
+
+/** The shared snapshot, refreshed once it is older than the reuse window. */
+function sharedNow(): number {
+  const t = Date.now();
+  if (shared === undefined || t - shared >= STABLE_NOW_REUSE_MS || t < shared) shared = t;
+  return shared;
+}
+
+/** Test-only: forget the shared snapshot. */
+export function resetStableNowForTests(): void {
+  shared = undefined;
+}
+
 export function useStableNow(): number {
-  const [now] = useState(() => Date.now());
+  const [now] = useState(sharedNow);
   return now;
 }

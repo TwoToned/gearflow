@@ -42,6 +42,7 @@ import { SendQuoteDialog } from "@/components/projects/finance/send-quote-dialog
 import { AcceptQuoteDialog } from "@/components/projects/finance/accept-quote-dialog";
 import { DeleteRecalledDialog } from "@/components/projects/finance/delete-recalled-dialog";
 import { QuoteRevisionViewerDialog } from "@/components/projects/finance/quote-revision-viewer-dialog";
+import { useStableNow } from "@/hooks/use-stable-now";
 
 /**
  * The Finance tab's QUOTE section (#989) — the structured workflow that
@@ -258,7 +259,7 @@ export const ASSIGN_CLIENT_FOR_QUOTES_MESSAGE = "Assign a client to this job to 
 export function ProjectQuoteRail({ projectId, orgId, projectNumber, clientId, projectStatus, subtotal, taxAmount, total, invoices, versionContext, inLedger }: ProjectQuoteRailProps) {
   // Frozen at mount: `now` only drives the DERIVED expiry read, and a value that
   // changed every render would re-subscribe the queries on every render.
-  const [now] = useState(() => Date.now());
+  const now = useStableNow();
   const invoiceWrites = useInvoiceWrites();
   const [reasonTarget, setReasonTarget] = useState<ReasonTarget | null>(null);
   const [sendOpen, setSendOpen] = useState(false);

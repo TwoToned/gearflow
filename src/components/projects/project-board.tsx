@@ -40,6 +40,7 @@ import { useFormatters } from "@/components/providers/format-provider";
 import {
   Tooltip, TooltipTrigger, TooltipContent, TooltipProvider,
 } from "@/components/ui/tooltip";
+import { useStableNow } from "@/hooks/use-stable-now";
 
 // Lifecycle stages → columns. Each stage carries a module hue for its header.
 type Hue = "rep" | "blue" | "ok" | "warn" | "red";
@@ -142,7 +143,7 @@ export function ProjectBoard({ search: hostSearch }: { search?: string } = {}) {
   const search = hosted ? hostSearch : ownSearch;
   const { data: activeOrg } = useActiveOrganization();
   const orgId = activeOrg?.id;
-  const [now] = useState(() => Date.now());
+  const now = useStableNow();
 
   // ONE server-side query (filter + search + client join all done in Convex)
   // instead of the 2 whole-org live subscriptions this used to mount

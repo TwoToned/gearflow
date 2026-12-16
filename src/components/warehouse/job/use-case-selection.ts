@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useConvex, useQuery } from "convex/react";
+import { useConvex } from "convex/react";
+// Cached hook: the subscription outlives unmount briefly, so a revisit renders at once (FEATUREDOCS/54).
+import { useQuery } from "convex-helpers/react/cache/hooks";
 import { useServerQuery } from "@/hooks/use-server-query";
 import type { ContainerChoice } from "@/lib/warehouse-container-choice";
 import type { LineItem } from "@/components/warehouse/warehouse-types";

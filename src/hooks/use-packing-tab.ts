@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQuery } from "convex/react";
+// Cached hook: the subscription outlives unmount briefly, so a revisit renders at once (FEATUREDOCS/54).
+import { useQuery } from "convex-helpers/react/cache/hooks";
 import { api } from "../../convex/_generated/api";
 import { useNativeEquipmentTab } from "@/hooks/use-native-equipment-tab";
 import { collectPlannableLines, buildPackingBuckets, type PackingContainerBucket, type PlannableLine } from "@/lib/packing-tab";

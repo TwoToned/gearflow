@@ -36,8 +36,10 @@ window does not.
 ## Service worker
 Built by Serwist (`@serwist/turbopack`): `src/app/serwist/[path]/route.ts` bundles
 `worker/sw.ts` with esbuild at `next build` and serves it, statically, at `/serwist/sw.js`
-(header `Service-Worker-Allowed: /`, registered with scope `/` by `SerwistProvider` in
-`src/app/layout.tsx`, off in development). It replaced `@ducanh2912/next-pwa`, a webpack
+(header `Service-Worker-Allowed: /`), registered with scope `/` after page load by
+`ServiceWorkerRegister` (`src/components/providers/service-worker-register.tsx`, mounted in
+`src/app/layout.tsx`, off in development). Not Serwist's `SerwistProvider`: it would add
+`@serwist/window` to every first load and caches visited pages by default. It replaced `@ducanh2912/next-pwa`, a webpack
 plugin: under the Turbopack build it emitted nothing, so production had no worker.
 
 - **Precache:** the build's `/_next/static` JS and CSS, the Latin font subsets, the manifest,
@@ -46,9 +48,8 @@ plugin: under the Turbopack build it emitted nothing, so production had no worke
   then comes from the phone, not the network. Only files the middleware serves without a
   session are listed, so an install that starts on `/login` can't fail on a redirect.
 - **Never stored:** pages, RSC payloads, API and Convex traffic. Navigations are
-  `NetworkOnly` with navigation preload and fall back to `/offline` only on a network error;
-  `cacheOnNavigation` and `reloadOnOnline` are off on the provider. Signed-in data must not
-  outlive a sign-out on a shared device.
+  `NetworkOnly` with navigation preload and fall back to `/offline` only on a network error.
+  Signed-in data must not outlive a sign-out on a shared device.
 - **Updates:** `skipWaiting` + `clientsClaim`; old precaches are removed on activate. A tab
   still running the previous build that asks for a chunk that is gone gets `ChunkReload`'s
   reload.

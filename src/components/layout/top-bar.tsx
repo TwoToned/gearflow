@@ -36,6 +36,10 @@ function useDocumentTitle(title: string) {
  * The top bar (56): a real trail (`Jobs › #2341 Hilton › Equipment`, each segment a
  * link, the last in ink), the search field, then the shell actions. On a phone the
  * trail collapses to a back chevron (to the parent crumb) and the title.
+ *
+ * On a phone the bar is OPAQUE with no backdrop blur: `<main>` is its own scroller below it, so nothing ever slides
+ * under the bar, and iOS WebKit draws a `backdrop-filter` element as its own composited layer, which made the title
+ * and icons read soft beside the page heading. The frosted bar is desktop-only, where the page scrolls beneath it.
  */
 export function TopBar() {
   const trail = useTrail();
@@ -49,7 +53,7 @@ export function TopBar() {
   return (
     <header
       data-page-owns-head={pageOwnsHead || undefined}
-      className={cn("sticky z-30 flex shrink-0 items-center gap-2 border-b border-line bg-paper/80 px-4 backdrop-blur-md", pageOwnsHead && "max-md:hidden")}
+      className={cn("sticky z-30 flex shrink-0 items-center gap-2 border-b border-line bg-paper px-4 md:bg-paper/80 md:backdrop-blur-md", pageOwnsHead && "max-md:hidden")}
       style={{ top: 0, paddingTop: "env(safe-area-inset-top, 0px)", minHeight: "calc(3.5rem + env(safe-area-inset-top, 0px))" }}
     >
       {/* Hidden <= 1023px: the rail is forced from `md` to 1023 (D67) and a phone has no drawer (bottom nav + More). */}

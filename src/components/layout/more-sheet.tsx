@@ -6,6 +6,7 @@ import { Check, ChevronLeft, ChevronRight, LogOut, User } from "lucide-react";
 import { BottomSheet, BottomSheetItem, BottomSheetSeparator } from "@/components/ui/bottom-sheet";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { useNavItems } from "@/hooks/use-nav-items";
+import { usePrefetchOnMount } from "@/hooks/use-route-prefetch";
 import { useOrgSwitch } from "@/hooks/use-org-switch";
 import { useProfile } from "@/hooks/use-profile";
 import { useSession, signOut, useActiveOrganization } from "@/lib/auth-client";
@@ -178,6 +179,9 @@ function MoreGroups({ onDrill }: { onDrill: (row: MoreRow) => void }) {
   const { all } = useNavItems();
   const { data: activeOrg } = useActiveOrganization();
   const groups = useMemo(() => moreSheetGroups(all), [all]);
+  // Mounted only while the sheet is open: warm each row's loading shell so the
+  // tap shows the page skeleton at once (FEATUREDOCS/06, "Instant navigation").
+  usePrefetchOnMount(groups.flatMap((g) => g.rows.map((r) => r.url)));
   return (
     <>
       {groups.map((g) => (

@@ -155,10 +155,10 @@ same endpoint or a fresh one). Reads: `convex/pushSubscriptions.ts`'s `isSubscri
 (self-scoped). Writes: `convex/pushSubscriptionsWrites.ts`'s `subscribeNative`/
 `unsubscribeNative` (`requireSelfScope`, a caller only ever touches their own device's row). UI: `src/hooks/use-push-subscription.ts` +
 a toggle on `/account/notifications` (`Notification.requestPermission()` →
-`PushManager.subscribe()` → store the row). Service worker: `worker/index.ts` — a custom
-source `@ducanh2912/next-pwa` auto-discovers (`customWorkerSrc` default "worker", no config
-change needed) and `importScripts`-es into the generated `public/sw.js`, handling `push` and
-`notificationclick`. VAPID key pair: `scripts/generate-vapid-keys.mts` (`pnpm run
+`PushManager.subscribe()` → store the row). Service worker: `worker/push.ts`, imported by the
+Serwist worker source `worker/sw.ts` (FEATUREDOCS/19, "Service worker"), handling `push` and
+`notificationclick`. (Until 2026-12 this was next-pwa's `customWorkerSrc`, which the
+Turbopack build never compiled, so production served no worker and no push could arrive.) VAPID key pair: `scripts/generate-vapid-keys.mts` (`pnpm run
 vapid:generate`) — plain Node `crypto` EC P-256 key pair, base64url-encoded; **no new
 dependency**, since only the SEND side needs a sender library.
 
@@ -166,7 +166,7 @@ dependency**, since only the SEND side needs a sender library.
 table + subscribe/unsubscribe flow + service-worker receive handler are the complete
 deliverable; a server-side sender (a job that signs a Web Push request per subscription row
 and calls the push service, on a `notifications`-table event) is a follow-up big enough to
-deserve its own pass rather than being rushed into an already-large phase. `worker/index.ts`'s
+deserve its own pass rather than being rushed into an already-large phase. `worker/push.ts`'s
 `push` handler has no effect until that sender exists.
 
 ## UX fidelity pass (2026-11-30)

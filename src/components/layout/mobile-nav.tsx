@@ -9,6 +9,7 @@ import { useNavItems } from "@/hooks/use-nav-items";
 import { NAV_ICONS } from "@/components/layout/nav-icons";
 import { MoreSheet } from "@/components/layout/more-sheet";
 import { ShellScan } from "@/components/scanner/shell-scan";
+import { usePrefetchOnMount } from "@/hooks/use-route-prefetch";
 
 // A pending Link navigation triggered by a fast second tap on another bottom-nav
 // item can resolve after the second one has already landed, snapping the user
@@ -143,6 +144,12 @@ export function MobileNav() {
   const [scanOpen, setScanOpen] = useState(false);
   const active = bottomNavActive(pathname);
   const canScan = !!byKey("warehouse");
+  // The three tab routes, fully prefetched once idle (code + payload), so a tab
+  // tap never waits on the server or a chunk download (FEATUREDOCS/06).
+  const tabHrefs = (["home", "jobs", "warehouse"] as const)
+    .map((k) => byKey(k)?.url)
+    .filter((u): u is string => !!u);
+  usePrefetchOnMount(tabHrefs, "full");
 
   return (
     <nav

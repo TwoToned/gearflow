@@ -1,33 +1,18 @@
 import type { NextConfig } from "next";
-import withPWAInit from "@ducanh2912/next-pwa";
+import { withSerwist } from "@serwist/turbopack";
 import { withPostHogConfig } from "@posthog/nextjs-config";
-
-const withPWA = withPWAInit({
-  dest: "public",
-  register: true,
-  // Cache only build-time static assets and the public offline document.
-  cacheOnFrontEndNav: false,
-  aggressiveFrontEndNavCaching: false,
-  cacheStartUrl: false,
-  dynamicStartUrl: false,
-  publicExcludes: ["!sensitive/**"],
-  workboxOptions: {
-    runtimeCaching: [{
-      // NetworkOnly preserves online authentication and never stores documents.
-      // next-pwa attaches its precached /offline fallback only on fetch failure.
-      urlPattern: ({ request, url }) => request.mode === "navigate" && !url.pathname.startsWith("/api/"),
-      handler: "NetworkOnly",
-    }],
-  },
-  disable: process.env.NODE_ENV === "development",
-  fallbacks: {
-    document: "/offline",
-  },
-});
 
 const nextConfig: NextConfig = {
   // Turbopack config (Next.js 16 default bundler)
   turbopack: {},
+  experimental: {
+    // Instant navigation (FEATUREDOCS/06): reuse a prefetched or visited dynamic
+    // route's payload for 3 minutes instead of a server round trip on every tap
+    // (default 0). Safe because (app) pages render no tenant data on the server:
+    // their data comes from Convex on the client. The org switch calls
+    // router.refresh(), which drops this cache.
+    staleTimes: { dynamic: 180 },
+  },
   // Dev-only: allow HMR / dev-resource access when the app is reached via the
   // box hostname (not just localhost). Next 16 blocks cross-origin dev requests
   // by default. Has no effect on production builds. "host.docker.internal" is
@@ -110,7 +95,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-// PostHog MUST wrap outermost: anything wrapping it after (e.g. withPWA) would
+// PostHog MUST wrap outermost: anything wrapping it after (e.g. withSerwist) would
 // return a plain object and drop PostHog's build hooks — no sourcemap upload, no
 // warning either (see github.com/PostHog/posthog-js/issues/3572).
 //
@@ -121,7 +106,9 @@ const nextConfig: NextConfig = {
 // POSTHOG_CLI_ENV_ID are missing — a hard build failure, not a silent skip
 // (R-8.9.2: the old Sentry setup depended on env vars that were never actually
 // wired into the deploy pipeline, so its sourcemap upload silently never ran).
-export default withPostHogConfig(withPWA(nextConfig), {
+// withSerwist only keeps esbuild out of the server bundle; the service worker
+// itself is built by src/app/serwist/[path]/route.ts (FEATUREDOCS/19).
+export default withPostHogConfig(withSerwist(nextConfig), {
   personalApiKey: process.env.POSTHOG_CLI_TOKEN ?? "",
   projectId: process.env.POSTHOG_CLI_ENV_ID,
   host: process.env.NEXT_PUBLIC_POSTHOG_HOST,

@@ -4,6 +4,7 @@ import { ConvexClientProvider } from "@/components/providers/convex-provider";
 import { GoogleMapsProvider } from "@/components/providers/google-maps-provider";
 import { GlobalErrorBoundary } from "@/components/error-boundary";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
+import { ServiceWorkerRegister } from "@/components/providers/service-worker-register";
 import { DomPatch } from "@/components/dom-patch";
 import { OverlayLockReset } from "@/components/overlay-lock-reset";
 import { ChunkReload } from "@/components/chunk-reload";
@@ -63,6 +64,7 @@ export default function RootLayout({
         <GlobalErrorBoundary>
           <OverlayLockReset />
           <ChunkReload />
+          <ServiceWorkerRegister />
           <PostHogProvider>
             <ThemeProvider>
               <GoogleMapsProvider>

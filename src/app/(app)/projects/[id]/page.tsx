@@ -7,10 +7,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { PageMeta } from "@/components/layout/page-meta";
 import { useProjectDetail, refreshProjectDetail } from "@/hooks/use-project-detail";
 import { useMiraPageContext } from "@/hooks/use-mira-page-context";
-import { EquipmentTab } from "@/components/projects/equipment-tab";
-import { PackingTab } from "@/components/projects/packing-tab";
-import { LogisticsTab } from "@/components/projects/logistics/logistics-tab";
-import { TasksNotesTab } from "@/components/projects/tasks-notes/tasks-notes-tab";
 import type { ProjectContextRailProject } from "@/components/projects/project-context-rail";
 import { JobContextRail } from "@/components/projects/job-context-rail";
 import { OverviewTab, type OverviewTabProject } from "@/components/projects/overview/overview-tab";
@@ -26,15 +22,23 @@ import { RequirePermission } from "@/components/auth/require-permission";
 import { FadeIn } from "@/components/ui/motion";
 import { ProjectVersionProvider, useProjectVersionState } from "@/components/projects/project-version-context";
 import { VersionNotTrackedNote } from "@/components/projects/version-not-tracked-note";
-import { VersionsTab } from "@/components/projects/versions/versions-tab";
 import { VersionOverlays } from "@/components/projects/versions/version-overlays";
 import { composeProjectWithVersion } from "@/lib/project-version-compose";
 import { JobHeader, type JobHeaderProject } from "@/components/projects/job-header";
-import { JobEditSheet } from "@/components/projects/job-edit-sheet";
 import { useJobDiscussionCounts } from "@/components/projects/discussion-badge";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { JobTabRow } from "@/components/projects/job-tab-row";
-import { FinanceTabSlot } from "@/components/projects/job-tab-slots";
+import {
+  LazyEquipmentTab as EquipmentTab,
+  LazyPackingTab as PackingTab,
+  LazyLogisticsTab as LogisticsTab,
+  LazyTasksNotesTab as TasksNotesTab,
+  LazyVersionsTab as VersionsTab,
+  LazyFinanceTabSlot as FinanceTabSlot,
+  LazyJobEditSheet as JobEditSheet,
+  usePreloadJobTabs,
+} from "@/components/projects/job-tab-panels";
+import { JOB_EDIT_PARAM } from "@/lib/job-edit-url";
 import { JOB_TAB_KEYS, availableJobTabs, jobTabSection, resolveJobTab, type JobTabKey } from "@/lib/job-tabs";
 
 /** Renders its children above the phone breakpoint only (the phone header hosts them itself). */
@@ -109,6 +113,8 @@ export default function ProjectDetailPage({
   const openDiscussion = useCallback(() => setRequestedTab("discussion"), []);
 
   const { data: project, isLoading } = useProjectDetail(id);
+  // Once the job is on screen, fetch the other tabs' code while idle (FEATUREDOCS/69).
+  usePreloadJobTabs(!isLoading);
   // Opened here, in parallel with the project read, so the header's discussion
   // row is in its final shape on first paint instead of popping in a round trip
   // later and pushing the tabs down (CLS). The badge reads the same subscription.
@@ -350,7 +356,8 @@ export default function ProjectDetailPage({
 
           {/* The ONE Compare sheet and ONE Make-live dialog, for every entry point (R-3.1). */}
           {!isTemplate && orgId && <VersionOverlays />}
-          <JobEditSheet projectId={id} />
+          {/* Lazy (FEATUREDOCS/69): its code loads only once ?edit=1 asks for it. */}
+          {searchParams.get(JOB_EDIT_PARAM) === "1" && <JobEditSheet projectId={id} />}
         </div>
         </ProjectVersionProvider>
       </FadeIn>

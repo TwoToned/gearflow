@@ -36,6 +36,27 @@ the guard if a navigation stalls so the bar never gets stuck. Tapping the
 already-pending or already-active tab is always a no-op. Regression test:
 `src/components/layout/__tests__/mobile-nav.test.tsx`.
 
+**Instant navigation (prefetch, tap skeleton, router cache).**
+Before this, a tap in the app left the old page frozen until the server answered and
+the new route's JS downloaded: every nav item is a plain `<a>` + `router.push` (see
+above for why not `<Link>`), which prefetches nothing, there was no `loading.tsx` in
+`(app)`, and the router cache kept dynamic routes for 0 s. Now:
+- `src/app/(app)/loading.tsx` (list skeleton) and `src/app/(app)/projects/[id]/loading.tsx`
+  (detail skeleton) are the loading boundaries, so a tap paints a skeleton at once.
+  They also let Next.js prefetch a dynamic route's shell.
+- `src/hooks/use-route-prefetch.ts`: `usePrefetchOnIntent(href)` returns a callback that
+  `router.prefetch(href, { kind: "full" })`s once. `NavLink` calls it on pointer enter,
+  touch start and focus, so a desktop hover or the start of a phone tap fetches the page
+  before the click lands. `usePrefetchOnMount(hrefs, kind)` prefetches when the browser is
+  idle (setTimeout fallback for Safari): `MobileNav` its three tabs in full, the More
+  sheet its rows (loading shell only) once opened. Only same-app paths are prefetched.
+- `next.config.ts` `experimental.staleTimes.dynamic = 180`: a visited or prefetched page is
+  reused for 3 minutes when you come back to it (Convex keeps the data live). The org
+  switch (`useOrgSwitch`) calls `router.refresh()` after its push to drop that cache.
+- Cost: each full prefetch is one server request that runs the `(app)` layout (session,
+  org list, Convex token). Prefetch stays on intent for the sidebar's ~20 items for that
+  reason. `page_load` (FEATUREDOCS/61, "Page load timing") measures the result.
+
 **Admin Layout** (`src/app/(admin)/admin/layout.tsx`): Server-side role check + `AdminShell` component with own responsive sidebar
 
 **Auth Layout** (`src/app/(auth)/layout.tsx`): Centered card, no sidebar

@@ -5,6 +5,7 @@
 import { Suspense, useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useReportWebVitals } from "next/web-vitals";
+import { usePageLoadTiming } from "@/hooks/use-page-load-timing";
 import { logger } from "@/lib/logger";
 import { capture, AnalyticsEvent } from "@/lib/analytics";
 import { redactSensitiveUrl, URL_PROPERTIES } from "@/lib/analytics-url";
@@ -144,6 +145,19 @@ function useCaptureWebVitals() {
 }
 
 /**
+ * `page_load`: tap -> new page on screen -> data shown, per hard load and page
+ * switch (FEATUREDOCS/61, "Page load timing"). usePathname needs no Suspense.
+ */
+function PageLoadTimer() {
+  usePageLoadTiming((props) => {
+    void ensureInit().then((ready) => {
+      if (ready) capture(AnalyticsEvent.PageLoad, props);
+    });
+  });
+  return null;
+}
+
+/**
  * Pageview tracker — isolated because useSearchParams() opts the subtree into
  * dynamic rendering and must sit under a Suspense boundary (Next build rule).
  * Keeping it a leaf means the app tree above is never suspended by it.
@@ -170,6 +184,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
       <Suspense fallback={null}>
         <PageViewTracker />
       </Suspense>
+      <PageLoadTimer />
       {children}
     </>
   );

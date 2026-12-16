@@ -44,6 +44,30 @@ switch, and resets on sign-out so a shared device (the warehouse floor PWA) does
 previous user into the next session. The server uses the same keys (below), so client events,
 server errors and the audit export join on one person and one group.
 
+## Page load timing (`page_load`)
+
+One `page_load` event per hard load and per in-app page switch, so PostHog shows how
+long pages take on each device (`$device_type`, `$os` come with every event) and the
+event sits on the session replay timeline. Added because the soft-navigation
+`web_vital` LCP comes only from Chromium: an iPhone sends none.
+
+- Hook: `src/hooks/use-page-load-timing.ts`, mounted once by `PostHogProvider`
+  (`PageLoadTimer`). Pure helpers and their tests: `src/lib/page-load-timing.ts`.
+- Start: the tap (capture-phase `pointerdown`, or Enter) or Back/Forward (`popstate`)
+  that preceded the route change; the browser's navigation start for a hard load. A
+  route change with no tap in the last 10 s (a redirect) is not reported.
+- Properties: `kind` (`hard` | `reload` | `soft` | `back_forward`), `route` (path with
+  id segments as `:id`, e.g. `/projects/:id`), `shell_ms` (start -> the new route is on
+  screen, skeleton or page), `ready_ms` (start -> no `[data-slot="skeleton"]` left inside
+  `main` for two frames, i.e. data shown; null with `timed_out` past 20 s),
+  `skeleton_shown`, `ttfb_ms` (hard loads), `standalone` (installed PWA), `sw_controlled`
+  (a service worker served the page).
+- Dropped when the tab goes hidden mid-measure (a backgrounded phone stops painting)
+  or another navigation starts first.
+- `Skeleton` (`src/components/ui/skeleton.tsx`) carries `data-slot="skeleton"` for this.
+  A page that shows a hand-rolled `animate-pulse` placeholder instead reads as ready early.
+- No PII: route templates only, no ids or query strings.
+
 ## Server
 
 `src/lib/posthog-server.ts` — a `posthog-node` singleton authenticated with the same public

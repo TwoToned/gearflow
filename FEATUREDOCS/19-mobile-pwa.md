@@ -29,9 +29,34 @@ window does not.
 
 ## PWA Configuration
 - Manifest: `public/manifest.json` — `display: standalone`, start URL `/dashboard`, espresso `theme_color`/`background_color` (`#141210`). Icons: 192/384/512 (`purpose: any`, the R mark in cream on an RVLT-red rounded tile) + a full-bleed `icon-512-maskable.png`; `apple-touch-icon.png` (180, full-bleed) and `src/app/favicon.ico` use the same artwork. Source SVG: `public/icons/icon.svg` (DESIGN.md §19.1 of rvlt-designlanguage v1.2.0).
-- Service worker via `@ducanh2912/next-pwa`
+- Service worker: see "Service worker" below.
 - Offline page: `src/app/offline/page.tsx`
 - Meta: `apple-mobile-web-app-capable: yes`, `statusBarStyle: default` (was `black-translucent` until 2026-12-16: a translucent bar draws the page under the status bar, and iOS lays its own top-edge blur over that strip, which made the top bar's title and icons hazy in the installed app). `themeColor` is the app's paper per scheme (`#F4EEE1` light, `#141210` dark). iOS reads the status-bar style when the app is added to the Home Screen, so an installed copy may need removing and re-adding to pick it up.
+
+## Service worker
+Built by Serwist (`@serwist/turbopack`): `src/app/serwist/[path]/route.ts` bundles
+`worker/sw.ts` with esbuild at `next build` and serves it, statically, at `/serwist/sw.js`
+(header `Service-Worker-Allowed: /`), registered with scope `/` after page load by
+`ServiceWorkerRegister` (`src/components/providers/service-worker-register.tsx`, mounted in
+`src/app/layout.tsx`, off in development). Not Serwist's `SerwistProvider`: it would add
+`@serwist/window` to every first load and caches visited pages by default. It replaced `@ducanh2912/next-pwa`, a webpack
+plugin: under the Turbopack build it emitted nothing, so production had no worker.
+
+- **Precache:** the build's `/_next/static` JS and CSS, the Latin font subsets, the manifest,
+  the login sticker and `/offline` (about 3.5 MB gzip on a fresh install; after that a deploy
+  downloads only the chunks whose hashed names changed, in the background). A page's code
+  then comes from the phone, not the network. Only files the middleware serves without a
+  session are listed, so an install that starts on `/login` can't fail on a redirect.
+- **Never stored:** pages, RSC payloads, API and Convex traffic. Navigations are
+  `NetworkOnly` with navigation preload and fall back to `/offline` only on a network error.
+  Signed-in data must not outlive a sign-out on a shared device.
+- **Updates:** `skipWaiting` + `clientsClaim`; old precaches are removed on activate. A tab
+  still running the previous build that asks for a chunk that is gone gets `ChunkReload`'s
+  reload.
+- **Push and cleanup:** `worker/push.ts` (push, notificationclick, removing caches that older
+  next-pwa workers created).
+- `src/middleware.ts` exempts exactly `/serwist/sw.js` (tested in
+  `src/middleware-static-resources.test.ts`).
 
 ## iOS PWA Viewport Fix (`src/app/globals.css`)
 With `viewport-fit: cover` + `black-translucent`, iOS pushed content into the status bar but didn't extend viewport height, leaving a bottom gap. The rule stays (with `default`, `env(safe-area-inset-top)` is 0 and it is a no-op):

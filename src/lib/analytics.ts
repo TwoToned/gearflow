@@ -23,6 +23,11 @@ export const AnalyticsEvent = {
   // server actions). QueueLag -> T-P7 (webhook queue lag, R-9.10/#623),
   // emitted by src/lib/queue-lag-timing.ts.
   WebVital: "web_vital",
+  // PageLoad -> T-7 follow-up (FEATUREDOCS/61 "Page load timing"): one event per
+  // hard load and per in-app page switch, timing tap -> new page on screen ->
+  // no skeletons left. Works on iPhone, which sends no soft-navigation
+  // web_vital. Emitted by src/hooks/use-page-load-timing.ts.
+  PageLoad: "page_load",
   SlowQuery: "slow_query",
   ConvexOpLatency: "convex_op_latency",
   QueueLag: "queue_lag",

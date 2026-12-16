@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { ConvexReactClient, ConvexProviderWithAuth } from "convex/react";
 import { logger } from "@/lib/logger";
 import { ConvexQueryCacheProvider } from "convex-helpers/react/cache";
+import { ServerQueryCacheScope } from "@/components/providers/server-query-cache-scope";
 import { authClient, useActiveOrganization } from "@/lib/auth-client";
 import { fetchConvexAccessToken } from "@/lib/convex-token-fetch";
 import {
@@ -141,7 +142,12 @@ export function ConvexClientProvider({
         "[convex] NEXT_PUBLIC_CONVEX_URL is not set — Convex provider is inert.",
       );
     }
-    return <>{children}</>;
+    return (
+      <>
+        <ServerQueryCacheScope />
+        {children}
+      </>
+    );
   }
 
   return (
@@ -150,6 +156,7 @@ export function ConvexClientProvider({
         expiration={CACHE_EXPIRATION_MS}
         maxIdleEntries={CACHE_MAX_IDLE_ENTRIES}
       >
+        <ServerQueryCacheScope />
         {children}
       </ConvexQueryCacheProvider>
     </ConvexProviderWithAuth>

@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { useServerQuery } from "./use-server-query";
+import { resetServerQueryCacheForTests, setServerQueryScope } from "@/lib/server-query-cache";
+
+afterEach(() => resetServerQueryCacheForTests());
 
 describe("useServerQuery", () => {
   it("fetches on mount and exposes the resolved data", async () => {
@@ -117,5 +120,47 @@ describe("useServerQuery", () => {
     await waitFor(() => expect(result.current.data).toBe(1));
     act(() => result.current.refetch());
     await waitFor(() => expect(result.current.data).toBe(2));
+  });
+
+  it("shows the cached result at once on remount, then swaps in the fresh read", async () => {
+    let n = 0;
+    const queryFn = async () => `v${++n}`;
+    const first = renderHook(() => useServerQuery({ queryKey: ["revisit"], queryFn }));
+    await waitFor(() => expect(first.result.current.data).toBe("v1"));
+    first.unmount();
+
+    const second = renderHook(() => useServerQuery({ queryKey: ["revisit"], queryFn }));
+    // No loading flash: the last result is there on the first render.
+    expect(second.result.current.isLoading).toBe(false);
+    expect(second.result.current.data).toBe("v1");
+    // The background read lands and replaces it.
+    await waitFor(() => expect(second.result.current.data).toBe("v2"));
+  });
+
+  it("never shows a cached result across a user or org change", async () => {
+    setServerQueryScope("user-1:org-a");
+    const first = renderHook(() => useServerQuery({ queryKey: ["prefs"], queryFn: async () => "org-a data" }));
+    await waitFor(() => expect(first.result.current.data).toBe("org-a data"));
+    first.unmount();
+
+    setServerQueryScope("user-1:org-b");
+    const second = renderHook(() => useServerQuery({ queryKey: ["prefs"], queryFn: async () => "org-b data" }));
+    expect(second.result.current.isLoading).toBe(true);
+    expect(second.result.current.data).toBeUndefined();
+    await waitFor(() => expect(second.result.current.data).toBe("org-b data"));
+  });
+
+  it("does not cache a read that started before the scope changed", async () => {
+    setServerQueryScope("user-1:org-a");
+    let resolve!: (v: string) => void;
+    const gate = new Promise<string>((r) => (resolve = r));
+    const first = renderHook(() => useServerQuery({ queryKey: ["slow"], queryFn: () => gate }));
+    setServerQueryScope("user-1:org-b");
+    await act(async () => resolve("org-a data"));
+    first.unmount();
+
+    const second = renderHook(() => useServerQuery({ queryKey: ["slow"], queryFn: async () => "org-b data" }));
+    expect(second.result.current.data).toBeUndefined();
+    await waitFor(() => expect(second.result.current.data).toBe("org-b data"));
   });
 });

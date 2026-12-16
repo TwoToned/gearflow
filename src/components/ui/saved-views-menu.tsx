@@ -49,6 +49,8 @@ export interface SavedViewsUrlMode {
   normalize: (config: SavedViewConfig) => SavedViewConfig;
   builtIns: { id: string; name: string; config: SavedViewConfig }[];
   isPristine: boolean;
+  /** Told the stored default (normalised) whenever the views load or change; null when none. */
+  onDefaultKnown?: (config: SavedViewConfig | null) => void;
 }
 
 interface Props {
@@ -263,8 +265,21 @@ function useViewMutations(tableId: string, onSaved: (view: SavedTableView) => vo
   return { createMut, updateMut, deleteMut, defaultMut };
 }
 
+/** Report the stored default to the list (URL mode), so a later open can start in it. */
+function useReportDefault(views: MenuView[], isLoading: boolean, urlMode: SavedViewsUrlMode | undefined) {
+  const onDefaultKnown = urlMode?.onDefaultKnown;
+  const def = views.find((v) => v.isDefault)?.config ?? null;
+  const key = def ? JSON.stringify(def) : "";
+  useEffect(() => {
+    if (!isLoading) onDefaultKnown?.(def);
+    // `key` stands for `def`; the callback is read when the default changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading, key]);
+}
+
 export function SavedViewsMenu({ tableId, currentConfig, applyConfig, onResetPreferences, urlMode }: Props) {
   const { views, isLoading } = useStoredViews(tableId, urlMode?.normalize);
+  useReportDefault(views, isLoading, urlMode);
   const builtIns = urlMode?.builtIns;
 
   // Which view is "active" (last applied). In URL mode the URL is the truth, so a view whose

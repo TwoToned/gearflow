@@ -30,6 +30,22 @@ domain entity means adding a Convex table + `*Writes.ts` mutations, not a Prisma
   the `useAuthedQuery` wrapper (`src/hooks/use-authed-query.ts`), authenticated with
   the end-user's Better Auth token and scoped to the caller's org. Reads are
   live-updating — no manual invalidation, no SSE, no React Query for domain data.
+- **Page switches reuse the last result (2026-12).** Leaving a page and coming back
+  renders what it showed at once, and the live data swaps in behind it:
+  - Reactive reads go through `useQuery` from `convex-helpers/react/cache/hooks`
+    (`useAuthedQuery` does this). `ConvexQueryCacheProvider` (`convex-provider.tsx`)
+    keeps an unmounted subscription alive for 5 minutes (250 idle entries max), so
+    a revisit with the same args hits a live subscription. Don't import `useQuery`
+    from `convex/react` for a page read; per-keystroke search is the exception.
+  - The args must match on the revisit. `useStableNow()` shares one clock snapshot
+    across mounts for up to `STABLE_NOW_REUSE_MS` (5 min, the same window); a
+    per-mount `Date.now()` gave every `now`-keyed query (Jobs list, segment counts,
+    dashboard lists) a new key, so they reloaded on every visit.
+  - Server-action reads (`useServerQuery`) keep their last result per key in
+    `src/lib/server-query-cache.ts` and show it while the read re-runs. Entries are
+    scoped to the signed-in user and active org (`ServerQueryCacheScope`, mounted in
+    `convex-provider.tsx`): a sign-out or org switch empties the cache, and a read
+    that started under an older scope is never stored. Memory only, 300 entries.
 - **Non-browser server contexts** (PDF generation, public API routes, email senders)
   can't hold a user session, so they read Convex through the `src/lib/*-read.ts`
   service helpers using a **service token** (e.g. `project-line-item-read.ts`,

@@ -3,8 +3,16 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { useServerQuery } from "./use-server-query";
 import { resetServerQueryCacheForTests, setServerQueryScope } from "@/lib/server-query-cache";
+import {
+  deviceReadCacheIdleForTests,
+  readDeviceCache,
+  resetDeviceReadCacheForTests,
+} from "@/lib/device-read-cache";
 
-afterEach(() => resetServerQueryCacheForTests());
+afterEach(() => {
+  resetServerQueryCacheForTests();
+  resetDeviceReadCacheForTests(null);
+});
 
 describe("useServerQuery", () => {
   it("fetches on mount and exposes the resolved data", async () => {
@@ -162,5 +170,34 @@ describe("useServerQuery", () => {
     const second = renderHook(() => useServerQuery({ queryKey: ["slow"], queryFn: async () => "org-b data" }));
     expect(second.result.current.data).toBeUndefined();
     await waitFor(() => expect(second.result.current.data).toBe("org-b data"));
+  });
+});
+
+describe("useServerQuery device copy", () => {
+  it("shows the result saved on the device until its own read lands", async () => {
+    const backend = {
+      read: async () => ({
+        scope: "u1:o1",
+        entries: [['s:["counts"]', { v: { n: 1 }, t: Date.now(), n: 10 }]] as Array<
+          [string, { v: unknown; t: number; n: number }]
+        >,
+      }),
+      write: async () => {},
+      reset: async () => {},
+    };
+    resetDeviceReadCacheForTests(backend);
+    await act(async () => {
+      setServerQueryScope("u1:o1");
+      await deviceReadCacheIdleForTests();
+    });
+    let resolve: (v: { n: number }) => void = () => {};
+    const { result } = renderHook(() =>
+      useServerQuery({ queryKey: ["counts"], queryFn: () => new Promise<{ n: number }>((r) => (resolve = r)) }),
+    );
+    expect(result.current.data).toEqual({ n: 1 });
+    expect(result.current.isLoading).toBe(false);
+    await act(async () => resolve({ n: 2 }));
+    expect(result.current.data).toEqual({ n: 2 });
+    expect(readDeviceCache("s", '["counts"]')).toEqual({ n: 2 });
   });
 });

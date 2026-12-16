@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useSyncExternalStore } from "react";
 import { useConvexAuth } from "convex/react";
 import type { OptionalRestArgsOrSkip } from "convex/react";
 // Phase 0: use the CACHE package's useQuery (keep-alive across navigation) rather
@@ -7,7 +8,26 @@ import type { OptionalRestArgsOrSkip } from "convex/react";
 // but only these hooks read it, so the default hooks left this cache inert.
 // Signature is identical, so it stays a drop-in and auth-gating below is unchanged.
 import { useQuery } from "convex-helpers/react/cache/hooks";
-import type { FunctionReference } from "convex/server";
+import { getFunctionName, type FunctionReference } from "convex/server";
+import { readDeviceCache, subscribeDeviceReadCache, writeDeviceCache } from "@/lib/device-read-cache";
+
+/**
+ * The device-copy key for a query: function name + args. A `now` arg (the
+ * `useStableNow` snapshot) is left out, so the copy saved last time still
+ * matches when the app reopens with a new snapshot. null = skipped or unkeyable.
+ */
+function deviceKey(query: FunctionReference<"query">, args: unknown): string | null {
+  if (args === "skip") return null;
+  try {
+    const rest =
+      args && typeof args === "object" && "now" in args
+        ? Object.fromEntries(Object.entries(args).filter(([k]) => k !== "now"))
+        : (args ?? {});
+    return `${getFunctionName(query)}|${JSON.stringify(rest)}`;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Auth-gated drop-in for Convex's `useQuery` — holds the subscription until the
@@ -50,6 +70,14 @@ import type { FunctionReference } from "convex/server";
  * it has a token.
  *
  * Signature is identical to `useQuery`, so it is a literal drop-in.
+ *
+ * ## Saved on the device
+ *
+ * Each live result is also saved on the device (`device-read-cache`, scoped to
+ * the user + org). Until the live result arrives, the saved one is returned, so
+ * a page opened after the app was closed shows its last data straight away
+ * (also while the token is still attaching); the live result then replaces it.
+ * A `null` result is not saved.
  */
 export function useAuthedQuery<Query extends FunctionReference<"query">>(
   query: Query,
@@ -57,5 +85,15 @@ export function useAuthedQuery<Query extends FunctionReference<"query">>(
 ): Query["_returnType"] | undefined {
   const { isAuthenticated } = useConvexAuth();
   const skip = ["skip"] as unknown as OptionalRestArgsOrSkip<Query>;
-  return useQuery(query, ...(isAuthenticated ? args : skip));
+  const live = useQuery(query, ...(isAuthenticated ? args : skip)) as Query["_returnType"] | undefined;
+  const key = deviceKey(query, args[0]);
+  const saved = useSyncExternalStore(
+    subscribeDeviceReadCache,
+    () => (key ? readDeviceCache<Query["_returnType"]>("c", key) : undefined),
+    () => undefined,
+  );
+  useEffect(() => {
+    if (key && live !== undefined) writeDeviceCache("c", key, live);
+  }, [key, live]);
+  return live !== undefined ? live : saved;
 }

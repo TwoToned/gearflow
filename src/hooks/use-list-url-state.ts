@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { defaultViewQueryFor } from "@/lib/list-default-view";
+import { defaultViewQueryFor, subscribeDefaultViews } from "@/lib/list-default-view";
 import {
   hasNoListParams,
   listParamKeys,
@@ -33,26 +33,30 @@ function withDefault(raw: string, query: string): string {
 }
 
 /**
- * The saved default view, applied before the first render: when the list opens with no
- * list params and its default is already known (`list-default-view`), the state IS the
- * default from the start and the URL is brought in line with a `replace` (no extra Back
- * step). Only on mount: once the URL carries list params, or the user clears them
- * ("Clear view"), the URL alone is the state again.
+ * The saved default view, applied as the list opens: while the list has no list params
+ * and its default is known (`list-default-view`, in memory or from the device copy),
+ * the state IS the default and the URL is brought in line with a `replace` (no extra
+ * Back step). Known at mount, it is in place from the first render; loaded from the
+ * device a moment later (a cold open), it applies then, before the rows come. Once the
+ * URL has carried list params (ours, or a link), the URL alone is the state again, so
+ * "Clear view" doesn't bring the default back. Server render: never (no device copy).
  */
 function useDefaultOnOpen(spec: ListUrlSpec, raw: string, pathname: string, router: ReturnType<typeof useRouter>): string {
-  const [pending, setPending] = useState(() =>
-    hasNoListParams(new URLSearchParams(raw), spec) ? defaultViewQueryFor(spec) || null : null,
+  const known = useSyncExternalStore(
+    subscribeDefaultViews,
+    () => defaultViewQueryFor(spec) || null,
+    () => null,
   );
   const pristine = hasNoListParams(new URLSearchParams(raw), spec);
-  // The URL now has list params (ours, or a link the user followed): the default is done.
-  if (pending !== null && !pristine) setPending(null);
-  const href = pending !== null ? `${pathname}?${withDefault(raw, pending)}` : null;
+  const [done, setDone] = useState(false);
+  if (!done && !pristine) setDone(true);
+  const apply = !done && pristine ? known : null;
   useEffect(() => {
-    if (href) router.replace(href, { scroll: false });
-    // Once, on open: later clears must not bring the default back.
+    if (apply !== null) router.replace(`${pathname}?${withDefault(raw, apply)}`, { scroll: false });
+    // Once per default to apply; the URL change then marks it done.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return pending !== null && pristine ? withDefault(raw, pending) : raw;
+  }, [apply]);
+  return apply !== null ? withDefault(raw, apply) : raw;
 }
 
 /**

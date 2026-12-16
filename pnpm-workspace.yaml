@@ -73,8 +73,9 @@
 #   body-parser            (express 5, via @modelcontextprotocol/sdk)  >=2.0.0 <2.4.0 —
 #                          GHSA-27r3-jxmh-p828, DoS via trailing bytes after a
 #                          compressed request body (2026-10-28 audit).
-#   vite                   (vitest, test tooling only)  >=8.0.0 <8.1.6 — high advisory
-#                          (2026-10-28 audit). Held to the 8.1 minor (~8.1.6) so test
+#   vite                   (vitest, test tooling only)  >=8.0.0 <8.1.7 — high advisory
+#                          (2026-10-28 audit), then critical GHSA-p4f5-76q4-ffq7, dev
+#                          server RCE (2026-12-16 audit). Held to the 8.1 minor (~8.1.7) so test
 #                          tooling does not jump to 8.3 as a side effect of a security fix.
 #                          Re-bumping it: pnpm will not move an already-locked vite for the
 #                          range form alone — set the override to the exact version, run
@@ -115,7 +116,7 @@ overrides:
   undici@>=8.0.0 <8.12.2: '>=8.12.2 <9'
   dompurify@<3.4.17: '>=3.4.17 <4'
   body-parser@>=2.0.0 <2.4.0: '>=2.4.0 <3'
-  vite@>=8.0.0 <8.1.6: '>=8.1.6 <8.2.0'
+  vite@>=8.0.0 <8.1.7: '>=8.1.7 <8.2.0'
   zod@<4.6.6: '>=4.6.6 <5'
   systeminformation@<5.33.16: '>=5.33.16 <6'
   # effect (prisma>@prisma/config, and RHF resolvers' optional peer) <=3.22.0 —

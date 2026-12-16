@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { readDeviceCache, subscribeDeviceReadCache } from "@/lib/device-read-cache";
 import {
   currentServerQueryScope,
   readServerQueryCache,
@@ -37,6 +38,8 @@ import {
  * and active org, `src/lib/server-query-cache.ts`) is shown at once when a
  * component mounts again, and the read re-runs in the background and swaps the
  * fresh result in. So a page you come back to doesn't blank while it refetches.
+ * After the app was closed, the device copy of that result (`device-read-cache`)
+ * plays the same part until the first read lands.
  *
  * Lives in src/hooks (NOT convex/) like the other migration hooks. See
  * FEATUREDOCS/54.
@@ -76,14 +79,27 @@ function deriveView<T>(
   result: { fetchedKey: string | null; data: T | undefined; error: Error | null },
   keyStr: string,
   enabled: boolean,
+  saved: T | undefined,
 ): Pick<ServerQueryResult<T>, "data" | "error" | "isLoading"> {
   const isCurrent = result.fetchedKey === keyStr;
-  const cached = enabled && !isCurrent ? readServerQueryCache<T>(keyStr) : undefined;
+  const cached =
+    enabled && !isCurrent
+      ? (readServerQueryCache<T>(keyStr) ?? (saved !== undefined ? { data: saved } : undefined))
+      : undefined;
   return {
     data: isCurrent ? result.data : cached?.data,
     error: isCurrent ? result.error : null,
     isLoading: enabled && !isCurrent && !cached,
   };
+}
+
+/** The device copy of a key's result (after a cold reopen); re-read when it finishes loading. */
+function useSavedResult<T>(keyStr: string, enabled: boolean): T | undefined {
+  return useSyncExternalStore(
+    subscribeDeviceReadCache,
+    () => (enabled ? readDeviceCache<T>("s", keyStr) : undefined),
+    () => undefined,
+  );
 }
 
 export function useServerQuery<T>({
@@ -167,7 +183,8 @@ export function useServerQuery<T>({
     };
   }, [enabled, refetchInterval]);
 
-  const { data, error, isLoading } = deriveView(result, keyStr, enabled);
+  const saved = useSavedResult<T>(keyStr, enabled);
+  const { data, error, isLoading } = deriveView(result, keyStr, enabled, saved);
   const refetch = useCallback(() => setReloadNonce((n) => n + 1), []);
 
   return { data, isLoading, error, refetch };

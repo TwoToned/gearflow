@@ -3,6 +3,7 @@ import { createAuthClient } from "better-auth/react";
 import { organizationClient, twoFactorClient, adminClient } from "better-auth/client/plugins";
 import { passkeyClient } from "@better-auth/passkey/client";
 import { ssoClient } from "@better-auth/sso/client";
+import { clearDeviceReadCache } from "@/lib/device-read-cache";
 
 export const authClient = createAuthClient({
   // In the browser, always talk to the origin that actually served the page.
@@ -31,7 +32,11 @@ export const authClient = createAuthClient({
 
 export const signIn = authClient.signIn;
 export const signUp = authClient.signUp;
-export const signOut = authClient.signOut;
+/** Signing out also wipes the on-device copy of this user's reads (`device-read-cache`). */
+export const signOut = ((...args: Parameters<typeof authClient.signOut>) => {
+  clearDeviceReadCache();
+  return authClient.signOut(...args);
+}) as typeof authClient.signOut;
 export const useSession = authClient.useSession;
 export const organization = authClient.organization;
 export const useListOrganizations = authClient.useListOrganizations;

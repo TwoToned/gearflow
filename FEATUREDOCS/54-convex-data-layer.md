@@ -51,8 +51,28 @@ domain entity means adding a Convex table + `*Writes.ts` mutations, not a Prisma
     the server-query cache), and `useListUrlState` starts in it on the first render when
     the URL has no list params, then `router.replace`s the URL once. Before this the list
     showed its plain state and switched to the default after the views loaded, so rows,
-    filters and statuses jumped on every open. The very first open in a tab still waits
-    for the views to load (nothing is remembered yet); "Clear view" never brings it back.
+    filters and statuses jumped on every open. "Clear view" never brings it back.
+- **Reopening the app shows the last data (2026-12).** `src/lib/device-read-cache.ts`
+  saves the last result of each read on the device (IndexedDB), under the three caches
+  above, so a cold PWA launch shows what each page showed last time while the live
+  data loads:
+  - `useAuthedQuery` saves each live result (key: function name + args, without a
+    `now` arg) and returns the saved one until the live one arrives, also while the
+    token is still attaching. `useServerQuery` and `list-default-view` do the same
+    for server-action reads and default views, so lists open straight into their
+    default on the first launch too (applied when the copy loads, before the rows).
+  - Scope: the same `user:org` string. The (app) layout passes it from its server
+    render (`ReadCacheScopePrimer`, `primeServerQueryScope`) so the copy can be used
+    before the browser's session request returns; `ServerQueryCacheScope` only sets
+    the scope once the session and org have settled. A stored copy is served only to
+    the scope that wrote it; any other scope, a signed-out session or `signOut()`
+    wipes it first.
+  - Bounds: 300 entries, 256 KB each, 6 MB in all, a week old at most. `null` results
+    are not saved. Reads use `useSyncExternalStore` with an empty server snapshot, so
+    hydration never sees the copy. Writes are batched and flushed when the app goes to
+    the background. No IndexedDB (private mode, tests) means memory only.
+  - Caveat: until the live result lands, a page can show data up to a week old. Live
+    data replaces it within the first round trip, and writes still go to the server.
 - **Non-browser server contexts** (PDF generation, public API routes, email senders)
   can't hold a user session, so they read Convex through the `src/lib/*-read.ts`
   service helpers using a **service token** (e.g. `project-line-item-read.ts`,

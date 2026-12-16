@@ -365,6 +365,20 @@ double-booking stays `reservationConflicts.projectConflicts`, blocking
 discussions stay `getProjectBlockingSummary`. Stale auto-pricing stays the
 Finance tab's `StalePricingBanner` and is deliberately not a readiness row.
 
+## Code-split tabs
+
+The job page (`src/app/(app)/projects/[id]/page.tsx`) ships with Overview, the header and
+the rail. Every other tab (Equipment, Packing, Logistics, Finance, Tasks & notes, Versions)
+and the `?edit=1` sheet come from `src/components/projects/job-tab-panels.tsx`, each a
+`next/dynamic` chunk with a `Skeleton` placeholder. Before this the page imported all of
+them, about 4 MB of source (Equipment alone 2.7 MB), so a phone downloaded and parsed every
+tab before it could show Overview: Android soft navigations to a job measured p50 1.65 s
+against 0.25 s on desktop (PostHog, Dec 2026).
+
+`usePreloadJobTabs` fetches all those chunks once the job has loaded and the browser is
+idle (skipped under Save-Data), so switching tabs rarely waits. The edit sheet mounts only
+while `?edit=1` is on the URL. Overview stays static because it is the default tab.
+
 ## Related
 
 ### UX fidelity pass (2026-11-30)

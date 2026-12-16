@@ -77,6 +77,13 @@ next to an `ink` title and ⋯, and the bell's `0` was also at 50% opacity, so t
 now `ink`; a phone hides the bell's count at zero (`header-icons.jpg`, before | after). The only other muted glyph in a
 phone header is the job page's lock, a quiet status marker kept on purpose; record heads' ⋯ was already `ink`.
 
+**Follow-up 2, 2026-12-16 (owner, iPhone home-screen app): the header still read soft.** After the colour fix the title
+and icons still looked faded beside the page heading. The bar was `bg-paper/80 backdrop-blur-md`; iOS WebKit draws a
+`backdrop-filter` element as its own composited layer and its text and glyphs render softer. On a phone `<main>` is its
+own scroller under the bar, so nothing ever passes behind it: the phone bar is now opaque with no blur (desktop keeps
+the frosted bar). It was the only `backdrop-filter` in the phone chrome (the lightbox overlay aside). Not verifiable in
+this sandbox's Chromium, which shows no difference; it needs a check on the iPhone.
+
 ## Checked and passing (no change)
 
 - **Sideways overflow:** the document never scrolls sideways (`scrollWidth − clientWidth` = 0) on any of the 41

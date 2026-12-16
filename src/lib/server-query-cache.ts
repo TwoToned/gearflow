@@ -9,8 +9,10 @@
  * scope, not the key, is what stops one org's or one user's result showing under
  * another: a scope change drops every entry, and a read that started under an
  * older scope is never stored. Bounded (LRU) so a long session can't grow it
- * without limit. Memory only: nothing here outlives the tab.
+ * without limit. Each result is also saved on the device under the same scope
+ * (`device-read-cache`), so a cold reopen of the app can show it too.
  */
+import { setDeviceCacheScope, writeDeviceCache } from "@/lib/device-read-cache";
 
 const MAX_ENTRIES = 300;
 
@@ -22,6 +24,16 @@ export function setServerQueryScope(next: string): void {
   if (next === scope) return;
   scope = next;
   entries.clear();
+  setDeviceCacheScope(next);
+}
+
+/**
+ * The scope the (app) layout's server render saw, set before the session has loaded
+ * in the browser so a cold open can use the device copy at once. Ignored once the
+ * session has set a scope (the session is the authority from then on).
+ */
+export function primeServerQueryScope(next: string): void {
+  if (scope === "") setServerQueryScope(next);
 }
 
 export function currentServerQueryScope(): string {
@@ -41,6 +53,7 @@ export function readServerQueryCache<T>(key: string): { data: T } | undefined {
 /** Store a result fetched under `forScope`; dropped if the scope has moved on since. */
 export function writeServerQueryCache(forScope: string, key: string, data: unknown): void {
   if (forScope !== scope) return;
+  writeDeviceCache("s", key, data, forScope);
   entries.delete(key);
   entries.set(key, { data });
   if (entries.size > MAX_ENTRIES) {

@@ -15,6 +15,7 @@ import { MiraPanelHost } from "@/components/mira/mira-launcher";
 import { getSession } from "@/lib/auth-server";
 import { auth } from "@/lib/auth";
 import { ConvexTokenPrimer } from "@/components/providers/convex-token-primer";
+import { ReadCacheScopePrimer } from "@/components/providers/read-cache-scope-primer";
 import { getMyOrganizations, hasOnlyArchivedMemberships } from "@/server/public-org";
 import { OrgActivator } from "@/components/providers/org-activator";
 import { PostHogIdentify } from "@/components/providers/posthog-identify";
@@ -59,6 +60,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <MiraContextProvider>
               <MiraPanelHost />
               <ConvexTokenPrimer token={convexToken} />
+              <ReadCacheScopePrimer scope={readCacheScope(session)} />
               <OrgActivator />
               <PostHogIdentify />
               <DynamicFavicon />
@@ -81,6 +83,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
      </ScanTargetProvider>
     </div>
   );
+}
+
+/** The `user:org` scope of the browser read caches, as the session has it (server-query-cache.ts). */
+function readCacheScope(session: { user: { id: string }; session: object }): string {
+  const orgId = (session.session as { activeOrganizationId?: string | null }).activeOrganizationId;
+  return `${session.user.id}:${orgId ?? ""}`;
 }
 
 async function mintConvexToken(): Promise<string | null> {

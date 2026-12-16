@@ -18,7 +18,7 @@
 | Storage | Convex file storage (`_storage`) | Per-org access records; `storage.ts` keeps S3-era API names |
 | Email | Resend SDK | Invitations, password reset, notifications |
 | Icons | lucide-react | 180+ icons, dynamic icon component |
-| PWA | @ducanh2912/next-pwa | Offline fallback, service worker |
+| PWA | @serwist/turbopack + serwist | Service worker: precached build assets, offline fallback, push (FEATUREDOCS/19) |
 | Toast | Sonner | `toast.success()`, `toast.error()` |
 | Themes | next-themes | Dark mode default, `ThemeProvider` |
 
@@ -38,7 +38,7 @@ PASSKEY_RP_ID             # WebAuthn relying party ID (e.g. localhost, rvlt.app)
 ```
 
 ## Key Config Files
-- `next.config.ts` — Turbopack, PWA config via `@ducanh2912/next-pwa`
+- `next.config.ts` — Turbopack, `withSerwist` (service worker built by `src/app/serwist/[path]/route.ts`)
 - `convex/schema.ts` — Domain database schema (100+ tables) — the primary schema
 - `prisma/schema.prisma` — Better Auth + activity-log schema only (16 models)
 - `public/manifest.json` — PWA manifest (standalone, icons, theme)

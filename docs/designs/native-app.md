@@ -28,10 +28,10 @@ keeps the web app as the one product and makes native a set of optional, swappab
 
 | Area | Today |
 |---|---|
-| Install | PWA: `public/manifest.json`, `@ducanh2912/next-pwa` service worker, `/offline` page |
+| Install | PWA: `public/manifest.json`, Serwist service worker (`/serwist/sw.js`), `/offline` page |
 | Scanning | ZXing-C++ WASM (`src/lib/barcode/`), one engine on every platform; works in iOS standalone; **torch and zoom absent on iOS** (WebKit exposes neither) |
 | Scan routing | `useScanTarget` registry (`src/components/scanner/scan-target.tsx`); shell falls back to `scanLookup.resolve` |
-| Push | Plumbing only: VAPID sender `src/lib/web-push.ts`, SW handler `worker/index.ts`, `pushSubscriptions` table, `usePushSubscription`. **No feature sends a push** (the follow-up push was removed with the follow-up engine) |
+| Push | Plumbing only: VAPID sender `src/lib/web-push.ts`, SW handler `worker/push.ts`, `pushSubscriptions` table, `usePushSubscription`. **No feature sends a push** (the follow-up push was removed with the follow-up engine) |
 | Offline | Narrow: the service worker caches build assets + the `/offline` page only (documents are `NetworkOnly` on purpose, for auth). The warehouse scan intake is already durable on the device (`src/lib/scan-intake.ts` + `convex/scanIntake.ts`: deploy / return / prep scans saved locally, replayed and reviewed later). Every other screen needs a connection |
 | RVLT Binder | Same model as Flow: an installable PWA (`vite-plugin-pwa`) that is offline-first via PowerSync (local SQLite synced from Postgres). Not a store app |
 

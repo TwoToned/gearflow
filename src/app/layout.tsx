@@ -4,6 +4,7 @@ import { ConvexClientProvider } from "@/components/providers/convex-provider";
 import { GoogleMapsProvider } from "@/components/providers/google-maps-provider";
 import { GlobalErrorBoundary } from "@/components/error-boundary";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
+import { SerwistProvider } from "@serwist/turbopack/react";
 import { DomPatch } from "@/components/dom-patch";
 import { OverlayLockReset } from "@/components/overlay-lock-reset";
 import { ChunkReload } from "@/components/chunk-reload";
@@ -63,6 +64,15 @@ export default function RootLayout({
         <GlobalErrorBoundary>
           <OverlayLockReset />
           <ChunkReload />
+          {/* Registers /serwist/sw.js (FEATUREDOCS/19, "Service worker"). Never
+              caches pages: cacheOnNavigation off. No reload on reconnect: it
+              would throw away a half-filled form. */}
+          <SerwistProvider
+            swUrl="/serwist/sw.js"
+            disable={process.env.NODE_ENV === "development"}
+            cacheOnNavigation={false}
+            reloadOnOnline={false}
+          >
           <PostHogProvider>
             <ThemeProvider>
               <GoogleMapsProvider>
@@ -72,6 +82,7 @@ export default function RootLayout({
               </GoogleMapsProvider>
             </ThemeProvider>
           </PostHogProvider>
+          </SerwistProvider>
           <Toaster />
         </GlobalErrorBoundary>
       </body>

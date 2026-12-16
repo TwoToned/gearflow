@@ -4,11 +4,8 @@ import { middleware } from "./middleware";
 
 const resources = [
   "/stickers/gaff-tape-sticker.svg",
-  "/sw.js",
+  "/serwist/sw.js",
   "/manifest.json",
-  "/workbox-1a2b3c4d.js",
-  "/fallback-ce627215c0e4a9af.js",
-  "/worker-0123456789abcdef.js",
 ];
 
 function request(path: string) {
@@ -32,6 +29,9 @@ describe("unauthenticated static resource reachability (F17/F16)", () => {
     "/warehouse?view=private", "/warehouse/report.svg", "/warehouse/sw.js",
     "/stickers/private.svg", "/stickers/gaff-tape-sticker.svg/private",
     "/sw.js/private", "/sw.js.bak", "/manifest.json/private", "/manifest-private.json",
+    "/serwist/sw.js/private", "/serwist/sw.js.map", "/serwist/other.js", "/serwist",
+    // next-pwa's old worker names: no longer exempt since Serwist replaced it.
+    "/sw.js", "/workbox-1a2b3c4d.js", "/fallback-ce627215c0e4a9af.js", "/worker-0123456789abcdef.js",
     "/private.js", "/private.svg", "/sensitive/data.json",
     "/workbox-1234567.js", "/workbox-123456789.js", "/workbox-zzzzzzzz.js",
     "/fallback-0123456789abcde.js", "/fallback-0123456789abcdef0.js",

@@ -1,12 +1,10 @@
 /// <reference lib="webworker" />
 
 /**
- * Custom service-worker source for Web Push (#1244, design §13). Picked up
- * automatically by `@ducanh2912/next-pwa`'s `customWorkerSrc` (default
- * "worker", see next.config.ts's `withPWAInit` call — no extra config
- * needed once this file exists) and `importScripts`-ed into the generated
- * `public/sw.js`, so it runs alongside next-pwa's own Workbox caching, not
- * instead of it.
+ * Web Push and legacy-cache handlers (#1244, design §13), imported by the
+ * service worker source `worker/sw.ts` (built by Serwist, FEATUREDOCS/19
+ * "Service worker"). Before that this file was next-pwa's `customWorkerSrc`,
+ * which a Turbopack build never compiled, so production had no worker at all.
  *
  * Sender: `src/lib/web-push.ts`, called by the urgent follow-up push
  * (`src/server/follow-up-push.ts`, FEATUREDOCS/82), with a `{ title, body,
@@ -60,7 +58,7 @@ self.addEventListener("notificationclick", (event: NotificationEvent) => {
   );
 });
 
-// Older next-pwa defaults cached pages/RSC/API responses. The replacement worker
+// Older next-pwa workers cached pages/RSC/API responses. The replacement worker
 // must remove those legacy app-owned caches as well as stop writing new ones.
 // Never inspect or copy their responses into the public offline shell.
 self.addEventListener("activate", (event: ExtendableEvent) => {

@@ -21,7 +21,8 @@ vi.mock("@/hooks/use-back-office", () => ({ useSavedTableViews: () => h.docs }))
 
 import { UrlSavedViewsMenu } from "@/components/ui/url-saved-views";
 import { JOBS_SPEC, jobsBuiltInViews } from "@/lib/list-views/jobs";
-import { defaultListState } from "@/lib/list-url-state";
+import { parseListState } from "@/lib/list-url-state";
+import { defaultViewQueryFor, resetDefaultViewQueriesForTests } from "@/lib/list-default-view";
 
 beforeAll(() => {
   Element.prototype.hasPointerCapture ??= () => false;
@@ -36,7 +37,7 @@ const doc = (over: Record<string, unknown>) => ({
 const builtIns = jobsBuiltInViews("u1");
 
 function mount(setState = vi.fn()) {
-  render(<UrlSavedViewsMenu tableId="projects" spec={JOBS_SPEC} state={defaultListState(JOBS_SPEC)} setState={setState} builtIns={builtIns} />);
+  render(<UrlSavedViewsMenu tableId="projects" spec={JOBS_SPEC} state={parseListState(new URLSearchParams(h.search), JOBS_SPEC)} setState={setState} builtIns={builtIns} />);
   return setState;
 }
 function openMenu() {
@@ -48,6 +49,7 @@ function openMenu() {
 beforeEach(() => {
   h.search = "";
   h.docs = [];
+  resetDefaultViewQueriesForTests();
 });
 
 describe("UrlSavedViewsMenu", () => {
@@ -83,6 +85,19 @@ describe("UrlSavedViewsMenu", () => {
     const setState = mount();
     await new Promise((r) => setTimeout(r, 30));
     expect(setState).not.toHaveBeenCalled();
+  });
+
+  it("remembers the default view's query so the next open can start in it", async () => {
+    h.docs = [doc({ isDefault: true, config: { query: "seg=booked" } })];
+    mount();
+    await waitFor(() => expect(defaultViewQueryFor(JOBS_SPEC)).toBe("seg=booked"));
+  });
+
+  it("forgets a remembered default once the user has none", async () => {
+    h.docs = [doc({ isDefault: false, config: { query: "seg=booked" } })];
+    mount();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(defaultViewQueryFor(JOBS_SPEC)).toBeUndefined();
   });
 
   it("'Save current view' opens the save dialog", async () => {

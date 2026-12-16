@@ -46,6 +46,13 @@ domain entity means adding a Convex table + `*Writes.ts` mutations, not a Prisma
     scoped to the signed-in user and active org (`ServerQueryCacheScope`, mounted in
     `convex-provider.tsx`): a sign-out or org switch empties the cache, and a read
     that started under an older scope is never stored. Memory only, 300 entries.
+  - A list's saved DEFAULT view is part of the args too. `SavedViewsMenu` records the
+    default's query in `src/lib/list-default-view.ts` (keyed by the list spec, scoped like
+    the server-query cache), and `useListUrlState` starts in it on the first render when
+    the URL has no list params, then `router.replace`s the URL once. Before this the list
+    showed its plain state and switched to the default after the views loaded, so rows,
+    filters and statuses jumped on every open. The very first open in a tab still waits
+    for the views to load (nothing is remembered yet); "Clear view" never brings it back.
 - **Non-browser server contexts** (PDF generation, public API routes, email senders)
   can't hold a user session, so they read Convex through the `src/lib/*-read.ts`
   service helpers using a **service token** (e.g. `project-line-item-read.ts`,

@@ -746,7 +746,7 @@ To add or swap a face, follow `src/fonts/README.md`.
 
 ### Viewport Behavior
 - `viewport-fit: cover`, `maximum-scale: 1` (see `layout.tsx`)
-- iOS status bar: `black-translucent` themeColor `#1a100d` (espresso)
+- iOS status bar: `default` (opaque, the page starts below it; `black-translucent` put iOS's top-edge blur over the top bar), themeColor = paper per scheme (`#F4EEE1` / `#141210`)
 - `html { min-height: calc(100% + env(safe-area-inset-top)) }` prevents bottom gap
 
 ## §16 Mobile Navigation (Bottom Nav)

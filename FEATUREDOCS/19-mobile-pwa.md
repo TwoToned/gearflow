@@ -31,10 +31,10 @@ window does not.
 - Manifest: `public/manifest.json` — `display: standalone`, start URL `/dashboard`, espresso `theme_color`/`background_color` (`#141210`). Icons: 192/384/512 (`purpose: any`, the R mark in cream on an RVLT-red rounded tile) + a full-bleed `icon-512-maskable.png`; `apple-touch-icon.png` (180, full-bleed) and `src/app/favicon.ico` use the same artwork. Source SVG: `public/icons/icon.svg` (DESIGN.md §19.1 of rvlt-designlanguage v1.2.0).
 - Service worker via `@ducanh2912/next-pwa`
 - Offline page: `src/app/offline/page.tsx`
-- Meta: `apple-mobile-web-app-capable: yes`, `statusBarStyle: black-translucent`
+- Meta: `apple-mobile-web-app-capable: yes`, `statusBarStyle: default` (was `black-translucent` until 2026-12-16: a translucent bar draws the page under the status bar, and iOS lays its own top-edge blur over that strip, which made the top bar's title and icons hazy in the installed app). `themeColor` is the app's paper per scheme (`#F4EEE1` light, `#141210` dark). iOS reads the status-bar style when the app is added to the Home Screen, so an installed copy may need removing and re-adding to pick it up.
 
 ## iOS PWA Viewport Fix (`src/app/globals.css`)
-With `viewport-fit: cover` + `black-translucent`, iOS pushes content into the status bar but doesn't extend viewport height, leaving a bottom gap. Fix:
+With `viewport-fit: cover` + `black-translucent`, iOS pushed content into the status bar but didn't extend viewport height, leaving a bottom gap. The rule stays (with `default`, `env(safe-area-inset-top)` is 0 and it is a no-op):
 ```css
 html { min-height: calc(100% + env(safe-area-inset-top)); }
 @media (max-width: 767px) {

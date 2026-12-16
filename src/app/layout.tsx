@@ -18,8 +18,9 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#1a100d" },
-    { media: "(prefers-color-scheme: light)", color: "#1a100d" },
+    // The status bar band matches the app's own paper (globals.css --paper per scheme).
+    { media: "(prefers-color-scheme: dark)", color: "#141210" },
+    { media: "(prefers-color-scheme: light)", color: "#F4EEE1" },
   ],
 };
 
@@ -32,7 +33,10 @@ export async function generateMetadata(): Promise<Metadata> {
     manifest: "/manifest.json",
     appleWebApp: {
       capable: true,
-      statusBarStyle: "black-translucent",
+      // `default`, not `black-translucent`: a translucent status bar draws the page UNDER it, and iOS lays its
+      // own top-edge blur over whatever sits there, which turned the top bar's title and icons hazy in the
+      // installed app. The top bar now starts below the status bar (env(safe-area-inset-top) is then 0).
+      statusBarStyle: "default",
       title: platformName,
     },
     other: {

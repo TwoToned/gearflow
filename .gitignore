@@ -70,3 +70,7 @@ test-results/
 # Local E2E harness temp (self-hosted Convex push tmpdir)
 .convex-tmp/
 .vitest-reports/
+
+# Tauri desktop shell (desktop/)
+desktop/src-tauri/target/
+desktop/src-tauri/gen/

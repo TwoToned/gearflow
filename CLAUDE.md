@@ -1600,6 +1600,7 @@ once per click and adds no guard of its own; never derive a second reverse mutat
   (`scanSessions`, rules in `convex/lib/scanPairing.ts`). The phone only sends raw reads and reads back the laptop's
   `{ tone, message }`; never give it a tenant query or a second scan path. The secret lives only in the QR's fragment
   (hash on the server); a failed claim RETURNS, never throws, so the rate-limit token sticks.
+- **`src/lib/native/` is the ONLY code that knows a native shell exists** (FEATUREDOCS/86). The desktop shell (`desktop/src-tauri/`, Tauri 2, remote URL mode) defines a frozen `window.__RVLT_SHELL__`; read it only through `detectPlatform()`. Features ask for a capability, never a platform. Shell commands are granted to `https://flow.rvlt.app/*` only (`capabilities/flow.json`) and take ids, never hosts or paths. Don't add signing identities, updater keys or a release workflow without the owner.
 - **The scanner's remembered chips are ONE row and ONE rule** (plan Phase 5): `userScanPreferences` (per org + user, ids from
   the token, audited) and `src/lib/scan-run-settings.ts` (own choice, else the org's `scanAccessoryDefault`, else `Ask`).
   Never `localStorage`; the active case and `Check only` are not remembered.

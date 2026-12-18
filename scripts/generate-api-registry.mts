@@ -141,6 +141,9 @@ interface Operation {
   mcpTier: 1 | 2 | 3 | null;
   agentAccess: "denied" | null;
   deniedReason: string | null;
+  /** Offline mode (native-app design §9.5): "queue" = may be saved on the device
+   *  and replayed through this write; "never" = online only. Null for queries. */
+  offline: "queue" | "never" | null;
   /** Design §13 compatibility policy (decision 12). "stable" is additive-only
    *  within /v1 — a stable operation may gain args, never lose one or
    *  disappear (enforced by gate 6, checkStableContractRegression below).
@@ -360,6 +363,12 @@ function asPublicFn(value: unknown): { fn: RegisteredFn; kind: "query" | "mutati
   return null;
 }
 
+/** A query is never queued (null); a write is "never" unless its annotation says "queue". */
+function offlineFor(kind: "query" | "mutation", annotation: AgentOpAnnotation | undefined): Operation["offline"] {
+  if (kind === "query") return annotation?.offline === "queue" ? "queue" : null;
+  return annotation?.offline === "queue" ? "queue" : "never";
+}
+
 /** Split out of `annotationFields` so neither function's branch count trips
  *  the complexity ratchet on its own. */
 function deniedReasonFor(annotation: AgentOpAnnotation | undefined): string | null {
@@ -408,6 +417,7 @@ function toOperation(
     privilegedArgs: args.map((a) => a.name).filter(isPrivilegedArgName),
     argsSha: sha(argsJson),
     returnsSha: sha(returnsJson),
+    offline: offlineFor(kind, annotation),
     stability: STABLE_OPERATIONS.has(`${moduleName}.${fnName}`) ? "stable" : "tracks-app",
     ...annotationFields(annotation),
   };
@@ -492,6 +502,21 @@ function checkAgentOpsAnnotations(operations: Operation[]): string[] {
     }
   }
   return problems;
+}
+
+/**
+ * Gate 7 (native-app design §9.5) — `offline: "queue"` only on a write, and never on a
+ * `danger: "high"` write: offline replay must not be the path to stock or money changes
+ * that need a person watching.
+ */
+function checkOfflineClassification(operations: Operation[]): string[] {
+  return operations
+    .filter((o) => o.offline === "queue" && (o.kind !== "mutation" || o.danger === "high"))
+    .map((o) =>
+      o.kind !== "mutation"
+        ? `'${o.operation}' is a query annotated offline:"queue"; only a write can be queued.`
+        : `'${o.operation}' is danger:"high" and annotated offline:"queue"; a high-danger write is online only.`,
+    );
 }
 
 /** Gate 5 (#1000) — every agent-reachable mutation must carry a `danger` classification. */
@@ -669,6 +694,9 @@ export interface RegistryOperation {
   readonly mcpTier: 1 | 2 | 3 | null;
   readonly agentAccess: "denied" | null;
   readonly deniedReason: string | null;
+  /** Offline mode (FEATUREDOCS/87): "queue" = the device may save it and replay it later;
+   *  "never" = online only; null for a query. */
+  readonly offline: "queue" | "never" | null;
   /** Design §13 compatibility policy (decision 12). "stable" is
    *  additive-only within /v1 — a stable operation may gain args, never lose
    *  one or disappear (gate 6 in scripts/generate-api-registry.mts checks
@@ -825,6 +853,7 @@ async function runPreWriteGates(operations: Operation[], floor: number | null): 
   failGate("Privileged-argument", checkPrivilegedArgs(operations));
   failGate("agentOps annotation", checkAgentOpsAnnotations(operations));
   failGate("Danger-classification", checkDangerClassification(operations));
+  failGate("Offline-classification", checkOfflineClassification(operations));
   failGate("Reachability", checkReachabilityFloor(operations, floor));
 
   const existingStableContract = await readExistingStableContract();

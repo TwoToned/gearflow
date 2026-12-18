@@ -9,7 +9,7 @@ import type { MutationCtx, QueryCtx } from './_generated/server';
 import { assetScanBlock, scanBlockWords } from './lib/smartScan';
 export const agentOps: AgentOpsAnnotations = {
     verifyContext: { agentAccess: 'denied', reason: 'Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected.' },
-    commit: { agentAccess: 'denied', reason: 'Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected.' },
+    commit: { agentAccess: 'denied', reason: 'Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected.', offline: 'queue' },
 };
 const scopeArgs = { orgId: v.string(), projectId: v.string(), expectedUserId: v.string(), operation: v.union(v.literal('deploy'), v.literal('return'), v.literal('prep')) };
 type ScanOperation = 'deploy' | 'return' | 'prep';

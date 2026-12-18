@@ -16,6 +16,7 @@ import { getSession } from "@/lib/auth-server";
 import { auth } from "@/lib/auth";
 import { ConvexTokenPrimer } from "@/components/providers/convex-token-primer";
 import { ReadCacheScopePrimer } from "@/components/providers/read-cache-scope-primer";
+import { OfflineSync } from "@/components/offline/offline-sync";
 import { getMyOrganizations, hasOnlyArchivedMemberships } from "@/server/public-org";
 import { OrgActivator } from "@/components/providers/org-activator";
 import { PostHogIdentify } from "@/components/providers/posthog-identify";
@@ -61,6 +62,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <MiraPanelHost />
               <ConvexTokenPrimer token={convexToken} />
               <ReadCacheScopePrimer scope={readCacheScope(session)} />
+              <OfflineSync scope={readCacheScope(session)} />
               <OrgActivator />
               <PostHogIdentify />
               <DynamicFavicon />

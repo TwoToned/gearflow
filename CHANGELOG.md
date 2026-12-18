@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Desktop app (first build).** A RVLT Flow window for Mac and Windows that loads the live
   site, keeps other websites in your normal browser, and builds unsigned for testing
   (`desktop/`). Label printing and offline mode come in later releases.
+- **Offline warehouse mode, part 1 (in the installed app).** The app keeps an encrypted copy of the
+  warehouse jobs from a week back to a month ahead on your computer or phone, refreshed while you're online,
+  and the top bar shows `Offline · 12 waiting` when scans are saved but not yet sent. The copy locks after 7
+  days without a connection and is wiped when you sign out. The offline job screens come next.
 
 - **Custom accessories.** Pack something that isn't in the system with any item: type it in
   per job (Add / Edit item → Accessories → "Custom") or once per model (Model page →

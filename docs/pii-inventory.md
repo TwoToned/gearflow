@@ -30,6 +30,7 @@ redacted for non-service callers via `convex/lib/auth.ts` `redactFields()`.
 | **iCal feed token** | Convex `crewMembers.icalToken`, `orgSettings.icalToken` | opaque token | Authenticates a personal calendar feed (set only while the feed is enabled) |
 | **Audit trail** | Postgres `ActivityLog` · Convex `activityLogs` | `entityName` (human-readable label at action time), actor id | Append-only audit log (R-8.11.4) |
 | **Free-text notes** | Convex (many tables' `notes`; `crewTimeEntries.queryReason`) | arbitrary user content, may contain PII | Operational notes; `queryReason` is the manager's reason for querying a timesheet entry (D47), shown to the org's `crew:read` members, also printed in the activity summary and the timesheet CSV; kept with the entry, cleared when it is resubmitted or approved |
+| **Offline warehouse copy (on the device)** | Installed app only: IndexedDB `rvlt-offline` on the user's own computer or phone (`src/lib/offline/`) | Per job: number, name, status, client name, dates, live version; per gear line: name, quantity, status, prep status, kit links, asset tags; per unit: tag and status. No prices, contacts, notes or addresses | Warehouse check-out and check-in with no signal (FEATUREDOCS/87). Only what the user can read online, through the same reads. Encrypted at rest (AES-GCM, non-extractable device key), scoped to one user + org (wiped on switch), locked after 7 days without a sync, wiped on sign-out. Retention: replaced on each sync; jobs outside 7 days back to 30 days ahead are removed |
 
 ### Sensitive fields (extra care)
 

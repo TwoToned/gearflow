@@ -7,6 +7,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { usePageOwnsPhoneHead, usePublishedPhoneHeader } from "@/components/layout/shell-header";
 import { cn } from "@/lib/utils";
 import { CommandSearch } from "./command-search";
+import { OfflineStatusChip } from "@/components/offline/offline-status";
 import { Notifications } from "./notifications";
 import { MiraLauncher } from "@/components/mira/mira-launcher";
 import { ShortcutsDialog } from "./shortcuts-dialog";
@@ -74,6 +75,7 @@ export function TopBar() {
       </span>
       <Breadcrumbs trail={trail} className="hidden flex-1 md:block" />
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+        <OfflineStatusChip />
         <CommandSearch />
         <ShortcutsDialog />
         <MiraLauncher />

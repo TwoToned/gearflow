@@ -109,3 +109,29 @@ export class ScanIntake {
         }
     }
 }
+
+function isWaitingFor(e: SavedScan, orgId?: string, userId?: string): boolean {
+    const inScope = (orgId === undefined || e.orgId === orgId) && (userId === undefined || e.userId === userId);
+    return inScope && e.state !== 'confirmed';
+}
+
+/**
+ * Every scan this user saved in this org (or, with no scope, anyone on this device) that the server hasn't
+ * confirmed yet, across jobs (offline mode's `Offline · 12 waiting`, and the sign-out warning). Reads only this device's storage; nothing is replayed from here, because a replay
+ * needs its own job page and its gates (see `ScanIntake.replay`).
+ */
+export function waitingScans(storage: Pick<Storage, 'getItem' | 'key' | 'length'>, orgId?: string, userId?: string): SavedScan[] {
+    const rows: SavedScan[] = [];
+    for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        if (!key?.startsWith(prefix))
+            continue;
+        try {
+            const e = JSON.parse(storage.getItem(key) ?? 'null') as SavedScan | null;
+            if (e && isWaitingFor(e, orgId, userId))
+                rows.push(e);
+        }
+        catch { /* an unrelated malformed record is skipped, as in list() */ }
+    }
+    return rows.sort((a, b) => a.createdAt - b.createdAt);
+}

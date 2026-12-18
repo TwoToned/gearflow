@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   phone button shows a QR. Scan it with a phone signed in to the same company, allow the phone on the laptop, and
   every scan from the phone lands in that laptop window as if you scanned it there, with the result shown back on the
   phone. Ends from either side, when the laptop page closes, or after 30 minutes without a scan.
+- **Desktop app (first build).** A RVLT Flow window for Mac and Windows that loads the live
+  site, keeps other websites in your normal browser, and builds unsigned for testing
+  (`desktop/`). Label printing and offline mode come in later releases.
+
 - **Custom accessories.** Pack something that isn't in the system with any item: type it in
   per job (Add / Edit item → Accessories → "Custom") or once per model (Model page →
   Custom accessories, default or optional). They behave like normal accessories — scaled by

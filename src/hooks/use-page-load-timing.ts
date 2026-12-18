@@ -10,6 +10,7 @@ import {
   READY_TIMEOUT_MS,
   type PageLoadKind,
 } from "@/lib/page-load-timing";
+import { detectPlatform, type Platform } from "@/lib/native/platform";
 
 let lastTapAt: number | null = null;
 let lastPopstateAt: number | null = null;
@@ -58,13 +59,6 @@ function waitForReady(root: Element, cancelled: () => boolean): Promise<{ readyA
   });
 }
 
-function isStandalone(): boolean {
-  return (
-    window.matchMedia?.("(display-mode: standalone)").matches === true ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
-}
-
 /**
  * Sends one `page_load` event per hard load and per in-app page switch
  * (FEATUREDOCS/61, "Page load timing"):
@@ -88,8 +82,16 @@ export type PageLoadProps = {
   skeleton_shown: boolean;
   ttfb_ms: number | null;
   standalone: boolean;
+  /** web, pwa, or the desktop app (macos-shell / windows-shell). */
+  platform: Platform;
   sw_controlled: boolean;
 };
+
+function platformProps(): Pick<PageLoadProps, "standalone" | "platform"> {
+  const { platform } = detectPlatform();
+  // `standalone` keeps its old meaning (an installed PWA) so existing charts don't shift.
+  return { standalone: platform === "pwa", platform };
+}
 
 /** `report` sends the event; the PostHog provider passes one that waits for the SDK to load. */
 export function usePageLoadTiming(report: (props: PageLoadProps) => void): void {
@@ -139,7 +141,7 @@ export function usePageLoadTiming(report: (props: PageLoadProps) => void): void 
         timed_out: readyAt === null,
         skeleton_shown: sawSkeleton,
         ttfb_ms: ttfb,
-        standalone: isStandalone(),
+        ...platformProps(),
         sw_controlled: Boolean(navigator.serviceWorker?.controller),
       });
     });

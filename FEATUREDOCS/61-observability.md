@@ -60,7 +60,7 @@ event sits on the session replay timeline. Added because the soft-navigation
   id segments as `:id`, e.g. `/projects/:id`), `shell_ms` (start -> the new route is on
   screen, skeleton or page), `ready_ms` (start -> no `[data-slot="skeleton"]` left inside
   `main` for two frames, i.e. data shown; null with `timed_out` past 20 s),
-  `skeleton_shown`, `ttfb_ms` (hard loads), `standalone` (installed PWA), `sw_controlled`
+  `skeleton_shown`, `ttfb_ms` (hard loads), `standalone` (installed PWA), `platform` (web, pwa, macos-shell or windows-shell; FEATUREDOCS/86), `sw_controlled`
   (a service worker served the page).
 - Dropped when the tab goes hidden mid-measure (a backgrounded phone stops painting)
   or another navigation starts first.

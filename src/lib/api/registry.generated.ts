@@ -58777,6 +58777,294 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": null
   },
   {
+    "operation": "scanSessions.claimNative",
+    "module": "scanSessions",
+    "fn": "claimNative",
+    "kind": "mutation",
+    "guard": "none",
+    "resource": null,
+    "action": null,
+    "scopePairs": [],
+    "agentReachable": false,
+    "args": [
+      {
+        "name": "deviceLabel",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "secret",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "sessionId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "e417e0b5ffbcf475",
+    "returnsSha": "3a1d130edd32300b",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": "denied",
+    "deniedReason": "Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected."
+  },
+  {
+    "operation": "scanSessions.createNative",
+    "module": "scanSessions",
+    "fn": "createNative",
+    "kind": "mutation",
+    "guard": "none",
+    "resource": null,
+    "action": null,
+    "scopePairs": [],
+    "agentReachable": false,
+    "args": [
+      {
+        "name": "orgId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "secretHash",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "87ead248c40d99e1",
+    "returnsSha": "d8dd1f7b40a5eccf",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": "denied",
+    "deniedReason": "Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected."
+  },
+  {
+    "operation": "scanSessions.endNative",
+    "module": "scanSessions",
+    "fn": "endNative",
+    "kind": "mutation",
+    "guard": "none",
+    "resource": null,
+    "action": null,
+    "scopePairs": [],
+    "agentReachable": false,
+    "args": [
+      {
+        "name": "sessionId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "4218da486dff337f",
+    "returnsSha": "efde83ecf2efd768",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": "denied",
+    "deniedReason": "Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected."
+  },
+  {
+    "operation": "scanSessions.heartbeatNative",
+    "module": "scanSessions",
+    "fn": "heartbeatNative",
+    "kind": "mutation",
+    "guard": "none",
+    "resource": null,
+    "action": null,
+    "scopePairs": [],
+    "agentReachable": false,
+    "args": [
+      {
+        "name": "sessionId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "4218da486dff337f",
+    "returnsSha": "157915e4235fd9bd",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": "denied",
+    "deniedReason": "Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected."
+  },
+  {
+    "operation": "scanSessions.laptopView",
+    "module": "scanSessions",
+    "fn": "laptopView",
+    "kind": "query",
+    "guard": "none",
+    "resource": null,
+    "action": null,
+    "scopePairs": [],
+    "agentReachable": false,
+    "args": [
+      {
+        "name": "sessionId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "4218da486dff337f",
+    "returnsSha": "7c2643cf855a0209",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": "denied",
+    "deniedReason": "Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected."
+  },
+  {
+    "operation": "scanSessions.phoneView",
+    "module": "scanSessions",
+    "fn": "phoneView",
+    "kind": "query",
+    "guard": "none",
+    "resource": null,
+    "action": null,
+    "scopePairs": [],
+    "agentReachable": false,
+    "args": [
+      {
+        "name": "sessionId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "4218da486dff337f",
+    "returnsSha": "d88e363caf88f487",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": "denied",
+    "deniedReason": "Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected."
+  },
+  {
+    "operation": "scanSessions.pushScanNative",
+    "module": "scanSessions",
+    "fn": "pushScanNative",
+    "kind": "mutation",
+    "guard": "none",
+    "resource": null,
+    "action": null,
+    "scopePairs": [],
+    "agentReachable": false,
+    "args": [
+      {
+        "name": "clientScanId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "raw",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "sessionId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "64f7eeba4ab4c4b2",
+    "returnsSha": "d31ff12ad6482080",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": "denied",
+    "deniedReason": "Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected."
+  },
+  {
+    "operation": "scanSessions.resolveScanNative",
+    "module": "scanSessions",
+    "fn": "resolveScanNative",
+    "kind": "mutation",
+    "guard": "none",
+    "resource": null,
+    "action": null,
+    "scopePairs": [],
+    "agentReachable": false,
+    "args": [
+      {
+        "name": "eventId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "message",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "sessionId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "tone",
+        "optional": false,
+        "type": "union"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "8b1d24570d5fe1cf",
+    "returnsSha": "efde83ecf2efd768",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": "denied",
+    "deniedReason": "Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected."
+  },
+  {
+    "operation": "scanSessions.respondNative",
+    "module": "scanSessions",
+    "fn": "respondNative",
+    "kind": "mutation",
+    "guard": "none",
+    "resource": null,
+    "action": null,
+    "scopePairs": [],
+    "agentReachable": false,
+    "args": [
+      {
+        "name": "answer",
+        "optional": false,
+        "type": "union"
+      },
+      {
+        "name": "sessionId",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "7609b3244c56fc51",
+    "returnsSha": "75d5916560dce7e0",
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": "denied",
+    "deniedReason": "Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected."
+  },
+  {
     "operation": "scheduleBoard.grid",
     "module": "scheduleBoard",
     "fn": "grid",
@@ -78805,10 +79093,10 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1512,
+  total: 1521,
   agentReachable: 863,
-  queries: 519,
-  mutations: 993,
+  queries: 521,
+  mutations: 1000,
   agentReachableQueries: 379,
   agentReachableMutations: 484,
 } as const;

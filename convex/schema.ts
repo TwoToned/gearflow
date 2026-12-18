@@ -4033,6 +4033,63 @@ export default defineSchema({
     .index("by_organizationId", ["organizationId"])
     .index("by_organizationId_userId", ["organizationId", "userId"]),
 
+  // Phone as scanner (desktop app spec, phase 1; FEATUREDOCS/85). A laptop page opens a session and shows a QR;
+  // a signed-in phone claims it with the QR's secret (stored ONLY as its SHA-256), the laptop user allows the phone
+  // by name, then each phone scan is one `scanSessionEvents` row the laptop consumes through its own scan path.
+  // The rules (timings, effective status) are `convex/lib/scanPairing.ts`.
+  scanSessions: defineTable({
+    id: v.string(),
+    organizationId: v.string(),
+    ownerUserId: v.string(),
+    ownerName: v.string(),
+    /** Cleared once claimed: the code is single-use. */
+    secretHash: v.optional(v.string()),
+    status: v.union(v.literal("waiting"), v.literal("requested"), v.literal("active"), v.literal("ended")),
+    endReason: v.optional(
+      v.union(
+        v.literal("denied"),
+        v.literal("ended_by_laptop"),
+        v.literal("ended_by_phone"),
+        v.literal("expired"),
+        v.literal("idle"),
+        v.literal("laptop_gone"),
+      ),
+    ),
+    phoneUserId: v.optional(v.string()),
+    phoneUserName: v.optional(v.string()),
+    phoneDeviceLabel: v.optional(v.string()),
+    nextSeq: v.number(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    requestedAt: v.optional(v.number()),
+    activatedAt: v.optional(v.number()),
+    lastActivityAt: v.number(),
+    laptopSeenAt: v.number(),
+    endedAt: v.optional(v.number()),
+  })
+    .index("by_cuid", ["id"])
+    .index("by_organizationId", ["organizationId"])
+    .index("by_status_laptopSeenAt", ["status", "laptopSeenAt"])
+    .index("by_status_endedAt", ["status", "endedAt"]),
+
+  scanSessionEvents: defineTable({
+    id: v.string(),
+    organizationId: v.string(),
+    sessionId: v.string(),
+    seq: v.number(),
+    /** The phone's own id for the scan, so a retried send is one event. */
+    clientScanId: v.string(),
+    raw: v.string(),
+    scannedAt: v.number(),
+    resultTone: v.optional(v.union(v.literal("ok"), v.literal("warn"), v.literal("error"))),
+    resultMessage: v.optional(v.string()),
+    consumedAt: v.optional(v.number()),
+  })
+    .index("by_cuid", ["id"])
+    .index("by_sessionId_seq", ["sessionId", "seq"])
+    .index("by_sessionId_clientScanId", ["sessionId", "clientScanId"])
+    .index("by_sessionId_consumedAt_seq", ["sessionId", "consumedAt", "seq"]),
+
   // ─── Collaboration substrate ───────────────────────────────────────────────
 
   // Comment threads. Each thread belongs to an entity (e.g. project) and

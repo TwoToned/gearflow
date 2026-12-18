@@ -20,6 +20,10 @@ export const BROWSER_WRITE_LIMIT = { rate: 300, periodMs: MINUTE_MS, capacity: 1
  *  bothering a legitimate operator who mistypes it once or twice. */
 export const ORG_CREATION_CODE_ATTEMPT_LIMIT = { rate: 5, periodMs: HOUR_MS, capacity: 5 } as const;
 
+/** Phone-as-scanner code claims (FEATUREDOCS/85), per (org, user). The 128-bit secret already makes guessing
+ *  hopeless; this only stops a looping client from hammering the claim. A person scans a code a handful of times. */
+export const SCAN_PAIR_CLAIM_LIMIT = { rate: 10, periodMs: MINUTE_MS, capacity: 10 } as const;
+
 /** Bulk-array cap for browser (human) callers. */
 export const MAX_BULK_ITEMS = 500;
 /** Bulk-array cap for agent (API-key) callers — an order of magnitude smaller

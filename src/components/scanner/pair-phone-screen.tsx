@@ -127,7 +127,7 @@ export function PairPhoneScreen({ sessionId }: { sessionId: string }) {
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-4 p-4">
-      <h1 className="text-page-title font-semibold text-ink">Phone scanner</h1>
+      <h1 className="t-page-title text-ink">Phone scanner</h1>
       <PhoneBody
         loading={loading}
         claim={claim}

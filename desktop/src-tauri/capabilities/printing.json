@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "printing",
+  "description": "Label printing for https://flow.rvlt.app. The commands only exist in builds with the label-printing feature; they take a saved printer id and label bytes, never a host, port or path.",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://flow.rvlt.app/*"]
+  },
+  "permissions": [
+    "allow-list-printers",
+    "allow-list-print-queues",
+    "allow-add-network-printer",
+    "allow-add-queue-printer",
+    "allow-remove-printer",
+    "allow-print-label"
+  ]
+}

@@ -28,8 +28,35 @@ so web and shell version together.
   stops it), so shell-only UI can be tested in a browser. Production builds ignore it.
 - The `page_load` event carries `platform` (FEATUREDOCS/61).
 
-Features ask whether a capability is available, never which platform they're on. Version 0.1
-of the shell implements no capabilities, so every page behaves exactly as in a browser.
+Features ask whether a capability is available, never which platform they're on. Without the
+`label-printing` build flag the shell implements no capabilities, so every page behaves exactly
+as in a browser.
+
+## Direct label printing (`print.label`, behind a build flag)
+
+Built only with `cargo tauri build --features label-printing`; the shell then lists `print.label`
+in its report. **Not yet tested on a printer**: keep the flag off for releases until the
+phase 2 spike prints a real label on a Mac and a Windows PC.
+
+- `src/lib/labels/zpl.ts`: one label definition (mm sizes, text / Code 128 / QR / box) → ZPL.
+  All field text goes through `^FH` hex escapes, so label text can never start a ZPL command.
+  Micro QR (needs a `^GFA` bitmap) is not supported yet.
+- `src/lib/labels/test-tag-label.ts`: the 89 × 36 mm test & tag label, the one size confirmed so far.
+- `src/lib/native/capabilities.ts`: the bridge. `useCapability("print.label")` is `available` only
+  in a shell that lists it; the page then sees `listPrinters`, `addNetworkPrinter`, `printZpl`.
+- `desktop/src-tauri/src/print.rs`: printers saved on this computer (`printers.json` in the app
+  config folder). The page passes a saved printer id and ZPL, never a host, port or path. A network
+  printer is added only after a native confirm dialog, only on a private IPv4 address, port 9100.
+  Before a network job the shell asks the Zebra for its status (`~HS`) and names out of labels,
+  head open, out of ribbon or paused. macOS queues print raw through `lp`; Windows queues are
+  not built yet (network printers work on both).
+- Print tags (test & tag): in the desktop app, the first print asks for a printer (or to add one)
+  and the resolution; after that it prints with no dialog and says `Printed 24 labels on Zebra`.
+  A failed print names the printer and the reason and offers `Print with dialog instead`.
+  The choice is kept per label type on this computer.
+
+Still to do once a printer arrives: the other print verbs (asset tags, case and bin labels),
+Micro QR, Windows raw queues and driver raster printing, and a Printers panel in settings.
 
 ## Building it (unsigned)
 
@@ -38,7 +65,6 @@ and Microsoft Artifact Signing accounts exist; the README lists what signing nee
 
 ## Not in 0.1
 
-- Direct label printing (`print.label`): waits for a label printer (spec, Build order).
 - Offline launcher and local store: the native-app design's offline phase.
 - Auto-updates and the `desktop-release.yml` workflow: need the signing keys and an update key.
 - Google / Microsoft sign-in inside the window: those pages open in the system browser.

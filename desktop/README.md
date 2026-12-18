@@ -14,6 +14,9 @@ RVLT_FLOW_URL=http://localhost:3000 cargo tauri dev   # debug build, points at y
 cargo test                                            # navigation and shell-info tests
 ```
 
+Label printing is behind a build flag until it has printed on a real printer:
+`cargo tauri dev --features label-printing`, `cargo test --features label-printing`.
+
 Debug builds load `RVLT_FLOW_URL` (default `http://localhost:3000`). Release builds always
 load `https://flow.rvlt.app`.
 

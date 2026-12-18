@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-print-label"
+description = "Enables the print_label command without any pre-configured scope."
+commands.allow = ["print_label"]
+
+[[permission]]
+identifier = "deny-print-label"
+description = "Denies the print_label command without any pre-configured scope."
+commands.deny = ["print_label"]

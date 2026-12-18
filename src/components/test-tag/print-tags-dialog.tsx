@@ -4,11 +4,14 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { Printer } from "lucide-react";
 
+import { toast } from "sonner";
+import { AddPrinterForm, PrinterPicker, useDirectPrint } from "@/components/test-tag/direct-print";
 import { LabelTemplate } from "@/components/test-tag/label-template";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { plural } from "@/lib/list-write-toast";
+import { testTagLabelSpec } from "@/lib/labels/test-tag-label";
 import { api } from "../../../convex/_generated/api";
 
 interface Labels {
@@ -45,6 +48,30 @@ function SkippedNote({ skipped, unresolved }: { skipped: Labels["skipped"]; unre
   );
 }
 
+type DirectPrint = ReturnType<typeof useDirectPrint>;
+
+/** In the desktop app: pick or add a printer once, then print with no dialog. Absent in a browser. */
+function DirectPrintSetup({ direct }: { direct: DirectPrint }) {
+  if (!direct.available || direct.printer) return null;
+  return direct.printers.length > 0 ? <PrinterPicker printers={direct.printers} onChoose={direct.choose} /> : <AddPrinterForm onAdd={direct.addPrinter} />;
+}
+
+function usePrintAction(direct: DirectPrint, labels: Labels["labels"], onClose: () => void) {
+  const [failed, setFailed] = React.useState<string | null>(null);
+  const print = async () => {
+    if (!direct.printer) return window.print();
+    setFailed(null);
+    try {
+      const name = await direct.print(labels.map(testTagLabelSpec));
+      toast.success(`Printed ${plural(labels.length, "label")} on ${name}`);
+      onClose();
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return { print, failed };
+}
+
 /**
  * `Print tags` (UX Phase 14, 14a-3b): one printout of the selected items' labels, each through the ONE `LabelTemplate`
  * (sheet mode: a label per page). The data is `testTagList.labelsFor` (the latest test of each item); an item that has
@@ -52,6 +79,8 @@ function SkippedNote({ skipped, unresolved }: { skipped: Labels["skipped"]; unre
  */
 export function PrintTagsDialog({ ids, orgId, onClose }: { ids: string[] | null; orgId: string | undefined; onClose: () => void }) {
   const { data, labels, skipped, unresolved } = useLabels(ids, orgId);
+  const direct = useDirectPrint("test-tag");
+  const { print, failed } = usePrintAction(direct, labels, onClose);
   return (
     <>
       <Dialog open={ids !== null} onOpenChange={(open) => !open && onClose()}>
@@ -61,9 +90,12 @@ export function PrintTagsDialog({ ids, orgId, onClose }: { ids: string[] | null;
             <DialogDescription>{data ? `${plural(labels.length, "label")} ready to print, one per page.` : "Loading the latest test of each item…"}</DialogDescription>
           </DialogHeader>
           <SkippedNote skipped={skipped} unresolved={unresolved} />
+          <DirectPrintSetup direct={direct} />
+          {failed && <p className="text-ui-text text-red" role="alert">Couldn&apos;t print. {failed}</p>}
           <DialogFooter>
             <Button variant="line" onClick={onClose}>Cancel</Button>
-            <Button onClick={() => window.print()} disabled={labels.length === 0}><Printer className="mr-2 h-4 w-4" />Print</Button>
+            {failed && <Button variant="line" onClick={() => window.print()}>Print with dialog instead</Button>}
+            <Button onClick={() => void print()} disabled={labels.length === 0}><Printer className="mr-2 h-4 w-4" />{direct.printer ? `Print on ${direct.printer.name}` : "Print"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

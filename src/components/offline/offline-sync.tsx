@@ -37,7 +37,7 @@ export function OfflineSync({ scope }: { scope: string }) {
 
   useEffect(() => {
     if (!userId || !orgId) return;
-    const refreshWaiting = () => setOfflineStatus({ waiting: countWaiting(orgId, userId), online: navigator.onLine });
+    const refreshWaiting = () => setOfflineStatus({ waiting: countWaiting(orgId, userId), online: navigator.onLine !== false });
     refreshWaiting();
     window.addEventListener("online", refreshWaiting);
     window.addEventListener("offline", refreshWaiting);

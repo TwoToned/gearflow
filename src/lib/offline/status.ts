@@ -14,11 +14,16 @@ export interface OfflineStatus {
   waiting: number;
 }
 
+/**
+ * What the server renders, and what hydration compares against: always online with nothing waiting (no chip).
+ * Node has a `navigator` with no `onLine`, so reading it on the server would print `Offline` into every page.
+ */
+export const SERVER_OFFLINE_STATUS: OfflineStatus = { online: true, syncing: false, syncedAt: null, waiting: 0 };
+
 let state: OfflineStatus = {
-  online: typeof navigator === "undefined" ? true : navigator.onLine,
-  syncing: false,
-  syncedAt: null,
-  waiting: 0,
+  ...SERVER_OFFLINE_STATUS,
+  // Only an explicit `false` means offline (a missing `onLine` is not a signal).
+  online: typeof navigator === "undefined" || navigator.onLine !== false,
 };
 const listeners = new Set<() => void>();
 

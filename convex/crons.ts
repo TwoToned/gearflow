@@ -84,4 +84,13 @@ crons.interval(
   {},
 );
 
+// Phone-as-scanner sessions (convex/scanSessions.ts) — every minute: end sessions whose laptop page went quiet,
+// so the phone sees it, and delete ended sessions after a day. Bounded per tick.
+crons.interval(
+  "scan-sessions-sweep",
+  { minutes: 1 },
+  internal.scanSessions.sweep,
+  {},
+);
+
 export default crons;

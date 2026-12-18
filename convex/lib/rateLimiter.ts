@@ -10,6 +10,7 @@ import {
   MAX_BULK_ITEMS,
   MAX_BULK_ITEMS_AGENT,
   ORG_CREATION_CODE_ATTEMPT_LIMIT,
+  SCAN_PAIR_CLAIM_LIMIT,
 } from "./rateLimits";
 
 /**
@@ -59,6 +60,9 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
     period: HOUR,
     capacity: ORG_CREATION_CODE_ATTEMPT_LIMIT.capacity,
   },
+
+  // Phone-as-scanner code claims (`scanSessions.claimNative`), keyed per (org, user). FEATUREDOCS/85.
+  scanPairClaim: { kind: "token bucket", rate: SCAN_PAIR_CLAIM_LIMIT.rate, period: MINUTE, capacity: SCAN_PAIR_CLAIM_LIMIT.capacity },
 });
 
 /**
@@ -92,6 +96,14 @@ export async function enforceBrowserWriteLimit(ctx: MutationCtx): Promise<void> 
   }
   if (auth.kind !== "user") return;
   await rateLimiter.limit(ctx, "browserWrite", { key: `${auth.orgId ?? "no-org"}:${auth.userId}`, throws: true });
+}
+
+/** Spend one `scanPairClaim` token for the verified (org, user). No-op for a non-user caller (rejected by the
+ *  claim's own guard). */
+export async function enforceScanPairClaimLimit(ctx: MutationCtx): Promise<void> {
+  const auth = await getAuthContext(ctx);
+  if (auth?.kind !== "user") return;
+  await rateLimiter.limit(ctx, "scanPairClaim", { key: `${auth.orgId ?? "no-org"}:${auth.userId}`, throws: true });
 }
 
 /**

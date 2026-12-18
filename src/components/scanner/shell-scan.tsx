@@ -9,6 +9,7 @@ import { useScanPanelSlot, useScanTargetReader } from "@/components/scanner/scan
 import { ScanModeMenu } from "@/components/scanner/scan-mode-menu";
 import { useScanLookup, type ScanJob, type ScanLookupState } from "@/hooks/use-scan-lookup";
 import { OUT_LABEL } from "@/lib/vocabulary";
+import { parsePairUrl } from "@/lib/scan-pair";
 
 const MESSAGE = {
   notFound: (v: string) => `Nothing matches "${v}". Check the tag and scan again.`,
@@ -106,6 +107,14 @@ export function ShellScan({ open, onOpenChange }: { open: boolean; onOpenChange:
     onOpenChange(o);
   };
   const onScan = (value: string) => {
+    // A laptop's "Use phone as scanner" code (FEATUREDOCS/85): open the pairing page, whatever this page is.
+    // Same-origin only, so a QR can never send the phone somewhere else.
+    const pair = parsePairUrl(value, window.location.origin);
+    if (pair) {
+      close(false);
+      window.location.assign(`/pair/${encodeURIComponent(pair.sessionId)}#${pair.secret}`);
+      return;
+    }
     const handler = readTarget();
     if (handler) return handler(value);
     // The camera keeps reading the same tag while it is in frame: one lookup per tag.

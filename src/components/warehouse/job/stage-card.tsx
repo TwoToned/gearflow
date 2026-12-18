@@ -88,6 +88,7 @@ export function StageCard({
         <>
           <ScanDock
             onScan={onScan}
+            phoneScanner
             modes={[]}
             mode={mode}
             onModeChange={onModeChange}

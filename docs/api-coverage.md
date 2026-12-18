@@ -22,9 +22,9 @@ convention:
 
 | | Total public | Agent-reachable | SERVICE-only | Org-read (fails closed for agents) | Unclassified |
 |---|---|---|---|---|---|
-| Queries | 519 | 379 | 134 | 2 | 4 |
-| Mutations | 993 | 484 | 486 | 0 | 23 |
-| **Total** | **1512** | **863** | **620** | **2** | **27** |
+| Queries | 521 | 379 | 134 | 2 | 6 |
+| Mutations | 1000 | 484 | 486 | 0 | 30 |
+| **Total** | **1521** | **863** | **620** | **2** | **36** |
 
 <!-- reachability-floor: 863 -->
 
@@ -102,6 +102,7 @@ add a redacted sibling, or record as permanently denied with a reason.
 | `projectVersionsWrites` | 1 |
 | `repairOrphanedGroupLines` | 1 |
 | `scanIntake` | 2 |
+| `scanSessions` | 9 |
 | `siteSettings` | 9 |
 | `subHireGroups` | 8 |
 | `subHireItems` | 7 |
@@ -197,6 +198,15 @@ fails the build otherwise.
 | `revenueAllocation.listProjectIdsPage` | Backfill-only pagination helper for scripts/convex-backfill-revenue-allocation.ts, not a runtime read; a raw project-id enumeration doesn't fit the normal resource/scope model and financial allocation detail is out of scope pending Phase 4's no_financials flag. |
 | `scanIntake.commit` | Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected. |
 | `scanIntake.verifyContext` | Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected. |
+| `scanSessions.claimNative` | Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected. |
+| `scanSessions.createNative` | Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected. |
+| `scanSessions.endNative` | Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected. |
+| `scanSessions.heartbeatNative` | Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected. |
+| `scanSessions.laptopView` | Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected. |
+| `scanSessions.phoneView` | Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected. |
+| `scanSessions.pushScanNative` | Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected. |
+| `scanSessions.resolveScanNative` | Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected. |
+| `scanSessions.respondNative` | Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected. |
 | `siteSettings.checkOrgCreationRateLimit` | Site-admin/platform-level configuration, not org-scoped; no agent should ever see or need this. |
 | `siteSettings.getById` | Site-admin/platform-level configuration, not org-scoped; no agent should ever see or need this. |
 | `siteSettings.getSingleton` | Site-admin/platform-level configuration, not org-scoped; no agent should ever see or need this. |

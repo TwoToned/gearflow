@@ -91,6 +91,7 @@ export const PEOPLE_REFERENCES: Record<PeopleKind, Reference[]> = {
     { table: "projectServices", field: "clientContactName", ignored: TEXT },
     { table: "projectServices", field: "clientContactPhone", ignored: TEXT },
     { table: "projectServices", field: "clientVehicle", ignored: TEXT },
+    { table: "scanSessionEvents", field: "clientScanId", ignored: "The phone's own id for one scan, used to drop a resent copy; not a link to a client record." },
   ],
   supplier: [
     { table: "supplierOrders", field: "supplierId", index: "by_organizationId_supplierId", why: "an order was added to this supplier", probe: indexed("supplierOrders", "by_organizationId_supplierId", "supplierId", "organizationId") },

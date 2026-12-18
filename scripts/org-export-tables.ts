@@ -236,6 +236,12 @@ export const EXCLUDED = {
     "miraKeys",
     "miraConversations",
     "miraMessages",
+    // scanSessions/scanSessionEvents (phone as scanner, FEATUREDOCS/85) are a
+    // live pairing between a laptop and a phone and the scans in flight between
+    // them. Every row ends within ~30 minutes and is deleted 24 hours later, so
+    // there is nothing to restore into another org.
+    "scanSessions",
+    "scanSessionEvents",
   ],
 } as const;
 
@@ -314,7 +320,9 @@ export const CLASSIFIED_TABLES: string[] = [...EXPORTED_TABLES, ...EXCLUDED_TABL
 // PostHog export (#1539): +1 — posthogExportCursors (EXCLUDED/platform, the exporter's cursor).
 // Scanner run Phase 5: +1 — userScanPreferences (DIRECT, a member's remembered scanner chips;
 // has its own by_organizationId index).
-export const EXPECTED_TABLE_COUNT = 139;
+// Phone as scanner (FEATUREDOCS/85): +2 — scanSessions, scanSessionEvents (EXCLUDED/ephemeral,
+// a live laptop-phone pairing, deleted 24 hours after it ends).
+export const EXPECTED_TABLE_COUNT = 141;
 
 /**
  * Assert the classification is internally consistent (no dupes, expected total).

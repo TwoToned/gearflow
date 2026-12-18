@@ -1596,6 +1596,10 @@ once per click and adds no guard of its own; never derive a second reverse mutat
   scan and pre-decides the deploy gate; never a second "which accessories" switch. The gate's `Every <model> on this
   job` scope writes the existing `setAccessoryExcludedNative` per line (`use-leave-scope.ts`, one batch Undo), never a
   new write. The deploy gate, `Deploy Verified Only` and kit confirm render through `GateHost` (card with a camera open).
+- **Phone as scanner is ONE pipe into the laptop's own `onScan`** (FEATUREDOCS/85): `ScanDock phoneScanner` pairs a phone
+  (`scanSessions`, rules in `convex/lib/scanPairing.ts`). The phone only sends raw reads and reads back the laptop's
+  `{ tone, message }`; never give it a tenant query or a second scan path. The secret lives only in the QR's fragment
+  (hash on the server); a failed claim RETURNS, never throws, so the rate-limit token sticks.
 - **The scanner's remembered chips are ONE row and ONE rule** (plan Phase 5): `userScanPreferences` (per org + user, ids from
   the token, audited) and `src/lib/scan-run-settings.ts` (own choice, else the org's `scanAccessoryDefault`, else `Ask`).
   Never `localStorage`; the active case and `Check only` are not remembered.

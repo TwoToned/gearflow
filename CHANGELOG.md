@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Use your phone as a scanner for a laptop window.** On the warehouse job, the floor and the Scan page, the new
+  phone button shows a QR. Scan it with a phone signed in to the same company, allow the phone on the laptop, and
+  every scan from the phone lands in that laptop window as if you scanned it there, with the result shown back on the
+  phone. Ends from either side, when the laptop page closes, or after 30 minutes without a scan.
 - **Custom accessories.** Pack something that isn't in the system with any item: type it in
   per job (Add / Edit item → Accessories → "Custom") or once per model (Model page →
   Custom accessories, default or optional). They behave like normal accessories — scaled by

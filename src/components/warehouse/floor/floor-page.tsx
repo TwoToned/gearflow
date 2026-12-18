@@ -235,6 +235,7 @@ function FloorBoardMode({ now, isMobile, state, update }: {
       <div className={isMobile ? "sticky top-0 z-20 -mx-4 flex flex-col gap-2 bg-paper px-4 py-2" : "flex flex-col gap-2"}>
         <ScanDock
           onScan={(raw) => void lookup.scan(raw)}
+          phoneScanner
           modes={FLOOR_DOCK_MODES}
           mode="lookup"
           onModeChange={(m) => m === "receive" && toReturning()}

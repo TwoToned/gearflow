@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ChevronDown, X } from "lucide-react";
 import { ScanButton } from "@/components/scanner/scan-button";
+import { PhoneScannerButton } from "@/components/scanner/phone-scanner";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -77,6 +78,11 @@ export interface ScanDockProps {
   /** Live results beside the camera while it keeps scanning (the warehouse job's smart scanner). */
   cameraPanel?: React.ReactNode;
   onCameraOpenChange?: (open: boolean) => void;
+  /**
+   * Offer "Use phone as scanner" (FEATUREDOCS/85) on a laptop: a paired phone's reads arrive through this same
+   * `onScan`, in order. Shown on a fine pointer only.
+   */
+  phoneScanner?: boolean;
 }
 
 export function ScanDock({
@@ -96,6 +102,7 @@ export function ScanDock({
   modeChip,
   cameraPanel,
   onCameraOpenChange,
+  phoneScanner,
 }: ScanDockProps) {
   const [value, setValueState] = React.useState("");
   const setValue = (next: string) => {
@@ -165,6 +172,7 @@ export function ScanDock({
           }}
         />
         <ScanButton onScan={onScan} scannerTitle={cameraTitle} continuous={cameraContinuous !== false} disabled={disabled} panel={cameraPanel} onOpenChange={onCameraOpenChange} />
+        <PhoneScannerButton enabled={!!phoneScanner} onScan={onScan} disabled={disabled} />
       </div>
       <ModeWords modes={modes} mode={mode} onModeChange={onModeChange} />
     </div>

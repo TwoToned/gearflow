@@ -252,6 +252,7 @@ function ScanPageBody({ session, held, mode }: { session: Session; held: ScanMod
       <div className={cn(isMobile && "sticky top-0 z-20 -mx-4 bg-paper px-4 py-2")}>
         <ScanDock
           onScan={session.scan}
+          phoneScanner
           modes={[]}
           mode={mode}
           onModeChange={() => {}}

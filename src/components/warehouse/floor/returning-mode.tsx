@@ -159,6 +159,7 @@ export function ReturningMode({ orgId, now, isMobile, state, update }: {
       <div className={isMobile ? "sticky top-0 z-20 -mx-4 flex flex-col gap-2 bg-paper px-4 py-2" : "flex flex-col gap-2"}>
         <ScanDock
           onScan={(raw) => void receive.scan(raw)}
+          phoneScanner
           modes={FLOOR_DOCK_MODES}
           mode="receive"
           onModeChange={(m) => m === "lookup" && update({ mode: "floor" })}

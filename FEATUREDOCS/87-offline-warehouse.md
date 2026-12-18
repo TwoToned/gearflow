@@ -3,9 +3,10 @@
 Spec: the "RVLT Flow desktop app spec" doc ("Feature: offline warehouse mode", phase 3).
 Design it builds on: `docs/designs/native-app.md` §9 (offline tiers, local store, outbox, security).
 
-Status: **part 1 of 3, in review (draft).** This part keeps a copy of the warehouse jobs on the device
-and shows the sync status. The offline screens (part 2) and the desktop app's offline launcher (part 3)
-build on it. Nothing here changes how a scan is saved or replayed.
+Status: **in review (draft PRs).** Part 1 keeps a copy of the warehouse jobs on the device and shows the
+sync status. Part 2 adds the offline warehouse screens. Not built yet: the desktop app's own offline
+launcher, a general outbox beyond warehouse scans, and moving an asset to a location offline (see "Not yet").
+Nothing here changes how a scan is replayed.
 
 ## Same model as the phone
 
@@ -82,3 +83,36 @@ Every write in the API registry now has `offline: "queue" | "never"` (`src/lib/a
 set from the module's `agentOps` annotation. A write is `never` unless it says `queue`. Only
 `scanIntake.commit` (the warehouse scan replay, already gate-checked on the server) is `queue` today. The
 generator fails on `queue` for a query or a `danger: "high"` write (gate 7).
+
+## Offline screens (part 2)
+
+The service worker already serves the public `/offline` page when a page can't load (FEATUREDOCS/19). At a
+warehouse URL in the installed app, that page now shows the device copy (`OfflineWarehouse`):
+
+- `/warehouse`: the kept jobs, nearest start first, with when the copy was made.
+- `/warehouse/<id>`: the job's gear lines and unit tags, a mode switch (**Pick**, **Check out**, **Check
+  in**, with a condition for Check in) and a scan box a barcode scanner types into.
+- A scan is checked against the copy (`checkOfflineScan`: on this job, a kit member scans its kit's own
+  barcode on Check out and Check in) and then saved by the SAME durable scan intake the online job page uses
+  (`ScanIntake.capture`, with the copy's user, org, job and live version). It shows `Saved on this device`.
+  When the job page is next open online, `useDurableScans` resolves and sends it through
+  `scanIntake.commit`, where every server gate runs again; a refusal lands in the page's review state with
+  the server's own words, as for any saved scan.
+- Moving between jobs stays on the offline page (history push, no page load). When the network is back the
+  page offers `Open the live page`.
+- No copy, a locked copy, or any other route shows the no-signal screen (or the lock note).
+
+The page never reads the server or the session: it reads only this device's encrypted copy.
+
+## Not yet
+
+- **Desktop offline launcher.** The shell loads the live site; offline, the service worker serves this page.
+  If the service worker was never installed in the webview (a first launch with no network), the webview
+  shows its own error page. The spec's risk list calls for a spike on a real Mac and Windows PC before
+  building a shell-side fallback; this container can't run WKWebView or WebView2.
+- **A general outbox.** Warehouse scans (pick, check out, check in, packing into a planned case) go through
+  the existing scan intake. Other writes (moving an asset to a location, checks, notes) stay online only
+  until they are classified `queue` and given an outbox entry.
+- **Camera scanning offline.** The camera scanner's WASM needs a session to load, so the offline page takes
+  scanner or typed input only.
+- **Cases on the offline copy.** A pick saved offline packs into the line's planned case.

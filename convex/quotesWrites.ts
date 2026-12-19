@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -35,6 +34,7 @@ import {
 } from "./lib/quoteState";
 import { LABEL_BOUNDS } from "./projectVersionsWrites";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { mutation } from "./lib/functions";
 
 /**
  * Quote revision mutations (#986 — Phase A of the finance version-control

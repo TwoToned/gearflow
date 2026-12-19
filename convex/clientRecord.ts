@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -8,6 +8,7 @@ import { collectCapped } from "./lib/pagination";
 import { effectiveQuoteStatus } from "./lib/quoteState";
 import { resolveNow } from "./lib/projectSegments";
 import { clientFacts } from "./lib/clientListFacts";
+import { query } from "./lib/functions";
 
 /**
  * The client record's account view (UX Phase 13, spec §9m, `Quotes & invoices` tab): the

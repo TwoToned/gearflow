@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireService } from "./lib/auth";
+import { mutation, query } from "./lib/functions";
 
 type Ctx = MutationCtx;
 

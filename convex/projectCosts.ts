@@ -1,9 +1,9 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgPermission } from "./lib/auth";
 import { canSeeJobCost } from "./lib/crewPayVisibility";
 import { liveRows } from "./lib/versionScope";
 import { subHireChargedRevenue } from "./lib/recalc";
+import { query } from "./lib/functions";
 
 /**
  * Operational P&L for a project (Phase 3 browser-direct — replaces the

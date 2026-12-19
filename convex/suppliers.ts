@@ -1,11 +1,11 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
 import { matchesSearch, compareValues, paginateItems } from "./lib/listQuery";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { canSeeJobCost } from "./lib/crewPayVisibility";
 import { gearBundleCostGuard } from "./lib/gearCostRedact";
+import { query, mutation } from "./lib/functions";
 
 const round = (n: number): number => Math.round(n * 100) / 100;
 

@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
 import { bumpCountersForTable } from "./lib/counters";
 import { stampLocationMovement } from "./lib/locationMovement";
@@ -10,6 +9,7 @@ import { placeParentName } from "./lib/placeShelf";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { findByScanTag } from "./lib/scanTagRead";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for BulkAsset (Convex table "bulkAssets"). GENERATED — Phase 2/5.

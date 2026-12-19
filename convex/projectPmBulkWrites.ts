@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -7,6 +6,7 @@ import { assertWritesEnabled } from "./lib/writeGuard";
 import { assertBulkSizeOk, enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { assertMemberInOrg } from "./lib/orgRef";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
+import { mutation } from "./lib/functions";
 
 /**
  * Jobs list bulk `Assign PM…` (list-pages run 2): ONE write over the job PM field

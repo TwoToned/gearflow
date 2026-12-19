@@ -1,9 +1,9 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import { isPersonalEmailDomain, emailDomain } from "./lib/personalEmailDomains";
 import type { QueryCtx } from "./_generated/server";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 /**
  * PendingOrgJoinRequest — B2 (#1094), the "join an existing org" half of

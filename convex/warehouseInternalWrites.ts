@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { callerMay, requireOrgPermission, resolveActor } from "./lib/auth";
@@ -26,6 +25,7 @@ import { createKitLineItemCore } from "./projectLineItems";
 import { assertKitMayBeAdded, assertLineAvailable, nextLineSort } from "./lineItemWrites";
 import { getProjectWindow } from "./lib/projectWindow";
 import { deleteLineAndSlot } from "./lineItemTextWrites";
+import { mutation } from "./lib/functions";
 
 /**
  * The warehouse's ONE way to put gear on a job while prepping (FEATUREDOCS/10 "Internal lines", FEATUREDOCS/12):

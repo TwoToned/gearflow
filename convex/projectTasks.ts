@@ -1,10 +1,10 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, getAuthContext, isMemberAuth } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { resolveOrgInvoiceConfig } from "./lib/orgSettings";
 import { isTaskOverdue } from "./lib/taskDue";
+import { query } from "./lib/functions";
 
 // Work-or-project RBAC transition (#1243): task reads were gated on `project:read`
 // before the `work` resource existed. Any already-issued API key/OAuth scope still

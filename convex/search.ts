@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 /**
  * Phase 7 — native reactive search over the `searchIndex`es added in schema.ts.

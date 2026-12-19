@@ -1,6 +1,5 @@
 import { v } from "convex/values";
 import { literals } from "convex-helpers/validators";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { callerMayRead, requireOrgReadFor } from "./lib/auth";
@@ -11,6 +10,7 @@ import { overdueReturnsForOrg } from "./lib/overdueReturns";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { deriveTestTagState } from "./lib/testTagListState";
 import { OPEN_MAINTENANCE_STATUSES, OVERDUE_MAINTENANCE_STATUSES, overdueCutoff, type OpenMaintenanceStatus } from "./lib/maintenanceOpen";
+import { query } from "./lib/functions";
 
 /**
  * The phone More sheet's row counts (UX Phase 11, §6d.6, S4): `Assets 605`,

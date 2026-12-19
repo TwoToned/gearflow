@@ -1,10 +1,10 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { getAuthContext, isAgentNoFinancials, requireOrgReadFor } from "./lib/auth";
 import { suggestKitAllocation, allocationCoversKit } from "./lib/allocation";
 import { getKitByCuid } from "./lib/kits";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 /**
  * Per-MODEL revenue allocation for a kit (see docs/revenue-allocation-design.md).

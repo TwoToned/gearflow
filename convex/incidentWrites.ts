@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -10,6 +9,7 @@ import { assertWithinUndoWindow } from "./lib/undoWindow";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { assertStrLen, assertArrayMax } from "./lib/fieldGuards";
 import * as enums from "./lib/validators";
+import { mutation } from "./lib/functions";
 
 /**
  * Browser-direct "Report Issue" write (FEATUREDOCS/64-incident-reporting.md — GitHub

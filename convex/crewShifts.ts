@@ -1,8 +1,8 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for CrewShift (Convex table "crewShifts"). GENERATED — Phase 2/5.

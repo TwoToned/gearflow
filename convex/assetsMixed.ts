@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { loadOrgCatalog } from "./lib/orgCatalog";
 import type { Doc } from "./_generated/dataModel";
@@ -20,6 +19,7 @@ import {
   type MixedRow,
 } from "./lib/assetsMixedRows";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 /**
  * The Assets registry's MIXED table (spec §9b.4, A6): serial units and bulk stock lines in ONE

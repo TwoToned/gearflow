@@ -1,8 +1,8 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { getAuthContext, requireSelfScope, requireService } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Personal-scope read guards (Phase 5, #1001) — saved views are PERSONAL

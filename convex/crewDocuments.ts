@@ -1,11 +1,12 @@
 import { v } from "convex/values";
-import { query, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireService } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { collectCapped } from "./lib/pagination";
 import { canSeeCrewDocuments } from "./lib/crewDocumentAccess";
 import { MAX_CREW_DOCUMENTS } from "./lib/crewDocumentCore";
+import { query } from "./lib/functions";
 
 /**
  * Crew document reads (UX Phase 13, D72). Identity and licence material, so every read decides

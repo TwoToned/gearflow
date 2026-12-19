@@ -1,8 +1,8 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import { reserveProjectNumberCounter } from "./lib/projectNumberCounter";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for ProjectNumberSequence (Convex table "projectNumberSequences"). GENERATED — Phase 2/5.

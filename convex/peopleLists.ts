@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -22,6 +22,7 @@ import { loadOrgProjects } from "./lib/orgProjects";
 import { collectCapped } from "./lib/pagination";
 import { resolveNow } from "./lib/projectSegments";
 import { isOnHire, returnLateDays } from "./lib/orderHireState";
+import { query } from "./lib/functions";
 
 /**
  * The People lists (UX Phase 13, spec §9f): Crew, Clients, Suppliers, each as ONE

@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -25,6 +24,7 @@ import {
   requireUntouchedMaintenanceRecord,
   type MaintenanceCreateDetails,
 } from "./lib/maintenanceUndo";
+import { mutation } from "./lib/functions";
 
 /**
  * Native MAINTENANCE write state machine (Phase 3 browser-direct — replaces

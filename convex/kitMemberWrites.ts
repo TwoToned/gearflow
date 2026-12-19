@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { readAllOrRefuse, MAX_LINE_CHILDREN, MAX_KIT_MEMBER_ROWS, MAX_ASSET_CLAIMS } from "./lib/boundedRead";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -18,6 +17,7 @@ import { lineUnits } from "./lib/fulfillment";
 import { saleLineHasPrepProgress as lineHasPrepProgress } from "./lib/saleSource";
 import { syncItemizedKitForLine } from "./lib/kitItemized";
 import { removeLineItemCascadeCore } from "./projectLineItems";
+import { mutation } from "./lib/functions";
 
 /**
  * A kit member, on THIS job only (owner decision 2026-12-01): change a bulk member's quantity, or take a member off.

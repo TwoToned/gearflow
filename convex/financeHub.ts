@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { callerMayRead, requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -37,6 +37,7 @@ import { ReadBudget } from "./lib/readBudget";
 import { assertArrayMax, assertStrLen } from "./lib/fieldGuards";
 import * as enums from "./lib/validators";
 import { resolveNow } from "./lib/projectSegments";
+import { query } from "./lib/functions";
 
 /**
  * The org Finance hub's reads (UX Phase 17, spec §9j): `quotesPage`, `invoicesPage` and

@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -19,6 +18,7 @@ import {
   isInternalFlag,
   planInternalFlip,
 } from "./lib/internalLine";
+import { mutation } from "./lib/functions";
 
 /**
  * Internal lines (FEATUREDOCS/10 "Internal lines"): the ONE writer of the `internal` flag on a line, a Project

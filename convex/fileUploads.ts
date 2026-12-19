@@ -1,11 +1,11 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireService, requireOrgReadFor, requireOrgReadDocFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { deleteStoredFileIfUnreferenced } from "./lib/deleteStoredFile";
 import { CREW_DOCUMENTS_FOLDER } from "./lib/crewDocumentCore";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for FileUpload (Convex table "fileUploads"). GENERATED — Phase 2/5.

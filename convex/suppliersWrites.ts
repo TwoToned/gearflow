@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
@@ -10,6 +9,7 @@ import { diffFields, recordFieldEdit } from "./lib/fieldEditUndo";
 import { recordRowOp } from "./lib/rowOpUndo";
 import { deleteStoredFileIfUnreferenced } from "./lib/deleteStoredFile";
 import { MAX_CONTACTS_PER_SUPPLIER, MAX_DOCUMENTS_PER_SUPPLIER } from "./lib/supplierRecordCore";
+import { mutation } from "./lib/functions";
 
 /**
  * Native SUPPLIER write mutations (Phase 3 browser-direct — replaces createSupplier/

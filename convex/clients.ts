@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
 import { matchesSearch, compareValues, paginateItems } from "./lib/listQuery";
 import { resolveClientContactDisplay } from "./lib/clientContactCore";
@@ -7,6 +6,7 @@ import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { liveRows } from "./lib/versionScope";
 import { isTextLine } from "./lib/textLine";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for Client (Convex table "clients"). GENERATED — Phase 2/5.

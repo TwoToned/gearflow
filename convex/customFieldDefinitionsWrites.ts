@@ -1,11 +1,11 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { writeActivityLog } from "./lib/audit";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import * as enums from "./lib/validators";
+import { mutation } from "./lib/functions";
 
 /**
  * Native CUSTOM-FIELD-DEFINITION write mutations (Phase 3 browser-direct — replaces

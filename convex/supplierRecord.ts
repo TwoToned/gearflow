@@ -1,9 +1,10 @@
 import { v } from "convex/values";
-import { query, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { collectCapped } from "./lib/pagination";
 import { MAX_CONTACTS_PER_SUPPLIER, MAX_DOCUMENTS_PER_SUPPLIER, MAX_FILES_PER_ORDER } from "./lib/supplierRecordCore";
+import { query } from "./lib/functions";
 
 /**
  * Reads for the supplier record's Contacts / Documents tabs and the order's Files tab

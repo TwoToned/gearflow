@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
@@ -16,6 +15,7 @@ import { assertMemberInOrg, assertRefInOrg } from "./lib/orgRef";
 import { LocationMovements, stampLocationMovement } from "./lib/locationMovement";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { mutation } from "./lib/functions";
 
 /**
  * Native ASSET write mutations (Phase 5 — Convex becomes the domain layer, not just

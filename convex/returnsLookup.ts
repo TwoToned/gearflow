@@ -1,9 +1,9 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { findByScanTag } from "./lib/scanTagRead";
+import { query } from "./lib/functions";
 
 export const agentOps: AgentOpsAnnotations = {
   resolve: { summary: "Resolve a scanned tag to the CHECKED_OUT unit(s)/line(s)/project(s) it needs to flip for a return.", danger: "low", mcpTier: 2 },

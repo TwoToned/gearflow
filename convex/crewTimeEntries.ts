@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -7,6 +6,7 @@ import type { Doc } from "./_generated/dataModel";
 import { canSeeCrewPay } from "./lib/crewPayVisibility";
 import { deriveEntryMoney, sumTotals, type EntryMoney, type MoneyLookups } from "./lib/timeEntryMoney";
 import * as enums from "./lib/validators";
+import { query, mutation } from "./lib/functions";
 
 // ── Time-entry read helpers ported from src/lib/crew-scheduling-read.ts (epoch-ms). ──
 const iso = (ms: number | null | undefined): string | null => (ms != null ? new Date(ms).toISOString() : null);

@@ -1,8 +1,9 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import type { Doc } from "./_generated/dataModel";
+import { query, mutation } from "./lib/functions";
 
 /**
  * ApiKey (agent-accessible API/MCP access keys) — Convex-native domain (Phase-1

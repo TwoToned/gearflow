@@ -1,6 +1,6 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for NotificationDismissal (Convex table "notificationDismissals"). GENERATED — Phase 2/5.

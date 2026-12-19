@@ -1,10 +1,10 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor, getAuthContext, isMemberAuth } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { HOME_UPCOMING_LIMIT, HOME_UPCOMING_STATUSES } from "./lib/jobStatusGroups";
 import { resolveLiveVersionIdForProject, versionRows } from "./lib/versionScope";
+import { query } from "./lib/functions";
 
 /**
  * BROWSER-facing native replacements for the bounded project/thread dashboard

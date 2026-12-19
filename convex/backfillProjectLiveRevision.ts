@@ -1,6 +1,6 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import { requireService } from "./lib/auth";
+import { mutation, query } from "./lib/functions";
 
 /**
  * #1080/#1085 forward migration — stamp `projects.liveRevision` onto every

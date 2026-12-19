@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor, getAuthContext, isAgentNoFinancials, redactFields } from "./lib/auth";
@@ -11,6 +10,7 @@ import { resolveNow } from "./lib/projectSegments";
 import { loadKitBookingGate, loadKitStates, type KitState } from "./lib/kitState";
 import { ReadBudget } from "./lib/readBudget";
 import { findKitConflict, kitBorrowClashMessage } from "./lib/availabilityCore";
+import { query } from "./lib/functions";
 
 /**
  * UX Phase 14 (14a-2) list reads for Kits. A kit's state is DERIVED (convex/lib/kitState.ts, D75);

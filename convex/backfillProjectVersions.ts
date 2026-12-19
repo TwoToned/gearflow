@@ -1,11 +1,11 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireService } from "./lib/auth";
 import { listProjectQuotes } from "./lib/quoteState";
 import { listProjectVersions } from "./lib/projectVersionState";
+import { mutation, query } from "./lib/functions";
 
 /**
  * #1226 forward migration — Phase 1 of "Project versioning v2" (parent

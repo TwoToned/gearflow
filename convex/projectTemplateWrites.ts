@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -12,6 +11,7 @@ import { recalcProjectTotals } from "./lib/recalc";
 import { resolveOrgDefaultTaxRate } from "./lib/orgSettings";
 import { MAX_TAGS } from "./lib/tagLimits";
 import { duplicateCore, type CopiedPlan } from "./projectWrites";
+import { mutation } from "./lib/functions";
 
 /**
  * Templates (UX Phase 9, D23). Two families:

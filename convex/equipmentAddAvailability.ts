@@ -1,10 +1,10 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import { computeModelAvailability, loadModelAvailabilityBundle } from "./lib/availabilityCore";
 import { getProjectWindow } from "./lib/projectWindow";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { findByScanTag } from "./lib/scanTagRead";
+import { query } from "./lib/functions";
 
 /**
  * What the Equipment `+ Add` popover prints on a result: `2 of 10 free` for this job's dates, and the

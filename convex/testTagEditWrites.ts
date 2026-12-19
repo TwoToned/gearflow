@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -11,6 +10,7 @@ import { diffFields, recordFieldEdit, sameValue, undoFieldEdit } from "./lib/fie
 import { assertRefInOrg } from "./lib/orgRef";
 import { deriveNextDueDate } from "./lib/testTagNextDue";
 import * as enums from "./lib/validators";
+import { mutation } from "./lib/functions";
 
 /**
  * The Test & tag item's real Edit (UX Phase 14, 14b-4, D80): a plain `recordFieldEdit` of an allow-listed set of the

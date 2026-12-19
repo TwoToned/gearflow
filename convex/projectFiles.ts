@@ -1,8 +1,9 @@
 import { v } from "convex/values";
-import { query, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { callerMayRead, requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { listProjectQuotes } from "./lib/quoteState";
+import { query } from "./lib/functions";
 
 /**
  * Reads behind the job's Files section (UX Phase 10, spec §8c). Both are BOUNDED and

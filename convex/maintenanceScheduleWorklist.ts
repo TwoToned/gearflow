@@ -1,8 +1,8 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import { isCheckoffRow, computeCheckoffProgress } from "./lib/maintenanceRecordAssetKind";
 import { resolveModelAssetType } from "./lib/availabilityCore";
+import { query } from "./lib/functions";
 
 /**
  * WS6 #945 — `/maintenance/due` worklist read. T&T-dashboard shape

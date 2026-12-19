@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgPermission, callerMayRead } from "./lib/auth";
 import { ReadBudget } from "./lib/readBudget";
@@ -12,7 +11,7 @@ import { getKitByCuid } from "./lib/kits";
 import { gearBundleCostGuard } from "./lib/gearCostRedact";
 import { liveRows, requireLiveVersionId } from "./lib/versionScope";
 import { internalIndexOf, loadVersionRows } from "./lib/internalLineRead";
-
+import { query } from "./lib/functions";
 
 /**
  * BROWSER-facing composite for the WAREHOUSE detail page (Phase 2 native reads).

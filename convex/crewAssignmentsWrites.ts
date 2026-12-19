@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -20,6 +19,7 @@ import * as enums from "./lib/validators";
 import { assertPricingUnlocked, afterLockAuditMetadata, defaultsToZeroOnInsert } from "./lib/projectLocks";
 import { TOLD_ON_CANCEL, canCrewCall } from "./lib/crewCallTransitions";
 import { deriveCrewTimes, serviceTypeToPhase } from "./lib/serviceSchedule";
+import { mutation } from "./lib/functions";
 
 /** Fetch a project by cuid, confirm it's the caller's org. */
 async function requireCrewProjectInOrg(ctx: MutationCtx, projectId: string, orgId: string) {

@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { callerMayRead, requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
 import { jobFor } from "./assets";
 import { binLabelState, locationFill } from "./lib/locationFacts";
@@ -7,6 +6,7 @@ import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { loadKitStates } from "./lib/kitState";
 import { ReadBudget } from "./lib/readBudget";
+import { query, mutation } from "./lib/functions";
 
 /** Documents the record page's kit list may read to derive states (one budget; an uncovered kit prints its stored status). */
 const KIT_STATE_BUDGET = 3000;

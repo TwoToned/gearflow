@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
@@ -17,6 +16,7 @@ import { bulkStatusForTotal } from "./lib/saleStock";
 import { assertNoRetireBypass } from "./lib/assetRetire";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
 import { OFF_STOCK_FIELD, restoreBulkOffStock, type OffStockBucket } from "./lib/bulkOffStock";
+import { mutation } from "./lib/functions";
 
 /**
  * Native BULK-ASSET write mutations (Phase 3 browser-direct — replaces

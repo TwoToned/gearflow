@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { resolveActor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -14,6 +13,7 @@ import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo"
 import { claimRowOpUndo, recordRowOp } from "./lib/rowOpUndo";
 import { requireCrewDocumentWriter } from "./lib/crewDocumentAccess";
 import { CREW_DOCUMENTS_FOLDER, CREW_DOCUMENT_EXPIRY_MAX_MS, CREW_DOCUMENT_EXPIRY_MIN_MS, MAX_CREW_DOCUMENTS, crewDocumentKind } from "./lib/crewDocumentCore";
+import { mutation } from "./lib/functions";
 
 /**
  * Crew document writes (UX Phase 13, D72). Gate: `crew:update` on a USER session (a member may

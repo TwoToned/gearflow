@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor } from "./lib/auth";
@@ -7,6 +6,7 @@ import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { computeServicesMissingCrew, type BoardAssignment, type MissingCrewRow } from "./lib/overbookingBoard";
 import { isLiveVersionRow } from "./lib/projectLocks";
 import { serviceTypeToPhase } from "./lib/serviceSchedule";
+import { query } from "./lib/functions";
 
 /**
  * Crew planner reads (UX Phase 15, spec §9h). The planner grid itself still

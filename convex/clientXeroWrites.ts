@@ -1,7 +1,7 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import { writeActivityLog } from "./lib/audit";
+import { mutation } from "./lib/functions";
 
 /**
  * Client <-> Xero contact mapping (WS1 #940) — service-only (called from

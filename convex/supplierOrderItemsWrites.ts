@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
@@ -10,6 +9,7 @@ import { writeActivityLog } from "./lib/audit";
 import { assertStrLen, assertNumRange } from "./lib/fieldGuards";
 import { assertRefInOrg } from "./lib/orgRef";
 import { recalcOrderTotals } from "./lib/recalcOrderTotals";
+import { mutation } from "./lib/functions";
 
 /**
  * Native SUPPLIER-ORDER-ITEM write mutations (WS7 #946 — there was previously NO

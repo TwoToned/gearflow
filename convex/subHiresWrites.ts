@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import { api } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
@@ -18,6 +17,7 @@ import { createId } from "@paralleldrive/cuid2";
 import * as enums from "./lib/validators";
 import { resolveLiveVersionIdForProject, versionRows } from "./lib/versionScope";
 import { isLineEffectivelyInternal } from "./lib/internalLineRead";
+import { mutation } from "./lib/functions";
 
 /**
  * Native SUB-HIRE write mutations (Phase 3 browser-direct — PR-1 of 2, replaces the

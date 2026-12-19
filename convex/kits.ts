@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { query, mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
 import { bumpAssetCounters } from "./lib/counters";
@@ -15,6 +14,7 @@ import { assetCostGuard, bulkAssetCostGuard, kitCostGuard } from "./lib/gearCost
 import { costSortAllowed } from "./lib/gearCostFields";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { findByScanTag } from "./lib/scanTagRead";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for Kit (Convex table "kits"). GENERATED — Phase 2/5.

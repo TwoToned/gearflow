@@ -1,10 +1,10 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { listProjectVersions } from "./lib/projectVersionState";
 import { versionRows } from "./lib/versionScope";
+import { query } from "./lib/functions";
 
 /**
  * D1 (#1105) — the four "Get started" activation milestones. Every field is

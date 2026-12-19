@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
@@ -19,6 +18,7 @@ import { loadKitBookingGate } from "./lib/kitState";
 import { inclusiveCalendarDays, computeBlendedCharge, serializePriceBreakdown } from "./lib/billingDerivation";
 import { resolveLiveVersionIdForProject, resolveWriteVersionId, versionRows } from "./lib/versionScope";
 import { assertModelNotArchived } from "./lib/modelArchive";
+import { mutation } from "./lib/functions";
 
 /**
  * Native GROUP-TEMPLATE write mutations (Phase 3 browser-direct — replaces the

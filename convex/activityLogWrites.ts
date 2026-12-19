@@ -1,6 +1,7 @@
 import { v } from "convex/values";
-import { mutation, type MutationCtx } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { requireService } from "./lib/auth";
+import { mutation } from "./lib/functions";
 
 /**
  * `record` — the transitional Postgres→Convex bridge for the audit log.

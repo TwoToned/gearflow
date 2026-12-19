@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -17,6 +16,7 @@ import { isPackedUnit } from "./lib/packedUnit";
 import { MAX_PLAN_LINES } from "./lib/packingPlan";
 import { assertModelNotArchived } from "./lib/modelArchive";
 import type { Doc } from "./_generated/dataModel";
+import { mutation } from "./lib/functions";
 
 /**
  * Native ProjectContainer write mutations (#1296 packing containers, build

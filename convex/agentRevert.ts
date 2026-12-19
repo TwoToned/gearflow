@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertRevertAgentWindowAllowed } from "./lib/agentArgs";
 import { assertWritesEnabled } from "./lib/writeGuard";
@@ -10,6 +9,7 @@ import { isAgentAuthored } from "./activityLog";
 import { undeployItemsCore, unreturnItemsCore, undeployKitFull, unreturnKitFull } from "./warehouseOps";
 import { revertAutoAdvance } from "./lib/projectAutoStatus";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { mutation } from "./lib/functions";
 
 /**
  * `revertAgentWindow` (docs/designs/api-mcp-reimplementation.md §9, issue #1000) —

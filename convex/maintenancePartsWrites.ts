@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission } from "./lib/auth";
@@ -11,6 +10,7 @@ import { canSeeJobCost } from "./lib/crewPayVisibility";
 import { MAX_MAINTENANCE_MONEY } from "./lib/maintenanceCost";
 import { assertWithinUndoWindow } from "./lib/undoWindow";
 import { sameValue, undoMarkerId, type FieldValue } from "./lib/fieldEditUndo";
+import { mutation } from "./lib/functions";
 
 const actorValidator = v.object({ userId: v.string(), userName: v.string() });
 

@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -13,6 +12,7 @@ import { assertWithinUndoWindow } from "./lib/undoWindow";
 import { assertNotUsedBySettings } from "./lib/categorySettingsRefs";
 import { collectCapped } from "./lib/pagination";
 import * as enums from "./lib/validators";
+import { mutation } from "./lib/functions";
 
 /**
  * The category record's Edit and Delete (UX Phase 14, 14b-5, D77), each with an exact Undo (ids only).

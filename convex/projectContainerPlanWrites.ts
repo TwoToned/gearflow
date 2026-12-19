@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -22,6 +21,7 @@ import {
   type UnitMove,
   UNIT_MOVE_KIND,
 } from "./projectContainersWrites";
+import { mutation } from "./lib/functions";
 
 /**
  * UX Phase 8 (§7b, D21) — the case-seal verbs and the exact Undos of a plan

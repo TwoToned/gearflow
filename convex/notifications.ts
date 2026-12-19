@@ -1,8 +1,8 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { getAuthContext, isMemberAuth, requireSelfScope } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import type { Doc } from "./_generated/dataModel";
+import { query } from "./lib/functions";
 
 /**
  * Browser-direct USER-scoped reads for the mentions inbox (work-layer phase 0,

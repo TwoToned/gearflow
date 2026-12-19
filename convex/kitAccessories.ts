@@ -1,7 +1,7 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 /**
  * Read for KitAccessory (Convex table "kitAccessories"): the Default/Optional extras a kit

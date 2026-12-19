@@ -1,6 +1,6 @@
 import { v } from "convex/values";
-import { mutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
+import { mutation } from "./lib/functions";
 
 /**
  * WS2 (#941) — two-window date model backfill.

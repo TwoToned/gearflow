@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgRead } from "./lib/auth";
@@ -7,6 +6,7 @@ import { jobDates, readableSearchTypes } from "./lib/searchResultResource";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { MAX_RECENT_ID_LENGTH, MAX_RECENT_REFS, RECENT_TYPES, type RecentRef, type RecentType } from "./lib/paletteRecentRefs";
 import { literals } from "convex-helpers/validators";
+import { query } from "./lib/functions";
 
 /**
  * The ⌘K palette's Recent group (UX Phase 11, §6d.3, decision Q7). The browser

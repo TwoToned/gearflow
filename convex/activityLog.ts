@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { callerMayRead, requireOrgReadFor } from "./lib/auth";
 import { historyType, type HistoryRecordKind } from "./lib/historyType";
@@ -7,6 +6,7 @@ import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { canSeeCrewPay, canSeeJobCost } from "./lib/crewPayVisibility";
 import { activityMoneyRedactor, crewDocumentRedactor, crewDocumentRowMember } from "./lib/activityPay";
 import { canSeeCrewDocuments } from "./lib/crewDocumentAccess";
+import { query } from "./lib/functions";
 
 /**
  * Native reads for the activity-log SCREENS (Phase 5c audit-read migration). Parity

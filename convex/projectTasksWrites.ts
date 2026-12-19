@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -12,6 +11,7 @@ import { diffFields, readSnapshot, recordFieldEdit, undoFieldEdit, undoMarkerId,
 import { assertWithinUndoWindow } from "./lib/undoWindow";
 import * as enums from "./lib/validators";
 import type { Doc } from "./_generated/dataModel";
+import { mutation } from "./lib/functions";
 
 /**
  * Native PROJECT-TASK write mutations — the deliberately basic task list:

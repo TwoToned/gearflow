@@ -1,11 +1,11 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor, requireOrgPermission, getAuthContext, isMemberAuth, redactFields } from "./lib/auth";
 import { canSeeCrewPay } from "./lib/crewPayVisibility";
 import { memberRowRedactor } from "./lib/crewMemberRedaction";
 import { ASSIGNMENT_COST_FIELDS } from "./crewAssignments";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 /**
  * Browser-native CREW reads (Phase 3 — replaces getCrewMemberById / getCrewMemberExtras

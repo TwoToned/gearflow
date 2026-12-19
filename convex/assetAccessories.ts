@@ -1,9 +1,9 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import { collectCapped } from "./lib/pagination";
 import { assetCostGuard } from "./lib/gearCostRedact";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 /**
  * Serialized assets eligible to become an accessory of `parentAssetId` (Phase 3 —

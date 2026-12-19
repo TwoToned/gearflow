@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -9,6 +8,7 @@ import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { claimRowOpUndo } from "./lib/rowOpUndo";
 import { bumpCrewMemberCounters } from "./lib/counters";
 import { referenceBlocker } from "./lib/peopleReferences";
+import { mutation } from "./lib/functions";
 
 /**
  * The EXACT Undo of a person / company / order CREATED from its sheet (UX Phase 13, slice 4). Ids only: the forward

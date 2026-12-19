@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
@@ -19,6 +18,7 @@ import { applyVersionDeletePool } from "./lib/lineagePool";
 import type { Doc } from "./_generated/dataModel";
 import { LABEL_BOUNDS } from "./projectVersionsWrites";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { mutation } from "./lib/functions";
 
 /**
  * ┌───────────────────────────────────────────────────────────────────────────┐

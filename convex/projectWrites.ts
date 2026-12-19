@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -53,6 +52,7 @@ import { applyLineageAdd, applyVersionDeletePool } from "./lib/lineagePool";
 import { stampLocationMovement } from "./lib/locationMovement";
 import { isTextLine } from "./lib/textLine";
 import { listProjectVersions, createLiveVersionForProject } from "./lib/projectVersionState";
+import { mutation } from "./lib/functions";
 
 /**
  * Native PROJECT write mutations (Phase 5) — the MONEY-FREE project writes only:

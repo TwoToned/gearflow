@@ -1,9 +1,9 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireService, requireOrgPermission, requireOrgReadDocFor } from "./lib/auth";
 import * as enums from "./lib/validators";
 import { getKitByCuid } from "./lib/kits";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for KitMedia (Convex table "kitMedia"). GENERATED — Phase 2/5.

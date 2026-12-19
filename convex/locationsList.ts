@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor } from "./lib/auth";
@@ -15,6 +14,7 @@ import {
   subtreeTotals,
   type LocationSegmentKey,
 } from "./lib/locationFacts";
+import { query } from "./lib/functions";
 
 /**
  * UX Phase 14 (14a-2) list reads for Locations. Fill, bin-label state and the strip words are

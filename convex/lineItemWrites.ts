@@ -1,7 +1,6 @@
 import { v, ConvexError } from "convex/values";
 import { readAllOrRefuse, MAX_UNITS_PER_LINE, MAX_MODEL_ACCESSORIES } from "./lib/boundedRead";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -60,6 +59,7 @@ import {
 } from "./lib/saleStock";
 import { liveRows, resolveWriteVersionId, versionRows } from "./lib/versionScope";
 import { isTextLine } from "./lib/textLine";
+import { mutation, query } from "./lib/functions";
 
 /** Fetch the line's parent project, org-checked — every gate site needs the
  *  project's `status` to resolve its lock tier. */

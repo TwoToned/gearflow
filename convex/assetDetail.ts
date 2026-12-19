@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { assetHistoryReason, assetHistoryText } from "./lib/assetHistory";
@@ -9,6 +8,7 @@ import { withoutCost } from "./lib/maintenanceLabour";
 import { pickLastScan } from "./lib/lastScan";
 import { ASSET_COST_FIELDS, MODEL_COST_FIELDS } from "./lib/gearCostFields";
 import { pick, FILE_META_FIELDS } from "./lib/dto";
+import { query } from "./lib/functions";
 
 /** Last completed service and open repairs, from this unit's LINK rows (CHECKOFF rows are PM progress, not a job on it). */
 function maintenanceFacts(links: Doc<"maintenanceRecordAssets">[], all: Doc<"maintenanceRecords">[]) {

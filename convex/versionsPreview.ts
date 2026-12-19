@@ -1,5 +1,4 @@
 import { v, ConvexError, type Infer } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor } from "./lib/auth";
@@ -12,6 +11,7 @@ import { classifyCompareRows } from "./lib/versionCompare";
 import { effectiveQuoteStatus, findQuoteForVersion } from "./lib/quoteState";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { ReadBudget } from "./lib/readBudget";
+import { query } from "./lib/functions";
 
 /**
  * UX Phase 8 (§7b.4) — two COUNTS-ONLY reads for the Versions tab and the

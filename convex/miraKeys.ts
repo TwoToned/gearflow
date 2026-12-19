@@ -1,6 +1,6 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
+import { query, mutation } from "./lib/functions";
 
 /**
  * MiraKey — Mira's own per-(org, user) `apiKeys` binding (Phase 8, #1004). See

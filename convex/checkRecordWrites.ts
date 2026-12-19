@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -25,6 +24,7 @@ import {
 } from "./lib/adHocCheck";
 import { deleteMaintenanceWithLinks, existingMaintenanceIds, requireUntouchedMaintenance } from "./lib/undoMaintenance";
 import { assertOwnedCheckPhotos } from "./lib/checkPhotos";
+import { mutation } from "./lib/functions";
 
 /**
  * Browser-direct CHECK-RECORD writes (Phase 3 — the densest warehouse-check state

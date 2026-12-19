@@ -1,7 +1,8 @@
 import { v, ConvexError } from "convex/values";
-import { mutation, internalMutation, internalQuery } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { requireService } from "./lib/auth";
+import { mutation } from "./lib/functions";
 
 /**
  * Phase 6b — Convex durable, idempotent email side-effects.

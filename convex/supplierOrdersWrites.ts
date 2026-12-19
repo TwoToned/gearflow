@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -17,6 +16,7 @@ import { deleteStoredFileIfUnreferenced } from "./lib/deleteStoredFile";
 import { MAX_FILES_PER_ORDER, SUPPLIER_INVOICE_FOLDER } from "./lib/supplierRecordCore";
 import { assertAttachableUpload } from "./lib/attachableUpload";
 import * as enums from "./lib/validators";
+import { mutation } from "./lib/functions";
 
 /**
  * Native SUPPLIER-ORDER write mutations (Phase 3 browser-direct — replaces the

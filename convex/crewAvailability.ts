@@ -1,10 +1,10 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { redactFields, requireOrgReadFor } from "./lib/auth";
 import { canSeeCrewPay } from "./lib/crewPayVisibility";
 import { ASSIGNMENT_COST_FIELDS } from "./crewAssignments";
 import { EXCLUDED_ASSIGNMENT_STATUSES as EXCLUDED, overlaps, iso, classifyAvailabilityBlock, classifyAssignmentConflict } from "./lib/crewConflicts";
+import { query } from "./lib/functions";
 
 /**
  * Browser-direct crew-availability + planner reads (Phase 3 — replace getCrewAvailability

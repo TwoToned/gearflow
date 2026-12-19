@@ -1,10 +1,10 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService, getAuthContext, isAgentNoFinancials, redactFields } from "./lib/auth";
 import { MODEL_COST_FIELDS } from "./lib/gearCostFields";
 import { assetCostGuard, bulkAssetCostGuard } from "./lib/gearCostRedact";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 /** Phase 4 (#1000, decision 6): what the org paid for / would pay to replace a
  *  unit — cost data, distinct from the model's own RENTAL rates (`dailyRate`

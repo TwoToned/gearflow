@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -11,6 +10,7 @@ import { emitProjectActivityEvent } from "./lib/activityEvents";
 import { ProjectMediaType as ProjectMediaTypeV } from "./lib/validators";
 import { assertAttachableUpload } from "./lib/attachableUpload";
 import { deleteStoredFileIfUnreferenced } from "./lib/deleteStoredFile";
+import { mutation } from "./lib/functions";
 
 /**
  * Native MEDIA write mutations (Phase 3 browser-direct — replaces the 6 *-media.ts

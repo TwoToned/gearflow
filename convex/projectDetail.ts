@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgPermission } from "./lib/auth";
 import { jobCostRedactor } from "./lib/crewPayVisibility";
+import { query } from "./lib/functions";
 
 /**
  * BROWSER-facing project-detail composite for the native read-layer cutover

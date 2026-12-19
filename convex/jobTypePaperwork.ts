@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -11,6 +10,7 @@ import { canonicalCategories, PAPERWORK_CATEGORIES } from "./lib/jobPaperwork";
 import * as enums from "./lib/validators";
 import { assertJobTypeKnown } from "./lib/jobTypesRead";
 import { jobTypeLabel } from "./lib/jobTypes";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Settings → Operations → Job paperwork (owner decision 2026-12-02): which FILE categories each job type

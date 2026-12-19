@@ -18,11 +18,11 @@
  * for this org.
  */
 import { v } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { TableNames } from "./_generated/dataModel";
 import type { Id } from "./_generated/dataModel";
 import { requireService } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { mutation } from "./lib/functions";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyQuery = any;

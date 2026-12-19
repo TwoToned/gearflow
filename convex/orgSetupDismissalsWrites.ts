@@ -1,10 +1,10 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { getAuthContext, isMemberAuth, requireSelfScope } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { deleteOwnDismissal } from "./lib/personalDismissal";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Browser-direct USER-scoped dismissal for the dashboard's "Finish setup"

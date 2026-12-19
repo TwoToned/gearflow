@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission } from "./lib/auth";
@@ -15,6 +14,7 @@ import { isOpenMaintenance } from "./lib/maintenanceOpen";
 import { loadMaintenanceRecord, maintenanceWritePrelude } from "./lib/maintenanceRecordAccess";
 import * as enums from "./lib/validators";
 import { applyAssetDispositions, existingLinks, holdAssets } from "./maintenanceWrites";
+import { mutation } from "./lib/functions";
 
 /**
  * Complete and Reopen a maintenance job (UX Phase 14, 14b-3, §9n.3). Both are VERBS on the record, not an edit of

@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireService, requireOrgReadFor } from "./lib/auth";
 import { writeActivityLog } from "./lib/audit";
@@ -12,6 +11,7 @@ import {
   serviceAccountDefaultKeyForType,
   type ServiceAccountDefaultKey,
 } from "./lib/xeroAccountCascade";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Xero push-time coding resolution (WS1 #940) — service-only (called from

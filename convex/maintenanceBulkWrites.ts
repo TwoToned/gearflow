@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -9,6 +8,7 @@ import { assertMemberInOrg } from "./lib/orgRef";
 import { assertBulkSizeOk, enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { isOpenMaintenance } from "./lib/maintenanceOpen";
+import { mutation } from "./lib/functions";
 
 /**
  * UX Phase 14 (14a-3) bulk verbs on the Maintenance list: `Reschedule…` and `Assign…`. Each changes ONE field

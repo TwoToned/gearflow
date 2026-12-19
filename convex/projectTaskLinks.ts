@@ -1,8 +1,8 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { MAX_LINKS_PER_TASK, targetLabel, type LinkKind } from "./lib/taskLinkTargets";
+import { query } from "./lib/functions";
 
 const TASK_CAP = 500;
 const LINK_CAP = 400;

@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor } from "./lib/auth";
@@ -7,6 +6,7 @@ import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { getProjectWindow } from "./lib/projectWindow";
 import { versionRows } from "./lib/versionScope";
 import { lineUnitCounts, returnedLate } from "./lib/warehouseStage";
+import { query } from "./lib/functions";
 
 export const agentOps: AgentOpsAnnotations = {
   returning: {

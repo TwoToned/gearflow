@@ -1,6 +1,6 @@
 import { v } from "convex/values";
-import { mutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
+import { mutation } from "./lib/functions";
 
 /**
  * Hotfix for #940 (WS1 — finance model): #940 removed `projects.depositPercent`

@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
@@ -8,6 +7,7 @@ import { writeActivityLog } from "./lib/audit";
 import { requireCanUnlockPricing, pricingLockRaiseFields } from "./lib/projectLocks";
 import { assertUnlockPricingAllowed } from "./lib/agentArgs";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { mutation } from "./lib/functions";
 
 /**
  * The two verbs on `projects.pricingLocked` (#1230, Phase 4 of "Project

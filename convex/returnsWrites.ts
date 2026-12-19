@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -19,6 +18,7 @@ import { resolveLiveVersionIdForProject } from "./lib/versionScope";
 import { rebucketReturnedBulkUnit } from "./lib/bulkOffStock";
 import { lineOutQuantity } from "./lib/lineItemUnits";
 import { nextStatusUnlessRetired } from "./lib/assetRetire";
+import { mutation } from "./lib/functions";
 
 /**
  * Org-wide returns-station writes (issue #944 WS5) — the project-less scan/batch

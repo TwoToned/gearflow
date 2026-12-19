@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgPermission } from "./lib/auth";
 import { assetCostGuard, bulkAssetCostGuard, kitCostGuard } from "./lib/gearCostRedact";
@@ -7,6 +6,7 @@ import { pick, USER_PUBLIC_FIELDS, FILE_URL_FIELDS } from "./lib/dto";
 import { getKitByCuid } from "./lib/kits";
 import { loadKitStates } from "./lib/kitState";
 import { unlimitedBudget } from "./lib/readBudget";
+import { query } from "./lib/functions";
 
 /**
  * BROWSER-facing composite for the KIT detail page (Phase 2 native reads). Returns

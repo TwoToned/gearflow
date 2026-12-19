@@ -1,5 +1,5 @@
 import { v, ConvexError } from "convex/values";
-import { mutation, type MutationCtx } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { canSeeCrewPay } from "./lib/crewPayVisibility";
 import { MEMBER_RATE_FIELDS } from "./lib/crewPayFields";
@@ -18,6 +18,7 @@ import { assertStrLen, assertNumRange } from "./lib/fieldGuards";
 import { deleteStoredFilesIfUnreferenced } from "./lib/deleteStoredFile";
 import { MAX_CREW_DOCUMENTS } from "./lib/crewDocumentCore";
 import * as enums from "./lib/validators";
+import { mutation } from "./lib/functions";
 
 /** Fields diffed for the crew-member UPDATE audit (parity with the old updateCrewMember). */
 const CREW_AUDIT_FIELDS = ["firstName", "lastName", "email", "phone", "type", "status", "department", "defaultDayRate", "defaultHourlyRate", "address", "isActive"];

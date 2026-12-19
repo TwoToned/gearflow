@@ -1,7 +1,7 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireService } from "./lib/auth";
+import { query, mutation } from "./lib/functions";
 
 /**
  * MiraOrgSettings — one row per org (Mira LLM tool-calling, see the table doc

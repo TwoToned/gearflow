@@ -1,11 +1,11 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requireService, requireOrgReadFor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { setCounter, addToCounter, readCounter } from "./lib/shardedCounter";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Denormalised dashboard stat counters (Phase 3). One `dashboardCounters` row per

@@ -41,4 +41,21 @@ describe("intakeToStripEntries", () => {
     expect(discard).toHaveBeenCalledWith("x");
     expect(retry).not.toHaveBeenCalled();
   });
+  it("offers Discard on a scan held for review or refused, never on one still sending", () => {
+    const retry = vi.fn();
+    const discard = vi.fn();
+    const e = intakeToStripEntries([
+      scan({ id: "p", state: "pending", createdAt: 1 }),
+      scan({ id: "r", state: "review", error: "Review accessories before deploying. Captured scan is saved.", createdAt: 2 }),
+      scan({ id: "f", state: "failed", error: "Select prepped items that have accessories", createdAt: 3 }),
+    ], retry, {}, discard);
+    const byId = new Map(e.map((x) => [x.id, x]));
+    expect(byId.get("p")!.secondaryAction).toBeUndefined();
+    expect(byId.get("r")!.action!.label).toBe("Review saved scan");
+    expect(byId.get("r")!.secondaryAction!.label).toBe("Discard");
+    byId.get("r")!.secondaryAction!.onSelect();
+    byId.get("f")!.secondaryAction!.onSelect();
+    expect(discard.mock.calls).toEqual([["r"], ["f"]]);
+    expect(retry).not.toHaveBeenCalled();
+  });
 });

@@ -47,6 +47,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Custom items with accessories now prep and deploy.** A custom item packed loose never packed its custom
+  accessories, so Deploy sent it back to To pick, and "Prep accessories" or Pack now failed with "Select prepped
+  items that have accessories". Prep now packs them, Pack now works on a custom item, and its accessories go out
+  and come back with it. Lines already stuck can be fixed with Pack now or "Prep accessories".
 - Adopt canonical RVLT contrast, typography and shared-control accessibility contracts, repair mounted SSO fallback, and use supplied auth artwork.
 - Save warehouse deploy/return scans before lookup, with scoped durable intake, explicit review/retry states and atomic idempotent server receipts. Keep offline fallback non-sensitive and protected data authenticated.
 

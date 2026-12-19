@@ -558,6 +558,10 @@ accessories too: the Custom-item add form has an Accessories box, `addCustomNati
 "Edit accessories" are offered (`canEditAccessoryPlan` / `assertLineOwnsAccessoryPlan` /
 `isAccessoryResyncEligible` all accept `isCustomItem`). Quantity changes rescale them; whole-line prep packs
 them through the parent-less path (`packParentlessAccessories`) and deploy/return cascade unscoped.
+A loose qty-1 custom item preps whole-line (line PACKED, no unit row), so `packParentlessAccessories` counts a
+unit-less PACKED parent as fully packed, and the whole-line deploy (`checkOutDeployWholeLine`) still cascades its
+accessories. "Prep accessories only" and the deploy gate's Pack now name such a parent with no asset
+(`packedParentTargets` → one asset-less entry), which the server packs through the same parent-less path.
 
 **One resolver.** `resolveCustomAccessories` (`convex/lib/fulfillment.ts`) is the custom
 twin of `resolveLineAccessoryPlan`; `expandAccessoryChildLines`, `reconcileLineAccessoryChildren`,

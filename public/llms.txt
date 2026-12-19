@@ -702,11 +702,11 @@ An operation absent from `/operations` is a 404 at `/ops/{operation}` — the su
 - `warehouseInternalWrites.undoAddInternalNative` (mutation, scope: project:manage_line_items)
 
 ### reports
-- `roi.fleetInventory` (query, scope: reports:read)
-- `roi.fleetRevenue` (query, scope: reports:read)
-- `roi.getModelRoi` (query, scope: reports:read)
-- `roi.modelRoiPercents` (query, scope: reports:read)
-- `roi.zeroPricedGroups` (query, scope: reports:read)
+- `roi.fleetInventory` (query, scope: reports:view)
+- `roi.fleetRevenue` (query, scope: reports:view)
+- `roi.getModelRoi` (query, scope: reports:view)
+- `roi.modelRoiPercents` (query, scope: reports:view)
+- `roi.zeroPricedGroups` (query, scope: reports:view)
 
 ### self
 - `dashboardLayouts.get` (query, scope: self:read)

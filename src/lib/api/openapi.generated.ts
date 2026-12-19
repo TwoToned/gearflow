@@ -51728,7 +51728,7 @@ export const OPENAPI_DOCUMENT = {
       "post": {
         "operationId": "roi.fleetInventory",
         "summary": "roi.fleetInventory (query)",
-        "description": "Requires scope: reports:read. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
+        "description": "Requires scope: reports:view. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
         "x-stability": "tracks-app",
         "tags": [
           "reports"
@@ -51791,7 +51791,7 @@ export const OPENAPI_DOCUMENT = {
       "post": {
         "operationId": "roi.fleetRevenue",
         "summary": "roi.fleetRevenue (query)",
-        "description": "Requires scope: reports:read. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
+        "description": "Requires scope: reports:view. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
         "x-stability": "tracks-app",
         "tags": [
           "reports"
@@ -51870,7 +51870,7 @@ export const OPENAPI_DOCUMENT = {
       "post": {
         "operationId": "roi.getModelRoi",
         "summary": "roi.getModelRoi (query)",
-        "description": "Requires scope: reports:read. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
+        "description": "Requires scope: reports:view. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
         "x-stability": "tracks-app",
         "tags": [
           "reports"
@@ -51950,7 +51950,7 @@ export const OPENAPI_DOCUMENT = {
       "post": {
         "operationId": "roi.modelRoiPercents",
         "summary": "roi.modelRoiPercents (query)",
-        "description": "Requires scope: reports:read. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
+        "description": "Requires scope: reports:view. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
         "x-stability": "tracks-app",
         "tags": [
           "reports"
@@ -52020,7 +52020,7 @@ export const OPENAPI_DOCUMENT = {
       "post": {
         "operationId": "roi.zeroPricedGroups",
         "summary": "roi.zeroPricedGroups (query)",
-        "description": "Requires scope: reports:read. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
+        "description": "Requires scope: reports:view. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
         "x-stability": "tracks-app",
         "tags": [
           "reports"

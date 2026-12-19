@@ -396,7 +396,10 @@ All site-admin checks (`User.role === "admin"`) go through exactly one module â€
 ## Resource-Action Matrix (`src/lib/permissions.ts`)
 16 resources: `asset, bulkAsset, model, kit, project, client, supplier, warehouse, testTag, maintenance, location, document, orgSettings, orgMembers, crew, reports`
 
-Actions per resource: `create, read, update, delete` (varies by resource)
+Actions per resource: `create, read, update, delete` (varies by resource). The read action is `read` on every
+resource except `reports`, where it is `view`; `readActionFor` (`convex/lib/permissionsCore.ts`) is the one place that
+says so, and the read guards (`requireOrgReadFor`, `callerMayRead`) ask it. Every role holds `document:read` (seeing the
+org's files), so a `document` read is never owner-only.
 
 ## Role Hierarchy (default permissions)
 - **owner/admin**: All permissions on all resources

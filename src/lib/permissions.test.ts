@@ -133,11 +133,11 @@ describe("rolePermissions", () => {
     expect(warehousePerms).toContain("scan");
   });
 
-  it("warehouse role has no document or settings access", () => {
+  it("warehouse role can only see documents, and has no settings access", () => {
     const docPerms = rolePermissions.warehouse.document as readonly string[];
     const settingsPerms = rolePermissions.warehouse.orgSettings as readonly string[];
     const memberPerms = rolePermissions.warehouse.orgMembers as readonly string[];
-    expect(docPerms).toEqual([]);
+    expect(docPerms).toEqual(["read"]);
     expect(settingsPerms).toEqual([]);
     expect(memberPerms).toEqual([]);
   });

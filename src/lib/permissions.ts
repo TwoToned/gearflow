@@ -138,6 +138,7 @@ export const PERMISSION_REGISTRY: Record<
   document: {
     label: "Documents & PDFs",
     actions: [
+      { key: "read", label: "View" },
       { key: "generate", label: "Generate" },
       { key: "send", label: "Send" },
     ],

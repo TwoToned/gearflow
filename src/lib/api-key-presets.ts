@@ -32,9 +32,9 @@ export interface ApiKeyPreset {
 }
 
 // Resources that expose a genuine `:read` action in the RBAC vocabulary.
-// `document` has no read action (only generate/send) and `reports` uses
-// `view` instead of `read` — both are handled separately below rather than
-// forced into this list, so this stays a literal "every `:read`" set.
+// `reports` uses `view` instead of `read` (`readActionFor` in permissionsCore,
+// which the read guards ask) and is added separately below, so this stays a
+// literal "every `:read`" set.
 const READ_RESOURCES: readonly Resource[] = [
   "asset",
   "bulkAsset",
@@ -46,6 +46,7 @@ const READ_RESOURCES: readonly Resource[] = [
   "testTag",
   "maintenance",
   "location",
+  "document",
   "orgSettings",
   "orgMembers",
   "supplier",

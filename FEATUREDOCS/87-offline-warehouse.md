@@ -96,8 +96,9 @@ warehouse URL in the installed app, that page now shows the device copy (`Offlin
   barcode on Check out and Check in) and then saved by the SAME durable scan intake the online job page uses
   (`ScanIntake.capture`, with the copy's user, org, job and live version). It shows `Saved on this device`.
   When the job page is next open online, `useDurableScans` resolves and sends it through
-  `scanIntake.commit`, where every server gate runs again; a refusal lands in the page's review state with
-  the server's own words, as for any saved scan.
+  `scanIntake.commit`, where every server gate runs again. A clash with something done online meanwhile
+  follows "When offline and online clash" above (already done = confirmed, a different check-in condition =
+  held with Discard); any other refusal stays on the device in the server's own words.
 - Moving between jobs stays on the offline page (history push, no page load). When the network is back the
   page offers `Open the live page`.
 - No copy, a locked copy, or any other route shows the no-signal screen (or the lock note).

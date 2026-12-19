@@ -70,7 +70,7 @@ function SavedList({ saved }: { saved: SavedScan[] }) {
       <h2 className="font-semibold text-ink">{open.length} waiting to send</h2>
       <ul className="text-[13px] text-muted">
         {open.map((s) => (
-          <li key={s.id}>{OFFLINE_MODE_WORDS[s.operation]} {s.raw}: {STATE_WORDS[s.state]}</li>
+          <li key={s.id}>{OFFLINE_MODE_WORDS[s.operation]} {s.raw}: {s.conflict ? `${s.error ?? "done differently online"} Open the job online to discard it.` : STATE_WORDS[s.state]}</li>
         ))}
       </ul>
     </section>

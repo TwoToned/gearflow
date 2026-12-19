@@ -32,6 +32,12 @@ const ASSET_WRITE_ERROR_MAP: Record<
   string,
   { title: string; message: string; hint?: string }
 > = {
+  // An unexpected server failure (convex/lib/functions.ts): its own message names the ref
+  // the user can quote; the real cause has already gone to PostHog (convex_server_error).
+  INTERNAL_ERROR: {
+    title: "Something went wrong",
+    message: "Something went wrong on our side. Please try again, and contact support if it keeps happening.",
+  },
   // The ONE delete gate (convex/lib/assetHistory.ts): a job, a kit, accessories, maintenance, a test,
   // a check or a scan each block it, and the mutation's own message names which.
   ASSET_HAS_HISTORY: {

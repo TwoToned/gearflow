@@ -373,6 +373,12 @@ It snapshots onto `Project.discountPercent` **at project-create time only**:
   permission regression (or a real network failure) renders a visible "Couldn't
   load org members" message instead of silently resolving to an empty picker
   indistinguishable from "this org has no other members".
+- **Who may set a job's managers: `project:update`.** `projectManagersWrites.{add,remove,set}Native`
+  gate on `project:update`, the same permission as the Jobs list's bulk `Assign PM…`
+  (`projectPmBulkWrites.assignManagerManyNative`): one rule for one write. They used to ask for
+  `project:manage`, an action no built-in role holds, so only the owner bypass passed and every
+  admin / manager / member got "Forbidden: insufficient permissions" picking a PM in the wizard
+  (the draft's manager save) or on the job. A viewer is still refused.
 - Multi-PM support via `ProjectManager` join table (replaces old single `projectManagerId`)
 - Managed on the project detail page sidebar via `ProjectManagersPanel`
 - Add/remove PMs via browser-direct mutations `addNative` / `removeNative` in

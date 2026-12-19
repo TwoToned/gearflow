@@ -50496,11 +50496,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "kind": "mutation",
     "guard": "orgPermission",
     "resource": "project",
-    "action": "manage",
+    "action": "update",
     "scopePairs": [
       {
         "resource": "project",
-        "action": "manage"
+        "action": "update"
       }
     ],
     "agentReachable": true,
@@ -50559,11 +50559,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "kind": "mutation",
     "guard": "orgPermission",
     "resource": "project",
-    "action": "manage",
+    "action": "update",
     "scopePairs": [
       {
         "resource": "project",
-        "action": "manage"
+        "action": "update"
       }
     ],
     "agentReachable": true,
@@ -50617,11 +50617,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "kind": "mutation",
     "guard": "orgPermission",
     "resource": "project",
-    "action": "manage",
+    "action": "update",
     "scopePairs": [
       {
         "resource": "project",
-        "action": "manage"
+        "action": "update"
       }
     ],
     "agentReachable": true,

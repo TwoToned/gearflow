@@ -106,8 +106,8 @@ Six card sections:
 | `deleteSSOProvider(id)` | `requirePermission("orgSettings", "update")` | Delete provider |
 | `updateGroupMappings(mappings)` | `requirePermission("orgSettings", "update")` | Update mappings |
 | `getPendingApprovals()` | `getOrgContext()` | List pending approvals |
-| `approveSSOUser(id, role?)` | `requirePermission("orgMembers", "create")` | Approve + create member |
-| `rejectSSOUser(id, note?)` | `requirePermission("orgMembers", "create")` | Reject + email |
+| `approveSSOUser(id, role?)` | `requirePermission("orgMembers", "invite")` + `approvalRoleVerdict` (an Admin can't approve as Admin; a refused role puts the approval back to PENDING) | Approve + create member |
+| `rejectSSOUser(id, note?)` | `requirePermission("orgMembers", "invite")` | Reject + email |
 | `updateSSOProviderMeta(id, meta)` | `requirePermission("orgSettings", "update")` | Update provider display name/icon |
 | `patchProviderOidcConfig(id, patch)` | `requirePermission("orgSettings", "update")` | Direct DB patch for ID token mode **and OIDC credential rotation** (`clientId`/`clientSecret`, Zod-validated, audit-logged) |
 | `getOrgLoginInfo(orgSlug)` | None (public) | Org info for login page |

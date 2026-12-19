@@ -5,6 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { getConvexClient } from "@/lib/convex-client";
 import { api } from "../../convex/_generated/api";
 import { getOrgContext, requirePermission } from "@/lib/org-context";
+import { loadActor } from "@/lib/team-writes";
+import { approvalRoleVerdict } from "@/lib/member-role-policy";
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 import { requireSession } from "@/lib/auth-server";
 import { serialize } from "@/lib/serialize";
 import { sendEmail } from "@/lib/email";
@@ -189,10 +192,14 @@ export async function getPendingJoinRequests() {
   return serialize(requests);
 }
 
-const JOIN_APPROVAL_ROLES = ["admin", "manager", "member", "warehouse", "viewer"];
-
 export async function approveJoinRequest(requestId: string, role?: string) {
-  const { organizationId, userId, userName } = await requirePermission("orgMembers", "create");
+  // Approving a join request admits a member, so it is an invite: the same gate and the ONE role
+  // policy (`approvalRoleVerdict`), checked before the request is claimed.
+  const { organizationId, userId, userName } = await requirePermission("orgMembers", "invite");
+  const actor = await loadActor({ organizationId, userId, userName });
+  const verdict = approvalRoleVerdict(actor.role, role);
+  if (!verdict.ok) throw new UserFacingError({ code: "ROLE_NOT_ALLOWED", title: "Can't give that role", message: verdict.reason });
+  const assignRole = verdict.role;
   const convex = await getConvexClient();
 
   let claimed: { userId: string; email: string };
@@ -207,8 +214,6 @@ export async function approveJoinRequest(requestId: string, role?: string) {
   } catch {
     throw new Error("Pending join request not found");
   }
-
-  const assignRole = role && JOIN_APPROVAL_ROLES.includes(role) ? role : "member";
 
   try {
     const existingMember = await prisma.member.findFirst({
@@ -254,7 +259,7 @@ export async function approveJoinRequest(requestId: string, role?: string) {
 }
 
 export async function rejectJoinRequest(requestId: string, note?: string) {
-  const { organizationId, userId, userName } = await requirePermission("orgMembers", "create");
+  const { organizationId, userId, userName } = await requirePermission("orgMembers", "invite");
 
   let request: { userId: string; email: string };
   try {

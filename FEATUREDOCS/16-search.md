@@ -131,8 +131,13 @@ decoder). Everything inside lives in `src/components/layout/palette/`:
 - `logout` trigger is handled directly in the palette (`palette/use-slash-mode.ts`) via `signOut()`, not dispatched as event
 
 ### Document generation
-- `generate_document` action opens `/api/documents/{entityId}?type={docType}` in a new tab
-- Valid `docType` values: `quote`, `invoice`, `pull-slip`, `delivery-docket`, `return-sheet`
+- `generate_document` action opens `/api/documents/{entityId}?type={docType}` in a new tab, for the
+  warehouse documents only: `pull-slip`, `delivery-docket`, `return-sheet`. No permission gate, the same
+  as the job header's Documents menu.
+- `/quote` and `/invoice` navigate to the job's Finance tab (`/projects/:id?tab=finance`, gated on
+  `invoice:read`), where the sent PDFs are stored: a quote or invoice is never rendered live
+  (FEATUREDOCS/13). They used to gate on `document:create`, which no role holds, so every document
+  command was hidden from everyone.
 - Available on both project detail (`/projects/[id]`) and warehouse (`/warehouse/[projectId]`) pages
 
 ### Tab switching vs section scrolling

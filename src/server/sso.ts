@@ -6,6 +6,9 @@ import { getConvexClient } from "@/lib/convex-client";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { api } from "../../convex/_generated/api";
 import { getOrgContext, requirePermission } from "@/lib/org-context";
+import { loadActor } from "@/lib/team-writes";
+import { approvalRoleVerdict } from "@/lib/member-role-policy";
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 import { serialize } from "@/lib/serialize";
 import { sendEmail } from "@/lib/email";
 import {
@@ -323,8 +326,30 @@ export async function getPendingApprovals() {
   return serialize(approvals);
 }
 
+/**
+ * The role an SSO approval gives: an assignable built-in role (never owner; unknown → member) that
+ * this actor may give (`approvalRoleVerdict`: an Admin can't approve someone in as Admin). The
+ * suggested role is only known once the approval is claimed, so a refusal puts it back to PENDING
+ * before it throws.
+ */
+async function approvalRoleOrRevert(
+  convex: Awaited<ReturnType<typeof getConvexClient>>,
+  ids: { approvalId: string; organizationId: string },
+  actorRole: string | null,
+  requested: string | null | undefined,
+): Promise<string> {
+  const verdict = approvalRoleVerdict(actorRole, requested);
+  if (verdict.ok) return verdict.role;
+  await convex
+    .mutation(api.pendingSSOApprovals.revertToPending, { id: ids.approvalId, orgId: ids.organizationId })
+    .catch(() => {});
+  throw new UserFacingError({ code: "ROLE_NOT_ALLOWED", title: "Can't give that role", message: verdict.reason });
+}
+
 export async function approveSSOUser(approvalId: string, role?: string) {
-  const { organizationId, userId, userName } = await requirePermission("orgMembers", "create");
+  // An approval admits a member, so it is an invite: the same gate and the ONE role policy.
+  const { organizationId, userId, userName } = await requirePermission("orgMembers", "invite");
+  const actor = await loadActor({ organizationId, userId, userName });
 
   const convex = await getConvexClient();
 
@@ -347,12 +372,7 @@ export async function approveSSOUser(approvalId: string, role?: string) {
     throw new Error("Pending approval not found");
   }
 
-  // Only assignable built-in roles (custom roles were removed). Reject owner + any
-  // unknown/garbage role — approval must neither escalate to owner nor lock the new
-  // member out with a role that grants nothing.
-  const SSO_APPROVAL_ROLES = ["admin", "manager", "member", "warehouse", "viewer"];
-  const requestedRole = role || claimed.suggestedRole || "member";
-  const assignRole = SSO_APPROVAL_ROLES.includes(requestedRole) ? requestedRole : "member";
+  const assignRole = await approvalRoleOrRevert(convex, { approvalId, organizationId }, actor.role, role || claimed.suggestedRole);
 
   // Idempotent member creation: `member` has no (org,user) unique constraint, so guard
   // against a duplicate across a compensation/retry (or an ambiguous create that
@@ -408,7 +428,7 @@ export async function approveSSOUser(approvalId: string, role?: string) {
 }
 
 export async function rejectSSOUser(approvalId: string, note?: string) {
-  const { organizationId, userId, userName } = await requirePermission("orgMembers", "create");
+  const { organizationId, userId, userName } = await requirePermission("orgMembers", "invite");
 
   // `review` atomically transitions PENDING→REJECTED (the mutual-exclusion gate) and
   // returns the approval's identity fields — a concurrent approve that already claimed

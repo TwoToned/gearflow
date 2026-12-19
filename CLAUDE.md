@@ -1811,6 +1811,14 @@ import { v, ConvexError } from "convex/values";
 if (!doc) throw new ConvexError("myTable not found: " + id);
 ```
 
+**Build public functions with `convex/lib/functions.ts`, never `_generated/server`.** `query` / `mutation` /
+`action` come from `./lib/functions` (lint error otherwise; `convex/convexErrorCapture.test.ts` also fails). They turn any
+non-`ConvexError` throw into `ConvexError({ code: "INTERNAL_ERROR", message, ref, detail })` (`convex/lib/internalError.ts`),
+so production never masks it: the user sees the friendly line with `ref`, both Convex clients send the real cause to PostHog
+as `convex_server_error` (`src/lib/convex-server-error.ts`), and the Convex log has the stack under the same ref. Internal
+builders (`internalQuery` etc.) stay on `_generated/server`. This is a safety net, not a licence: a failure a user can act on
+is still a `ConvexError` with a message written for them. FEATUREDOCS/54 "Errors the user sees".
+
 **Always use `createIfMissing`, never `create`** when mirroring rows into Convex from `src/`.
 
 Concurrent mirror calls or backfill overlap can produce two rows with the same `id`. The `by_cuid` index is non-unique, so both insert; then `.unique()` on that index throws a Convex system error → `InternalServerError`. `createIfMissing` is idempotent and safe.

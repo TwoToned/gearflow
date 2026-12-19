@@ -1154,6 +1154,9 @@ Never give it a second code path: expansion/reconcile/rescale go through `resolv
 (`convex/lib/fulfillment.ts`), its units are asset-less rows, and `includeAccessoryIds` identifies it
 by child LINE id. A site that filters accessory children by `assetId ?? bulkAssetId` must fall back to
 `child.id`, or custom accessories silently stop deploying under a narrowed ("Deploy Verified Only") call.
+A loose qty-1 custom PARENT preps whole-line with no unit row: the parent-less pack treats a unit-less PACKED line as
+whole, the whole-line deploy still cascades its accessories, and an accessories-only call names it with no `assetId`
+(`packedParentTargets`), never by skipping it.
 
 ### Kit accessories — extras are ACCESSORY children of the kit line, one resolver, one editor
 A kit's Default / Optional extras (`kitAccessories`: a stock `bulkAssetId` XOR free `name`, never priced, 200 per kit; writes in

@@ -13,7 +13,7 @@ import {
   collectAllVerifiableIds,
   isAccessoryParent,
   modelDisplayName,
-  packedParentAssetIds,
+  packedParentTargets,
   resolveItemContainerId,
   type AvailableAsset,
   type LineItem,
@@ -206,7 +206,7 @@ export function usePrepActions(deps: {
   const handlePrepAccessoriesOnly = async (keys: Iterable<string>, where: "active" | "parent" = "active", onlyAccessoryIds?: ReadonlySet<string>): Promise<ReadonlySet<string> | null> => {
     try {
       await ensureContainerIfNeeded();
-      const items: Array<{ lineItemId: string; assetId: string; prepContainer: string | null; containerId?: ContainerChoice; includeAccessoryIds?: string[]; accessoriesOnly: true }> = [];
+      const items: Array<{ lineItemId: string; assetId?: string; prepContainer: string | null; containerId?: ContainerChoice; includeAccessoryIds?: string[]; accessoriesOnly: true }> = [];
       const seen = new Set<string>();
       for (const key of keys) {
         const li = lineItems.find((l) => l.id === key.split(":")[0]);
@@ -214,10 +214,10 @@ export function usePrepActions(deps: {
         seen.add(li.id);
         const narrowed = onlyAccessoryIds ? accessoryAssetIds(accessoryChildrenOf(li).filter((c) => onlyAccessoryIds.has(c.id))) : undefined;
         if (narrowed && narrowed.length === 0) continue;
-        // One entry per packed parent asset: a multi-quantity line has no line-level asset, so it packs per unit.
-        for (const assetId of packedParentAssetIds(li)) {
+        // One entry per packed parent asset (a multi-quantity line packs per unit); an asset-less parent (a custom item) is one entry with no asset.
+        for (const assetId of packedParentTargets(li)) {
           const choice: ContainerChoice = where === "parent" ? resolveItemContainerId(li) : activeContainerId;
-          items.push({ lineItemId: li.id, assetId, prepContainer: where === "parent" ? null : selectedContainer || null, ...containerArgs(choice), ...(narrowed ? { includeAccessoryIds: narrowed } : {}), accessoriesOnly: true });
+          items.push({ lineItemId: li.id, ...(assetId ? { assetId } : {}), prepContainer: where === "parent" ? null : selectedContainer || null, ...containerArgs(choice), ...(narrowed ? { includeAccessoryIds: narrowed } : {}), accessoriesOnly: true });
         }
       }
       if (items.length === 0) { toast.error("Select prepped items that have accessories"); return null; }

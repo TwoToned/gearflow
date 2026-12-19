@@ -236,6 +236,14 @@ export function packedParentAssetIds(item: LineItem): string[] {
     .map((u) => u.assetId as string);
 }
 
+/** The parents an accessories-only pack names: each packed parent asset, or ONE asset-less entry (`null`) for a
+ *  parent with no serialised asset or tagged unit whose line reads packed (a loose custom item, an untagged or bulk
+ *  line). The server packs that parent's accessories unscoped (`packParentlessAccessories`). */
+export function packedParentTargets(item: LineItem): Array<string | null> {
+  if (item.assetId || taggedUnits(item).length > 0) return packedParentAssetIds(item);
+  return item.prepStatus === "PACKED" ? [null] : [];
+}
+
 /** One accessory the operator is asked to confirm when a parent is scanned for prep. */
 export interface ScanAccessoryOption {
   id: string;

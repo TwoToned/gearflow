@@ -26,10 +26,13 @@ export function intakeToStripEntries(
   return out;
 }
 
-/** A clash with an online change offers Discard (the online result stands); the rest keep Retry / Review. */
+/** A clash with an online change offers Discard (the online result stands); the rest keep Retry / Review. A scan
+ *  held for review or refused also offers Discard, so one the operator no longer wants never waits on the device
+ *  (and in the sign-out warning) for good. A pending scan is still sending, so it has none. */
 function stripEntry(e: SavedScan, retry: (id: string) => void, discard?: (id: string) => void): ScanStripEntry {
   if (e.conflict && discard) return { id: e.id, tone: "warning", text: `${e.raw}: ${e.error ?? "done differently online"}`, detail: "The online check-in stands.", action: { label: "Discard saved scan", onSelect: () => discard(e.id) } };
-  return queueEntry(e, retry);
+  const entry = queueEntry(e, retry);
+  return discard && e.state !== "pending" ? { ...entry, secondaryAction: { label: "Discard", onSelect: () => discard(e.id) } } : entry;
 }
 
 function queueEntry(e: SavedScan, retry: (id: string) => void): ScanStripEntry {

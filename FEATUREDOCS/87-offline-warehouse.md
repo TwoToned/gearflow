@@ -27,7 +27,7 @@ authority and nothing is overwritten. Before a saved scan is sent, `scanIntake.r
 | The unit was already checked out, or already packed | Confirmed with no second write, shown as `Already checked out by Sam` |
 | The unit was checked in with the SAME condition | Confirmed with no second write, `Already checked in by Sam` |
 | The unit was checked in with a DIFFERENT condition | Held, never applied: `Checked in online as Good by Sam. This scan says Damaged.` The online check-in stands; **Discard saved scan** drops it, or fix the condition on the job and Retry |
-| The job's live version moved, the unit went to maintenance or another job, permission was removed | Refused by the server in its own words and kept on the device with Retry (and Discard on a clash) |
+| The job's live version moved, the unit went to maintenance or another job, permission was removed | Refused by the server in its own words and kept on the device with Retry and Discard |
 | The same scan is sent twice (a retry, flaky wifi) | The operation id makes the second a no-op (`scanReceipts`) |
 
 The check runs only for a scan that hasn't been resolved yet: one already resolved and sent (a lost
@@ -99,6 +99,9 @@ warehouse URL in the installed app, that page now shows the device copy (`Offlin
   `scanIntake.commit`, where every server gate runs again. A clash with something done online meanwhile
   follows "When offline and online clash" above (already done = confirmed, a different check-in condition =
   held with Discard); any other refusal stays on the device in the server's own words.
+  A scan held for review (accessories or a kit to confirm) or refused also offers **Discard** in the scan strip
+  and the scanner card (`durable-scan-strip.ts` → `secondaryAction`), so a scan the operator gives up on does not
+  sit in `n waiting` and the sign-out warning for good. A pending scan, still sending, has none.
 - Moving between jobs stays on the offline page (history push, no page load). When the network is back the
   page offers `Open the live page`.
 - No copy, a locked copy, or any other route shows the no-signal screen (or the lock note).

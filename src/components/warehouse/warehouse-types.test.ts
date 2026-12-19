@@ -3,6 +3,7 @@ import {
   isAccessoryParent,
   prepActionAvailability,
   packedParentAssetIds,
+  packedParentTargets,
   scanAccessoryOptions,
   accessoryChildrenOf,
   isInPickPrepStage,
@@ -462,6 +463,14 @@ describe("multi-quantity serialised accessory parent (no line-level asset)", () 
   });
   test("a single-asset line returns its own asset once packed", () => {
     expect(packedParentAssetIds(line({ id: "p1", assetId: "a9", prepStatus: "PACKED" }))).toEqual(["a9"]);
+  });
+  test("packedParentTargets: a packed custom item (no asset, no units) is one asset-less target", () => {
+    expect(packedParentTargets(line({ id: "p1", prepStatus: "PACKED" }))).toEqual([null]);
+    expect(packedParentTargets(line({ id: "p1" }))).toEqual([]);
+  });
+  test("packedParentTargets: a serialised parent keeps its asset ids", () => {
+    expect(packedParentTargets(line({ id: "p1", assetId: "a9", prepStatus: "PACKED" }))).toEqual(["a9"]);
+    expect(packedParentTargets(parent([unit(1, "PACKED"), unit(3, "PENDING")]))).toEqual(["a1"]);
   });
 });
 

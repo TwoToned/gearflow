@@ -31,6 +31,8 @@ export interface ScanStripEntry {
   undo?: () => void | Promise<void>;
   /** Warning → `Run check`; error → `Add & prep`. */
   action?: { label: string; onSelect: () => void | Promise<void> };
+  /** A second, quieter choice after `action`, e.g. `Discard` on a saved scan that needs review. */
+  secondaryAction?: { label: string; onSelect: () => void | Promise<void> };
   /**
    * Extra controls at the row's end, after Undo / action: an `Open` link, or an
    * `Outcome ▾` built with ActionMenu's `trigger`. The surface owns them.
@@ -95,6 +97,11 @@ export function ScanStrip({
             {e.action ? (
               <Button size="sm" variant="ghost" onClick={() => void e.action?.onSelect()}>
                 {e.action.label}
+              </Button>
+            ) : null}
+            {e.secondaryAction ? (
+              <Button size="sm" variant="ghost" onClick={() => void e.secondaryAction?.onSelect()}>
+                {e.secondaryAction.label}
               </Button>
             ) : null}
             {e.trailing}

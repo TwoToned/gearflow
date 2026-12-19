@@ -311,10 +311,12 @@ function CardActions({ verdict, own, onDismiss }: { verdict: Verdict; own: ScanS
   const leaveOff = verdict.kind === "not_on_job" || verdict.kind === "blocked";
   const undo = own?.undo;
   const action = own?.action;
+  const second = own?.secondaryAction;
   return (
     <div className="flex flex-wrap gap-2 empty:hidden">
       {undo && <Button variant="line" size="sm" onClick={() => void undo()}>Undo</Button>}
       {action && <Button variant="line" size="sm" onClick={() => void action.onSelect()}>{actionWords(verdict, action.label)}</Button>}
+      {second && <Button variant="ghost" size="sm" onClick={() => void second.onSelect()}>{second.label}</Button>}
       {leaveOff && <Button variant="ghost" size="sm" onClick={onDismiss}>Leave it off</Button>}
     </div>
   );

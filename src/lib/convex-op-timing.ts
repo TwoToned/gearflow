@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { AnalyticsEvent } from "@/lib/analytics";
 import { getAmbientRequestId } from "@/lib/request-context";
+import { withServerErrorReporting } from "@/lib/convex-server-error";
 
 /**
  * T-P6 per-endpoint p95 SLO (README.md R-0.4, R-9.11/R-8.9.6): 300ms is the
@@ -84,5 +85,17 @@ export function withConvexOpTiming(client: ConvexHttpClient): ConvexHttpClient {
     }
   }) as MutationMethod;
 
-  return client;
+  // A server-side failure nobody wrote for a user (convex/lib/functions.ts) is logged and
+  // sent to PostHog as `convex_server_error`, then rethrown unchanged.
+  return withServerErrorReporting(client, ["query", "mutation"], (props) => {
+    const requestId = getAmbientRequestId();
+    logger.error(`[convex] ${props.kind} ${props.function} failed on the server`, {
+      ...props,
+      ...(requestId ? { requestId } : {}),
+    });
+    void captureServerEvent(AnalyticsEvent.ConvexServerError, {
+      ...props,
+      ...(requestId ? { app_request_id: requestId } : {}),
+    });
+  });
 }

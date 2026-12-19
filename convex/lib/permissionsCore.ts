@@ -81,7 +81,7 @@ export const rolePermissions: Record<string, PermissionMap> = {
     testTag: ["create", "read", "update", "delete", "quick_test", "generate_reports"],
     maintenance: ALL_CRUD,
     location: ALL_CRUD,
-    document: ["generate", "send"],
+    document: ["read", "generate", "send"],
     orgSettings: ["read", "update"],
     orgMembers: ["read", "invite", "update_role", "remove"],
     supplier: ALL_CRUD,
@@ -103,7 +103,7 @@ export const rolePermissions: Record<string, PermissionMap> = {
     testTag: ["create", "read", "update", "delete", "quick_test", "generate_reports"],
     maintenance: ALL_CRUD,
     location: ALL_CRUD,
-    document: ["generate", "send"],
+    document: ["read", "generate", "send"],
     orgSettings: ["read", "update"],
     orgMembers: ["read", "invite", "update_role", "remove"],
     supplier: ALL_CRUD,
@@ -125,7 +125,7 @@ export const rolePermissions: Record<string, PermissionMap> = {
     testTag: ["create", "read", "update", "quick_test", "generate_reports"],
     maintenance: ["create", "read", "update"],
     location: ["create", "read", "update"],
-    document: ["generate", "send"],
+    document: ["read", "generate", "send"],
     orgSettings: ["read"],
     orgMembers: ["read"],
     supplier: ["create", "read", "update"],
@@ -152,7 +152,7 @@ export const rolePermissions: Record<string, PermissionMap> = {
     testTag: ["create", "read", "update", "quick_test"],
     maintenance: ["create", "read", "update"],
     location: ["read"],
-    document: ["generate"],
+    document: ["read", "generate"],
     orgSettings: [],
     orgMembers: ["read"],
     supplier: ["read"],
@@ -186,7 +186,7 @@ export const rolePermissions: Record<string, PermissionMap> = {
     // maintenance records, only raise/check off them.
     maintenance: ["read", "create", "update"],
     location: ["read"],
-    document: [],
+    document: ["read"],
     orgSettings: [],
     orgMembers: [],
     supplier: ["read"],
@@ -211,7 +211,7 @@ export const rolePermissions: Record<string, PermissionMap> = {
     testTag: ["read"],
     maintenance: ["read"],
     location: ["read"],
-    document: [],
+    document: ["read"],
     orgSettings: [],
     orgMembers: [],
     supplier: ["read"],
@@ -223,6 +223,19 @@ export const rolePermissions: Record<string, PermissionMap> = {
     work: ["read"],
   },
 };
+
+/**
+ * The action that means "see it" on a resource. Every resource calls it `read`
+ * except `reports`, which calls it `view`. The read guards (`requireOrgReadFor`,
+ * `callerMayRead`) and the API registry generator ask this, so a read of
+ * reports is checked against `reports:view` (the scope every preset grants and
+ * every role holds) rather than a `reports:read` nobody has.
+ */
+const READ_ACTION_OVERRIDES: Partial<Record<Resource, string>> = { reports: "view" };
+
+export function readActionFor(resource: Resource): string {
+  return READ_ACTION_OVERRIDES[resource] ?? "read";
+}
 
 /**
  * Check if a built-in role has a specific permission. Custom roles were removed

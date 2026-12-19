@@ -58741,11 +58741,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "kind": "query",
     "guard": "orgReadFor",
     "resource": "reports",
-    "action": "read",
+    "action": "view",
     "scopePairs": [
       {
         "resource": "reports",
-        "action": "read"
+        "action": "view"
       }
     ],
     "agentReachable": true,
@@ -58774,11 +58774,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "kind": "query",
     "guard": "orgReadFor",
     "resource": "reports",
-    "action": "read",
+    "action": "view",
     "scopePairs": [
       {
         "resource": "reports",
-        "action": "read"
+        "action": "view"
       }
     ],
     "agentReachable": true,
@@ -58827,11 +58827,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "kind": "query",
     "guard": "orgReadFor",
     "resource": "reports",
-    "action": "read",
+    "action": "view",
     "scopePairs": [
       {
         "resource": "reports",
-        "action": "read"
+        "action": "view"
       }
     ],
     "agentReachable": true,
@@ -58880,11 +58880,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "kind": "query",
     "guard": "orgReadFor",
     "resource": "reports",
-    "action": "read",
+    "action": "view",
     "scopePairs": [
       {
         "resource": "reports",
-        "action": "read"
+        "action": "view"
       }
     ],
     "agentReachable": true,
@@ -58918,11 +58918,11 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "kind": "query",
     "guard": "orgReadFor",
     "resource": "reports",
-    "action": "read",
+    "action": "view",
     "scopePairs": [
       {
         "resource": "reports",
-        "action": "read"
+        "action": "view"
       }
     ],
     "agentReachable": true,

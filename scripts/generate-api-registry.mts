@@ -55,6 +55,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Project, SyntaxKind, type VariableDeclaration } from "ts-morph";
 import { SELF_RESOURCE } from "../convex/lib/scopes.js";
+import { readActionFor, type Resource } from "../convex/lib/permissionsCore.js";
 import type { AgentOpAnnotation, AgentOpsAnnotations } from "../convex/lib/agentOps.js";
 import {
   isPrivilegedArgName,
@@ -203,7 +204,8 @@ interface GuardFacts {
 const NO_GUARD: GuardFacts = { guard: "none", resource: null, action: null, scopePairs: [] };
 
 /** Which (resource, action) does one regex match name? `requireOrgReadFor` carries
- *  only a resource — its action is always "read" — and `requireSelfScope` carries
+ *  only a resource — its action is that resource's read action (`readActionFor`:
+ *  `read`, or `view` for reports) — and `requireSelfScope` carries
  *  only an action, on the pseudo-resource `self`. */
 function pairFromMatch(
   pattern: (typeof GUARD_PATTERNS)[number],
@@ -216,8 +218,8 @@ function pairFromMatch(
       : null;
   const action = pattern.actionGroup
     ? match[pattern.actionGroup]
-    : pattern.kind === "orgReadFor"
-      ? "read"
+    : pattern.kind === "orgReadFor" && resource
+      ? readActionFor(resource as Resource)
       : null;
   return resource && action ? { resource, action } : null;
 }

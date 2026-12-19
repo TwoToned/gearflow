@@ -43561,7 +43561,7 @@ export const OPENAPI_DOCUMENT = {
       "post": {
         "operationId": "projectManagersWrites.addNative",
         "summary": "projectManagersWrites.addNative (mutation)",
-        "description": "Requires scope: project:manage. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
+        "description": "Requires scope: project:update. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
         "x-stability": "tracks-app",
         "tags": [
           "project"
@@ -43642,7 +43642,7 @@ export const OPENAPI_DOCUMENT = {
       "post": {
         "operationId": "projectManagersWrites.removeNative",
         "summary": "projectManagersWrites.removeNative (mutation)",
-        "description": "Requires scope: project:manage. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
+        "description": "Requires scope: project:update. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
         "x-stability": "tracks-app",
         "tags": [
           "project"
@@ -43723,7 +43723,7 @@ export const OPENAPI_DOCUMENT = {
       "post": {
         "operationId": "projectManagersWrites.setNative",
         "summary": "projectManagersWrites.setNative (mutation)",
-        "description": "Requires scope: project:manage. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
+        "description": "Requires scope: project:update. Stability: tracks-app — follows the app's internals directly; shape can change between ordinary refactors.",
         "x-stability": "tracks-app",
         "tags": [
           "project"

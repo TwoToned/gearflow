@@ -3,7 +3,7 @@
 // convex/projectManagersWrites.ts — browser-direct project-manager writes. Verifies:
 // membership validation (Convex members mirror), user-label audit (users mirror),
 // add idempotency, remove, the setNative diff (add/remove delta), per-row org re-check
-// on the project, RBAC (project:manage = owner-only), and cross-tenant isolation.
+// on the project, RBAC (project:update, as the bulk Assign PM), and cross-tenant isolation.
 import { convexTest, type TestConvex } from "convex-test";
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { describe, test, expect } from "vitest";
@@ -112,14 +112,34 @@ describe("projectManagersWrites", () => {
     expect(await pmRows(t)).toHaveLength(0);
   });
 
-  test("project:manage is owner-only — a non-owner member is rejected", async () => {
+  // The gate is project:update, the same as the Jobs list's bulk `Assign PM…`
+  // (projectPmBulkWrites). It was `project:manage`, an action no built-in role holds,
+  // so only the owner bypass passed and every admin/manager/member hit
+  // "Forbidden: insufficient permissions" setting a PM in the wizard or on the job.
+  test("a member (project:update) can set managers through add and set", async () => {
     const t = makeT(); await seed(t);
-    // u1 is a plain member (not owner) → no project:manage.
+    const asMember = t.withIdentity({ subject: "u1", orgId: ORG });
+    const memberActor = { userId: "u1", userName: "Uno" };
+    await asMember.mutation(api.projectManagersWrites.addNative, {
+      id: "pm1", projectId: "P1", orgId: ORG, userId: "u2", now: NOW, actor: memberActor, auditId: "a1",
+    });
+    await asMember.mutation(api.projectManagersWrites.setNative, {
+      projectId: "P1", orgId: ORG, userIds: ["u1", "u2"], now: NOW, actor: memberActor, auditPrefix: "s1",
+    });
+    expect((await pmRows(t)).map((r) => r.userId).sort()).toEqual(["u1", "u2"]);
+  });
+
+  test("a viewer (no project:update) is rejected", async () => {
+    const t = makeT(); await seed(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("members", { id: "m_u3", organizationId: ORG, userId: "u3", role: "viewer" });
+    });
     await expect(
-      t.withIdentity({ subject: "u1", orgId: ORG, role: "member" }).mutation(api.projectManagersWrites.addNative, {
-        id: "pm1", projectId: "P1", orgId: ORG, userId: "u2", now: NOW, actor: { userId: "u1", userName: "Uno" }, auditId: "a1",
+      t.withIdentity({ subject: "u3", orgId: ORG }).mutation(api.projectManagersWrites.setNative, {
+        projectId: "P1", orgId: ORG, userIds: ["u1"], now: NOW, actor: { userId: "u3", userName: "Tres" }, auditPrefix: "s1",
       }),
     ).rejects.toThrow(/Forbidden|permission/i);
+    expect(await pmRows(t)).toHaveLength(0);
   });
 
   test("remove rejects a row whose project belongs to another org (no cross-org audit)", async () => {

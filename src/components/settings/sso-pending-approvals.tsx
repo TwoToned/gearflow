@@ -10,15 +10,10 @@ import { Check, X, Clock } from "lucide-react";
 import { getPendingApprovals, approveSSOUser, rejectSSOUser } from "@/server/sso";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { toast } from "sonner";
+import { useCurrentRole } from "@/lib/use-permissions";
+import { assignableRoles } from "@/lib/team-model";
 import { useState } from "react";
 
-const BUILT_IN_ROLES = [
-  { value: "admin", label: "Admin" },
-  { value: "manager", label: "Manager" },
-  { value: "member", label: "Member" },
-  { value: "warehouse", label: "Warehouse" },
-  { value: "viewer", label: "Viewer" },
-];
 
 export function SSOPendingApprovals() {
   const { formatDate } = useFormatters();
@@ -31,7 +26,12 @@ export function SSOPendingApprovals() {
     queryFn: () => getPendingApprovals(),
   });
 
-  const allRoles = BUILT_IN_ROLES;
+  // Only the roles this viewer may give (the ONE role policy the server enforces): an Admin can't
+  // approve someone in as Admin. A suggested role they can't give starts on Member instead.
+  const { role: viewerRole } = useCurrentRole();
+  const allRoles = assignableRoles(viewerRole);
+  const roleFor = (a: { id: string; suggestedRole?: string | null }) =>
+    roleOverrides[a.id] || (allRoles.some((r) => r.value === a.suggestedRole) ? a.suggestedRole! : "member");
 
   const approveMut = useServerMutation({
     mutationFn: ({ id, role }: { id: string; role?: string }) => approveSSOUser(id, role),
@@ -95,11 +95,11 @@ export function SSOPendingApprovals() {
 
           <div className="flex items-center gap-2">
             <Select
-              value={roleOverrides[approval.id] || approval.suggestedRole || "member"}
+              value={roleFor(approval)}
               onValueChange={(v) => setRoleOverrides({ ...roleOverrides, [approval.id]: v })}
             >
               <SelectTrigger className="w-36 h-8 text-xs">
-                <SelectValue>{allRoles.find((r) => r.value === (roleOverrides[approval.id] || approval.suggestedRole || "member"))?.label ?? (roleOverrides[approval.id] || approval.suggestedRole || "member")}</SelectValue>
+                <SelectValue>{allRoles.find((r) => r.value === roleFor(approval))?.label ?? roleFor(approval)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {allRoles.map((r) => (
@@ -116,7 +116,7 @@ export function SSOPendingApprovals() {
               onClick={() =>
                 approveMut.mutate({
                   id: approval.id,
-                  role: roleOverrides[approval.id] || approval.suggestedRole || undefined,
+                  role: roleFor(approval),
                 })
               }
               disabled={approveMut.isPending}

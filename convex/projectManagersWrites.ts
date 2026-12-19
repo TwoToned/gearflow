@@ -93,7 +93,7 @@ export const addNative = mutation({
   handler: async (ctx, { id, projectId, orgId, userId, now, actor: suppliedActor, auditId }) => {
     await assertWritesEnabled(ctx, "projectManager");
     await enforceBrowserWriteLimit(ctx);
-    await requireOrgPermission(ctx, orgId, "project", "manage");
+    await requireOrgPermission(ctx, orgId, "project", "update");
     const actor = await resolveActor(ctx, suppliedActor);
 
     await requireProjectInOrg(ctx, projectId, orgId);
@@ -125,7 +125,7 @@ export const removeNative = mutation({
   handler: async (ctx, { projectId, orgId, userId, now, actor: suppliedActor, auditId }) => {
     await assertWritesEnabled(ctx, "projectManager");
     await enforceBrowserWriteLimit(ctx);
-    await requireOrgPermission(ctx, orgId, "project", "manage");
+    await requireOrgPermission(ctx, orgId, "project", "update");
     const actor = await resolveActor(ctx, suppliedActor);
 
     await assertProjectNotInOtherOrg(ctx, projectId, orgId);
@@ -159,7 +159,7 @@ export const setNative = mutation({
   handler: async (ctx, { projectId, orgId, userIds, now, actor: suppliedActor, auditPrefix }) => {
     await assertWritesEnabled(ctx, "projectManager");
     await enforceBrowserWriteLimit(ctx);
-    await requireOrgPermission(ctx, orgId, "project", "manage");
+    await requireOrgPermission(ctx, orgId, "project", "update");
     const actor = await resolveActor(ctx, suppliedActor);
     await requireProjectInOrg(ctx, projectId, orgId);
 

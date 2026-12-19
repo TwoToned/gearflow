@@ -107,8 +107,12 @@ section header's slot (`SettingsHeaderActions`; `SettingsSaveBar` for the dirty-
 while dirty, Reset appears with the change; an in-page form's button uses the `form` attribute). Branding, SSO,
 Displays, Calendars and the Danger zone have no page-level save (their actions are per row / per dialog).
 
-Known pre-existing gap, not changed here: approving or rejecting a join request or SSO approval gates
-on `orgMembers:create`, an action no role but the owner holds, so an Admin can't approve.
+Approving or rejecting a join request or an SSO approval is an invite: it gates on `orgMembers:invite`
+(Admin holds it) and the approval's role goes through the ONE role policy, `approvalRoleVerdict`
+(`member-role-policy.ts`, over `canAssignRole`), so an Admin can't approve someone in as Admin. Both
+pickers offer only `assignableRoles(viewerRole)`. (It used to gate on `orgMembers:create`, an action no
+role holds, so only the owner could approve.) `src/lib/permission-gates.test.ts` fails the build on any
+role gate whose permission no role but the owner holds.
 
 ## Org Settings (`Organization.metadata` JSON)
 ```json

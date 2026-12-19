@@ -1630,8 +1630,11 @@ async function packParentlessAccessories(
   if (waitForWholeLine) {
     const parent = await lineDocByCuid(ctx, parentLineItemId);
     if (!parent) return packedNow;
-    const assigned = (await lineUnits(ctx, parentLineItemId)).reduce((n, u) => n + (u.quantity ?? 0), 0);
-    if (assigned < (parent.quantity ?? 0)) return packedNow; // wait for the whole line
+    const units = await lineUnits(ctx, parentLineItemId);
+    const assigned = units.reduce((n, u) => n + (u.quantity ?? 0), 0);
+    // A loose qty-1 custom item preps whole-line (PACKED on the line, no unit row), so it counts as fully packed.
+    const wholeLinePacked = units.length === 0 && parent.prepStatus === "PACKED";
+    if (assigned < (parent.quantity ?? 0) && !wholeLinePacked) return packedNow; // wait for the whole line
   }
   const now = Date.now();
   for (const child of await accessoryChildrenOf(ctx, organizationId, parentLineItemId)) {

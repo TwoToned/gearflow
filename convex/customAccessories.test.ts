@@ -189,12 +189,38 @@ describe("custom accessories on a custom item", () => {
     await seedCustomItem(t, { excluded: [], added: [], custom: [{ key: "k1", name: "Spare fuse", quantityPerParent: 1 }] }, 1);
     await t.run((ctx) => prepUnit(ctx, { organizationId: ORG, lineItemId: "L1" }));
     const fuse = (await children(t))[0];
-    expect((await unitsOf(t, fuse.id)).every((u) => u.prepStatus === "PACKED")).toBe(true);
+    // Non-empty: `every` on no units passed vacuously and hid the loose custom item that never packed its accessory.
+    expect((await unitsOf(t, fuse.id)).map((u) => u.prepStatus)).toEqual(["PACKED"]);
 
     await t.run((ctx) => checkoutItemsCore(ctx, { organizationId: ORG, projectId: "P1", userId: USER, now: NOW, includeAccessories: true, items: [{ lineItemId: "L1" }] }));
-    expect((await unitsOf(t, fuse.id)).every((u) => u.status === "CHECKED_OUT")).toBe(true);
+    expect((await unitsOf(t, fuse.id)).map((u) => u.status)).toEqual(["CHECKED_OUT"]);
 
     await t.run((ctx) => checkinItemsCore(ctx, { organizationId: ORG, projectId: "P1", userId: USER, now: NOW, items: [{ lineItemId: "L1", returnCondition: "GOOD" }] }));
-    expect((await unitsOf(t, fuse.id)).every((u) => u.status === "RETURNED")).toBe(true);
+    expect((await unitsOf(t, fuse.id)).map((u) => u.status)).toEqual(["RETURNED"]);
+  });
+  test("a loose custom item already prepped without its accessories: Pack now (no asset) packs them, then deploy carries them", async () => {
+    const t = makeT();
+    await seedCustomItem(t, { excluded: [], added: [], custom: [{ key: "k1", name: "Spare fuse", quantityPerParent: 2 }] }, 1);
+    // The state a loose prep left behind before the fix: the parent line PACKED, its accessory never packed.
+    await t.run(async (ctx) => {
+      const l = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", "L1")).unique();
+      await ctx.db.patch(l!._id, { prepStatus: "PACKED" });
+    });
+    const fuse = (await children(t))[0];
+    expect((await unitsOf(t, fuse.id)).some((u) => u.prepStatus === "PACKED")).toBe(false);
+
+    // The deploy gate's / To pick's "accessories only" call for an asset-less parent: no assetId, narrowed by line id.
+    const res = await t.withIdentity({ subject: "gearflow-service", svc: true }).mutation(api.checkRecordOps.prepItems, {
+      organizationId: ORG, projectId: "P1", items: [{ lineItemId: "L1", accessoriesOnly: true, includeAccessoryIds: [fuse.id] }],
+      now: NOW, actor: ACTOR,
+    });
+    expect(res.packedAccessoryLineIds).toEqual([fuse.id]);
+    expect((await unitsOf(t, fuse.id)).map((u) => u.prepStatus)).toEqual(["PACKED"]);
+
+    await t.run((ctx) => checkoutItemsCore(ctx, { organizationId: ORG, projectId: "P1", userId: USER, now: NOW, includeAccessories: true, items: [{ lineItemId: "L1" }] }));
+    expect((await unitsOf(t, fuse.id)).map((u) => u.status)).toEqual(["CHECKED_OUT"]);
+
+    await t.run((ctx) => checkinItemsCore(ctx, { organizationId: ORG, projectId: "P1", userId: USER, now: NOW, items: [{ lineItemId: "L1", returnCondition: "GOOD" }] }));
+    expect((await unitsOf(t, fuse.id)).map((u) => u.status)).toEqual(["RETURNED"]);
   });
 });

@@ -154,6 +154,8 @@ import type * as lib_errorReporting from "../lib/errorReporting.js";
 import type * as lib_fieldGuards from "../lib/fieldGuards.js";
 import type * as lib_financeSnapshot from "../lib/financeSnapshot.js";
 import type * as lib_fulfillment from "../lib/fulfillment.js";
+import type * as lib_functions from "../lib/functions.js";
+import type * as lib_internalError from "../lib/internalError.js";
 import type * as lib_inventory from "../lib/inventory.js";
 import type * as lib_invoiceDates from "../lib/invoiceDates.js";
 import type * as lib_financeHubFacts from "../lib/financeHubFacts.js";
@@ -560,6 +562,8 @@ declare const fullApi: ApiFromModules<{
   "lib/fieldGuards": typeof lib_fieldGuards;
   "lib/financeSnapshot": typeof lib_financeSnapshot;
   "lib/fulfillment": typeof lib_fulfillment;
+  "lib/functions": typeof lib_functions;
+  "lib/internalError": typeof lib_internalError;
   "lib/inventory": typeof lib_inventory;
   "lib/invoiceDates": typeof lib_invoiceDates;
   "lib/financeHubFacts": typeof lib_financeHubFacts;

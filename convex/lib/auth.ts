@@ -5,6 +5,7 @@ import type { QueryCtx, MutationCtx } from "../_generated/server";
 import {
   decideOrgPermission,
   isManagerPlusRole,
+  readActionFor,
   type Resource,
   type OrgPermissionDecision,
 } from "./permissionsCore";
@@ -323,7 +324,7 @@ export async function requireOrgReadFor(
   if (!auth.orgId || auth.orgId !== orgId) {
     throw new ConvexError("Forbidden: organization mismatch.");
   }
-  await requireAgentScope(ctx, auth, resource, "read");
+  await requireAgentScope(ctx, auth, resource, readActionFor(resource));
 }
 
 /** Doc-checked counterpart of {@link requireOrgReadFor} (the `getById` shape). */
@@ -339,7 +340,7 @@ export async function requireOrgReadDocFor(
   if (!auth.orgId || doc.organizationId !== auth.orgId) {
     throw new ConvexError("Forbidden: organization mismatch.");
   }
-  await requireAgentScope(ctx, auth, resource, "read");
+  await requireAgentScope(ctx, auth, resource, readActionFor(resource));
 }
 
 /**
@@ -439,7 +440,7 @@ export async function requireOrgPermission(
 
 /**
  * May the caller READ `resource` in `orgId`? The non-throwing form of
- * `requireOrgPermission(ctx, orgId, resource, "read")` (UX Phase 11, Q3), for a
+ * `requireOrgPermission(ctx, orgId, resource, readActionFor(resource))` (UX Phase 11, Q3), for a
  * read that serves several resources at once (global search, palette Recents,
  * nav counts) and must DROP what the role can't open rather than fail the whole
  * call. It IS that guard — the same member-row lookup, `decideOrgPermission`
@@ -455,7 +456,7 @@ export async function callerMayRead(
   orgId: string,
   resource: Resource,
 ): Promise<boolean> {
-  return callerMay(ctx, orgId, resource, "read");
+  return callerMay(ctx, orgId, resource, readActionFor(resource));
 }
 
 /** `callerMayRead` for any action: the non-throwing form of `requireOrgPermission`. */

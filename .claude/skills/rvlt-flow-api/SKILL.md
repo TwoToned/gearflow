@@ -52,7 +52,9 @@ Every call is authorised twice, inside the database transaction:
 2. **Scopes of the key** — `resource:action` strings (`asset:read`,
    `project:manage_line_items`, `warehouse:check_out`, `invoice:issue`, …)
    plus `self:read`/`self:write` for personal surfaces. Wildcards `*` and
-   `resource:*` exist but presets never use them.
+   `resource:*` exist but presets never use them. A read needs
+   `<resource>:read`, except reports (ROI), which needs `reports:view`;
+   the org file list needs `document:read`.
 
 You can do only what BOTH allow. Presets an admin picks from:
 

@@ -177,6 +177,17 @@ notification preferences, dismissals). The grant algebra is isomorphic and share
 with `src/lib/api-key.ts`: the Convex copy is the load-bearing one, because it
 runs in-transaction and cannot be dodged by calling Convex directly.
 
+**A read asks for the resource's own read action** (`readActionFor`,
+`convex/lib/permissionsCore.ts`): `<resource>:read` everywhere except reports,
+whose read is `reports:view` (the ROI reads in `convex/roi.ts`). `requireOrgReadFor`,
+`requireOrgReadDocFor`, `callerMayRead` and the registry generator all ask it, so the
+scope a key needs and the scope the registry prints cannot disagree. Every role holds
+`document:read` (the org file list, `fileUploads.list` / `getById`, `files.getServeInfo`),
+and `read_only_agent` (so every preset) grants it. Before this, those reads asked for
+`reports:read` / `document:read`, which no role or preset held, so only a `*` or
+`<resource>:*` key could reach them, and the Models list's ROI column was hidden from
+everyone but the owner (`callerMayRead(…, "reports")`).
+
 **Reads fail closed.** `requireOrgRead`/`requireOrgReadDoc` carry no resource, so
 they reject agents outright rather than admit them unscoped (decision 2). Phase 2
 (#998) migrated a ~45-query **read bootstrap** to `requireOrgReadFor`/

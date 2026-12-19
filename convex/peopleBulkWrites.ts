@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -11,6 +10,7 @@ import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo"
 import { collectCapped } from "./lib/pagination";
 import { undoRefusal } from "./lib/peopleEditFields";
 import { canSeeCrewPay } from "./lib/crewPayVisibility";
+import { mutation } from "./lib/functions";
 
 /**
  * The People lists' bulk writes with SERVER-side exact Undo (UX Phase 13, review of slice 1):

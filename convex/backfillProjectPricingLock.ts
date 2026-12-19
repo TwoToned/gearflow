@@ -1,10 +1,10 @@
 import { v, ConvexError } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireService } from "./lib/auth";
 import { listProjectQuotes, projectLiveRevision, effectiveQuoteStatus, isLiveQuoteStatus } from "./lib/quoteState";
 import { isConfirmedOrLater } from "./lib/projectLocks";
+import { mutation, query } from "./lib/functions";
 
 /**
  * #1230 forward migration — Phase 4 of "Project versioning v2" (parent

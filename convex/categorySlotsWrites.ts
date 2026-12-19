@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
@@ -10,6 +9,7 @@ import { recalcProjectTotals } from "./lib/recalc";
 import { guardPlacement, settlePlacement } from "./lib/internalLineRead";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { liveRows, resolveWriteVersionId, versionRows } from "./lib/versionScope";
+import { mutation } from "./lib/functions";
 
 /**
  * Native CROSS-TYPE CATEGORY-SLOT write mutations (Phase 3 browser-direct —

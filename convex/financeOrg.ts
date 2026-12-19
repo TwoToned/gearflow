@@ -1,11 +1,12 @@
 import { v } from "convex/values";
-import { query, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { callerMayRead, requireOrgReadFor } from "./lib/auth";
 import { effectiveQuoteStatus, projectLiveRevision } from "./lib/quoteState";
 import { QUOTE_EXPIRING_SOON_DAYS, daysUntilValidUntil, isPastValidUntil } from "./lib/quoteDates";
 import type { Doc } from "./_generated/dataModel";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { invoiceOutstanding, isInvoiceOverdue } from "./lib/invoiceOverdue";
+import { query } from "./lib/functions";
 
 /**
  * The org-level Finance section (#992, Phase F) — "what's chaseable across

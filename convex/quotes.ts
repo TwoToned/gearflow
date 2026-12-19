@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import {
@@ -10,6 +9,7 @@ import {
   projectRevision,
   requireProjectInOrg,
 } from "./lib/quoteState";
+import { query } from "./lib/functions";
 
 /**
  * Read-only queries for the `quotes` table (WS1 #940, reworked by #986).

@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireService } from "./lib/auth";
@@ -7,6 +6,7 @@ import { effectiveQuoteStatus, quoteLabel, requireQuoteInOrg } from "./lib/quote
 import { loadTotalsBundle, computeTotals } from "./lib/recalc";
 import { resolveOrgDefaultTaxRate } from "./lib/orgSettings";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Immutable finance ARTIFACTS (#987, Phase B) — the storage-id side of

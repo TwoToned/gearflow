@@ -1,7 +1,7 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for ProjectManager (Convex table "projectManagers"). GENERATED — Phase 2/5.

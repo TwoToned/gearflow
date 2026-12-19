@@ -1,10 +1,10 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor } from "./lib/auth";
 import { expectedOnShelf, placeTrail } from "./lib/locationCountFacts";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 /**
  * The reads behind a location's `Start a count…` (a SIMPLE count, owner decision 2026-12-01). The count itself is client

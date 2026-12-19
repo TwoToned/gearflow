@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 /** Read-only queries for the `invoiceLines` PARENT_JOIN table (WS1 #940). No
  *  organizationId column (by design — see scripts/org-export-tables.ts), so

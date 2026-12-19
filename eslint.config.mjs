@@ -273,6 +273,14 @@ const eslintConfig = [
                 "Use the PDF adapter (src/lib/react-pdf/render.tsx renderReactPdfTemplate) (R-8.10.1).",
             },
           ],
+          patterns: [
+            {
+              regex: "_generated/server$",
+              importNames: ["query", "mutation", "action"],
+              message:
+                "Import query / mutation / action from convex/lib/functions: it turns an unexpected throw into a ConvexError the browser can report instead of a masked \"Server Error\".",
+            },
+          ],
         },
       ],
     },

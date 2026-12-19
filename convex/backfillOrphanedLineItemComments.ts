@@ -1,8 +1,8 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import { deleteCommentsAndMarkersForTarget } from "./lib/commentCleanup";
+import { mutation, query } from "./lib/functions";
 
 /**
  * One-time cleanup for the "deleted line item leaves its comments behind" bug

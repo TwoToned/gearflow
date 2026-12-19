@@ -1,7 +1,7 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireService, requireOrgReadDocFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 // maintenanceRecordAssets is a parent-scoped join table (no `organizationId`
 // column of its own). `list`/`getById` are single-parent lookups, so they widen

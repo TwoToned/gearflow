@@ -1,7 +1,7 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import { requireSelfScope, getAuthContext, isMemberAuth } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 /**
  * Web Push subscriptions (#1244, design §13 "web push"). Personal-scope

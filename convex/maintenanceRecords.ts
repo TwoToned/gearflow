@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
@@ -8,7 +7,7 @@ import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { canSeeJobCost } from "./lib/crewPayVisibility";
 import { withoutCost } from "./lib/maintenanceLabour";
-
+import { query, mutation } from "./lib/functions";
 
 export const agentOps: AgentOpsAnnotations = {
   list: { summary: "List maintenance records for the org.", danger: "low", mcpTier: 2 },

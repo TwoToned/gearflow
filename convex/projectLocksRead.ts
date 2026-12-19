@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { redactFields, requireOrgPermission } from "./lib/auth";
 import { canSeeCrewPay, canSeeJobCost } from "./lib/crewPayVisibility";
 import { JOB_COST_FIELDS, SERVICE_CREW_COST_FIELDS } from "./lib/crewPayFields";
@@ -7,6 +7,7 @@ import { ASSIGNMENT_COST_FIELDS } from "./crewAssignments";
 import { canUnlockPricing } from "./lib/projectLocks";
 import { getAuthContext } from "./lib/auth";
 import { collectCurrentEntries } from "./lib/projectSnapshots";
+import { query } from "./lib/functions";
 
 type Entry = { entityType: string; entityId: string; data: Record<string, unknown> };
 type Redact = <E extends Entry>(e: E) => E;

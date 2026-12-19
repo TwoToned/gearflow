@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -9,6 +8,7 @@ import { writeActivityLog } from "./lib/audit";
 import { assertRefInOrg } from "./lib/orgRef";
 import { assertStrLen, assertNumRange } from "./lib/fieldGuards";
 import { assertNotUsedBySettings } from "./lib/categorySettingsRefs";
+import { mutation } from "./lib/functions";
 
 /**
  * Native CATEGORY write mutations (Phase 3 browser-direct — replaces createCategory/

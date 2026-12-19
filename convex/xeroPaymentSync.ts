@@ -1,8 +1,8 @@
 import { v, ConvexError } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import { collectCapped } from "./lib/pagination";
 import { settleInvoicePaymentState } from "./paymentsWrites";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Xero payment sync — the Convex side (FEATUREDOCS/66). The Xero client and token vault live in `src/`

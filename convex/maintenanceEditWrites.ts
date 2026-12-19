@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -15,6 +14,7 @@ import { storageIdOf } from "./lib/checkPhotos";
 import { assertMemberInOrg } from "./lib/orgRef";
 import * as enums from "./lib/validators";
 import { existingLinks, insertLink } from "./maintenanceWrites";
+import { mutation } from "./lib/functions";
 
 /**
  * The maintenance EDIT SHEET's save (UX Phase 14, 14b-3): `set` writes fields, `clear` empties them (the legacy

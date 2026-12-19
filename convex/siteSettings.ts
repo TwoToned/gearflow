@@ -1,8 +1,8 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import { rateLimiter } from "./lib/rateLimiter";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for SiteSettings (Convex table "siteSettings"). GENERATED — Phase 2/5.

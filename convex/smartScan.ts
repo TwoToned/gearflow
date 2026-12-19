@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor } from "./lib/auth";
@@ -16,6 +15,7 @@ import {
   accessoriesByParent, assetScanBlock, checkoutLineFor, doneOf, leftToPick, mostCommon, nearestFirst, placeLabel, scanBlockWords,
   type Place, type ScanBlock,
 } from "./lib/smartScan";
+import { query } from "./lib/functions";
 
 /**
  * The smart scanner's ONE scan lookup (FEATUREDOCS/12 "Smart scanner"). What the live card over the camera

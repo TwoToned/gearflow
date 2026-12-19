@@ -1,5 +1,5 @@
 import { v, ConvexError } from "convex/values";
-import { query, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { callerMayRead, requireOrgPermission } from "./lib/auth";
 import { loadSubHireRequests, type SubHireRequest } from "./lib/scheduleSubHireRequests";
 import { getProjectWindow } from "./lib/projectWindow";
@@ -20,6 +20,7 @@ import {
 import { fetchCandidateProjects, fetchGearData } from "./lib/overbookingFetch";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 const MAX_RANGE_DAYS = 366;
 

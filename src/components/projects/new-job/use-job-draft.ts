@@ -10,6 +10,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useProject } from "@/hooks/use-projects";
 import { projectSchema, type ProjectFormValues } from "@/lib/validations/project";
 import { projectFormDefaults } from "@/components/projects/project-fields";
+import { convexErrorMessage } from "@/lib/errors/convex-error-message";
 
 /**
  * The wizard's draft (D24). The job row is written the first time it has a name,
@@ -152,6 +153,7 @@ function reportDraftError(
   }
   setPhase("error");
   if (err.field) form.setError(err.field as "projectNumber", { type: "server", message: err.message ?? "" });
-  else toast.error(err.message ?? "Couldn't save the draft");
+  // A masked server failure prints its friendly line + ref, never the raw `[CONVEX M(…)]` text.
+  else toast.error(convexErrorMessage(e, "Couldn't save the draft"));
   return undefined;
 }

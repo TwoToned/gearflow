@@ -1,11 +1,11 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { canSeeJobCost } from "./lib/crewPayVisibility";
 import { collectCapped } from "./lib/pagination";
 import { resolveNow } from "./lib/projectSegments";
 import { maintenanceCost, partsSummary } from "./lib/maintenanceCost";
+import { query } from "./lib/functions";
 
 /**
  * The Parts tab's read (UX Phase 14, 14b-3, D76): the parts of ONE maintenance record, the derived parts summary

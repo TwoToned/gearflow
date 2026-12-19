@@ -1,9 +1,9 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgPermission } from "./lib/auth";
 import { getProjectWindow } from "./lib/projectWindow";
 import { lineOutQuantity } from "./lib/lineItemUnits";
+import { query } from "./lib/functions";
 
 /**
  * Org-wide returns station board (issue #944 WS5) — "everything out", no project

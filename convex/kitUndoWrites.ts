@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
@@ -9,6 +8,7 @@ import { getKitGuarded } from "./kits";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
 import { KIT_CHANGED, loadKitUndoSnap, restoreMembers } from "./lib/kitMemberUndo";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { mutation } from "./lib/functions";
 
 /**
  * Kit Retire / Reinstate / Remove-from-kit Undos (UX fidelity, BK-A). Every Undo takes ids only and reads what to

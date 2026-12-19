@@ -1,9 +1,9 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireService, requireOrgReadFor } from "./lib/auth";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 export const agentOps: AgentOpsAnnotations = {
   recordsPage: { summary: "Paginated test history for one test & tag asset, newest first, with tester/profile/sub-test relations.", danger: "low", mcpTier: 2 },

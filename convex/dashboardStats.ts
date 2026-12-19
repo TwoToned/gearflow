@@ -1,11 +1,11 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import { readCounterValues, ZERO_COUNTERS } from "./dashboardCounters";
 import { assetRowStats } from "./lib/assetRowCount";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { overdueReturnsForOrg } from "./lib/overdueReturns";
 import { OVERDUE_MAINTENANCE_STATUSES, isOverdueMaintenance, overdueCutoff } from "./lib/maintenanceOpen";
+import { query } from "./lib/functions";
 
 /**
  * BROWSER-facing native replacement for getDashboardStats (Phase 3). Returns the

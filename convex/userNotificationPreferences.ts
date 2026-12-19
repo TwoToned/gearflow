@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { getAuthContext, isMemberAuth, requireSelfScope, requireService, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
@@ -9,6 +8,7 @@ import {
   resolvePreferenceValues,
   type NotificationPreferenceValues,
 } from "./lib/notificationPreferences";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for UserNotificationPreference (Convex table "userNotificationPreferences"). GENERATED — Phase 2/5.

@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
@@ -12,6 +11,7 @@ import { assertStrLen, assertNumRange } from "./lib/fieldGuards";
 import { assertWithinUndoWindow } from "./lib/undoWindow";
 import { applyMove, planMove, undoMove, type MovedRow } from "./lib/locationMove";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
+import { mutation } from "./lib/functions";
 
 /**
  * Native LOCATION write mutations (Phase 3 browser-direct — replaces createLocation/

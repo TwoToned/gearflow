@@ -1,8 +1,8 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { resolveVersionId, versionRows } from "./lib/versionScope";
+import { query } from "./lib/functions";
 
 /** How many rows sharing one `by_cuid` id the case-tag lookup scans. An id is
  *  unique by intent; anything past 1 is a duplicate or a cross-org collision,

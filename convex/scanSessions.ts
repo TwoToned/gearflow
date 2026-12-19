@@ -1,6 +1,6 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { getAuthContext, requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
@@ -25,6 +25,7 @@ import {
   sameDigest,
   type ScanSessionEndReason,
 } from "./lib/scanPairing";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Phone as scanner (desktop app spec, phase 1; FEATUREDOCS/85).

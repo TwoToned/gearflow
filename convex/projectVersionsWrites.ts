@@ -1,10 +1,10 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireService } from "./lib/auth";
 import { versionRows } from "./lib/versionScope";
 import { copyPlanGraph, VERSIONED_PLAN_TABLES } from "./lib/versionGraph";
+import { mutation } from "./lib/functions";
 
 /**
  * Project version mutations — Phase 2 (#1228) of "Project versioning v2"

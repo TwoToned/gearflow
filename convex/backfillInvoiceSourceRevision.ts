@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import { projectRevision } from "./lib/quoteState";
+import { mutation, query } from "./lib/functions";
 
 /**
  * #1080/#1097 forward migration — best-effort stamp of `invoices.sourceRevision`

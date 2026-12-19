@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
@@ -7,6 +6,7 @@ import { assertStrLen } from "./lib/fieldGuards";
 import { assertAuditIdFree } from "./lib/audit";
 import { claimRowOpUndo, recordRowOp } from "./lib/rowOpUndo";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { mutation } from "./lib/functions";
 
 /**
  * Scan-to-confirm on the asset page (A16): reading the page's OWN tag confirms the unit is

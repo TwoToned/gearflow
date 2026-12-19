@@ -1,11 +1,11 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireService, requireOrgPermission } from "./lib/auth";
 import { getKitByCuid } from "./lib/kits";
 import { gearBundleCostGuard } from "./lib/gearCostRedact";
 import { buildInternalIndex } from "./lib/internalLine";
 import { resolveVersionId, versionRows } from "./lib/versionScope";
+import { query } from "./lib/functions";
 
 /**
  * ONE-round-trip read of everything `buildProjectEquipmentTree` needs to rebuild a

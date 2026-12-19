@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -31,6 +30,7 @@ import {
 } from "./lib/testTagUndo";
 import { deleteMaintenanceWithLinks, requireUntouchedMaintenance } from "./lib/undoMaintenance";
 import { nextStatusUnlessRetired } from "./lib/assetRetire";
+import { mutation } from "./lib/functions";
 
 /**
  * Native TEST-TAG-RECORD write state machine (Phase 3 browser-direct — replaces

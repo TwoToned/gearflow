@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor } from "./lib/auth";
@@ -17,6 +16,7 @@ import {
   type TestTagListState,
   type TestTagSegmentKey,
 } from "./lib/testTagListState";
+import { query } from "./lib/functions";
 
 /**
  * UX Phase 14 (14a-3) list reads for Test and tag. `/test-and-tag` IS the list now. Due / Overdue / Passed /

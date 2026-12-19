@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -11,6 +10,7 @@ import { bumpProjectCounters } from "./lib/counters";
 import { assertWithinUndoWindow } from "./lib/undoWindow";
 import { listProjectVersions } from "./lib/projectVersionState";
 import { transitionProjectStatus } from "./projectWrites";
+import { mutation } from "./lib/functions";
 
 /**
  * Discard a wizard draft (UX Phase 9, D24): ONE server-guarded verb behind both

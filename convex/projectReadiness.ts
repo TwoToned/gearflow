@@ -1,5 +1,5 @@
 import { v, ConvexError } from "convex/values";
-import { query, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import { getProjectWindow } from "./lib/projectWindow";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -21,6 +21,7 @@ import { resolveOrgInvoiceConfig } from "./lib/orgSettings";
 import { isTaskOverdue } from "./lib/taskDue";
 import { readPaperwork } from "./lib/jobPaperwork";
 import { gearStillOutCount } from "./lib/overdueReturns";
+import { query } from "./lib/functions";
 
 /** Tasks read for the overdue count; one row past it only decides `truncated`. */
 const TASK_SCAN_CAP = 500;

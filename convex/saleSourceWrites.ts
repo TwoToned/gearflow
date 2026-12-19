@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -14,6 +13,7 @@ import { getProjectWindow } from "./lib/projectWindow";
 import { applyLineageSourceChange } from "./lib/lineagePool";
 import { saleLineHasPrepProgress } from "./lib/saleSource";
 import { adjustBulkTotal, sellSerializedAssetForSale, unsellSerializedAsset, type SaleActor } from "./lib/saleStock";
+import { mutation } from "./lib/functions";
 
 /**
  * Switch a SALE line from the new-stock pool to the rental fleet (the row's `From fleet`), with an exact Undo.

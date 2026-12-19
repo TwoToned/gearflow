@@ -1,11 +1,11 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { redactFields, requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { canSeeCrewPay } from "./lib/crewPayVisibility";
 import { ASSIGNMENT_COST_FIELDS } from "./crewAssignments";
+import { query } from "./lib/functions";
 
 /**
  * Browser-direct crew-dashboard reads (Phase 3 — replace getCrewPickerList /

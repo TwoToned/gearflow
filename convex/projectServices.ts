@@ -1,11 +1,11 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { crewPayRedactor } from "./lib/crewPayVisibility";
 import { SERVICE_CREW_COST_FIELDS } from "./lib/crewPayFields";
 import { resolveLiveVersionIdForProject, resolveVersionId, versionRows } from "./lib/versionScope";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for ProjectService (Convex table "projectServices"). GENERATED — Phase 2/5.

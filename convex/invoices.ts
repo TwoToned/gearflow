@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 /** Read-only queries for the `invoices` table (WS1 #940). Mirrors the
  *  getById/listForOrg shape every other domain's generic CRUD file uses. */

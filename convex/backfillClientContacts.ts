@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
+import { mutation } from "./lib/functions";
 
 /**
  * WS9 #948 — expand-migrate backfill: one `ClientContact{isPrimary:true}` row per

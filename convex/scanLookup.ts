@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -8,6 +7,7 @@ import { ACTIVE_UNIT_STATUSES, activityFromUnits, projectFor, stateOf, unitsFor,
 import { loadScanCard, orNull, redactForTestTagOnly, scanCardFields, unknownCard, type ScanCard } from "./lib/scanCard";
 import type { Doc } from "./_generated/dataModel";
 import { resolveTestProfileForAsset } from "./lib/testProfileResolve";
+import { query } from "./lib/functions";
 
 export const agentOps: AgentOpsAnnotations = {
   resolve: {

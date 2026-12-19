@@ -1,9 +1,9 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { gearBundleCostGuard } from "./lib/gearCostRedact";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for Category (Convex table "categories"). GENERATED — Phase 2/5.

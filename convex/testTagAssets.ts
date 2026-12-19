@@ -1,10 +1,10 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireService, requireOrgReadFor } from "./lib/auth";
 import { collectCapped } from "./lib/pagination";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 export const agentOps: AgentOpsAnnotations = {
   listPage: { summary: "Paginated, filtered, sorted test & tag asset list with asset/bulk/profile joins.", danger: "low", mcpTier: 1 },

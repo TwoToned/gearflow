@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
@@ -11,6 +10,7 @@ import { emitProjectActivityEvent } from "./lib/activityEvents";
 import { undoMarkerId } from "./lib/fieldEditUndo";
 import { assertWithinUndoWindow } from "./lib/undoWindow";
 import { assertLinkTarget, linkTargetLabel, MAX_LINKS_PER_TASK, type LinkKind } from "./lib/taskLinkTargets";
+import { mutation } from "./lib/functions";
 
 /**
  * Link / unlink a task to a line item, a file or a discussion thread on its own job

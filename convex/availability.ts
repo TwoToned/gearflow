@@ -1,4 +1,3 @@
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { requireOrgReadFor } from "./lib/auth";
@@ -18,6 +17,7 @@ import type { Doc } from "./_generated/dataModel";
 import { liveRows } from "./lib/versionScope";
 import { stockBackedQty } from "./lib/stockBackedQty";
 import { isTextLine } from "./lib/textLine";
+import { query } from "./lib/functions";
 
 /**
  * Equipment availability / bookings — browser-native replacement for the deleted

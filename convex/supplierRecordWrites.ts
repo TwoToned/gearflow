@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -21,6 +20,7 @@ import {
   contactHasSubstance,
   orderFileKind,
 } from "./lib/supplierRecordCore";
+import { mutation } from "./lib/functions";
 
 /**
  * The supplier record's Contacts and Documents, and the order's Files (UX Phase 13, B3).

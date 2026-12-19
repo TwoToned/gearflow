@@ -1,5 +1,5 @@
 import { v, ConvexError } from "convex/values";
-import { mutation, type MutationCtx } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { assertRefInOrg, assertClientContactBelongsToClient } from "./lib/orgRef";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -10,6 +10,7 @@ import { undoFieldEdit } from "./lib/fieldEditUndo";
 import { assertDatesMovable } from "./lib/projectDatesLock";
 import { LOCKED_PROJECT_FIELDS, assertPricingUnlocked } from "./lib/projectLocks";
 import { recalcIfInputsWritten, PROJECT_UPDATE_IMMUTABLE } from "./projectWrites";
+import { mutation } from "./lib/functions";
 
 /**
  * The exact Undo of a job edit (UX Phase 9 follow-up): the edit sheet's Save writes ONE audit row

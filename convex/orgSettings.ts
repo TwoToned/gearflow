@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import { reserveAssetTagCounter } from "./lib/assetTagCounter";
 import { reserveTestTagIdCounter } from "./lib/testTagIdCounter";
@@ -7,6 +6,7 @@ import { reserveSubHireOrderNumberCounter } from "./lib/subHireOrderCounter";
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Per-org BUSINESS settings — Convex-only source of truth (Phase 1 inversion).

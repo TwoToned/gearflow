@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -11,6 +10,7 @@ import * as enums from "./lib/validators";
 import { liveRows, resolveWriteVersionId, versionRows } from "./lib/versionScope";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
 import { checkCategorySubtitle } from "./lib/textLine";
+import { mutation } from "./lib/functions";
 
 /** Fetch a project by cuid, confirm it's the caller's org. */
 async function requireProjectForGuard(ctx: MutationCtx, projectId: string, orgId: string) {

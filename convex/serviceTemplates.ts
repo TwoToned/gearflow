@@ -1,8 +1,8 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireService, requireOrgReadFor, requireOrgReadDocFor } from "./lib/auth";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 export const agentOps: AgentOpsAnnotations = {
   list: { summary: "List service templates (maintenance job templates) for the org.", danger: "low", mcpTier: 2 },

@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireService } from "./lib/auth";
@@ -36,6 +35,7 @@ import { assertSerialisedAssetMayJoinLine } from "./lib/kitBorrowGuard";
 import { hasNonBorrowGap, loadKitBookingGate } from "./lib/kitState";
 import { unlimitedBudget } from "./lib/readBudget";
 import { resolveLiveVersionIdForProject, versionRows } from "./lib/versionScope";
+import { mutation } from "./lib/functions";
 
 /**
  * Warehouse checkout / check-in — Convex port of warehouse.ts checkOutItems /

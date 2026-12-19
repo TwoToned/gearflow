@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
 // The ONE member-row read boundary (icalToken: self or crew:update, never an agent; rates: canSeeCrewPay).
 import { memberRowRedactor } from "./lib/crewMemberRedaction";
@@ -7,6 +6,7 @@ import { bumpCountersForTable } from "./lib/counters";
 import { matchesSearch, compareValues, paginateItems } from "./lib/listQuery";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for CrewMember (Convex table "crewMembers"). GENERATED — Phase 2/5.

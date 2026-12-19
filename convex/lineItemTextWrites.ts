@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -12,6 +11,7 @@ import { claimRowOpUndo, recordRowOp } from "./lib/rowOpUndo";
 import { deleteCommentsAndMarkersForTarget } from "./lib/commentCleanup";
 import { resolveWriteVersionId } from "./lib/versionScope";
 import { checkTextLineText, isTextLine, TEXT_LINE_TYPE } from "./lib/textLine";
+import { mutation } from "./lib/functions";
 
 /**
  * Text lines (FEATUREDOCS/10 "Text lines"): the ONE writer of a `projectLineItems` row with `type: "TEXT"`.

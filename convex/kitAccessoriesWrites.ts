@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -14,6 +13,7 @@ import { assertRefInOrg } from "./lib/orgRef";
 import { AccessoryInclusion } from "./lib/validators";
 import { diffFields, recordFieldEdit, undoFieldEdit, readSnapshot, type FieldValue } from "./lib/fieldEditUndo";
 import { recordRowOp, claimRowOpUndo, type RowOp } from "./lib/rowOpUndo";
+import { mutation } from "./lib/functions";
 
 /**
  * Native KIT-ACCESSORY writes: Default/Optional extras a kit ships with, chosen per job the

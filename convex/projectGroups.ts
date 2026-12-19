@@ -1,7 +1,7 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
 import { resolveLiveVersionIdForProject, resolveVersionId, versionRows } from "./lib/versionScope";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for ProjectGroup (Convex table "projectGroups"). GENERATED — Phase 2/5.

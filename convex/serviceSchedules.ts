@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 export const agentOps: AgentOpsAnnotations = {
   list: { summary: "List service schedules (model + cadence maintenance templates) for the org.", danger: "low", mcpTier: 2 },

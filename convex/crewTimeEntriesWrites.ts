@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { isTransition, priorState, replayable, restored, revertRefusal, transitioned, undoCreateRefusal, type TransitionRecord } from "./lib/timeEntryTransitionState";
@@ -13,6 +12,7 @@ import { assertStrLen, assertNumRange } from "./lib/fieldGuards";
 import { assertRefInOrg } from "./lib/orgRef";
 import { QUERY_REASON_MAX } from "./lib/timeEntryQuery";
 import { TIME_ENTRY_TRANSITION_FROM, TIME_ENTRY_TRANSITION_TO, type TimeEntryTransition } from "./lib/timeEntryTransitions";
+import { mutation } from "./lib/functions";
 
 /**
  * Native CREW-TIME-ENTRY write mutations (Phase 3 browser-direct — replaces

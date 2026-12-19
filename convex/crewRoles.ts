@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService, redactFields } from "./lib/auth";
@@ -8,6 +7,7 @@ import { ROLE_RATE_FIELDS } from "./lib/crewPayFields";
 import { crewRoleUsage } from "./lib/crewRoleUsage";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for CrewRole (Convex table "crewRoles"). GENERATED — Phase 2/5.

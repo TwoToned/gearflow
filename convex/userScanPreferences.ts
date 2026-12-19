@@ -1,10 +1,11 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation, type MutationCtx } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { getAuthContext, isMemberAuth, requireSelfScope, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { writeActivityLog } from "./lib/audit";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 /**
  * The scanner run's remembered settings for ONE member in ONE org (scanner plan §6b, Phase 5): the check timing

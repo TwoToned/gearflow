@@ -51,6 +51,12 @@ export const AnalyticsEvent = {
   // X" bug reports. Carries the rendered message (owner-approved full capture,
   // docs/exceptions.md R-8.12.4).
   UserErrorShown: "user_error_shown",
+  // A Convex call that failed on the server for a reason nobody wrote for a user
+  // (src/lib/convex-server-error.ts): `reason: "internal"` carries the real cause
+  // (`detail`) from convex/lib/internalError.ts; `reason: "masked"` is a failure
+  // Convex still masked (only its request id). Sent by the browser client and by
+  // the Next server's Convex client.
+  ConvexServerError: "convex_server_error",
   // D4 (#1108) — the onboarding/activation funnel (docs/designs/
   // onboarding-and-activation.md §8): signup -> fork -> org created ->
   // setup complete -> four activation milestones. R-8.12.4 applies without

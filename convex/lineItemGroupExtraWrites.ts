@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -12,6 +11,7 @@ import { resolveOrgDefaultTaxRate } from "./lib/orgSettings";
 import { assertPricingUnlocked } from "./lib/projectLocks";
 import { canChargeAsExtra } from "./lib/groupExtra";
 import { isLineEffectivelyInternal } from "./lib/internalLineRead";
+import { mutation } from "./lib/functions";
 
 /**
  * `Charge as extra` / `Include in bundle` on a Project Group member (BK-E4, owner decision 2026-12-01).

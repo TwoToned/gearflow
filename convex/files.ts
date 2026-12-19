@@ -1,10 +1,10 @@
 import { v } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireService, requireOrgReadDocFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { collectCapped } from "./lib/pagination";
 import { CREW_DOCUMENTS_FOLDER } from "./lib/crewDocumentCore";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Convex file storage (replaces the self-hosted Garage/S3 box). The bytes live in

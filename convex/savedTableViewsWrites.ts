@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { getAuthContext, isMemberAuth, requireSelfScope, resolveActor, type Actor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
@@ -7,6 +6,7 @@ import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { writeActivityLog } from "./lib/audit";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { MAX_VIEW_QUERY } from "./lib/viewLimits";
+import { mutation } from "./lib/functions";
 
 /**
  * Native SAVED-TABLE-VIEW write mutations (Phase 3 browser-direct — replaces the

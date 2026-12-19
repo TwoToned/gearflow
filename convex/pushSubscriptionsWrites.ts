@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { getAuthContext, isMemberAuth, requireSelfScope } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
@@ -8,6 +7,7 @@ import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { assertStrLen } from "./lib/fieldGuards";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { pushRequestUrl } from "./lib/pushEndpoints";
+import { mutation } from "./lib/functions";
 
 /**
  * Browser-direct USER-scoped writes for `pushSubscriptions` (#1244, design

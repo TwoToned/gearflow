@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -7,6 +6,7 @@ import { getProjectWindow } from "./lib/projectWindow";
 import { resolveLiveVersionIdForProject, versionRows } from "./lib/versionScope";
 import { floorCounts, warehouseStage } from "./lib/warehouseStage";
 import { earliestOutbound, isOutboundService, type OutboundServiceLike } from "./lib/outboundTruck";
+import { query } from "./lib/functions";
 
 export const agentOps: AgentOpsAnnotations = {
   bundle: {

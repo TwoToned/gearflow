@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -15,6 +14,7 @@ import { itemizedKitTotal, itemizedMemberPricing, projectChargeableDays } from "
 import { kitChildrenOf } from "./lib/kits";
 import { sameValue, undoMarkerId, type FieldValue } from "./lib/fieldEditUndo";
 import { assertWithinUndoWindow } from "./lib/undoWindow";
+import { mutation } from "./lib/functions";
 
 /**
  * A kit line's pricing mode, ITEMIZED <-> KIT_PRICE (owner decision 2026-12-01: "carry the total").

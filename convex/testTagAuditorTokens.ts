@@ -1,7 +1,7 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 // Every query here returns the raw doc, which includes the PLAINTEXT `token`
 // field (not just `tokenHash`) — the auditor-portal credential. None of these

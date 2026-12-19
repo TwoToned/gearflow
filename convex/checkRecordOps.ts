@@ -1,11 +1,11 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import { accessoryChildrenOf, packKitExtras, ensureBulkUnit, ensureSerialisedUnit, lineUnits, prepUnit, type PackedAccessoryUnit, syncLineItemRollup, resolveOrCreateContainerByLabel, removeCustomUnitAccessories } from "./lib/fulfillment";
 import { assertKitMemberNotBorrowed } from "./lib/kitBorrowGuard";
 import { maybeAutoAdvanceProjectStatus } from "./lib/projectAutoStatus";
 import { isRelocatedAccessoryUnit, parentContainerResolver } from "./lib/accessoryRelocation";
+import { mutation } from "./lib/functions";
 
 /**
  * Check-records prep/return — Convex port of the line-item/unit writes in

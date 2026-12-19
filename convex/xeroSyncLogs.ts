@@ -1,8 +1,8 @@
 import { v } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireService, requireOrgReadFor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { XeroSyncDirection } from "./lib/validators";
+import { query, mutation } from "./lib/functions";
 
 /**
  * XeroSyncLog (WS1 #940) — audit trail of every Xero API interaction, modeled

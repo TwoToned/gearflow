@@ -1,7 +1,8 @@
 import { v } from "convex/values";
-import { mutation, query, internalMutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import { enforceAgentReadLimit } from "./lib/rateLimiter";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Dispatcher-only infrastructure for the Phase 2 API core (#998, design §11

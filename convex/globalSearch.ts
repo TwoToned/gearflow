@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc, TableNames } from "./_generated/dataModel";
 import { requireOrgRead } from "./lib/auth";
@@ -13,6 +12,7 @@ import {
 import { getPrimaryContact, type ClientContactLike } from "./lib/clientContactCore";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { filterReadable, jobDates, readableSearchTypes, type SearchResultType as LibSearchResultType } from "./lib/searchResultResource";
+import { query } from "./lib/functions";
 
 /**
  * Native global search — the LIVE-Convex replacement for the frozen-Postgres

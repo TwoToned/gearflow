@@ -1,7 +1,6 @@
 import { v, ConvexError } from "convex/values";
 import type { ObjectType } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -23,6 +22,7 @@ import { kitCostGuard } from "./lib/gearCostRedact";
 import { KIT_COST_FIELDS } from "./lib/gearCostFields";
 import { assertNotAlreadyUndone, assertWithinUndoWindow } from "./lib/undoWindow";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { mutation } from "./lib/functions";
 
 /**
  * Native KIT write mutations (Phase 5) — same shape as convex/assetWrites.ts:

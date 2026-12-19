@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import { requireOrgPermission, requireService } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
@@ -7,6 +6,7 @@ import { applyProjectAllocation } from "./lib/allocation";
 import { deriveBillingSummary } from "./lib/billingDerivation";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { liveRows } from "./lib/versionScope";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Recompute a project's revenue allocation on its own.

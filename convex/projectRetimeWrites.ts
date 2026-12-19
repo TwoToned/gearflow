@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { readAllOrRefuse, MAX_CREW_CALLS_PER_JOB, MAX_SHIFTS_PER_CALL } from "./lib/boundedRead";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -11,6 +10,7 @@ import { assertAuditIdFree, writeActivityLog } from "./lib/audit";
 import { undoMarkerId } from "./lib/fieldEditUndo";
 import { assertWithinUndoWindow } from "./lib/undoWindow";
 import { liveRows } from "./lib/versionScope";
+import { mutation } from "./lib/functions";
 
 /**
  * Move a job's services and crew calls by whole calendar days (Overview › Edit dates,

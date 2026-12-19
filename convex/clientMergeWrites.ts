@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, requireOrgReadFor, resolveActor } from "./lib/auth";
@@ -11,6 +10,7 @@ import { collectCapped } from "./lib/pagination";
 import { assertWithinUndoWindow } from "./lib/undoWindow";
 import { undoMarkerId } from "./lib/fieldEditUndo";
 import { MAX_TAGS } from "./lib/tagLimits";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Client MERGE and its exact Undo (UX Phase 13, D73). No schema change: the loser is

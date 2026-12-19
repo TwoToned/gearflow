@@ -31,6 +31,13 @@ requests, so a replay must show what the user saw.
 - `installUserErrorCapture()` (`src/lib/user-error-capture.ts`) wraps sonner's `toast.error`
   once: every error a user is SHOWN becomes a `user_error_shown` event (message, description,
   path), so "it said X" is searchable next to the replay.
+- `convex_server_error` (`src/lib/convex-server-error.ts`): a Convex call that failed on the
+  server for a reason nobody wrote for a user. Public functions turn an unexpected throw into
+  `ConvexError({ code: "INTERNAL_ERROR", ref, detail })` (`convex/lib/functions.ts`), so the
+  real cause survives production masking; the browser and the Next server's Convex clients send
+  it (function, kind, `ref`, request id, `detail` capped at 300 characters, path). `reason:
+  "masked"` is a failure Convex still masked (only the request id). Search by the `ref` a user
+  quotes; the Convex log has the full stack under `[internal error ref <ref>]`.
 
 Emit events only through `src/lib/analytics.ts` (`capture()` + `AnalyticsEvent` enum) — the
 single source of truth for event names, isomorphic and no-op-safe.

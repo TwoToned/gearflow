@@ -1,5 +1,5 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, requireOrgPermission, requireService } from "./lib/auth";
 import { bumpCountersForTable } from "./lib/counters";
 import { LocationMovements, stampLocationMovement } from "./lib/locationMovement";
@@ -14,6 +14,7 @@ import { nextServiceFor } from "./lib/assetNextService";
 import { placeParentName } from "./lib/placeShelf";
 import { loadOrgCatalog } from "./lib/orgCatalog";
 import { findByScanTag } from "./lib/scanTagRead";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for Asset (Convex table "assets"). GENERATED — Phase 2/5.

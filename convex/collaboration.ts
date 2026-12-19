@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { query, mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgReadFor, requireOrgPermission, requireService, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
@@ -8,6 +7,7 @@ import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { getUserColor } from "./lib/collaborationColors";
 import { notifyMentions } from "./lib/notify";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Convex collaboration substrate — comment threads, review markers, and

@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import { daysToNearestMonths } from "./lib/serviceScheduleCore";
+import { mutation } from "./lib/functions";
 
 /**
  * WS6 #945 — one-time migrate backfill for `models.maintenanceIntervalDays`

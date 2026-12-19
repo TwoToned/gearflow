@@ -1,12 +1,12 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireService } from "./lib/auth";
 import { resolveOrgQuoteConfig } from "./lib/orgSettings";
 import { computeValidUntil, startOfDayInTimezone } from "./lib/quoteDates";
 import { listProjectQuotes } from "./lib/quoteState";
+import { mutation, query } from "./lib/functions";
 
 /**
  * #986 forward migration — bring every project and quote onto the revision model.

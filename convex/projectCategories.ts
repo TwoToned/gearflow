@@ -1,9 +1,9 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { resolveLiveVersionIdForProject, resolveVersionId, versionRows } from "./lib/versionScope";
+import { query, mutation } from "./lib/functions";
 
 /**
  * Thin CRUD for ProjectCategory (Convex table "projectCategories"). GENERATED — Phase 2/5.

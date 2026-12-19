@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -9,6 +8,7 @@ import { assertBulkSizeOk, enforceBrowserWriteLimit } from "./lib/rateLimiter";
 import { assertNotAlreadyUndone, assertWithinUndoWindow } from "./lib/undoWindow";
 import { writeActivityLog } from "./lib/audit";
 import { assertStrLen } from "./lib/fieldGuards";
+import { mutation } from "./lib/functions";
 
 /**
  * Native CLIENT-CONTACT write mutations (WS9 #948 — multiple contacts per client,

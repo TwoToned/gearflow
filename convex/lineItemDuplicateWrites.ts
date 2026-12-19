@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { readAllOrRefuse, MAX_UNITS_PER_LINE } from "./lib/boundedRead";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { api } from "./_generated/api";
@@ -11,6 +10,7 @@ import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { assertAuditIdFree, writeActivityLog } from "./lib/audit";
 import { assertWithinUndoWindow } from "./lib/undoWindow";
 import { sameValue, undoMarkerId } from "./lib/fieldEditUndo";
+import { mutation } from "./lib/functions";
 
 /**
  * Equipment `Duplicate` (BK-E): a copy of ONE gear line, with an exact server-side Undo.

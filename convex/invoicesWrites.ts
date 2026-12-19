@@ -1,6 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -23,6 +22,7 @@ import type { FieldValue } from "./lib/fieldEditUndo";
 import * as enums from "./lib/validators";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { maybeAutoAdvanceProjectStatus, autoAdvanceStatus } from "./lib/projectAutoStatus";
+import { mutation } from "./lib/functions";
 
 /**
  * Invoice write mutations (WS1 #940) — browser-direct, standard 4-guard shape.

@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor } from "./lib/auth";
@@ -11,6 +10,7 @@ import { isOpenMaintenance, isOverdueMaintenance, maintenanceDueDate } from "./l
 import { clampPageSize, collectCapped } from "./lib/pagination";
 import { resolveNow } from "./lib/projectSegments";
 import { ReadBudget, unlimitedBudget } from "./lib/readBudget";
+import { query } from "./lib/functions";
 
 /**
  * UX Phase 14 (14a-3) list reads for Maintenance. The strip is `Open · Overdue · Scheduled · Done · All`; Open

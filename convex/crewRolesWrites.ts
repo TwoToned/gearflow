@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor, type Actor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
@@ -11,6 +10,7 @@ import { crewRoleUsage } from "./lib/crewRoleUsage";
 import { canSeeCrewPay } from "./lib/crewPayVisibility";
 import { compareRoleOrder } from "./lib/crewRoleOrder";
 import * as enums from "./lib/validators";
+import { mutation } from "./lib/functions";
 
 /**
  * Native CREW-ROLE write mutations (WS10 #949 — labour charge rates & margin).

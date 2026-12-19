@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor } from "./lib/auth";
@@ -12,6 +11,7 @@ import { resolveOrgDefaultTaxRate } from "./lib/orgSettings";
 import { effectiveQuoteStatus, findQuoteForVersion, isLiveQuoteStatus, quoteLabel } from "./lib/quoteState";
 import { classifyCompareRows, countPlanMoves, countInternalLines, buildMoneyBridge, assertBridgeIntegrity, type CompareRow, type BridgeSegment } from "./lib/versionCompare";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 /**
  * Project Versioning v2, Phase 5 (#1231, parent #1221) — the BROWSER-facing

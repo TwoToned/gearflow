@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -9,6 +8,7 @@ import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { diffFields, recordFieldEdit, undoFieldEdit } from "./lib/fieldEditUndo";
 import { recalcProjectTotals } from "./lib/recalc";
 import { resolveOrgDefaultTaxRate } from "./lib/orgSettings";
+import { mutation } from "./lib/functions";
 
 /**
  * Bulk `Exclude from ROI` / `Include in ROI` on the Equipment tab (BK-E), with a SERVER-side exact Undo.

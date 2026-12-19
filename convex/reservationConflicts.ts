@@ -1,5 +1,4 @@
 import { ConvexError, v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadDocFor } from "./lib/auth";
 import { getProjectWindow } from "./lib/projectWindow";
@@ -16,6 +15,7 @@ import {
   type CProject,
   type CAsset,
 } from "./lib/reservationConflicts";
+import { query } from "./lib/functions";
 
 /**
  * Reservation-conflict DETECTION reads (Phase 3 browser-direct — replaces the

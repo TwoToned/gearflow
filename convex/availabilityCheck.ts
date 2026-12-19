@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { requireService } from "./lib/auth";
 import { modelCustomAccessoryKey } from "./lib/fulfillment";
+import { query } from "./lib/functions";
 
 /**
  * ONE-round-trip read for `checkAvailability` (the "after choosing a model"

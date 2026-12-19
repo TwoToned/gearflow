@@ -57,6 +57,9 @@ What the browser SDK (`src/components/providers/posthog-provider.tsx`) sends:
 - **Identity**: `identify(user.id, { email, name, role, member_id })` and the `organization`
   group (`{ name, slug }`) from `posthog-identify.tsx`; person profiles are `identified_only`.
 - **`user_error_shown`** (`src/lib/user-error-capture.ts`): the text of every error toast a user saw.
+- **`convex_server_error`** (`src/lib/convex-server-error.ts`): the function name and the first 300
+  characters of an unexpected server error message (`detail`), which can name a record id or a value
+  the failing code read.
 - `app_release` / `app_env` super properties.
 
 URL properties and replay network names go through `redactSensitiveUrl`

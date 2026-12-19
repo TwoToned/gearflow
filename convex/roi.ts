@@ -1,11 +1,11 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { callerMayRead, getAuthContext, isAgentNoFinancials, redactFields, requireOrgReadFor } from "./lib/auth";
 import { MODEL_COST_FIELDS } from "./lib/gearCostFields";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { liveRows } from "./lib/versionScope";
 import { buildInternalIndex } from "./lib/internalLine";
+import { query } from "./lib/functions";
 
 /**
  * Model ROI reporting, read off the allocation the recalc pass already wrote.

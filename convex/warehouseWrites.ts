@@ -1,6 +1,5 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
@@ -45,6 +44,7 @@ import {
 import { assertNoBlockingCommentsInMutation } from "./lib/blockingCommentsGate";
 import { getKitByCuid } from "./lib/kits";
 import { enqueueWebhookEvent } from "./lib/webhookEnqueue";
+import { mutation } from "./lib/functions";
 
 /**
  * Browser-direct WAREHOUSE writes (Phase 3 PR-A — the return/undeploy/container write

@@ -1,4 +1,3 @@
-import { mutation } from "./_generated/server";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { requireOrgPermission } from "./lib/auth";
 import {
@@ -9,6 +8,7 @@ import {
   undoBatchReturns,
   undoShortfallBatch,
 } from "./lib/subHireCoverBatch";
+import { mutation } from "./lib/functions";
 
 /**
  * Bulk `Sub-hire n short` from the Schedule (UX Phase 18, spec §9o.5): ONE write that covers every

@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgReadFor, getAuthContext, isAgentNoFinancials, redactFields } from "./lib/auth";
@@ -18,6 +17,7 @@ import {
   saleStockInSegment,
   type SaleStockSegmentKey,
 } from "./lib/saleStockFacts";
+import { query } from "./lib/functions";
 
 /**
  * UX Phase 14 (14a-1) list reads for Models and Sales stock. Same shape as

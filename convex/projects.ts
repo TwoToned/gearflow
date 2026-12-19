@@ -1,5 +1,5 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { requireOrgReadFor, requireOrgReadDocFor, requireService } from "./lib/auth";
 import { isTextLine } from "./lib/textLine";
 import { bumpCountersForTable } from "./lib/counters";
@@ -22,6 +22,7 @@ import {
   type JobListFilter,
   type JobSegmentKey,
 } from "./lib/projectSegments";
+import { query, mutation } from "./lib/functions";
 
 /** An unknown segment key reads as "no segment" (a stale bookmark must still list). */
 function parseSegment(raw: string | undefined): JobSegmentKey | undefined {

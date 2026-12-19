@@ -1,9 +1,9 @@
 import { v, ConvexError } from "convex/values";
-import { query } from "./_generated/server";
 import { requireOrgReadFor } from "./lib/auth";
 import { getProjectWindow } from "./lib/projectWindow";
 import type { Doc } from "./_generated/dataModel";
 import { liveRows } from "./lib/versionScope";
+import { query } from "./lib/functions";
 
 /** Parity with src/lib/overbooking-core.ts EXCLUDED_PROJECT_STATUSES (Convex functions
  *  can't import from src/lib) — projects in these statuses never contribute to a

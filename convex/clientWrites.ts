@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { assertWritesEnabled } from "./lib/writeGuard";
@@ -11,6 +10,7 @@ import { recordRowOp } from "./lib/rowOpUndo";
 import { CLIENT_CLEARABLE_FIELDS } from "./lib/peopleEditFields";
 import { assertStrLen, assertNumRange } from "./lib/fieldGuards";
 import * as enums from "./lib/validators";
+import { mutation } from "./lib/functions";
 
 /**
  * Native CLIENT write mutations (Phase 3 browser-direct — replaces the

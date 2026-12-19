@@ -1,6 +1,6 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { requireService } from "./lib/auth";
+import { query, mutation } from "./lib/functions";
 
 /**
  * The API/MCP write-replay ledger (docs/designs/api-mcp-reimplementation.md §9).

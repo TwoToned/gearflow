@@ -13,10 +13,10 @@
  * boundary instead of being masked to InternalServerError. See convex/lib/auth.ts.
  */
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import type { TableNames } from "./_generated/dataModel";
 import { requireService } from "./lib/auth";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 // Loose query-builder type: the generic table name is a runtime string, so the
 // per-table index/field names can't be statically checked. We cast at the call

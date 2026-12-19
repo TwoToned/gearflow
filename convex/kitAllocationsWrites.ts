@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
@@ -7,6 +6,7 @@ import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { writeActivityLog } from "./lib/audit";
 import { kitModelQuantities } from "./kitAllocations";
 import { getKitByCuid } from "./lib/kits";
+import { mutation } from "./lib/functions";
 
 /**
  * Native KIT-REVENUE-ALLOCATION write mutations (Phase 3 browser-direct — replaces the

@@ -1,5 +1,5 @@
 import { v, ConvexError } from "convex/values";
-import { query, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { deriveGearGrid, deriveModelRow } from "./lib/gearGrid";
 import { callerMayRead, requireOrgReadFor } from "./lib/auth";
 import { isConfirmedOrLater } from "./lib/availabilityCore";
@@ -10,6 +10,7 @@ import { loadSchedule, SCHEDULE_LIMITS } from "./lib/scheduleFetch";
 import { loadSubHireRequests } from "./lib/scheduleSubHireRequests";
 import type { JobFacts } from "./lib/scheduleBoard";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
+import { query } from "./lib/functions";
 
 /**
  * The Schedule's Jobs read (UX Phase 18, spec §9o.7, FEATUREDOCS/11): the jobs

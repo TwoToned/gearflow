@@ -2,12 +2,13 @@ import type { FilterBuilder } from 'convex/server';
 import type { DataModel } from './_generated/dataModel';
 import type { AgentOpsAnnotations } from './lib/agentOps';
 import { v, ConvexError, type Infer } from 'convex/values';
-import { mutation, query } from './_generated/server';
 import { api } from './_generated/api';
 import { getAuthContext, requireOrgPermission } from './lib/auth';
 import type { MutationCtx, QueryCtx } from './_generated/server';
 import { assetScanBlock, scanBlockWords } from './lib/smartScan';
 import { classifyReplay, type ReplayUnit } from './lib/scanReplay';
+import { mutation, query } from "./lib/functions";
+
 export const agentOps: AgentOpsAnnotations = {
     verifyContext: { agentAccess: 'denied', reason: 'Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected.' },
     commit: { agentAccess: 'denied', reason: 'Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected.', offline: 'queue' },

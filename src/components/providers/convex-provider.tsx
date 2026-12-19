@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ConvexReactClient, ConvexProviderWithAuth } from "convex/react";
 import { logger } from "@/lib/logger";
+import { AnalyticsEvent, capture } from "@/lib/analytics";
+import { withServerErrorReporting } from "@/lib/convex-server-error";
 import { ConvexQueryCacheProvider } from "convex-helpers/react/cache";
 import { ServerQueryCacheScope } from "@/components/providers/server-query-cache-scope";
 import { authClient, useActiveOrganization } from "@/lib/auth-client";
@@ -129,8 +131,15 @@ export function ConvexClientProvider({
 }: {
   children: React.ReactNode;
 }) {
+  // Every query / mutation / action call through this client reports a server-side failure
+  // nobody wrote for a user (the real cause, from convex/lib/functions.ts) to PostHog as
+  // `convex_server_error`, then rethrows it unchanged.
   const [client] = useState(() =>
-    convexUrl ? new ConvexReactClient(convexUrl) : null,
+    convexUrl
+      ? withServerErrorReporting(new ConvexReactClient(convexUrl), ["query", "mutation", "action"], (props) =>
+          capture(AnalyticsEvent.ConvexServerError, { ...props, path: window.location.pathname }),
+        )
+      : null,
   );
 
   // If Convex isn't configured (e.g. a deploy without the backend yet), render

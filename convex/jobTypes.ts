@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { requireOrgPermission, requireOrgReadFor, resolveActor } from "./lib/auth";
@@ -12,6 +11,7 @@ import {
   isCustomJobTypeKey, jobTypeLabelProblem, MAX_JOB_TYPE_ROWS, normaliseJobTypeLabel, type JobType,
 } from "./lib/jobTypes";
 import { loadJobTypeRow, loadJobTypeRows, loadJobTypes } from "./lib/jobTypesRead";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Settings → Operations → Job types: add, rename and remove the types a job is given (FEATUREDOCS/10).

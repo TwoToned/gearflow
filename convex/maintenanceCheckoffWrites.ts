@@ -1,5 +1,4 @@
 import { v, ConvexError } from "convex/values";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
@@ -9,6 +8,7 @@ import type { AgentOpsAnnotations } from "./lib/agentOps";
 import { writeActivityLog } from "./lib/audit";
 import { assertNumRange } from "./lib/fieldGuards";
 import { isCheckoffRow, computeCheckoffProgress } from "./lib/maintenanceRecordAssetKind";
+import { mutation } from "./lib/functions";
 
 /**
  * WS6 #945 — recurring preventative maintenance CHECK-OFF writes. Serialised

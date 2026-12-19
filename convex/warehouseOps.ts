@@ -465,6 +465,14 @@ export async function checkoutItemsCore(ctx: Ctx, a: CheckoutItemsArgs): Promise
         });
         if (!flipped) {
           await checkOutDeployWholeLine(ctx, { lineItemId: lineItem.id, lineItemQuantity: lineItem.quantity ?? 0, userId: a.userId, now: a.now });
+          // A loose custom item has no units, so skip the parent rollup (it would zero the whole-line counters), but
+          // its accessories still go out with it.
+          if (a.includeAccessories) {
+            await checkoutAccessoryChildren(ctx, {
+              organizationId: a.organizationId, projectId: a.projectId, parentLineItemId: lineItem.id, parentUnitAssetId: null,
+              userId: a.userId, projectLocationId, includeAccessoryIds: item.includeAccessoryIds ? new Set(item.includeAccessoryIds) : null, now: a.now,
+            });
+          }
           updated.add(lineItem.id);
           continue;
         }

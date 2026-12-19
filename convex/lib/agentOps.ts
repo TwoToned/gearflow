@@ -27,6 +27,12 @@
  *                   with no reason, and on a denied entry whose guard already
  *                   admits an agent token (a contradiction — fix the guard or
  *                   drop the denial, don't keep both).
+ *   - `offline`   — "queue" | "never" (native-app design §9.5, FEATUREDOCS/87).
+ *                   "queue" marks a write offline mode may save on the device
+ *                   and replay later, through this same function. Absent means
+ *                   "never": a write is online only unless it says otherwise.
+ *                   The generator fails on "queue" for a query or for a
+ *                   `danger: "high"` write.
  *
  * Export ONE `agentOps` object per module, keyed by the exported function
  * name. A function absent from the map is simply unannotated (fine — this is
@@ -53,6 +59,8 @@ export interface AgentOpAnnotation {
   readonly agentAccess?: "denied";
   /** Required when `agentAccess: "denied"`. "We didn't get to it" is not a reason. */
   readonly reason?: string;
+  /** Offline mode may queue this write on the device and replay it later (absent = "never"). */
+  readonly offline?: "queue" | "never";
 }
 
 export type AgentOpsAnnotations = Readonly<Record<string, AgentOpAnnotation>>;

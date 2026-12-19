@@ -4,6 +4,7 @@ import { organizationClient, twoFactorClient, adminClient } from "better-auth/cl
 import { passkeyClient } from "@better-auth/passkey/client";
 import { ssoClient } from "@better-auth/sso/client";
 import { clearDeviceReadCache } from "@/lib/device-read-cache";
+import { OfflineVault } from "@/lib/offline/vault";
 
 export const authClient = createAuthClient({
   // In the browser, always talk to the origin that actually served the page.
@@ -32,9 +33,10 @@ export const authClient = createAuthClient({
 
 export const signIn = authClient.signIn;
 export const signUp = authClient.signUp;
-/** Signing out also wipes the on-device copy of this user's reads (`device-read-cache`). */
+/** Signing out also wipes the on-device copy of this user's reads (`device-read-cache`) and the offline store. */
 export const signOut = ((...args: Parameters<typeof authClient.signOut>) => {
   clearDeviceReadCache();
+  void OfflineVault.wipe().catch(() => undefined);
   return authClient.signOut(...args);
 }) as typeof authClient.signOut;
 export const useSession = authClient.useSession;

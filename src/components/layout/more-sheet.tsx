@@ -10,6 +10,7 @@ import { usePrefetchOnMount } from "@/hooks/use-route-prefetch";
 import { useOrgSwitch } from "@/hooks/use-org-switch";
 import { useProfile } from "@/hooks/use-profile";
 import { useSession, signOut, useActiveOrganization } from "@/lib/auth-client";
+import { guardedSignOut } from "@/lib/offline/sign-out";
 import { useNavCount } from "@/hooks/use-nav-counts";
 import { StatusWord } from "@/components/ui/status-word";
 import { moreSheetGroups, type MoreRow } from "@/lib/nav";
@@ -78,10 +79,7 @@ function AccountDrill({ onBack, onDrillOrg, showOrg }: { onBack: () => void; onD
       <BottomSheetItem
         danger
         icon={<LogOut />}
-        onSelect={async () => {
-          await signOut();
-          router.push("/login");
-        }}
+        onSelect={() => void guardedSignOut(() => signOut(), () => router.push("/login"))}
       >
         Sign out
       </BottomSheetItem>

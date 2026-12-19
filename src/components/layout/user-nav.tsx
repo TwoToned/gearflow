@@ -7,6 +7,7 @@ import { isSiteAdminRole } from "@/lib/admin-role";
 import { roleLabel } from "@/lib/permissions";
 import { useCurrentRole } from "@/lib/use-permissions";
 import { useSession, signOut, useActiveOrganization } from "@/lib/auth-client";
+import { guardedSignOut } from "@/lib/offline/sign-out";
 import { useServerQuery } from "@/hooks/use-server-query";
 import { useProfile } from "@/hooks/use-profile";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -90,10 +91,7 @@ function UserMenuItems({ myCrewId, isSiteAdmin, name, email }: {
       <DropdownMenuGroup>
         <DropdownMenuItem
           className="text-t-out focus:text-t-out"
-          onClick={async () => {
-            await signOut();
-            router.push("/login");
-          }}
+          onClick={() => void guardedSignOut(() => signOut(), () => router.push("/login"))}
         >
           <LogOut className="mr-2 h-4 w-4" />
           Sign out

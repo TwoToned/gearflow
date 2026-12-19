@@ -240,9 +240,9 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
       activeContainerId={cases.activeContainerId} invalidate={move.invalidate} inline={inline} onBack={inline ? checkBack : undefined}
     />
   );
-  const durableStrip = intakeToStripEntries(durable.entries.filter((e) => e.operation !== "prep"), durable.retry, { error: durable.error, unsaved: durable.unsaved ? { raw: durable.unsaved } : null });
+  const durableStrip = intakeToStripEntries(durable.entries.filter((e) => e.operation !== "prep"), durable.retry, { error: durable.error, unsaved: durable.unsaved ? { raw: durable.unsaved } : null }, durable.discard);
   // To pick: offline Pick scans saved on this phone (op `prep`) sit above the live pipeline's own entries.
-  const pickStrip = [...intakeToStripEntries(durable.entries.filter((e) => e.operation === "prep"), durable.retry), ...pick.scan.entries];
+  const pickStrip = [...intakeToStripEntries(durable.entries.filter((e) => e.operation === "prep"), durable.retry, {}, durable.discard), ...pick.scan.entries];
   const stageEntries = stage === "pick" ? pickStrip : stage === "returned" ? stages.returnedScan.entries : repack.on ? repack.entries : durableStrip;
   // The deploy-side questions: dialogs with the camera closed, cards in its panel with it open.
   const gateHost = (variant: "dialog" | "card") => (

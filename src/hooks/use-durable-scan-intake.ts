@@ -111,5 +111,11 @@ export function useDurableScanIntake(scope: ScanScope | null, verify: (operation
             setError(null);refresh();void replay();return true;
         } catch (e) { setError(e instanceof Error ? e.message : 'Could not save review.');return false; }
     }, [refresh, replay]);
-    return { capture, retry, review, busy, error, unsaved: unsaved && scope && sameScanScope(unsaved.scope, scope) ? unsaved.raw : null, entries: scope ? entries.filter(e => sameScanScope(e, scope)) : [] };
+    const discard = useCallback((id: string) => {
+        try {
+            const s = current.current.scope;
+            if (s && store.current?.discard(s, id)) refresh();
+        } catch (e) { setError(e instanceof Error ? e.message : 'Could not remove the saved scan.'); }
+    }, [refresh]);
+    return { capture, retry, review, discard, busy, error, unsaved: unsaved && scope && sameScanScope(unsaved.scope, scope) ? unsaved.raw : null, entries: scope ? entries.filter(e => sameScanScope(e, scope)) : [] };
 }

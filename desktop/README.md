@@ -29,6 +29,10 @@ cargo tauri build                                       # on Windows: NSIS .exe 
 Before the first real release, run `cargo tauri icon <1024px source png>` to make the
 `.icns` and `.ico` files; the repo only carries PNGs for now.
 
+Or let GitHub build it: **Actions › Desktop build (unsigned) › Run workflow** (`.github/workflows/desktop-build.yml`)
+builds the universal macOS `.dmg` and a zipped `.app` on a GitHub Mac runner and keeps them as the run's
+artifact for 14 days. It uses no secrets and signs nothing.
+
 Unsigned builds work for testing on your own machines, but macOS Gatekeeper will block a
 downloaded unsigned app (right-click › Open to get past it once) and Windows SmartScreen
 will warn.

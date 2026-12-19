@@ -7,9 +7,11 @@ import { api } from './_generated/api';
 import { getAuthContext, requireOrgPermission } from './lib/auth';
 import type { MutationCtx, QueryCtx } from './_generated/server';
 import { assetScanBlock, scanBlockWords } from './lib/smartScan';
+import { classifyReplay, type ReplayUnit } from './lib/scanReplay';
 export const agentOps: AgentOpsAnnotations = {
     verifyContext: { agentAccess: 'denied', reason: 'Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected.' },
     commit: { agentAccess: 'denied', reason: 'Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected.', offline: 'queue' },
+    replayCheck: { agentAccess: 'denied', reason: 'Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected.' },
 };
 const scopeArgs = { orgId: v.string(), projectId: v.string(), expectedUserId: v.string(), operation: v.union(v.literal('deploy'), v.literal('return'), v.literal('prep')) };
 type ScanOperation = 'deploy' | 'return' | 'prep';
@@ -31,6 +33,75 @@ async function verify(ctx: MutationCtx | QueryCtx, a: {
         throw new ConvexError('Project not found');
     return auth.userId;
 }
+const conditionArg = v.union(v.literal('GOOD'), v.literal('DAMAGED'), v.literal('MISSING'));
+type ScanCondition = 'GOOD' | 'DAMAGED' | 'MISSING';
+type UnitLike = { status?: string; prepStatus?: string; returnCondition?: ScanCondition; checkedOutById?: string; checkedOutAt?: number; returnedById?: string; returnedAt?: number };
+
+async function nameOf(ctx: QueryCtx, userId: string | undefined): Promise<string | null> {
+    if (!userId) return null;
+    const u = await ctx.db.query('users').withIndex('by_cuid', q => q.eq('id', userId)).unique();
+    return u?.name ?? null;
+}
+
+/** The scanned serialised asset's unit on this project's live version, if any. */
+async function liveUnitForAsset(ctx: QueryCtx, orgId: string, projectId: string, versionId: string, assetId: string): Promise<UnitLike | null> {
+    const units = await ctx.db.query('projectLineItemUnits').withIndex('by_assetId', q => q.eq('assetId', assetId)).take(50);
+    for (const u of units) {
+        if (u.organizationId !== orgId) continue;
+        const line = await ctx.db.query('projectLineItems').withIndex('by_cuid', q => q.eq('id', u.lineItemId)).unique();
+        if (line && line.organizationId === orgId && line.projectId === projectId && line.versionId === versionId && line.status !== 'CANCELLED') return u;
+    }
+    return null;
+}
+
+/** A scanned kit's own line on this project's live version, if any (a kit line carries its status itself). */
+async function liveKitLine(ctx: QueryCtx, orgId: string, projectId: string, versionId: string, kitId: string): Promise<UnitLike | null> {
+    const line = await ctx.db.query('projectLineItems').withIndex('by_kitId', q => q.eq('kitId', kitId))
+        .filter(q => q.and(q.eq(q.field('organizationId'), orgId), q.eq(q.field('projectId'), projectId), q.eq(q.field('versionId'), versionId), q.neq(q.field('isKitChild'), true))).first();
+    return line ? { status: line.status, prepStatus: line.prepStatus } : null;
+}
+
+async function unitForTag(ctx: QueryCtx, orgId: string, projectId: string, versionId: string, tag: string): Promise<UnitLike | null> {
+    const asset = await ctx.db.query('assets').withIndex('by_organizationId_assetTag', q => q.eq('organizationId', orgId).eq('assetTag', tag)).first();
+    if (asset) return liveUnitForAsset(ctx, orgId, projectId, versionId, asset.id);
+    const kit = await ctx.db.query('kits').withIndex('by_organizationId_assetTag', q => q.eq('organizationId', orgId).eq('assetTag', tag)).first();
+    return kit ? liveKitLine(ctx, orgId, projectId, versionId, kit.id) : null;
+}
+
+async function replayUnit(ctx: QueryCtx, operation: ScanOperation, u: UnitLike | null): Promise<ReplayUnit | null> {
+    if (!u) return null;
+    const isReturn = operation === 'return';
+    return {
+        status: u.status ?? null,
+        prepStatus: u.prepStatus ?? null,
+        returnCondition: u.returnCondition ?? null,
+        byName: await nameOf(ctx, isReturn ? u.returnedById : u.checkedOutById),
+        at: (isReturn ? u.returnedAt : u.checkedOutAt) ?? null,
+    };
+}
+
+/**
+ * Before a saved scan is sent: has someone already done this online, or done it differently?
+ * (`convex/lib/scanReplay.ts`). Read only; the write itself still goes through `commit`.
+ */
+export const replayCheck = query({
+    args: { ...scopeArgs, raw: v.string(), condition: conditionArg },
+    returns: v.union(
+        v.object({ kind: v.literal('clear') }),
+        v.object({ kind: v.literal('already'), words: v.string(), at: v.union(v.number(), v.null()) }),
+        v.object({ kind: v.literal('conflict'), words: v.string(), at: v.union(v.number(), v.null()) }),
+    ),
+    handler: async (ctx, a) => {
+        await verify(ctx, a);
+        const tag = a.raw.trim();
+        const project = await ctx.db.query('projects').withIndex('by_cuid', q => q.eq('id', a.projectId)).unique();
+        if (!tag || tag.length > 512 || !project || project.organizationId !== a.orgId || !project.liveVersionId)
+            return { kind: 'clear' as const };
+        const unit = await unitForTag(ctx, a.orgId, a.projectId, project.liveVersionId, tag);
+        return classifyReplay(a.operation, a.condition, await replayUnit(ctx, a.operation, unit));
+    },
+});
+
 export const verifyContext = query({ args: scopeArgs, returns: v.boolean(), handler: async (ctx, a) => { await verify(ctx, a); return true; } });
 const commitArgs = v.object({ ...scopeArgs, expectedVersionId: v.string(), operationId: v.string(), raw: v.string(), condition: v.union(v.literal('GOOD'), v.literal('DAMAGED'), v.literal('MISSING')), notes: v.string(), effect: v.object({ lineItemId: v.optional(v.string()), assetId: v.optional(v.string()), kitId: v.optional(v.string()), accessoryDecision: v.optional(v.union(v.literal("override"), v.literal("verified"), v.literal("all"))), includeAccessoryIds: v.optional(v.array(v.string())), skippedAccessories: v.optional(v.array(v.object({accessoryLineItemId:v.string(),tier:v.union(v.literal("DEFAULT"),v.literal("OPTIONAL")),reason:v.string()}))), kitDecision: v.optional(v.union(v.literal("all"), v.literal("verified"))), verifiedLineItemIds: v.optional(v.array(v.string())), containerId: v.optional(v.union(v.string(), v.null())) }) });
 type CommitArgs = Infer<typeof commitArgs>;

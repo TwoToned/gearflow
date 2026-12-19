@@ -22,9 +22,9 @@ convention:
 
 | | Total public | Agent-reachable | SERVICE-only | Org-read (fails closed for agents) | Unclassified |
 |---|---|---|---|---|---|
-| Queries | 521 | 379 | 134 | 2 | 6 |
+| Queries | 522 | 379 | 134 | 2 | 7 |
 | Mutations | 1000 | 484 | 486 | 0 | 30 |
-| **Total** | **1521** | **863** | **620** | **2** | **36** |
+| **Total** | **1522** | **863** | **620** | **2** | **37** |
 
 <!-- reachability-floor: 863 -->
 
@@ -101,7 +101,7 @@ add a redacted sibling, or record as permanently denied with a reason.
 | `projectNumberSequences` | 7 |
 | `projectVersionsWrites` | 1 |
 | `repairOrphanedGroupLines` | 1 |
-| `scanIntake` | 2 |
+| `scanIntake` | 3 |
 | `scanSessions` | 9 |
 | `siteSettings` | 9 |
 | `subHireGroups` | 8 |
@@ -197,6 +197,7 @@ fails the build otherwise.
 | `projectNumberSequences.getByOrgAndScopeKey` | Internal sequence-counter bookkeeping, not a meaningful read for an agent. |
 | `revenueAllocation.listProjectIdsPage` | Backfill-only pagination helper for scripts/convex-backfill-revenue-allocation.ts, not a runtime read; a raw project-id enumeration doesn't fit the normal resource/scope model and financial allocation detail is out of scope pending Phase 4's no_financials flag. |
 | `scanIntake.commit` | Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected. |
+| `scanIntake.replayCheck` | Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected. |
 | `scanIntake.verifyContext` | Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected. |
 | `scanSessions.claimNative` | Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected. |
 | `scanSessions.createNative` | Phone pairing is bound to a signed-in browser user and a one-time QR secret; agent and service tokens are rejected. |

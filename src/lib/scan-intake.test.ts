@@ -44,3 +44,17 @@ it('a prep scan keeps the case it was scanned into; other operations never carry
  expect('containerId' in q.capture(scope,'prep','C','GOOD','')).toBe(false);
  expect('containerId' in q.capture(scope,'deploy','D','GOOD','','c1')).toBe(false);
 });
+it('FEATUREDOCS/87 a scan that clashes with an online change is held as a conflict, and Discard removes it',async()=>{
+ const {ConflictScanError}=await import('./scan-intake');
+ const q=new ScanIntake(localStorage);const e=q.capture(scope,'return','A','DAMAGED','');
+ await q.replay(scope,async()=>true,async()=>{throw new ConflictScanError('Checked in online as Good by Sam. This scan says Damaged.');});
+ expect(q.list(scope)[0]).toMatchObject({state:'failed',conflict:true,error:'Checked in online as Good by Sam. This scan says Damaged.'});
+ expect(q.discard(scope,e.id)).toBe(true);
+ expect(q.list(scope)).toEqual([]);
+});
+it('FEATUREDOCS/87 a scan already done online is confirmed with its note, and is not discarded',async()=>{
+ const q=new ScanIntake(localStorage);const e=q.capture(scope,'deploy','A','GOOD','');
+ await q.replay(scope,async()=>true,async(x)=>{x.note='Already checked out by Sam';});
+ expect(q.list(scope)[0]).toMatchObject({state:'confirmed',note:'Already checked out by Sam'});
+ expect(q.discard(scope,e.id)).toBe(false);
+});

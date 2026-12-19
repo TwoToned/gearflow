@@ -28,4 +28,17 @@ describe("intakeToStripEntries", () => {
     expect(e.map((x) => x.tone)).toEqual(["error", "error"]);
     expect(e[0].text).toContain("KIT");
   });
+  it("offers Discard on a scan that clashes with an online change, keeping the online result", () => {
+    const retry = vi.fn();
+    const discard = vi.fn();
+    const e = intakeToStripEntries([
+      scan({ id: "x", state: "failed", conflict: true, error: "Checked in online as Good by Sam. This scan says Damaged.", createdAt: 1 }),
+    ], retry, {}, discard);
+    expect(e[0]).toMatchObject({ tone: "warning", detail: "The online check-in stands." });
+    expect(e[0].text).toContain("Checked in online as Good by Sam");
+    expect(e[0].action!.label).toBe("Discard saved scan");
+    e[0].action!.onSelect();
+    expect(discard).toHaveBeenCalledWith("x");
+    expect(retry).not.toHaveBeenCalled();
+  });
 });

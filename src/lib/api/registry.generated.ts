@@ -59758,6 +59758,59 @@ export const API_REGISTRY: readonly RegistryOperation[] = [
     "deniedReason": "Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected."
   },
   {
+    "operation": "scanIntake.replayCheck",
+    "module": "scanIntake",
+    "fn": "replayCheck",
+    "kind": "query",
+    "guard": "none",
+    "resource": null,
+    "action": null,
+    "scopePairs": [],
+    "agentReachable": false,
+    "args": [
+      {
+        "name": "condition",
+        "optional": false,
+        "type": "union"
+      },
+      {
+        "name": "expectedUserId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "operation",
+        "optional": false,
+        "type": "union"
+      },
+      {
+        "name": "orgId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "projectId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "raw",
+        "optional": false,
+        "type": "string"
+      }
+    ],
+    "privilegedArgs": [],
+    "argsSha": "014485ec7da1f5c9",
+    "returnsSha": "8b927c3dfe38577c",
+    "offline": null,
+    "stability": "tracks-app",
+    "summary": null,
+    "danger": null,
+    "mcpTier": null,
+    "agentAccess": "denied",
+    "deniedReason": "Device-local physical scan replay is bound to the capturing browser user; service and agent tokens are rejected."
+  },
+  {
     "operation": "scanIntake.verifyContext",
     "module": "scanIntake",
     "fn": "verifyContext",
@@ -80617,9 +80670,9 @@ export const API_REGISTRY_BY_OPERATION: ReadonlyMap<string, RegistryOperation> =
 
 /** Counts published so the coverage table and any consumer agree by construction. */
 export const REGISTRY_COUNTS = {
-  total: 1521,
+  total: 1522,
   agentReachable: 863,
-  queries: 521,
+  queries: 522,
   mutations: 1000,
   agentReachableQueries: 379,
   agentReachableMutations: 484,

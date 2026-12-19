@@ -1,7 +1,7 @@
 "use client";
 
 import { useConvex, useConvexAuth } from "convex/react";
-import { ReviewScanError, type SavedScan } from "@/lib/scan-intake";
+import { ConflictScanError, ReviewScanError, type SavedScan } from "@/lib/scan-intake";
 import { useDurableScanIntake } from "@/hooks/use-durable-scan-intake";
 import { useLastKnown } from "@/hooks/use-last-known";
 import { lookupAssetForScan } from "@/server/warehouse";
@@ -104,6 +104,22 @@ export function useDurableScans(deps: {
     throw new ReviewScanError("Verify kit contents or select Return All. Captured condition and notes are saved.");
   };
 
+  /** True when the server says this scan is already done online (confirmed with no write); throws on a clash. */
+  const settledOnline = async (entry: SavedScan, assertCurrent: () => void): Promise<boolean> => {
+    const finding = await wConvex.query(convexApi.scanIntake.replayCheck, {
+      orgId: entry.orgId, projectId: entry.projectId, expectedUserId: entry.userId, operation: entry.operation, raw: entry.raw, condition: entry.condition,
+    });
+    assertCurrent();
+    // Anything but a clear answer of `already` or `conflict` sends the scan the normal way, where every gate runs.
+    if (finding?.kind === "conflict") throw new ConflictScanError(finding.words);
+    if (finding?.kind !== "already") return false;
+    entry.note = finding.words;
+    try {
+      scanFeedback.play("success", { label: entry.raw, outcome: finding.words });
+    } catch { /* the server's answer stands even if feedback can't play */ }
+    return true;
+  };
+
   const durable = useDurableScanIntake(
     isAuthenticated && orgId && userId && versionId ? { orgId, userId, projectId, expectedVersionId: versionId } : null,
     async (operation) => {
@@ -112,6 +128,9 @@ export function useDurableScans(deps: {
     },
     async (entry, assertCurrent, save) => {
       if (!entry.expectedVersionId) throw new Error("Saved scan has no job version. Review before recapturing.");
+      // Offline and online can clash: someone may have done this online since the scan was saved. The server
+      // answers first; nothing is written twice and a different check-in condition never overwrites (FEATUREDOCS/87).
+      if (!entry.effect && (await settledOnline(entry, assertCurrent))) return;
       if (!entry.effect) {
         // The raw scan, condition and notes are durable BEFORE this lookup. Persist the resolved intent before sending,
         // so acknowledgement-loss replay uses the SAME operation and payload even if a later lookup would differ.

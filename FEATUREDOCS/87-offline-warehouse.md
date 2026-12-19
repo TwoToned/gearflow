@@ -7,6 +7,31 @@ Status: **part 1 of 3, in review (draft).** This part keeps a copy of the wareho
 and shows the sync status. The offline screens (part 2) and the desktop app's offline launcher (part 3)
 build on it. Nothing here changes how a scan is saved or replayed.
 
+## Same model as the phone
+
+Offline on the desktop is the phone's offline mode, not a second one: a cached copy of the data to read, and
+a queue of actions (the durable scan intake, `src/lib/scan-intake.ts`) that is replayed through the same
+server writes when the connection is back. Phone and desktop share the queue, the replay and the clash rules
+below; the desktop part adds the encrypted copy of the jobs so the screens open with no signal.
+
+## When offline and online clash
+
+A scan saved with no signal can arrive after someone else did something online. The server stays the
+authority and nothing is overwritten. Before a saved scan is sent, `scanIntake.replayCheck`
+(`convex/lib/scanReplay.ts`) compares it with the unit as it is now:
+
+| What happened online meanwhile | What the saved scan does |
+|---|---|
+| Nothing that touches this unit | Sent the normal way (`scanIntake.commit`), where every gate runs again |
+| The unit was already checked out, or already packed | Confirmed with no second write, shown as `Already checked out by Sam` |
+| The unit was checked in with the SAME condition | Confirmed with no second write, `Already checked in by Sam` |
+| The unit was checked in with a DIFFERENT condition | Held, never applied: `Checked in online as Good by Sam. This scan says Damaged.` The online check-in stands; **Discard saved scan** drops it, or fix the condition on the job and Retry |
+| The job's live version moved, the unit went to maintenance or another job, permission was removed | Refused by the server in its own words and kept on the device with Retry (and Discard on a clash) |
+| The same scan is sent twice (a retry, flaky wifi) | The operation id makes the second a no-op (`scanReceipts`) |
+
+The check runs only for a scan that hasn't been resolved yet: one already resolved and sent (a lost
+acknowledgement) goes straight to `commit`, whose receipt makes it safe to send again.
+
 ## Where it runs
 
 Only in the installed app: the desktop shell (`macos-shell`, `windows-shell`) and the installed PWA

@@ -29,14 +29,29 @@ export interface SavedScan extends ScanScope {
     createdAt: number;
     error?: string;
     effect?: ScanEffect;
+    /** Sent and found already done online (`Already checked out by Sam`): confirmed with no second write. */
+    note?: string;
+    /** Held because it clashes with what was done online (a different check-in condition): Discard keeps the online result. */
+    conflict?: boolean;
 }
 export class ReviewScanError extends Error {}
+/** The scan clashes with what someone did online; the online result stands until a person decides (FEATUREDOCS/87). */
+export class ConflictScanError extends Error {}
 export class PendingScanError extends Error {
 }
 function scanFailureMessage(error: unknown): string {
     return error instanceof Error ? error.message : 'Scan failed. Review before retrying.';
 }
-type Store = Pick<Storage, 'getItem' | 'setItem' | 'key' | 'length'>;
+/** Where a failed send leaves the scan: pending (no signal), review, or failed (a clash is marked as one). */
+function recordFailure(e: SavedScan, error: unknown) {
+    e.state = error instanceof ReviewScanError ? 'review' : error instanceof PendingScanError ? 'pending' : 'failed';
+    e.error = scanFailureMessage(error);
+    if (error instanceof ConflictScanError)
+        e.conflict = true;
+    else
+        delete e.conflict;
+}
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'key' | 'length'> & Partial<Pick<Storage, 'removeItem'>>;
 const prefix = 'flow.scan.v1:';
 export const sameScanScope = (a: ScanScope, b: ScanScope) => a.orgId === b.orgId && a.userId === b.userId && a.projectId === b.projectId;
 export class ScanIntake {
@@ -74,6 +89,14 @@ export class ScanIntake {
         }
         return rows.sort((a, b) => a.createdAt - b.createdAt);
     }
+    /** Remove a saved scan the server hasn't confirmed (a person chose to keep what was done online). */
+    discard(scope: ScanScope, id: string): boolean {
+        const e = this.list(scope).find(x => x.id === id && x.state !== 'confirmed');
+        if (!e || !this.storage.removeItem)
+            return false;
+        this.storage.removeItem(this.key(e));
+        return true;
+    }
     async replay(scope: ScanScope, verified: () => Promise<boolean>, process: (entry: SavedScan) => Promise<void>, changed: () => void = () => { }) {
         if (this.running)
             return;
@@ -90,10 +113,10 @@ export class ScanIntake {
                     await process(e);
                     e.state = 'confirmed';
                     delete e.error;
+                    delete e.conflict;
                 }
                 catch (error) {
-                    e.state = error instanceof ReviewScanError ? 'review' : error instanceof PendingScanError ? 'pending' : 'failed';
-                    e.error = scanFailureMessage(error);
+                    recordFailure(e, error);
                     this.save(e);
                     changed();
                     if (e.state === 'pending')

@@ -15,18 +15,23 @@ import { useServerQuery } from "@/hooks/use-server-query";
 import { useActiveOrganization } from "@/lib/auth-client";
 import { joinBulkSummary, runJoinBulk } from "@/lib/join-request-bulk";
 import { ASSIGNABLE_ROLE_OPTIONS } from "@/lib/role-descriptions";
+import { useCurrentRole } from "@/lib/use-permissions";
+import { assignableRoles } from "@/lib/team-model";
 import { approveJoinRequest, getPendingJoinRequests, rejectJoinRequest } from "@/server/org-join";
 
 type JoinRequest = { id: string; name?: string | null; email: string; createdAt: string | number | Date };
 
+/** Only the roles this viewer may give (the ONE role policy the server enforces). */
 function RoleSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { role: viewerRole } = useCurrentRole();
+  const roles = assignableRoles(viewerRole);
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger className="h-8 w-36 text-xs">
         <SelectValue>{ASSIGNABLE_ROLE_OPTIONS.find((r) => r.value === value)?.label}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {ASSIGNABLE_ROLE_OPTIONS.map((r) => (
+        {roles.map((r) => (
           <SelectItem key={r.value} value={r.value}>
             {r.label}
           </SelectItem>

@@ -108,3 +108,17 @@ export function makeRolePolicy(table: Record<string, PermissionMap>, assignable:
 
 const policy = makeRolePolicy(rolePermissions, ASSIGNABLE_ROLES);
 export const { canAssignRole, canManageMember, roleChangeVerdict, removeMemberVerdict } = policy;
+
+/**
+ * The role a join-request or SSO approval gives, and whether this actor may give it. An approval
+ * IS an invite (it is gated on `orgMembers:invite`), so it obeys the same `canAssignRole`: an Admin
+ * can't approve someone straight in as Admin. A missing or unrecognised role (never `owner`) falls
+ * back to `member`, as before.
+ */
+export function approvalRoleVerdict(
+  actorRole: string | null | undefined,
+  requested: string | null | undefined,
+): RoleVerdict & { role: string } {
+  const role = requested && ASSIGNABLE_ROLES.includes(requested) ? requested : "member";
+  return { ...canAssignRole(actorRole, role), role };
+}

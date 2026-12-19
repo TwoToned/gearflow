@@ -185,10 +185,17 @@ describe("requestToJoinOrg", () => {
   });
 });
 
+/** The approver's own member row (the role policy reads it) says `actorRole`; the target has none yet. */
+function approverIs(actorRole: string) {
+  memberFindFirst.mockImplementation(async (q: { where: { userId: string } }) =>
+    q.where.userId === "user_owner" ? { role: actorRole } : null,
+  );
+}
+
 describe("approveJoinRequest / rejectJoinRequest", () => {
   it("approves, creates the member, and emails the requester", async () => {
     convexMock.mutation.mockResolvedValue({ userId: "u_target", email: "target@northlight.com.au" });
-    memberFindFirst.mockResolvedValue(null);
+    approverIs("owner");
 
     const result = await approveJoinRequest("req_1", "member");
     expect(result).toEqual({ success: true });
@@ -200,12 +207,33 @@ describe("approveJoinRequest / rejectJoinRequest", () => {
 
   it("falls back to member role for an unassignable role", async () => {
     convexMock.mutation.mockResolvedValue({ userId: "u_target", email: "target@northlight.com.au" });
-    memberFindFirst.mockResolvedValue(null);
+    approverIs("owner");
 
     await approveJoinRequest("req_1", "owner");
     expect(memberCreate).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ role: "member" }) }),
     );
+  });
+
+  // An approval admits a member, so it is gated like an invite (`orgMembers:invite`, which admins
+  // hold; it was `orgMembers:create`, which no role holds, so only the owner could approve).
+  it("is gated on orgMembers:invite, and an admin may approve a non-admin role", async () => {
+    convexMock.mutation.mockResolvedValue({ userId: "u_target", email: "target@northlight.com.au" });
+    approverIs("admin");
+
+    await approveJoinRequest("req_1", "manager");
+    expect(requirePermission).toHaveBeenCalledWith("orgMembers", "invite");
+    expect(memberCreate).toHaveBeenCalledWith({
+      data: { organizationId: "org_A", userId: "u_target", role: "manager" },
+    });
+  });
+
+  it("refuses an admin approving someone as admin, before the request is claimed", async () => {
+    approverIs("admin");
+
+    await expect(approveJoinRequest("req_1", "admin")).rejects.toThrow(/owner/i);
+    expect(convexMock.mutation).not.toHaveBeenCalled();
+    expect(memberCreate).not.toHaveBeenCalled();
   });
 
   it("rejects and emails the requester without creating a member", async () => {
@@ -218,6 +246,7 @@ describe("approveJoinRequest / rejectJoinRequest", () => {
   });
 
   it("surfaces a clear error when the request no longer exists", async () => {
+    approverIs("owner");
     convexMock.mutation.mockRejectedValue(new Error("Pending join request not found"));
     await expect(approveJoinRequest("req_gone")).rejects.toThrow(/not found/i);
   });

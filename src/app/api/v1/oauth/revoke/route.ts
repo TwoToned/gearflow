@@ -2,6 +2,7 @@ import { type NextRequest } from "next/server";
 import { api } from "../../../../../../convex/_generated/api";
 import { getConvexClient } from "@/lib/convex-client";
 import { hashApiKey } from "@/lib/api-key";
+import { invalidateApiKeyLookupsForKey } from "@/lib/api-key-lookup-cache";
 import { oauthErrorResponse } from "@/lib/api/oauth/oauth-errors";
 import { parseFormBody } from "@/lib/api/oauth/form-body";
 import { authenticateClientRequest } from "@/lib/api/oauth/client-registration";
@@ -47,4 +48,5 @@ async function revokeIfOwnedByClient(rawToken: string, clientId: string): Promis
   const key = byAccess ?? byRefresh;
   if (!key || key.origin !== "oauth" || key.oauthClientId !== clientId) return;
   await convex.mutation(api.apiKeys.revoke, { id: key.id, orgId: key.organizationId });
+  invalidateApiKeyLookupsForKey(key.id);
 }

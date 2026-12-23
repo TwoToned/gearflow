@@ -161,8 +161,16 @@ A token bearing `svc` alongside `akid` is rejected outright, not downgraded.
 Every REST/MCP call resolves its bearer with ONE Convex round trip,
 `apiKeys.authLookupByTokenHash` (service-only, agent-denied): the key (current hash, or the
 previous one inside its rotation grace window) plus the key's own org's `apiKillSwitchAt`.
-Both are read live on every call, so a revoke, an expiry or the kill switch lands on the
-next request. Org existence / `archivedAt` and the acting user's name come from Postgres
+A passing answer (key found, active, not revoked, not expired, kill switch off) is reused
+for 30s through `src/lib/api-key-lookup-cache.ts`, one state per process on `globalThis`,
+and concurrent calls for the same token share one round trip. A failing answer is never
+cached. Every write that can stop a key clears its cached lookups the moment it succeeds:
+`revokeApiKey` / `rotateApiKey` and the OAuth `/oauth/revoke` and refresh-token rotation
+by key, `setOrgApiKillSwitch` by org; a lookup already in flight when one of those lands
+is not stored. So a revoke, a rotation or the kill switch still lands on the next request,
+and expiry is re-checked against the cached `expiresAt` on every call. Only a change made
+outside those paths (a direct Convex edit, a second app instance) can take up to 30s.
+Org existence / `archivedAt` and the acting user's name come from Postgres
 through `src/lib/api-key-actor-cache.ts`: a POSITIVE answer is reused for 30s (a missing or
 archived org, or a missing user, is never cached), so archiving an org that a key already
 used takes up to 30s to stop it here (the kill switch is the instant stop). `lastUsedAt` is

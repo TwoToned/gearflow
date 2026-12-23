@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Faster API and MCP calls from agents.** A connected agent that calls RVLT Flow many times in a row no
+  longer waits on a fresh key check for every call: a valid key is remembered for up to 30 seconds. Revoking or
+  rotating a key, or turning on the API kill switch, still stops it on the very next call.
+
 - **A quote's expiry date no longer blocks accepting it.** `validUntil` is an
   operator's "out" to re-quote at a new price once a quote goes stale, not a
   hard deadline the client's yes stops counting after — an operator can now

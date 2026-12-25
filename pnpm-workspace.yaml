@@ -54,10 +54,14 @@
 #   deepmerge-ts           (prisma dev tooling, @prisma/config)  <8.0.0 —
 #                          stack exhaustion merging recursive object graphs
 #                          (2026-09-03 audit).
-#   mysql2                 (better-auth's optional MySQL adapter — this project uses
-#                          Postgres only, adapter code never runs, but the dependency
-#                          still ships)  <3.22.0 — auth-plugin downgrade leaks
-#                          plaintext credentials (2026-09-03 audit).
+#   mysql2                 (better-auth's optional MySQL adapter and prisma's own
+#                          pinned 3.24.4 — this project uses Postgres only, adapter
+#                          code never runs, but the dependency still ships)  <3.25.0 —
+#                          GHSA-f763-mv98-7rv9, SQL injection under the server's
+#                          NO_BACKSLASH_ESCAPES mode, fixed in ">=3.24.7" (2026-12-23
+#                          audit; 3.25.0 is the first published release past 3.24.6),
+#                          supersedes the earlier <3.22.0 floor (auth-plugin downgrade,
+#                          2026-09-03 audit). Held to the 3.x line.
 #   undici (8.x line)      (jsdom — test tooling only)  >=8.0.0 <8.12.2 — four high
 #                          advisories: GHSA-xjj6-f33q-929c, GHSA-4w7w-5xrc-9h26,
 #                          GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm (2026-10-28 audit).
@@ -110,7 +114,7 @@ overrides:
   undici@<7.29.0: '>=7.29.0 <8'
   nanoid@<3.3.18: '>=3.3.18'
   deepmerge-ts@<8.0.0: '>=8.0.0'
-  mysql2@<3.22.0: '>=3.22.0'
+  mysql2@<3.25.0: '>=3.25.0 <4'
   next@<16.3.8: '>=16.3.8'
   '@xmldom/xmldom@<0.8.15': '>=0.8.15 <0.9.0'
   undici@>=8.0.0 <8.12.2: '>=8.12.2 <9'

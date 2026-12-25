@@ -51,6 +51,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Security: `mysql2` moved to 3.27.0** (GHSA-f763-mv98-7rv9, SQL injection under
+  `NO_BACKSLASH_ESCAPES`, high). It only arrives through better-auth's optional MySQL adapter
+  and prisma's dev tooling, and RVLT Flow runs on Postgres, so no running code path used it;
+  the override clears the `pnpm audit --audit-level high` gate that was failing every PR.
+
 - **Custom items with accessories now prep and deploy.** A custom item packed loose never packed its custom
   accessories, so Deploy sent it back to To pick, and "Prep accessories" or Pack now failed with "Select prepped
   items that have accessories". Prep now packs them, Pack now works on a custom item, and its accessories go out

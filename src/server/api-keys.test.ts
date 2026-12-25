@@ -25,6 +25,12 @@ const prismaMock = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
+const lookupCache = vi.hoisted(() => ({
+  invalidateApiKeyLookupsForKey: vi.fn(),
+  invalidateApiKeyLookupsForOrg: vi.fn(),
+}));
+vi.mock("@/lib/api-key-lookup-cache", () => lookupCache);
+
 const emitWebhookEvent = vi.hoisted(() => vi.fn(async () => ({ enqueued: 0 })));
 vi.mock("@/lib/webhooks/emit", () => ({ emitWebhookEvent }));
 
@@ -166,6 +172,31 @@ describe("setOrgApiKillSwitch", () => {
       enabled: false,
       apiKillSwitchAt: null,
     });
+  });
+});
+
+describe("auth lookup cache invalidation", () => {
+  it("drops the revoked key's cached auth lookup", async () => {
+    await revokeApiKey("key_1");
+    expect(lookupCache.invalidateApiKeyLookupsForKey).toHaveBeenCalledWith("key_1");
+  });
+
+  it("does not invalidate when the revoke mutation rejects", async () => {
+    convexMock.mutation.mockRejectedValueOnce(new Error("apiKey not found"));
+    await expect(revokeApiKey("key_x")).rejects.toThrow();
+    expect(lookupCache.invalidateApiKeyLookupsForKey).not.toHaveBeenCalled();
+  });
+
+  it("drops the org's cached auth lookups when the kill switch flips", async () => {
+    convexMock.mutation.mockResolvedValueOnce({ apiKillSwitchAt: Date.now() });
+    await setOrgApiKillSwitch(true);
+    expect(lookupCache.invalidateApiKeyLookupsForOrg).toHaveBeenCalledWith("org_1");
+  });
+
+  it("drops the rotated key's cached auth lookup", async () => {
+    convexMock.mutation.mockResolvedValueOnce({ id: "key_1", name: "Agent", prefix: "gf_live_ab" });
+    await rotateApiKey("key_1");
+    expect(lookupCache.invalidateApiKeyLookupsForKey).toHaveBeenCalledWith("key_1");
   });
 });
 

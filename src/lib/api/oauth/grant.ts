@@ -4,6 +4,7 @@ import { getConvexClient } from "../../convex-client";
 import { api } from "../../../../convex/_generated/api";
 import { prisma } from "../../prisma";
 import { hashApiKey } from "../../api-key";
+import { invalidateApiKeyLookupsForKey } from "../../api-key-lookup-cache";
 import { logActivity } from "../../activity-log";
 import {
   OAUTH_ACCESS_TOKEN_PREFIX,
@@ -131,6 +132,9 @@ export async function refreshOAuthGrant(rawRefreshToken: string): Promise<OAuthT
   } catch {
     throw new RefreshGrantError("Refresh token is invalid, expired, or the grant was revoked.");
   }
+  // The old access token stops working with this rotation (single-use, no
+  // grace): drop its cached auth lookup so it can't ride out the 30 s reuse.
+  invalidateApiKeyLookupsForKey(rotated.id);
 
   return {
     access_token: access.raw,

@@ -11,6 +11,10 @@ import { generateApiKey, assertScopesWithinActor } from "@/lib/api-key";
 import { getAmbientActor } from "@/lib/request-actor";
 import { readOrgSettings, setApiKillSwitchConvex } from "@/lib/org-settings-read";
 import { emitWebhookEvent } from "@/lib/webhooks/emit";
+import {
+  invalidateApiKeyLookupsForKey,
+  invalidateApiKeyLookupsForOrg,
+} from "@/lib/api-key-lookup-cache";
 
 // ApiKey is a Convex domain now (the Postgres `api_key` table is frozen). The
 // Better-Auth `member` (acting-user membership) + `organization` (kill switch) reads
@@ -184,6 +188,9 @@ export async function revokeApiKey(id: string) {
     // belongs to another org — same 404 semantics as the old org-scoped findFirst.
     throw new Error("API key not found.");
   }
+  // The auth path reuses a passing key lookup for 30 s: drop it now so the
+  // revoke lands on the very next call.
+  invalidateApiKeyLookupsForKey(id);
 
   await logActivity({
     organizationId,
@@ -214,6 +221,8 @@ export async function setOrgApiKillSwitch(enabled: boolean) {
   );
 
   const apiKillSwitchAt = await setApiKillSwitchConvex(organizationId, enabled);
+  // Every cached key lookup for this org carries the old switch state.
+  invalidateApiKeyLookupsForOrg(organizationId);
 
   await logActivity({
     organizationId,
@@ -263,6 +272,7 @@ export async function rotateApiKey(id: string, graceMinutes?: number) {
   } catch {
     throw new Error("API key not found.");
   }
+  invalidateApiKeyLookupsForKey(id);
 
   await logActivity({
     organizationId,

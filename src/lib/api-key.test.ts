@@ -48,6 +48,12 @@ import {
   assertScopesWithinActor,
 } from "@/lib/api-key";
 import { clearApiKeyActorCache, API_KEY_ACTOR_TTL_MS } from "@/lib/api-key-actor-cache";
+import {
+  clearApiKeyLookupCache,
+  invalidateApiKeyLookupsForKey,
+  invalidateApiKeyLookupsForOrg,
+  API_KEY_LOOKUP_TTL_MS,
+} from "@/lib/api-key-lookup-cache";
 
 // A Convex-shaped apiKey doc (epoch-ms dates; org/user resolved separately).
 function keyRow(overrides: Record<string, unknown> = {}) {
@@ -66,6 +72,7 @@ function keyRow(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   clearApiKeyActorCache();
+  clearApiKeyLookupCache();
   orgFindUnique.mockResolvedValue({ id: "org_1" });
   getOrgSettings.mockResolvedValue({ apiKillSwitchAt: undefined });
   userFindUnique.mockResolvedValue({ name: "Ada" });
@@ -214,21 +221,94 @@ describe("getApiKeyActorContext — validation + resolution", () => {
     expect(convexQueries).toHaveBeenCalledTimes(1);
   });
 
-  it("reuses a positive org/user answer within the TTL, but re-reads the key every call", async () => {
+  it("reuses a passing org/user answer and key lookup within the TTL", async () => {
     getByTokenHash.mockResolvedValue(keyRow());
     await getApiKeyActorContext("x");
     await getApiKeyActorContext("x");
     expect(orgFindUnique).toHaveBeenCalledTimes(1);
     expect(userFindUnique).toHaveBeenCalledTimes(1);
+    expect(getByTokenHash).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares one Convex round trip between concurrent calls for the same token", async () => {
+    getByTokenHash.mockResolvedValue(keyRow());
+    await Promise.all([getApiKeyActorContext("x"), getApiKeyActorContext("x"), getApiKeyActorContext("x")]);
+    expect(getByTokenHash).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-reads the key once the lookup TTL has passed", async () => {
+    vi.useFakeTimers();
+    try {
+      getByTokenHash.mockResolvedValue(keyRow());
+      await getApiKeyActorContext("x");
+      vi.advanceTimersByTime(API_KEY_LOOKUP_TTL_MS + 1);
+      await getApiKeyActorContext("x");
+      expect(getByTokenHash).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lands a revoke on the very next call once the key's lookups are invalidated", async () => {
+    getByTokenHash.mockResolvedValue(keyRow());
+    await getApiKeyActorContext("x");
+    getByTokenHash.mockResolvedValue(keyRow({ revokedAt: Date.now() }));
+    invalidateApiKeyLookupsForKey("key_1");
+    await expect(getApiKeyActorContext("x")).rejects.toMatchObject({ code: "KEY_INACTIVE" });
+  });
+
+  it("lands the kill switch on the very next call once the org's lookups are invalidated", async () => {
+    getByTokenHash.mockResolvedValue(keyRow());
+    await getApiKeyActorContext("x");
+    getOrgSettings.mockResolvedValue({ apiKillSwitchAt: Date.now() });
+    invalidateApiKeyLookupsForOrg("org_1");
+    await expect(getApiKeyActorContext("x")).rejects.toMatchObject({ code: "ORG_KILL_SWITCH" });
+  });
+
+  it("leaves other orgs' cached lookups alone on an org invalidation", async () => {
+    getByTokenHash.mockResolvedValue(keyRow());
+    await getApiKeyActorContext("x");
+    invalidateApiKeyLookupsForOrg("org_other");
+    await getApiKeyActorContext("x");
+    expect(getByTokenHash).toHaveBeenCalledTimes(1);
+  });
+
+  it("never caches a failing lookup: a revoked key or a kill switch fails on every call", async () => {
+    getByTokenHash.mockResolvedValue(keyRow({ isActive: false }));
+    await expect(getApiKeyActorContext("x")).rejects.toMatchObject({ code: "KEY_INACTIVE" });
+    await expect(getApiKeyActorContext("x")).rejects.toMatchObject({ code: "KEY_INACTIVE" });
     expect(getByTokenHash).toHaveBeenCalledTimes(2);
 
-    // A revoke still lands on the very next call: the key is never cached.
-    getByTokenHash.mockResolvedValue(keyRow({ revokedAt: Date.now() }));
-    await expect(getApiKeyActorContext("x")).rejects.toMatchObject({ code: "KEY_INACTIVE" });
-    // So does the kill switch.
     getByTokenHash.mockResolvedValue(keyRow());
     getOrgSettings.mockResolvedValue({ apiKillSwitchAt: Date.now() });
-    await expect(getApiKeyActorContext("x")).rejects.toMatchObject({ code: "ORG_KILL_SWITCH" });
+    await expect(getApiKeyActorContext("y")).rejects.toMatchObject({ code: "ORG_KILL_SWITCH" });
+    await expect(getApiKeyActorContext("y")).rejects.toMatchObject({ code: "ORG_KILL_SWITCH" });
+    expect(getByTokenHash).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not store a lookup that was in flight when an invalidation landed", async () => {
+    let release!: (row: unknown) => void;
+    getByTokenHash.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    const first = getApiKeyActorContext("x");
+    await vi.waitFor(() => expect(getByTokenHash).toHaveBeenCalledTimes(1));
+    invalidateApiKeyLookupsForKey("key_1");
+    release(keyRow());
+    await first;
+    getByTokenHash.mockResolvedValue(keyRow({ revokedAt: Date.now() }));
+    await expect(getApiKeyActorContext("x")).rejects.toMatchObject({ code: "KEY_INACTIVE" });
+  });
+
+  it("re-checks expiry on every call, cached or not", async () => {
+    vi.useFakeTimers();
+    try {
+      getByTokenHash.mockResolvedValue(keyRow({ expiresAt: Date.now() + 5_000 }));
+      await getApiKeyActorContext("x");
+      vi.advanceTimersByTime(6_000);
+      await expect(getApiKeyActorContext("x")).rejects.toMatchObject({ code: "KEY_EXPIRED" });
+      expect(getByTokenHash).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("re-reads org/user once the TTL has passed", async () => {
@@ -254,16 +334,24 @@ describe("getApiKeyActorContext — validation + resolution", () => {
 
   it("stamps lastUsedAt only when the stored stamp is a minute old or absent", async () => {
     getByTokenHash.mockResolvedValue(keyRow({ lastUsedAt: undefined }));
-    await getApiKeyActorContext("x");
+    await getApiKeyActorContext("a");
     expect(touchLastUsed).toHaveBeenCalledTimes(1);
 
     getByTokenHash.mockResolvedValue(keyRow({ lastUsedAt: Date.now() - 5_000 }));
-    await getApiKeyActorContext("x");
+    await getApiKeyActorContext("b");
     expect(touchLastUsed).toHaveBeenCalledTimes(1);
 
     getByTokenHash.mockResolvedValue(keyRow({ lastUsedAt: Date.now() - 61_000 }));
-    await getApiKeyActorContext("x");
+    await getApiKeyActorContext("c");
     expect(touchLastUsed).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not stamp lastUsedAt again from a cached lookup it already stamped", async () => {
+    getByTokenHash.mockResolvedValue(keyRow({ lastUsedAt: undefined }));
+    await getApiKeyActorContext("x");
+    await getApiKeyActorContext("x");
+    await getApiKeyActorContext("x");
+    expect(touchLastUsed).toHaveBeenCalledTimes(1);
   });
 });
 

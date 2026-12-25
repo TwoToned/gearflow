@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 import { getConvexClient } from "./convex-client";
 import { loadKeyOrgAndUser, shouldTouchLastUsed } from "./api-key-actor-cache";
+import { loadApiKeyLookup, noteApiKeyTouched } from "./api-key-lookup-cache";
 import { api } from "../../convex/_generated/api";
 import { hasScope, isScopeGranted, parseScopes } from "../../convex/lib/scopes";
 import type { ActorContext } from "./actor-types";
@@ -145,9 +146,13 @@ export async function getApiKeyActorContext(
   const tokenHash = hashApiKey(rawToken);
 
   // ONE Convex round trip: the key (by_tokenHash — the token IS the credential)
-  // plus its org's API kill switch, both read live on every call.
+  // plus its org's API kill switch. A passing answer is reused for 30 s and
+  // dropped the moment a revoke, rotate or kill switch lands
+  // (api-key-lookup-cache.ts); the checks below still run on every call.
   const convex = await getConvexClient();
-  const lookup = await convex.query(api.apiKeys.authLookupByTokenHash, { tokenHash });
+  const lookup = await loadApiKeyLookup(tokenHash, () =>
+    convex.query(api.apiKeys.authLookupByTokenHash, { tokenHash }),
+  );
   const key = lookup?.key;
 
   if (!key) {
@@ -202,7 +207,9 @@ export async function getApiKeyActorContext(
   // Best-effort last-used stamp for observability. Never block or fail auth on it.
   // Throttled: a write per call re-invalidated this very key row's cached read in
   // Convex and queued a mutation (p50 1.3 s) on every API/MCP request.
-  if (shouldTouchLastUsed(key.lastUsedAt, Date.now())) {
+  const now = Date.now();
+  if (shouldTouchLastUsed(key.lastUsedAt, now)) {
+    noteApiKeyTouched(tokenHash, now);
     convex.mutation(api.apiKeys.touchLastUsed, { id: key.id }).catch(() => {});
   }
 

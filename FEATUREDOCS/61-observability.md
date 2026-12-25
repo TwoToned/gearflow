@@ -215,7 +215,10 @@ instances); (3) API-key auth reads the key and the org kill switch in ONE Convex
 (`apiKeys.authLookupByTokenHash`, was two serial ones), stamps `lastUsedAt` at most once a
 minute, and reuses a positive org/user existence answer for 30s
 (`src/lib/api-key-actor-cache.ts`), removing most of the 726 `Organization.findUnique` /
-866 `User.findUnique` runs; (4) the `/projects/:id` crash (`TypeError` reading `toLowerCase`
+866 `User.findUnique` runs; since 23 Dec 2026 the Convex key lookup itself is also reused
+for 30s per token (`src/lib/api-key-lookup-cache.ts`, cleared by revoke / rotate / kill
+switch), after an always-on agent client drove `apiKeys:authLookupByTokenHash` to 400–950
+`convex_op_latency` events a day (p50 ~550 ms, about a third within 30s of the previous one); (4) the `/projects/:id` crash (`TypeError` reading `toLowerCase`
 of a keyless autofill `keydown`) is fixed in every global shortcut listener via
 `src/lib/keyboard-event-key.ts`, and the page opens the header's discussion-count
 subscription alongside the project read so that row no longer pops in late (CLS). The

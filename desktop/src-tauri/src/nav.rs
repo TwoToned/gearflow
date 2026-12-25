@@ -26,10 +26,20 @@ pub fn decide(home: &Url, target: &Url) -> Decision {
 /// Debug builds only: the same commands as capabilities/flow.json, for a dev server origin.
 pub fn dev_capability(dev: &Url) -> CapabilityBuilder {
     let origin = dev.origin().ascii_serialization();
-    CapabilityBuilder::new("flow-dev")
-        .window("main")
-        .remote(format!("{origin}/*"))
-        .permission("allow-shell-info")
+    let mut cap = CapabilityBuilder::new("flow-dev").window("main").remote(format!("{origin}/*")).permission("allow-shell-info");
+    if cfg!(feature = "label-printing") {
+        for p in [
+            "allow-list-printers",
+            "allow-list-print-queues",
+            "allow-add-network-printer",
+            "allow-add-queue-printer",
+            "allow-remove-printer",
+            "allow-print-label",
+        ] {
+            cap = cap.permission(p);
+        }
+    }
+    cap
 }
 
 #[cfg(test)]

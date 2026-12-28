@@ -66,6 +66,7 @@ describe("projectContainersWrites.createNative", () => {
     expect(line?.containerId).toBe("c1");
     expect(line?.assetId).toBe("case-asset");
     expect(line?.unitPrice).toBeUndefined(); // D5 — never priced
+    expect(line?.internal).toBe(true); // a case added to pack into is Internal from the start
 
     // Retry with the same cuid is idempotent (no duplicate line item minted).
     const r2 = await t.withIdentity(asUser(ORG)).mutation(api.projectContainersWrites.createNative, {
@@ -86,6 +87,32 @@ describe("projectContainersWrites.createNative", () => {
     const line = await lineById(t, r.lineItemId);
     expect(line?.isCustomItem).toBe(true);
     expect(line?.description).toBe("Client's own case");
+    expect(line?.internal).toBe(true);
+  });
+
+  test("a case made billable by hand stays billable when its create is retried", async () => {
+    const t = makeT();
+    await seedProject(t);
+    const args = { id: "c1", orgId: ORG, projectId: "p1", kind: "CUSTOM" as const, label: "Tub 3", now: NOW, actor: ACTOR, auditId: "a1" };
+    const { lineItemId } = await t.withIdentity(asUser(ORG)).mutation(api.projectContainersWrites.createNative, args);
+    await t.withIdentity(asUser(ORG)).mutation(api.lineItemInternalWrites.setInternalNative, {
+      orgId: ORG, projectId: "p1", target: "lines", ids: [lineItemId], internal: false, now: NOW, actor: ACTOR, auditId: "off1",
+    });
+    await t.withIdentity(asUser(ORG)).mutation(api.projectContainersWrites.createNative, args);
+    await t.withIdentity(asUser(ORG)).mutation(api.projectContainersWrites.updateNative, { id: "c1", orgId: ORG, label: "Tub 4", now: NOW, actor: ACTOR, auditId: "a2" });
+    expect((await lineById(t, lineItemId))?.internal).toBeUndefined();
+  });
+
+  test("an Internal case cannot be taken off the job as loose Internal gear, which would orphan its case", async () => {
+    const t = makeT();
+    await seedProject(t);
+    const { lineItemId } = await t.withIdentity(asUser(ORG)).mutation(api.projectContainersWrites.createNative, {
+      id: "c1", orgId: ORG, projectId: "p1", kind: "CUSTOM", label: "Tub 3", now: NOW, actor: ACTOR, auditId: "a1",
+    });
+    await expect(
+      t.withIdentity(asUser(ORG)).mutation(api.warehouseInternalWrites.removeInternalNative, { orgId: ORG, id: lineItemId, now: NOW, actor: ACTOR, auditId: "rm1" }),
+    ).rejects.toThrow(/picked, prepped or sent out/i);
+    expect(await containerById(t, "c1")).not.toBeNull();
   });
 
   test("BULK_ASSET container requires a bulkAssetId", async () => {

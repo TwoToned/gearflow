@@ -208,6 +208,21 @@ describe("delete case returns planned lines to Unplanned, and is exactly undoabl
     await expect(undoDelete(t, "x1", "r2")).rejects.toThrow(/already undone|already back/i);
   });
 
+  test("Undo puts the case's Internal mark back as it was: on when it was on, off when someone turned it off", async () => {
+    const t = makeT();
+    await seed(t);
+    const caseLine = async (id: string) => (await lineById(t, (await containerById(t, id))!.lineItemId))!;
+    await t.withIdentity(asUser(ORG)).mutation(api.lineItemInternalWrites.setInternalNative, {
+      orgId: ORG, projectId: "p1", target: "lines", ids: [(await caseLine("c2")).id], internal: false, now: NOW, actor: ACTOR, auditId: "off1",
+    });
+    await remove(t, "c1", "x1");
+    await remove(t, "c2", "x2");
+    await undoDelete(t, "x1", "r1");
+    await undoDelete(t, "x2", "r2");
+    expect((await caseLine("c1")).internal).toBe(true);
+    expect((await caseLine("c2")).internal).toBeUndefined();
+  });
+
   test("Undo refuses another org's delete, and a plan batch that is not a delete", async () => {
     const t = makeT();
     await seed(t);

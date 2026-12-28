@@ -15,6 +15,7 @@ import { assertContainerNotSealed } from "./lib/containerSeal";
 import { isPackedUnit } from "./lib/packedUnit";
 import { MAX_PLAN_LINES } from "./lib/packingPlan";
 import { assertModelNotArchived } from "./lib/modelArchive";
+import { isInternalFlag } from "./lib/internalLine";
 import type { Doc } from "./_generated/dataModel";
 import { mutation } from "./lib/functions";
 
@@ -170,17 +171,19 @@ function deriveContainerKindFields(
 
 /** Delete a container's own units + line item (mirrors lineItemWrites.ts's
  *  `deleteLineWithUnits` — a container's line item is a real line item, so it
- *  can carry its own prep units if it was ever packed/checked out itself). */
-async function deleteContainerLineWithUnits(ctx: MutationCtx, lineItemId: string, orgId: string): Promise<void> {
+ *  can carry its own prep units if it was ever packed/checked out itself).
+ *  Returns the line's own Internal flag, which an Undo puts back. */
+async function deleteContainerLineWithUnits(ctx: MutationCtx, lineItemId: string, orgId: string): Promise<boolean> {
   const line = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", lineItemId)).first();
-  if (!line || line.organizationId !== orgId) return;
+  if (!line || line.organizationId !== orgId) return false;
   const units = (await ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", lineItemId)).collect())
     .filter((u) => u.organizationId === orgId);
   for (const u of units) await ctx.db.delete(u._id);
   await ctx.db.delete(line._id);
+  return isInternalFlag(line.internal);
 }
 
-/** Insert a case and its own line item (D5: never priced). The ONE place a case
+/** Insert a case and its own line item (D5: never priced; a new case is Internal). The ONE place a case
  *  row is born: `createNative` and the exact Undo of a case delete
  *  (`projectContainerPlanWrites.undoDeleteContainerNative`) both call it. An Undo
  *  passes the old `sortOrder`/`lineageId` so the case returns to its place. */
@@ -198,6 +201,8 @@ export async function insertContainerWithLine(
     description?: string;
     parentContainerId?: string;
     modelId?: string;
+    /** The case line's own Internal flag: on for every new case; an Undo passes what the deleted case had. */
+    internal: boolean;
     now: number;
     sortOrder?: number;
     lineageId?: string;
@@ -227,6 +232,7 @@ export async function insertContainerWithLine(
     prepContainer: label, // widen — stays readable for anything not yet migrated to containerId
     containerId: id,
     isContainerLineItem: true,
+    ...(a.internal ? { internal: true as const } : {}),
     createdAt: now,
     updatedAt: now,
   });
@@ -296,7 +302,7 @@ export const createNative = mutation({
     }
 
     const lineItemId = await insertContainerWithLine(ctx, {
-      id, orgId, projectId, versionId: targetVersionId, kind, assetId, bulkAssetId, label, description, parentContainerId, modelId, now,
+      id, orgId, projectId, versionId: targetVersionId, kind, assetId, bulkAssetId, label, description, parentContainerId, modelId, internal: true, now,
     });
 
     await logContainerChange(ctx, {
@@ -503,9 +509,11 @@ export interface DeletedCaseSnapshot {
   versionId: string | null;
   lineageId: string | null;
   sortOrder: number | null;
+  /** The case line's own Internal flag. Absent on a delete recorded before cases were born Internal: read as off. */
+  internal?: boolean;
 }
 
-function deletedCaseSnapshot(c: Doc<"projectContainers">): DeletedCaseSnapshot {
+function deletedCaseSnapshot(c: Doc<"projectContainers">, internal: boolean): DeletedCaseSnapshot {
   return {
     label: c.label,
     description: c.description ?? null,
@@ -513,6 +521,7 @@ function deletedCaseSnapshot(c: Doc<"projectContainers">): DeletedCaseSnapshot {
     versionId: c.versionId ?? null,
     lineageId: c.lineageId ?? null,
     sortOrder: c.sortOrder ?? null,
+    internal,
   };
 }
 
@@ -549,7 +558,7 @@ export const deleteNative = mutation({
     const project = await requireProjectForGuard(ctx, container.projectId, orgId);
     const unplanned = await unplanLinesFromCase(ctx, container, orgId, now, actor, auditId, project.liveVersionId);
 
-    await deleteContainerLineWithUnits(ctx, container.lineItemId, orgId);
+    const wasInternal = await deleteContainerLineWithUnits(ctx, container.lineItemId, orgId);
     await ctx.db.delete(container._id);
 
     await logContainerChange(ctx, {
@@ -562,7 +571,7 @@ export const deleteNative = mutation({
         plannedContainerId: null,
         // What `undoDeleteContainerNative` re-creates from (a CUSTOM case only: an
         // asset-backed case's model lives on the deleted line, so it has no exact Undo).
-        deleted: container.kind === "CUSTOM" ? deletedCaseSnapshot(container) : undefined,
+        deleted: container.kind === "CUSTOM" ? deletedCaseSnapshot(container, wasInternal) : undefined,
       },
     });
 

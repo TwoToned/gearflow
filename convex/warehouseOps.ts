@@ -2143,6 +2143,8 @@ export async function ensureContainerOnProjectCore(ctx: Ctx, a: EnsureContainerA
     id, organizationId: a.organizationId, projectId: a.projectId, versionId: containerVersionId, lineageId: id, type: "EQUIPMENT", modelId: a.modelId, assetId: a.assetId,
     quantity: 1, sortOrder, status: "CONFIRMED", checkedOutQuantity: 0, prepStatus: "PACKED", prepContainer: a.containerName,
     containerId, isContainerLineItem: true, createdAt: a.now, updatedAt: a.now,
+    // A case brought on to pack into is Internal: never quoted or billed. Set at birth only, so turning it off sticks.
+    internal: true,
   });
   const containers = (await versionRows(ctx, "projectContainers", containerVersionId)).filter((c) => c.organizationId === a.organizationId);
   const containerSort = containers.reduce((m, c) => Math.max(m, c.sortOrder ?? -1), -1) + 1;

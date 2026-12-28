@@ -351,7 +351,7 @@ describe("versions.makeLiveNative", () => {
       await ctx.db.insert("projectLineItems", {
         id: "case-li", organizationId: ORG, projectId: "p1", versionId: "v1", lineageId: "case-li",
         status: "CHECKED_OUT", type: "EQUIPMENT", isKitChild: false, quantity: 1,
-        isContainerLineItem: true, containerId: "c1",
+        isContainerLineItem: true, containerId: "c1", internal: true,
       });
       await ctx.db.insert("projectContainers", {
         id: "c1", organizationId: ORG, projectId: "p1", versionId: "v1", lineageId: "c1",
@@ -373,6 +373,7 @@ describe("versions.makeLiveNative", () => {
     const unplanned = await t.run((ctx) => ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", result.unplannedLineItemIds[0])).first());
     expect(unplanned?.isContainerLineItem).toBe(true);
     expect(unplanned?.containerId).toBe("c1");
+    expect(unplanned?.internal).toBe(true); // still the packing case it was, never client-facing
     expect(unplanned?.versionId).toBe(v2.id);
 
     const container = await t.run((ctx) => ctx.db.query("projectContainers").withIndex("by_cuid", (q) => q.eq("id", "c1")).first());

@@ -914,6 +914,8 @@ one predicate; the writer is `lineItemInternalWrites.setInternalNative`). The ta
   Filter word `Internal` matches the derived verdict (inherited rows too).
 - **Add.** The `+ Add` popover has an Internal checkbox (component state only, not URL or storage); the add, custom and edit
   forms share `optional-internal-fields.tsx` (Optional and Internal exclude each other; an inherited verdict is words, no box).
+- **Cases.** A `Container` row made by packing (warehouse or Packing tab) arrives Internal, so it reads `Internal` instead of a
+  dash and counts in `n internal`; `Make it billable` turns it off for good (FEATUREDOCS/83).
 
 ### Financials Tab
 Moved out of the sidebar into its own non-template main-content tab (after

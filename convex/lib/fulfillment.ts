@@ -1724,6 +1724,8 @@ export async function resolveOrCreateContainerByLabel(
     type: "EQUIPMENT", isCustomItem: true, description: args.label,
     quantity: 1, sortOrder: lineSort, status: "CONFIRMED", checkedOutQuantity: 0, prepStatus: "PACKED",
     prepContainer: args.label, containerId, isContainerLineItem: true, createdAt: args.now, updatedAt: args.now,
+    // A case typed in while packing is Internal: never quoted or billed. Set at birth only, so turning it off sticks.
+    internal: true,
   });
   const containerSort = containers.reduce((m, c) => Math.max(m, c.sortOrder ?? -1), -1) + 1;
   await ctx.db.insert("projectContainers", {

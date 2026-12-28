@@ -203,3 +203,24 @@ describe("prepContainer unit/line split (defect #1, §1.5) — fixed", () => {
     expect((await unitByLine(t, "L1"))?.containerId).toBe("c2");
   });
 });
+
+describe("a case typed as a name while prepping", () => {
+  test("lands on the job as Internal, and stays billable once someone turns that off", async () => {
+    const t = makeT();
+    await seed(t);
+    const prep = () => t.withIdentity(SERVICE).mutation(api.checkRecordOps.prepItems, {
+      organizationId: ORG, projectId: "p1", items: [{ lineItemId: "L1", assetId: "a1", prepContainer: "Tub 9" }], now: NOW,
+    });
+    await prep();
+    const tubLine = () => t.run(async (ctx) =>
+      (await ctx.db.query("projectLineItems").withIndex("by_versionId", (q) => q.eq("versionId", V1)).collect()).find((l) => l.description === "Tub 9"));
+    expect(await tubLine()).toMatchObject({ isContainerLineItem: true, internal: true });
+
+    await t.withIdentity({ subject: USER, orgId: ORG }).mutation(api.lineItemInternalWrites.setInternalNative, {
+      orgId: ORG, projectId: "p1", target: "lines", ids: [(await tubLine())!.id], internal: false,
+      now: NOW, actor: { userId: USER, userName: "Alice" }, auditId: "off1",
+    });
+    await prep();
+    expect((await tubLine())?.internal).toBeUndefined();
+  });
+});

@@ -54,6 +54,11 @@ describe("modelSchema", () => {
       expect(result.success).toBe(false);
     });
 
+    it("trims the ends, so a name of only spaces is missing", () => {
+      expect(modelSchema.parse({ name: " Test Model " }).name).toBe("Test Model");
+      expect(modelSchema.safeParse({ name: "   " }).success).toBe(false);
+    });
+
     it("accepts name at max length (200)", () => {
       const result = modelSchema.safeParse({ name: "a".repeat(200) });
       expect(result.success).toBe(true);

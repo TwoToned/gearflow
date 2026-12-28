@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -121,5 +121,48 @@ describe("TopBar trail", () => {
     rerender(tree(true));
     rerender(tree(false));
     expect(header().className).not.toContain("max-md:hidden");
+  });
+});
+
+/**
+ * The browser strips and collapses whitespace when `document.title` is READ, so a name with a stray space never reads
+ * back as written. Comparing the two rewrote the title from its own observer for ever and froze the tab.
+ */
+describe("TopBar tab title with stray whitespace in the record's name", () => {
+  const WRITE_CAP = 25;
+  let writes = 0;
+
+  beforeEach(() => {
+    // Count the writes, and drop them past the cap: an endless microtask loop would hang the run instead of failing it.
+    writes = 0;
+    const native = Object.getOwnPropertyDescriptor(Document.prototype, "title")!;
+    Object.defineProperty(document, "title", {
+      configurable: true,
+      get: () => native.get!.call(document),
+      set: (value: string) => {
+        writes++;
+        if (writes <= WRITE_CAP) native.set!.call(document, value);
+      },
+    });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(document, "title");
+  });
+
+  it.each([
+    ["a trailing space", "Haze Machine "],
+    ["a leading space", " Haze Machine"],
+    ["a doubled space", "Haze  Machine"],
+    ["a tab and a line break", "Haze\t\nMachine"],
+  ])("settles with %s, and still wins over the streamed root metadata", async (_case, name) => {
+    renderBar(name);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.title).toBe("Haze Machine — RVLT Flow");
+    expect(writes).toBeLessThanOrEqual(2);
+
+    document.head.querySelector("title")!.textContent = "RVLT Flow — Asset & Rental Management";
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.title).toBe("Haze Machine — RVLT Flow");
+    expect(writes).toBeLessThanOrEqual(4);
   });
 });

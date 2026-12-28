@@ -531,6 +531,8 @@ mounts it. The model read stays the one-shot `models.detail`; every write refetc
 - **Retired units** are returned apart (`models.detail.retiredAssets`: `isActive:false` + status RETIRED); owned counts,
   stock and labels never include them, the Assets tab lists them only in its Retired segment (Reinstate is the row verb).
 - **Not built:** `Test & tag due` on the short New asset sheet is a read-only hint (the schedule registers on the first test).
+- **Name:** `modelWrites` trims it (`tidyName`) on create, update and duplicate, so the API is covered too; `modelSchema`
+  trims it in the form, where a name of only spaces reads as blank.
 - **Duplicate** (`modelWrites.duplicateNative`, `model:create`) is the **create sheet pre-filled from the model**
   (`?duplicate-model=<id>`, `ModelSheet` mode `duplicate`): ONE write copies the edited fields (validated with a create's
   bounds and FK org-checks), the accessory plan (`modelBulkAccessories` + `modelCustomAccessories`) and the check items

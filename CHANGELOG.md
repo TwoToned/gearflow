@@ -51,6 +51,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A stray space in a name no longer freezes the page.** Opening a model, job, client, supplier, location or other
+  record whose name began or ended with a space, or had two in a row, locked up the tab until it was reloaded. The page
+  now opens normally, and spaces at the ends of a model's name are removed when it is saved.
 - **Security: `mysql2` moved to 3.27.0** (GHSA-f763-mv98-7rv9, SQL injection under
   `NO_BACKSLASH_ESCAPES`, high). It only arrives through better-auth's optional MySQL adapter
   and prisma's dev tooling, and RVLT Flow runs on Postgres, so no running code path used it;

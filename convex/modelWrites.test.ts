@@ -60,6 +60,24 @@ describe("modelWrites", () => {
     await expect(t.withIdentity(asUser).mutation(api.modelWrites.createNative, { ...base, name: "X", dailyRate: -5 })).rejects.toThrow(/positive/i);
   });
 
+  test("a name's stray outer spaces are never stored: create, update and both ways of duplicating; a name of only spaces is blank", async () => {
+    const t = makeT(); await seedMember(t);
+    const as = t.withIdentity(asUser);
+    await as.mutation(api.modelWrites.createNative, { ...base, name: "SM58 " });
+    expect((await model(t, "mdl1"))?.name).toBe("SM58");
+    const log = await t.run(async (ctx) => ctx.db.query("activityLogs").withIndex("by_cuid", (q) => q.eq("id", "a1")).first());
+    expect(log).toMatchObject({ entityName: "SM58", summary: "Created model SM58" });
+    await as.mutation(api.modelWrites.updateNative, { ...base, name: " SM58-LC ", now: NOW + 1, auditId: "a2" });
+    expect((await model(t, "mdl1"))?.name).toBe("SM58-LC");
+    await as.mutation(api.modelWrites.duplicateNative, { sourceId: "mdl1", id: "mdl2", orgId: ORG, now: NOW + 2, actor, auditId: "a3", fields: { name: "Beta 58A " } });
+    expect((await model(t, "mdl2"))?.name).toBe("Beta 58A");
+    // A model stored before names were trimmed: its copy is clean.
+    await t.run(async (ctx) => { await ctx.db.insert("models", { id: "old", organizationId: ORG, name: "SM57 " }); });
+    await as.mutation(api.modelWrites.duplicateNative, { sourceId: "old", id: "mdl3", orgId: ORG, now: NOW + 3, actor, auditId: "a4" });
+    expect((await model(t, "mdl3"))?.name).toBe("SM57 (copy)");
+    await expect(as.mutation(api.modelWrites.createNative, { ...base, id: "mdl4", name: "   ", auditId: "a5" })).rejects.toThrow(/name is required/i);
+  });
+
   test("archive is a TRUE soft archive: the model's assets and bulk assets stay; Restore and exact Undo work", async () => {
     const t = makeT(); await seedMember(t);
     await t.withIdentity(asUser).mutation(api.modelWrites.createNative, base);

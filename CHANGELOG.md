@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Cases added while packing are Internal from the start.** A case picked, scanned or typed in on the warehouse job, or
+  added with `Add case` on the Packing tab, now lands on the job marked `Internal`, so nobody has to mark each one by
+  hand. `Make it billable` still turns it off, and it stays off. Cases already on jobs are unchanged.
+
 - **Faster API and MCP calls from agents.** A connected agent that calls RVLT Flow many times in a row no
   longer waits on a fresh key check for every call: a valid key is remembered for up to 30 seconds. Revoking or
   rotating a key, or turning on the API kill switch, still stops it on the very next call.

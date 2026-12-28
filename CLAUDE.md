@@ -788,7 +788,9 @@ group's) → its kit/accessory parent. ONE predicate, `convex/lib/internalLine.t
 rows, `lineItemInternalWrites.setInternalNative` (ids-only `undoInternalNative`; `internal` is in `LINE_IMMUTABLE_ON_PATCH`); the
 add mutations take `internal?: boolean`, and the warehouse's `+ Add internal` is `warehouseInternalWrites` (Internal only, gate
 `warehouse:check_out` OR `project:manage_line_items`, the same `assertLineAvailable` as `addNative`, no overbook). Scan-to-add
-inserts Internal, and runs that same check on the scanned serial. Money is stripped at `loadTotalsBundle` (recalc / allocation) and `buildFinanceLines`; readiness, suggestedPrice,
+inserts Internal, and runs that same check on the scanned serial. A packing case's own line is BORN Internal by all three of its
+inserts (`insertContainerWithLine`, `ensureContainerOnProjectCore`, `resolveOrCreateContainerByLabel`; a fourth must do the same)
+and never re-marked, so turning it off sticks. Money is stripped at `loadTotalsBundle` (recalc / allocation) and `buildFinanceLines`; readiness, suggestedPrice,
 ROI and ITEMIZED kit totals skip it. Stock is UNCHANGED: Internal is HARD demand, no stock / availability / warehouse-stage reader
 learns the predicate. Quote, invoice and Client view omit it (`structureLineItems` `omitInternal`, reading the derived
 `DocumentLineItem.internal`); warehouse docs still list it.

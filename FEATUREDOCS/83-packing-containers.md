@@ -40,6 +40,13 @@ Membership lives on the **unit**: `projectLineItemUnits.containerId` (indexed
 a container's own line item, never on a line packed inside one (that would
 collide with the reverse meaning). `projectLineItems.plannedContainerId` is the
 PM's Packing-tab intent (D9, phase 4) — separate from physical placement.
+**A new case is Internal** (owner request, 2026-12-29): every insert of a case's own line stores `internal: true`
+(`insertContainerWithLine` for the New container sheet, the scanner's `+ New case`, the Packing tab's `Add case` and the
+API; `ensureContainerOnProjectCore` for a case asset first packed into; `resolveOrCreateContainerByLabel` for a typed
+label). It is set at birth only: `Make it billable` on the Equipment tab turns it off, and no later pack, retry or rename
+turns it back on. An Undo of a case delete puts back the flag the case had (`DeletedCaseSnapshot.internal`), and the
+make-live reality carry keeps it on an orphaned deployed case. No backfill: cases already on a job keep what they had. A
+case model added as gear with the Equipment tab's `+ Add` is an ordinary hire line, not a case, and is not touched.
 Nesting is `parentContainerId`, walked and cycle-checked in
 `projectContainersWrites.ts`'s `assertNoParentCycle`.
 

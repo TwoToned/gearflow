@@ -19,7 +19,7 @@ import { pauseReason } from "@/lib/scan-prompt-queue";
 import { useScanPrompts } from "../use-scan-prompts";
 import { useCaseScan } from "../use-case-scan";
 import { useRepack } from "../use-repack";
-import { RepackMovePrompt, UnsealCasePrompt } from "../add-to-job-dialog";
+import { RepackMovePrompt, UnsealCasePrompt } from "../case-prompts";
 import { RepackRunBar } from "../smart-scan/scan-run-bar";
 
 const tagged = (id: string, tag: string, containerId: string | null) => ({

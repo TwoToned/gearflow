@@ -3,21 +3,20 @@
  * first, so a fast second scan can never overwrite a question that is still open. Pure: the page owns the array, these
  * functions only say what the next array is and whether the camera should stop reading.
  *
- * A prompt is BLOCKING when its answer changes what the next scan would do (the check-timing question, adding an item
- * to the job, unsealing a case, taking gear out of another case on a re-pack); the rest queue while scanning continues. Reading also
- * pauses once `PROMPT_CAP` questions are waiting, so the tray never grows faster than anyone can read it.
+ * A prompt is BLOCKING when its answer changes what the next scan would do (the check-timing question, unsealing a
+ * case, taking gear out of another case on a re-pack); the rest queue while scanning continues. Reading also pauses
+ * once `PROMPT_CAP` questions are waiting, so the tray never grows faster than anyone can read it.
  */
 
 /** Questions waiting before the camera stops reading until one is answered. */
 export const PROMPT_CAP = 3;
 
-type PromptKind = "accessory" | "checkMode" | "borrow" | "add" | "unseal" | "repack";
+type PromptKind = "accessory" | "checkMode" | "borrow" | "unseal" | "repack";
 
 const BLOCKING: Record<PromptKind, boolean> = {
   accessory: false,
   borrow: false,
   checkMode: true,
-  add: true,
   unseal: true,
   repack: true,
 };

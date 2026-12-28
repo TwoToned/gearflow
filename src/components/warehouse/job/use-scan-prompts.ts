@@ -8,14 +8,12 @@ import type { KitBorrowPromptData, ScanAccessoryPromptData } from "@/components/
 export type PrepTarget = { lineItemId: string; assetId?: string | null; assetName?: string | null; assetTag?: string };
 export type PrepOpts = { includeAccessoryIds?: string[]; accessoriesOnly?: boolean; borrowFromKit?: boolean };
 export type BorrowTarget = { lineItemId: string; assetId: string; assetName: string; kitTag: string };
-export type AddOffer = { assetName: string; modelId: string; assetId: string | null; bulkAssetId: string | null; isBulk: boolean };
 
 /** Every question a scan can raise (To pick, and a Prepped re-pack). Each carries what its answer needs, so nothing reads a second slot. */
 export type ScanPrompt =
   | (QueuedPrompt & { kind: "accessory"; target: PrepTarget; data: ScanAccessoryPromptData })
   | (QueuedPrompt & { kind: "checkMode"; target: PrepTarget; opts: PrepOpts; name: string })
   | (QueuedPrompt & { kind: "borrow"; target: BorrowTarget; data: KitBorrowPromptData })
-  | (QueuedPrompt & { kind: "add"; offer: AddOffer })
   /** `then`: what an unsealed case becomes (the To pick case, or the Prepped re-pack target). */
   | (QueuedPrompt & { kind: "unseal"; containerId: string; label: string; then?: "pick" | "repack" })
   /** Re-pack (Prepped): gear packed in another case, moved only on a yes. */

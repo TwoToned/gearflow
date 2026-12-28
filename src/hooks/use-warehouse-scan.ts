@@ -11,6 +11,7 @@ import {
   type ScanStage,
   type ScanTone,
 } from "@/lib/warehouse-scan-classify";
+import { ADD_INTERNAL_ACTION } from "@/lib/vocabulary";
 
 /** What a stage writer reports back; the strip entry is built from it here, once. */
 export interface ScanActOutcome {
@@ -40,7 +41,8 @@ export interface WarehouseScanDeps {
   describe: (p: { lineItemId: string; assetId: string | null; name: string }) => ScanActOutcome;
   /** A kit unit scanned at pick onto a loose line: the host confirms before anything is written. */
   borrow: (p: Extract<ScanPlan, { kind: "borrow" }>) => Promise<ScanActOutcome>;
-  addAndAct: (offer: Offer) => Promise<ScanActOutcome>;
+  /** Put the offered item on the job and act on it. Rejects when the add is refused (nothing written): the offer stays. */
+  addAndAct: (offer: Offer, tag: string) => Promise<ScanActOutcome>;
   /** Neutral "not saved, needs signal" for the online-direct stages when offline. */
   isOffline?: () => boolean;
   /**
@@ -68,11 +70,12 @@ export function useWarehouseScan(deps: WarehouseScanDeps) {
   const d = useRef(deps);
   useEffect(() => { d.current = deps; });
 
-  const push = useCallback((o: ScanActOutcome & { tone: ScanTone }, detail?: string) => {
-    const id = `scan-${++seq.current}`;
+  const nextId = useCallback(() => `scan-${++seq.current}`, []);
+  const push = useCallback((o: ScanActOutcome & { tone: ScanTone } & Pick<ScanStripEntry, "tag" | "offer">, id = nextId()) => {
     d.current.play(FEEDBACK[o.tone]);
-    setEntries((prev) => [{ id, tone: o.tone, text: o.text, detail, undo: o.undo, action: o.action }, ...prev].slice(0, MAX_ENTRIES));
-  }, []);
+    setEntries((prev) => [{ id, tone: o.tone, text: o.text, tag: o.tag, offer: o.offer, undo: o.undo, action: o.action }, ...prev].slice(0, MAX_ENTRIES));
+  }, [nextId]);
+  const dismiss = useCallback((id: string) => setEntries((prev) => prev.filter((e) => e.id !== id)), []);
 
   const guarded = useCallback(async (run: () => Promise<ScanActOutcome>, failure: string) => {
     try {
@@ -83,7 +86,33 @@ export function useWarehouseScan(deps: WarehouseScanDeps) {
     }
   }, [push]);
 
-  const handlers: Record<ScanPlan["kind"], (p: never) => void | Promise<void>> = {
+  /**
+   * Gear this job has no line left for: one entry that offers to add it. One scan adds once: taking the offer spends it,
+   * and only a refused add (nothing was written) offers again, with the reason. With no signal nothing is tried.
+   */
+  const offerAdd = (p: Offer, tag: string, said: { text: string; tone: ScanTone; offer: "new" | "again" }) => {
+    const id = nextId();
+    let taken = false;
+    const amend = (patch: Partial<ScanStripEntry>) => setEntries((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+    const take = async () => {
+      if (taken) return;
+      if (d.current.isOffline?.()) { amend({ text: `${p.name} not added — needs signal`, tone: "neutral", offer: "again" }); return; }
+      taken = true;
+      amend({ text: `Adding ${p.name}…`, tone: "neutral", offer: undefined, action: undefined });
+      try {
+        const o = await d.current.addAndAct(p, tag);
+        dismiss(id);
+        // Only an outcome with its own Undo stays on the scanner's card; the live read words everything else.
+        push({ ...o, tone: o.tone ?? "success", ...(o.undo ? { tag } : {}) });
+      } catch (e) {
+        dismiss(id);
+        offerAdd(p, tag, { text: errorText(e, "Could not add to job"), tone: "error", offer: "again" });
+      }
+    };
+    push({ ...said, tag, action: { label: ADD_INTERNAL_ACTION, onSelect: take } }, id);
+  };
+
+  const handlersFor = (tag: string): Record<ScanPlan["kind"], (p: never) => void | Promise<void>> => ({
     setCase: (p: Extract<ScanPlan, { kind: "setCase" }>) => {
       const o = d.current.setCase(p.containerId);
       push(o ? { ...o, tone: o.tone ?? "neutral" } : { text: `Active case: ${p.label}`, tone: "neutral" });
@@ -92,10 +121,10 @@ export function useWarehouseScan(deps: WarehouseScanDeps) {
     borrow: (p: Extract<ScanPlan, { kind: "borrow" }>) => guarded(() => (d.current.mode === "check" ? Promise.resolve(d.current.describe(p)) : d.current.borrow(p)), "Scan failed"),
     kit: (p: Extract<ScanPlan, { kind: "kit" }>) => guarded(() => d.current.actKit(p), "Failed to prep kit"),
     act: (p: Extract<ScanPlan, { kind: "act" }>) => guarded(async () => (d.current.mode === "check" ? d.current.describe(p) : d.current.act(p)), "Scan failed"),
-    offerAdd: (p: Offer) => push({ text: `${p.name} is not on this job`, tone: "error", action: { label: "Add & prep", onSelect: () => guarded(() => d.current.addAndAct(p), "Could not add to job") } }),
+    offerAdd: (p: Offer) => offerAdd(p, tag, { text: `${p.name} is not on this job`, tone: "error", offer: "new" }),
     duplicate: (p: Extract<ScanPlan, { kind: "duplicate" }>) => push({ text: `${p.name} is already in this scan batch`, tone: "warning" }),
     refuse: (p: Extract<ScanPlan, { kind: "refuse" }>) => push({ text: p.text, tone: p.tone }),
-  };
+  });
 
   const scan = useCallback(async (raw: string) => {
     const tag = raw.trim();
@@ -118,10 +147,9 @@ export function useWarehouseScan(deps: WarehouseScanDeps) {
       }
     }
     const plan = classifyScan(tag, result, stage, ctx);
-    await (handlers[plan.kind] as (p: ScanPlan) => void | Promise<void>)(plan);
+    await (handlersFor(tag)[plan.kind] as (p: ScanPlan) => void | Promise<void>)(plan);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers read live deps through `d`
   }, [push, guarded]);
 
-  const dismiss = useCallback((id: string) => setEntries((prev) => prev.filter((e) => e.id !== id)), []);
   return { scan, entries, dismiss };
 }

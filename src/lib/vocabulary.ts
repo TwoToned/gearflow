@@ -85,6 +85,8 @@ export const RETURN_OUTCOME_LABELS = {
  * inherited wordings ("Internal (from category)" …) so a row says WHY it is internal.
  */
 export const INTERNAL_LABEL = "Internal";
+/** The scan offer's button: gear this job has no line left for goes on as its own Internal line. */
+export const ADD_INTERNAL_ACTION = "Add as internal item";
 
 export function internalSourceLabel(source: InternalSource): string {
   switch (source) {

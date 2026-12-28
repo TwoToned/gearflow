@@ -43,7 +43,7 @@ import { GateHost } from "@/components/warehouse/job/gate-host";
 import { useLeaveScope } from "@/components/warehouse/job/use-leave-scope";
 import { useScanRunSettings } from "@/components/warehouse/job/use-scan-run-settings";
 import { AddInternalDialog } from "@/components/warehouse/job/add-internal-dialog";
-import { useAddInternal } from "@/components/warehouse/job/use-add-internal";
+import { useAddInternal, useRemoveInternal } from "@/components/warehouse/job/use-add-internal";
 import { AssetPickerDialog } from "@/components/warehouse/job/asset-picker-dialog";
 import { ReturnCheckDialog, type ReturnCheckResult } from "@/components/warehouse/job/return-check-dialog";
 import { BinCountDialog } from "@/components/warehouse/job/bin-count-dialog";
@@ -186,10 +186,12 @@ function WarehouseProjectPage({ params }: { params: Promise<{ projectId: string 
   const repack = useRepack({ stage, lineItems, cases, prompts, checkOnly: dockMode === CHECK_ONLY_MODE, play: (kind) => scanFeedback.play(kind) });
   const caseScan = useCaseScan(cases, prompts, repack.setTarget);
   const newCase = useNewCaseByScan(projectId, cases, (id) => void caseScan.setCaseByScan(id));
+  const removeInternal = useRemoveInternal(move.invalidate);
   const scanPrep = useScanPrep({
     projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate: move.invalidate,
     clearAccessoryVerification: gates.clearAccessoryVerification, scanInputRef, prompts, accessoryChoice,
     checkTiming: { mode: runSettings.checkMode, onChange: runSettings.setCheckMode },
+    removeInternalLine: removeInternal.canRemove ? removeInternal.removeLine : undefined,
   });
   const addInternal = useAddInternal(projectId, move.invalidate);
   const overbookedMap = useWarehouseOverbooked(orgId, projectId, lineItems);

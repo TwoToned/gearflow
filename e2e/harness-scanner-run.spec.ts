@@ -355,6 +355,54 @@ test.describe("harness: the scanner run on a phone", () => {
     await expect(page.getByText(/Received scans save as/)).toContainText("damaged");
   });
 
+  test("gear the job doesn't need goes on as an internal item from the card, in one tap, with Undo", async ({ page: desk, browser }) => {
+    test.setTimeout(300_000);
+    const unique = Date.now();
+    const modelW = `Int Amp ${unique}`;
+    const modelX = `Int Hazer ${unique}`;
+
+    await registerNewUser(desk, harnessUser("scanint"));
+    await createOrgSkipAll(desk, `Scanner Int ${unique}`);
+    await createModel(desk, modelW);
+    await createModel(desk, modelX);
+    const wanted = await createAssetTag(desk, modelW);
+    const spare = await createAssetTag(desk, modelW);
+    const foreign = await createAssetTag(desk, modelX);
+    const projectId = await createProject(desk, `Scanner Int ${unique}`, `SI-${unique}`);
+    await addModelLineItem(desk, projectId, modelW);
+
+    const { defaultBrowserType: _webkit, ...iphone } = devices["iPhone 13"];
+    const phone = await browser.newContext({ ...iphone, storageState: await desk.context().storageState() });
+    const page = await phone.newPage();
+    await page.addInitScript(FAKE_CAMERA);
+    await page.goto(`/warehouse/${projectId}?stage=pick`);
+    await page.getByRole("button", { name: "Scan gear to prep" }).click();
+    const cam = page.getByRole("dialog");
+    await scanTag(page, wanted, `That's 1 of 1 ${modelW}, so the line is done.`);
+
+    // The job has every one it asks for: the spare unit goes on as Internal and is packed, no second scan.
+    await scanTag(page, spare, "This job already has every one it asks for.");
+    const add = cam.getByRole("button", { name: "Add as internal item" });
+    await expect(add).toBeInViewport();
+    await expect(cam.getByRole("button", { name: "Leave it off" })).toBeInViewport();
+    await page.screenshot({ path: "test-results/scanner-internal-1-offer.png" });
+    await add.click();
+    await expect(cam.getByText(`Added as Internal: ${modelW}`)).toBeVisible({ timeout: 20000 });
+    await expect(cam.getByText("All 2 packed.")).toBeVisible({ timeout: 20000 });
+    await page.screenshot({ path: "test-results/scanner-internal-2-added.png" });
+
+    // A model the job doesn't ask for at all: added, then undone from the card.
+    await scanTag(page, foreign, "This job doesn't ask for it.");
+    await add.click();
+    await expect(cam.getByText("All 3 packed.")).toBeVisible({ timeout: 20000 });
+    await cam.getByRole("button", { name: "Undo" }).click();
+    await expect(cam.getByText("All 2 packed.")).toBeVisible({ timeout: 20000 });
+    await expect(cam.getByText("This job doesn't ask for it.")).toBeVisible();
+
+    await page.getByRole("button", { name: /close/i }).first().click();
+    await expect(page.getByRole("toolbar", { name: "Job stage" }).getByRole("button", { name: /^2 Prepped$/ })).toBeVisible({ timeout: 30000 });
+  });
+
   test("the run's chips are remembered for the user, start on the office default, and the iPad panel is wider", async ({ page: desk, browser }) => {
     test.setTimeout(300_000);
     const unique = Date.now();

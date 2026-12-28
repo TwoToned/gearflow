@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A fully de-prepped item no longer counts as prepped.** It kept its Prepped status with nothing packed, so an
+  Internal item could not be removed from the job after de-prepping it.
 - **The scanner's card never showed its button to add gear to the job.** It looked for the asset tag in a message that
   only held the item's name, so the camera offered nothing but `Leave it off`.
 - **Security: `mysql2` moved to 3.27.0** (GHSA-f763-mv98-7rv9, SQL injection under

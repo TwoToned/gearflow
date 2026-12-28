@@ -235,6 +235,7 @@ describe("warehouse internal writes", () => {
     expect((await scanCard(t, "H-1")).verdict).toMatchObject({ kind: "already", state: "packed" });
 
     await t.withIdentity(SERVICE).mutation(api.checkRecordOps.deprepItems, { organizationId: ORG, projectId: "p1", ops: [{ lineItemId: id, quantity: 1 }], now: NOW });
+    expect(await line(t, id)).toMatchObject({ status: "CONFIRMED", prepStatus: "PENDING" });
     await t.withIdentity(asUser).mutation(api.warehouseInternalWrites.removeInternalNative, { orgId: ORG, id, now: NOW, actor: ACTOR, auditId: "rs1" });
     expect(await line(t, id)).toBeNull();
     expect((await lines(t)).map((l) => l.id)).toEqual(["billed"]);

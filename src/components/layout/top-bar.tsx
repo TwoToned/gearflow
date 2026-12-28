@@ -20,12 +20,21 @@ import { usePlatformName } from "@/lib/use-platform-name";
  * `document.title` in the app shell. The root layout's async `generateMetadata` streams its default
  * `<title>` in AFTER hydration, which overwrote a one-shot assignment (tabs read "RVLT Flow — Asset & Rental
  * Management" on most pages), so the title is re-applied whenever the head changes it.
+ *
+ * Compare with what the browser READS BACK after our own write, never with `want`: the getter strips and collapses
+ * whitespace, so a record name with a stray space never equals `want`, and each re-write would re-trigger this observer
+ * for ever (a microtask loop: the tab freezes with no error).
  */
 function useDocumentTitle(title: string) {
   const platformName = usePlatformName();
   useEffect(() => {
     const want = `${title} — ${platformName}`;
-    const apply = () => { if (document.title !== want) document.title = want; };
+    let settled: string | null = null;
+    const apply = () => {
+      if (document.title === settled) return;
+      document.title = want;
+      settled = document.title;
+    };
     apply();
     const observer = new MutationObserver(apply);
     observer.observe(document.head, { childList: true, subtree: true, characterData: true });

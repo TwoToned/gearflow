@@ -160,7 +160,7 @@ function ScanCard({ card, result, lastTag, latest, projectNumber, onScan, onDism
 }) {
   if (!lastTag) return null;
   if (card === "live") return <LiveCard result={result} lastTag={lastTag} latest={latest} projectNumber={projectNumber} onScan={onScan} onDismiss={onDismiss} />;
-  if (card === "saved") return <SavedCard tag={lastTag} own={latest && latest.text.includes(lastTag) ? latest : null} />;
+  if (card === "saved") return <SavedCard tag={lastTag} own={latest && isFor(latest, lastTag) ? latest : null} />;
   if (card === "entry" && latest) return <EntryCard entry={latest} />;
   return null;
 }
@@ -197,16 +197,16 @@ function LiveCard({ result, lastTag, latest, projectNumber, onScan, onDismiss }:
 }) {
   const card = smartCard(result, projectNumber);
   if (!card || !lastTag) return null;
-  // The pipeline's own entry for THIS scan (its tone says what the write did; Undo / Add are its own closures).
-  const own = latest && latest.text.includes(lastTag) ? latest : null;
+  const own = ownEntry(latest, lastTag, result.verdict);
   const tone = cardTone(card.tone, own);
+  const said = ownWords(own, card.detail);
   return (
     <section className={cn("flex flex-col gap-3 rounded-[var(--r)] border p-4", TONE_CARD[tone])} aria-live="polite">
       <div className="flex flex-col gap-1">
         <p className={cn("text-caption font-semibold", TONE_KICKER[tone])}>{card.kicker}</p>
         <p className="text-reading-body font-semibold text-ink">{card.headline}</p>
         {card.detail && <p className="text-ui-text text-ink-2">{card.detail}</p>}
-        {own && own.text !== card.detail && <p className="text-caption text-muted">{own.text}</p>}
+        {said && <p className="text-caption text-muted">{said}</p>}
       </div>
       <VerdictExtras verdict={result.verdict} onScan={onScan} />
       <CardActions verdict={result.verdict} own={own} onDismiss={onDismiss} />
@@ -240,13 +240,33 @@ function EntryCard({ entry }: { entry: ScanStripEntry }) {
   );
 }
 
-/** The write's own tone wins (a refused pack is red even if the read said Packing), except over the read's red. */
+type Verdict = SmartScanResult["verdict"];
+
+/** An entry is about a tag when it carries it (`tag`: an item's NAME is all most entries say) or prints it. */
+const isFor = (e: ScanStripEntry, tag: string) => e.tag === tag || e.text.includes(tag);
+
+/**
+ * The pipeline's own entry for THIS scan (its tone says what the write did; Undo / Add are its own closures). An offer to
+ * add shows only while the read agrees the item isn't on the job (never on a unit that can't go out), and an add that
+ * was undone is over.
+ */
+function ownEntry(latest: ScanStripEntry | null, tag: string, verdict: Verdict): ScanStripEntry | null {
+  if (!latest || !isFor(latest, tag)) return null;
+  const notOnJob = verdict.kind === "not_on_job";
+  if (latest.offer) return notOnJob ? latest : null;
+  return notOnJob && latest.undo ? null : latest;
+}
+
+/** The write's own tone wins (a refused pack is red even if the read said Packing), except over the read's red; an offer
+ *  nobody has taken yet has written nothing, so the read's tone stands. */
 function cardTone(read: CardTone, own: ScanStripEntry | null): CardTone {
-  if (!own || own.tone === "neutral" || read === "error") return read;
+  if (!own || own.offer === "new" || own.tone === "neutral" || read === "error") return read;
   return own.tone;
 }
 
-type Verdict = SmartScanResult["verdict"];
+/** The entry's words under the card's own, unless the card already says it. */
+const ownWords = (own: ScanStripEntry | null, detail: string | null): string | null =>
+  own && own.offer !== "new" && own.text !== detail ? own.text : null;
 
 function VerdictExtras({ verdict, onScan }: { verdict: Verdict; onScan: (tag: string) => void }) {
   if (verdict.kind === "blocked" && verdict.swaps.length > 0) return <SwapList swaps={verdict.swaps} onScan={onScan} />;
@@ -315,15 +335,12 @@ function CardActions({ verdict, own, onDismiss }: { verdict: Verdict; own: ScanS
   return (
     <div className="flex flex-wrap gap-2 empty:hidden">
       {undo && <Button variant="line" size="sm" onClick={() => void undo()}>Undo</Button>}
-      {action && <Button variant="line" size="sm" onClick={() => void action.onSelect()}>{actionWords(verdict, action.label)}</Button>}
+      {action && <Button variant="line" size="sm" onClick={() => void action.onSelect()}>{action.label}</Button>}
       {second && <Button variant="ghost" size="sm" onClick={() => void second.onSelect()}>{second.label}</Button>}
       {leaveOff && <Button variant="ghost" size="sm" onClick={onDismiss}>Leave it off</Button>}
     </div>
   );
 }
-
-/** The pipeline's `Add & prep` reads `Add as extra` on a not-on-this-job card (the mockup's words, the same write). */
-const actionWords = (verdict: Verdict, label: string) => (verdict.kind === "not_on_job" && label === "Add & prep" ? "Add as extra" : label);
 
 function PlaceText({ place }: { place: string }) {
   return (

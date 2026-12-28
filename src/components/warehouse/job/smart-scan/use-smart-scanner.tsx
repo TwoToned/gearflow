@@ -65,6 +65,8 @@ export function useSmartScanner(d: {
     setPrevHost(host);
     if (!host) setLastTag("");
   }
+  // This tag's own entry first: a saved scan waiting above it must not hide its buttons.
+  const latest = d.entries.find((e) => e.tag === lastTag) ?? d.entries[0] ?? null;
   const panel = stage ? (
     <SmartScanPanel
       orgId={d.orgId}
@@ -73,7 +75,7 @@ export function useSmartScanner(d: {
       projectName={d.projectName}
       stage={stage}
       lastTag={lastTag}
-      latest={d.entries[0] ?? null}
+      latest={latest}
       savedOffline={d.saved.filter((e) => e.state === "pending").length}
       runBar={d.runBar}
       tray={d.tray}

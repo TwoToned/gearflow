@@ -339,6 +339,7 @@ export const undoDeleteContainerNative = mutation({
       label: snapshot.label,
       description: snapshot.description ?? undefined,
       parentContainerId: parentOk ? parent.id : undefined,
+      internal: snapshot.internal === true,
       now,
       sortOrder: snapshot.sortOrder ?? undefined,
       lineageId: snapshot.lineageId ?? undefined,

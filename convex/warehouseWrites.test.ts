@@ -265,11 +265,26 @@ describe("ensureContainerOnProject", () => {
     const line = await lineById(t, r1.id);
     expect(line?.isContainerLineItem).toBe(true);
     expect(line?.prepContainer).toBe("C1");
+    expect(line?.internal).toBe(true); // a case the packer packs into is Internal from the start
     // Retry → same line, no duplicate.
     const r2 = await t.withIdentity(asUser(ORG)).mutation(api.warehouseWrites.ensureContainerOnProject, {
       orgId: ORG, projectId: "p1", assetId: "a1", modelId: "m1", containerName: "C1", now: NOW, actor: SPOOF,
     });
     expect(r2).toEqual({ id: r1.id, created: false });
+  });
+
+  test("a case made billable by hand stays billable when more gear is packed into it", async () => {
+    const t = makeT();
+    await seed(t);
+    const ensure = () => t.withIdentity(asUser(ORG)).mutation(api.warehouseWrites.ensureContainerOnProject, {
+      orgId: ORG, projectId: "p1", assetId: "a1", modelId: "m1", containerName: "C1", now: NOW, actor: SPOOF,
+    });
+    const { id } = await ensure();
+    await t.withIdentity(asUser(ORG)).mutation(api.lineItemInternalWrites.setInternalNative, {
+      orgId: ORG, projectId: "p1", target: "lines", ids: [id], internal: false, now: NOW, actor: SPOOF, auditId: "off1",
+    });
+    await ensure();
+    expect((await lineById(t, id))?.internal).toBeUndefined();
   });
 
   test("cross-org asset rejected", async () => {

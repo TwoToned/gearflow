@@ -20,7 +20,9 @@
  * Who reads: every client-facing reader asks `buildInternalIndex(...)` once per read, then `index.line(id)`;
  * nobody re-tests `line.internal` itself. Who writes: `convex/lineItemInternalWrites.ts` (and, for
  * warehouse adds, `convex/warehouseInternalWrites.ts`) are the ONLY
- * writers of the flag, and it uses `canBeMarkedInternal` to decide which lines may carry it.
+ * writers of the flag, and it uses `canBeMarkedInternal` to decide which lines may carry it. A packing case's own
+ * line is BORN Internal by each of its three inserts (`projectContainersWrites.insertContainerWithLine`,
+ * `warehouseOps.ensureContainerOnProjectCore`, `fulfillment.resolveOrCreateContainerByLabel`), never re-marked after.
  *
  * Pure and ctx-free so `src/` imports it directly.
  */

@@ -146,8 +146,8 @@ export async function carryRealityByLineage(
         // #1296 — an orphaned DEPLOYED container keeps its container flags on
         // the fresh unplanned line, or it would look like ordinary gear to
         // every isContainerLineItem exclusion (allocation, ROI, auto-status,
-        // PDF filters).
-        ...(isDeployedContainer ? { isContainerLineItem: true, containerId: line.containerId } : {}),
+        // PDF filters). Its own Internal flag (on for a packing case) comes too.
+        ...(isDeployedContainer ? { isContainerLineItem: true, containerId: line.containerId, internal: line.internal } : {}),
         createdAt: now,
         updatedAt: now,
       });

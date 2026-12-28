@@ -237,7 +237,7 @@ export interface LineRowData {
   cells?: Record<string, ReactNode>;
   /** Desktop: small controls after the title, flags and tags (the serial indicator, the discussion badge). Phone carries them in the row sheet. */
   titleExtras?: ReactNode;
-  /** Desktop: replaces the plain title text (an inline-editable name). `title` stays the accessible name. */
+  /** Desktop: replaces the plain title text (an inline-editable name), at its own width so tags and flags follow it. `title` stays the accessible name. */
   titleNode?: ReactNode;
   /**
    * An action row, not a record: one quiet text button across the row (`+ Add to Foh rig`, `Edit accessories ·

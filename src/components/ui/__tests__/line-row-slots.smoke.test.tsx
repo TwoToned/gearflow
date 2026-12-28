@@ -141,3 +141,31 @@ describe("child slots (Logistics crew)", () => {
     expect(visibleRowIds([{ section: { id: "s", title: "s" }, rows: data }])).toEqual(["j1", "c1"]);
   });
 });
+
+describe("a node title keeps its tags beside it (custom equipment lines)", () => {
+  const flagged: LineRowData[] = [
+    {
+      id: "x1",
+      kind: "gear",
+      title: "Assorted cable",
+      titleNode: <button type="button">Assorted cable</button>,
+      kindTag: { label: "Custom", tone: "neutral" },
+      flags: [{ label: "Internal", tone: "neutral" }],
+      facts: {},
+    },
+  ];
+
+  it.each([
+    ["desktop", false],
+    ["phone", true],
+  ])("%s: the title takes its own width, so nothing after it is pushed to the far edge", (_name, phone) => {
+    mobile.value = phone;
+    render(<List data={flagged} />);
+    const slot = screen.getByRole("button", { name: "Assorted cable" }).parentElement as HTMLElement;
+    // jsdom has no layout: an unconditional grow is what stretched the title across the column.
+    const classes = slot.className.split(/\s+/);
+    for (const stretch of ["flex-1", "grow", "w-full"]) expect(classes).not.toContain(stretch);
+    // A long name still truncates inside the column.
+    expect(classes).toContain("min-w-0");
+  });
+});

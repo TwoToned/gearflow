@@ -134,7 +134,8 @@ export function InlineEditableText({
         startEditing();
       }}
       className={cn(
-        "block max-w-full rounded-sm px-1 -mx-1 text-left",
+        // The cap allows for the -mx-1 bleed: at a plain 100% a slot sized to the words would cut the last few off.
+        "block max-w-[calc(100%+0.5rem)] rounded-sm px-1 -mx-1 text-left",
         truncate ? "truncate" : "break-words",
         !disabled && "cursor-text hover:bg-elev",
         saving && "opacity-60",

@@ -259,7 +259,9 @@ function Title({ row, linkRef, quiet }: { row: LineRowData; linkRef: React.Ref<H
   // A container (kit, group) is semibold and never quiet; a nested plain line is quieter than a top-level one.
   const container = !!rowContainer(row);
   const cls = cn("min-w-0 truncate text-ui-text", container ? "font-semibold text-ink" : quiet ? "font-normal text-ink-2" : "font-medium text-ink");
-  if (row.titleNode) return <span className="min-w-0 flex-1">{row.titleNode}</span>;
+  // A node title is as wide as its words, like a plain one, so the tag and flags sit beside it. Only while it is being
+  // edited does it grow, to a readable field, still with the tags beside it.
+  if (row.titleNode) return <span className="min-w-0 has-[input]:max-w-lg has-[input]:grow has-[input]:basis-60">{row.titleNode}</span>;
   return row.href ? (
     <Link ref={linkRef} href={row.href} className={cn(cls, "outline-none focus-visible:underline")}>
       {row.title}

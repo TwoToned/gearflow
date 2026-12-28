@@ -58,6 +58,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Tags on custom equipment lines sit beside the name again.** On a job's Equipment list, a custom line's `Custom`,
+  `Internal`, `Unpriced` and `Out` tags were pushed to the far right of the row.
 - **A fully de-prepped item no longer counts as prepped.** It kept its Prepped status with nothing packed, so an
   Internal item could not be removed from the job after de-prepping it.
 - **The scanner's card never showed its button to add gear to the job.** It looked for the asset tag in a message that

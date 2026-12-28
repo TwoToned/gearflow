@@ -96,6 +96,12 @@ type ModelArgs = {
 };
 
 /**
+ * The ONE place a model's name is tidied before it is checked, stored and logged: stray spaces at its ends are never
+ * meant, and here (not only in the form) an API caller gets the same name.
+ */
+const tidyName = <A extends { name: string }>(a: A): A => ({ ...a, name: a.name.trim() });
+
+/**
  * Mirrors `modelSchema`'s (src/lib/validations/model.ts) string-length + numeric
  * bounds — `v.string()`/`v.number()` only enforce type, not these business
  * constraints, so a browser-direct caller bypassing the client Zod parse would
@@ -186,7 +192,8 @@ async function logModel(ctx: MutationCtx, a: { orgId: string; actor: Actor; audi
 export const createNative = mutation({
   returns: v.object({ id: v.string() }),
   args: { id: v.string(), orgId: v.string(), ...modelFields, now: v.number(), actor: actorValidator, auditId: v.string() },
-  handler: async (ctx, a) => {
+  handler: async (ctx, args) => {
+    const a = tidyName(args);
     await assertWritesEnabled(ctx, "model");
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, a.orgId, "model", "create");
@@ -215,7 +222,8 @@ export const createNative = mutation({
 export const updateNative = mutation({
   returns: v.object({ id: v.string() }),
   args: { id: v.string(), orgId: v.string(), ...modelFields, now: v.number(), actor: actorValidator, auditId: v.string() },
-  handler: async (ctx, a) => {
+  handler: async (ctx, args) => {
+    const a = tidyName(args);
     await assertWritesEnabled(ctx, "model");
     await enforceBrowserWriteLimit(ctx);
     await requireOrgPermission(ctx, a.orgId, "model", "update");
@@ -369,14 +377,15 @@ export const duplicateNative = mutation({
     if (!src || src.organizationId !== a.orgId) throw new ConvexError("Model not found");
     const dup = await ctx.db.query("models").withIndex("by_cuid", (q) => q.eq("id", a.id)).first();
     if (dup) throw new ConvexError("Model already exists");
-    let name = `${src.name} (copy)`.slice(0, 200);
+    let name = `${src.name.trim()} (copy)`.slice(0, 200).trim();
     if (a.fields) {
+      const fields = tidyName(a.fields);
       // The sheet's edited values: the same bounds and FK org-checks as a create, never trusted from the form.
-      assertModelFields(a.fields);
-      if (a.fields.categoryId) await assertRefInOrg(ctx, "categories", a.fields.categoryId, a.orgId);
-      if (a.fields.defaultTestProfileId) await assertRefInOrg(ctx, "testProfiles", a.fields.defaultTestProfileId, a.orgId);
-      name = a.fields.name;
-      await ctx.db.insert("models", { id: a.id, organizationId: a.orgId, ...toDoc(a.fields), isActive: true, createdAt: a.now, updatedAt: a.now });
+      assertModelFields(fields);
+      if (fields.categoryId) await assertRefInOrg(ctx, "categories", fields.categoryId, a.orgId);
+      if (fields.defaultTestProfileId) await assertRefInOrg(ctx, "testProfiles", fields.defaultTestProfileId, a.orgId);
+      name = fields.name;
+      await ctx.db.insert("models", { id: a.id, organizationId: a.orgId, ...toDoc(fields), isActive: true, createdAt: a.now, updatedAt: a.now });
     } else {
       // Not copied: the SKU (names one model) and the new-stock sale POOL (`saleStockQuantity`, `reorderLevel`):
       // a copy starts with no pool, never phantom stock. `image` / `images` URLs are shared, which is fine:

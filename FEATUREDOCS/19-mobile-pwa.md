@@ -475,7 +475,7 @@ input (keyboard wedge, Enter submits) plus the existing `ScanButton` camera trig
 camera still opens from a user gesture through the one WASM engine; it adds the active
 target (`Packing into → LX-04 ▾`) and the mode words `Prep as I scan · Check only`.
 `ScanStrip` lists the last scans by tone (success with Undo, warning with Run check, error
-with Add & prep, neutral saved on device · syncing). The strip's Undo is the exact
+with Add as internal item, neutral saved on device · syncing). The strip's Undo is the exact
 `scanUndo` closure from `announceWarehouseWrite`. The single pipeline that feeds them
 (`useDurableScanIntake` → result → `announceWarehouseWrite`) is Phase 3. The legacy
 `ScanHistoryStrip` is deleted (Phase 16): its last consumers moved to these.

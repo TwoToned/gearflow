@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Add scanned gear as an internal item.** While picking, scan something the job doesn't ask for, or already has all
+  of, and the scanner's card now has `Add as internal item` beside `Leave it off`. One tap puts that exact unit on the
+  job and packs it, off the quote and the invoice, with Undo. A unit booked on another job for the same dates is refused.
 - **Use your phone as a scanner for a laptop window.** On the warehouse job, the floor and the Scan page, the new
   phone button shows a QR. Scan it with a phone signed in to the same company, allow the phone on the laptop, and
   every scan from the phone lands in that laptop window as if you scanned it there, with the result shown back on the
@@ -51,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The scanner's card never showed its button to add gear to the job.** It looked for the asset tag in a message that
+  only held the item's name, so the camera offered nothing but `Leave it off`.
 - **Security: `mysql2` moved to 3.27.0** (GHSA-f763-mv98-7rv9, SQL injection under
   `NO_BACKSLASH_ESCAPES`, high). It only arrives through better-auth's optional MySQL adapter
   and prisma's dev tooling, and RVLT Flow runs on Postgres, so no running code path used it;

@@ -1312,7 +1312,7 @@ drag-and-drop wraps rows in sortable shells (`equipment-list-dnd.tsx`, drop reso
   ITEMIZED -> KIT_PRICE sets the kit price to the members' `lineTotal` sum and clears member prices. Refused on a pricing-locked job;
   the Undo (`undoKitPricingModeNative`) reads the forward audit row and refuses after any later edit to a touched field.
   New row furniture: `LineRowData.link` (an action row: `+ Add to <group>`, the accessories footer) and `titleNode` (custom-line
-  inline name); `Rename` and `Comment` are menu verbs; a group member has a `shown / hidden` eye (the existing `showInGroupOnDocs`).
+  inline name, as wide as its words so the tags sit beside it like any other line; it grows only while it is being edited); `Rename` and `Comment` are menu verbs; a group member has a `shown / hidden` eye (the existing `showInGroupOnDocs`).
   Not built: sale New stock / From fleet switch, kit-member ⋯ + qty, group `Charge as extra`.
 - **The row (UX fidelity, slice B1).** Columns are select · Item · Availability · Qty · Unit · [Cost · Margin under `Show cost
   & margin`] · Total · ⋯ (`equipmentColumns`): no Stage column (the stage is a dot-word in the Item cell) and no Disc. column

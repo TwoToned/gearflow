@@ -3,32 +3,6 @@
 import { Button } from "@/components/ui/button";
 import { PromptFrame, type PromptVariant } from "@/components/warehouse/prompt-frame";
 
-/** "Add to job?" for a scanned asset that is not on the job (adds it, then preps it). */
-export function AddToJobDialog({
-  assetName, pending, onCancel, onAdd, variant = "dialog",
-}: {
-  assetName: string | undefined;
-  pending: boolean;
-  onCancel: () => void;
-  onAdd: () => void;
-  variant?: PromptVariant;
-}) {
-  return (
-    <PromptFrame
-      variant={variant}
-      title="Add to job?"
-      description={<><span className="font-medium text-ink">{assetName}</span> is not on this project. Add it and prep it? It is added as Internal gear (not billed).</>}
-      onDismiss={onCancel}
-      footer={
-        <>
-          <Button variant="line" size="sm" onClick={onCancel}>Leave it off</Button>
-          <Button size="sm" disabled={pending} loading={pending} onClick={onAdd}>Add &amp; prep</Button>
-        </>
-      }
-    />
-  );
-}
-
 /** A sealed case scanned as the active case: unseal it (its own write and audit row) and pack into it, or leave it. */
 export function UnsealCasePrompt({
   label, pending, onUnseal, onCancel, variant = "dialog",

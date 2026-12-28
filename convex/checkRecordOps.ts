@@ -332,16 +332,19 @@ async function deprepItemInner(
     }
   }
 
+  // With no units left the rollup keeps the line's CURRENT status, so a fully de-prepped line would stay PREPPED (and
+  // read as started). Units still packed derive it straight back.
+  const reset = { prepStatus: "PENDING" as const, updatedAt: a.now, ...(line.status === "PREPPED" ? { status: "CONFIRMED" as const } : {}) };
   // Clear legacy line.assetId (kit children excepted).
   if (!line.isKitChild && line.assetId) {
     const fresh = await lineByCuid(ctx, a.lineItemId);
     if (fresh) {
       const { _id, _creationTime, assetId: _a, ...rest } = fresh;
-      await ctx.db.replace(_id, { ...rest, prepStatus: "PENDING", updatedAt: a.now });
+      await ctx.db.replace(_id, { ...rest, ...reset });
     }
   } else {
     const fresh = await lineByCuid(ctx, a.lineItemId);
-    if (fresh) await ctx.db.patch(fresh._id, { prepStatus: "PENDING", updatedAt: a.now });
+    if (fresh) await ctx.db.patch(fresh._id, reset);
   }
   await syncLineItemRollup(ctx, a.lineItemId);
 }

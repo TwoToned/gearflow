@@ -19,6 +19,13 @@ export interface ScanStripEntry {
    */
   tone: "success" | "warning" | "error" | "neutral" | "info";
   text: string;
+  /** The scanned tag, on an entry whose own buttons the scanner's live card must show for that tag. */
+  tag?: string;
+  /**
+   * The action adds the scanned item to the job: `new` = nothing tried yet (the card's own words already say why),
+   * `again` = the add was refused and can be retried (`text` says why).
+   */
+  offer?: "new" | "again";
   /** Muted secondary text, e.g. a relative time or serial. */
   detail?: string;
   /**
@@ -29,7 +36,7 @@ export interface ScanStripEntry {
    * reverse mutation. Omit once the toast window has passed.
    */
   undo?: () => void | Promise<void>;
-  /** Warning → `Run check`; error → `Add & prep`. */
+  /** Warning → `Run check`; error → `Add as internal item`. */
   action?: { label: string; onSelect: () => void | Promise<void> };
   /** A second, quieter choice after `action`, e.g. `Discard` on a saved scan that needs review. */
   secondaryAction?: { label: string; onSelect: () => void | Promise<void> };

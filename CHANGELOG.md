@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Add scanned gear as an internal item.** While picking, scan something the job doesn't ask for, or already has all
+  of, and the scanner's card now has `Add as internal item` beside `Leave it off`. One tap puts that exact unit on the
+  job and packs it, off the quote and the invoice, with Undo. A unit booked on another job for the same dates is refused.
 - **Use your phone as a scanner for a laptop window.** On the warehouse job, the floor and the Scan page, the new
   phone button shows a QR. Scan it with a phone signed in to the same company, allow the phone on the laptop, and
   every scan from the phone lands in that laptop window as if you scanned it there, with the result shown back on the
@@ -51,6 +54,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A fully de-prepped item no longer counts as prepped.** It kept its Prepped status with nothing packed, so an
+  Internal item could not be removed from the job after de-prepping it.
+- **The scanner's card never showed its button to add gear to the job.** It looked for the asset tag in a message that
+  only held the item's name, so the camera offered nothing but `Leave it off`.
 - **A stray space in a name no longer freezes the page.** Opening a model, job, client, supplier, location or other
   record whose name began or ended with a space, or had two in a row, locked up the tab until it was reloaded. The page
   now opens normally, and spaces at the ends of a model's name are removed when it is saved.

@@ -57,6 +57,8 @@ export function useDurableScans(deps: {
     if (result.type === "kit_member") refuseKitMember(result as { assetId: string | null; kitId: string | null; assetName: string; refuseText?: string }, "prep", lineItems, gates);
     if (result.type === "asset_child") throw new Error("Accessory: scan its parent barcode. Saved for review.");
     if ("borrowFromKit" in result && result.borrowFromKit) throw new ReviewScanError("Kit unit: confirm taking it from its kit on the job list.");
+    // Online by now: scanning it again offers `Add as internal item`; nothing is added by a replay on its own.
+    if (result.reason === "not_on_project") throw new Error("Not needed on this job. Discard this and scan it again to add it as an internal item.");
     if (result.reason) throw new Error(result.reason);
   };
 

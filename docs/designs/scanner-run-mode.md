@@ -133,7 +133,8 @@ the chip; the user's choice is remembered for them (§6b) until they change it b
 
 ## 6. The other interrupts, as cards
 
-- **Not on this job**: card `Add SPK-09 to this job? [Add & prep] [Leave it off]` (today's `Add as extra`).
+- **Not on this job / Not needed**: no question. The verdict card's own `[Add as internal item] [Leave it off]` adds and
+  packs the unit in one tap, with Undo (2026-12-28; it replaced the `Add to job?` card).
 - **Borrow from a kit**: card `Take it from kit K-3? [Borrow] [No]`, and the remember-n becomes a run setting.
 - **Bulk bin count**: card with a − n + stepper, defaulting to what is outstanding.
 - **Return condition**: on Out, the run bar's third chip becomes `Condition: Good ▾` (Good / Damaged / Missing + note),
@@ -155,7 +156,6 @@ Decoding pauses only when the next scan's meaning depends on the answer:
 | `Now` / `At the end` question | Yes | It decides what every later scan does. |
 | New case, waiting for its tag | No, the next read IS the answer | The next decode becomes the case's tag. |
 | `Unseal and pack` | Yes | The pack is on hold until you choose. |
-| Not on this job (`Add & prep`) | Yes | A repeat scan of the same tag would ask again. |
 | `Move to LX-04?` (Prepped) | Yes | You are holding that unit. |
 | Accessory choice (Ask), borrow from kit, bin count | No | Queued; the item itself is already handled or held. |
 | Deploy-gate reason | No | Queued; nothing moves until answered. |

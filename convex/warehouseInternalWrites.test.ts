@@ -62,6 +62,24 @@ const seedKit = (t: T) => t.run(async (ctx) => {
 });
 const kitMembers = (t: T, parentId: string) =>
   t.run(async (ctx) => ctx.db.query("projectLineItems").withIndex("by_parentLineItemId", (q) => q.eq("parentLineItemId", parentId)).collect());
+/** Job p1 gets dates, and serial a1 is booked on job p2 inside them. */
+const seedBookedElsewhere = (t: T) => t.run(async (ctx) => {
+  const DAY = 86_400_000;
+  const p1 = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", "p1")).first();
+  await ctx.db.patch(p1!._id, { rentalStartDate: NOW, rentalEndDate: NOW + 3 * DAY });
+  await ctx.db.insert("projects", { id: "p2", organizationId: ORG, projectNumber: "P2", name: "Other", status: "CONFIRMED", isTemplate: false, liveVersionId: "v2", rentalStartDate: NOW + DAY, rentalEndDate: NOW + 2 * DAY, createdAt: NOW, updatedAt: NOW });
+  await ctx.db.insert("projectVersions", { id: "v2", organizationId: ORG, projectId: "p2", number: 1, contentState: "ready", createdAt: NOW, createdById: "u" });
+  await ctx.db.insert("assets", { id: "a1", organizationId: ORG, modelId: "m1", assetTag: "A-1", status: "AVAILABLE", condition: "GOOD", isActive: true, createdAt: NOW, updatedAt: NOW });
+  await ctx.db.insert("projectLineItems", {
+    id: "other", organizationId: ORG, projectId: "p2", versionId: "v2", lineageId: "other", type: "EQUIPMENT", modelId: "m1", assetId: "a1",
+    quantity: 1, sortOrder: 0, status: "CONFIRMED", isKitChild: false, createdAt: NOW, updatedAt: NOW,
+  } as never);
+});
+const scanAdd = (t: T, assetId: string, modelId = "m1") =>
+  t.withIdentity(asUser).mutation(api.warehouseWrites.quickAddAndCheckOut, { orgId: ORG, projectId: "p1", modelId, assetId, quantity: 1, now: NOW, actor: ACTOR });
+const scanCard = (t: T, value: string) =>
+  t.withIdentity(asUser).query(api.smartScan.lookup, { orgId: ORG, projectId: "p1", value, mode: "pick" });
+const SERVICE = { subject: "gearflow-service", svc: true };
 const MONEY = ["unitPrice", "lineTotal", "discount", "discountMode", "taxRate"] as const;
 
 describe("warehouse internal writes", () => {
@@ -176,21 +194,58 @@ describe("warehouse internal writes", () => {
     expect((await lines(t)).length).toBe(2);
   });
 
+  test("scan-add refuses a serial booked on an overlapping job, and leaves no line", async () => {
+    const t = makeT();
+    await seed(t, "warehouse");
+    await seedBookedElsewhere(t);
+    await expect(scanAdd(t, "a1")).rejects.toMatchObject({ data: { code: "ASSET_DOUBLE_BOOKED" } });
+    expect((await lines(t)).filter((l) => l.projectId === "p1").map((l) => l.id)).toEqual(["billed"]);
+  });
+
+  test("a unit beyond what the job asks for: the card says so, the add packs THAT unit as Internal, and the billed line is untouched", async () => {
+    const t = makeT();
+    await seed(t, "warehouse");
+    // The job asks for 2 and has both.
+    await t.run(async (ctx) => {
+      const l = await ctx.db.query("projectLineItems").withIndex("by_cuid", (q) => q.eq("id", "billed")).first();
+      await ctx.db.patch(l!._id, { assignedQuantity: 2, packedQuantity: 2 });
+    });
+    expect((await scanCard(t, "S-3")).verdict).toMatchObject({ kind: "not_on_job", reason: "full" });
+
+    const { id } = await scanAdd(t, "s3");
+    await t.withIdentity(SERVICE).mutation(api.checkRecordOps.prepItem, { organizationId: ORG, projectId: "p1", lineItemId: id, assetId: "s3", now: NOW });
+
+    expect(await line(t, id)).toMatchObject({ internal: true, quantity: 1, prepStatus: "PACKED" });
+    const units = await t.run(async (ctx) => ctx.db.query("projectLineItemUnits").withIndex("by_lineItemId", (q) => q.eq("lineItemId", id)).collect());
+    expect(units.map((u) => [u.assetId, u.prepStatus])).toEqual([["s3", "PACKED"]]);
+    expect((await scanCard(t, "S-3")).verdict).toMatchObject({ kind: "already", state: "packed", lineItemId: id, done: 1, of: 1 });
+    expect(await line(t, "billed")).toMatchObject({ quantity: 2, lineTotal: 200, packedQuantity: 2 });
+  });
+
+  test("a model the job doesn't ask for: scan-add then its Undo (de-prep, then remove) leaves the job as it was", async () => {
+    const t = makeT();
+    await seed(t, "warehouse");
+    await t.run(async (ctx) => {
+      await ctx.db.insert("models", { id: "m2", organizationId: ORG, name: "Hazer", dailyRate: 50, createdAt: NOW, updatedAt: NOW });
+      await ctx.db.insert("assets", { id: "h1", organizationId: ORG, modelId: "m2", assetTag: "H-1", status: "AVAILABLE", condition: "GOOD", isActive: true, createdAt: NOW, updatedAt: NOW });
+    });
+    expect((await scanCard(t, "H-1")).verdict).toMatchObject({ kind: "not_on_job", reason: "model" });
+    const { id } = await scanAdd(t, "h1", "m2");
+    await t.withIdentity(SERVICE).mutation(api.checkRecordOps.prepItem, { organizationId: ORG, projectId: "p1", lineItemId: id, assetId: "h1", now: NOW });
+    expect((await scanCard(t, "H-1")).verdict).toMatchObject({ kind: "already", state: "packed" });
+
+    await t.withIdentity(SERVICE).mutation(api.checkRecordOps.deprepItems, { organizationId: ORG, projectId: "p1", ops: [{ lineItemId: id, quantity: 1 }], now: NOW });
+    expect(await line(t, id)).toMatchObject({ status: "CONFIRMED", prepStatus: "PENDING" });
+    await t.withIdentity(asUser).mutation(api.warehouseInternalWrites.removeInternalNative, { orgId: ORG, id, now: NOW, actor: ACTOR, auditId: "rs1" });
+    expect(await line(t, id)).toBeNull();
+    expect((await lines(t)).map((l) => l.id)).toEqual(["billed"]);
+    expect((await scanCard(t, "H-1")).verdict).toMatchObject({ kind: "not_on_job", reason: "model" });
+  });
+
   test("a serial booked on an overlapping job is refused ASSET_DOUBLE_BOOKED", async () => {
     const t = makeT();
     await seed(t, "warehouse");
-    const DAY = 86_400_000;
-    await t.run(async (ctx) => {
-      const p1 = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", "p1")).first();
-      await ctx.db.patch(p1!._id, { rentalStartDate: NOW, rentalEndDate: NOW + 3 * DAY });
-      await ctx.db.insert("projects", { id: "p2", organizationId: ORG, projectNumber: "P2", name: "Other", status: "CONFIRMED", isTemplate: false, liveVersionId: "v2", rentalStartDate: NOW + DAY, rentalEndDate: NOW + 2 * DAY, createdAt: NOW, updatedAt: NOW });
-      await ctx.db.insert("projectVersions", { id: "v2", organizationId: ORG, projectId: "p2", number: 1, contentState: "ready", createdAt: NOW, createdById: "u" });
-      await ctx.db.insert("assets", { id: "a1", organizationId: ORG, modelId: "m1", assetTag: "A-1", status: "AVAILABLE", condition: "GOOD", isActive: true, createdAt: NOW, updatedAt: NOW });
-      await ctx.db.insert("projectLineItems", {
-        id: "other", organizationId: ORG, projectId: "p2", versionId: "v2", lineageId: "other", type: "EQUIPMENT", modelId: "m1", assetId: "a1",
-        quantity: 1, sortOrder: 0, status: "CONFIRMED", isKitChild: false, createdAt: NOW, updatedAt: NOW,
-      } as never);
-    });
+    await seedBookedElsewhere(t);
     await expect(add(t, { assetId: "a1", quantity: 1 })).rejects.toMatchObject({ data: { code: "ASSET_DOUBLE_BOOKED" } });
     expect((await lines(t)).length).toBe(2);
   });

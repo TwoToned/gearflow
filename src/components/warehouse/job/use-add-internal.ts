@@ -105,12 +105,21 @@ export function useRemoveInternal(invalidate: () => void = () => {}) {
   const removeM = useMutation(api.warehouseInternalWrites.removeInternalNative);
   const { orgId, actor, canUndo } = useInternalIdentity();
   const [pending, setPending] = useState(false);
+  /** The write alone, no toast: the scan add's Undo (`useScanPrep.addInternal`) calls it inside its own announced Undo. */
+  const removeLine = useCallback(
+    async (lineId: string): Promise<void> => {
+      if (!orgId) throw new Error("No active organization");
+      await removeM({ orgId, id: lineId, now: Date.now(), actor: actor(), auditId: createId() }).catch((e: unknown) => { throw mapNativeWriteError(e); });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- actor() reads the live session each call
+    [orgId, removeM],
+  );
   const remove = useCallback(
     async (lineId: string, name: string): Promise<void> => {
       if (!orgId) return;
       setPending(true);
       try {
-        await removeM({ orgId, id: lineId, now: Date.now(), actor: actor(), auditId: createId() }).catch((e: unknown) => { throw mapNativeWriteError(e); });
+        await removeLine(lineId);
         invalidate();
         toast.success(`Removed ${name} from the job`);
       } catch (e) {
@@ -119,8 +128,7 @@ export function useRemoveInternal(invalidate: () => void = () => {}) {
         setPending(false);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- actor() reads the live session each call
-    [orgId, removeM, invalidate],
+    [orgId, removeLine, invalidate],
   );
-  return { remove, pending, canRemove: !!orgId && canUndo };
+  return { remove, removeLine, pending, canRemove: !!orgId && canUndo };
 }

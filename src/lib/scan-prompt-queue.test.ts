@@ -15,7 +15,7 @@ describe("scan prompt queue", () => {
   });
 
   it("Later sends the head to the back; remove drops one", () => {
-    const q = [p("1", "accessory"), p("2", "borrow"), p("3", "add")];
+    const q = [p("1", "accessory"), p("2", "borrow"), p("3", "unseal")];
     expect(later(q).map((x) => x.id)).toEqual(["2", "3", "1"]);
     expect(removePrompt(q, "2").map((x) => x.id)).toEqual(["1", "3"]);
     expect(bringToFront(q, "3").map((x) => x.id)).toEqual(["3", "1", "2"]);
@@ -25,7 +25,6 @@ describe("scan prompt queue", () => {
     expect(pauseReason([])).toBeNull();
     expect(pauseReason([p("1", "accessory")])).toBeNull();
     expect(pauseReason([p("1", "checkMode")])).toBe("answer");
-    expect(pauseReason([p("1", "add")])).toBe("answer");
     expect(pauseReason([p("1", "unseal")])).toBe("answer");
     // A blocking question parked behind the head does not pause.
     expect(pauseReason([p("1", "borrow"), p("2", "checkMode")])).toBeNull();

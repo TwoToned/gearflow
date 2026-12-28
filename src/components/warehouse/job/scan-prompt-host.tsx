@@ -2,7 +2,7 @@
 
 import type { PromptVariant } from "@/components/warehouse/prompt-frame";
 import { KitBorrowDialog, ScanAccessoryDialog, ScanCheckModeDialog } from "@/components/warehouse/scan-prep-dialogs";
-import { AddToJobDialog, RepackMovePrompt, UnsealCasePrompt } from "./add-to-job-dialog";
+import { RepackMovePrompt, UnsealCasePrompt } from "./case-prompts";
 import type { CaseScan } from "./use-case-scan";
 import type { Repack } from "./use-repack";
 import type { ScanPrep } from "./use-scan-prep";
@@ -68,16 +68,6 @@ function PromptBody({ prompt, scanPrep, caseScan, repack, variant }: {
           prompt={prompt.data}
           onDecide={(remember) => scanPrep.decideBorrow(prompt, remember)}
           onCancel={() => scanPrep.discardPrompt(prompt, prompt.data.assetName)}
-        />
-      );
-    case "add":
-      return (
-        <AddToJobDialog
-          variant={variant}
-          assetName={prompt.offer.assetName}
-          pending={scanPrep.quickAddMutation.isPending}
-          onCancel={() => scanPrep.discardPrompt(prompt, prompt.offer.assetName)}
-          onAdd={() => scanPrep.quickAddMutation.mutate(prompt)}
         />
       );
     case "unseal":

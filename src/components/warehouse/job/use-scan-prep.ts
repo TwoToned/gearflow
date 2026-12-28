@@ -5,9 +5,11 @@ import { toast } from "sonner";
 import { showError } from "@/lib/show-error";
 import { containerArgs } from "@/lib/warehouse-container-choice";
 import { transitionNeedsCheck, lineHasModelChecks } from "@/lib/warehouse-check-policy";
-import { announcePrepWrite } from "@/lib/warehouse-prep-announce";
+import { announcePrepWrite, type PrepDeprepOp } from "@/lib/warehouse-prep-announce";
+import { convexErrorMessage } from "@/lib/errors/convex-error-message";
+import { INTERNAL_LABEL } from "@/lib/vocabulary";
+import type { ScanPlan } from "@/lib/warehouse-scan-classify";
 import { pickNarrowing, type ScanAccessoryChoice } from "@/lib/scan-accessory-choice";
-import { useServerMutation } from "@/hooks/use-server-mutation";
 import type { ScanActOutcome } from "@/hooks/use-warehouse-scan";
 import type { useScanFeedback } from "@/hooks/use-scan-feedback";
 import { pullItem, prepItemDirect, prepItemsBatch, deprepItemsBatch } from "@/server/check-records";
@@ -15,12 +17,13 @@ import { rememberBorrow, rememberScanChoice, takeRememberedBorrow, takeRemembere
 import { bulkUnpackedRemaining, modelDisplayName, prepActionAvailability, scanAccessoryOptions, type LineItem } from "@/components/warehouse/warehouse-types";
 import type { ScanAccessoryDecision, ScanCheckMode } from "@/components/warehouse/scan-prep-dialogs";
 import type { CheckQueueItem, DirectCheckItem } from "./use-check-queue";
-import { promptKey, type AddOffer, type BorrowTarget, type PrepOpts, type PrepTarget, type ScanPrompt, type ScanPrompts } from "./use-scan-prompts";
+import { promptKey, type BorrowTarget, type PrepOpts, type PrepTarget, type ScanPrompt, type ScanPrompts } from "./use-scan-prompts";
 import type { CaseSelection } from "./use-case-selection";
 import type { CheckFlow, WarehouseWrites } from "./job-types";
 
 type Target = PrepTarget;
 type Opts = PrepOpts;
+type AddOffer = Extract<ScanPlan, { kind: "offerAdd" }>;
 type PromptOf<K extends ScanPrompt["kind"]> = Extract<ScanPrompt, { kind: K }>;
 type Feedback = ReturnType<typeof useScanFeedback>;
 
@@ -32,7 +35,7 @@ const identity = (li: LineItem | undefined) => ({
 
 /**
  * The To-pick scan writer: a scan resolves to one prep, held for a check form, queued for the "bulk after
- * scanning" batch, or routed through the accessories prompt. Also the "add to this job?" quick-add flow. Every question
+ * scanning" batch, or routed through the accessories prompt. Also `Add as internal item` (`addInternal`). Every question
  * it raises goes into the page's ONE prompt queue (`useScanPrompts`), so a fast second scan never replaces an open one.
  */
 export function useScanPrep(deps: {
@@ -43,8 +46,10 @@ export function useScanPrep(deps: {
   accessoryChoice?: ScanAccessoryChoice;
   /** The remembered check timing (`useScanRunSettings`); absent = this hook keeps its own, starting on `ask`. */
   checkTiming?: { mode: ScanCheckMode; onChange: (m: ScanCheckMode) => void };
+  /** Takes an Internal line off the job (`useRemoveInternal().removeLine`): the second half of `addInternal`'s Undo. Absent = no Undo. */
+  removeInternalLine?: (lineId: string) => Promise<void>;
 }) {
-  const { projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate, clearAccessoryVerification, scanInputRef, prompts, accessoryChoice = "ask", checkTiming } = deps;
+  const { projectId, lineItems, cases, checkFlow, warehouseWrites, scanFeedback, canUndoPrep, invalidate, clearAccessoryVerification, scanInputRef, prompts, accessoryChoice = "ask", checkTiming, removeInternalLine } = deps;
   const { selectedContainer, activeContainerId, ensureContainerIfNeeded } = cases;
   const { setCheckFormData, setCheckFormOpen, startCheckQueue, running: checkRunning, inRun, jumpToCheck } = checkFlow;
   const [ownCheckMode, setOwnCheckMode] = useState<ScanCheckMode>("ask");
@@ -55,8 +60,8 @@ export function useScanPrep(deps: {
   const scanFocus = () => scanInputRef.current?.focus();
   const nameOf = (target: Target, li: LineItem | undefined) => target.assetName || (li ? modelDisplayName(li) : "Asset");
 
-  const queueItem = (target: Target, name: string, opts: Opts): CheckQueueItem => {
-    const li = lineItems.find((l) => l.id === target.lineItemId);
+  /** `li`: the target's line, when the page's own list can't have it yet (a line this scan just added). */
+  const queueItem = (target: Target, name: string, opts: Opts, li = lineItems.find((l) => l.id === target.lineItemId)): CheckQueueItem => {
     return {
       ...identity(li), ...(target.assetTag ? { assetTag: target.assetTag } : {}), context: "PREP", assetName: name, lineItemId: target.lineItemId, assetId: target.assetId || li?.assetId || "",
       ...(opts.includeAccessoryIds ? { includeAccessoryIds: opts.includeAccessoryIds } : {}),
@@ -90,9 +95,9 @@ export function useScanPrep(deps: {
   };
 
   /** True when the scan was fully handled by a dialog/queue/batch; false when it should be prepped directly. */
-  const deferPrep = (target: Target, name: string, opts: Opts, needsCheck: boolean, mode: ScanCheckMode) => {
+  const deferPrep = (target: Target, name: string, opts: Opts, needsCheck: boolean, mode: ScanCheckMode, li?: LineItem) => {
     if (needsCheck && mode === "ask") { prompts.push({ kind: "checkMode", key: promptKey(target), target, opts, name }); return true; }
-    const q = queueItem(target, name, opts);
+    const q = queueItem(target, name, opts, li);
     // A check already on the form is never replaced: a second one waits in `n to check`.
     if (mode === "batch" || (needsCheck && checkRunning)) {
       setScanBatch((prev) => [...prev, { ...q, needsCheck }]);
@@ -249,40 +254,52 @@ export function useScanPrep(deps: {
       .catch((e) => showError(e, { fallbackTitle: "Prep failed" }));
   };
 
-  // Quick-add: an asset scanned that is not on the job. Adds it, then preps it (through a check form when its model has one).
-  const afterQuickAdd = (li: LineItem & { id: string }, assetName: string) => {
-    const hasChecks = transitionNeedsCheck("PREP", { hasCheckItems: lineHasModelChecks(li) });
-    if (hasChecks && li.modelId) {
-      pullItem(projectId, li.id).catch(() => {});
-      setCheckFormData({ context: "PREP", modelId: li.modelId, assetTag: li.asset?.assetTag || li.bulkAsset?.assetTag || "", assetName, lineItemId: li.id, assetId: li.assetId || "", bulkAssetId: li.bulkAssetId || undefined });
-      setCheckFormOpen(true);
-    } else {
-      prepItemDirect(projectId, li.id, li.assetId || undefined, undefined, selectedContainer || null, undefined, containerArgs(activeContainerId).containerId)
-        .then(() => { toast.success(`Added and prepped: ${assetName}`); invalidate(); })
-        .catch((e) => showError(e, { fallbackTitle: "Failed to prep" }));
-    }
-    scanFocus();
-  };
-  const quickAddMutation = useServerMutation({
-    mutationFn: async (prompt: PromptOf<"add">) => {
-      const { offer } = prompt;
-      const data = { modelId: offer.modelId, assetId: offer.assetId || undefined, bulkAssetId: offer.bulkAssetId || undefined, quantity: 1 };
-      await ensureContainerIfNeeded();
-      // quickAddCore inserts a bare line with no unit row, so it stays on the label-only path; the next prep step gets the real containerId.
-      return warehouseWrites.quickAddAndCheckOut(projectId, { ...data, prepContainer: selectedContainer || null });
-    },
-    onSuccess: (result, prompt) => {
-      const assetName = prompt.offer.assetName || "Asset";
-      prompts.resolve(prompt.id);
+  /** Packs a line `addInternal` just made. Undo takes it back off the job: the ordinary de-prep, then the line's own remove. */
+  const packAdded = async (line: LineItem, name: string) => {
+    await prepItemDirect(projectId, line.id, line.assetId || undefined, undefined, selectedContainer || null, undefined, containerArgs(activeContainerId).containerId);
+    scanFeedback.play("success", { label: name, outcome: `Added as ${INTERNAL_LABEL}` });
+    const takeOff = async (ops: PrepDeprepOp[]) => {
+      await deprepItemsBatch(projectId, ops);
+      await removeInternalLine?.(line.id);
       invalidate();
-      afterQuickAdd(result as unknown as LineItem & { id: string }, assetName);
-    },
-    onError: (e) => showError(e),
-  });
-  const offerAdd = (offer: AddOffer) => prompts.push({ kind: "add", key: offer.assetId ?? offer.bulkAssetId ?? offer.assetName, offer });
+    };
+    return announcePrepWrite({
+      doneTitle: `Added as ${INTERNAL_LABEL} and prepped: ${name}`, undoneTitle: `Undone — ${name} is off this job`,
+      reverse: [{ lineItemId: line.id, quantity: 1 }], canUndo: canUndoPrep && !!removeInternalLine, deprep: takeOff,
+    });
+  };
+
+  /**
+   * `Add as internal item` on a scan this job has no line left for (a model it doesn't ask for, or already has all of):
+   * the scanned unit goes on as its OWN Internal line (never quoted or billed; `quickAddAndCheckOut`), then packs like any
+   * pick scan: the active case, the run's check timing, the held batch. Rejects only when the add itself is refused, so
+   * the offer may be made again; once the line exists a pack that fails says so, and the next scan of the tag packs it.
+   */
+  const addInternal = async (offer: AddOffer, tag: string): Promise<ScanActOutcome> => {
+    const { name } = offer;
+    await ensureContainerIfNeeded();
+    const added = await warehouseWrites
+      .quickAddAndCheckOut(projectId, { modelId: offer.modelId, assetId: offer.assetId ?? undefined, bulkAssetId: offer.bulkAssetId ?? undefined, quantity: 1, prepContainer: selectedContainer || null })
+      .catch((e: unknown) => { throw new Error(convexErrorMessage(e, "Could not add to job")); });
+    const line = added as unknown as LineItem;
+    invalidate();
+    const target: Target = { lineItemId: line.id, assetId: offer.assetId, assetName: name, assetTag: tag };
+    const needsCheck = transitionNeedsCheck("PREP", { hasCheckItems: lineHasModelChecks(line) });
+    if (deferPrep(target, name, {}, needsCheck, scanCheckMode, line)) return { text: `Added as ${INTERNAL_LABEL}: ${name}, ${needsCheck ? "prep check to run" : "to pack with this batch"}`, tone: "warning" };
+    try {
+      const w = await packAdded(line, name);
+      invalidate();
+      return { text: `Added as ${INTERNAL_LABEL}: ${name}`, undo: w.scanUndo };
+    } catch (e) {
+      showError(e, { fallbackTitle: "Failed to prep" });
+      return { text: `Added as ${INTERNAL_LABEL}: ${name}, not prepped yet. Scan it again.`, tone: "warning" };
+    } finally {
+      scanFocus();
+    }
+  };
 
   return {
-    scanCheckMode, setScanCheckMode, scanBatch, setScanBatch, routeBorrow, decideBorrow, quickAddMutation, offerAdd,
+    scanCheckMode, setScanCheckMode, scanBatch, setScanBatch, routeBorrow, decideBorrow, addInternal,
     scanFocus, routeScanPrep, proceedScanPrep, decideScanAccessories, chooseCheckMode, discardPrompt, finishScanBatch, holdBack,
     /** Held scans that still need their check (the run bar's `n to check`). */
     toCheck: scanBatch.filter((b) => b.needsCheck).length,

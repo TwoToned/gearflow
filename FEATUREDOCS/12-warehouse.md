@@ -171,7 +171,18 @@ camera's slot (`shellPanel`), so either camera gives the same live card. Rules:
 - **It is a READ model, never a second pipeline.** Every decode goes to the page's existing scan path
   (`pick.scan.scan` / `movingScan` / `returnedScan`) unchanged; the panel's buttons only hand a tag back to
   that path (`Swap to AURA-06` is a scan of AURA-06), fire the newest strip entry's own `undo` / `action`
-  (`Add & prep` reads `Add as extra` on a not-on-this-job card), or move the page's stage.
+  (`Add as internal item`, below), or move the page's stage.
+- **`Add as internal item`** sits beside `Leave it off` when the job has no line left for the scanned unit: a model it
+  doesn't ask for (`Not on this job`) or already has all of (`Not needed`). One tap puts THAT unit on the job as its own
+  Internal line (`warehouseWrites.quickAddAndCheckOut`: never quoted or billed, the billed line is not touched) and packs
+  it like any pick scan: the active case, the run's check timing, the held batch (`useScanPrep.addInternal`). There is no
+  second question; Undo (toast, strip and card, one closure) de-preps the unit and removes the line. The write refuses a
+  unit booked on another job for these dates (`assertLineAvailable`, as every Internal add does), and the card never
+  offers it on a unit that can't go out. One scan adds once: taking the offer spends it, and only a refused add offers
+  again, with the reason. The entry carries the scanned `tag` (`ScanStripEntry.tag`), because its words hold only the
+  item's name; the card finds its own entry by that tag, even under a saved scan waiting above it. No signal: a tap adds
+  nothing and says so; a scan SAVED offline that turns out not to be needed is held with `scan it again to add it as an
+  internal item`, never added by the replay. Kits, kit members and accessories are not offered it.
 - **The card reads ONE lookup, `smartScan.lookup`** (`convex/smartScan.ts`, `warehouse` read, agent-reachable,
   `danger: low`), a subscription keyed on the last tag (no clock in the args), so it flips to `Packed · into
   LX-02` the moment the pipeline's write lands. It returns: the tag's identity and place; a verdict (`pack` ·
@@ -202,12 +213,12 @@ camera's slot (`shellPanel`), so either camera gives the same live card. Rules:
   `prep` only, so deploy/return receipts written before it still match. Check only never queues a write. The
   To pick strip shows saved prep scans above the live entries; the panel's banner counts them.
 - **The run: questions never mean closing the camera** (`docs/designs/scanner-run-mode.md`, Phase 1). Every
-  question a To pick scan raises (accessories, check timing, borrow from a kit, add to this job, unseal a case) goes
+  question a To pick scan raises (accessories, check timing, borrow from a kit, unseal a case) goes
   into the page's ONE prompt queue (`useScanPrompts`, pure rules in `src/lib/scan-prompt-queue.ts`), oldest first,
   so a fast second scan never replaces an open question (the old single slots did). The head renders through ONE
   body and two frames (`PromptFrame`): a dialog with the camera closed, a card in the panel with it open
   (`ScanPromptHost`; `n waiting` and `Later` on the card). Every answer calls the handler the dialog always called;
-  nothing new is written. **Pause smartly:** a blocking head (check timing, add to job, unseal) or 3 questions
+  nothing new is written. **Pause smartly:** a blocking head (check timing, unseal) or 3 questions
   waiting drops reads (never replayed) with a different sound, and the panel says `Paused · answer below`; the
   camera itself stays on. A re-asked unit brings its card to the front instead of a second card.
 - **Run bar: the Case chip** (To pick). The panel's `Case ▾` is the toolbar's own choice (`Planned` / `Loose` / a
@@ -251,7 +262,7 @@ camera's slot (`shellPanel`), so either camera gives the same live card. Rules:
   the SAME `returnCheck` the Out list's `Received scans save as` link sets, so a bad return never closes the camera.
   The bulk bin count (De-prep) is a card with a − n + stepper while the camera is open (`BinCountDialog` `variant`).
   The To pick Done card adds `Deploy all n` beside `Go to Prepped`: the Prepped stage's own `Deploy all` (the accessory
-  gate, as cards, included), nothing new behind it. Not on this job, borrow from a kit and the deploy gate's saved-scan
+  gate, as cards, included), nothing new behind it. Borrow from a kit and the deploy gate's saved-scan
   review were already cards (Phases 1 and 3).
 - **Remembering the run** (the plan's Phase 5). The Checks chip and the Accessories chip are remembered per member per org
   in `userScanPreferences` (one row, ids from the verified token; `convex/userScanPreferences.ts`, `get` / `setNative`,
@@ -1193,4 +1204,4 @@ The server side of a borrow (guard, refusal codes, deploy refusal, return locati
 
 To pick has a `+ Add internal` verb beside `Prep` (shown to `warehouse:check_out` or `project:manage_line_items`, the write's own OR gate). It opens `AddInternalDialog` (a bottom sheet on a phone): a model or kit from the Equipment tab's own catalogue reads (`search.models` / `search.kits`), or a free-text custom item, a quantity (a kit is 1) and, when the job has any, a select of its **Internal categories only** (`warehouseDetail.bundle.internalCategories`; the default is the server's first Internal category). The one write is `warehouseInternalWrites.addInternalNative` through `use-add-internal.ts`; its toast is `announceWarehouseWrite` and its Undo is the exact `undoAddInternalNative` (ids only). A serial or bin cannot be chosen here yet (the search returns models and kits only). A refusal shows the server's message (`INTERNAL_SECTION_MIXED`, `ASSET_DOUBLE_BOOKED`, `INSUFFICIENT_STOCK`...).
 
-An Internal row is DERIVED, never stored on the warehouse side: the bundle's `internalLineIds` is `buildInternalIndex` over the live version's lines, groups and categories (own flag, group, category, kit parent); the page stamps `LineItem.internal` from it and prints a muted `Internal` word in the tag column (the phone's sub-line and row sheet too). The row ⋯ of an Internal top-level row offers `Remove from job…` (red, confirmed, **no Undo**: `removeInternalNative`, refused once anything is picked, prepped or out). The scan-to-add prompt says the gear is added as Internal (not billed).
+An Internal row is DERIVED, never stored on the warehouse side: the bundle's `internalLineIds` is `buildInternalIndex` over the live version's lines, groups and categories (own flag, group, category, kit parent); the page stamps `LineItem.internal` from it and prints a muted `Internal` word in the tag column (the phone's sub-line and row sheet too). The row ⋯ of an Internal top-level row offers `Remove from job…` (red, confirmed, **no Undo**: `removeInternalNative`, refused once anything is picked, prepped or out). A scan of gear the job has no line left for offers `Add as internal item` (see "Smart scanner").

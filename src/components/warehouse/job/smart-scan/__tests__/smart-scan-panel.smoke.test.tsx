@@ -4,7 +4,7 @@
 // scan pipeline as a plain tag, fires the strip entry's own Undo, and its mode chip menu actually OPENS.
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { SmartScanResult } from "@/lib/smart-scan-card";
 
@@ -76,6 +76,61 @@ describe("SmartScanPanel", () => {
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(undo).toHaveBeenCalledTimes(1);
     Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+  });
+
+  describe("Add as internal item", () => {
+    const identity = { tag: "P2-3", name: "P2 Headphone Amp", kind: "asset" as const, place: null };
+    const rest = { progress, nextUp, pickList: nextUp, short: null, truncated: false };
+    // The pipeline's entry says the item's NAME, never its tag: the card must match it by the tag it carries.
+    const offer = (onSelect = vi.fn()) => ({ id: "e", tone: "error" as const, text: "P2 Headphone Amp is not on this job", tag: "P2-3", offer: "new" as const, action: { label: "Add as internal item", onSelect } });
+
+    it.each([
+      ["the job already has every one it asks for", "full" as const, "Not needed", "This job already has every one it asks for."],
+      ["the job doesn't ask for the model", "model" as const, "Not on this job", "This job doesn't ask for it."],
+    ])("%s: the card offers it beside Leave it off", async (_name, reason, kicker, detail) => {
+      const user = userEvent.setup();
+      const add = vi.fn();
+      RESULT = { identity, verdict: { kind: "not_on_job", reason, asks: null, suggestion: null }, ...rest };
+      const props = renderPanel({ lastTag: "P2-3", latest: offer(add) });
+      expect(screen.getByText(kicker)).toBeTruthy();
+      expect(screen.getByText(detail)).toBeTruthy();
+      // An untaken offer adds no second reason to the card.
+      expect(screen.queryByText("P2 Headphone Amp is not on this job")).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Add as internal item" }));
+      expect(add).toHaveBeenCalledTimes(1);
+      await user.click(screen.getByRole("button", { name: "Leave it off" }));
+      expect(props.onDismiss).toHaveBeenCalled();
+    });
+
+    it("a refused add shows its reason and can be tried again", () => {
+      RESULT = { identity, verdict: { kind: "not_on_job", reason: "full", asks: null, suggestion: null }, ...rest };
+      renderPanel({ lastTag: "P2-3", latest: { ...offer(), offer: "again", text: "Your role can't do that" } });
+      expect(screen.getByText("Your role can't do that")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Add as internal item" })).toBeTruthy();
+    });
+
+    it("a unit that can't go out is never offered, nor is another tag's offer", () => {
+      RESULT = { identity, verdict: { kind: "blocked", block: { kind: "out_elsewhere", detail: "#2 Tour" }, words: "Booked on #2 Tour.", wanted: false, swaps: [] }, ...rest };
+      renderPanel({ lastTag: "P2-3", latest: offer() });
+      expect(screen.queryByRole("button", { name: "Add as internal item" })).toBeNull();
+      cleanup();
+      RESULT = { identity: { ...identity, tag: "P2-4" }, verdict: { kind: "not_on_job", reason: "full", asks: null, suggestion: null }, ...rest };
+      renderPanel({ lastTag: "P2-4", latest: offer() });
+      expect(screen.queryByRole("button", { name: "Add as internal item" })).toBeNull();
+    });
+
+    it("once added the card shows Packed with Undo; undone, it is a plain not-needed card again", () => {
+      const added = { id: "e2", tone: "success" as const, text: "Added as Internal: P2 Headphone Amp", tag: "P2-3", undo: vi.fn() };
+      RESULT = { identity, verdict: { kind: "already", state: "packed", lineItemId: "l9", lineName: "P2 Headphone Amp", caseLabel: null, done: 1, of: 1 }, ...rest };
+      renderPanel({ lastTag: "P2-3", latest: added });
+      expect(screen.getByText("Added as Internal: P2 Headphone Amp")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
+      cleanup();
+      RESULT = { identity, verdict: { kind: "not_on_job", reason: "full", asks: null, suggestion: null }, ...rest };
+      renderPanel({ lastTag: "P2-3", latest: added });
+      expect(screen.queryByText("Added as Internal: P2 Headphone Amp")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    });
   });
 
   it("no signal: the job's last progress stays and the scan reads as saved on this phone", () => {

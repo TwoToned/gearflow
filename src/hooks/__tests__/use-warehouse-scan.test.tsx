@@ -70,14 +70,50 @@ describe("useWarehouseScan: one pipeline", () => {
     await act(async () => { await hook.result.current.scan("SM-1"); });
     expect(hook.result.current.entries[0]).toMatchObject({ text: "SM-1 not saved — needs signal" });
   });
-  it("a foreign tag offers Add & prep, which writes through the same guard", async () => {
-    const { deps, hook } = setup({ lookup: vi.fn().mockResolvedValue({ found: true, type: "serialized", reason: "not_on_project", modelId: "m", assetName: "X" }) });
-    await act(async () => { await hook.result.current.scan("X-1"); });
-    const e = hook.result.current.entries[0];
-    expect(e).toMatchObject({ tone: "error", action: { label: "Add & prep" } });
-    await act(async () => { await e.action!.onSelect(); });
-    expect(deps.addAndAct).toHaveBeenCalled();
-    expect(hook.result.current.entries[0].text).toBe("Added and prepped");
+  describe("gear the job has no line left for", () => {
+    const foreign = { lookup: vi.fn().mockResolvedValue({ found: true, type: "serialized", reason: "not_on_project", modelId: "m", assetId: "x1", assetName: "X" }) };
+    const offered = async (over: Partial<WarehouseScanDeps> = {}) => {
+      const s = setup({ ...foreign, ...over });
+      await act(async () => { await s.hook.result.current.scan(" X-1 "); });
+      return { ...s, entry: s.hook.result.current.entries[0] };
+    };
+    it("offers Add as internal item, carrying the scanned tag, and one tap adds and preps it with the write's own Undo", async () => {
+      const undo = vi.fn();
+      const { deps, hook, entry } = await offered({ addAndAct: vi.fn().mockResolvedValue({ text: "Added as Internal: X", undo }) });
+      expect(entry).toMatchObject({ tone: "error", tag: "X-1", offer: "new", action: { label: "Add as internal item" } });
+      await act(async () => { await entry.action!.onSelect(); });
+      expect(deps.addAndAct).toHaveBeenCalledWith(expect.objectContaining({ modelId: "m", assetId: "x1", name: "X" }), "X-1");
+      expect(hook.result.current.entries).toHaveLength(1);
+      expect(hook.result.current.entries[0]).toMatchObject({ tone: "success", text: "Added as Internal: X", tag: "X-1" });
+      expect(hook.result.current.entries[0].undo).toBe(undo);
+      expect(hook.result.current.entries[0].offer).toBeUndefined();
+    });
+    it("one scan adds once, however often the button is tapped", async () => {
+      const { deps, entry } = await offered();
+      await act(async () => { await Promise.all([entry.action!.onSelect(), entry.action!.onSelect()]); });
+      await act(async () => { await entry.action!.onSelect(); });
+      expect(deps.addAndAct).toHaveBeenCalledTimes(1);
+    });
+    it("a refused add says why and offers again", async () => {
+      const addAndAct = vi.fn().mockRejectedValueOnce(new Error("This asset is booked on P2")).mockResolvedValue({ text: "Added as Internal: X" });
+      const { hook, entry } = await offered({ addAndAct });
+      await act(async () => { await entry.action!.onSelect(); });
+      expect(hook.result.current.entries).toHaveLength(1);
+      expect(hook.result.current.entries[0]).toMatchObject({ tone: "error", text: "This asset is booked on P2", offer: "again", tag: "X-1" });
+      await act(async () => { await hook.result.current.entries[0].action!.onSelect(); });
+      expect(addAndAct).toHaveBeenCalledTimes(2);
+    });
+    it("no signal: nothing is tried and the offer stays", async () => {
+      let offline = false;
+      const { deps, hook, entry } = await offered({ isOffline: () => offline });
+      offline = true;
+      await act(async () => { await entry.action!.onSelect(); });
+      expect(deps.addAndAct).not.toHaveBeenCalled();
+      expect(hook.result.current.entries[0]).toMatchObject({ text: "X not added — needs signal", action: { label: "Add as internal item" } });
+      offline = false;
+      await act(async () => { await hook.result.current.entries[0].action!.onSelect(); });
+      expect(deps.addAndAct).toHaveBeenCalledTimes(1);
+    });
   });
   it("keeps the last five, newest first", async () => {
     const { hook } = setup();

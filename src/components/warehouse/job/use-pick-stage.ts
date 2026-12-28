@@ -120,10 +120,7 @@ export function usePickStage(deps: {
     act: (p) => scanPrep.routeScanPrep({ lineItemId: p.lineItemId, assetId: p.assetId, assetName: p.name, assetTag: p.tag }),
     borrow: (p) => scanPrep.routeBorrow({ lineItemId: p.lineItemId, assetId: p.assetId, assetName: p.name, kitTag: p.kitTag }),
     describe: (p) => ({ text: `${p.name}: on this job (check only, nothing prepped)`, tone: "neutral" }),
-    addAndAct: async (offer) => {
-      scanPrep.offerAdd({ assetName: offer.name, modelId: offer.modelId, assetId: offer.assetId, bulkAssetId: offer.bulkAssetId, isBulk: offer.isBulk });
-      return { text: `Confirm adding ${offer.name} to this job`, tone: "neutral" };
-    },
+    addAndAct: scanPrep.addInternal,
     isOffline: () => typeof navigator !== "undefined" && !navigator.onLine,
     // Check only never writes, so it never queues a write either.
     saveOffline: capturePrepScan && dockMode !== "check" ? (tag) => capturePrepScan(tag, cases.activeContainerId) : undefined,

@@ -1,6 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { createId } from "@paralleldrive/cuid2";
 import type { MutationCtx } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
 import { requireOrgPermission, resolveActor } from "./lib/auth";
 import { assertWritesEnabled } from "./lib/writeGuard";
 import { enforceBrowserWriteLimit } from "./lib/rateLimiter";
@@ -9,6 +10,8 @@ import { assertStrLen, assertArrayMax } from "./lib/fieldGuards";
 import { writeActivityLog } from "./lib/audit";
 import { maybeAutoAdvanceProjectStatus, revertAutoAdvanceByAuditId, autoAdvanceFields } from "./lib/projectAutoStatus";
 import { assertProjectInOrg } from "./projectLineItems";
+import { assertLineAvailable } from "./lineItemWrites";
+import { getProjectWindow } from "./lib/projectWindow";
 import {
   checkinItemsCore,
   checkoutItemsCore,
@@ -78,9 +81,10 @@ const returnCond = v.union(v.literal("GOOD"), v.literal("DAMAGED"), v.literal("M
 
 // ─── FK / org-scope validation helpers (by_cuid is GLOBAL — must org-re-check) ────
 
-async function requireProjectInOrg(ctx: MutationCtx, projectId: string, orgId: string): Promise<void> {
+async function requireProjectInOrg(ctx: MutationCtx, projectId: string, orgId: string): Promise<Doc<"projects">> {
   const p = await ctx.db.query("projects").withIndex("by_cuid", (q) => q.eq("id", projectId)).first();
   if (!p || p.organizationId !== orgId) throw new ConvexError("Project not found");
+  return p;
 }
 
 async function requireLineInProject(ctx: MutationCtx, lineItemId: string, orgId: string, projectId: string): Promise<void> {
@@ -1453,9 +1457,14 @@ export const quickAddAndCheckOut = mutation({
     await assertNoBlockingCommentsInMutation(ctx, a.orgId, a.projectId, { actionLabel: "check out items" });
 
     // ★ FK hardening — every client id org-validated before the trusting core runs.
-    await requireProjectInOrg(ctx, a.projectId, a.orgId);
+    const project = await requireProjectInOrg(ctx, a.projectId, a.orgId);
     await assertModelInOrg(ctx, a.modelId, a.orgId);
-    if (a.assetId) await assertAssetInOrg(ctx, a.assetId, a.orgId);
+    if (a.assetId) {
+      await assertAssetInOrg(ctx, a.assetId, a.orgId);
+      // The scanned unit may not be booked on another job for these dates: the ONE check `addNative` and
+      // `addInternalNative` run (Internal gear is hard stock demand), and what the scanner's card calls "Can't go out".
+      await assertLineAvailable(ctx, { orgId: a.orgId, projectId: a.projectId, modelId: a.modelId, assetId: a.assetId, quantity: 1, window: getProjectWindow(project) });
+    }
     if (a.bulkAssetId) await assertBulkAssetInOrg(ctx, a.bulkAssetId, a.orgId);
 
     return quickAddCore(ctx, {

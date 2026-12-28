@@ -788,7 +788,7 @@ group's) → its kit/accessory parent. ONE predicate, `convex/lib/internalLine.t
 rows, `lineItemInternalWrites.setInternalNative` (ids-only `undoInternalNative`; `internal` is in `LINE_IMMUTABLE_ON_PATCH`); the
 add mutations take `internal?: boolean`, and the warehouse's `+ Add internal` is `warehouseInternalWrites` (Internal only, gate
 `warehouse:check_out` OR `project:manage_line_items`, the same `assertLineAvailable` as `addNative`, no overbook). Scan-to-add
-inserts Internal. Money is stripped at `loadTotalsBundle` (recalc / allocation) and `buildFinanceLines`; readiness, suggestedPrice,
+inserts Internal, and runs that same check on the scanned serial. Money is stripped at `loadTotalsBundle` (recalc / allocation) and `buildFinanceLines`; readiness, suggestedPrice,
 ROI and ITEMIZED kit totals skip it. Stock is UNCHANGED: Internal is HARD demand, no stock / availability / warehouse-stage reader
 learns the predicate. Quote, invoice and Client view omit it (`structureLineItems` `omitInternal`, reading the derived
 `DocumentLineItem.internal`); warehouse docs still list it.
@@ -1580,7 +1580,9 @@ once per click and adds no guard of its own; never derive a second reverse mutat
 - **The smart scanner (the dock camera's live panel) is a READ model, never a second pipeline.** Every decode
   goes to the page's own scan path; the card reads ONE lookup, `smartScan.lookup` (rules in the pure
   `convex/lib/smartScan.ts`: `assetScanBlock`, `checkoutLineFor`, `nearestFirst`); its buttons only re-scan a
-  tag (a swap), fire the strip entry's own `undo` / `action`, or change the stage. The panel is the one
+  tag (a swap), fire the strip entry's own `undo` / `action` (matched by `ScanStripEntry.tag`; most entries' words hold
+  only the item's name), or change the stage. `Add as internal item` (gear the job has no line left for) is that action:
+  one tap, no question, `useScanPrep.addInternal`. The panel is the one
   `CameraScannerDialog`'s `panel` slot, never a second camera. Offline To pick scans save durably as
   `scanIntake` op `prep` (replayed through `completeCheckAndPack` after the same `assetScanBlock`); the prep
   fingerprint adds the case, deploy/return fingerprints never change. FEATUREDOCS/12 "Smart scanner".

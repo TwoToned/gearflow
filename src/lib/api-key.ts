@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 import { getConvexClient } from "./convex-client";
 import { loadKeyOrgAndUser, shouldTouchLastUsed } from "./api-key-actor-cache";
-import { loadApiKeyLookup, noteApiKeyTouched } from "./api-key-lookup-cache";
+import { loadApiKeyLookup } from "./api-key-lookup-cache";
 import { api } from "../../convex/_generated/api";
 import { hasScope, isScopeGranted, parseScopes } from "../../convex/lib/scopes";
 import type { ActorContext } from "./actor-types";
@@ -209,8 +209,12 @@ export async function getApiKeyActorContext(
   // Convex and queued a mutation (p50 1.3 s) on every API/MCP request.
   const now = Date.now();
   if (shouldTouchLastUsed(key.lastUsedAt, now)) {
-    noteApiKeyTouched(tokenHash, now);
-    convex.mutation(api.apiKeys.touchLastUsed, { id: key.id }).catch(() => {});
+    // `key` is the one object the cache and every concurrent caller share, so
+    // stamping it here means a burst on one key writes once, not once per call.
+    key.lastUsedAt = now;
+    // Not queued: the shared client runs queued mutations one at a time, so this
+    // would hold up every other write the app is making.
+    convex.mutation(api.apiKeys.touchLastUsed, { id: key.id }, { skipQueue: true }).catch(() => {});
   }
 
   return {

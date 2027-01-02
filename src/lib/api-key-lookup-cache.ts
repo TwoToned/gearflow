@@ -104,12 +104,6 @@ export async function loadApiKeyLookup(
   return request;
 }
 
-/** Record a `lastUsedAt` stamp on the cached copy, so the per-minute touch throttle sees it. */
-export function noteApiKeyTouched(tokenHash: string, at: number): void {
-  const hit = state().cache.get(tokenHash);
-  if (hit) hit.lookup = { ...hit.lookup, key: { ...hit.lookup.key, lastUsedAt: at } };
-}
-
 function invalidateWhere(match: (lookup: ApiKeyLookup) => boolean): void {
   const st = state();
   st.generation += 1;

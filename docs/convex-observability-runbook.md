@@ -169,6 +169,13 @@ registered in Singapore, so app↔Convex (Sydney) is a long hop again: read "sho
   The same module therefore sends four `GET /version` every 30 s (no function runs, no data is read)
   to keep four connections in use. A longer key cache would not have helped: the next call in the
   request, `spendReadLimit`, would have paid for the new connection instead.
+- There was a second cause under the first. The slow key checks came in two kinds: 440 to 498 ms (a
+  new connection, above) and, every second 3-minute poll, 520 to 980 ms. The second kind is Convex
+  downloading our public key set again (`/api/auth/jwks`, fresh for 5 minutes) from the now distant
+  app before it can check a token. Convex's HTTP cache follows our `Cache-Control`, capped at 10
+  minutes by default, and does not re-fetch early for a key id it does not know, so a longer
+  `max-age` gains little and makes a key change slower. `src/lib/convex-auth-warm.ts` runs one small
+  service query every 30 s instead, so the download usually happens in the background.
 - The 30 Dec burst (up to 7 s) was a queue: `ConvexHttpClient` runs mutations one at a time and the
   service client is shared, so about 23 calls at once waited for each other's `touchLastUsed` (one
   per call, not one per key), `spendReadLimit` and `logRequest`. The first is now once per key and

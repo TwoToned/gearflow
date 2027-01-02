@@ -100,6 +100,11 @@ domain entity means adding a Convex table + `*Writes.ts` mutations, not a Prisma
   set only ever changes at bootstrap; no rotation is configured) and serves it
   with `Cache-Control: public, max-age=300, s-maxage=300, stale-while-revalidate=86400`
   from the `[...all]` auth route. All other auth routes pass through untouched.
+- **Convex's own copy of that key set is refreshed in the background (2027-01).**
+  Convex downloads `/api/auth/jwks` again once the 5 minutes are up, and the next
+  call waits for it. `src/lib/convex-auth-warm.ts` (started by `getConvexClient()`)
+  runs `systemFlags.getFlags` every 30 s so that call is usually not a real request.
+  Token and API key checks are unchanged. About 86,000 small Convex calls a month.
 - **The signing keyring is cached too (2026-12).** The jwt plugin read the whole
   `jwks` table on every signature (every `/api/auth/token`, service and agent
   token). Both signer instances (`auth.ts`, `convex-service-signer.ts`) pass

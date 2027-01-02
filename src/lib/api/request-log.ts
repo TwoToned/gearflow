@@ -38,7 +38,10 @@ export async function logApiRequest(entry: RequestLogEntry): Promise<void> {
       latencyMs: entry.latencyMs,
       requestId: entry.requestId ?? undefined,
       argsRedacted: redactArgs(entry.args),
-    });
+      // Not queued: the shared client runs queued mutations one at a time, so in
+      // a burst of API calls these rows held up the next calls' rate-limit check.
+      // Each is an independent insert, so they can't conflict with each other.
+    }, { skipQueue: true });
   } catch (err) {
     logger.warn("[api-request-log] failed to write log row", { error: err instanceof Error ? err.message : String(err) });
   }

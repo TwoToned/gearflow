@@ -1,5 +1,6 @@
 import { ConvexHttpClient } from "convex/browser";
 import { env } from "@/env";
+import { convexFetch } from "../convex-fetch";
 import { withConvexOpTiming } from "../convex-op-timing";
 import { mintAgentToken, type AgentTokenKey } from "./agent-token";
 
@@ -27,7 +28,7 @@ export async function createAgentConvexClient(
       "Convex is not configured — set CONVEX_SELF_HOSTED_URL (or NEXT_PUBLIC_CONVEX_URL).",
     );
   }
-  const client = withConvexOpTiming(new ConvexHttpClient(url));
+  const client = withConvexOpTiming(new ConvexHttpClient(url, { fetch: convexFetch }));
   client.setAuth(await mintAgentToken(key));
   return client;
 }

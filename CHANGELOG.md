@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Faster API calls.** Flow keeps its connection to the database open between calls instead of opening a new one
+  nearly every time, so connected apps, calendar feeds and quiet pages wait less. Many API calls arriving at once no
+  longer queue behind each other's bookkeeping.
 - **Cases added while packing are Internal from the start.** A case picked, scanned or typed in on the warehouse job, or
   added with `Add case` on the Packing tab, now lands on the job marked `Internal`, so nobody has to mark each one by
   hand. `Make it billable` still turns it off, and it stays off. Cases already on jobs are unchanged.

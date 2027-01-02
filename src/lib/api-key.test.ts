@@ -21,8 +21,8 @@ vi.mock("@/lib/convex-client", () => ({
       }
       return undefined;
     },
-    mutation: (_ref: unknown, args: unknown) => {
-      touchLastUsed(args);
+    mutation: (_ref: unknown, args: unknown, options: unknown) => {
+      touchLastUsed(args, options);
       return Promise.resolve();
     },
   })),
@@ -352,6 +352,18 @@ describe("getApiKeyActorContext — validation + resolution", () => {
     await getApiKeyActorContext("x");
     await getApiKeyActorContext("x");
     expect(touchLastUsed).toHaveBeenCalledTimes(1);
+  });
+
+  it("stamps lastUsedAt once for a burst of concurrent calls on one key", async () => {
+    getByTokenHash.mockResolvedValue(keyRow({ lastUsedAt: undefined }));
+    await Promise.all(Array.from({ length: 20 }, () => getApiKeyActorContext("burst")));
+    expect(touchLastUsed).toHaveBeenCalledTimes(1);
+  });
+
+  it("stamps outside the shared client's one-at-a-time mutation queue", async () => {
+    getByTokenHash.mockResolvedValue(keyRow({ lastUsedAt: undefined }));
+    await getApiKeyActorContext("q");
+    expect(touchLastUsed).toHaveBeenCalledWith({ id: expect.any(String) }, { skipQueue: true });
   });
 });
 

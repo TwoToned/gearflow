@@ -164,6 +164,11 @@ registered in Singapore, so app↔Convex (Sydney) is a long hop again: read "sho
   its request, was logged 300 to 500 times a day; `spendReadLimit`, straight after it on the same
   connection, almost never. The 30 s key cache could not help a client that polls every 3 minutes.
 - Node's fetch closes an idle connection after 4 s. `src/lib/convex-fetch.ts` keeps it 5 minutes.
+  That alone was not enough (live 2027-01-02, 03:13 UTC): Convex's end was still there after 1 minute
+  idle but gone after 3, which is how often the API client polls, so its key checks stayed at ~500 ms.
+  The same module therefore sends four `GET /version` every 30 s (no function runs, no data is read)
+  to keep four connections in use. A longer key cache would not have helped: the next call in the
+  request, `spendReadLimit`, would have paid for the new connection instead.
 - The 30 Dec burst (up to 7 s) was a queue: `ConvexHttpClient` runs mutations one at a time and the
   service client is shared, so about 23 calls at once waited for each other's `touchLastUsed` (one
   per call, not one per key), `spendReadLimit` and `logRequest`. The first is now once per key and

@@ -223,8 +223,9 @@ of a keyless autofill `keydown`) is fixed in every global shortcut listener via
 `src/lib/keyboard-event-key.ts`, and the page opens the header's discussion-count
 subscription alongside the project read so that row no longer pops in late (CLS). The
 apparent ~300 ms floor on server-side Convex calls (`convex_op_latency` p5 306 ms) is not a
-floor: that event is only emitted past 300 ms. App and Convex are both in Sydney
-(`fastidious-rat-58`, since ~2026-10-01, when slow calls fell from ~1,500 to ~30 a day); what is left
+floor: that event is only emitted past 300 ms. App and Convex were both in Sydney until the app's
+server move on 20 Dec 2026, which brought the slow calls back (`src/lib/convex-fetch.ts` and the
+2027-01-02 update in `docs/convex-observability-runbook.md`) (`fastidious-rat-58`, since ~2026-10-01, when slow calls fell from ~1,500 to ~30 a day); what is left
 is a tail led by `projects:getById`, which was the crew iCal feed reading each project with its own
 parallel call (now one `projects.listByIds`, `getProjectsByIds`). Separately, the Postgres pool was dropping connections after
 10 s idle (fixed: `buildPgPoolConfig`) — see `docs/convex-observability-runbook.md`.

@@ -174,8 +174,16 @@ Org existence / `archivedAt` and the acting user's name come from Postgres
 through `src/lib/api-key-actor-cache.ts`: a POSITIVE answer is reused for 30s (a missing or
 archived org, or a missing user, is never cached), so archiving an org that a key already
 used takes up to 30s to stop it here (the kill switch is the instant stop). `lastUsedAt` is
-stamped fire-and-forget, at most once a minute per key (`shouldTouchLastUsed`): a write per
-call re-invalidated the key row's cached read on every request.
+stamped fire-and-forget, at most once a minute per key (`shouldTouchLastUsed`), also when many
+calls arrive together (they share one key object): a write per call re-invalidated the key
+row's cached read on every request.
+
+The round trip itself goes through `convexFetch` (`src/lib/convex-fetch.ts`), which keeps an
+idle connection to Convex for 5 minutes. Node's built-in fetch drops it after 4 s, and a key
+check is the first Convex call of its request, so it was the one paying for a new connection.
+`touchLastUsed` and the request-log insert skip the shared client's mutation queue (it runs
+queued mutations one at a time), so a burst of API calls no longer waits behind them.
+`spendReadLimit` stays queued: parallel spends on one key would conflict on its bucket row.
 
 ### Scopes (`convex/lib/scopes.ts`)
 

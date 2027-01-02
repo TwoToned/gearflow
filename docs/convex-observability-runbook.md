@@ -151,6 +151,26 @@ now a short hop. Reading `convex_op_latency` correctly:
   assignments now come from `crewAssignments.listByCrewMember` (the existing `by_crewMemberId`
   index, org-filtered) instead of the org's whole `crewAssignments.list` on every poll.
 
+**2027-01-02 update (why slow calls jumped on 20 Dec):** real slowness, not a logging change.
+`convex_op_latency` went from a few dozen events a day at most to 700 to 1,000 starting in the hour the app moved to
+its new server (20 Dec, 14:20 UTC), with no app release. Operations that had nothing to do with
+API keys (crew iCal feed, `locations:list`, `crewRoles:list`) jumped in the same hour, and median
+TTFB for visitors in Australia rose from 339 ms to 640 ms. The new server's address block is
+registered in Singapore, so app↔Convex (Sydney) is a long hop again: read "short hop" above and
+"Convex region: done" below as true only up to 20 Dec.
+
+- The slow calls are the ones that OPEN a connection: 430 ms and up, against about 140 ms on an
+  open one (the spacing of serial mutations in the 30 Dec burst). `authLookupByTokenHash`, first in
+  its request, was logged 300 to 500 times a day; `spendReadLimit`, straight after it on the same
+  connection, almost never. The 30 s key cache could not help a client that polls every 3 minutes.
+- Node's fetch closes an idle connection after 4 s. `src/lib/convex-fetch.ts` keeps it 5 minutes.
+- The 30 Dec burst (up to 7 s) was a queue: `ConvexHttpClient` runs mutations one at a time and the
+  service client is shared, so about 23 calls at once waited for each other's `touchLastUsed` (one
+  per call, not one per key), `spendReadLimit` and `logRequest`. The first is now once per key and
+  the first and last skip the queue.
+- What is left is distance: each round trip costs about 100 ms more than from Sydney. Hosting the
+  app in Sydney removes it for server calls and for every page load.
+
 Where the remaining time goes:
 
 1. **Convex region: done** (see above). A probe confirms it: from US-east, a warm `GET /version`
@@ -161,8 +181,7 @@ Where the remaining time goes:
    app then paid a new TCP + TLS + auth handshake on the first query after each short lull.
    Fixed: `buildPgPoolConfig` (`src/lib/db-url.ts`) maps the two params to pg's `max` /
    `connectionTimeoutMillis`, keeps idle connections 5 min and turns on TCP keep-alive. The
-   Convex side has no equivalent cost: the server's `fetch` reaches Cloudflare's Sydney edge,
-   which holds its own warm connection to the origin.
+   Convex side had the same cost, fixed in `src/lib/convex-fetch.ts` (2027-01-02 update above).
 3. **Postgres may itself be in another region.** `slow_query` only records queries over 100 ms,
    so the ~125 ms primary-key lookups are the slow tail, not the median. Before the pool fix a
    cold connection would explain them on its own. If they persist after it, check where

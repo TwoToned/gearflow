@@ -179,7 +179,8 @@ calls arrive together (they share one key object): a write per call re-invalidat
 row's cached read on every request.
 
 The round trip itself goes through `convexFetch` (`src/lib/convex-fetch.ts`), which keeps an
-idle connection to Convex for 5 minutes. Node's built-in fetch drops it after 4 s, and a key
+idle connection to Convex for 5 minutes and keeps four in use with a small request every 30 s
+(Convex's end drops an idle one within 3 minutes). Node's built-in fetch drops it after 4 s, and a key
 check is the first Convex call of its request, so it was the one paying for a new connection.
 `touchLastUsed` and the request-log insert skip the shared client's mutation queue (it runs
 queued mutations one at a time), so a burst of API calls no longer waits behind them.

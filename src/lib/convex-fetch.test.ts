@@ -1,14 +1,24 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
-import { convexFetch, CONVEX_KEEP_ALIVE_MS } from "@/lib/convex-fetch";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  convexFetch,
+  CONVEX_KEEP_ALIVE_MS,
+  CONVEX_WARM_CONNECTIONS,
+  CONVEX_WARM_INTERVAL_MS,
+} from "@/lib/convex-fetch";
 
 let server: Server | undefined;
 
 /** A server that counts the TCP connections it accepts and never hangs up an idle one. */
 async function startServer(onRequest?: (n: number, drop: () => void) => boolean) {
-  const stats = { connections: 0, requests: 0 };
+  const stats = { connections: 0, requests: 0, warming: 0 };
   const s = createServer((req, res) => {
+    if (req.url === "/version") {
+      stats.warming += 1;
+      res.end("unknown");
+      return;
+    }
     stats.requests += 1;
     if (onRequest?.(stats.requests, () => req.socket.destroy())) return;
     req.resume();
@@ -24,6 +34,9 @@ async function startServer(onRequest?: (n: number, drop: () => void) => boolean)
 const post = (url: string) => convexFetch(url, { method: "POST", body: "{}" }).then((r) => r.json());
 
 afterEach(() => {
+  vi.useRealTimers();
+  // Each test gets its own process-wide pool and timer.
+  delete (globalThis as Record<symbol, unknown>)[Symbol.for("gearflow.convexFetch.pool")];
   server?.closeAllConnections();
   server?.close();
   server = undefined;
@@ -62,5 +75,37 @@ describe("convexFetch", () => {
     await post(`${url}/api/mutation`);
     await expect(post(`${url}/api/mutation`)).rejects.toThrow();
     expect(stats.requests).toBe(2);
+  });
+  it("keeps enough connections in use for a burst of calls after a quiet spell", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval"] });
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+    const { stats, url } = await startServer();
+    await post(`${url}/api/query`);
+    await settle();
+    vi.advanceTimersByTime(CONVEX_WARM_INTERVAL_MS);
+    await vi.waitFor(() => expect(stats.warming).toBe(CONVEX_WARM_CONNECTIONS));
+    await settle();
+    expect(stats.connections).toBe(CONVEX_WARM_CONNECTIONS);
+    // The next round uses the same connections, and so do calls arriving together.
+    vi.advanceTimersByTime(CONVEX_WARM_INTERVAL_MS);
+    await vi.waitFor(() => expect(stats.warming).toBe(2 * CONVEX_WARM_CONNECTIONS));
+    await settle();
+    await Promise.all(Array.from({ length: CONVEX_WARM_CONNECTIONS }, () => post(`${url}/api/query`)));
+    expect(stats.connections).toBe(CONVEX_WARM_CONNECTIONS);
+  });
+
+  it("warms more often than the shortest idle time Convex was seen to allow (1 minute)", () => {
+    expect(CONVEX_WARM_INTERVAL_MS).toBeLessThan(60_000);
+  });
+
+  it("does not fail when a warming request fails", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval"] });
+    const { url } = await startServer();
+    await post(`${url}/api/query`);
+    server?.closeAllConnections();
+    await new Promise<void>((resolve) => server?.close(() => resolve()));
+    server = undefined;
+    vi.advanceTimersByTime(CONVEX_WARM_INTERVAL_MS);
+    await new Promise((resolve) => setTimeout(resolve, 100)); // an unhandled rejection would fail the run
   });
 });

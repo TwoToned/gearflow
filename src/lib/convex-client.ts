@@ -1,6 +1,7 @@
 import { ConvexHttpClient } from "convex/browser";
 import { env } from "@/env";
 import { getConvexServiceToken } from "./convex-auth";
+import { keepConvexAuthWarm } from "./convex-auth-warm";
 import { convexFetch } from "./convex-fetch";
 import { withConvexOpTiming } from "./convex-op-timing";
 
@@ -34,6 +35,7 @@ export async function getConvexClient(): Promise<ConvexHttpClient> {
       );
     }
     client = withConvexOpTiming(new ConvexHttpClient(url, { fetch: convexFetch }));
+    keepConvexAuthWarm(url, getConvexServiceToken);
   }
   const token = await getConvexServiceToken();
   if (token !== attachedToken) {

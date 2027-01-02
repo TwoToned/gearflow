@@ -175,7 +175,7 @@ registered in Singapore, so app↔Convex (Sydney) is a long hop again: read "sho
   app before it can check a token. Convex's HTTP cache follows our `Cache-Control`, capped at 10
   minutes by default, and does not re-fetch early for a key id it does not know, so a longer
   `max-age` gains little and makes a key change slower. `src/lib/convex-auth-warm.ts` runs one small
-  service query every 30 s instead, so the download usually happens in the background.
+  service query every 28 s instead, so the download usually happens in the background.
 - The 30 Dec burst (up to 7 s) was a queue: `ConvexHttpClient` runs mutations one at a time and the
   service client is shared, so about 23 calls at once waited for each other's `touchLastUsed` (one
   per call, not one per key), `spendReadLimit` and `logRequest`. The first is now once per key and

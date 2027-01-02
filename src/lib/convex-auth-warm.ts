@@ -1,6 +1,6 @@
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../../convex/_generated/api";
-import { convexFetch, CONVEX_WARM_INTERVAL_MS } from "./convex-fetch";
+import { convexFetch } from "./convex-fetch";
 
 /**
  * Keep Convex's copy of our public signing keys fresh in the background.
@@ -12,11 +12,16 @@ import { convexFetch, CONVEX_WARM_INTERVAL_MS } from "./convex-fetch";
  * move is another long trip: every second poll of the always-on API client took
  * 520-980 ms (PostHog, 2027-01-01), 6 minutes apart.
  *
- * So one small authenticated query runs every 30 s, and usually takes that wait
+ * So one small authenticated query runs every 28 s, and usually takes that wait
  * instead of a real request. It reads one settings row and changes nothing about
  * how tokens or API keys are checked. It deliberately skips `withConvexOpTiming`:
  * being slow is its job, and it must not show up as a slow op.
  */
+
+// 11 rounds are 308 s, so once a round has refreshed the copy, the next refresh comes about 8 s
+// after it expires. At 30 s the 300 s round would land just too early and leave a 30 s gap.
+export const CONVEX_AUTH_WARM_INTERVAL_MS = 28_000;
+
 const STARTED = Symbol.for("gearflow.convexAuthWarm.started");
 
 /** Start the process's one background query. Unref'd, so it never holds a script open. */
@@ -34,5 +39,5 @@ export function keepConvexAuthWarm(url: string, getToken: () => Promise<string>)
         // Best effort: the next real call does the same work itself, and reports its own errors.
       }
     })();
-  }, CONVEX_WARM_INTERVAL_MS).unref();
+  }, CONVEX_AUTH_WARM_INTERVAL_MS).unref();
 }

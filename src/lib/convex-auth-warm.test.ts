@@ -1,8 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { keepConvexAuthWarm } from "@/lib/convex-auth-warm";
-import { CONVEX_WARM_INTERVAL_MS } from "@/lib/convex-fetch";
+import { CONVEX_AUTH_WARM_INTERVAL_MS, keepConvexAuthWarm } from "@/lib/convex-auth-warm";
 
 let server: Server;
 let url: string;
@@ -43,12 +42,12 @@ describe("keepConvexAuthWarm", () => {
     keepConvexAuthWarm(url, async () => token);
     expect(queries).toHaveLength(0);
 
-    vi.advanceTimersByTime(CONVEX_WARM_INTERVAL_MS);
+    vi.advanceTimersByTime(CONVEX_AUTH_WARM_INTERVAL_MS);
     await vi.waitFor(() => expect(queries).toHaveLength(1));
     expect(queries[0]).toEqual({ path: "systemFlags:getFlags", auth: "Bearer first" });
 
     token = "second";
-    vi.advanceTimersByTime(CONVEX_WARM_INTERVAL_MS);
+    vi.advanceTimersByTime(CONVEX_AUTH_WARM_INTERVAL_MS);
     await vi.waitFor(() => expect(queries).toHaveLength(2));
     expect(queries[1].auth).toBe("Bearer second");
   });
@@ -56,7 +55,7 @@ describe("keepConvexAuthWarm", () => {
   it("starts once per process", async () => {
     keepConvexAuthWarm(url, async () => "t");
     keepConvexAuthWarm(url, async () => "t");
-    vi.advanceTimersByTime(CONVEX_WARM_INTERVAL_MS);
+    vi.advanceTimersByTime(CONVEX_AUTH_WARM_INTERVAL_MS);
     await vi.waitFor(() => expect(queries.length).toBeGreaterThan(0));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(queries).toHaveLength(1);
@@ -65,10 +64,10 @@ describe("keepConvexAuthWarm", () => {
   it("keeps going after a failure", async () => {
     keepConvexAuthWarm(url, async () => "t");
     status = 500;
-    vi.advanceTimersByTime(CONVEX_WARM_INTERVAL_MS);
+    vi.advanceTimersByTime(CONVEX_AUTH_WARM_INTERVAL_MS);
     await vi.waitFor(() => expect(queries).toHaveLength(1));
     status = 200;
-    vi.advanceTimersByTime(CONVEX_WARM_INTERVAL_MS);
+    vi.advanceTimersByTime(CONVEX_AUTH_WARM_INTERVAL_MS);
     await vi.waitFor(() => expect(queries).toHaveLength(2));
   });
 });

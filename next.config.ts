@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: [
     "@prisma/adapter-pg",
     "pg",
+    // Runtime-only HTTP client for the Convex connection pool (src/lib/convex-fetch.ts).
+    "undici",
   ],
   async headers() {
     // Content-Security-Policy — POLICY.md R-8.11.2, two headers (R-8.11.2 §15 exception
